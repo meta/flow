@@ -103,9 +103,9 @@ References:
    test.js:1:10
    1| const n: string = require('./import-value1'); // error: number ~/~> string
                ^^^^^^ [1]
-   test.js:8:6
-   8| n as T; // error: string ~/~> number
-           ^ [2]
+   import-type1.js:1:17
+   1| export type T = number;
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:1
@@ -120,9 +120,9 @@ References:
    import-value2.js:1:31
    1| export function f(x: number): string {
                                     ^^^^^^ [1]
-   test.js:9:10
-   9| f("") as S; // error: string (argument) ~/~> number, string (return) ~/~> number
-               ^ [2]
+   import-type3.js:1:17
+   1| export type T = number;
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:3
@@ -145,32 +145,29 @@ Cannot cast `o` to `O` because properties `x` and `y` of object literal [1] are 
 `O` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because properties `x` and `y` are invariantly typed. To fix the error,
-- Either annotate object literal [3] with `O` [4]
+- Either annotate object literal [1] with `O` [2]
 - Or make properties `x` and `y` in `O` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:10:1
    10| o as O; // error: number (property x) <~/~> string
-       ^ [1]
+       ^
 
 References:
-   test.js:10:6
-   10| o as O; // error: number (property x) <~/~> string
-            ^ [2]
    import-value3.js:2:12
                   v
     2| const o2 = {
     3|   x: 0,
     4|   y: o1,
     5| };
-       ^ [3]
+       ^ [1]
    import-type5.js:3:17
                        v----------------------------------
     3| export type O = { // mutually recursive object type
     4|   x: string;
     5|   y: T;
     6| }
-       ^ [4]
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:11:1
@@ -179,32 +176,29 @@ Cannot cast `o.y` to `O` because properties `x` and `y` of object literal [1] ar
 `O` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because properties `x` and `y` are invariantly typed. To fix the error,
-- Either annotate object literal [3] with `O` [4]
+- Either annotate object literal [1] with `O` [2]
 - Or make properties `x` and `y` in `O` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:11:1
    11| o.y as O; // error: number (property x) <~/~> string
-       ^^^ [1]
+       ^^^
 
 References:
-   test.js:11:8
-   11| o.y as O; // error: number (property x) <~/~> string
-              ^ [2]
    import-value3.js:2:12
                   v
     2| const o2 = {
     3|   x: 0,
     4|   y: o1,
     5| };
-       ^ [3]
+       ^ [1]
    import-type5.js:3:17
                        v----------------------------------
     3| export type O = { // mutually recursive object type
     4|   x: string;
     5|   y: T;
     6| }
-       ^ [4]
+       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:20:24
@@ -217,9 +211,9 @@ Cannot call `functionWithTypeof` with `3` bound to `baz` because `3` [1] is inco
                               ^ [1]
 
 References:
-   function.js:3:54
+   function.js:3:41
     3| export function functionWithTypeof(bar: string, baz: typeof bar, {boz}: {boz: typeof baz}) {}
-                                                            ^^^^^^^^^^ [2]
+                                               ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:20:33
@@ -232,9 +226,9 @@ incompatible with `string` [2]. [incompatible-type]
                                        ^ [1]
 
 References:
-   function.js:3:79
+   function.js:3:41
     3| export function functionWithTypeof(bar: string, baz: typeof bar, {boz}: {boz: typeof baz}) {}
-                                                                                     ^^^^^^^^^^ [2]
+                                               ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:21:52
@@ -247,9 +241,9 @@ Cannot call `functionWithTypeofAndDestructuring` with empty string bound to `y` 
                                                           ^^ [1]
 
 References:
-   function.js:7:6
-    7|   y: typeof x1,
-            ^^^^^^^^^ [2]
+   function.js:6:31
+    6|   {x: [x1], y: x2}: {x: Array<number>, y: string},
+                                     ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:21:56
@@ -262,9 +256,9 @@ Cannot call `functionWithTypeofAndDestructuring` with `3` bound to `z` because `
                                                               ^ [1]
 
 References:
-   function.js:8:6
-    8|   z: typeof x2,
-            ^^^^^^^^^ [2]
+   function.js:6:43
+    6|   {x: [x1], y: x2}: {x: Array<number>, y: string},
+                                                 ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:22:34
@@ -277,9 +271,9 @@ Cannot call `functionWithTypeofAndOptional` with empty string bound to `y` becau
                                         ^^ [1]
 
 References:
-   function.js:11:66
+   function.js:11:51
    11| export function functionWithTypeofAndOptional(x?: number = 1, y: typeof x) {}
-                                                                        ^^^^^^^^ [2]
+                                                         ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:23:42
@@ -292,9 +286,9 @@ Cannot call `functionWithTypeofAndOptional` with empty string bound to `y` becau
                                                 ^^ [1]
 
 References:
-   function.js:11:66
+   function.js:11:51
    11| export function functionWithTypeofAndOptional(x?: number = 1, y: typeof x) {}
-                                                                        ^^^^^^^^ [2]
+                                                         ^^^^^^ [2]
 
 
 

@@ -7,9 +7,9 @@ Cannot assign `x` to `y` because `number` [1] is incompatible with `string` [2].
                           ^
 
 References:
-   test.js:1:35
+   test.js:1:24
    1| function foo<T extends number>(x: T): T {
-                                        ^ [1]
+                             ^^^^^^ [1]
    test.js:3:12
    3|     var y: string = x; // error
                  ^^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot return `x` because `number` [1] is incompatible with `T` [2]. [incompatib
                      ^
 
 References:
-   test.js:8:30
+   test.js:8:19
    8|     bar<U extends number>(x: U): T {
-                                   ^ [1]
+                        ^^^^^^ [1]
    test.js:8:34
    8|     bar<U extends number>(x: U): T {
                                        ^ [2]
@@ -41,9 +41,9 @@ Cannot assign `x` to `y` because `number` [1] is incompatible with `string` [2].
                                ^
 
 References:
-   test.js:11:25
-   11|     qux<U extends T>(x: U): T {
-                               ^ [1]
+   test.js:7:19
+    7| class C<T extends number> {
+                         ^^^^^^ [1]
    test.js:13:16
    13|         var y: string = x; // error
                       ^^^^^^ [2]

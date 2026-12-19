@@ -33,13 +33,13 @@ Error --------------------------------------------------------------------------
 Cannot get `esmodulePromise.pi` because property `pi` is missing in `Promise<{readonly pi: 3.14}>` [1]. [prop-missing]
 
    test.js:8:19
-   8|   esmodulePromise.pi as string; // error
-                        ^^
+    8|   esmodulePromise.pi as string; // error
+                         ^^
 
 References:
-   test.js:7:27
-   7|   const esmodulePromise = import('./esmodule');
-                                ^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:44:11
+   44| interface Promise<out R> {}
+                 ^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:15:3

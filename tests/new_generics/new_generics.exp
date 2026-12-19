@@ -55,9 +55,9 @@ References:
    arr_spread.js:27:3
    27|   f(...x); // nope
          ^^^^^^^ [1]
-   arr_spread.js:26:70
+   arr_spread.js:26:22
    26| function w<A extends [number, number]>(x: A, f: (n: number, ...rest: A) => void) {
-                                                                            ^ [2]
+                            ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:28:3
@@ -90,9 +90,9 @@ References:
    arr_spread.js:30:3
    30|   f(42, ...x, ...x); // nope
          ^^^^^^^^^^^^^^^^^ [1]
-   arr_spread.js:26:70
+   arr_spread.js:26:22
    26| function w<A extends [number, number]>(x: A, f: (n: number, ...rest: A) => void) {
-                                                                            ^ [2]
+                            ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:34:3
@@ -185,9 +185,9 @@ Cannot cast array literal to `Y` because array literal [1] is incompatible with 
          ^^^^^^^^^^^^ [1]
 
 References:
-   arr_spread.js:47:19
-   47|   [...x, ...y] as Y; // should be nope
-                         ^ [2]
+   arr_spread.js:46:45
+   46| function l<X extends ReadonlyArray<number>, Y extends X>(x: X, y: Y) {
+                                                   ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:48:3
@@ -199,9 +199,9 @@ Cannot cast array literal to `X` because array literal [1] is incompatible with 
          ^^^^^^^^^^^^ [1]
 
 References:
-   arr_spread.js:48:19
-   48|   [...x, ...y] as X; // should be nope
-                         ^ [2]
+   arr_spread.js:46:12
+   46| function l<X extends ReadonlyArray<number>, Y extends X>(x: X, y: Y) {
+                  ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:52:3
@@ -213,9 +213,9 @@ Cannot cast array literal to `Y` because array literal [1] is incompatible with 
          ^^^^^^^^^^^^ [1]
 
 References:
-   arr_spread.js:52:19
-   52|   [...x, ...y] as Y; // should be nope
-                         ^ [2]
+   arr_spread.js:51:38
+   51| function l2<X extends Array<number>, Y extends X>(x: X, y: Y) {
+                                            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- arr_spread.js:61:10
@@ -256,9 +256,9 @@ Cannot return array literal because array literal [1] has 4 elements but `[numbe
                 ^^^^^^^^^^^^ [1]
 
 References:
-   arr_spread.js:68:47
+   arr_spread.js:68:22
    68| function d<X extends [number, number]>(x: X): X {
-                                                     ^ [2]
+                            ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- basic_class.js:12:12
@@ -270,9 +270,9 @@ Cannot return `this.x` because `unknown` [1] is incompatible with `Y` [2]. [inco
                   ^^^^^^
 
 References:
-   basic_class.js:4:6
-    4|   x: X;
-            ^ [1]
+   basic_class.js:3:9
+    3| class C<X, Y> {
+               ^ [1]
    basic_class.js:11:14
    11|   get_bad(): Y {
                     ^ [2]
@@ -304,9 +304,9 @@ Cannot assign `x` to `z` because `unknown` [1] is incompatible with `number` [2]
                         ^
 
 References:
-   basic_function.js:5:18
+   basic_function.js:5:12
    5| function f<X>(x: X): X {
-                       ^ [1]
+                 ^ [1]
    basic_function.js:7:10
    7|   var z: number = x;
                ^^^^^^ [2]
@@ -321,9 +321,9 @@ Cannot assign `y` to `w` because `unknown` [1] is incompatible with `number` [2]
                         ^
 
 References:
-   basic_function.js:6:10
-   6|   var y: X = x;
-               ^ [1]
+   basic_function.js:5:12
+   5| function f<X>(x: X): X {
+                 ^ [1]
    basic_function.js:8:10
    8|   var w: number = y;
                ^^^^^^ [2]
@@ -366,9 +366,9 @@ Cannot return `arg[arg.length - 1]` because `unknown` [1] is incompatible with `
                   ^^^^^^^^^^^^^^^^^^^
 
 References:
-   basic_function.js:25:46
+   basic_function.js:25:27
    25| function overrideArgument<T>(arg: Array<T> | T): T {
-                                                    ^ [1]
+                                 ^ [1]
    basic_function.js:25:50
    25| function overrideArgument<T>(arg: Array<T> | T): T {
                                                         ^ [2]
@@ -512,9 +512,9 @@ References:
    defaulted_type_args.js:49:21
    49| type LateBox<TItem, TColumnKey> = {
                            ^^^^^^^^^^ [1]
-   defaulted_type_args.js:59:66
+   defaulted_type_args.js:59:30
    59| function collectBoxes<TItem, TColumnKey>(): Array<LateBox<TItem, TColumnKey>> {
-                                                                        ^^^^^^^^^^ [2]
+                                    ^^^^^^^^^^ [2]
    defaulted_type_args.js:54:48
    54| declare function lateInner<TItem, TColumnKey = string>(): LateBox<
                                                       ^^^^^^ [3]
@@ -593,12 +593,12 @@ Cannot cast `x` to `$Exact<X>` because inexact `{...}` [1] is incompatible with 
         ^
 
 References:
-   exact.js:3:47
+   exact.js:3:22
    3| function f<X extends {...}>(ex: $Exact<X>, x: X) {
-                                                    ^ [1]
-   exact.js:6:8
-   6|   x as $Exact<X>; // nope
-             ^^^^^^^^^ [2]
+                           ^^^^^ [1]
+   exact.js:3:12
+   3| function f<X extends {...}>(ex: $Exact<X>, x: X) {
+                 ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- exact.js:7:16
@@ -610,9 +610,9 @@ Cannot cast `42` to `$Exact<X>` because `{}` [1] is incompatible with `$Exact<X>
                      ^^ [1]
 
 References:
-   exact.js:7:22
-   7|   42 as any as {} as $Exact<X>; // nope
-                           ^^^^^^^^^ [2]
+   exact.js:3:12
+   3| function f<X extends {...}>(ex: $Exact<X>, x: X) {
+                 ^ [2]
 
 
 Error ------------------------------------------------------------------------------------- generic_error_message.js:4:8
@@ -637,9 +637,12 @@ Cannot call `this.m` with `new Base()` bound to `p` because `Base` [1] is incomp
 
    generic_error_message.js:7:12
    7|     this.m(new Base()); // error: Base incompatible with this
-                 ^^^^^^^^^^ [1]
+                 ^^^^^^^^^^
 
 References:
+   generic_error_message.js:3:7
+   3| class Base {
+            ^^^^ [1]
    generic_error_message.js:4:8
    4|   m(p: this): void {}
              ^^^^ [2]
@@ -668,9 +671,9 @@ Cannot call `super.m` with `p` bound to `p` because `Sub` [1] is incompatible wi
                    ^
 
 References:
-   generic_error_message.js:13:8
-   13|   m(p: Sub): void {
-              ^^^ [1]
+   generic_error_message.js:12:7
+   12| class Sub extends Base {
+             ^^^ [1]
    generic_error_message.js:4:8
     4|   m(p: this): void {}
               ^^^^ [2]
@@ -685,9 +688,9 @@ Cannot return object literal because object literal [1] is incompatible with `$E
                 ^^^^^^ [1]
 
 References:
-   generic_error_message.js:18:53
+   generic_error_message.js:18:60
    18| function testExactGeneric<T extends {a: number}>(): $Exact<T> {
-                                                           ^^^^^^^^^ [2]
+                                                                  ^ [2]
 
 
 Error ----------------------------------------------------------------------------------- generic_error_message.js:25:10
@@ -729,9 +732,9 @@ Cannot return object literal because in property `exact`: object literal [1] is 
                   ^^^^^^ [1]
 
 References:
-   generic_error_message.js:34:10
+   generic_error_message.js:34:17
    34|   exact: $Exact<B>,
-                ^^^^^^^^^ [2]
+                       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------- generic_error_message.js:43:14
@@ -808,15 +811,15 @@ Cannot cast `x` to `A & B & C` because: [incompatible-type]
          ^
 
 References:
-   intersection.js:7:23
-    7| function f1<X extends A & B, Y extends X & C>(x: X, y: Y) {
-                             ^ [1]
-   intersection.js:12:16
-   12|   x as A & B & C; // nope
-                      ^ [2]
-   intersection.js:7:27
-    7| function f1<X extends A & B, Y extends X & C>(x: X, y: Y) {
-                                 ^ [3]
+   intersection.js:3:21
+    3| declare opaque type A;
+                           ^ [1]
+   intersection.js:5:21
+    5| declare opaque type C;
+                           ^ [2]
+   intersection.js:4:21
+    4| declare opaque type B;
+                           ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:17:3
@@ -829,9 +832,9 @@ Cannot cast `x` to `X & {readonly c: number, ...}` because property `c` is missi
          ^
 
 References:
-   intersection.js:15:81
+   intersection.js:15:23
    15| function f2<X extends {readonly a: number, ...} & {readonly b: string, ...}>(x: X) {
-                                                                                       ^ [1]
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    intersection.js:17:12
    17|   x as X & {readonly c: number, ...}; // nope
                   ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -883,9 +886,9 @@ References:
    maybe.js:4:6
     4|   x: ?X,
             ^^ [1]
-   maybe.js:15:8
-   15|   x as X; //nope
-              ^ [2]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:15:3
@@ -900,9 +903,9 @@ References:
    maybe.js:4:6
     4|   x: ?X,
             ^^ [1]
-   maybe.js:15:8
-   15|   x as X; //nope
-              ^ [2]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:20:5
@@ -916,9 +919,9 @@ Cannot cast `x` to `null | void` because: [incompatible-type]
            ^
 
 References:
-   maybe.js:4:7
-    4|   x: ?X,
-             ^ [1]
+   maybe.js:3:22
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                            ^^^^^^ [1]
    maybe.js:20:10
    20|     x as null | void; // nope
                 ^^^^ [2]
@@ -938,9 +941,9 @@ Cannot cast `y` to `null | void` because: [incompatible-type]
            ^
 
 References:
-   maybe.js:5:6
-    5|   y: Y,
-            ^ [1]
+   maybe.js:3:41
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                               ^^^^^^ [1]
    maybe.js:31:10
    31|     y as null | void; // nope
                 ^^^^ [2]
@@ -958,12 +961,12 @@ Cannot cast `z` to `X` because `null` [1] is incompatible with `X` [2]. [incompa
          ^
 
 References:
-   maybe.js:6:6
-    6|   z: Z,
-            ^ [1]
-   maybe.js:38:8
-   38|   z as X; // nope
-              ^ [2]
+   maybe.js:3:59
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                                                 ^^ [1]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:38:3
@@ -975,12 +978,12 @@ Cannot cast `z` to `X` because `undefined` [1] is incompatible with `X` [2]. [in
          ^
 
 References:
-   maybe.js:6:6
-    6|   z: Z,
-            ^ [1]
-   maybe.js:38:8
-   38|   z as X; // nope
-              ^ [2]
+   maybe.js:3:59
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                                                 ^^ [1]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:44:5
@@ -994,9 +997,9 @@ Cannot cast `z` to `null | void` because: [incompatible-type]
            ^
 
 References:
-   maybe.js:6:6
-    6|   z: Z,
-            ^ [1]
+   maybe.js:3:22
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                            ^^^^^^ [1]
    maybe.js:44:10
    44|     z as null | void; // nope
                 ^^^^ [2]
@@ -1017,9 +1020,9 @@ References:
    maybe.js:7:8
     7|   xu?: X,
               ^ [1]
-   maybe.js:50:9
-   50|   xu as X; //nope
-               ^ [2]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:55:5
@@ -1031,9 +1034,9 @@ Cannot cast `xu` to `void` because `number` [1] is incompatible with `void` [2].
            ^^
 
 References:
-   maybe.js:7:8
-    7|   xu?: X,
-              ^ [1]
+   maybe.js:3:22
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                            ^^^^^^ [1]
    maybe.js:55:11
    55|     xu as void; // nope
                  ^^^^ [2]
@@ -1053,9 +1056,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
          ^^
 
 References:
-   maybe.js:8:8
-    8|   yu?: Y,
-              ^ [1]
+   maybe.js:3:40
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                              ^^^^^^^ [1]
    maybe.js:59:9
    59|   yu as void | number; // nope
                ^^^^ [2]
@@ -1076,9 +1079,9 @@ References:
    maybe.js:8:8
     8|   yu?: Y,
               ^ [1]
-   maybe.js:60:9
-   60|   yu as Y; // nope
-               ^ [2]
+   maybe.js:3:30
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                    ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:61:3
@@ -1095,12 +1098,12 @@ References:
    maybe.js:8:8
     8|   yu?: Y,
               ^ [1]
-   maybe.js:61:9
-   61|   yu as Y | X; // nope
-               ^ [2]
-   maybe.js:61:13
-   61|   yu as Y | X; // nope
-                   ^ [3]
+   maybe.js:3:30
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                    ^ [2]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:67:5
@@ -1114,9 +1117,9 @@ Cannot cast `yu` to `null | void` because: [incompatible-type]
            ^^
 
 References:
-   maybe.js:8:8
-    8|   yu?: Y,
-              ^ [1]
+   maybe.js:3:41
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                               ^^^^^^ [1]
    maybe.js:67:11
    67|     yu as null | void; // nope
                  ^^^^ [2]
@@ -1134,12 +1137,29 @@ Cannot cast `zu` to `X` because `null` [1] is incompatible with `X` [2]. [incomp
          ^^
 
 References:
-   maybe.js:9:8
-    9|   zu?: Z,
-              ^ [1]
-   maybe.js:74:9
+   maybe.js:3:59
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                                                 ^^ [1]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- maybe.js:74:3
+
+Cannot cast `zu` to `X` because `undefined` [1] is incompatible with `X` [2]. [incompatible-type]
+
+   maybe.js:74:3
    74|   zu as X; // nope
-               ^ [2]
+         ^^
+
+References:
+   maybe.js:3:59
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                                                 ^^ [1]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:74:3
@@ -1154,9 +1174,9 @@ References:
    maybe.js:9:8
     9|   zu?: Z,
               ^ [1]
-   maybe.js:74:9
-   74|   zu as X; // nope
-               ^ [2]
+   maybe.js:3:12
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:76:3
@@ -1171,9 +1191,9 @@ References:
    maybe.js:9:8
     9|   zu?: Z,
               ^ [1]
-   maybe.js:76:9
-   76|   zu as Z; // nope
-               ^ [2]
+   maybe.js:3:49
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                                       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:81:5
@@ -1187,9 +1207,9 @@ Cannot cast `zu` to `null | void` because: [incompatible-type]
            ^^
 
 References:
-   maybe.js:9:8
-    9|   zu?: Z,
-              ^ [1]
+   maybe.js:3:22
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                            ^^^^^^ [1]
    maybe.js:81:11
    81|     zu as null | void; // nope
                  ^^^^ [2]
@@ -1212,12 +1232,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
          ^^^
 
 References:
-   maybe.js:85:25
-   85|   declare const a: {x?: X, ...};
-                               ^ [1]
-   maybe.js:88:10
-   88|   b.x as Y | void; //nope
-                ^ [2]
+   maybe.js:3:22
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                            ^^^^^^ [1]
+   maybe.js:3:30
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                                    ^ [2]
    maybe.js:88:14
    88|   b.x as Y | void; //nope
                     ^^^^ [3]
@@ -1234,9 +1254,9 @@ Cannot cast `c` to `null | void` because: [incompatible-type]
          ^
 
 References:
-   maybe.js:91:32
-   91|   declare const c: NonNullable<X>;
-                                      ^ [1]
+   maybe.js:3:22
+    3| function f<X extends number, Y extends ?number, Z extends ?X>(
+                            ^^^^^^ [1]
    maybe.js:94:8
    94|   c as null | void; // nope
               ^^^^ [2]
@@ -1254,26 +1274,26 @@ Cannot cast `x + x` to `X` because `number` [1] is incompatible with `X` [2]. [i
         ^^^^^ [1]
 
 References:
-   misc.js:3:12
-   3|   x + x as X; // nope
+   misc.js:1:12
+   1| function a<X extends number>(x: X) {
                  ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ misc.js:6:4
+Error ------------------------------------------------------------------------------------------------------ misc.js:6:3
 
 Cannot cast `-x` to `X` because `number` [1] is incompatible with `X` [2]. [incompatible-type]
 
-   misc.js:6:4
+   misc.js:6:3
    6|   -x as X; // nope
-         ^
+        ^^
 
 References:
-   misc.js:1:33
+   misc.js:1:22
    1| function a<X extends number>(x: X) {
-                                      ^ [1]
-   misc.js:6:9
-   6|   -x as X; // nope
-              ^ [2]
+                           ^^^^^^ [1]
+   misc.js:1:12
+   1| function a<X extends number>(x: X) {
+                 ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ misc.js:9:3
@@ -1285,8 +1305,8 @@ Cannot cast `x * x` to `X` because `number` [1] is incompatible with `X` [2]. [i
         ^^^^^ [1]
 
 References:
-   misc.js:9:12
-   9|   x * x as X;
+   misc.js:1:12
+   1| function a<X extends number>(x: X) {
                  ^ [2]
 
 
@@ -1300,12 +1320,12 @@ using strict equality (`===` or `!==`) instead. [invalid-compare]
           ^
 
 References:
-   misc.js:15:51
+   misc.js:15:22
    15| function b<X extends number, Y extends string>(x: X, y: Y) {
-                                                         ^ [1]
-   misc.js:15:57
+                            ^^^^^^ [1]
+   misc.js:15:40
    15| function b<X extends number, Y extends string>(x: X, y: Y) {
-                                                               ^ [2]
+                                              ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- misc.js:20:4
@@ -1342,12 +1362,12 @@ Cannot compare `number` [1] to `string` [2]. [invalid-compare]
           ^
 
 References:
-   misc.js:15:51
+   misc.js:15:22
    15| function b<X extends number, Y extends string>(x: X, y: Y) {
-                                                         ^ [1]
-   misc.js:15:57
+                            ^^^^^^ [1]
+   misc.js:15:40
    15| function b<X extends number, Y extends string>(x: X, y: Y) {
-                                                               ^ [2]
+                                              ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:52:10
@@ -1394,38 +1414,40 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:134:3
 
-Cannot return `otherData` because `{account: {...}, ...}` [1] is incompatible with `Readonly<T>` [2].
-[incompatible-type]
+Cannot return `otherData` because: [incompatible-type]
+ - Either `{account: {activities: number, ...}, ...}` [1] is incompatible with `Readonly<T>` [1].
+ - Or `{account: {activities: number, ...}, ...}` [1] is incompatible with `Readonly<T>` [2].
 
    misc.js:134:3
    134|   otherData;
           ^^^^^^^^^
 
 References:
-   misc.js:133:61
-   133| const directAccount = <T extends LLETR>(data: T, otherData: LLETR): Readonly<T> =>
-                                                                    ^^^^^ [1]
-   misc.js:133:78
-   133| const directAccount = <T extends LLETR>(data: T, otherData: LLETR): Readonly<T> =>
-                                                                                     ^ [2]
+   misc.js:126:16
+   126|   | {response: {account: {activities: number, ...}, ...}, ...}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   misc.js:127:16
+   127|   | {response: {account: {...}, ...}, ...};
+                       ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:134:3
 
-Cannot return `otherData` because `{account: {activities: number, ...}, ...}` [1] is incompatible with
-`Readonly<T>` [2]. [incompatible-type]
+Cannot return `otherData` because: [incompatible-type]
+ - Either `{account: {...}, ...}` [1] is incompatible with `Readonly<T>` [2].
+ - Or `{account: {...}, ...}` [1] is incompatible with `Readonly<T>` [1].
 
    misc.js:134:3
    134|   otherData;
           ^^^^^^^^^
 
 References:
-   misc.js:133:61
-   133| const directAccount = <T extends LLETR>(data: T, otherData: LLETR): Readonly<T> =>
-                                                                    ^^^^^ [1]
-   misc.js:133:78
-   133| const directAccount = <T extends LLETR>(data: T, otherData: LLETR): Readonly<T> =>
-                                                                                     ^ [2]
+   misc.js:127:16
+   127|   | {response: {account: {...}, ...}, ...};
+                       ^^^^^^^^^^^^^^^^^^^^^ [1]
+   misc.js:126:16
+   126|   | {response: {account: {activities: number, ...}, ...}, ...}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- misc.js:156:10
@@ -1454,9 +1476,9 @@ Cannot return `w` because `unknown` [1] is incompatible with `X` [2]. [incompati
                ^
 
 References:
-   nested.js:5:59
+   nested.js:5:41
    5| function f<X, Y extends X, Z extends Y, W>(y: Y, z: X, w: W): X {
-                                                                ^ [1]
+                                              ^ [1]
    nested.js:5:63
    5| function f<X, Y extends X, Z extends Y, W>(y: Y, z: X, w: W): X {
                                                                     ^ [2]
@@ -1475,9 +1497,9 @@ References:
    <BUILTINS>/react.js:728:40
    728|   declare export type ComponentType<in P extends interface {}> = component(...P);
                                                ^ [1]
-   react.js:11:40
-    11|   declare const a: React.ComponentType<P>;
-                                               ^ [2]
+   react.js:10:12
+    10| function a<P extends Props>() {
+                   ^ [2]
    react.js:13:28
     13|   a as React.ComponentType<{a: number, ...}>; // nope, contravariance
                                    ^^^^^^^^^^^^^^^^ [3]
@@ -1499,9 +1521,9 @@ References:
    react.js:12:36
      12|   declare const b: React.Component<{readonly a: number, ...}>;
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   react.js:14:24
-     14|   b as React.Component<P>; // nope
-                                ^ [3]
+   react.js:10:12
+     10| function a<P extends Props>() {
+                    ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- react.js:46:26
@@ -1532,9 +1554,13 @@ References:
    react.js:65:12
    65|     return <Component {...props} commentsConfig={42} />;
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   react.js:61:51
-   61| export function withCommentsConfig<TProps extends PCCP>(
-                                                         ^^^^ [2]
+   react.js:56:20
+                          v
+   56| export type PCCP = {
+   57|   commentsConfig: number,
+   58|   ...
+   59| };
+       ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ recursive_bound.js:15:3
@@ -1560,9 +1586,9 @@ Cannot call `x.m` because property `m` is missing in `String` [1]. [prop-missing
            ^
 
 References:
-   recursive_bound.js:14:56
-   14| function keys<K extends keyof Obj, T extends Id<K>>(x: T) {
-                                                              ^ [1]
+   <BUILTINS>/lib.es2024.string.js:18:11
+   18| interface String {
+                 ^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ recursive_bound.js:20:3
@@ -1639,9 +1665,9 @@ Cannot cast `x` to `number` because `unknown` [1] is incompatible with `number` 
          ^
 
 References:
-   refinements.js:7:18
+   refinements.js:7:12
     7| function f<X>(x: X) {
-                        ^ [1]
+                  ^ [1]
    refinements.js:13:8
    13|   x as number; // nope
               ^^^^^^ [2]
@@ -1656,9 +1682,9 @@ Cannot cast `x` to `string` because `C` [1] is incompatible with `string` [2]. [
            ^
 
 References:
-   refinements.js:15:20
-   15|   if (x instanceof C) {
-                          ^ [1]
+   refinements.js:3:7
+    3| class C {
+             ^ [1]
    refinements.js:18:10
    18|     x as string; // nope
                 ^^^^^^ [2]
@@ -1673,12 +1699,12 @@ Cannot cast `x` to `C` because `unknown` [1] is incompatible with `C` [2]. [inco
          ^
 
 References:
-   refinements.js:7:18
+   refinements.js:7:12
     7| function f<X>(x: X) {
-                        ^ [1]
-   refinements.js:20:8
-   20|   x as C; // nope
-              ^ [2]
+                  ^ [1]
+   refinements.js:3:7
+    3| class C {
+             ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ rest.js:4:3
@@ -1687,16 +1713,16 @@ Cannot cast `x` to `Omit<{...X, ...Y, ...}, keyof Y>` because `{...}` [1] is inc
 [incompatible-type]
 
    rest.js:4:3
-   4|   x as Omit<{...X, ...Y, ...}, keyof Y>; // nope
-        ^
+      4|   x as Omit<{...X, ...Y, ...}, keyof Y>; // nope
+           ^
 
 References:
    rest.js:3:49
-   3| function f<X extends {...}, Y extends {...}>(x: {...X, ...}, y: {...Y, ...}, both: {...X, ...Y, ...}) {
-                                                      ^^^^^^^^^^^ [1]
-   rest.js:4:8
-   4|   x as Omit<{...X, ...Y, ...}, keyof Y>; // nope
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+      3| function f<X extends {...}, Y extends {...}>(x: {...X, ...}, y: {...Y, ...}, both: {...X, ...Y, ...}) {
+                                                         ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ rest.js:5:3
@@ -1705,16 +1731,16 @@ Cannot cast `y` to `Omit<{...X, ...Y, ...}, keyof Y>` because `{...}` [1] is inc
 [incompatible-type]
 
    rest.js:5:3
-   5|   y as Omit<{...X, ...Y, ...}, keyof Y>; // nope
-        ^
+      5|   y as Omit<{...X, ...Y, ...}, keyof Y>; // nope
+           ^
 
 References:
    rest.js:3:65
-   3| function f<X extends {...}, Y extends {...}>(x: {...X, ...}, y: {...Y, ...}, both: {...X, ...Y, ...}) {
-                                                                      ^^^^^^^^^^^ [1]
-   rest.js:5:8
-   5|   y as Omit<{...X, ...Y, ...}, keyof Y>; // nope
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+      3| function f<X extends {...}, Y extends {...}>(x: {...X, ...}, y: {...Y, ...}, both: {...X, ...Y, ...}) {
+                                                                         ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- rest.js:10:3
@@ -1821,9 +1847,9 @@ Cannot cast `x` to `{...X, ...}` because `unknown` [1] is incompatible with `{..
          ^
 
 References:
-   spreads.js:23:19
+   spreads.js:23:13
    23| function t2<X>(x: X, sp_x: {...X, ...}) {
-                         ^ [1]
+                   ^ [1]
    spreads.js:24:8
    24|   x as {...X, ...}; // nope
               ^^^^^^^^^^^ [2]
@@ -1838,9 +1864,9 @@ Cannot return `y` because `{...}` [1] is incompatible with `{...X, ...Y, ...}` [
                 ^
 
 References:
-   spreads.js:40:50
+   spreads.js:40:40
    40| function f3<X extends {...}, Y extends {...}>(y: Y): {...X, ...Y, ...} {
-                                                        ^ [1]
+                                              ^^^^^ [1]
    spreads.js:40:54
    40| function f3<X extends {...}, Y extends {...}>(y: Y): {...X, ...Y, ...} {
                                                             ^^^^^^^^^^^^^^^^^ [2]
@@ -1929,19 +1955,16 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- synthetic.js:10:10
 
-Cannot return `x` because `{a: S["a"]}` [1] is incompatible with `{a: T["a"]}` [2]. [incompatible-type]
+Cannot return `x` because `{a: S["a"]}` [1] is incompatible with `{a: T["a"]}` [1]. [incompatible-type]
 
    synthetic.js:10:10
-   10|   return x; // error S incompatible with T
-                ^
+     10|   return x; // error S incompatible with T
+                  ^
 
 References:
-   synthetic.js:9:81
-    9| function test3<S extends { a: unknown, ... }, T extends { a: unknown, ... }>(x: Pick<S, "a">): Pick<T, "a"> {
-                                                                                       ^^^^^^^^^^^^ [1]
-   synthetic.js:9:96
-    9| function test3<S extends { a: unknown, ... }, T extends { a: unknown, ... }>(x: Pick<S, "a">): Pick<T, "a"> {
-                                                                                                      ^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- synthetic.js:14:10
@@ -1987,9 +2010,9 @@ Cannot return `this.f2()` because `C` [1] is incompatible with `this` [2]. [inco
                    ^^^^^^^^^
 
 References:
-   this.js:5:22
-   5|   readonly f2: () => C;
-                           ^ [1]
+   this.js:3:7
+   3| class C {
+            ^ [1]
    this.js:6:8
    6|   g(): this {
              ^^^^ [2]
@@ -2006,9 +2029,9 @@ Cannot cast `x` to `number | string` because: [incompatible-type]
         ^
 
 References:
-   union.js:3:58
+   union.js:3:23
    3| function f1<X extends boolean, Y extends X | boolean>(x: X, y: Y) {
-                                                               ^ [1]
+                            ^^^^^^^ [1]
    union.js:4:8
    4|   x as number | string;
              ^^^^^^ [2]
@@ -2026,9 +2049,9 @@ Cannot cast `x` to `number` because `boolean` [1] is incompatible with `number` 
         ^
 
 References:
-   union.js:3:58
+   union.js:3:23
    3| function f1<X extends boolean, Y extends X | boolean>(x: X, y: Y) {
-                                                               ^ [1]
+                            ^^^^^^^ [1]
    union.js:9:8
    9|   x as number; // nope
              ^^^^^^ [2]
@@ -2043,13 +2066,13 @@ Cannot cast `y` to `X` because `boolean` [1] is incompatible with `X` [2]. [inco
            ^
 
 References:
-   union.js:3:64
+   union.js:3:46
     3| function f1<X extends boolean, Y extends X | boolean>(x: X, y: Y) {
-                                                                      ^ [1]
-   union.js:17:10
-   17|     y as X; // nope
-                ^ [2]
+                                                    ^^^^^^^ [1]
+   union.js:3:13
+    3| function f1<X extends boolean, Y extends X | boolean>(x: X, y: Y) {
+                   ^ [2]
 
 
 
-Found 118 errors
+Found 119 errors

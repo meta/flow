@@ -350,9 +350,9 @@ different type is desired.
                  ^^^^^
 
 References:
-   -:3:26
+   -:3:16
    3| function cache<T>(value: T): T {
-                               ^ [1]
+                     ^ [1]
    -:2:14
    2| let cached = null; // Error: only assigned by null and in generic context
                    ^^^^ [2]

@@ -195,7 +195,6 @@ pub struct FrozenMetadata {
     pub max_workers: i32,
     pub missing_module_generators: Arc<[(Regex, String)]>,
     pub no_implicit_override: bool,
-    pub no_reposition: bool,
     pub no_unchecked_indexed_access: bool,
     pub package_boundary: bool,
     pub projects_options: Arc<ProjectsOptions>,
@@ -256,7 +255,6 @@ impl Default for FrozenMetadata {
             max_workers: 0,
             missing_module_generators: Arc::from([]),
             no_implicit_override: false,
-            no_reposition: false,
             no_unchecked_indexed_access: false,
             package_boundary: false,
             projects_options: Arc::new(ProjectsOptions::default()),
@@ -1076,7 +1074,6 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
             max_workers: options.max_workers,
             missing_module_generators: options.missing_module_generators.dupe(),
             no_implicit_override: options.no_implicit_override,
-            no_reposition: options.no_reposition,
             no_unchecked_indexed_access: options.no_unchecked_indexed_access,
             package_boundary: options.package_boundary,
             projects_options: options.projects_options.dupe(),
@@ -2575,10 +2572,6 @@ impl<'a> Context<'a> {
 
     pub fn no_implicit_override(&self) -> bool {
         self.inner().metadata.frozen.no_implicit_override
-    }
-
-    pub fn no_reposition(&self) -> bool {
-        self.inner().metadata.frozen.no_reposition
     }
 
     pub fn no_unchecked_indexed_access(&self) -> bool {

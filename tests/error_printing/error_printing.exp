@@ -18,13 +18,16 @@ Cannot call `map.set` with `new A()` bound to `value` because `A` [1] is incompa
 [incompatible-type]
 
    positining.js:43:11
-   43|   map.set(new A());
-                 ^^^^^^^ [1]
+     43|   map.set(new A());
+                   ^^^^^^^
 
 References:
-   positining.js:38:17
-   38| var m = new Map<Array<string>>();
-                       ^^^^^^^^^^^^^ [2]
+   positining.js:36:7
+     36| class A {}
+               ^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:18:6

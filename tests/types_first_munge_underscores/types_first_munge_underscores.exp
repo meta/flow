@@ -13,9 +13,9 @@ Cannot assign `1` to `a._x` because property `_x` is missing in `A` [1]. [prop-m
         ^^
 
 References:
-   import.js:5:11
-   5| const a = new A;
-                ^^^^^ [1]
+   class.js:3:7
+   3| class A {
+            ^ [1]
 
 
 
@@ -31,9 +31,9 @@ Cannot assign `1` to `a._x` because property `_x` is missing in `A` [1]. [prop-m
         ^^
 
 References:
-   import.js:5:11
-   5| const a = new A;
-                ^^^^^ [1]
+   class.js:3:7
+   3| class A {
+            ^ [1]
 
 
 

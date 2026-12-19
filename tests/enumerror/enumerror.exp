@@ -52,9 +52,14 @@ Cannot call `isActive2` with object literal bound to `ad` because in property `s
                          ^^^^^^^
 
 References:
-   enumerror.js:17:38
-   17| function isActive2(ad: {state: keyof typeof MyStates}): boolean {
-                                            ^^^^^^^^^^^^^^^ [1]
+   enumerror.js:12:16
+                      v
+   12| var MyStates = {
+   13|     PAUSED: 'PAUSED',
+   14|     ACTIVE: 'ACTIVE',
+   15|     DELETED: 'DELETED',
+   16| };
+       ^ [1]
 
 
 

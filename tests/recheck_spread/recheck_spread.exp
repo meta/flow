@@ -12,9 +12,9 @@ Cannot assign object literal to `x` because property `bar` is missing in object 
                    ^^^^^^^^ [1]
 
 References:
-   test.js:5:10
-   5| const x: X = {foo: 3};
-               ^ [2]
+   import.js:3:17
+   3| export type X = { ...{}, bar: number }; 
+                      ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:5:14
@@ -27,9 +27,9 @@ Cannot assign object literal to `x` because property `foo` is extra in object li
                    ^^^^^^^^ [1]
 
 References:
-   test.js:5:10
-   5| const x: X = {foo: 3};
-               ^ [2]
+   import.js:3:17
+   3| export type X = { ...{}, bar: number }; 
+                      ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 

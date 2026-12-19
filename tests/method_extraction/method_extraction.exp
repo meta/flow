@@ -107,9 +107,9 @@ interfaces do not track the own-ness of their properties. Try using an object ty
                 ^^^^^^ [1]
 
 References:
-   test.js:27:19
-   27| declare const i : I;
-                         ^ [2]
+   test.js:10:11
+   10| interface I {
+                 ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:84:10
@@ -122,9 +122,13 @@ interfaces do not track the own-ness of their properties. Try using an object ty
                 ^^^^^^ [1]
 
 References:
-   test.js:28:19
-   28| declare const j : J;
-                         ^ [2]
+   test.js:15:10
+                v----------
+   15| type J = interface {
+   16|     m() : void;
+   17|     n : () => void;
+   18| }
+       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:101:1

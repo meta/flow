@@ -45,9 +45,9 @@ References:
    test.js:1:16
      1| const arr = [1,2,3];
                        ^ [1]
-   <BUILTINS>/lib.es5.js:330:27
-   330|     apply<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, args?: A): R;
-                                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:286:11
+   286| interface ArrayLike<out T> {}
+                  ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:8:2
@@ -97,9 +97,9 @@ References:
    test.js:1:14
      1| const arr = [1,2,3];
                      ^ [1]
-   <BUILTINS>/lib.es5.js:330:27
-   330|     apply<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, args?: A): R;
-                                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:286:11
+   286| interface ArrayLike<out T> {}
+                  ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:2
@@ -149,9 +149,9 @@ References:
    test.js:1:16
      1| const arr = [1,2,3];
                        ^ [1]
-   <BUILTINS>/lib.es5.js:330:27
-   330|     apply<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, args?: A): R;
-                                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:286:11
+   286| interface ArrayLike<out T> {}
+                  ^^^^^^^^^ [2]
 
 
 

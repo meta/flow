@@ -27,9 +27,9 @@ References:
    all_arith.js:3:24
     3| declare const aNumber: number;
                               ^^^^^^ [1]
-   all_arith.js:6:22
-    6| declare const aDate: Date;
-                            ^^^^ [2]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:26:2
@@ -61,9 +61,9 @@ References:
    all_arith.js:3:24
     3| declare const aNumber: number;
                               ^^^^^^ [1]
-   all_arith.js:8:19
-    8| declare const aT: T;
-                         ^ [2]
+   all_arith.js:1:21
+    1| declare opaque type T;
+                           ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:28:2
@@ -180,9 +180,9 @@ References:
    all_arith.js:3:24
     3| declare const aNumber: number;
                               ^^^^^^ [1]
-   all_arith.js:6:22
-    6| declare const aDate: Date;
-                            ^^^^ [2]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:40:2
@@ -214,9 +214,9 @@ References:
    all_arith.js:3:24
     3| declare const aNumber: number;
                               ^^^^^^ [1]
-   all_arith.js:8:19
-    8| declare const aT: T;
-                         ^ [2]
+   all_arith.js:1:21
+    1| declare opaque type T;
+                           ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:42:2
@@ -316,9 +316,9 @@ References:
    all_arith.js:4:24
     4| declare const aString: string;
                               ^^^^^^ [1]
-   all_arith.js:6:22
-    6| declare const aDate: Date;
-                            ^^^^ [2]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:53:2
@@ -350,9 +350,9 @@ References:
    all_arith.js:4:24
     4| declare const aString: string;
                               ^^^^^^ [1]
-   all_arith.js:8:19
-    8| declare const aT: T;
-                         ^ [2]
+   all_arith.js:1:21
+    1| declare opaque type T;
+                           ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:55:2
@@ -466,9 +466,9 @@ References:
    all_arith.js:4:24
     4| declare const aString: string;
                               ^^^^^^ [1]
-   all_arith.js:6:22
-    6| declare const aDate: Date;
-                            ^^^^ [2]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:66:2
@@ -500,9 +500,9 @@ References:
    all_arith.js:4:24
     4| declare const aString: string;
                               ^^^^^^ [1]
-   all_arith.js:8:19
-    8| declare const aT: T;
-                         ^ [2]
+   all_arith.js:1:21
+    1| declare opaque type T;
+                           ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:68:2
@@ -585,9 +585,9 @@ References:
    all_arith.js:5:24
     5| declare const aBigint: bigint;
                               ^^^^^^ [1]
-   all_arith.js:6:22
-    6| declare const aDate: Date;
-                            ^^^^ [2]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:78:2
@@ -619,9 +619,9 @@ References:
    all_arith.js:5:24
     5| declare const aBigint: bigint;
                               ^^^^^^ [1]
-   all_arith.js:8:19
-    8| declare const aT: T;
-                         ^ [2]
+   all_arith.js:1:21
+    1| declare opaque type T;
+                           ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:80:2
@@ -704,9 +704,9 @@ References:
    all_arith.js:5:24
     5| declare const aBigint: bigint;
                               ^^^^^^ [1]
-   all_arith.js:6:22
-    6| declare const aDate: Date;
-                            ^^^^ [2]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:90:2
@@ -738,9 +738,9 @@ References:
    all_arith.js:5:24
     5| declare const aBigint: bigint;
                               ^^^^^^ [1]
-   all_arith.js:8:19
-    8| declare const aT: T;
-                         ^ [2]
+   all_arith.js:1:21
+    1| declare opaque type T;
+                           ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:92:2
@@ -820,9 +820,9 @@ Cannot use operator `+` with operands `Date` [1] and `Date` [1] [unsafe-addition
          ^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:101:2
@@ -834,9 +834,9 @@ Cannot use operator `+` with operands `Date` [1] and `boolean` [2] [unsafe-addit
          ^^^^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:7:25
      7| declare const aBoolean: boolean;
                                 ^^^^^^^ [2]
@@ -851,12 +851,12 @@ Cannot use operator `+` with operands `Date` [1] and `unknown` [2] [unsafe-addit
          ^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [2]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:103:2
@@ -868,9 +868,9 @@ Cannot use operator `+` with operands `Date` [1] and `null` [2] [unsafe-addition
          ^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:103:10
    103| (aDate + null); // error
                  ^^^^ [2]
@@ -885,9 +885,9 @@ Cannot use operator `+` with operands `Date` [1] and `Array<empty>` [2] [unsafe-
          ^^^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:11:24
     11| declare const anArray: Array<empty>
                                ^^^^^^^^^^^^ [2]
@@ -902,9 +902,9 @@ Cannot use operator `+` with operands `Date` [1] and `{}` [2] [unsafe-addition]
          ^^^^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:12:25
     12| declare const anObject: {}
                                 ^^ [2]
@@ -919,9 +919,9 @@ Cannot use operator `+` with operands `Date` [1] and `unknown` [2] [unsafe-addit
          ^^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:13:23
     13| declare const aMixed: unknown;
                               ^^^^^^^ [2]
@@ -936,9 +936,9 @@ Cannot use operator `*` with operands `Date` [1] and `Date` [1] [unsafe-arithmet
          ^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:112:2
@@ -950,9 +950,9 @@ Cannot use operator `*` with operands `Date` [1] and `boolean` [2] [unsafe-arith
          ^^^^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:7:25
      7| declare const aBoolean: boolean;
                                 ^^^^^^^ [2]
@@ -967,12 +967,12 @@ Cannot use operator `*` with operands `Date` [1] and `unknown` [2] [unsafe-arith
          ^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [2]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:114:2
@@ -984,9 +984,9 @@ Cannot use operator `*` with operands `Date` [1] and `null` [2] [unsafe-arithmet
          ^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:114:10
    114| (aDate * null); // error
                  ^^^^ [2]
@@ -1001,9 +1001,9 @@ Cannot use operator `*` with operands `Date` [1] and `Array<empty>` [2] [unsafe-
          ^^^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:11:24
     11| declare const anArray: Array<empty>
                                ^^^^^^^^^^^^ [2]
@@ -1018,9 +1018,9 @@ Cannot use operator `*` with operands `Date` [1] and `{}` [2] [unsafe-arithmetic
          ^^^^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:12:25
     12| declare const anObject: {}
                                 ^^ [2]
@@ -1035,9 +1035,9 @@ Cannot use operator `*` with operands `Date` [1] and `unknown` [2] [unsafe-arith
          ^^^^^^^^^^^^^^
 
 References:
-   all_arith.js:6:22
-     6| declare const aDate: Date;
-                             ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [1]
    all_arith.js:13:23
     13| declare const aMixed: unknown;
                               ^^^^^^^ [2]
@@ -1069,9 +1069,9 @@ References:
    all_arith.js:7:25
      7| declare const aBoolean: boolean;
                                 ^^^^^^^ [1]
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [2]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:124:2
@@ -1168,9 +1168,9 @@ References:
    all_arith.js:7:25
      7| declare const aBoolean: boolean;
                                 ^^^^^^^ [1]
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [2]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:134:2
@@ -1250,9 +1250,9 @@ Cannot use operator `+` with operands `unknown` [1] and `unknown` [1] [unsafe-ad
          ^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:143:2
@@ -1264,9 +1264,9 @@ Cannot use operator `+` with operands `unknown` [1] and `null` [2] [unsafe-addit
          ^^^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
    all_arith.js:143:7
    143| (aT + null); // error
               ^^^^ [2]
@@ -1281,9 +1281,9 @@ Cannot use operator `+` with operands `unknown` [1] and `Array<empty>` [2] [unsa
          ^^^^^^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
    all_arith.js:11:24
     11| declare const anArray: Array<empty>
                                ^^^^^^^^^^^^ [2]
@@ -1298,9 +1298,9 @@ Cannot use operator `+` with operands `unknown` [1] and `{}` [2] [unsafe-additio
          ^^^^^^^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
    all_arith.js:12:25
     12| declare const anObject: {}
                                 ^^ [2]
@@ -1315,9 +1315,9 @@ Cannot use operator `+` with operands `unknown` [1] and `unknown` [2] [unsafe-ad
          ^^^^^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
    all_arith.js:13:23
     13| declare const aMixed: unknown;
                               ^^^^^^^ [2]
@@ -1332,9 +1332,9 @@ Cannot use operator `*` with operands `unknown` [1] and `unknown` [1] [unsafe-ar
          ^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:152:2
@@ -1346,9 +1346,9 @@ Cannot use operator `*` with operands `unknown` [1] and `null` [2] [unsafe-arith
          ^^^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
    all_arith.js:152:7
    152| (aT * null); // error
               ^^^^ [2]
@@ -1363,9 +1363,9 @@ Cannot use operator `*` with operands `unknown` [1] and `Array<empty>` [2] [unsa
          ^^^^^^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
    all_arith.js:11:24
     11| declare const anArray: Array<empty>
                                ^^^^^^^^^^^^ [2]
@@ -1380,9 +1380,9 @@ Cannot use operator `*` with operands `unknown` [1] and `{}` [2] [unsafe-arithme
          ^^^^^^^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
    all_arith.js:12:25
     12| declare const anObject: {}
                                 ^^ [2]
@@ -1397,9 +1397,9 @@ Cannot use operator `*` with operands `unknown` [1] and `unknown` [2] [unsafe-ar
          ^^^^^^^^^^^
 
 References:
-   all_arith.js:8:19
-     8| declare const aT: T;
-                          ^ [1]
+   all_arith.js:1:21
+     1| declare opaque type T;
+                            ^ [1]
    all_arith.js:13:23
     13| declare const aMixed: unknown;
                               ^^^^^^^ [2]

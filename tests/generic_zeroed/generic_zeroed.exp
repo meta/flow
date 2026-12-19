@@ -21,9 +21,9 @@ Cannot return `a && b` because `string` [1] is incompatible with `A` [2]. [incom
                     ^
 
 References:
-   logic.js:2:57
+   logic.js:2:40
    2| function f<A extends string, B extends string>(a: A, b: B): A {
-                                                              ^ [1]
+                                             ^^^^^^ [1]
    logic.js:2:61
    2| function f<A extends string, B extends string>(a: A, b: B): A {
                                                                   ^ [2]
@@ -38,9 +38,9 @@ Cannot return `a && b` because `unknown` [1] is incompatible with `A` [2]. [inco
                     ^
 
 References:
-   logic2.js:2:27
+   logic2.js:2:15
    2| function f<A, B>(a: A, b: B): A {
-                                ^ [1]
+                    ^ [1]
    logic2.js:2:31
    2| function f<A, B>(a: A, b: B): A {
                                     ^ [2]
@@ -79,9 +79,9 @@ References:
    reduce.js:8:27
       8|     ((prevnum, curnum) => curnum + prevnum),
                                    ^^^^^^^^^^^^^^^^ [1]
-   reduce.js:7:22
-      7|   return nums.reduce<T>(
-                              ^ [2]
+   reduce.js:3:25
+      3| function mergeNumsError<T extends number>(
+                                 ^ [2]
    <BUILTINS>/lib.es5.js:1451:5
    1451|     reduce(callbackfn: (previousValue: T, currentValue: T, currentIndex: number, array: T[]) => T): T;
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]

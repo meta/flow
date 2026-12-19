@@ -858,7 +858,7 @@ References:
                     ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ functions.js:43:1
+Error ----------------------------------------------------------------------------------------------- functions.js:43:11
 
 Cannot call `badHolder.inc` because in property `count`: `string` [1] is not exactly the same as `number` [2].
 [incompatible-type]
@@ -868,9 +868,9 @@ The above-mentioned two types must be the same because property `count` is invar
 - Or make property `count` in `{count: number, ...}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
-   functions.js:43:1
+   functions.js:43:11
    43| badHolder.inc(2); // ERROR
-       ^^^^^^^^^
+                 ^^^
 
 References:
    functions.js:42:28
@@ -1335,9 +1335,9 @@ Cannot assign `inner()` to `bad` because `unknown` [1] is incompatible with `num
                              ^^^^^^^
 
 References:
-   generators_this_and_closure.js:48:29
+   generators_this_and_closure.js:48:13
    48| /** @type {<T>(this: { tag: T }) => () => T} */
-                                   ^ [1]
+                   ^ [1]
    generators_this_and_closure.js:51:14
    51|   const bad: number = inner(); // ERROR
                     ^^^^^^ [2]
@@ -1852,9 +1852,9 @@ Cannot assign `'bad'` to `forwardTypeof` because `"bad"` [1] is incompatible wit
                                      ^^^^^ [1]
 
 References:
-   generators_this_and_closure.js:192:12
-   192| /** @type {typeof laterVal} */
-                   ^^^^^^^^^^^^^^^ [2]
+   generators_this_and_closure.js:194:18
+   194| const laterVal = 42;
+                         ^^ [2]
 
 
 Error ---------------------------------------------------------------------------- generators_this_and_closure.js:198:26
@@ -1880,9 +1880,9 @@ Cannot assign `'nope'` to `keyofVal` because property `nope` is missing in `Info
                                 ^^^^^^
 
 References:
-   generators_this_and_closure.js:199:18
-   199| /** @type {keyof Info} */
-                         ^^^^ [1]
+   generators_this_and_closure.js:196:13
+   196| type Info = { id: number, name: string };
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------- generators_this_and_closure.js:202:44
@@ -2829,9 +2829,9 @@ Cannot assign `forwardRef` to `forwardBad` because `LaterType` [1] is incompatib
                                   ^^^^^^^^^^
 
 References:
-   variables.js:88:12
-   88| /** @type {LaterType} */
-                  ^^^^^^^^^ [1]
+   variables.js:90:18
+   90| type LaterType = string;
+                        ^^^^^^ [1]
    variables.js:92:19
    92| const forwardBad: number = forwardRef; // ERROR
                          ^^^^^^ [2]
@@ -2863,9 +2863,9 @@ Cannot assign `ver` to `badVer` because `42` [1] is incompatible with `string` [
                                ^^^
 
 References:
-   variables.js:100:12
-   100| /** @type {typeof import('./types').version} */
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   types.js:4:24
+     4| export const version = 42;
+                               ^^ [1]
    variables.js:102:15
    102| const badVer: string = ver; // ERROR
                       ^^^^^^ [2]

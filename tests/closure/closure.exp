@@ -247,20 +247,20 @@ Cannot cast `withDefaults(...)` to `(args: {b: string}) => () => string` because
 extra in `{b: string}` [1] but missing in `{}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
    callback_writes.js:26:1
-       v------------
-   26| withDefaults(
-   27|   {a: 1},
-   28|   ({a, b}) => () => b,
-   29| ) as (args: {b: string}) => () => string; // ERROR
-       ^
+         v------------
+     26| withDefaults(
+     27|   {a: 1},
+     28|   ({a, b}) => () => b,
+     29| ) as (args: {b: string}) => () => string; // ERROR
+         ^
 
 References:
    callback_writes.js:29:13
-   29| ) as (args: {b: string}) => () => string; // ERROR
-                   ^^^^^^^^^^^ [1]
-   callback_writes_helper.js:8:11
-    8| ): (args: Omit<TArgs, keyof TDefaults>) => TResult {
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     29| ) as (args: {b: string}) => () => string; // ERROR
+                     ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- callback_writes.js:28:21

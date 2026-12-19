@@ -1416,7 +1416,6 @@ where
 pub fn make_intermediate_error<L, F, G>(
     loc_of_aloc: F,
     speculation: bool,
-    no_reposition: bool,
     error: &FlowError<L>,
     is_lib: G,
 ) -> IntermediateError<L>
@@ -1655,7 +1654,6 @@ where
     fn unwrap_use_ops<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug>(
         loc_of_aloc: impl Fn(&L) -> Loc + Clone,
         speculation: bool,
-        no_reposition: bool,
         initial_allow_lower_prop_loc: LowerPropLoc,
         initial_fallback_loc: Option<Loc>,
     ) -> impl Fn(
@@ -2032,7 +2030,6 @@ where
                 )
                     -> Option<(VirtualReason<L>, VirtualReason<L>)>,
                 speculation: bool,
-                no_reposition: bool,
                 allow_lower_prop_loc: LowerPropLoc,
                 fallback_loc: Option<&Loc>,
                 at_top_level: bool,
@@ -2174,7 +2171,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc,
                                 fallback_loc,
                                 at_top_level,
@@ -2980,7 +2976,6 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            no_reposition,
                             LowerPropLoc::Disallowed,
                             None,
                             false,
@@ -3169,7 +3164,6 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            no_reposition,
                             allow_lower_prop_loc.with_inner_frame(),
                             None,
                             false,
@@ -3204,7 +3198,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow,
                                 fallback_loc,
                                 false,
@@ -3222,7 +3215,6 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            no_reposition,
                             allow_lower_prop_loc,
                             fallback_loc,
                             at_top_level,
@@ -3270,7 +3262,6 @@ where
                                         loop_to_form_access_chain,
                                         opt_incompatibility_pair,
                                         speculation,
-                                        no_reposition,
                                         next_allow,
                                         None,
                                         !saw_tapp && at_top_level,
@@ -3295,7 +3286,6 @@ where
                                     loop_to_form_access_chain,
                                     opt_incompatibility_pair,
                                     speculation,
-                                    no_reposition,
                                     allow_lower_prop_loc,
                                     fallback_loc,
                                     at_top_level,
@@ -3313,7 +3303,6 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            no_reposition,
                             allow_lower_prop_loc.with_inner_frame(),
                             None,
                             false,
@@ -3329,7 +3318,6 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            no_reposition,
                             allow_lower_prop_loc.disallow_immediate_prop(),
                             None,
                             false,
@@ -3355,7 +3343,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 LowerPropLoc::Disallowed,
                                 None,
                                 false,
@@ -3383,12 +3370,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
-                                if no_reposition {
-                                    allow_lower_prop_loc.with_inner_frame()
-                                } else {
-                                    LowerPropLoc::Disallowed
-                                },
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
                             )
@@ -3405,7 +3387,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc,
                                 fallback_loc,
                                 at_top_level,
@@ -3455,7 +3436,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -3490,7 +3470,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 LowerPropLoc::Disallowed,
                                 None,
                                 false,
@@ -3510,7 +3489,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -3547,7 +3525,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 fallback_loc,
                                 false,
@@ -3573,7 +3550,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc,
                                 fallback_loc,
                                 at_top_level,
@@ -3597,7 +3573,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc,
                                 fallback_loc,
                                 at_top_level,
@@ -3621,7 +3596,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc,
                                 fallback_loc,
                                 at_top_level,
@@ -3653,7 +3627,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc,
                                 fallback_loc,
                                 at_top_level,
@@ -3698,7 +3671,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 next_allow,
                                 None,
                                 false,
@@ -3722,7 +3694,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 LowerPropLoc::Disallowed,
                                 None,
                                 false,
@@ -3745,7 +3716,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc,
                                 fallback_loc,
                                 at_top_level,
@@ -3768,7 +3738,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc,
                                 fallback_loc,
                                 at_top_level,
@@ -3824,7 +3793,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -3877,7 +3845,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -3906,7 +3873,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -3935,7 +3901,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 LowerPropLoc::Disallowed,
                                 None,
                                 false,
@@ -3996,7 +3961,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -4053,7 +4017,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -4103,7 +4066,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -4146,7 +4108,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 LowerPropLoc::Disallowed,
                                 None,
                                 false,
@@ -4174,7 +4135,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 LowerPropLoc::Disallowed,
                                 None,
                                 false,
@@ -4234,7 +4194,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
@@ -4301,7 +4260,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 chain_allow_lower_prop_loc,
                                 None,
                                 false,
@@ -4366,7 +4324,6 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                no_reposition,
                                 chain_allow_lower_prop_loc,
                                 None,
                                 false,
@@ -4386,7 +4343,6 @@ where
                 &loop_to_form_access_chain,
                 &opt_incompatibility_pair,
                 speculation,
-                no_reposition,
                 initial_allow_lower_prop_loc,
                 initial_fallback_loc.as_ref(),
                 true,
@@ -4411,7 +4367,6 @@ where
         let unwrapper = unwrap_use_ops(
             &loc_of_aloc,
             speculation,
-            no_reposition,
             LowerPropLoc::Allowed {
                 has_inner_frame: false,
             },
@@ -4638,7 +4593,6 @@ where
             use_op: &VirtualUseOp<L>,
             state: LowerPropLoc,
             stop_at: Option<&VirtualUseOp<L>>,
-            no_reposition: bool,
         ) -> LowerPropLoc {
             if !state.is_allowed() || stop_at.is_some_and(|outer| outer == use_op) {
                 return state;
@@ -4646,14 +4600,11 @@ where
             match use_op.deref() {
                 VirtualUseOpInner::Op(_) => state,
                 VirtualUseOpInner::Frame(frame, inner) => match frame {
-                    VirtualFrameUseOp::UnifyFlip => use_op_allows_lower_prop_loc(
-                        inner,
-                        state.after_unify_flip(inner),
-                        stop_at,
-                        no_reposition,
-                    ),
+                    VirtualFrameUseOp::UnifyFlip => {
+                        use_op_allows_lower_prop_loc(inner, state.after_unify_flip(inner), stop_at)
+                    }
                     f if is_transparent_for_lower_prop_loc(f) => {
-                        use_op_allows_lower_prop_loc(inner, state, stop_at, no_reposition)
+                        use_op_allows_lower_prop_loc(inner, state, stop_at)
                     }
                     VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..)
                     | VirtualFrameUseOp::ArrayElementCompatibility(..)
@@ -4661,6 +4612,7 @@ where
                     | VirtualFrameUseOp::IndexerKeyCompatibility(..)
                     | VirtualFrameUseOp::TypeArgCompatibility(..)
                     | VirtualFrameUseOp::UnionRepresentative(..)
+                    | VirtualFrameUseOp::RendersCompatibility(..)
                     // Speculation errors anchor on the outer object/intersection/component reason
                     // (which is repositioned even for callable objects and components), so
                     // `from_call_prop` and `ReactConfigCheck` inside a branch do not restrict
@@ -4671,29 +4623,13 @@ where
                     | VirtualFrameUseOp::FunRestParam { .. }
                     | VirtualFrameUseOp::FunReturn(..)
                     | VirtualFrameUseOp::FunMissingArg(..)
-                    | VirtualFrameUseOp::TypeGuardCompatibility => use_op_allows_lower_prop_loc(
-                        inner,
-                        state.with_inner_frame(),
-                        stop_at,
-                        no_reposition,
-                    ),
-                    VirtualFrameUseOp::RendersCompatibility(..) if no_reposition => {
-                        use_op_allows_lower_prop_loc(
-                            inner,
-                            state.with_inner_frame(),
-                            stop_at,
-                            no_reposition,
-                        )
+                    | VirtualFrameUseOp::TypeGuardCompatibility => {
+                        use_op_allows_lower_prop_loc(inner, state.with_inner_frame(), stop_at)
                     }
                     VirtualFrameUseOp::PropertyCompatibility(
                         deref!(PropertyCompatibilityData { prop, .. }),
                     ) if !prop.as_ref().is_some_and(|p| p.matches_str("$call")) => {
-                        use_op_allows_lower_prop_loc(
-                            inner,
-                            state.with_inner_frame(),
-                            stop_at,
-                            no_reposition,
-                        )
+                        use_op_allows_lower_prop_loc(inner, state.with_inner_frame(), stop_at)
                     }
                     _ => LowerPropLoc::Disallowed,
                 },
@@ -4705,7 +4641,6 @@ where
             branches: &[FlowErrorMessage<L>],
             branch_stop_at: Option<&VirtualUseOp<L>>,
             outer_stop_at: Option<&VirtualUseOp<L>>,
-            no_reposition: bool,
         ) -> LowerPropLoc {
             if branches.is_empty() {
                 return LowerPropLoc::Disallowed;
@@ -4714,17 +4649,13 @@ where
                 has_inner_frame: false,
             };
             for branch in branches {
-                state = state.join(branch_allows_lower_prop_loc(
-                    branch,
-                    branch_stop_at,
-                    no_reposition,
-                ));
+                state = state.join(branch_allows_lower_prop_loc(branch, branch_stop_at));
                 if !state.is_allowed() {
                     return LowerPropLoc::Disallowed;
                 }
             }
             match outer_use_op {
-                Some(u) => use_op_allows_lower_prop_loc(u, state, outer_stop_at, no_reposition),
+                Some(u) => use_op_allows_lower_prop_loc(u, state, outer_stop_at),
                 None => state,
             }
         }
@@ -4732,7 +4663,6 @@ where
         fn branch_allows_lower_prop_loc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             msg: &FlowErrorMessage<L>,
             stop_at: Option<&VirtualUseOp<L>>,
-            no_reposition: bool,
         ) -> LowerPropLoc {
             let allow = LowerPropLoc::Allowed {
                 has_inner_frame: false,
@@ -4744,29 +4674,21 @@ where
                         branches,
                         ..
                     }),
-                ) => branches_check(Some(use_op), branches, None, stop_at, no_reposition),
+                ) => branches_check(Some(use_op), branches, None, stop_at),
                 FlowErrorMessage::EIncompatibleSpeculation(
                     deref!(EIncompatibleSpeculationData {
                         use_op,
                         branches,
                         ..
                     }),
-                ) => branches_check(
-                    use_op.as_ref(),
-                    branches,
-                    use_op.as_ref(),
-                    stop_at,
-                    no_reposition,
-                ),
+                ) => branches_check(use_op.as_ref(), branches, use_op.as_ref(), stop_at),
                 FlowErrorMessage::EIncompatibleTypesWithUseOp(
                     deref!(EIncompatibleTypesWithUseOpData {
                         use_op,
                         branches,
                         ..
                     }),
-                ) if !branches.is_empty() => {
-                    branches_check(Some(use_op), branches, None, stop_at, no_reposition)
-                }
+                ) if !branches.is_empty() => branches_check(Some(use_op), branches, None, stop_at),
                 FlowErrorMessage::EClassToObject(deref!(EClassToObjectData { use_op, .. }))
                 | FlowErrorMessage::EHookIncompatible(
                     deref!(EHookIncompatibleData { use_op, .. }),
@@ -4780,25 +4702,13 @@ where
                 | FlowErrorMessage::ETypeGuardFuncIncompatibility { use_op, .. }
                 | FlowErrorMessage::ETypeGuardIndexMismatch { use_op, .. }
                 | FlowErrorMessage::ETypeGuardImpliesMismatch { use_op, .. } => {
-                    use_op_allows_lower_prop_loc(use_op, allow, stop_at, no_reposition)
+                    use_op_allows_lower_prop_loc(use_op, allow, stop_at)
                 }
                 _ => util_use_op_of_msg(
                     allow,
-                    |u| use_op_allows_lower_prop_loc(u, allow, stop_at, no_reposition),
+                    |u| use_op_allows_lower_prop_loc(u, allow, stop_at),
                     msg,
                 ),
-            }
-        }
-
-        fn branch_is_does_not_render<L: Dupe>(err: &IntermediateError<L>) -> bool {
-            match &err.message {
-                ErrorMessage::SingletonMessage { message, .. }
-                | ErrorMessage::SingletonMessageWithExample { message, .. } => {
-                    matches!(message, Message::MessageDoesNotRenderWithPrintedTypes(_))
-                }
-                ErrorMessage::SpeculationMessage { branches, .. } => {
-                    branches.iter().any(|(_, b)| branch_is_does_not_render(b))
-                }
             }
         }
 
@@ -4807,8 +4717,7 @@ where
             FlowErrorMessage::EIncompatibleSpeculation(..)
         )
         .then_some(&use_op);
-        let branches_allow_lower_prop_loc =
-            branches_check(None, &branches, stop_at, None, no_reposition);
+        let branches_allow_lower_prop_loc = branches_check(None, &branches, stop_at, None);
 
         let speculation_errors: Vec<(i32, IntermediateError<L>)> = branches
             .into_iter()
@@ -4818,7 +4727,6 @@ where
                 let intermediate = make_intermediate_error(
                     loc_of_aloc.clone(),
                     true,
-                    no_reposition,
                     &branch_error,
                     is_lib.clone(),
                 );
@@ -4826,20 +4734,9 @@ where
             })
             .collect();
 
-        let branches_allow_lower_prop_loc = if !no_reposition
-            && speculation_errors
-                .iter()
-                .any(|(_, branch)| branch_is_does_not_render(branch))
-        {
-            LowerPropLoc::Disallowed
-        } else {
-            branches_allow_lower_prop_loc
-        };
-
         let unwrapper = unwrap_use_ops(
             &loc_of_aloc,
             speculation,
-            no_reposition,
             branches_allow_lower_prop_loc,
             None,
         );
@@ -5213,13 +5110,8 @@ where
                 )),
             );
             let example_error = error_of_msg(source_file.dupe(), *example);
-            let example = make_intermediate_error(
-                loc_of_aloc.clone(),
-                true,
-                no_reposition,
-                &example_error,
-                is_lib.clone(),
-            );
+            let example =
+                make_intermediate_error(loc_of_aloc.clone(), true, &example_error, is_lib.clone());
             outer.message = match outer.message {
                 ErrorMessage::SingletonMessage {
                     message,
@@ -12669,7 +12561,6 @@ pub fn make_errors_printable<F, G, H>(
     loc_of_aloc: F,
     get_ast: G,
     strip_root: Option<&std::path::Path>,
-    no_reposition: bool,
     errors: ErrorSet,
     is_lib: H,
 ) -> ConcreteLocPrintableErrorSet
@@ -12679,13 +12570,8 @@ where
     H: Fn(&FileKey) -> bool + Clone,
 {
     errors.fold(ConcreteLocPrintableErrorSet::empty(), |mut acc, err| {
-        let intermediate = make_intermediate_error(
-            loc_of_aloc.clone(),
-            false,
-            no_reposition,
-            &err,
-            is_lib.clone(),
-        );
+        let intermediate =
+            make_intermediate_error(loc_of_aloc.clone(), false, &err, is_lib.clone());
         let printable = to_printable_error(
             loc_of_aloc.clone(),
             get_ast.clone(),

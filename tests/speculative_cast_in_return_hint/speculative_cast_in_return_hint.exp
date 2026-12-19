@@ -12,18 +12,18 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   lib.d.ts:20:39
-    20| declare function fetchLike(): Promise<Response>;
-                                              ^^^^^^^^ [2]
-   test.js:20:34
-    20|   return (fetchLike() as Promise<ExpectedResponse>).then( // error
-                                         ^^^^^^^^^^^^^^^^ [3]
-   lib.d.ts:14:21
-    14|   readonly headers: Headers;
-                            ^^^^^^^ [4]
-   test.js:13:12
-    13|   headers: RequiredHeaders;
-                   ^^^^^^^^^^^^^^^ [5]
+   lib.d.ts:12:11
+    12| interface Response {
+                  ^^^^^^^^ [2]
+   test.js:11:11
+    11| interface ExpectedResponse {
+                  ^^^^^^^^^^^^^^^^ [3]
+   lib.iterable.d.ts:5:11
+     5| interface Headers {
+                  ^^^^^^^ [4]
+   test.js:3:11
+     3| interface RequiredHeaders {
+                  ^^^^^^^^^^^^^^^ [5]
 
 
 

@@ -1133,9 +1133,9 @@ Cannot cast `(new Foo()).selfTyped` to `number` because `Foo` [1] is incompatibl
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   scoping.js:5:14
-    5|   selfTyped: Foo;
-                    ^^^ [1]
+   scoping.js:3:7
+    3| class Foo {
+             ^^^ [1]
    scoping.js:31:24
    31| new Foo().selfTyped as number; // Error: Foo ~> number
                               ^^^^^^ [2]
@@ -1150,9 +1150,9 @@ Cannot cast `Foo.selfTyped` to `number` because `Foo` [1] is incompatible with `
        ^^^^^^^^^^^^^
 
 References:
-   scoping.js:9:21
-    9|   static selfTyped: Foo;
-                           ^^^ [1]
+   scoping.js:3:7
+    3| class Foo {
+             ^^^ [1]
    scoping.js:33:18
    33| Foo.selfTyped as number; // Error: Foo ~> number
                         ^^^^^^ [2]
@@ -1168,9 +1168,9 @@ Cannot cast `(new Foo()).selfTypedInit` to `number` because `Foo` [1] is incompa
        ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   scoping.js:6:18
-    6|   selfTypedInit: Foo = new Foo();
-                        ^^^ [1]
+   scoping.js:3:7
+    3| class Foo {
+             ^^^ [1]
    scoping.js:36:28
    36| new Foo().selfTypedInit as number; // Error: Foo ~> number
                                   ^^^^^^ [2]
@@ -1185,9 +1185,9 @@ Cannot cast `Foo.selfTypedInit` to `number` because `Foo` [1] is incompatible wi
        ^^^^^^^^^^^^^^^^^
 
 References:
-   scoping.js:10:25
-   10|   static selfTypedInit: Foo = new Foo();
-                               ^^^ [1]
+   scoping.js:3:7
+    3| class Foo {
+             ^^^ [1]
    scoping.js:38:22
    38| Foo.selfTypedInit as number; // Error: Foo ~> number
                             ^^^^^^ [2]

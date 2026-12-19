@@ -11,9 +11,9 @@ References:
    test.js:8:11
    8| const y = <Component bar={3} />; // Error missing foo, got bar
                 ^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:4:27
-   4| function Component(props: Props): React.Node { return null }
-                                ^^^^^ [2]
+   test.js:3:14
+   3| type Props = { foo: number }
+                   ^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:8:12
@@ -29,9 +29,9 @@ References:
    test.js:8:11
    8| const y = <Component bar={3} />; // Error missing foo, got bar
                 ^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:4:27
-   4| function Component(props: Props): React.Node { return null }
-                                ^^^^^ [2]
+   test.js:3:14
+   3| type Props = { foo: number }
+                   ^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:13:22

@@ -10,9 +10,9 @@ References:
    test.js:10:35
    10| function flowsSomethingToQueue(x: number): Queue {
                                          ^^^^^^ [1]
-   test.js:10:44
-   10| function flowsSomethingToQueue(x: number): Queue {
-                                                  ^^^^^ [2]
+   flow-typed/decls.js:1:28
+    1| declare export opaque type Queue;
+                                  ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:14:10
@@ -24,9 +24,9 @@ Cannot return `q` because `Queue` [1] is incompatible with `number` [2]. [incomp
                 ^
 
 References:
-   test.js:13:35
-   13| function flowsQueueToSomething(q: Queue): number {
-                                         ^^^^^ [1]
+   flow-typed/decls.js:1:28
+    1| declare export opaque type Queue;
+                                  ^^^^^ [1]
    test.js:13:43
    13| function flowsQueueToSomething(q: Queue): number {
                                                  ^^^^^^ [2]
@@ -45,9 +45,9 @@ References:
    test.js:18:9
    18| var y = c + 1; // Fine, since Counter is a number.
                ^^^^^ [1]
-   flow-typed/decls.js:8:39
-    8| declare function counter_to_number(c: Counter): number;
-                                             ^^^^^^^ [2]
+   flow-typed/decls.js:6:28
+    6| declare export opaque type Counter: number;
+                                  ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:28:10

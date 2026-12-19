@@ -44,9 +44,9 @@ Cannot cast `instance` to `ExactObjectType` because `C` [1] is incompatible with
        ^^^^^^^^
 
 References:
-   test.js:9:25
-    9| declare const instance: C;
-                               ^ [1]
+   test.js:6:15
+    6| declare class C {
+                     ^ [1]
    test.js:18:13
    18| instance as ExactObjectType; // error
                    ^^^^^^^^^^^^^^^ [2]
@@ -216,9 +216,9 @@ Cannot cast `t` to `{}` because inexact `{...}` [1] is incompatible with exact `
          ^
 
 References:
-   test.js:55:42
+   test.js:55:22
    55| function f<T extends ExactObjectType>(t: T): T {
-                                                ^ [1]
+                            ^^^^^^^^^^^^^^^ [1]
    test.js:57:8
    57|   t as {}; // error
               ^^ [2]

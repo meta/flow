@@ -16,37 +16,31 @@ References:
                                                             ^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- generic_inference.js:8:1
+Error ---------------------------------------------------------------------------------------- generic_inference.js:8:26
 
 Cannot cast `viaComponentProps(...).name` to `number` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   generic_inference.js:8:1
-   8| viaComponentProps({name: 'a'}).name as number; // error: string ~> number
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    generic_inference.js:8:26
    8| viaComponentProps({name: 'a'}).name as number; // error: string ~> number
                                ^^^ [1]
+
+References:
    generic_inference.js:8:40
    8| viaComponentProps({name: 'a'}).name as number; // error: string ~> number
                                              ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- generic_inference.js:22:1
+Error --------------------------------------------------------------------------------------- generic_inference.js:22:22
 
 Cannot cast `viaModalProps(...).name` to `number` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   generic_inference.js:22:1
-   22| viaModalProps({name: 'a', onHide: () => {}}).name as number; // error: 'a' ~> number
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    generic_inference.js:22:22
    22| viaModalProps({name: 'a', onHide: () => {}}).name as number; // error: 'a' ~> number
                             ^^^ [1]
+
+References:
    generic_inference.js:22:54
    22| viaModalProps({name: 'a', onHide: () => {}}).name as number; // error: 'a' ~> number
                                                             ^^^^^^ [2]
@@ -74,9 +68,9 @@ References:
    interface_props.js:20:1
    20| <C value={1} />; // error: missing onChange
        ^^^^^^^^^^^^^^^ [1]
-   interface_props.js:18:30
-   18| const C: React.ComponentType<Props> = Input;
-                                    ^^^^^ [2]
+   interface_props.js:6:11
+    6| interface Props extends Base {
+                 ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ interface_props.js:28:2
@@ -93,17 +87,23 @@ References:
    interface_props.js:28:1
    28| <WithLabel value={1} onChange={() => {}} />; // error: missing title
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   interface_props.js:26:54
-   26| declare const WithLabel: component(title: string, ...Props);
-                                                            ^^^^^ [2]
+   interface_props.js:6:11
+    6| interface Props extends Base {
+                 ^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- interface_props.js:36:45
+Error ----------------------------------------------------------------------------------------- interface_props.js:36:25
 
 Cannot instantiate `React.ComponentType` because `NotProps` [1] is not an object. [not-an-object]
 
+   interface_props.js:36:25
    36| declare const BadClass: React.ComponentType<NotProps>; // error: not a props object
-                                                   ^^^^^^^^ [1]
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   interface_props.js:35:7
+   35| class NotProps { value: number = 0; }
+             ^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- interface_props.js:37:34
@@ -123,9 +123,9 @@ Error --------------------------------------------------------------------------
                                ^^^^^^^^^^^^^^^^
 
 References:
-   interface_props.js:42:25
-   42| component Bad(...props: Callable & Props) { // error: JSX cannot supply a callable props object
-                               ^^^^^^^^ [1]
+   interface_props.js:41:11
+   41| interface Callable { (): number; }
+                 ^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------- polymorphic_instantiation.js:14:1
@@ -139,12 +139,12 @@ in property `f` > the first parameter: property `x` is missing in `{readonly y: 
        ^^^^^^^^^^^
 
 References:
-   polymorphic_instantiation.js:6:14
-    6|   f: (props: React.ComponentProps<TPopover<T>>) => void,
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   polymorphic_instantiation.js:14:37
+   polymorphic_instantiation.js:14:84
    14| ContainerCP as TPopover<{f: (props: React.ComponentProps<TPopover<O>>) => void, z: {y: string}}>; // error: z conflicts with f
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                                                                                          ^^^^^^^^^^^ [1]
+   polymorphic_instantiation.js:10:10
+   10| type O = {x: number};
+                ^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- polymorphic_instantiation.js:14:1
@@ -158,12 +158,12 @@ in property `f` > the first parameter: property `y` is extra in `{readonly y: st
        ^^^^^^^^^^^
 
 References:
-   polymorphic_instantiation.js:6:14
-    6|   f: (props: React.ComponentProps<TPopover<T>>) => void,
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   polymorphic_instantiation.js:14:37
+   polymorphic_instantiation.js:14:84
    14| ContainerCP as TPopover<{f: (props: React.ComponentProps<TPopover<O>>) => void, z: {y: string}}>; // error: z conflicts with f
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                                                                                          ^^^^^^^^^^^ [1]
+   polymorphic_instantiation.js:10:10
+   10| type O = {x: number};
+                ^^^^^^^^^^^ [2]
 
 
 

@@ -150,13 +150,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    test.js:41:5
-   41|     foo() && foo(); // error
-           ^^^^^
+    41|     foo() && foo(); // error
+            ^^^^^
 
 References:
-   test.js:1:25
-    1| declare function foo(): Promise<void>;
-                               ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:41:5
@@ -176,13 +176,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    test.js:42:5
-     42|     foo().catch(() => {}) && foo(); // error
-             ^^^^^^^^^^^^^^^^^^^^^
+    42|     foo().catch(() => {}) && foo(); // error
+            ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1554:112
-   1554|     catch<TResult = never>(onrejected?: ((reason: any) => PromiseLike<TResult> | TResult) | undefined | null): Promise<T | TResult>;
-                                                                                                                        ^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:42:5
@@ -202,13 +202,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    test.js:43:5
-   43|     foo() && foo().catch(() => {}); // error
-           ^^^^^
+    43|     foo() && foo().catch(() => {}); // error
+            ^^^^^
 
 References:
-   test.js:1:25
-    1| declare function foo(): Promise<void>;
-                               ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:43:5

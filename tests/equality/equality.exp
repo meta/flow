@@ -8,12 +8,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
             ^^
 
 References:
-   test.js:4:21
-   4| function foo1 (o1 : T, o2 : U) {
-                          ^ [1]
-   test.js:4:29
-   4| function foo1 (o1 : T, o2 : U) {
-                                  ^ [2]
+   test.js:1:10
+   1| type T = 3 | 4;
+               ^ [1]
+   test.js:2:10
+   2| type U = "A" | "B";
+               ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:5:7
@@ -26,12 +26,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
             ^^
 
 References:
-   test.js:4:21
-   4| function foo1 (o1 : T, o2 : U) {
-                          ^ [1]
-   test.js:4:29
-   4| function foo1 (o1 : T, o2 : U) {
-                                  ^ [2]
+   test.js:1:10
+   1| type T = 3 | 4;
+               ^ [1]
+   test.js:2:16
+   2| type U = "A" | "B";
+                     ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:5:7
@@ -44,12 +44,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
             ^^
 
 References:
-   test.js:4:21
-   4| function foo1 (o1 : T, o2 : U) {
-                          ^ [1]
-   test.js:4:29
-   4| function foo1 (o1 : T, o2 : U) {
-                                  ^ [2]
+   test.js:1:14
+   1| type T = 3 | 4;
+                   ^ [1]
+   test.js:2:10
+   2| type U = "A" | "B";
+               ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:5:7
@@ -62,12 +62,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
             ^^
 
 References:
-   test.js:4:21
-   4| function foo1 (o1 : T, o2 : U) {
-                          ^ [1]
-   test.js:4:29
-   4| function foo1 (o1 : T, o2 : U) {
-                                  ^ [2]
+   test.js:1:14
+   1| type T = 3 | 4;
+                   ^ [1]
+   test.js:2:16
+   2| type U = "A" | "B";
+                     ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:7
@@ -80,12 +80,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
              ^^
 
 References:
-   test.js:13:21
-   13| function foo2 (o1 : A, o2 : B) {
-                           ^ [1]
-   test.js:13:29
-   13| function foo2 (o1 : A, o2 : B) {
-                                   ^ [2]
+   test.js:10:10
+   10| type A = "A" | 1 | 2;
+                ^^^ [1]
+   test.js:11:16
+   11| type B = "B" | 3 | "C";
+                      ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:7
@@ -98,12 +98,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
              ^^
 
 References:
-   test.js:13:21
-   13| function foo2 (o1 : A, o2 : B) {
-                           ^ [1]
-   test.js:13:29
-   13| function foo2 (o1 : A, o2 : B) {
-                                   ^ [2]
+   test.js:10:16
+   10| type A = "A" | 1 | 2;
+                      ^ [1]
+   test.js:11:10
+   11| type B = "B" | 3 | "C";
+                ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:7
@@ -116,12 +116,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
              ^^
 
 References:
-   test.js:13:21
-   13| function foo2 (o1 : A, o2 : B) {
-                           ^ [1]
-   test.js:13:29
-   13| function foo2 (o1 : A, o2 : B) {
-                                   ^ [2]
+   test.js:10:16
+   10| type A = "A" | 1 | 2;
+                      ^ [1]
+   test.js:11:20
+   11| type B = "B" | 3 | "C";
+                          ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:7
@@ -134,12 +134,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
              ^^
 
 References:
-   test.js:13:21
-   13| function foo2 (o1 : A, o2 : B) {
-                           ^ [1]
-   test.js:13:29
-   13| function foo2 (o1 : A, o2 : B) {
-                                   ^ [2]
+   test.js:10:20
+   10| type A = "A" | 1 | 2;
+                          ^ [1]
+   test.js:11:10
+   11| type B = "B" | 3 | "C";
+                ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:7
@@ -152,12 +152,12 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
              ^^
 
 References:
-   test.js:13:21
-   13| function foo2 (o1 : A, o2 : B) {
-                           ^ [1]
-   test.js:13:29
-   13| function foo2 (o1 : A, o2 : B) {
-                                   ^ [2]
+   test.js:10:20
+   10| type A = "A" | 1 | 2;
+                          ^ [1]
+   test.js:11:20
+   11| type B = "B" | 3 | "C";
+                          ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:25:1

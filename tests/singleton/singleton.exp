@@ -37,9 +37,9 @@ Cannot return `x` because `true` [1] is incompatible with `false` [2]. [incompat
                   ^
 
 References:
-   boolean.js:19:17
-   19| function bar(x: MyOwnBooleanLOL): false {
-                       ^^^^^^^^^^^^^^^ [1]
+   boolean.js:17:24
+   17| type MyOwnBooleanLOL = true | false
+                              ^^^^ [1]
    boolean.js:19:35
    19| function bar(x: MyOwnBooleanLOL): false {
                                          ^^^^^ [2]

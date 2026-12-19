@@ -7,9 +7,9 @@ Cannot cast `bar` to `string` because `Bar` [1] is incompatible with `string` [2
       ^^^
 
 References:
-   test.js:6:20
-   6| declare const bar: Bar;
-                         ^^^ [1]
+   esm_export_default_with_types.js:1:19
+   1| export type Bar = number;
+                        ^^^^^^ [1]
    test.js:7:8
    7| bar as string; // error: number ~> string
              ^^^^^^ [2]

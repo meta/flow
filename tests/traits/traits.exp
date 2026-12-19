@@ -100,9 +100,9 @@ Cannot get `(new I).a` because property `a` is missing in `I` [1]. [prop-missing
                ^
 
 References:
-   test3.js:10:2
-   10| (new I).a; // error: only `B` is mixed in
-        ^^^^^ [1]
+   test3.js:8:15
+    8| declare class I mixins classOrNumberAndB {}
+                     ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test3.js:15:24

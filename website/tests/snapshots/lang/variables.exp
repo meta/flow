@@ -73,12 +73,12 @@ if a different type is desired.
        ^
 
 References:
-   -:13:26
-   13| let Component = ({prop}: Props): React.Node => {
-                                ^^^^^ [1]
-   -:32:22
-   32| Component = ({prop}: OtherProps): React.Node => { // Error
-                            ^^^^^^^^^^ [2]
+   -:4:23
+    4| type Props = Readonly<{prop: string}>;
+                             ^^^^^^^^^^^^^^ [1]
+   -:23:28
+   23| type OtherProps = Readonly<{...Props, extra_prop: number}>;
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    -:13:5
    13| let Component = ({prop}: Props): React.Node => {
            ^^^^^^^^^ [3]

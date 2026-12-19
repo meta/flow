@@ -3,16 +3,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `x1` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    main.js:4:1
-    4| x1 as empty;
-       ^^
+   4| x1 as empty;
+      ^^
 
 References:
-   get_prop_union.js:13:25
-   13| declare export const x: typeof c.f;
-                               ^^^^^^^^^^ [1]
+   get_prop_union.js:2:6
+   2|   f: number;
+           ^^^^^^ [1]
    main.js:4:7
-    4| x1 as empty;
-             ^^^^^ [2]
+   4| x1 as empty;
+            ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ main.js:4:1
@@ -20,16 +20,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `x1` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    main.js:4:1
-    4| x1 as empty;
-       ^^
+   4| x1 as empty;
+      ^^
 
 References:
-   get_prop_union.js:13:25
-   13| declare export const x: typeof c.f;
-                               ^^^^^^^^^^ [1]
+   get_prop_union.js:6:6
+   6|   f: string;
+           ^^^^^^ [1]
    main.js:4:7
-    4| x1 as empty;
-             ^^^^^ [2]
+   4| x1 as empty;
+            ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:34:1
@@ -49,9 +49,9 @@ References:
    recursive_types.js:10:17
    10| export type S = string | R; // okay
                        ^^^^^^ [2]
-   recursive_types.js:10:26
-   10| export type S = string | R; // okay
-                                ^ [3]
+   recursive_types.js:11:17
+   11| export type R = { p: S };
+                       ^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:35:1
@@ -63,9 +63,9 @@ Cannot cast `0` to `R4` because `0` [1] is incompatible with `R4` [2]. [incompat
        ^ [1]
 
 References:
-   main.js:35:6
-   35| 0 as R4; // error number ~> R (obj)
-            ^^ [2]
+   recursive_types.js:11:17
+   11| export type R = { p: S };
+                       ^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ recursive_module.js:2:9

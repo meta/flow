@@ -150,9 +150,12 @@ Cannot return `this` because `N_` [1] is incompatible with `void` [2]. [incompat
 
    constructor.js:136:18
    136|   constructor(): this { // error: this ~> void
-                         ^^^^ [1]
+                         ^^^^
 
 References:
+   constructor.js:135:7
+   135| class N_ {
+              ^^ [1]
    constructor.js:136:16
    136|   constructor(): this { // error: this ~> void
                        ^^^^^^ [2]
@@ -167,9 +170,9 @@ Cannot return `super()` because `N` [1] is incompatible with `undefined` [2]. [i
                    ^^^^^^^
 
 References:
-   constructor.js:136:18
-   136|   constructor(): this { // error: this ~> void
-                         ^^^^ [1]
+   constructor.js:141:7
+   141| class N extends N_ {
+              ^ [1]
    constructor.js:142:16
    142|   constructor() {
                         [2]
@@ -296,9 +299,9 @@ Cannot call `super.doesntExist` because property `doesntExist` is missing in
                   ^^^^^^^^^^^
 
 References:
-   super.js:8:17
-    8| class B extends A {
-                       ^ [1]
+   super.js:2:7
+    2| class A {
+             ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- super.js:19:13
@@ -324,9 +327,9 @@ Cannot get `super.g` because property `g` is missing in `A` [1]. [prop-missing]
                         ^
 
 References:
-   super.js:8:17
-    8| class B extends A {
-                       ^ [1]
+   super.js:2:7
+    2| class A {
+             ^ [1]
 
 
 

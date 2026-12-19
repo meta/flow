@@ -11,9 +11,9 @@ Cannot return empty string because `""` [1] is incompatible with `Foo` [2]. [inc
                                    ^^ [1]
 
 References:
-   impl-dependent.js:3:17
-   3| function bar(): Foo { return ''; }
-                      ^^^ [2]
+   foo.js:1:19
+   1| export type Foo = number;
+                        ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- sig-dependent.js:3:37
@@ -25,9 +25,9 @@ Cannot return empty string because `""` [1] is incompatible with `Foo` [2]. [inc
                                           ^^ [1]
 
 References:
-   sig-dependent.js:3:24
-   3| export function bar(): Foo { return ''; }
-                             ^^^ [2]
+   foo.js:1:19
+   1| export type Foo = number;
+                        ^^^^^^ [2]
 
 
 

@@ -36,9 +36,9 @@ Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatib
       ^ [1]
 
 References:
-   class_then_namespace_local.js:8:6
-   8| 1 as L.T; // err: number ~> string
-           ^^^ [2]
+   class_then_namespace_local.js:5:32
+   5| declare namespace L { type T = string; }
+                                     ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- cross_namespace_conflict.js:7:6
@@ -185,9 +185,9 @@ Cannot cast `1` to `LibMulti.Alias` because `1` [1] is incompatible with `LibMul
       ^ [1]
 
 References:
-   libdef_namespace_type_reads.js:2:6
-   2| 1 as LibMulti.Alias; // err: number ~> string
-           ^^^^^^^^^^^^^^ [2]
+   lib/namespace_type_reads.js:4:17
+   4|   type Shared = string;
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- libdef_namespace_type_reads.js:5:1
@@ -196,13 +196,13 @@ Cannot cast empty string to `LibOther.Alias` because `""` [1] is incompatible wi
 [incompatible-type]
 
    libdef_namespace_type_reads.js:5:1
-   5| '' as LibOther.Alias; // err: string ~> number
-      ^^ [1]
+    5| '' as LibOther.Alias; // err: string ~> number
+       ^^ [1]
 
 References:
-   libdef_namespace_type_reads.js:5:7
-   5| '' as LibOther.Alias; // err: string ~> number
-            ^^^^^^^^^^^^^^ [2]
+   lib/namespace_type_reads.js:12:17
+   12|   type Shared = number;
+                       ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- libdef_namespace_type_reads.js:8:1
@@ -211,13 +211,13 @@ Cannot cast `1` to `LibSameBody.Alias` because `1` [1] is incompatible with `Lib
 [incompatible-type]
 
    libdef_namespace_type_reads.js:8:1
-   8| 1 as LibSameBody.Alias; // err: number ~> boolean
-      ^ [1]
+    8| 1 as LibSameBody.Alias; // err: number ~> boolean
+       ^ [1]
 
 References:
-   libdef_namespace_type_reads.js:8:6
-   8| 1 as LibSameBody.Alias; // err: number ~> boolean
-           ^^^^^^^^^^^^^^^^^ [2]
+   lib/namespace_type_reads.js:21:17
+   21|   type Shared = boolean;
+                       ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ libdef_namespace_type_reads.js:11:1
@@ -229,9 +229,9 @@ Cannot cast `1` to `LibForward.Alias` because `1` [1] is incompatible with `LibF
        ^ [1]
 
 References:
-   libdef_namespace_type_reads.js:11:6
-   11| 1 as LibForward.Alias; // err: number ~> string
-            ^^^^^^^^^^^^^^^^ [2]
+   lib/namespace_type_reads.js:29:16
+   29|   type Later = string;
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ libdef_namespace_type_reads.js:14:1
@@ -244,9 +244,9 @@ Cannot cast `LibOrder.Inner.Leaf.nearest` to `"outer"` because `Inner.Shared` [1
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   lib/namespace_type_reads.js:42:30
-   42|       declare const nearest: Shared;
-                                    ^^^^^^ [1]
+   lib/namespace_type_reads.js:35:19
+   35|     type Shared = "inner";
+                         ^^^^^^^ [1]
    libdef_namespace_type_reads.js:14:32
    14| LibOrder.Inner.Leaf.nearest as "outer"; // err: "inner" ~> "outer"
                                       ^^^^^^^ [2]
@@ -262,9 +262,9 @@ Cannot cast `LibValueOrder.Inner.Leaf.nearestValue` to `"outer"` because `"inner
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   lib/namespace_type_reads.js:57:35
-   57|       declare const nearestValue: typeof SharedValue;
-                                         ^^^^^^^^^^^^^^^^^^ [1]
+   lib/namespace_type_reads.js:50:32
+   50|     declare const SharedValue: "inner";
+                                      ^^^^^^^ [1]
    libdef_namespace_type_reads.js:17:42
    17| LibValueOrder.Inner.Leaf.nearestValue as "outer"; // err: "inner" ~> "outer"
                                                 ^^^^^^^ [2]
@@ -280,9 +280,9 @@ Cannot cast `LibNestedMerge.Inner.value` to `"other"` because `Inner.Shared` [1]
        ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   lib/namespace_type_reads.js:72:26
-   72|     declare const value: Alias;
-                                ^^^^^ [1]
+   lib/namespace_type_reads.js:64:19
+   64|     type Shared = "nested";
+                         ^^^^^^^^ [1]
    libdef_namespace_type_reads.js:20:31
    20| LibNestedMerge.Inner.value as "other"; // err: "nested" ~> "other"
                                      ^^^^^^^ [2]
@@ -298,9 +298,9 @@ Cannot cast `LibNestedMerge.Inner.valueFromTypeof` to `"other"` because `"nested
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   lib/namespace_type_reads.js:73:36
-   73|     declare const valueFromTypeof: typeof SharedValue;
-                                          ^^^^^^^^^^^^^^^^^^ [1]
+   lib/namespace_type_reads.js:65:32
+   65|     declare const SharedValue: "nested value";
+                                      ^^^^^^^^^^^^^^ [1]
    libdef_namespace_type_reads.js:22:41
    22| LibNestedMerge.Inner.valueFromTypeof as "other"; // err: "nested value" ~> "other"
                                                ^^^^^^^ [2]
@@ -315,9 +315,9 @@ Cannot cast `LocalMulti.value` to `number` because `Shared` [1] is incompatible 
        ^^^^^^^^^^^^^^^^
 
 References:
-   local_multiple_namespaces.js:6:24
-    6|   declare const value: Shared;
-                              ^^^^^^ [1]
+   local_multiple_namespaces.js:2:17
+    2|   type Shared = string;
+                       ^^^^^^ [1]
    local_multiple_namespaces.js:10:21
    10| LocalMulti.value as number; // err: string ~> number
                            ^^^^^^ [2]
@@ -332,9 +332,9 @@ Cannot cast `LocalOther.value` to `string` because `Shared` [1] is incompatible 
        ^^^^^^^^^^^^^^^^
 
 References:
-   local_multiple_namespaces.js:17:24
-   17|   declare const value: Shared;
-                              ^^^^^^ [1]
+   local_multiple_namespaces.js:13:17
+   13|   type Shared = number;
+                       ^^^^^^ [1]
    local_multiple_namespaces.js:21:21
    21| LocalOther.value as string; // err: number ~> string
                            ^^^^^^ [2]
@@ -349,9 +349,9 @@ Cannot cast `1` to `Alias` because `1` [1] is incompatible with `Shared` [2]. [i
        ^ [1]
 
 References:
-   local_multiple_namespaces.js:29:6
-   29| 1 as LocalSameBody.Alias; // err: number ~> boolean
-            ^^^^^^^^^^^^^^^^^^^ [2]
+   local_multiple_namespaces.js:25:17
+   25|   type Shared = boolean;
+                       ^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- local_multiple_namespaces.js:40:1
@@ -363,9 +363,9 @@ Cannot cast `1` to `Alias` because `1` [1] is incompatible with `Later` [2]. [in
        ^ [1]
 
 References:
-   local_multiple_namespaces.js:40:6
-   40| 1 as LocalForward.Alias; // err: number ~> string
-            ^^^^^^^^^^^^^^^^^^ [2]
+   local_multiple_namespaces.js:36:16
+   36|   type Later = string;
+                      ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- local_multiple_namespaces.js:51:1
@@ -377,9 +377,9 @@ Cannot cast `"other"` to `Alias` because `"other"` [1] is incompatible with `"la
        ^^^^^^^ [1]
 
 References:
-   local_multiple_namespaces.js:51:12
-   51| "other" as LocalValueForward.Alias; // err: "other" ~> "later value"
-                  ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   local_multiple_namespaces.js:47:24
+   47|   declare const later: "later value";
+                              ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- local_multiple_namespaces.js:66:1
@@ -391,9 +391,9 @@ Cannot cast `"other"` to `Alias` because `"other"` [1] is incompatible with `Lat
        ^^^^^^^ [1]
 
 References:
-   local_multiple_namespaces.js:66:12
-   66| "other" as LocalNestedForward.Inner.Alias; // err: "other" ~> "nested forward"
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   local_multiple_namespaces.js:61:18
+   61|     type Later = "nested forward";
+                        ^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- local_multiple_namespaces.js:88:1
@@ -406,9 +406,9 @@ Cannot cast `LocalOrder.Inner.Leaf.nearest` to `"outer"` because `Shared` [1] is
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   local_multiple_namespaces.js:81:30
-   81|       declare const nearest: Shared;
-                                    ^^^^^^ [1]
+   local_multiple_namespaces.js:73:19
+   73|     type Shared = "inner";
+                         ^^^^^^^ [1]
    local_multiple_namespaces.js:88:34
    88| LocalOrder.Inner.Leaf.nearest as "outer"; // err: "inner" ~> "outer"
                                         ^^^^^^^ [2]
@@ -424,9 +424,9 @@ Cannot cast `LocalOrder.Inner.Leaf.nearestValue` to `"outer"` because `"inner"` 
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   local_multiple_namespaces.js:82:35
-   82|       declare const nearestValue: typeof LocalSharedValue;
-                                         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   local_multiple_namespaces.js:79:37
+   79|     declare const LocalSharedValue: "inner";
+                                           ^^^^^^^ [1]
    local_multiple_namespaces.js:90:39
    90| LocalOrder.Inner.Leaf.nearestValue as "outer"; // err: "inner" ~> "outer"
                                              ^^^^^^^ [2]
@@ -442,9 +442,9 @@ Cannot cast `LocalNestedMerge.Inner.value` to `"other"` because `Shared` [1] is 
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   local_multiple_namespaces.js:101:26
-   101|     declare const value: Alias;
-                                 ^^^^^ [1]
+   local_multiple_namespaces.js:94:19
+    94|     type Shared = "nested";
+                          ^^^^^^^^ [1]
    local_multiple_namespaces.js:106:33
    106| LocalNestedMerge.Inner.value as "other"; // err: "nested" ~> "other"
                                         ^^^^^^^ [2]
@@ -460,9 +460,9 @@ Cannot cast `'c'` to `LibMergedMember.Kind` because property `c` is missing in `
       ^^^
 
 References:
-   merged_member_references.js:9:8
-   9| 'c' as LibMergedMember.Kind; // err: not a key of the merged `Options`
-             ^^^^^^^^^^^^^^^^^^^^ [1]
+   lib/merged_member_b.js:2:13
+   2|   interface Options {
+                  ^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------- merged_member_value_references.js:5:1
@@ -491,9 +491,9 @@ Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatib
       ^ [1]
 
 References:
-   namespace_then_class.js:8:6
-   8| 1 as M.T; // err: number ~> string
-           ^^^ [2]
+   namespace_then_class.js:4:32
+   4| declare namespace M { type T = string; }
+                                     ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- namespace_then_function.js:8:1
@@ -505,9 +505,9 @@ Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatib
       ^ [1]
 
 References:
-   namespace_then_function.js:8:6
-   8| 1 as fn.T; // err: number ~> string
-           ^^^^ [2]
+   namespace_then_function.js:4:33
+   4| declare namespace fn { type T = string; }
+                                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- same_namespace_still_errors.js:4:5

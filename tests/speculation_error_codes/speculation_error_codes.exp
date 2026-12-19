@@ -75,15 +75,15 @@ Cannot cast `y` to `boolean` because: [incompatible-type]
        ^
 
 References:
-   test.js:14:18
-   14| declare const y: Num & Str;
-                        ^^^ [1]
+   test.js:12:26
+   12| declare opaque type Num: number;
+                                ^^^^^^ [1]
    test.js:15:6
    15| y as boolean // incompatible-type
             ^^^^^^^ [2]
-   test.js:14:24
-   14| declare const y: Num & Str;
-                              ^^^ [3]
+   test.js:13:26
+   13| declare opaque type Str: string;
+                                ^^^^^^ [3]
 
 
 

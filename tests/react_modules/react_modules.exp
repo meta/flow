@@ -5,22 +5,27 @@ Cannot create `Hello` element because property `name` is missing in `{}` [1] but
 [incompatible-type]
 
    es6class-types-callsite.js:18:10
-   18|         <Hello />
-                ^^^^^
+    18|         <Hello />
+                 ^^^^^
 
 References:
    es6class-types-callsite.js:18:9
-   18|         <Hello />
-               ^^^^^^^^^ [1]
-   es6class-types-module.js:7:7
-    7| class Hello extends React.Component<Props> {
-             ^^^^^ [2]
+    18|         <Hello />
+                ^^^^^^^^^ [1]
+   <BUILTINS>/react.js:159:11
+                  v
+   159|         ? {
+   160|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   161|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   162|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   163|           }
+                  ^ [2]
 
 
 Error --------------------------------------------------------------------------------- es6class-types-callsite.js:19:10
 
 Cannot create `HelloLocal` element because property `name` is missing in `{}` [1] but exists in
-`{readonly name: string, readonly ref?: React.RefSetter<HelloLocal>}` [2]. [incompatible-type]
+`{readonly name: string, readonly ref?: React.RefSetter<HelloLocal>}` [1]. [incompatible-type]
 
    es6class-types-callsite.js:19:10
    19|         <HelloLocal />
@@ -30,9 +35,6 @@ References:
    es6class-types-callsite.js:19:9
    19|         <HelloLocal />
                ^^^^^^^^^^^^^^ [1]
-   es6class-types-callsite.js:8:7
-    8| class HelloLocal extends React.Component<Props> {
-             ^^^^^^^^^^ [2]
 
 
 

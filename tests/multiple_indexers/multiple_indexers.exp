@@ -69,9 +69,13 @@ Property `foo` is missing in `MultiExhaustiveDisjoint` [1]. [prop-missing]
             ^^^^^
 
 References:
-   exhaustive.js:75:20
-   75|   declare const d: MultiExhaustiveDisjoint;
-                          ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:75:39
+                                             v
+   75| export type MultiExhaustiveDisjoint = {
+   76|   [index: number]: 'num',
+   77|   [key: symbol]: 'sym',
+   78| };
+       ^ [1]
 
 
 Error --------------------------------------------------------------------------------------- intersection_react.js:23:3
@@ -249,9 +253,13 @@ Cannot get `o['d']` because property `d` is missing in `MultiIncomparable` [1]. 
            ^^^
 
 References:
-   lookup.js:29:20
-   29|   declare const o: MultiIncomparable;
-                          ^^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:7:33
+                                       v
+    7| export type MultiIncomparable = {
+    8|   [key: `a${string}` | `b${string}`]: {a: number, ...},
+    9|   [key: `b${string}` | `c${string}`]: {b: string, ...},
+   10| };
+       ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- lookup.js:44:5
@@ -263,9 +271,13 @@ Cannot get `o.foo` because property `foo` is missing in `MultiNumSym` [1]. [prop
            ^^^
 
 References:
-   lookup.js:42:20
-   42|   declare const o: MultiNumSym;
-                          ^^^^^^^^^^^ [1]
+   lookup_defs.js:12:27
+                                 v
+   12| export type MultiNumSym = {
+   13|   [index: number]: number,
+   14|   [key: symbol]: string,
+   15| };
+       ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- lookup.js:52:5
@@ -447,15 +459,15 @@ References:
                          ^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- lookup.js:102:10
+Error -------------------------------------------------------------------------------------------------- lookup.js:102:3
 
 Cannot get `numSym[boolKey]` because: [incompatible-type]
  - Either `boolean` [1] is incompatible with `number` [2].
  - Or `boolean` [1] is incompatible with `symbol` [3].
 
-   lookup.js:102:10
+   lookup.js:102:3
    102|   numSym[boolKey]; // ERROR: boolean ~> number | symbol
-                 ^^^^^^^
+          ^^^^^^^^^^^^^^^
 
 References:
    lookup.js:70:26
@@ -469,20 +481,20 @@ References:
                 ^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------------- lookup.js:106:19
+Error ------------------------------------------------------------------------------------------------- lookup.js:106:12
 
 Cannot get `numStr[k]` because: [incompatible-type]
  - Either `unknown` [1] is incompatible with `number` [2].
  - Or `unknown` [1] is incompatible with `string` [3].
 
-   lookup.js:106:19
+   lookup.js:106:12
    106|     return numStr[k]; // ERROR: T ~> number | string
-                          ^
+                   ^^^^^^^^^
 
 References:
-   lookup.js:105:36
+   lookup.js:105:30
    105|   function withUnresolvedKey<T>(k: T): number | string {
-                                           ^ [1]
+                                     ^ [1]
    lookup_defs.js:3:11
      3|   [index: number]: number,
                   ^^^^^^ [2]
@@ -562,9 +574,13 @@ Cannot get `exportedOpaque.foo` because property `foo` is missing in `MultiOpaqu
                                                      ^^^
 
 References:
-   lookup.js:144:31
-   144| declare const exportedOpaque: MultiOpaqueKeys;
-                                      ^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:50:31
+                                      v
+    50| export type MultiOpaqueKeys = {
+    51|   readonly [key: OpaqueKey1]: number,
+    52|   [key: OpaqueKey2]: string,
+    53| };
+        ^ [1]
 
 
 Error ---------------------------------------------------------------------------------- lookup_exports_consumer.js:10:1
@@ -646,9 +662,9 @@ Cannot cast `ok[0]` to `string` because `Elem` [1] is incompatible with `string`
          ^^^^^
 
 References:
-   spread_rest_defs.js:4:20
-    4|   [index: number]: Elem,
-                          ^^^^ [1]
+   spread_rest_defs.js:1:20
+    1| export type Elem = {tag: string};
+                          ^^^^^^^^^^^^^ [1]
    spread_rest.js:20:12
    20|   ok[0] as string; // ERROR: Elem ~> string
                   ^^^^^^ [2]
@@ -666,9 +682,9 @@ References:
    spread_rest_defs.js:14:20
    14|   [index: number]: number,
                           ^^^^^^ [1]
-   spread_rest_defs.js:4:20
-    4|   [index: number]: Elem,
-                          ^^^^ [2]
+   spread_rest_defs.js:1:20
+    1| export type Elem = {tag: string};
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- spread_rest.js:41:15
@@ -683,9 +699,9 @@ References:
    spread_rest.js:39:17
    39|     b: {[k: K]: string},
                        ^^^^^^ [1]
-   spread_rest_defs.js:4:20
-    4|   [index: number]: Elem,
-                          ^^^^ [2]
+   spread_rest_defs.js:1:20
+    1| export type Elem = {tag: string};
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- spread_rest.js:50:20
@@ -748,9 +764,9 @@ Cannot cast `rest[1]` to `string` because `Elem` [1] is incompatible with `strin
          ^^^^^^^
 
 References:
-   spread_rest_defs.js:4:20
-    4|   [index: number]: Elem,
-                          ^^^^ [1]
+   spread_rest_defs.js:1:20
+    1| export type Elem = {tag: string};
+                          ^^^^^^^^^^^^^ [1]
    spread_rest.js:69:14
    69|   rest[1] as string; // ERROR: Elem ~> string
                     ^^^^^^ [2]
@@ -875,7 +891,7 @@ Cannot cast `pl` to `PartialU` because in the indexer property: `boolean` [1] is
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `PartialL` [3] and `PartialU` [4] exactly the same
-- Or make the indexer in `PartialU` [5] readonly. See
+- Or make the indexer in `PartialU` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    subtyping.js:62:3
@@ -903,9 +919,6 @@ References:
    73|   [k: symbol | bigint]: string | boolean,
    74| };
        ^ [4]
-   subtyping.js:62:9
-   62|   pl as PartialU; // ERROR: writing string into symbol violates boolean
-               ^^^^^^^^ [5]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:65:3
@@ -1031,9 +1044,13 @@ is read-only in `ReadOnlyAB` [1] but write-only in `{writeonly [k: string]: stri
          ^^
 
 References:
-   subtyping.js:91:21
-   91|   declare const ro: ReadOnlyAB;
-                           ^^^^^^^^^^ [1]
+   subtyping_defs.js:96:26
+                                v
+   96| export type ReadOnlyAB = {
+   97|   readonly [k: number]: number,
+   98|   readonly [k: `b${string}`]: boolean,
+   99| };
+       ^ [1]
    subtyping.js:92:9
    92|   ro as {writeonly [k: string]: string}; // ERROR: incompatible-variance
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1045,16 +1062,20 @@ Cannot cast `wo` to `{readonly [k: string]: string}` because an index signature 
 is write-only in `WriteOnlyNumSym` [1] but read-only in `{readonly [k: string]: string}` [2]. [incompatible-variance]
 
    subtyping.js:95:3
-   95|   wo as {readonly [k: string]: string}; // ERROR: incompatible-variance
-         ^^
+    95|   wo as {readonly [k: string]: string}; // ERROR: incompatible-variance
+          ^^
 
 References:
-   subtyping.js:94:21
-   94|   declare const wo: WriteOnlyNumSym;
-                           ^^^^^^^^^^^^^^^ [1]
+   subtyping_defs.js:101:31
+                                      v
+   101| export type WriteOnlyNumSym = {
+   102|   writeonly [index: number]: number,
+   103|   writeonly [k: symbol]: boolean,
+   104| };
+        ^ [1]
    subtyping.js:95:9
-   95|   wo as {readonly [k: string]: string}; // ERROR: incompatible-variance
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+    95|   wo as {readonly [k: string]: string}; // ERROR: incompatible-variance
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:95:3
@@ -1064,16 +1085,20 @@ the expected key / value type is write-only in `WriteOnlyNumSym` [1] but read-on
 `{readonly [k: string]: string}` [2]. [incompatible-variance]
 
    subtyping.js:95:3
-   95|   wo as {readonly [k: string]: string}; // ERROR: incompatible-variance
-         ^^
+    95|   wo as {readonly [k: string]: string}; // ERROR: incompatible-variance
+          ^^
 
 References:
-   subtyping.js:94:21
-   94|   declare const wo: WriteOnlyNumSym;
-                           ^^^^^^^^^^^^^^^ [1]
+   subtyping_defs.js:101:31
+                                      v
+   101| export type WriteOnlyNumSym = {
+   102|   writeonly [index: number]: number,
+   103|   writeonly [k: symbol]: boolean,
+   104| };
+        ^ [1]
    subtyping.js:95:9
-   95|   wo as {readonly [k: string]: string}; // ERROR: incompatible-variance
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+    95|   wo as {readonly [k: string]: string}; // ERROR: incompatible-variance
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:102:3
@@ -1114,9 +1139,9 @@ Cannot cast `a[0]` to `string` because `Elem` [1] is incompatible with `string` 
          ^^^^
 
 References:
-   test.js:3:39
-    3|   type NumThenStr = {[index: number]: Elem, [name: string]: string};
-                                             ^^^^ [1]
+   libs/defs.d.ts:22:15
+   22| declare class Elem {
+                     ^^^^ [1]
    test.js:17:11
    17|   a[0] as string; // ERROR: Elem ~> string
                  ^^^^^^ [2]
@@ -1134,8 +1159,8 @@ References:
    test.js:3:61
     3|   type NumThenStr = {[index: number]: Elem, [name: string]: string};
                                                                    ^^^^^^ [1]
-   test.js:18:15
-   18|   a['foo'] as Elem; // ERROR: string ~> Elem
+   libs/defs.d.ts:22:15
+   22| declare class Elem {
                      ^^^^ [2]
 
 
@@ -1167,9 +1192,9 @@ Cannot cast `b[0]` to `string` because `Elem` [1] is incompatible with `string` 
          ^^^^
 
 References:
-   test.js:4:63
-    4|   type StrThenNum = {[name: string]: string, [index: number]: Elem};
-                                                                     ^^^^ [1]
+   libs/defs.d.ts:22:15
+   22| declare class Elem {
+                     ^^^^ [1]
    test.js:28:11
    28|   b[0] as string; // ERROR: Elem ~> string
                  ^^^^^^ [2]
@@ -1187,8 +1212,8 @@ References:
    test.js:4:38
     4|   type StrThenNum = {[name: string]: string, [index: number]: Elem};
                                             ^^^^^^ [1]
-   test.js:29:15
-   29|   b['foo'] as Elem; // ERROR: string ~> Elem
+   libs/defs.d.ts:22:15
+   22| declare class Elem {
                      ^^^^ [2]
 
 
@@ -1256,7 +1281,7 @@ Cannot cast `both` to `StrOnly` because in the indexer property: `SubElem` [1] i
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `Both` [3] and `StrOnly` [4] exactly the same
-- Or make the indexer in `StrOnly` [5] readonly. See
+- Or make the indexer in `StrOnly` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:95:3
@@ -1276,9 +1301,6 @@ References:
    test.js:78:18
    78|   type StrOnly = {[name: string]: Elem};
                         ^^^^^^^^^^^^^^^^^^^^^^ [4]
-   test.js:95:11
-   95|   both as StrOnly; // ERROR: mutable [string]: Elem would allow writing Elem into [number]: SubElem
-                 ^^^^^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:101:3
@@ -1345,9 +1367,9 @@ Cannot cast object literal to `Target` because in property `0`: `"bad"` [1] is i
                ^^^^^ [1]
 
 References:
-   test.js:113:35
-   113|   type Target = {[index: number]: Elem, [name: string]: string};
-                                          ^^^^ [2]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:117:19
@@ -1374,7 +1396,7 @@ Cannot cast `boxA` to `{v: {[index: number]: number}}` because in property `v`:
 The above-mentioned two types must be the same because property `v` is invariantly typed. To fix the error,
 - Either make `{v: {[index: number]: number, [name: string]: string}}` [3] and `{v: {[index: number]: number}}` [4]
 exactly the same
-- Or make property `v` in `{v: {[index: number]: number}}` [5] readonly. See
+- Or make property `v` in `{v: {[index: number]: number}}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:126:3
@@ -1394,9 +1416,6 @@ References:
    test.js:124:23
    124|   declare const boxC: {v: {[index: number]: number}};
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   test.js:126:11
-   126|   boxA as typeof boxC; // ERROR: missing string indexer
-                  ^^^^^^^^^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:133:3
@@ -1408,9 +1427,9 @@ Cannot cast `form[0]` to `number` because `Elem` [1] is incompatible with `numbe
           ^^^^^^^
 
 References:
-   libs/defs.d.ts:18:20
-    18|   [index: number]: Elem;
-                           ^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:133:14
    133|   form[0] as number; // ERROR: Elem ~> number
                      ^^^^^^ [2]
@@ -1426,15 +1445,15 @@ example, `Elem` [3] is incompatible with `string` [4]. [incompatible-type]
           ^^^^
 
 References:
-   test.js:131:23
-   131|   declare const form: FormLike;
-                              ^^^^^^^^ [1]
-   test.js:145:11
-   145|   form as MyArrayLike<string>; // ERROR: Elem ~> string
-                  ^^^^^^^^^^^^^^^^^^^ [2]
-   libs/defs.d.ts:18:20
-    18|   [index: number]: Elem;
-                           ^^^^ [3]
+   libs/defs.d.ts:15:19
+    15| declare interface FormLike {
+                          ^^^^^^^^ [1]
+   test.js:139:13
+   139|   interface MyArrayLike<T> {
+                    ^^^^^^^^^^^ [2]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [3]
    test.js:145:23
    145|   form as MyArrayLike<string>; // ERROR: Elem ~> string
                               ^^^^^^ [4]
@@ -1495,9 +1514,9 @@ Cannot cast `mc[0]` to `number` because `Elem` [1] is incompatible with `number`
           ^^^^^
 
 References:
-   libs/defs.d.ts:31:20
-    31|   [index: number]: Elem;
-                           ^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:160:12
    160|   mc[0] as number; // ERROR: Elem ~> number
                    ^^^^^^ [2]
@@ -1517,9 +1536,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
           ^^^^^^^^^^
 
 References:
-   test.js:165:46
-   165|   type Multi = {a: boolean, [index: number]: Elem, [name: string]: string};
-                                                     ^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:170:17
    170|   partial[0] as string | void; // ERROR: Elem ~> string
                         ^^^^^^ [2]
@@ -1545,9 +1564,9 @@ Cannot cast `rest[0]` to `string` because `Elem` [1] is incompatible with `strin
           ^^^^^^^
 
 References:
-   test.js:165:46
-   165|   type Multi = {a: boolean, [index: number]: Elem, [name: string]: string};
-                                                     ^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:181:14
    181|   rest[0] as string; // ERROR: Elem ~> string
                      ^^^^^^ [2]
@@ -1562,9 +1581,9 @@ Cannot cast `picked[0]` to `string` because `Elem` [1] is incompatible with `str
           ^^^^^^^^^
 
 References:
-   test.js:165:46
-   165|   type Multi = {a: boolean, [index: number]: Elem, [name: string]: string};
-                                                     ^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:186:16
    186|   picked[0] as string; // ERROR: Elem ~> string
                        ^^^^^^ [2]
@@ -1579,9 +1598,9 @@ Cannot cast `omitted[sym]` to `string` because `Elem` [1] is incompatible with `
           ^^^^^^^^^^^^
 
 References:
-   test.js:188:43
-   188|   type SymStr = {a: boolean, [k: symbol]: Elem, [name: string]: string};
-                                                  ^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:194:19
    194|   omitted[sym] as string; // ERROR: Elem ~> string
                           ^^^^^^ [2]
@@ -1635,9 +1654,9 @@ Cannot cast `v1` to `string` because `number` [1] is incompatible with `string` 
           ^^
 
 References:
-   test.js:232:21
-   232|   declare const v1: V1;
-                            ^^ [1]
+   exports_test.js:4:37
+     4|   [k: `a${string}` | `b${string}`]: number,
+                                            ^^^^^^ [1]
    test.js:235:9
    235|   v1 as string; // ERROR: number ~> string
                 ^^^^^^ [2]
@@ -1652,9 +1671,9 @@ Cannot cast `v2` to `string` because `Elem` [1] is incompatible with `string` [2
           ^^
 
 References:
-   test.js:233:21
-   233|   declare const v2: V2;
-                            ^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:237:9
    237|   v2 as string; // ERROR: Elem ~> string (not silently any!)
                 ^^^^^^ [2]
@@ -1742,7 +1761,7 @@ Cannot cast `pl` to `PartialU` because in the indexer property: `boolean` [1] is
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `PartialL` [3] and `PartialU` [4] exactly the same
-- Or make the indexer in `PartialU` [5] readonly. See
+- Or make the indexer in `PartialU` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:254:3
@@ -1762,9 +1781,6 @@ References:
    test.js:251:19
    251|   type PartialU = {[k: boolean]: boolean, [k: symbol | bigint]: string | boolean};
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   test.js:254:9
-   254|   pl as PartialU; // ERROR: writing string into symbol would violate boolean
-                ^^^^^^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:258:3
@@ -1894,9 +1910,9 @@ Cannot cast `zeroElem` to `string` because `Elem` [1] is incompatible with `stri
           ^^^^^^^^
 
 References:
-   test.js:287:50
-   287|   declare const multiForInfer: {[index: number]: Elem, [name: string]: string};
-                                                         ^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:290:15
    290|   zeroElem as string; // ERROR: Elem ~> string
                       ^^^^^^ [2]
@@ -1911,7 +1927,7 @@ Cannot cast `badZeroBox` to `{v: {[index: number]: number, [name: string]: strin
 The above-mentioned two types must be the same because property `v` is invariantly typed. To fix the error,
 - Either make `{v: {[index: number]: number, [name: string]: string, "0": string}}` [3] and
 `{v: {[index: number]: number, [name: string]: string}}` [4] exactly the same
-- Or make property `v` in `{v: {[index: number]: number, [name: string]: string}}` [5] readonly. See
+- Or make property `v` in `{v: {[index: number]: number, [name: string]: string}}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:300:3
@@ -1931,9 +1947,6 @@ References:
    test.js:296:28
    296|   declare const numStrBox: {v: {[index: number]: number, [name: string]: string}};
                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   test.js:300:17
-   300|   badZeroBox as typeof numStrBox; // ERROR: string ~> number
-                        ^^^^^^^^^^^^^^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:312:3
@@ -1962,9 +1975,9 @@ Error --------------------------------------------------------------------------
                                           ^^^^^^ [1]
 
 References:
-   test.js:330:36
-   330|   type SpreadL = {[index: number]: Elem, [name: string]: Elem | string};
-                                           ^^^^ [2]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:352:3
@@ -1976,9 +1989,9 @@ Cannot cast `rr1[0]` to `string` because `Elem` [1] is incompatible with `string
           ^^^^^^
 
 References:
-   test.js:344:48
-   344|   type RemapR1 = {[K in number | string as K]: RemapM1[K]};
-                                                       ^^^^^^^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:352:13
    352|   rr1[0] as string; // ERROR: Elem ~> string
                     ^^^^^^ [2]
@@ -1993,9 +2006,9 @@ Cannot cast `rr2[0]` to `string` because `Elem` [1] is incompatible with `string
           ^^^^^^
 
 References:
-   test.js:345:48
-   345|   type RemapR2 = {[K in number | string as K]: RemapM2[K]};
-                                                       ^^^^^^^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:353:13
    353|   rr2[0] as string; // ERROR: Elem ~> string
                     ^^^^^^ [2]
@@ -2027,9 +2040,9 @@ Cannot cast `collapsed['foo']` to `number` because `string` [1] is incompatible 
           ^^^^^^^^^^^^^^^^
 
 References:
-   test.js:365:57
-   365|   type Collapsed = {[K in keyof CollapseSrc as string]: CollapseSrc[K]};
-                                                                ^^^^^^^^^^^^^^ [1]
+   test.js:364:64
+   364|   type CollapseSrc = {[index: number]: number, [name: string]: string};
+                                                                       ^^^^^^ [1]
    test.js:368:23
    368|   collapsed['foo'] as number; // ERROR: string ~> number
                               ^^^^^^ [2]
@@ -2107,9 +2120,9 @@ Error --------------------------------------------------------------------------
                                                                ^^^^^^ [1]
 
 References:
-   test.js:330:36
-   330|   type SpreadL = {[index: number]: Elem, [name: string]: Elem | string};
-                                           ^^^^ [2]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:410:15
@@ -2124,20 +2137,20 @@ References:
    test.js:408:17
    408|     b: {[k: K]: string},
                         ^^^^^^ [1]
-   test.js:407:26
-   407|     a: {[index: number]: Elem, [name: string]: Elem | string},
-                                 ^^^^ [2]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:418:6
+Error ---------------------------------------------------------------------------------------------------- test.js:418:3
 
 Cannot get `ns[strOrBool]` because: [incompatible-type]
  - Either `boolean` [1] is incompatible with `number` [2].
  - Or `boolean` [1] is incompatible with `string` [3].
 
-   test.js:418:6
+   test.js:418:3
    418|   ns[strOrBool]; // ERROR: boolean is incompatible with number | string
-             ^^^^^^^^^
+          ^^^^^^^^^^^^^
 
 References:
    test.js:417:37
@@ -2288,9 +2301,9 @@ Cannot get `interOneEach['foo']` because property `foo` is missing in
                        ^^^^^
 
 References:
-   test.js:521:31
-   521|   declare const interOneEach: InterOneEach;
-                                      ^^^^^^^^^^^^ [1]
+   test.js:520:23
+   520|   type InterOneEach = {...({[index: number]: {a: number, ...}} & {[name: string]: {b: string, ...}})};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:537:3
@@ -2375,9 +2388,14 @@ Cannot get `interPartial['a']` because property `a` is missing in
                        ^^^
 
 References:
-   test.js:560:31
-   560|   declare const interPartial: InterPartialOverlap;
-                                      ^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:555:30
+                                     v
+   555|   type InterPartialOverlap = {
+   556|     ...({[key: string | symbol | boolean]: {a: number, ...}, [key: boolean | symbol]: {x: boolean, ...}} & {
+   557|       [key: symbol | `c${string}`]: {b: string, ...},
+   558|     }),
+   559|   };
+          ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:582:3
@@ -2410,9 +2428,15 @@ Cannot get `interMatchedOverlap['c']` because property `c` is missing in
                               ^^^
 
 References:
-   test.js:578:38
-   578|   declare const interMatchedOverlap: InterMatchedOverlap;
-                                             ^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:572:30
+                                     v
+   572|   type InterMatchedOverlap = {
+   573|     ...({[key: number | symbol]: {x: number, ...}} & {
+   574|       [key: number | symbol]: {y: string, ...},
+   575|       [key: symbol | `c${string}`]: {b: boolean, ...},
+   576|     }),
+   577|   };
+          ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:594:37
@@ -2493,9 +2517,9 @@ Cannot cast `remapExtra['x']` to `string` because `boolean` [1] is incompatible 
           ^^^^^^^^^^^^^^^
 
 References:
-   test.js:625:15
-   625|         : K]: RemapExtraSrc[K],
-                      ^^^^^^^^^^^^^^^^ [1]
+   test.js:619:30
+   619|   type RemapExtraSrc = {foo: boolean, bar: null, [k: symbol]: number, [k: string]: string};
+                                     ^^^^^^^ [1]
    test.js:629:22
    629|   remapExtra['x'] as string; // ERROR: boolean ~> string
                              ^^^^^^ [2]
@@ -2510,9 +2534,9 @@ Cannot cast `remapExtra[symKey]` to `number` because `null` [1] is incompatible 
           ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:625:15
-   625|         : K]: RemapExtraSrc[K],
-                      ^^^^^^^^^^^^^^^^ [1]
+   test.js:619:44
+   619|   type RemapExtraSrc = {foo: boolean, bar: null, [k: symbol]: number, [k: string]: string};
+                                                   ^^^^ [1]
    test.js:631:25
    631|   remapExtra[symKey] as number; // ERROR: null ~> number
                                 ^^^^^^ [2]
@@ -2527,9 +2551,9 @@ Cannot cast `remapNarrow['x']` to `number` because `string` [1] is incompatible 
           ^^^^^^^^^^^^^^^^
 
 References:
-   test.js:635:81
-   635|     [K in keyof RemapNarrowSrc as K extends number ? string : string | symbol]: RemapNarrowSrc[K],
-                                                                                        ^^^^^^^^^^^^^^^^^ [1]
+   test.js:633:67
+   633|   type RemapNarrowSrc = {[index: number]: number, [name: string]: string};
+                                                                          ^^^^^^ [1]
    test.js:639:23
    639|   remapNarrow['x'] as number; // ERROR: string ~> number
                               ^^^^^^ [2]
@@ -2681,9 +2705,9 @@ Cannot cast `sdr[0]` to `string` because `boolean` [1] is incompatible with `str
           ^^^^^^
 
 References:
-   test.js:717:7
-   717|       SingleDictRemapSource[K],
-              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:714:57
+   714|   type SingleDictRemapSource = {a: string, [k: number]: boolean};
+                                                                ^^^^^^^ [1]
    test.js:721:13
    721|   sdr[0] as string; // ERROR: boolean ~> string
                     ^^^^^^ [2]
@@ -2698,9 +2722,9 @@ Cannot cast `sdr['x_foo']` to `boolean` because `string` [1] is incompatible wit
           ^^^^^^^^^^^^
 
 References:
-   test.js:717:7
-   717|       SingleDictRemapSource[K],
-              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:714:36
+   714|   type SingleDictRemapSource = {a: string, [k: number]: boolean};
+                                           ^^^^^^ [1]
    test.js:723:19
    723|   sdr['x_foo'] as boolean; // ERROR: string ~> boolean
                           ^^^^^^^ [2]
@@ -2716,9 +2740,9 @@ Cannot cast `remapUnionDict['foo']` to `boolean` because `number` [1] is incompa
           ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:728:67
-   728|     [K in keyof RemapUnionDictSrc as K extends 'a' ? string : K]: RemapUnionDictSrc[K],
-                                                                          ^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:726:32
+   726|   type RemapUnionDictSrc = {a: number, [k: string | number]: boolean};
+                                       ^^^^^^ [1]
    test.js:731:28
    731|   remapUnionDict['foo'] as boolean; // ERROR: number ~> boolean
                                    ^^^^^^^ [2]
@@ -2734,9 +2758,9 @@ Cannot cast `remapUnionDict['foo']` to `number` because `boolean` [1] is incompa
           ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:728:67
-   728|     [K in keyof RemapUnionDictSrc as K extends 'a' ? string : K]: RemapUnionDictSrc[K],
-                                                                          ^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:726:62
+   726|   type RemapUnionDictSrc = {a: number, [k: string | number]: boolean};
+                                                                     ^^^^^^^ [1]
    test.js:732:28
    732|   remapUnionDict['foo'] as number; // ERROR: boolean ~> number
                                    ^^^^^^ [2]
@@ -2751,9 +2775,9 @@ Cannot cast `remapUpper['ABC']` to `number` because `boolean` [1] is incompatibl
           ^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:739:7
-   739|       RemapUpperSrc[K],
-              ^^^^^^^^^^^^^^^^ [1]
+   test.js:736:28
+   736|   type RemapUpperSrc = {a: boolean, [k: string]: number};
+                                   ^^^^^^^ [1]
    test.js:742:24
    742|   remapUpper['ABC'] as number; // ERROR: boolean ~> number
                                ^^^^^^ [2]
@@ -2769,9 +2793,9 @@ Cannot cast `remapUpper['ABC']` to `boolean` because `number` [1] is incompatibl
           ^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:739:7
-   739|       RemapUpperSrc[K],
-              ^^^^^^^^^^^^^^^^ [1]
+   test.js:736:50
+   736|   type RemapUpperSrc = {a: boolean, [k: string]: number};
+                                                         ^^^^^^ [1]
    test.js:743:24
    743|   remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
                                ^^^^^^^ [2]
@@ -2803,9 +2827,9 @@ Cannot get `remapDictToProp.b` because property `b` is missing in `{a: number}` 
                           ^
 
 References:
-   test.js:747:34
-   747|   declare const remapDictToProp: RemapDictToProp;
-                                         ^^^^^^^^^^^^^^^ [1]
+   test.js:746:26
+   746|   type RemapDictToProp = {[K in keyof {[k: string]: number} as 'a']: number};
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- unification.js:17:3

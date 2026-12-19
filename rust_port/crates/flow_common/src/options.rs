@@ -171,7 +171,6 @@ pub struct Options {
     pub munge_underscores: bool,
     pub no_comment_syntax: bool,
     pub no_implicit_override: bool,
-    pub no_reposition: bool,
     pub no_unchecked_indexed_access: bool,
     pub package_boundary: bool,
     pub node_modules_errors: bool,

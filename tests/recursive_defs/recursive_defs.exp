@@ -8,9 +8,9 @@ Cannot cast `data.propA` to `empty` because `{readonly propA: Data, ...}` [1] is
        ^^^^^^^^^^
 
 References:
-   fileA1.js:6:10
-    6|   propA: Data,
-                ^^^^ [1]
+   fileA1.js:11:5
+   11|   | { ...PropsA, ... }
+           ^^^^^^^^^^^^^^^^^^ [1]
    fileA1.js:16:15
    16| data.propA as empty; // error obj ~> empty
                      ^^^^^ [2]
@@ -26,9 +26,14 @@ with `empty` [2]. [incompatible-type]
        ^^^^^^^^^^
 
 References:
-   fileA1.js:6:10
-    6|   propA: Data,
-                ^^^^ [1]
+   fileA2.js:5:31
+                                     v
+    5| export type PropsB = Readonly<{
+    6|   ...PropsA,
+    7|   propB: string,
+    8|   ...
+    9| }>;
+       ^ [1]
    fileA1.js:16:15
    16| data.propA as empty; // error obj ~> empty
                      ^^^^^ [2]
@@ -44,9 +49,9 @@ Cannot cast `data.propA` to `empty` because `{readonly propA: Data, ...}` [1] is
        ^^^^^^^^^^
 
 References:
-   fileB1.js:6:10
-    6|   propA: Data,
-                ^^^^ [1]
+   fileB1.js:11:5
+   11|   | { ...PropsA, ... }
+           ^^^^^^^^^^^^^^^^^^ [1]
    fileB1.js:16:15
    16| data.propA as empty; // error obj ~> empty
                      ^^^^^ [2]
@@ -62,9 +67,14 @@ with `empty` [2]. [incompatible-type]
        ^^^^^^^^^^
 
 References:
-   fileB1.js:6:10
-    6|   propA: Data,
-                ^^^^ [1]
+   fileB2.js:5:31
+                                     v
+    5| export type PropsB = Readonly<{
+    6|   ...PropsA,
+    7|   propB: string,
+    8|   ...
+    9| }>;
+       ^ [1]
    fileB1.js:16:15
    16| data.propA as empty; // error obj ~> empty
                      ^^^^^ [2]

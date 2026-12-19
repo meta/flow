@@ -103,9 +103,9 @@ Cannot assign object literal to `test_obj` because property `foo-bar` is missing
                                ^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   annot.js:27:15
-   27| var test_obj: ObjType = { 'bar-foo': '23' };
-                     ^^^^^^^ [2]
+   annot.js:26:16
+   26| type ObjType = { 'bar-foo': string; 'foo-bar': number;  ...};
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- annot.js:31:7
@@ -165,9 +165,9 @@ Cannot assign `null` to `myClassInstance` because `null` [1] is incompatible wit
                                      ^^^^ [1]
 
 References:
-   forward_ref.js:1:22
-   1| let myClassInstance: MyClass = null; // forward ref ok, null ~> class error
-                           ^^^^^^^ [2]
+   forward_ref.js:7:7
+   7| class MyClass { } // looked up above
+            ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- forward_ref.js:4:10
@@ -179,9 +179,9 @@ Cannot return `null` because `null` [1] is incompatible with `MyClass` [2]. [inc
                ^^^^ [1]
 
 References:
-   forward_ref.js:3:17
-   3| function bar(): MyClass {
-                      ^^^^^^^ [2]
+   forward_ref.js:7:7
+   7| class MyClass { } // looked up above
+            ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:2:6

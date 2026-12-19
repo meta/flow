@@ -5,7 +5,7 @@ not exactly the same as `"RED" | "YELLOW"` [3]. [incompatible-type]
 
 The above-mentioned two types must be the same because property `severity` is invariantly typed. To fix the error,
 - Either annotate object literal [4] with `Alert` [5]
-- Or make property `severity` in `Alert` [6] readonly. See
+- Or make property `severity` in `Alert` [5] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:28:11
@@ -34,9 +34,6 @@ References:
    test.js:1:14
     1| type Alert = {severity: 'RED' | 'YELLOW'};
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
-   test.js:23:63
-   23| function invalidAlerts(values: ?ReadonlyArray<?string>): List<Alert> {
-                                                                     ^^^^^ [6]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:50:16
@@ -46,7 +43,7 @@ Cannot return `List(...)` because in type argument `T` [1] > property `value`: `
 
 The above-mentioned two types must be the same because property `value` is invariantly typed. To fix the error,
 - Either annotate object literal [4] with `Count` [5]
-- Or make property `value` in `Count` [6] readonly. See
+- Or make property `value` in `Count` [5] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:50:16
@@ -69,9 +66,6 @@ References:
    test.js:2:14
     2| type Count = {value: 1 | 2};
                     ^^^^^^^^^^^^^^ [5]
-   test.js:46:63
-   46| function invalidCounts(values: ?ReadonlyArray<?number>): List<Count> {
-                                                                     ^^^^^ [6]
 
 
 

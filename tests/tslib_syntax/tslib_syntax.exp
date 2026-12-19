@@ -565,9 +565,9 @@ Cannot get `accObj.classProp` because property `classProp` is missing in `WithAc
               ^^^^^^^^^
 
 References:
-   computed_property_key_usage.js:81:23
-   81| declare const accObj: WithAccessibility;
-                             ^^^^^^^^^^^^^^^^^ [1]
+   computed_property_key.d.ts:78:22
+   78| export declare class WithAccessibility {
+                            ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------- computed_property_key_usage.js:89:10
@@ -579,9 +579,9 @@ Cannot get `unionObj.a` because property `a` is missing in `WithUnionKey` [1]. [
                 ^
 
 References:
-   computed_property_key_usage.js:88:25
-   88| declare const unionObj: WithUnionKey;
-                               ^^^^^^^^^^^^ [1]
+   computed_property_key.d.ts:86:28
+   86| export type WithUnionKey = {[UNION_KEY]: number}; // ERROR
+                                  ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------ computed_property_key_usage.js:99:1
@@ -756,9 +756,12 @@ Cannot cast `new C1()` to `empty` because `C1` [1] is incompatible with `empty` 
 
    declare_class_method_no_return_usage.js:6:1
    6| new C1() as empty; // ERROR — C1 ~> empty
-      ^^^^^^^^ [1]
+      ^^^^^^^^
 
 References:
+   declare_class_method_no_return.d.ts:7:15
+   7| declare class C1 {
+                    ^^ [1]
    declare_class_method_no_return_usage.js:6:13
    6| new C1() as empty; // ERROR — C1 ~> empty
                   ^^^^^ [2]
@@ -787,9 +790,9 @@ Cannot cast `'oops'` to `X` because `"oops"` [1] is incompatible with `SomeOther
       ^^^^^^ [1]
 
 References:
-   declare_type_only_export_usage.js:3:11
-   3| 'oops' as X; // ERROR - string is not number
-                ^ [2]
+   declare_type_only_export.d.ts:1:22
+   1| type SomeOtherType = number;
+                           ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------- declare_type_only_export_usage.js:4:2
@@ -802,9 +805,9 @@ is missing in object literal [1] but exists in `{baz: string, ...}` [2]. [incomp
        ^^ [1]
 
 References:
-   declare_type_only_export_usage.js:4:9
-   4| ({}) as I; // ERROR - missing baz
-              ^ [2]
+   declare_type_only_export.d.ts:5:26
+   5| export declare interface I {
+                               ^ [2]
 
 
 Error ------------------------------------------------------------------------------------- declare_var_multiple.js:11:1
@@ -1281,9 +1284,9 @@ Cannot get `w.b` because property `b` is missing in `{a: O["a"]}` [1]. [prop-mis
          ^
 
 References:
-   mapped_type_as.js:11:18
-   11| declare const w: WithoutB;
-                        ^^^^^^^^ [1]
+   mapped_type_as.js:10:17
+   10| type WithoutB = {[K in keyof O as K extends 'b' ? empty : K]: O[K]};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- mapped_type_as.js:20:3
@@ -1296,9 +1299,9 @@ Cannot get `s.a` because property `a` is missing in
          ^
 
 References:
-   mapped_type_as.js:18:18
-   18| declare const s: S;
-                        ^ [1]
+   mapped_type_as.js:16:23
+   16| type PickStrings<T> = {[K in keyof T as T[K] extends string ? K : empty]: T[K]};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- mapped_type_as.js:26:1
@@ -1310,9 +1313,9 @@ Cannot cast `sa.X` to `number` because `string` [1] is incompatible with `number
        ^^^^
 
 References:
-   mapped_type_as.js:23:37
-   23| type Same = {[K in keyof O as 'X']: O[K]};
-                                           ^^^^ [1]
+   mapped_type_as.js:1:25
+    1| type O = {a: number, b: string};
+                               ^^^^^^ [1]
    mapped_type_as.js:26:9
    26| sa.X as number; // ERROR
                ^^^^^^ [2]
@@ -1327,9 +1330,9 @@ Cannot get `ra.a` because property `a` is missing in `{AA: O["a"], b: O["b"]}` [
           ^
 
 References:
-   mapped_type_as.js:30:19
-   30| declare const ra: RenameA;
-                         ^^^^^^^ [1]
+   mapped_type_as.js:29:16
+   29| type RenameA = {[K in keyof O as K extends 'a' ? 'AA' : K]: O[K]};
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- mapped_type_as.js:41:4
@@ -1341,9 +1344,9 @@ Cannot get `ix.a` because property `a` is missing in `{X: O["a"], Y: O["b"]}` [1
           ^
 
 References:
-   mapped_type_as.js:38:19
-   38| declare const ix: Indexed;
-                         ^^^^^^^ [1]
+   mapped_type_as.js:37:16
+   37| type Indexed = {[K in keyof O as Mapping[K]]: O[K]};
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- mapped_type_as.js:47:4
@@ -1355,9 +1358,9 @@ Cannot get `ev.a` because property `a` is missing in `{}` [1]. [prop-missing]
           ^
 
 References:
-   mapped_type_as.js:45:19
-   45| declare const ev: Empty;
-                         ^^^^^ [1]
+   mapped_type_as.js:44:14
+   44| type Empty = {[K in keyof O as empty]: O[K]};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- mapped_type_as.js:65:3
@@ -1385,9 +1388,9 @@ Cannot get `nh.a` because property `a` is missing in `{A: "a", b: "b"}` [1]. [pr
           ^
 
 References:
-   mapped_type_as.js:85:19
-   85| declare const nh: NonHomo;
-                         ^^^^^^^ [1]
+   mapped_type_as.js:84:16
+   84| type NonHomo = {[K in 'a' | 'b' as K extends 'a' ? 'A' : K]: K};
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:100:4
@@ -1399,9 +1402,9 @@ Cannot get `dr.foo` because property `foo` is missing in `{}` [1]. [prop-missing
            ^^^
 
 References:
-   mapped_type_as.js:98:19
-    98| declare const dr: Drop;
-                          ^^^^ [1]
+   mapped_type_as.js:97:13
+    97| type Drop = {[K in keyof Dict as empty]: Dict[K]};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- mapped_type_as.js:108:49
@@ -1414,9 +1417,9 @@ incompatible with exact `{a: number, b: string}` [2]. [incompatible-exact]
                                                         ^^
 
 References:
-   mapped_type_as.js:106:19
-   106| declare const ii: IdentityInexact;
-                          ^^^^^^^^^^^^^^^ [1]
+   mapped_type_as.js:105:24
+   105| type IdentityInexact = {[K in keyof InexactSrc as K]: InexactSrc[K]};
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    mapped_type_as.js:108:22
    108| const _ii_exact_bad: { a: number, b: string } = ii; // ERROR - source was inexact
                              ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1432,9 +1435,9 @@ Cannot get `ci.notThere` because property `notThere` is missing in `{X: InexactS
            ^^^^^^^^
 
 References:
-   mapped_type_as.js:113:19
-   113| declare const ci: ConstInexact;
-                          ^^^^^^^^^^^^ [1]
+   mapped_type_as.js:112:21
+   112| type ConstInexact = {[K in keyof InexactSrc as 'X']: InexactSrc[K]};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- mapped_type_as.js:125:15
@@ -1459,9 +1462,9 @@ References:
    mapped_type_as.js:137:27
    137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   mapped_type_as.js:132:12
-   132|   [Node in ASTNode as Node['type']]?: (node: Node) => void,
-                   ^^^^^^^ [2]
+   mapped_type_as.js:129:5
+   129|   | {type: 'Identifier', name: string}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:137:1
@@ -1478,9 +1481,9 @@ References:
    mapped_type_as.js:137:27
    137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   mapped_type_as.js:132:12
-   132|   [Node in ASTNode as Node['type']]?: (node: Node) => void,
-                   ^^^^^^^ [2]
+   mapped_type_as.js:129:5
+   129|   | {type: 'Identifier', name: string}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:137:1
@@ -1490,7 +1493,7 @@ property `type`: `"Literal"` [1] is not exactly the same as `"Identifier"` [2]. 
 
 The above-mentioned two types must be the same because property `type` is invariantly typed. To fix the error,
 - Either make `{type: "Literal", value: number}` [3] and `{name: string, type: "Identifier"}` [4] exactly the same
-- Or make property `type` in `{name: string, type: "Identifier"}` [5] readonly. See
+- Or make property `type` in `{name: string, type: "Identifier"}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    mapped_type_as.js:137:1
@@ -1510,9 +1513,6 @@ References:
    mapped_type_as.js:129:5
    129|   | {type: 'Identifier', name: string}
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   mapped_type_as.js:132:12
-   132|   [Node in ASTNode as Node['type']]?: (node: Node) => void,
-                   ^^^^^^^ [5]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:138:4
@@ -1526,9 +1526,12 @@ Cannot get `nl.Missing` because property `Missing` is missing in
            ^^^^^^^
 
 References:
-   mapped_type_as.js:134:19
-   134| declare const nl: NodeListener;
-                          ^^^^^^^^^^^^ [1]
+   mapped_type_as.js:131:21
+                            v
+   131| type NodeListener = {
+   132|   [Node in ASTNode as Node['type']]?: (node: Node) => void,
+   133| };
+        ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:146:1
@@ -1545,9 +1548,9 @@ References:
    mapped_type_as.js:146:33
    146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   mapped_type_as.js:142:12
-   142|   [Node in ASTNode as Node['type'] | `${Node['type']}:exit`]?: (node: Node) => void,
-                   ^^^^^^^ [2]
+   mapped_type_as.js:130:5
+   130|   | {type: 'Literal', value: number};
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:146:1
@@ -1564,9 +1567,9 @@ References:
    mapped_type_as.js:146:33
    146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   mapped_type_as.js:142:12
-   142|   [Node in ASTNode as Node['type'] | `${Node['type']}:exit`]?: (node: Node) => void,
-                   ^^^^^^^ [2]
+   mapped_type_as.js:130:5
+   130|   | {type: 'Literal', value: number};
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:146:1
@@ -1576,7 +1579,7 @@ parameter > property `type`: `"Identifier"` [1] is not exactly the same as `"Lit
 
 The above-mentioned two types must be the same because property `type` is invariantly typed. To fix the error,
 - Either make `{name: string, type: "Identifier"}` [3] and `{type: "Literal", value: number}` [4] exactly the same
-- Or make property `type` in `{type: "Literal", value: number}` [5] readonly. See
+- Or make property `type` in `{type: "Literal", value: number}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    mapped_type_as.js:146:1
@@ -1596,9 +1599,6 @@ References:
    mapped_type_as.js:130:5
    130|   | {type: 'Literal', value: number};
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   mapped_type_as.js:142:12
-   142|   [Node in ASTNode as Node['type'] | `${Node['type']}:exit`]?: (node: Node) => void,
-                   ^^^^^^^ [5]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:154:5
@@ -1611,9 +1611,12 @@ Cannot get `on_.Literal` because property `Literal` is missing in
             ^^^^^^^
 
 References:
-   mapped_type_as.js:152:20
-   152| declare const on_: OnlyNamed;
-                           ^^^^^^^^^ [1]
+   mapped_type_as.js:149:18
+                         v
+   149| type OnlyNamed = {
+   150|   [Node in ASTNode as Node extends {name: string, ...} ? Node['type'] : empty]: Node,
+   151| };
+        ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:161:1
@@ -1626,9 +1629,9 @@ but exists in `{a: number, type: "Same"}` [2]. [incompatible-type]
         ^^^^^^^
 
 References:
-   mapped_type_as.js:158:54
-   158| type MergedTag = {[Node in SameTag as Node['type']]: Node};
-                                                             ^^^^ [1]
+   mapped_type_as.js:157:44
+   157| type SameTag = {type: 'Same', a: number} | {type: 'Same', b: string};
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    mapped_type_as.js:161:12
    161| mt.Same as {type: 'Same', a: number}; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1644,9 +1647,9 @@ but missing in `{a: number, type: "Same"}` [2]. Exact objects do not accept extr
         ^^^^^^^
 
 References:
-   mapped_type_as.js:158:54
-   158| type MergedTag = {[Node in SameTag as Node['type']]: Node};
-                                                             ^^^^ [1]
+   mapped_type_as.js:157:44
+   157| type SameTag = {type: 'Same', a: number} | {type: 'Same', b: string};
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    mapped_type_as.js:161:12
    161| mt.Same as {type: 'Same', a: number}; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1672,9 +1675,9 @@ Cannot cast `bm.yes` to `false` because `true` [1] is incompatible with `false` 
         ^^^^^^
 
 References:
-   mapped_type_as.js:167:66
+   mapped_type_as.js:167:23
    167| type BoolMap = {[B in boolean as B extends true ? 'yes' : 'no']: B};
-                                                                         ^ [1]
+                              ^^^^^^^ [1]
    mapped_type_as.js:171:11
    171| bm.yes as false; // ERROR
                   ^^^^^ [2]
@@ -1689,9 +1692,9 @@ Cannot get `m.Literal` because property `Literal` is missing in `{}` [1]. [prop-
                    ^^^^^^^
 
 References:
-   mapped_type_as.js:187:47
-   187| function badGenericRead<N extends ASTNode>(m: GenericRemap<N>): N {
-                                                      ^^^^^^^^^^^^^^^ [1]
+   mapped_type_as.js:186:47
+   186| type GenericRemap<N extends ASTNode> = {[K in N as K['type']]: K};
+                                                      ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- mapped_type_as.js:189:10
@@ -1718,9 +1721,9 @@ Cannot get `instId.Literal` because property `Literal` is missing in
                ^^^^^^^
 
 References:
-   mapped_type_as.js:191:23
-   191| declare const instId: GenericRemap<{type: 'Identifier', name: string}>;
-                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   mapped_type_as.js:186:40
+   186| type GenericRemap<N extends ASTNode> = {[K in N as K['type']]: K};
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- mapped_type_as_import.js:5:1
@@ -1935,12 +1938,12 @@ example, property `b` is missing in `Wrong` [1] but exists in `Bar` [2]. [incomp
        ^^^^^^^^^
 
 References:
-   object_construct_sig.d.ts:22:13
-   22|     new (): Wrong;
-                   ^^^^^ [1]
-   object_construct_sig_usage.js:34:20
-   34| WrongCtor as Class<Bar>; // ERROR: the construct signature returns Wrong, not Bar.
-                          ^^^ [2]
+   object_construct_sig.d.ts:17:22
+   17| export declare class Wrong {
+                            ^^^^^ [1]
+   object_construct_sig.d.ts:4:22
+    4| export declare class Bar {
+                            ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_construct_sig_usage.js:40:5
@@ -1976,14 +1979,14 @@ Cannot cast `Multi` to `Class<Bar>` because: [incompatible-type]
        ^^^^^
 
 References:
-   object_construct_sig.d.ts:39:22
-   39|     new (x: string): Str;
+   object_construct_sig.d.ts:36:22
+   36| export declare class Str {}
                             ^^^ [1]
-   object_construct_sig_usage.js:42:16
-   42| Multi as Class<Bar>; // ERROR: no construct overload returns Bar.
-                      ^^^ [2]
-   object_construct_sig.d.ts:40:22
-   40|     new (x: number): Num;
+   object_construct_sig.d.ts:4:22
+    4| export declare class Bar {
+                            ^^^ [2]
+   object_construct_sig.d.ts:37:22
+   37| export declare class Num {}
                             ^^^ [3]
 
 
@@ -2178,9 +2181,9 @@ Cannot get `t.cache` because property `cache` is missing in `ThemeCache` [1]. [p
         ^^^^^
 
 References:
-   private_unannotated_class_field_usage.js:3:11
-   3| const t = new ThemeCache();
-                ^^^^^^^^^^^^^^^^ [1]
+   private_unannotated_class_field.d.ts:1:22
+   1| export default class ThemeCache {
+                           ^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- rest_destructuring_flow.js:8:6
@@ -2418,9 +2421,9 @@ Cannot cast `x` to `empty` because `infer` [1] is incompatible with `empty` [2].
       ^
 
 References:
-   type_keyword_dotted_access.js:5:18
-   5| declare const x: N.infer;
-                       ^^^^^^^ [1]
+   type_keyword_dotted_access.js:2:24
+   2|   declare type infer = number;
+                             ^^^^^^ [1]
    type_keyword_dotted_access.js:7:6
    7| x as empty; // ERROR
            ^^^^^ [2]
@@ -2435,9 +2438,9 @@ Cannot cast `obj.method()` to `empty` because `MyClass` [1] is incompatible with
        ^^^^^^^^^^^^
 
 References:
-   typeof_this.js:5:13
-    5|   method(): typeof this {
-                   ^^^^^^^^^^^ [1]
+   typeof_this.js:1:7
+    1| class MyClass {
+             ^^^^^^^ [1]
    typeof_this.js:15:17
    15| obj.method() as empty; // ERROR
                        ^^^^^ [2]
@@ -2452,9 +2455,9 @@ Cannot cast `obj.getX()` to `empty` because `number` [1] is incompatible with `e
        ^^^^^^^^^^
 
 References:
-   typeof_this.js:9:11
-    9|   getX(): typeof this.x {
-                 ^^^^^^^^^^^^^ [1]
+   typeof_this.js:2:6
+    2|   x: number = 1;
+            ^^^^^^ [1]
    typeof_this.js:16:15
    16| obj.getX() as empty; // ERROR
                      ^^^^^ [2]
@@ -2489,9 +2492,9 @@ References:
    unique_symbol.js:11:18
    11| declare const s: symbol;
                         ^^^^^^ [1]
-   unique_symbol.js:12:6
-   12| s as typeof x;  // ERROR - symbol doesn't flow to unique symbol
-            ^^^^^^^^ [2]
+   unique_symbol.js:1:18
+    1| declare const x: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- unique_symbol.js:15:1
@@ -2506,9 +2509,9 @@ References:
    unique_symbol.js:2:18
     2| declare const y: unique symbol;
                         ^^^^^^^^^^^^^ [1]
-   unique_symbol.js:15:6
-   15| y as typeof x;         // ERROR - different unique symbols are incompatible
-            ^^^^^^^^ [2]
+   unique_symbol.js:1:18
+    1| declare const x: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- unique_symbol.js:40:8
@@ -2524,9 +2527,9 @@ References:
    unique_symbol.js:2:18
     2| declare const y: unique symbol;
                         ^^^^^^^^^^^^^ [1]
-   unique_symbol.js:37:28
-   37| declare function takesX(s: typeof x): void;
-                                  ^^^^^^^^ [2]
+   unique_symbol.js:1:18
+    1| declare const x: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- unique_symbol.js:45:1
@@ -2538,12 +2541,12 @@ Cannot cast `a` to `unique symbol` because unique symbol [1] is incompatible wit
        ^
 
 References:
-   unique_symbol.js:43:18
-   43| declare const a: typeof x;
-                        ^^^^^^^^ [1]
-   unique_symbol.js:45:6
-   45| a as typeof y;  // ERROR
-            ^^^^^^^^ [2]
+   unique_symbol.js:1:18
+    1| declare const x: unique symbol;
+                        ^^^^^^^^^^^^^ [1]
+   unique_symbol.js:2:18
+    2| declare const y: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- unique_symbol.js:48:1
@@ -2609,9 +2612,9 @@ References:
    unique_symbol.js:54:18
    54| declare const m: unknown;
                         ^^^^^^^ [1]
-   unique_symbol.js:55:6
-   55| m as typeof x; // ERROR - mixed doesn't flow to unique symbol
-            ^^^^^^^^ [2]
+   unique_symbol.js:1:18
+    1| declare const x: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------- unique_symbol_key_members_usage.js:9:1

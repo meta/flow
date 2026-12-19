@@ -1,46 +1,46 @@
-Error --------------------------------------------------------------------------------------------------------- B.js:6:6
+Error --------------------------------------------------------------------------------------------------------- B.js:5:1
 
 Cannot extend `A` [1] with `B` [2] because in property `c`: `C` [3] is incompatible with `string` [4].
 [incompatible-type]
 
-   B.js:6:6
-   6|   c: C;
-           ^ [3]
-
-References:
-   B.js:5:17
-   5| class B extends A {
-                      ^ [1]
    B.js:5:1
       v------------------
    5| class B extends A {
    6|   c: C;
    7| }
       ^ [2]
+
+References:
+   B.js:5:17
+   5| class B extends A {
+                      ^ [1]
+   C.js:5:7
+   5| class C extends A {
+            ^ [3]
    A.js:5:6
    5|   c: string;
            ^^^^^^ [4]
 
 
-Error --------------------------------------------------------------------------------------------------------- C.js:6:6
+Error --------------------------------------------------------------------------------------------------------- C.js:5:1
 
 Cannot extend `A` [1] with `C` [2] because in property `b`: `B` [3] is incompatible with `number` [4].
 [incompatible-type]
 
-   C.js:6:6
-   6|   b: B;
-           ^ [3]
-
-References:
-   C.js:5:17
-   5| class C extends A {
-                      ^ [1]
    C.js:5:1
       v------------------
    5| class C extends A {
    6|   b: B;
    7| }
       ^ [2]
+
+References:
+   C.js:5:17
+   5| class C extends A {
+                      ^ [1]
+   B.js:5:7
+   5| class B extends A {
+            ^ [3]
    A.js:4:6
    4|   b: number;
            ^^^^^^ [4]
@@ -48,25 +48,25 @@ References:
 
 
 Found 2 errors
-Error --------------------------------------------------------------------------------------------------------- C.js:6:6
+Error --------------------------------------------------------------------------------------------------------- C.js:5:1
 
 Cannot extend `A` [1] with `C` [2] because in property `b`: `B` [3] is incompatible with `number` [4].
 [incompatible-type]
 
-   C.js:6:6
-   6|   b: B;
-           ^ [3]
-
-References:
-   C.js:5:17
-   5| class C extends A {
-                      ^ [1]
    C.js:5:1
       v------------------
    5| class C extends A {
    6|   b: B;
    7| }
       ^ [2]
+
+References:
+   C.js:5:17
+   5| class C extends A {
+                      ^ [1]
+   B.js:5:17
+   5| export type B = string;
+                      ^^^^^^ [3]
    A.js:4:6
    4|   b: number;
            ^^^^^^ [4]
@@ -74,25 +74,25 @@ References:
 
 
 Found 1 error
-Error --------------------------------------------------------------------------------------------------------- C.js:6:6
+Error --------------------------------------------------------------------------------------------------------- C.js:5:1
 
 Cannot extend `A` [1] with `C` [2] because in property `b`: `B` [3] is incompatible with `number` [4].
 [incompatible-type]
 
-   C.js:6:6
-   6|   b: B;
-           ^ [3]
-
-References:
-   C.js:5:17
-   5| class C extends A {
-                      ^ [1]
    C.js:5:1
       v------------------
    5| class C extends A {
    6|   b: B;
    7| }
       ^ [2]
+
+References:
+   C.js:5:17
+   5| class C extends A {
+                      ^ [1]
+   B.js:5:17
+   5| export type B = string;
+                      ^^^^^^ [3]
    A.js:4:6
    4|   b: number;
            ^^^^^^ [4]
@@ -100,25 +100,25 @@ References:
 
 
 Found 1 error
-Error --------------------------------------------------------------------------------------------------------- C.js:6:6
+Error --------------------------------------------------------------------------------------------------------- C.js:5:1
 
 Cannot extend `A` [1] with `C` [2] because in property `b`: `B` [3] is incompatible with `number` [4].
 [incompatible-type]
 
-   C.js:6:6
-   6|   b: B;
-           ^ [3]
-
-References:
-   C.js:5:17
-   5| class C extends A {
-                      ^ [1]
    C.js:5:1
       v------------------
    5| class C extends A {
    6|   b: B;
    7| }
       ^ [2]
+
+References:
+   C.js:5:17
+   5| class C extends A {
+                      ^ [1]
+   B.js:6:17
+   6| export type B = string;
+                      ^^^^^^ [3]
    A.js:4:6
    4|   b: number;
            ^^^^^^ [4]

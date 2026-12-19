@@ -2,7 +2,7 @@ Error --------------------------------------------------------------------------
 
 Cannot assign `text` to `emoji2` because property `className` is missing in
 `{text: string, type: {type: string}["type"]}` [1] but exists in
-`{className: string, text: {text: string, type: {type: string}["type"]}["text"], type: {text: string,...` [2].
+`{className: string, text: {text: string, type: {type: string}["type"]}["text"], type: {text: string,...` [1].
 [incompatible-type]
 
    test.js:6:37
@@ -10,12 +10,9 @@ Cannot assign `text` to `emoji2` because property `className` is missing in
                                           ^^^^
 
 References:
-   test.js:5:13
-   5| const text: SerializedTextNode = emoji; // tsc: ok
-                  ^^^^^^^^^^^^^^^^^^ [1]
-   test.js:6:15
-   6| const emoji2: SerializedEmojiNode = text; // tsc: error
-                    ^^^^^^^^^^^^^^^^^^^ [2]
+   lib.d.ts:1:30
+   1| export type Spread<T1, T2> = Omit<T2, keyof T1> & T1;
+                                   ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:12:40
@@ -38,9 +35,9 @@ References:
    test.js:12:30
    12| const cb2: Callback<string | number> = cb; // tsc: error
                                     ^^^^^^ [2]
-   test.js:11:19
-   11| declare const cb: Callback<string>;
-                         ^^^^^^^^^^^^^^^^ [3]
+   lib.d.ts:6:28
+    6| export type Callback<T> = ((x: T) => void) | null;
+                                  ^^^^^^^^^^^^^^ [3]
    lib.d.ts:6:46
     6| export type Callback<T> = ((x: T) => void) | null;
                                                     ^^^^ [4]
@@ -211,13 +208,13 @@ Cannot call `WithX` with object literal bound to `p` because property `b` is mis
 `{b: {a: string, b: number}["b"]}` [2]. [incompatible-type]
 
    test.js:63:7
-   63| WithX({}); // tsc: error
-             ^^ [1]
+     63| WithX({}); // tsc: error
+               ^^ [1]
 
 References:
-   lib.d.ts:34:8
-   34| ): (p: HOCProps<TProps, TKeys>) => void;
-              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 

@@ -25,8 +25,8 @@ Cannot cast object literal to `ImplicitInterface` because object literal [1] is 
         ^^^^^^^^ [1]
 
 References:
-   test.js:31:15
-   31| ({x: 's'}) as ImplicitInterface; // ERROR
+   lib/modules.d.ts:7:15
+    7|     interface ImplicitInterface {
                      ^^^^^^^^^^^^^^^^^ [2]
    test.js:31:6
    31| ({x: 's'}) as ImplicitInterface; // ERROR

@@ -4,7 +4,7 @@
 [0m[0;4mcase[0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m[0m[0m [0m[0mdoes[0m[0m [0m[0mnot[0m[0m [0m[0mcheck[0m[0m [0m[0mfor[0m[0m [0m[0mthe[0m[0m [0m[0mmissing[0m[0m [0m[0mmembers[0m[0m [0m[0mas[0m[0m [0m[0mthe[0m[0m [0m[0m[0m[0;1mrequire-explicit-enum-switch-cases[0m[0m[0m[0m [0m[0mlint[0m[0m [0m[0mhas[0m[0m [0m[0mbeen[0m[0m [0m[0menabled.[0m[0m[0m[0m
 [0m[0m[[0m[0mrequire-explicit-enum-switch-cases[0m[0m][0m[0m
 [0m[0m
-[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m [0m[0m [0m[0;2m7[0m[0;2m|[0m[0m [0m[0;2mdeclare const x: [0m[36mE[0m[0;2m;[0m[0m
+[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m [0m[0m [0m[0;2m4[0m[0;2m|[0m[0m [0m[0;2menum [0m[36mE[0m[0;2m {A, B}[0m[0m
 [0m[0m       [0m[0;2m:[0m[0m
 [0m[0m     [0m[0m[0m[0;2m12[0m[0;2m|[0m[0m [0m[0;2mswitch (x) { default: } //appears as a warning[0m[0m
 [0m[0m     [0m[0m[0m[0;2m13[0m[0;2m|[0m[0;2m[0m[0m
@@ -19,8 +19,8 @@
 [0m[0;4mcase[0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m[0m[0m [0m[0mdoes[0m[0m [0m[0mnot[0m[0m [0m[0mcheck[0m[0m [0m[0mfor[0m[0m [0m[0mthe[0m[0m [0m[0mmissing[0m[0m [0m[0mmembers[0m[0m [0m[0mas[0m[0m [0m[0mthe[0m[0m [0m[0m[0m[0;1mrequire-explicit-enum-switch-cases[0m[0m[0m[0m [0m[0mlint[0m[0m [0m[0mhas[0m[0m [0m[0mbeen[0m[0m [0m[0menabled.[0m[0m[0m[0m
 [0m[0m[[0m[0mrequire-explicit-enum-switch-cases[0m[0m][0m[0m
 [0m[0m
-[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m [0m[0m [0m[0;2m7[0m[0;2m|[0m[0m [0m[0;2mdeclare const x: [0m[36mE[0m[0;2m;[0m[0m
-[0m[0m     [0m[0m [0m[0;2m8[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m [0m[0m [0m[0;2m4[0m[0;2m|[0m[0m [0m[0;2menum [0m[36mE[0m[0;2m {A, B}[0m[0m
+[0m[0m       [0m[0;2m:[0m[0m
 [0m[0m     [0m[0m [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mswitch (x) { default: } //suppressed by default[0m[0m
 [0m[0m     [0m[0m[0m[0;2m10[0m[0;2m|[0m[0;2m[0m[0m
 [0m[0m     [0m[0m[0m[0;2m11[0m[0;2m|[0m[0m [0m[0;2m//flowlint require-explicit-enum-switch-cases:warn[0m[0m

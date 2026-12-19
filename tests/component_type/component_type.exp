@@ -101,9 +101,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^^^
 
 References:
-   class_to_component_type.js:15:10
-    15|     ref: ImNotARefSetter // ok: ref prop in component type can be arbitrary
-                 ^^^^^^^^^^^^^^^ [1]
+   class_to_component_type.js:4:15
+     4| declare class ImNotARefSetter {}
+                      ^^^^^^^^^^^^^^^ [1]
    <BUILTINS>/react.js:108:8
    108|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -120,16 +120,22 @@ in `{readonly ref: React.RefSetter<any>, ...}` [1] but exist in
 [incompatible-type]
 
    classes_lower.js:17:1
-   17| ComponentNarrower as component(ref: React.RefSetter<any>, ...{...}); // Error missing foo and bar in config
-       ^^^^^^^^^^^^^^^^^
+    17| ComponentNarrower as component(ref: React.RefSetter<any>, ...{...}); // Error missing foo and bar in config
+        ^^^^^^^^^^^^^^^^^
 
 References:
    classes_lower.js:17:62
-   17| ComponentNarrower as component(ref: React.RefSetter<any>, ...{...}); // Error missing foo and bar in config
-                                                                    ^^^^^ [1]
-   classes_lower.js:11:7
-   11| class ComponentNarrower extends React.Component<{foo: number, bar: number, ...}> {
-             ^^^^^^^^^^^^^^^^^ [2]
+    17| ComponentNarrower as component(ref: React.RefSetter<any>, ...{...}); // Error missing foo and bar in config
+                                                                     ^^^^^ [1]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- classes_lower.js:18:1
@@ -140,16 +146,22 @@ missing in `{readonly foo?: number, readonly ref: React.RefSetter<any>}` [1] but
 [incompatible-type]
 
    classes_lower.js:18:1
-   18| ComponentNarrower as component(ref: React.RefSetter<any>, foo?: number); // Error missing bar in config
-       ^^^^^^^^^^^^^^^^^
+    18| ComponentNarrower as component(ref: React.RefSetter<any>, foo?: number); // Error missing bar in config
+        ^^^^^^^^^^^^^^^^^
 
 References:
    classes_lower.js:18:22
-   18| ComponentNarrower as component(ref: React.RefSetter<any>, foo?: number); // Error missing bar in config
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   classes_lower.js:11:7
-   11| class ComponentNarrower extends React.Component<{foo: number, bar: number, ...}> {
-             ^^^^^^^^^^^^^^^^^ [2]
+    18| ComponentNarrower as component(ref: React.RefSetter<any>, foo?: number); // Error missing bar in config
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- classes_lower.js:19:1
@@ -160,16 +172,22 @@ missing in `{readonly ref: React.RefSetter<Component>, ...}` [1] but exist in
 [incompatible-type]
 
    classes_lower.js:19:1
-   19| ComponentNarrower as component(ref: React.RefSetter<Component>, ...{...}); // Error instance type is wrong
-       ^^^^^^^^^^^^^^^^^
+    19| ComponentNarrower as component(ref: React.RefSetter<Component>, ...{...}); // Error instance type is wrong
+        ^^^^^^^^^^^^^^^^^
 
 References:
    classes_lower.js:19:68
-   19| ComponentNarrower as component(ref: React.RefSetter<Component>, ...{...}); // Error instance type is wrong
-                                                                          ^^^^^ [1]
-   classes_lower.js:11:7
-   11| class ComponentNarrower extends React.Component<{foo: number, bar: number, ...}> {
-             ^^^^^^^^^^^^^^^^^ [2]
+    19| ComponentNarrower as component(ref: React.RefSetter<Component>, ...{...}); // Error instance type is wrong
+                                                                           ^^^^^ [1]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- classes_lower.js:19:1
@@ -190,9 +208,9 @@ References:
    classes_lower.js:11:7
     11| class ComponentNarrower extends React.Component<{foo: number, bar: number, ...}> {
               ^^^^^^^^^^^^^^^^^ [1]
-   classes_lower.js:19:53
-    19| ComponentNarrower as component(ref: React.RefSetter<Component>, ...{...}); // Error instance type is wrong
-                                                            ^^^^^^^^^ [2]
+   classes_lower.js:5:7
+     5| class Component extends React.Component<{...}> {}
+              ^^^^^^^^^ [2]
    <BUILTINS>/react.js:107:32
    107|     | { writeonly current: T | null, ... }
                                        ^^^^ [3]
@@ -216,9 +234,9 @@ References:
    classes_lower.js:11:7
     11| class ComponentNarrower extends React.Component<{foo: number, bar: number, ...}> {
               ^^^^^^^^^^^^^^^^^ [1]
-   classes_lower.js:19:53
-    19| ComponentNarrower as component(ref: React.RefSetter<Component>, ...{...}); // Error instance type is wrong
-                                                            ^^^^^^^^^ [2]
+   classes_lower.js:5:7
+     5| class Component extends React.Component<{...}> {}
+              ^^^^^^^^^ [2]
    <BUILTINS>/react.js:108:23
    108|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [3]
@@ -255,12 +273,12 @@ References:
    <BUILTINS>/react.js:745:36
    745|   declare export type RefSetter<in T> = React.RefSetter<T>;
                                            ^ [1]
-   component_to_component.js:27:35
-    27| ): component(ref: React.RefSetter<Subcomponent>, ...{...}) { // Error instance is covariant
-                                          ^^^^^^^^^^^^ [2]
-   component_to_component.js:26:37
-    26|   x: component(ref: React.RefSetter<Component>, ...{...}),
-                                            ^^^^^^^^^ [3]
+   component_to_component.js:5:7
+     5| class Subcomponent extends Component {}
+              ^^^^^^^^^^^^ [2]
+   component_to_component.js:4:7
+     4| class Component extends React.Component<{...}> {}
+              ^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- config_HOC.js:10:1
@@ -273,12 +291,12 @@ Cannot cast `x` to `NotTheRightConfig` because properties `baz` and `qux` are mi
        ^
 
 References:
-   config_HOC.js:7:18
-    7| declare const x: Config;
-                        ^^^^^^ [1]
-   config_HOC.js:10:6
-   10| x as NotTheRightConfig; // Error, configs don't match
-            ^^^^^^^^^^^^^^^^^ [2]
+   config_HOC.js:5:15
+    5| type Config = {readonly foo?: number, readonly bar: number, ...};
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   config_HOC.js:9:26
+    9| type NotTheRightConfig = {readonly baz: number, readonly qux: number, ...};
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- config_HOC.js:27:13
@@ -288,16 +306,22 @@ Cannot create `WrappedComponent` element because property `bar` is missing in `{
 [incompatible-type]
 
    config_HOC.js:27:13
-   27| const _c = <WrappedComponent foo={3} />; // Error missing bar
-                   ^^^^^^^^^^^^^^^^
+    27| const _c = <WrappedComponent foo={3} />; // Error missing bar
+                    ^^^^^^^^^^^^^^^^
 
 References:
    config_HOC.js:27:12
-   27| const _c = <WrappedComponent foo={3} />; // Error missing bar
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   config_HOC.js:18:7
-   18| class Component extends React.Component<{foo: number, bar: number, ...}> {
-             ^^^^^^^^^ [2]
+    27| const _c = <WrappedComponent foo={3} />; // Error missing bar
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ create_element.js:15:13
@@ -410,13 +434,13 @@ Cannot cast `3` to `React.ElementRef<component(bar: number, foo?: number, ref?: 
 `3` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    destructors.js:14:1
-   14| 3 as React.ElementRef<typeof C>; // Error, 3 is not undefined.
-       ^ [1]
+     14| 3 as React.ElementRef<typeof C>; // Error, 3 is not undefined.
+         ^ [1]
 
 References:
-   destructors.js:14:6
-   14| 3 as React.ElementRef<typeof C>; // Error, 3 is not undefined.
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:1912:89
+   1912|     type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = globalThis.React.ElementRef<C>;
+                                                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- destructors.js:19:2
@@ -431,9 +455,9 @@ missing in object literal [1] but exists in
         ^^^^^^^^ [1]
 
 References:
-   destructors.js:19:15
-   19| ({baz: 3}) as React.ComponentProps<typeof C>; // Error, bar missing
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   destructors.js:5:92
+    5| declare const C: component(bar: number, foo?: number, ref?: React.RefSetter<undefined>, ...{...});
+                                                                                                  ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ double_wrapped.js:23:13
@@ -546,12 +570,12 @@ References:
    function_lower.js:9:27
    9| Component as component(...{...}); // Error, missing foo
                                 ^^^^^ [1]
-   function_lower.js:4:23
-   4| function Component(x: Props): React.Node {
-                            ^^^^^ [2]
+   function_lower.js:3:14
+   3| type Props = {readonly foo: number, ...};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ function_lower.js:17:10
+Error ------------------------------------------------------------------------------------------- function_lower.js:14:7
 
 All branches are incompatible: [incompatible-type]
  - Either class `NotAComponent` [1] is incompatible with
@@ -562,23 +586,20 @@ All branches are incompatible: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   function_lower.js:17:10
-   17|   return NotAComponent; // Error, not a component
-                ^^^^^^^^^^^^^
+   function_lower.js:14:7
+    14| class NotAComponent {}
+              ^^^^^^^^^^^^^ [1]
 
 References:
-   function_lower.js:14:7
-   14| class NotAComponent {}
-             ^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------- function_lower.js:20:1
@@ -593,22 +614,22 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    function_lower.js:20:1
-   20| NotAFunctionComponent as component(...Props);
-       ^^^^^^^^^^^^^^^^^^^^^
+    20| NotAFunctionComponent as component(...Props);
+        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
    function_lower.js:14:7
-   14| class NotAComponent {}
-             ^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+    14| class NotAComponent {}
+              ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error -------------------------------------------------------------------------------- function_to_component_type.js:5:1
@@ -933,16 +954,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `instance` to `empty` because `Promise<string>` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    ref_prop_implicit_instantiation.js:6:1
-   6| instance as empty; // error
-      ^^^^^^^^
+     6| instance as empty; // error
+        ^^^^^^^^
 
 References:
-   ref_prop_implicit_instantiation.js:1:49
-   1| declare const C: component(ref: React.RefSetter<Promise<string>>);
-                                                      ^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
    ref_prop_implicit_instantiation.js:6:13
-   6| instance as empty; // error
-                  ^^^^^ [2]
+     6| instance as empty; // error
+                    ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------- ref_prop_implicit_instantiation.js:11:1

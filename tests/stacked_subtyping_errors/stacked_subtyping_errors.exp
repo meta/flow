@@ -13,15 +13,15 @@ References:
    test.js:5:15
    5| ouchWithNamed({bar: [{baz: [3]}]});
                     ^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:4:37
-   4| declare function ouchWithNamed(foo: Foo): void;
-                                          ^^^ [2]
+   test.js:2:12
+   2| type Foo = {bar: Bar};
+                 ^^^^^^^^^^ [2]
    test.js:5:21
    5| ouchWithNamed({bar: [{baz: [3]}]});
                           ^^^^^^^^^^^^ [3]
-   test.js:2:18
-   2| type Foo = {bar: Bar};
-                       ^^^ [4]
+   test.js:1:12
+   1| type Bar = [{baz: Array<string>}];
+                 ^^^^^^^^^^^^^^^^^^^^^^ [4]
    test.js:1:25
    1| type Bar = [{baz: Array<string>}];
                               ^^^^^^ [6]
@@ -42,15 +42,15 @@ References:
    test.js:9:16
    9| ouchWithNamed2({bar: [{baz: [3]}], bus: [{baz: [3]}]});
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:8:38
-   8| declare function ouchWithNamed2(foo: Foo2): void;
-                                           ^^^^ [2]
+   test.js:7:13
+   7| type Foo2 = {bar: Bar, bus: Bar};
+                  ^^^^^^^^^^^^^^^^^^^^ [2]
    test.js:9:22
    9| ouchWithNamed2({bar: [{baz: [3]}], bus: [{baz: [3]}]});
                            ^^^^^^^^^^^^ [3]
-   test.js:7:19
-   7| type Foo2 = {bar: Bar, bus: Bar};
-                        ^^^ [4]
+   test.js:1:12
+   1| type Bar = [{baz: Array<string>}];
+                 ^^^^^^^^^^^^^^^^^^^^^^ [4]
    test.js:1:25
    1| type Bar = [{baz: Array<string>}];
                               ^^^^^^ [6]
@@ -71,15 +71,15 @@ References:
    test.js:9:16
    9| ouchWithNamed2({bar: [{baz: [3]}], bus: [{baz: [3]}]});
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:8:38
-   8| declare function ouchWithNamed2(foo: Foo2): void;
-                                           ^^^^ [2]
+   test.js:7:13
+   7| type Foo2 = {bar: Bar, bus: Bar};
+                  ^^^^^^^^^^^^^^^^^^^^ [2]
    test.js:9:41
    9| ouchWithNamed2({bar: [{baz: [3]}], bus: [{baz: [3]}]});
                                               ^^^^^^^^^^^^ [3]
-   test.js:7:29
-   7| type Foo2 = {bar: Bar, bus: Bar};
-                                  ^^^ [4]
+   test.js:1:12
+   1| type Bar = [{baz: Array<string>}];
+                 ^^^^^^^^^^^^^^^^^^^^^^ [4]
    test.js:1:25
    1| type Bar = [{baz: Array<string>}];
                               ^^^^^^ [6]
@@ -100,15 +100,15 @@ References:
    test.js:15:16
    15| ouchWithNamed3({bar: {baz: {ouch: 3}}});
                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:14:38
-   14| declare function ouchWithNamed3(foo: Foo3): void;
-                                            ^^^^ [2]
+   test.js:11:13
+   11| type Foo3 = {bar: Bar2};
+                   ^^^^^^^^^^^ [2]
    test.js:15:22
    15| ouchWithNamed3({bar: {baz: {ouch: 3}}});
                             ^^^^^^^^^^^^^^^^ [3]
-   test.js:11:19
-   11| type Foo3 = {bar: Bar2};
-                         ^^^^ [4]
+   test.js:12:13
+   12| type Bar2 = {baz: Baz};
+                   ^^^^^^^^^^ [4]
    test.js:13:19
    13| type Baz = {ouch: string};
                          ^^^^^^ [6]

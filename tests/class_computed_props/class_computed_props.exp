@@ -134,9 +134,9 @@ Cannot get `c.bar` because property `bar` is missing in `C` [1]. [prop-missing]
          ^^^
 
 References:
-   local.js:10:18
-   10| declare const c: C;
-                        ^ [1]
+   local.js:4:7
+    4| class C {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ member_key.js:7:4
@@ -191,9 +191,9 @@ Cannot call `c.nope` because property `nope` is missing in `C` [1]. [prop-missin
          ^^^^
 
 References:
-   methods.js:10:18
-   10| declare const c: C;
-                        ^ [1]
+   methods.js:4:7
+    4| class C {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- unsupported.js:5:4
@@ -259,9 +259,9 @@ Cannot get `c.a` because property `a` is missing in `C` [1]. [prop-missing]
          ^
 
 References:
-   unsupported.js:14:18
-   14| declare const c: C;
-                        ^ [1]
+   unsupported.js:4:7
+    4| class C {
+             ^ [1]
 
 
 

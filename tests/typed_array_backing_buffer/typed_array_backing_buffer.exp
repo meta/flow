@@ -20,9 +20,9 @@ literal [1] but exists in
        ^ [1]
 
 References:
-   test.js:3:30
-    3| const structuralArrayBuffer: ArrayBuffer = {
-                                    ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:95:1
@@ -35,12 +35,12 @@ exists in `SharedArrayBuffer` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:93:39
-   93| declare const arrayBacked: Uint8Array<ArrayBuffer>;
-                                             ^^^^^^^^^^^ [1]
-   test.js:95:23
-   95| arrayBacked.buffer as SharedArrayBuffer; // ERROR
-                             ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:95:1
@@ -53,12 +53,12 @@ exists in `SharedArrayBuffer` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:93:39
-   93| declare const arrayBacked: Uint8Array<ArrayBuffer>;
-                                             ^^^^^^^^^^^ [1]
-   test.js:95:23
-   95| arrayBacked.buffer as SharedArrayBuffer; // ERROR
-                             ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:95:1
@@ -85,16 +85,16 @@ Cannot cast `arrayBacked.buffer` to `SharedArrayBuffer` because in property `sli
 is missing in `ArrayBuffer` [1] but exists in `SharedArrayBuffer` [2]. [incompatible-type]
 
    test.js:95:1
-     95| arrayBacked.buffer as SharedArrayBuffer; // ERROR
-         ^^^^^^^^^^^^^^^^^^
+   95| arrayBacked.buffer as SharedArrayBuffer; // ERROR
+       ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:95:1
@@ -103,16 +103,16 @@ Cannot cast `arrayBacked.buffer` to `SharedArrayBuffer` because in property `sli
 `growable` is missing in `ArrayBuffer` [1] but exists in `SharedArrayBuffer` [2]. [incompatible-type]
 
    test.js:95:1
-     95| arrayBacked.buffer as SharedArrayBuffer; // ERROR
-         ^^^^^^^^^^^^^^^^^^
+   95| arrayBacked.buffer as SharedArrayBuffer; // ERROR
+       ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -125,12 +125,12 @@ exists in `ArrayBuffer` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:97:40
-   97| declare const sharedBacked: Uint8Array<SharedArrayBuffer>;
-                                              ^^^^^^^^^^^^^^^^^ [1]
-   test.js:99:24
-   99| sharedBacked.buffer as ArrayBuffer; // ERROR
-                              ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -143,12 +143,12 @@ but exists in `ArrayBuffer` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:97:40
-   97| declare const sharedBacked: Uint8Array<SharedArrayBuffer>;
-                                              ^^^^^^^^^^^^^^^^^ [1]
-   test.js:99:24
-   99| sharedBacked.buffer as ArrayBuffer; // ERROR
-                              ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -161,12 +161,12 @@ exists in `ArrayBuffer` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:97:40
-   97| declare const sharedBacked: Uint8Array<SharedArrayBuffer>;
-                                              ^^^^^^^^^^^^^^^^^ [1]
-   test.js:99:24
-   99| sharedBacked.buffer as ArrayBuffer; // ERROR
-                              ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -179,12 +179,12 @@ exists in `ArrayBuffer` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:97:40
-   97| declare const sharedBacked: Uint8Array<SharedArrayBuffer>;
-                                              ^^^^^^^^^^^^^^^^^ [1]
-   test.js:99:24
-   99| sharedBacked.buffer as ArrayBuffer; // ERROR
-                              ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -197,12 +197,12 @@ Cannot cast `sharedBacked.buffer` to `ArrayBuffer` because property `transferToF
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:97:40
-   97| declare const sharedBacked: Uint8Array<SharedArrayBuffer>;
-                                              ^^^^^^^^^^^^^^^^^ [1]
-   test.js:99:24
-   99| sharedBacked.buffer as ArrayBuffer; // ERROR
-                              ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -229,16 +229,16 @@ Cannot cast `sharedBacked.buffer` to `ArrayBuffer` because in property `slice` >
 is missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompatible-type]
 
    test.js:99:1
-     99| sharedBacked.buffer as ArrayBuffer; // ERROR
-         ^^^^^^^^^^^^^^^^^^^
+   99| sharedBacked.buffer as ArrayBuffer; // ERROR
+       ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -247,16 +247,16 @@ Cannot cast `sharedBacked.buffer` to `ArrayBuffer` because in property `slice` >
 is missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompatible-type]
 
    test.js:99:1
-     99| sharedBacked.buffer as ArrayBuffer; // ERROR
-         ^^^^^^^^^^^^^^^^^^^
+   99| sharedBacked.buffer as ArrayBuffer; // ERROR
+       ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -265,16 +265,16 @@ Cannot cast `sharedBacked.buffer` to `ArrayBuffer` because in property `slice` >
 missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompatible-type]
 
    test.js:99:1
-     99| sharedBacked.buffer as ArrayBuffer; // ERROR
-         ^^^^^^^^^^^^^^^^^^^
+   99| sharedBacked.buffer as ArrayBuffer; // ERROR
+       ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -283,16 +283,16 @@ Cannot cast `sharedBacked.buffer` to `ArrayBuffer` because in property `slice` >
 is missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompatible-type]
 
    test.js:99:1
-     99| sharedBacked.buffer as ArrayBuffer; // ERROR
-         ^^^^^^^^^^^^^^^^^^^
+   99| sharedBacked.buffer as ArrayBuffer; // ERROR
+       ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:99:1
@@ -301,74 +301,62 @@ Cannot cast `sharedBacked.buffer` to `ArrayBuffer` because in property `slice` >
 `transferToFixedLength` is missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompatible-type]
 
    test.js:99:1
-     99| sharedBacked.buffer as ArrayBuffer; // ERROR
-         ^^^^^^^^^^^^^^^^^^^
+   99| sharedBacked.buffer as ArrayBuffer; // ERROR
+       ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+   42| interface SharedArrayBuffer {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+   18| interface ArrayBuffer {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:111:1
 
 Cannot cast `arrayOnlyView` to `ArrayBufferView<SharedArrayBuffer>` because: [incompatible-type]
  - in type argument `TArrayBuffer` [1]: `ArrayBuffer` [2] is incompatible with `SharedArrayBuffer` [3]
-    - in property `slice` > the return value: property `grow` is missing in `ArrayBuffer` [4] but exists in
-      `SharedArrayBuffer` [5]
+    - in property `slice` > the return value: property `grow` is missing in `ArrayBuffer` [2] but exists in
+      `SharedArrayBuffer` [3]
 
    test.js:111:1
-    111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
-         ^^^^^^^^^^^^^
+   111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
+        ^^^^^^^^^^^^^
 
 References:
    <BUILTINS>/misc.js:282:31
-    282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
-                                       ^^^^^^^^^^^^ [1]
-   test.js:109:46
-    109| declare const arrayOnlyView: ArrayBufferView<ArrayBuffer>;
-                                                      ^^^^^^^^^^^ [2]
-   test.js:111:34
-    111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
-                                          ^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [5]
+   282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+                                      ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:111:1
 
 Cannot cast `arrayOnlyView` to `ArrayBufferView<SharedArrayBuffer>` because: [incompatible-type]
  - in type argument `TArrayBuffer` [1]: `ArrayBuffer` [2] is incompatible with `SharedArrayBuffer` [3]
-    - in property `slice` > the return value: property `growable` is missing in `ArrayBuffer` [4] but exists in
-      `SharedArrayBuffer` [5]
+    - in property `slice` > the return value: property `growable` is missing in `ArrayBuffer` [2] but exists in
+      `SharedArrayBuffer` [3]
 
    test.js:111:1
-    111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
-         ^^^^^^^^^^^^^
+   111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
+        ^^^^^^^^^^^^^
 
 References:
    <BUILTINS>/misc.js:282:31
-    282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
-                                       ^^^^^^^^^^^^ [1]
-   test.js:109:46
-    109| declare const arrayOnlyView: ArrayBufferView<ArrayBuffer>;
-                                                      ^^^^^^^^^^^ [2]
-   test.js:111:34
-    111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
-                                          ^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [5]
+   282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+                                      ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:111:1
@@ -384,12 +372,12 @@ References:
    <BUILTINS>/misc.js:282:31
    282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                       ^^^^^^^^^^^^ [1]
-   test.js:109:46
-   109| declare const arrayOnlyView: ArrayBufferView<ArrayBuffer>;
-                                                     ^^^^^^^^^^^ [2]
-   test.js:111:34
-   111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
-                                         ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:111:1
@@ -405,12 +393,12 @@ References:
    <BUILTINS>/misc.js:282:31
    282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                       ^^^^^^^^^^^^ [1]
-   test.js:109:46
-   109| declare const arrayOnlyView: ArrayBufferView<ArrayBuffer>;
-                                                     ^^^^^^^^^^^ [2]
-   test.js:111:34
-   111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
-                                         ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:111:1
@@ -438,145 +426,115 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `sharedFloat16` to `Float16Array<ArrayBuffer>` because: [incompatible-type]
  - in type argument `TArrayBuffer` [1]: `SharedArrayBuffer` [2] is incompatible with `ArrayBuffer` [3]
-    - in property `slice` > the return value: property `detached` is missing in `SharedArrayBuffer` [4] but exists in
-      `ArrayBuffer` [5]
+    - in property `slice` > the return value: property `detached` is missing in `SharedArrayBuffer` [2] but exists in
+      `ArrayBuffer` [3]
 
    test.js:137:1
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-         ^^^^^^^^^^^^^
+   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
+        ^^^^^^^^^^^^^
 
 References:
    <BUILTINS>/misc.js:171:28
-    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
-                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-      1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                          ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                       ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [5]
+   171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+                                   ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
 
 Cannot cast `sharedFloat16` to `Float16Array<ArrayBuffer>` because: [incompatible-type]
  - in type argument `TArrayBuffer` [1]: `SharedArrayBuffer` [2] is incompatible with `ArrayBuffer` [3]
-    - in property `slice` > the return value: property `resizable` is missing in `SharedArrayBuffer` [4] but exists in
-      `ArrayBuffer` [5]
+    - in property `slice` > the return value: property `resizable` is missing in `SharedArrayBuffer` [2] but exists in
+      `ArrayBuffer` [3]
 
    test.js:137:1
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-         ^^^^^^^^^^^^^
+   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
+        ^^^^^^^^^^^^^
 
 References:
    <BUILTINS>/misc.js:171:28
-    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
-                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-      1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                          ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                       ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [5]
+   171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+                                   ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
 
 Cannot cast `sharedFloat16` to `Float16Array<ArrayBuffer>` because: [incompatible-type]
  - in type argument `TArrayBuffer` [1]: `SharedArrayBuffer` [2] is incompatible with `ArrayBuffer` [3]
-    - in property `slice` > the return value: property `resize` is missing in `SharedArrayBuffer` [4] but exists in
-      `ArrayBuffer` [5]
+    - in property `slice` > the return value: property `resize` is missing in `SharedArrayBuffer` [2] but exists in
+      `ArrayBuffer` [3]
 
    test.js:137:1
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-         ^^^^^^^^^^^^^
+   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
+        ^^^^^^^^^^^^^
 
 References:
    <BUILTINS>/misc.js:171:28
-    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
-                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-      1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                          ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                       ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [5]
+   171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+                                   ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
 
 Cannot cast `sharedFloat16` to `Float16Array<ArrayBuffer>` because: [incompatible-type]
  - in type argument `TArrayBuffer` [1]: `SharedArrayBuffer` [2] is incompatible with `ArrayBuffer` [3]
-    - in property `slice` > the return value: property `transfer` is missing in `SharedArrayBuffer` [4] but exists in
-      `ArrayBuffer` [5]
+    - in property `slice` > the return value: property `transfer` is missing in `SharedArrayBuffer` [2] but exists in
+      `ArrayBuffer` [3]
 
    test.js:137:1
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-         ^^^^^^^^^^^^^
+   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
+        ^^^^^^^^^^^^^
 
 References:
    <BUILTINS>/misc.js:171:28
-    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
-                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-      1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                          ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                       ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [5]
+   171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+                                   ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
 
 Cannot cast `sharedFloat16` to `Float16Array<ArrayBuffer>` because: [incompatible-type]
  - in type argument `TArrayBuffer` [1]: `SharedArrayBuffer` [2] is incompatible with `ArrayBuffer` [3]
-    - in property `slice` > the return value: property `transferToFixedLength` is missing in `SharedArrayBuffer` [4] but
-      exists in `ArrayBuffer` [5]
+    - in property `slice` > the return value: property `transferToFixedLength` is missing in `SharedArrayBuffer` [2] but
+      exists in `ArrayBuffer` [3]
 
    test.js:137:1
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-         ^^^^^^^^^^^^^
+   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
+        ^^^^^^^^^^^^^
 
 References:
    <BUILTINS>/misc.js:171:28
-    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
-                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-      1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                          ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-    137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                       ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
-     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
-                                                  ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1669:42
-   1669|     slice(begin?: number, end?: number): ArrayBuffer;
-                                                  ^^^^^^^^^^^ [5]
+   171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+                                   ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
@@ -592,12 +550,12 @@ References:
    <BUILTINS>/misc.js:171:28
    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-     1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                         ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                      ^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
@@ -613,12 +571,12 @@ References:
    <BUILTINS>/misc.js:171:28
    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-     1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                         ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                      ^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
@@ -634,12 +592,12 @@ References:
    <BUILTINS>/misc.js:171:28
    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-     1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                         ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                      ^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
@@ -655,12 +613,12 @@ References:
    <BUILTINS>/misc.js:171:28
    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-     1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                         ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                      ^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1
@@ -676,12 +634,12 @@ References:
    <BUILTINS>/misc.js:171:28
    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                    ^^^^^^^^^^^^ [1]
-   test.js:1:34
-     1| declare const sharedArrayBuffer: SharedArrayBuffer;
-                                         ^^^^^^^^^^^^^^^^^ [2]
-   test.js:137:31
-   137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
-                                      ^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2024.sharedmemory.js:42:11
+    42| interface SharedArrayBuffer {
+                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.arraybuffer.js:18:11
+    18| interface ArrayBuffer {
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:137:1

@@ -498,7 +498,7 @@ Error --------------------------------------------------------------------------
 Cannot return from assertion function at the end of its body because `D` [1] is incompatible with `B` [2].
 [incompatible-type-guard]
 
-The type of this [3] needs to be compatible with the asserted type `B` [2] wherever the function returns normally. Throw
+The type of this [3] needs to be compatible with the asserted type `B` [4] wherever the function returns normally. Throw
 an error or call another assertion function on every path where it is not.
 
    consistency.js:165:14
@@ -509,12 +509,15 @@ References:
    consistency.js:164:7
    164| class D extends A {
               ^ [1]
-   consistency.js:165:30
-   165|   assertB(): asserts this is B {} // error: D ~> B
-                                     ^ [2]
+   consistency.js:83:7
+    83| class B extends A {
+              ^ [2]
    consistency.js:165:22
    165|   assertB(): asserts this is B {} // error: D ~> B
                              ^^^^ [3]
+   consistency.js:165:30
+   165|   assertB(): asserts this is B {} // error: D ~> B
+                                     ^ [4]
 
 
 Error -------------------------------------------------------------------------------------------------- imports.js:23:3
@@ -1890,12 +1893,12 @@ Cannot cast `message` to `TextMessage` because `Message` [1] is incompatible wit
           ^^^^^^^
 
 References:
-   optional_calls.js:124:45
-   124| function nullableAssertionReceiver(message: Message | void) {
-                                                    ^^^^^^^ [1]
-   optional_calls.js:126:14
-   126|   message as TextMessage; // ERROR: assertion can be skipped
-                     ^^^^^^^^^^^ [2]
+   optional_calls.js:110:15
+   110| declare class Message {
+                      ^^^^^^^ [1]
+   optional_calls.js:114:15
+   114| declare class TextMessage extends Message {
+                      ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ optional_calls.js:126:3
@@ -1910,9 +1913,9 @@ References:
    optional_calls.js:124:55
    124| function nullableAssertionReceiver(message: Message | void) {
                                                               ^^^^ [1]
-   optional_calls.js:126:14
-   126|   message as TextMessage; // ERROR: assertion can be skipped
-                     ^^^^^^^^^^^ [2]
+   optional_calls.js:114:15
+   114| declare class TextMessage extends Message {
+                      ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ optional_calls.js:141:3
@@ -2095,12 +2098,12 @@ Cannot cast `message` to `TextMessage` because `Message` [1] is incompatible wit
          ^^^^^^^
 
 References:
-   receiver_assertions.js:55:46
-   55| function receiverExpressionPosition(message: Message) {
-                                                    ^^^^^^^ [1]
-   receiver_assertions.js:58:14
-   58|   message as TextMessage; // ERROR
-                    ^^^^^^^^^^^ [2]
+   receiver_assertions.js:3:7
+    3| class Message {
+             ^^^^^^^ [1]
+   receiver_assertions.js:37:7
+   37| class TextMessage extends MoreMessage {
+             ^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- receiver_assertions.js:64:3
@@ -2112,12 +2115,12 @@ Cannot cast `message` to `TextMessage` because `Message` [1] is incompatible wit
          ^^^^^^^
 
 References:
-   receiver_assertions.js:63:13
-   63|   message = new Message();
-                   ^^^^^^^^^^^^^ [1]
-   receiver_assertions.js:64:14
-   64|   message as TextMessage; // ERROR
-                    ^^^^^^^^^^^ [2]
+   receiver_assertions.js:3:7
+    3| class Message {
+             ^^^^^^^ [1]
+   receiver_assertions.js:37:7
+   37| class TextMessage extends MoreMessage {
+             ^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- receiver_assertions.js:80:3
@@ -2147,12 +2150,12 @@ Cannot cast `message` to `ReceiverWithText` because `ReceiverWithArguments` [1] 
          ^^^^^^^
 
 References:
-   receiver_assertions.js:84:32
-   84|   message.assertText(message = new ReceiverWithArguments());
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   receiver_assertions.js:85:14
-   85|   message as ReceiverWithText; // ERROR: argument replaced the receiver binding
-                    ^^^^^^^^^^^^^^^^ [2]
+   receiver_assertions.js:67:7
+   67| class ReceiverWithArguments {
+             ^^^^^^^^^^^^^^^^^^^^^ [1]
+   receiver_assertions.js:73:7
+   73| class ReceiverWithText extends ReceiverWithArguments {
+             ^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- receiver_assertions.js:90:3
@@ -2165,12 +2168,12 @@ Cannot cast `holder.message` to `ReceiverWithText` because `ReceiverWithArgument
          ^^^^^^^^^^^^^^
 
 References:
-   receiver_assertions.js:89:46
-   89|   holder.message.assertText(holder.message = new ReceiverWithArguments());
-                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   receiver_assertions.js:90:21
-   90|   holder.message as ReceiverWithText; // ERROR
-                           ^^^^^^^^^^^^^^^^ [2]
+   receiver_assertions.js:67:7
+   67| class ReceiverWithArguments {
+             ^^^^^^^^^^^^^^^^^^^^^ [1]
+   receiver_assertions.js:73:7
+   73| class ReceiverWithText extends ReceiverWithArguments {
+             ^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- receiver_assertions.js:96:3
@@ -2200,12 +2203,12 @@ Cannot cast `holder.message` to `ReceiverWithText` because `ReceiverWithArgument
           ^^^^^^^^^^^^^^
 
 References:
-   receiver_assertions.js:99:57
-    99| function receiverPropertyArgumentCall(holder: {message: ReceiverWithArguments}, effect: () => void) {
-                                                                ^^^^^^^^^^^^^^^^^^^^^ [1]
-   receiver_assertions.js:101:21
-   101|   holder.message as ReceiverWithText; // ERROR: call can replace the property
-                            ^^^^^^^^^^^^^^^^ [2]
+   receiver_assertions.js:67:7
+    67| class ReceiverWithArguments {
+              ^^^^^^^^^^^^^^^^^^^^^ [1]
+   receiver_assertions.js:73:7
+    73| class ReceiverWithText extends ReceiverWithArguments {
+              ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- receiver_assertions.js:107:3
@@ -3267,12 +3270,12 @@ which is a type-guard function. [function-predicate]
        ^^^^^^^^^
 
 References:
-   subtyping.js:6:24
-    6| declare var assertion: Asserts;
-                              ^^^^^^^ [1]
-   subtyping.js:12:14
-   12| assertion as Guard; // error: assertion and conditional guards are distinct
-                    ^^^^^ [2]
+   subtyping.js:1:16
+    1| type Asserts = (x: unknown) => asserts x is string;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   subtyping.js:2:14
+    2| type Guard = (x: unknown) => x is string;
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:13:1
@@ -3285,12 +3288,12 @@ Cannot cast `assertion` to `Implies` because `Asserts` [1], a non-type-guard fun
        ^^^^^^^^^
 
 References:
-   subtyping.js:6:24
-    6| declare var assertion: Asserts;
-                              ^^^^^^^ [1]
-   subtyping.js:13:14
-   13| assertion as Implies; // error: assertion and one-sided guards are distinct
-                    ^^^^^^^ [2]
+   subtyping.js:1:16
+    1| type Asserts = (x: unknown) => asserts x is string;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   subtyping.js:3:16
+    3| type Implies = (x: unknown) => implies x is string;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:14:1
@@ -3321,12 +3324,12 @@ which is a type-guard function. [function-predicate]
        ^^^^^
 
 References:
-   subtyping.js:7:20
-    7| declare var guard: Guard;
-                          ^^^^^ [1]
-   subtyping.js:15:10
-   15| guard as Asserts; // error: conditional guard is not an assertion
-                ^^^^^^^ [2]
+   subtyping.js:2:14
+    2| type Guard = (x: unknown) => x is string;
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   subtyping.js:1:16
+    1| type Asserts = (x: unknown) => asserts x is string;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:16:1
@@ -3339,12 +3342,12 @@ which is a type-guard function. [function-predicate]
        ^^^^^^^
 
 References:
-   subtyping.js:8:22
-    8| declare var implies: Implies;
-                            ^^^^^^^ [1]
-   subtyping.js:16:12
-   16| implies as Asserts; // error: one-sided guard is not an assertion
-                  ^^^^^^^ [2]
+   subtyping.js:3:16
+    3| type Implies = (x: unknown) => implies x is string;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   subtyping.js:1:16
+    1| type Asserts = (x: unknown) => asserts x is string;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:17:1
@@ -3357,12 +3360,12 @@ which is a type-guard function. [function-predicate]
        ^^^^^
 
 References:
-   subtyping.js:9:20
-    9| declare var plain: Plain;
-                          ^^^^^ [1]
-   subtyping.js:17:10
-   17| plain as Asserts; // error: plain function is not an assertion
-                ^^^^^^^ [2]
+   subtyping.js:4:14
+    4| type Plain = (x: unknown) => boolean;
+                    ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   subtyping.js:1:16
+    1| type Asserts = (x: unknown) => asserts x is string;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:23:1
@@ -3419,14 +3422,14 @@ References:
                                                                ^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- subtyping.js:57:38
+Error ------------------------------------------------------------------------------------------------ subtyping.js:57:3
 
 Cannot extend `StrongerReceiverAssertion` [1] with `WeakerReceiverAssertion` [2] because in property `check` > the type
 predicate: `AssertedValue` [3] is incompatible with `AssertedString` [4]. [incompatible-type]
 
-   subtyping.js:57:38
+   subtyping.js:57:3
    57|   check(x: unknown): asserts this is AssertedValue; // ERROR
-                                            ^^^^^^^^^^^^^ [3]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    subtyping.js:56:47
@@ -3438,9 +3441,12 @@ References:
    57|   check(x: unknown): asserts this is AssertedValue; // ERROR
    58| }
        ^ [2]
-   subtyping.js:49:38
-   49|   check(x: unknown): asserts this is AssertedString;
-                                            ^^^^^^^^^^^^^^ [4]
+   subtyping.js:36:15
+   36| declare class AssertedValue {
+                     ^^^^^^^^^^^^^ [3]
+   subtyping.js:40:15
+   40| declare class AssertedString extends AssertedValue {
+                     ^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:73:30

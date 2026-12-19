@@ -4,32 +4,19 @@ Cannot call `React.cloneElement` because: [incompatible-type]
  - Either in type argument `E`: `undefined` [1] is incompatible with
    `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [2].
  - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [3].
- - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [4].
- - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [5].
+   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [2].
 
    test.js:19:7
-    19| React.cloneElement(); // Error: Needs a minimum of two arguments.
-              ^^^^^^^^^^^^
+   19| React.cloneElement(); // Error: Needs a minimum of two arguments.
+             ^^^^^^^^^^^^
 
 References:
    test.js:19:1
-    19| React.cloneElement(); // Error: Needs a minimum of two arguments.
-        ^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:498:61
-   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
-                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:503:24
-   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:507:24
-   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:512:24
-   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
+   19| React.cloneElement(); // Error: Needs a minimum of two arguments.
+       ^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:20:7
@@ -38,32 +25,19 @@ Cannot call `React.cloneElement` because: [incompatible-type]
  - Either in type argument `E`: `string` [1] is incompatible with
    `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [2].
  - Or in type argument `E`: `string` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [3].
- - Or in type argument `E`: `string` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [4].
- - Or in type argument `E`: `string` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [5].
+   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [2].
 
    test.js:20:7
-    20| React.cloneElement('nope'); // Error: Not a valid element type.
-              ^^^^^^^^^^^^
+   20| React.cloneElement('nope'); // Error: Not a valid element type.
+             ^^^^^^^^^^^^
 
 References:
    test.js:20:20
-    20| React.cloneElement('nope'); // Error: Not a valid element type.
-                           ^^^^^^ [1]
-   <BUILTINS>/react.js:498:61
-   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
-                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:503:24
-   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:507:24
-   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:512:24
-   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
+   20| React.cloneElement('nope'); // Error: Not a valid element type.
+                          ^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:21:7
@@ -72,32 +46,19 @@ Cannot call `React.cloneElement` because: [incompatible-type]
  - Either in type argument `E`: object literal [1] is incompatible with
    `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [2].
  - Or in type argument `E`: object literal [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [3].
- - Or in type argument `E`: object literal [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [4].
- - Or in type argument `E`: object literal [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [5].
+   `ExactReactElement_DEPRECATED<component(...empty) | string, any>` [2].
 
    test.js:21:7
-    21| React.cloneElement({ type: any }); // Error: Not a valid element type.
-              ^^^^^^^^^^^^
+   21| React.cloneElement({ type: any }); // Error: Not a valid element type.
+             ^^^^^^^^^^^^
 
 References:
    test.js:21:20
-    21| React.cloneElement({ type: any }); // Error: Not a valid element type.
-                           ^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:498:61
-   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
-                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:503:24
-   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:507:24
-   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:512:24
-   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
+   21| React.cloneElement({ type: any }); // Error: Not a valid element type.
+                          ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:25:1
@@ -113,19 +74,19 @@ References:
    <BUILTINS>/react.js:58:54
    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                             ^^^^^^^^^^^ [1]
-   test.js:13:53
-   13| declare const a: ExactReactElement_DEPRECATED<Class<A>>;
-                                                           ^ [2]
-   test.js:25:61
-   25| React.cloneElement(a) as ExactReactElement_DEPRECATED<Class<B>>; // Error: A ~> B
-                                                                   ^ [3]
+   test.js:5:7
+    5| class A extends React.Component<{foo: number, ...}, void> {}
+             ^ [2]
+   test.js:6:7
+    6| class B extends React.Component<{foo: number, bar: number, ...}, void> {}
+             ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:25:1
 
 Cannot cast `React.cloneElement(...)` to `ExactReactElement_DEPRECATED<Class<B>>` because in type argument `P` [1]:
 property `bar` is missing in `{readonly foo: number, readonly ref?: React.RefSetter<A>, ...}` [2] but exists in
-`{readonly bar: number, readonly foo: number, readonly ref?: React.RefSetter<B>, ...}` [2]. [incompatible-type]
+`{readonly bar: number, readonly foo: number, readonly ref?: React.RefSetter<B>, ...}` [3]. [incompatible-type]
 
    test.js:25:1
    25| React.cloneElement(a) as ExactReactElement_DEPRECATED<Class<B>>; // Error: A ~> B
@@ -135,9 +96,12 @@ References:
    <BUILTINS>/react.js:58:97
    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                                                                        ^ [1]
-   <BUILTINS>/react.js:58:101
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:13:47
+   13| declare const a: ExactReactElement_DEPRECATED<Class<A>>;
+                                                     ^^^^^^^^ [2]
+   test.js:25:55
+   25| React.cloneElement(a) as ExactReactElement_DEPRECATED<Class<B>>; // Error: A ~> B
+                                                             ^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:25:1
@@ -158,12 +122,12 @@ References:
    <BUILTINS>/react.js:58:97
     58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                                                                         ^ [1]
-   test.js:25:61
-    25| React.cloneElement(a) as ExactReactElement_DEPRECATED<Class<B>>; // Error: A ~> B
-                                                                    ^ [2]
-   test.js:13:53
-    13| declare const a: ExactReactElement_DEPRECATED<Class<A>>;
-                                                            ^ [3]
+   test.js:6:7
+     6| class B extends React.Component<{foo: number, bar: number, ...}, void> {}
+              ^ [2]
+   test.js:5:7
+     5| class A extends React.Component<{foo: number, ...}, void> {}
+              ^ [3]
    <BUILTINS>/react.js:107:32
    107|     | { writeonly current: T | null, ... }
                                        ^^^^ [4]
@@ -187,12 +151,12 @@ References:
    <BUILTINS>/react.js:58:97
     58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                                                                         ^ [1]
-   test.js:25:61
-    25| React.cloneElement(a) as ExactReactElement_DEPRECATED<Class<B>>; // Error: A ~> B
-                                                                    ^ [2]
-   test.js:13:53
-    13| declare const a: ExactReactElement_DEPRECATED<Class<A>>;
-                                                            ^ [3]
+   test.js:6:7
+     6| class B extends React.Component<{foo: number, bar: number, ...}, void> {}
+              ^ [2]
+   test.js:5:7
+     5| class A extends React.Component<{foo: number, ...}, void> {}
+              ^ [3]
    <BUILTINS>/react.js:108:23
    108|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [4]
@@ -543,32 +507,19 @@ Cannot call `React.cloneElement` because: [incompatible-type]
  - Either in type argument `E`: `undefined` [1] is incompatible with
    `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [2].
  - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, React.ComponentProps<any>>` [3].
- - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, React.ComponentProps<any>>` [4].
- - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, React.ComponentProps<any>>` [5].
+   `ExactReactElement_DEPRECATED<component(...empty) | string, React.ComponentProps<any>>` [2].
 
    test.js:99:9
-    99|   React.cloneElement(el); // ERROR
-                ^^^^^^^^^^^^
+   99|   React.cloneElement(el); // ERROR
+               ^^^^^^^^^^^^
 
 References:
-   test.js:98:21
-    98|   declare const el: React.Node;
-                            ^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:498:61
-   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
-                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:503:24
-   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:507:24
-   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:512:24
-   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
+   <BUILTINS>/react.js:16:5
+   16|   | undefined
+           ^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:100:9
@@ -577,32 +528,19 @@ Cannot call `React.cloneElement` because: [incompatible-type]
  - Either in type argument `E`: `undefined` [1] is incompatible with
    `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [2].
  - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, React.ComponentProps<any>>` [3].
- - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, React.ComponentProps<any>>` [4].
- - Or in type argument `E`: `undefined` [1] is incompatible with
-   `ExactReactElement_DEPRECATED<component(...empty) | string, React.ComponentProps<any>>` [5].
+   `ExactReactElement_DEPRECATED<component(...empty) | string, React.ComponentProps<any>>` [2].
 
    test.js:100:9
    100|   React.cloneElement(el, {}); // ERROR
                 ^^^^^^^^^^^^
 
 References:
-   test.js:98:21
-    98|   declare const el: React.Node;
-                            ^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:498:61
-   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
-                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:503:24
-   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:507:24
-   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:512:24
-   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
+   <BUILTINS>/react.js:16:5
+    16|   | undefined
+            ^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 

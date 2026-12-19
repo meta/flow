@@ -114,9 +114,9 @@ Cannot get `obj.foo` because property `foo` is missing in `unknown` [1]. [incomp
                         ^^^
 
 References:
-   -:2:25
+   -:2:17
    2| function logFoo<T>(obj: T): T {
-                              ^ [1]
+                      ^ [1]
 
 
 Found 1 error
@@ -196,9 +196,9 @@ Cannot assign `val` to `bar` because `string` [1] is incompatible with `"bar"` [
                           ^^^
 
 References:
-   -:2:42
+   -:2:29
    2| function identity<T extends string>(val: T): T {
-                                               ^ [1]
+                                  ^^^^^^ [1]
    -:4:12
    4|   let bar: 'bar'  = val; // Error!
                  ^^^^^ [2]

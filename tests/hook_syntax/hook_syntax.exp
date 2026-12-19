@@ -1145,9 +1145,9 @@ Cannot cast `R` to `empty` because `void` [1] is incompatible with `empty` [2]. 
        ^
 
 References:
-   hook_type_tests.js:75:18
-   75| declare const R: ReturnType<typeof useC>;
-                        ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   hook_type_tests.js:54:12
+   54| hook useC() {
+                  ^ [1]
    hook_type_tests.js:76:6
    76| R as empty; // error;
             ^^^^^ [2]

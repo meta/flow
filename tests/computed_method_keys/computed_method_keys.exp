@@ -193,9 +193,9 @@ Cannot get `fromWide.anything` because property `anything` is missing in `FromWi
                 ^^^^^^^^
 
 References:
-   imp.js:63:25
-   63| declare const fromWide: FromWide;
-                               ^^^^^^^^ [1]
+   exp.js:40:18
+   40| export interface FromWide {
+                        ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:68:1

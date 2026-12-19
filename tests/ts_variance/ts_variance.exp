@@ -68,12 +68,12 @@ References:
    flow_lib.js:8:30
     8| export declare class FlowBox<T> {
                                     ^ [1]
-   flow_consumer.ts:28:32
-   28| const tsAnimalFlowBox: FlowBox<TsAnimal> = tsDogFlowBox; // ERROR: Flow generic with TypeScript arguments
-                                      ^^^^^^^^ [2]
-   flow_consumer.ts:27:37
-   27| declare const tsDogFlowBox: FlowBox<TsDog>;
-                                           ^^^^^ [3]
+   flow_consumer.ts:22:15
+   22| declare class TsAnimal {}
+                     ^^^^^^^^ [2]
+   flow_consumer.ts:23:15
+   23| declare class TsDog extends TsAnimal {
+                     ^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------- method_bivariance.ts:50:29
@@ -86,12 +86,12 @@ Cannot assign object literal to `a` because in property `cb` > the first paramet
                                    ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   method_bivariance.ts:47:11
-   47|   cb: (x: Animal) => void;
-                 ^^^^^^ [1]
-   method_bivariance.ts:50:33
-   50| const a: ArrowHolder = {cb: (x: Dog): void => {}}; // ERROR: contravariance
-                                       ^^^ [2]
+   method_bivariance.ts:17:22
+   17| export declare class Animal {
+                            ^^^^^^ [1]
+   method_bivariance.ts:20:15
+   20| declare class Dog extends Animal {
+                     ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- method_bivariance.ts:78:3
@@ -199,18 +199,18 @@ Cannot assign `dogConfigurableOnce` to `singleSignature` because `DogConfigurabl
                                                         ^^^^^^^^^^^^^^^^^^^
 
 References:
-   method_bivariance.ts:299:36
-   299| declare const dogConfigurableOnce: DogConfigurableOnce;
-                                           ^^^^^^^^^^^^^^^^^^^ [1]
-   method_bivariance.ts:300:24
-   300| const singleSignature: AnimalConfigurableOnce = dogConfigurableOnce; // ERROR
-                               ^^^^^^^^^^^^^^^^^^^^^^ [2]
-   method_bivariance.ts:294:37
-   294|   config<const C extends NodeConfig<Animal>>(type: symbol, config: C): C;
-                                            ^^^^^^ [3]
-   method_bivariance.ts:297:37
-   297|   config<const C extends NodeConfig<Dog>>(type: symbol, config: C): C;
-                                            ^^^ [4]
+   method_bivariance.ts:296:11
+   296| interface DogConfigurableOnce {
+                  ^^^^^^^^^^^^^^^^^^^ [1]
+   method_bivariance.ts:293:11
+   293| interface AnimalConfigurableOnce {
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   method_bivariance.ts:17:22
+    17| export declare class Animal {
+                             ^^^^^^ [3]
+   method_bivariance.ts:20:15
+    20| declare class Dog extends Animal {
+                      ^^^ [4]
 
 
 Error ------------------------------------------------------------------------------ method_bivariance_consumer.js:30:32
@@ -220,19 +220,22 @@ Cannot assign object literal to `m` because in property `cb` > the first paramet
 
    method_bivariance_consumer.js:30:32
    30| const m: MethodHolder = {cb(x: Dog): void {}}; // ERROR in .js: no bivariance
-                                      ^^^ [1]
+                                      ^^^
 
 References:
-   method_bivariance_consumer.js:25:9
-   25|   cb(x: Animal): void,
-               ^^^^^^ [2]
+   method_bivariance_consumer.js:20:15
+   20| declare class Dog extends Animal {
+                     ^^^ [1]
+   method_bivariance_consumer.js:17:15
+   17| declare class Animal {
+                     ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ method_bivariance_consumer.js:76:41
 
 Cannot assign `flowOverloadedDog` to `flowOverloadSet` because in property `m`: [incompatible-type]
  - Either in the first parameter: `number` [1] is incompatible with `Animal` [2].
- - Or `Animal` [3] is incompatible with `Dog` [4].
+ - Or `Animal` [2] is incompatible with `Dog` [3].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -245,15 +248,12 @@ References:
    method_bivariance_consumer.js:73:8
    73|   m(x: number): void;
               ^^^^^^ [1]
-   method_bivariance_consumer.js:68:26
-   68|   m<C extends Animal>(c: C): void;
-                                ^ [2]
-   method_bivariance_consumer.js:68:15
-   68|   m<C extends Animal>(c: C): void;
-                     ^^^^^^ [3]
-   method_bivariance_consumer.js:72:15
-   72|   m<C extends Dog>(c: C): void;
-                     ^^^ [4]
+   method_bivariance_consumer.js:17:15
+   17| declare class Animal {
+                     ^^^^^^ [2]
+   method_bivariance_consumer.js:20:15
+   20| declare class Dog extends Animal {
+                     ^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- method_rest_union.ts:29:1
@@ -269,9 +269,9 @@ References:
    method_rest_union.ts:28:22
    28| declare const wrong: {m(value?: number): void};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   method_rest_union.ts:29:10
-   29| wrong as Upper; // ERROR
-                ^^^^^ [2]
+   method_rest_union.ts:21:11
+   21| interface Upper {
+                 ^^^^^ [2]
    method_rest_union.ts:28:33
    28| declare const wrong: {m(value?: number): void};
                                        ^^^^^^ [3]
@@ -293,9 +293,9 @@ References:
    method_rest_union.ts:36:31
    36| declare const wrongRestUnion: {m(...args: [] | [number]): void};
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   method_rest_union.ts:37:19
-   37| wrongRestUnion as OptionalUpper; // ERROR
-                         ^^^^^^^^^^^^^ [2]
+   method_rest_union.ts:31:11
+   31| interface OptionalUpper {
+                 ^^^^^^^^^^^^^ [2]
    method_rest_union.ts:32:13
    32|   m(value?: string): void;
                    ^^^^^^ [3]
@@ -318,15 +318,15 @@ References:
    optional_methods.ts:46:30
    46| export declare const narrow: {cb(value: Dog): void};
                                     ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional_methods.ts:55:22
-   55| const functionField: OptionalFunctionField = narrow; // ERROR
-                            ^^^^^^^^^^^^^^^^^^^^^ [2]
-   optional_methods.ts:33:16
-   33|   cb?: (value: Animal) => void;
-                      ^^^^^^ [3]
-   optional_methods.ts:46:41
-   46| export declare const narrow: {cb(value: Dog): void};
-                                               ^^^ [4]
+   optional_methods.ts:32:18
+   32| export interface OptionalFunctionField {
+                        ^^^^^^^^^^^^^^^^^^^^^ [2]
+   optional_methods.ts:16:18
+   16| export interface Animal {
+                        ^^^^^^ [3]
+   optional_methods.ts:20:18
+   20| export interface Dog extends Animal {
+                        ^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------- optional_methods.ts:64:41
@@ -343,15 +343,15 @@ References:
    optional_methods.ts:63:26
    63| declare const unrelated: {cb(value: number): void};
                                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional_methods.ts:64:24
-   64| const unrelatedMethod: OptionalMethod = unrelated; // ERROR
-                              ^^^^^^^^^^^^^^ [2]
-   optional_methods.ts:63:37
-   63| declare const unrelated: {cb(value: number): void};
-                                           ^^^^^^ [3]
-   optional_methods.ts:25:14
-   25|   cb?(value: Animal): void;
-                    ^^^^^^ [4]
+   optional_methods.ts:24:18
+   24| export interface OptionalMethod {
+                        ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [3]
+   optional_methods.ts:16:18
+   16| export interface Animal {
+                        ^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------- optional_methods.ts:67:54
@@ -386,9 +386,9 @@ References:
    optional_methods.ts:69:30
    69| declare const extraArgument: {cb(value: Dog, extra: number): void};
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional_methods.ts:70:22
-   70| const arityMismatch: OptionalMethod = extraArgument; // ERROR
-                            ^^^^^^^^^^^^^^ [2]
+   optional_methods.ts:24:18
+   24| export interface OptionalMethod {
+                        ^^^^^^^^^^^^^^ [2]
    optional_methods.ts:69:31
    69| declare const extraArgument: {cb(value: Dog, extra: number): void};
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -465,15 +465,15 @@ References:
    optional_methods.ts:46:30
    46| export declare const narrow: {cb(value: Dog): void};
                                     ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional_methods_consumer.js:24:22
-   24| const functionField: OptionalFunctionField = narrow; // ERROR
-                            ^^^^^^^^^^^^^^^^^^^^^ [2]
-   optional_methods.ts:33:16
-   33|   cb?: (value: Animal) => void;
-                      ^^^^^^ [3]
-   optional_methods.ts:46:41
-   46| export declare const narrow: {cb(value: Dog): void};
-                                               ^^^ [4]
+   optional_methods.ts:32:18
+   32| export interface OptionalFunctionField {
+                        ^^^^^^^^^^^^^^^^^^^^^ [2]
+   optional_methods.ts:16:18
+   16| export interface Animal {
+                        ^^^^^^ [3]
+   optional_methods.ts:20:18
+   20| export interface Dog extends Animal {
+                        ^^^ [4]
 
 
 Error ---------------------------------------------------------------------------- optional_property_invariance.ts:30:12
@@ -585,12 +585,12 @@ References:
    type_arg_variance.ts:27:28
    27| declare class Producer<out T> {
                                   ^ [1]
-   type_arg_variance.ts:32:40
-   32| declare const animalProducer: Producer<Animal>;
-                                              ^^^^^^ [2]
-   type_arg_variance.ts:33:23
-   33| const p_err: Producer<Dog> = animalProducer; // ERROR: Animal not assignable to Dog (covariance)
-                             ^^^ [3]
+   type_arg_variance.ts:5:15
+    5| declare class Animal {}
+                     ^^^^^^ [2]
+   type_arg_variance.ts:6:15
+    6| declare class Dog extends Animal {
+                     ^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------- type_arg_variance.ts:43:33
@@ -606,12 +606,12 @@ References:
    type_arg_variance.ts:37:27
    37| declare class Consumer<in T> {
                                  ^ [1]
-   type_arg_variance.ts:43:23
-   43| const c_err: Consumer<Animal> = dogConsumer; // ERROR: Dog not assignable to Animal (contravariance)
-                             ^^^^^^ [2]
-   type_arg_variance.ts:42:37
-   42| declare const dogConsumer: Consumer<Dog>;
-                                           ^^^ [3]
+   type_arg_variance.ts:5:15
+    5| declare class Animal {}
+                     ^^^^^^ [2]
+   type_arg_variance.ts:6:15
+    6| declare class Dog extends Animal {
+                     ^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------- type_arg_variance.ts:50:37
@@ -627,12 +627,12 @@ References:
    type_arg_variance.ts:46:35
    46| declare class InvariantBox<in out T> {
                                          ^ [1]
-   type_arg_variance.ts:50:27
-   50| const i_err: InvariantBox<Animal> = dogInvariantBox; // ERROR: invariant
-                                 ^^^^^^ [2]
-   type_arg_variance.ts:49:45
-   49| declare const dogInvariantBox: InvariantBox<Dog>;
-                                                   ^^^ [3]
+   type_arg_variance.ts:5:15
+    5| declare class Animal {}
+                     ^^^^^^ [2]
+   type_arg_variance.ts:6:15
+    6| declare class Dog extends Animal {
+                     ^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------- type_arg_variance.ts:53:41
@@ -648,12 +648,12 @@ References:
    type_arg_variance.ts:46:35
    46| declare class InvariantBox<in out T> {
                                          ^ [1]
-   type_arg_variance.ts:53:31
-   53| const i_sub_err: InvariantBox<Animal> = dogInvariantBoxSub; // ERROR: invariant
-                                     ^^^^^^ [2]
-   type_arg_variance.ts:51:52
-   51| declare class DogInvariantBox extends InvariantBox<Dog> {}
-                                                          ^^^ [3]
+   type_arg_variance.ts:5:15
+    5| declare class Animal {}
+                     ^^^^^^ [2]
+   type_arg_variance.ts:6:15
+    6| declare class Dog extends Animal {
+                     ^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------- type_arg_variance.ts:57:39
@@ -669,12 +669,12 @@ References:
    type_arg_variance.ts:55:28
    55| type InvariantValue<in out T> = {value: T};
                                   ^ [1]
-   type_arg_variance.ts:57:29
-   57| const v_err: InvariantValue<Animal> = dogValue; // ERROR: invariant
-                                   ^^^^^^ [2]
-   type_arg_variance.ts:56:40
-   56| declare const dogValue: InvariantValue<Dog>;
-                                              ^^^ [3]
+   type_arg_variance.ts:5:15
+    5| declare class Animal {}
+                     ^^^^^^ [2]
+   type_arg_variance.ts:6:15
+    6| declare class Dog extends Animal {
+                     ^^^ [3]
 
 
 

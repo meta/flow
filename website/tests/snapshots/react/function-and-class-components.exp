@@ -8,9 +8,13 @@ Cannot get `props.doesNotExist` because property `doesNotExist` is missing in `P
                ^^^^^^^^^^^^
 
 References:
-   -:9:29
-    9| function MyComponent(props: Props) {
-                                   ^^^^^ [1]
+   -:4:14
+                    v
+    4| type Props = {
+    5|   foo: number,
+    6|   bar?: string,
+    7| };
+       ^ [1]
 
 
 Found 1 error
@@ -31,9 +35,13 @@ Cannot get `this.props.doesNotExist` because property `doesNotExist` is missing 
                       ^^^^^^^^^^^^
 
 References:
-   -:9:43
-    9| class MyComponent extends React.Component<Props> {
-                                                 ^^^^^ [1]
+   -:4:14
+                    v
+    4| type Props = {
+    5|   foo: number,
+    6|   bar?: string,
+    7| };
+       ^ [1]
 
 
 Found 1 error

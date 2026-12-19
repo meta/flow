@@ -26,9 +26,9 @@ Cannot assign `'shab'` to `k2` because `"shab"` [1] is incompatible with `baz` [
                      ^^^^^^ [1]
 
 References:
-   import_declare_type.js:11:9
-   11| var k2: baz = 'shab'; // Error: string to int
-               ^^^ [2]
+   lib/DeclareModule_TypeAlias.js:6:24
+    6|     declare type baz = number;
+                              ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- import_declare_type.js:26:2
@@ -40,9 +40,9 @@ Cannot cast object literal to `Foo` because object literal [1] is incompatible w
         ^^^^^^^^ [1]
 
 References:
-   import_declare_type.js:26:15
-   26| ({toz: 3}) as Foo; // error : {toz : number} ~> string
-                     ^^^ [2]
+   lib/declare_type_exports.js:8:23
+    8|     declare const n : string;
+                             ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- import_declare_type.js:28:1
@@ -54,9 +54,9 @@ Cannot cast `3` to `Bar` because `3` [1] is incompatible with `A` [2]. [incompat
        ^ [1]
 
 References:
-   import_declare_type.js:28:6
-   28| 3 as Bar; // error : number ~> A
-            ^^^ [2]
+   lib/declare_type_exports.js:4:19
+    4|     declare class A {
+                         ^ [2]
 
 
 Error -------------------------------------------------------------------------------------- import_declare_type.js:30:1
@@ -68,9 +68,9 @@ Cannot cast `'lol'` to `Id<number>` because `"lol"` [1] is incompatible with `nu
        ^^^^^ [1]
 
 References:
-   import_declare_type.js:30:10
+   import_declare_type.js:30:13
    30| 'lol' as Id<number>; // error : string ~> number
-                ^^^^^^^^^^ [2]
+                   ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- import_declare_type.js:36:1
@@ -83,9 +83,9 @@ Cannot cast `"3"` to `DeclareExportType` because `"3"` [1] is incompatible with 
        ^^^ [1]
 
 References:
-   import_declare_type.js:36:8
-   36| "3" as DeclareExportType; // error: string ~> number
-              ^^^^^^^^^^^^^^^^^ [2]
+   exported.js:1:41
+    1| declare export type DeclareExportType = number; // unnecessary, but still works
+                                               ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- import_declare_type.js:37:2
@@ -98,9 +98,9 @@ exists in `{baz: string, ...}` [2]. [incompatible-type]
         ^^ [1]
 
 References:
-   import_declare_type.js:37:9
-   37| ({}) as DeclareExportInterface; // error: prop-missing
-               ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   exported.js:2:26
+    2| declare export interface DeclareExportInterface { // unnecessary, but still works
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 

@@ -19,16 +19,16 @@ Cannot create `testdiv` element because in the indexer property's key: `"id"` [1
 `` `${"data-"}${string}` `` [2]. [incompatible-type]
 
    main.js:7:12
-   7| const d = <testdiv {...dataProps} />; // ERROR
-                 ^^^^^^^
+    7| const d = <testdiv {...dataProps} />; // ERROR
+                  ^^^^^^^
 
 References:
    lib/jsx.js:4:16
-   4|       testdiv: {id: string, [key: StringPrefix<'data-'>]: string};
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   main.js:6:25
-   6| const dataProps: {[key: StringPrefix<'data-'>]: string} = {};
-                              ^^^^^^^^^^^^^^^^^^^^^ [2]
+    4|       testdiv: {id: string, [key: StringPrefix<'data-'>]: string};
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:10:2

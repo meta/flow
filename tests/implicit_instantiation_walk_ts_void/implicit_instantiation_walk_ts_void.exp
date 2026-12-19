@@ -24,16 +24,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `act(...)` to `void` because `Promise<1>` [1] is incompatible with `void` [2]. [incompatible-type]
 
    promise_resolve.js:14:1
-     14| act(() => 1) as void; // ERROR
-         ^^^^^^^^^^^^
+    14| act(() => 1) as void; // ERROR
+        ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1375:69
-   1375|     declare export function act<T>(callback: () => T | Promise<T>): Promise<T>;
-                                                                             ^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
    promise_resolve.js:14:17
-     14| act(() => 1) as void; // ERROR
-                         ^^^^ [2]
+    14| act(() => 1) as void; // ERROR
+                        ^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- union_members.js:6:1

@@ -15,9 +15,9 @@ References:
    two.js:3:19
    3| export type Two = string | One;
                         ^^^^^^ [2]
-   two.js:3:28
-   3| export type Two = string | One;
-                                 ^^^ [3]
+   one.js:3:19
+   3| export type One = number;
+                        ^^^^^^ [3]
 
 
 

@@ -7,9 +7,9 @@ Cannot get `other.#p` because property `#p` is missing in `C` [1]. [prop-missing
            ^^^^^^^^
 
 References:
-   test.js:27:15
-   27|   test(other: C) {
-                     ^ [1]
+   test.js:9:7
+    9| class C {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:41:9
@@ -21,9 +21,9 @@ Cannot assign `new Outer()` to `x.#inner` because property `#inner` is missing i
                ^^^^^^^^
 
 References:
-   test.js:39:17
-   39|         var x = new Outer();
-                       ^^^^^^^^^^^ [1]
+   test.js:32:7
+   32| class Outer {
+             ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:53:9
@@ -328,9 +328,9 @@ Cannot cast `this.#p` to `4` because `3` [1] is incompatible with `4` [2]. [inco
               ^^^^^^^
 
 References:
-   test.js:159:9
-   159|     if (this.#p === 3) {
-                ^^^^^^^ [1]
+   test.js:154:7
+   154|   #p: number;
+              ^^^^^^ [1]
    test.js:164:18
    164|       this.#p as 4; // Error, this.p doesnt refine this.#p
                          ^ [2]
@@ -396,9 +396,9 @@ Cannot cast `RefinementClashes.#q` to `4` because `3` [1] is incompatible with `
               ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:173:9
-   173|     if (RefinementClashes.#q === 3) {
-                ^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:157:14
+   157|   static #q: number;
+                     ^^^^^^ [1]
    test.js:178:31
    178|       RefinementClashes.#q as 4; // Error, RefinementClashes.q doesnt refine RefinementClashes.#q
                                       ^ [2]

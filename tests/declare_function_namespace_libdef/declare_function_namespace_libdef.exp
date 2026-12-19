@@ -8,9 +8,9 @@ Cannot cast `mergedFunction.member(...)` to `string` because `1` [1] is incompat
       ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   globals.d.ts:5:40
-   5|   export function member<T>(value: T): Identity<T>;
-                                             ^^^^^^^^^^^ [1]
+   test.js:4:23
+   4| mergedFunction.member(1) as string; // ERROR
+                            ^ [1]
    test.js:4:29
    4| mergedFunction.member(1) as string; // ERROR
                                   ^^^^^^ [2]
@@ -25,9 +25,9 @@ Cannot assign `'text'` to `badResult` because `"text"` [1] is incompatible with 
                                                      ^^^^^^ [1]
 
 References:
-   test.js:7:18
-   7| const badResult: mergedFunction.NumberResult = 'text'; // ERROR
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   globals.d.ts:6:39
+   6|   export type NumberResult = Identity<number>;
+                                            ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:10:26
@@ -40,9 +40,9 @@ Cannot assign `mergedFunction.other()` to `badOther` because `number` [1] is inc
                                 ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   globals.d.ts:11:28
-   11|   export function other(): NumberResult;
-                                  ^^^^^^^^^^^^ [1]
+   globals.d.ts:6:39
+    6|   export type NumberResult = Identity<number>;
+                                             ^^^^^^ [1]
    test.js:10:17
    10| const badOther: string = mergedFunction.other(); // ERROR
                        ^^^^^^ [2]
@@ -57,9 +57,9 @@ Cannot cast `b` to `string` because `A` [1] is incompatible with `string` [2]. [
        ^
 
 References:
-   test.js:12:18
-   12| declare const b: MergedClass.B;
-                        ^^^^^^^^^^^^^ [1]
+   globals.d.ts:16:19
+   16|   export type A = number;
+                         ^^^^^^ [1]
    test.js:14:6
    14| b as string; // ERROR
             ^^^^^^ [2]

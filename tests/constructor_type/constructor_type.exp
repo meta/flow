@@ -36,9 +36,9 @@ Cannot use `new` on `NotConstructable` [1]. Only classes and interfaces with a c
            ^^
 
 References:
-   constructor_type.js:22:19
-   22| declare const nc: NotConstructable;
-                         ^^^^^^^^^^^^^^^^ [1]
+   constructor_type.js:19:11
+   19| interface NotConstructable {
+                 ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------- constructor_type.js:39:12
@@ -85,9 +85,9 @@ References:
    constructor_type.js:52:7
    52| class Same2 { v: number = 0 }
              ^^^^^ [1]
-   constructor_type.js:55:17
-   55| const same1bad: Same1 = makeOne(Same2);   // ERROR — Same2 is not Same1
-                       ^^^^^ [2]
+   constructor_type.js:51:7
+   51| class Same1 { v: number = 0 }
+             ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- constructor_type.js:81:36
@@ -121,9 +121,9 @@ References:
    constructor_type.js:87:34
    87| declare const ctorObj: new () => {v: number};
                                         ^^^^^^^^^^^ [1]
-   constructor_type.js:88:25
-   88| const ctorC8: new () => C8 = ctorObj;  // ERROR — {v: number} is not C8 nominally
-                               ^^ [2]
+   constructor_type.js:86:7
+   86| class C8 { v: number = 0 }
+             ^^ [2]
 
 
 Error -------------------------------------------------------------------------------- inline_interface_identity.js:14:1
@@ -136,12 +136,12 @@ Cannot cast `ctor` to `Ctor<Bar, void>` because in the return value: `Foo` [1] i
        ^^^^
 
 References:
-   inline_interface_identity.js:13:26
-   13| declare const ctor: Ctor<Foo>;
-                                ^^^ [1]
-   inline_interface_identity.js:14:14
-   14| ctor as Ctor<Bar, void>; // ERROR
-                    ^^^ [2]
+   inline_interface_identity.js:5:7
+    5| class Foo {
+             ^^^ [1]
+   inline_interface_identity.js:8:7
+    8| class Bar {
+             ^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- inline_interface_identity.js:18:1
@@ -154,12 +154,12 @@ Cannot cast `exportedCtor` to `ExportedCtor<Bar, void>` because in the return va
        ^^^^^^^^^^^^
 
 References:
-   inline_interface_identity.js:17:42
-   17| declare const exportedCtor: ExportedCtor<Foo>;
-                                                ^^^ [1]
-   inline_interface_identity.js:18:30
-   18| exportedCtor as ExportedCtor<Bar, void>; // ERROR
-                                    ^^^ [2]
+   inline_interface_identity.js:5:7
+    5| class Foo {
+             ^^^ [1]
+   inline_interface_identity.js:8:7
+    8| class Bar {
+             ^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- inline_interface_identity.js:23:1
@@ -273,9 +273,9 @@ References:
    object_construct_sig.js:8:18
     8| declare const c: {new (): {x: number}};
                         ^^^^^^^^^^^^^^^^^^^^^ [1]
-   object_construct_sig.js:33:6
-   33| c as ICtor;     // ERROR — object type is not a construct signature here
-            ^^^^^ [2]
+   object_construct_sig.js:24:11
+   24| interface ICtor { new (): {x: number} }
+                 ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- object_construct_sig.js:34:1
@@ -291,9 +291,9 @@ References:
    object_construct_sig.js:8:18
     8| declare const c: {new (): {x: number}};
                         ^^^^^^^^^^^^^^^^^^^^^ [1]
-   object_construct_sig.js:34:6
-   34| c as ArrowCtor; // ERROR — likewise
-            ^^^^^^^^^ [2]
+   object_construct_sig.js:28:18
+   28| type ArrowCtor = new () => {x: number};
+                        ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- printed_construct_sig.js:4:1
@@ -474,9 +474,9 @@ Cannot use `new` on `QuotedNew` [1]. Only classes and interfaces with a construc
            ^
 
 References:
-   utilities.js:70:18
-   70| declare const q: QuotedNew;
-                        ^^^^^^^^^ [1]
+   utilities.js:67:11
+   67| interface QuotedNew {
+                 ^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ utilities.js:79:5
@@ -489,9 +489,9 @@ Cannot use `new` on `OptionalNew` [1]. Only classes and interfaces with a constr
            ^
 
 References:
-   utilities.js:78:18
-   78| declare const o: OptionalNew;
-                        ^^^^^^^^^^^ [1]
+   utilities.js:75:11
+   75| interface OptionalNew {
+                 ^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- utilities.js:85:28
@@ -504,9 +504,9 @@ Cannot assign array literal to `bp_bad` because array literal [1] has 1 element 
                                   ^^^ [1]
 
 References:
-   utilities.js:85:15
-   85| const bp_bad: BareParams = [1]; // ERROR: default ctor takes no args
-                     ^^^^^^^^^^ [2]
+   utilities.js:82:7
+   82| class Bare {}
+             ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- utilities.js:98:32

@@ -9,9 +9,9 @@ Cannot return `x` because: [incompatible-type]
                 ^
 
 References:
-   cyclic_bound.ts:13:21
-   13| function wrap<X>(x: Wrap<X, [0, 0, 0, 0, 0]>): string | number {
-                           ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   cyclic_bound.ts:12:96
+   12| type Wrap<T, N> = N extends [unknown, ...infer R] ? (T extends string ? Wrap<T, R> : number) : boolean;
+                                                                                                      ^^^^^^^ [1]
    cyclic_bound.ts:13:48
    13| function wrap<X>(x: Wrap<X, [0, 0, 0, 0, 0]>): string | number {
                                                       ^^^^^^ [2]
@@ -25,8 +25,8 @@ Error --------------------------------------------------------------------------
 Cannot return `x` because: [incompatible-type]
  - Either in property `a` > property `a` > property `a` > property `a` > property `a`: `boolean` [1] is incompatible
    with `string` [2].
- - Or in property `a` > property `a` > property `a` > property `a`: `{a: WrapObject<X, Readonly<[]>>}` [1] is
-   incompatible with `number` [3].
+ - Or in property `a` > property `a` > property `a` > property `a`: `{a: WrapObject<X, Readonly<[]>>}` [3] is
+   incompatible with `number` [4].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -36,15 +36,18 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                 ^
 
 References:
-   cyclic_bound.ts:17:29
-   17|   ? (T extends string ? {a: WrapObject<T, R>} : number)
-                                   ^^^^^^^^^^^^^^^^ [1]
+   cyclic_bound.ts:18:5
+   18|   : boolean;
+           ^^^^^^^ [1]
    cyclic_bound.ts:21:24
    21| ): {a: {a: {a: {a: {a: string} | number} | number} | number} | number} | number {
                               ^^^^^^ [2]
+   cyclic_bound.ts:17:25
+   17|   ? (T extends string ? {a: WrapObject<T, R>} : number)
+                               ^^^^^^^^^^^^^^^^^^^^^ [3]
    cyclic_bound.ts:21:34
    21| ): {a: {a: {a: {a: {a: string} | number} | number} | number} | number} | number {
-                                        ^^^^^^ [3]
+                                        ^^^^^^ [4]
 
 
 Error -------------------------------------------------------------------------------------------- cyclic_bound.ts:29:10
@@ -90,9 +93,9 @@ Cannot assign `u` to `a5` because `ReadonlyArray<string>` [1] is incompatible wi
                                     ^
 
 References:
-   generic_tuple.ts:23:10
-   23|   u: [...U, number],
-                ^ [1]
+   generic_tuple.ts:20:60
+   20| function relate<S extends ReadonlyArray<number>, U extends ReadonlyArray<string>>(
+                                                                  ^^^^^^^^^^^^^^^^^^^^^ [1]
    generic_tuple.ts:29:17
    29|   const a5: [...S, number] = u; // ERROR
                        ^ [2]
@@ -245,9 +248,9 @@ Cannot assign `r` to `d1` because `ReadonlyArray<number>` [1] is incompatible wi
                                               ^
 
 References:
-   generic_tuple.ts:59:16
-   59|   r: [...U, ...R],
-                      ^ [1]
+   generic_tuple.ts:58:59
+   58| function variadicRest<U extends Array<unknown>, R extends ReadonlyArray<number>, M extends Array<number>>(
+                                                                 ^^^^^^^^^^^^^^^^^^^^^ [1]
    generic_tuple.ts:62:29
    62|   const d1: [...U, ...Array<number>] = r; // ERROR
                                    ^^^^^^ [2]
@@ -263,9 +266,9 @@ Cannot assign array literal to `y3` because array literal [1] has 1 element but 
                           ^^^ [1]
 
 References:
-   generic_tuple.ts:69:11
-   69| const y3: Y<[1]> = [1]; // ERROR
-                 ^^^^^^ [2]
+   generic_tuple.ts:66:43
+   66| type Y<S extends ReadonlyArray<number>> = [...S, number];
+                                                 ^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- generic_tuple_args.js:42:11
@@ -353,9 +356,9 @@ Error --------------------------------------------------------------------------
            ^^^^^^^^^^^^
 
 References:
-   infer_capture.ts:24:24
-   24|   ? PickRestTypeHelper<ArrayTail<Type>, Type>
-                              ^^^^^^^^^^^^^^^ [1]
+   infer_capture.ts:19:7
+   19|     ? []
+             ^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- infer_capture.ts:18:5
@@ -367,9 +370,9 @@ Error --------------------------------------------------------------------------
            ^^^^^^^^^^^^
 
 References:
-   infer_capture.ts:24:24
-   24|   ? PickRestTypeHelper<ArrayTail<Type>, Type>
-                              ^^^^^^^^^^^^^^^ [1]
+   infer_capture.ts:19:7
+   19|     ? []
+             ^^ [1]
 
 
 Error -------------------------------------------------------------------------------- recursive_alias_identity.ts:16:10
@@ -381,9 +384,9 @@ Cannot return `q.v` because `unknown` [1] is incompatible with `string` [2]. [in
                 ^^^
 
 References:
-   recursive_alias_identity.ts:11:19
-   11| type Box<T> = {v: T};
-                         ^ [1]
+   recursive_alias_identity.ts:14:26
+   14| export function narrowed<X>(p: Narrowed<X>, q: Box<X>): string {
+                                ^ [1]
    recursive_alias_identity.ts:14:57
    14| export function narrowed<X>(p: Narrowed<X>, q: Box<X>): string {
                                                                ^^^^^^ [2]
@@ -414,9 +417,9 @@ with `number` [2]. [incompatible-type]
                   ^^^
 
 References:
-   recursive_alias_identity.ts:30:27
+   recursive_alias_identity.ts:30:5
    30|   ? { a: Partial<Readonly<ChainedRec<T>>>; b: number }
-                                 ^^^^^^^^^^^^^ [1]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    recursive_alias_identity.ts:32:60
    32| export function chainedRec<T>(r: Readonly<ChainedRec<T>>): number {
                                                                   ^^^^^^ [2]
@@ -431,9 +434,9 @@ Cannot access `"missing"` on `CondObj<T>` because property `missing` is missing 
                               ^^^^^^^^^
 
 References:
-   recursive_alias_identity.ts:44:13
-   44|   type E2 = CondObj<T>['missing']; // ERROR
-                   ^^^^^^^^^^ [1]
+   recursive_alias_identity.ts:40:38
+   40| type CondObj<T> = T extends string ? { a: number } : { b: string };
+                                            ^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------- recursive_alias_identity.ts:44:24
@@ -445,9 +448,9 @@ Cannot access `"missing"` on `CondObj<T>` because property `missing` is missing 
                               ^^^^^^^^^
 
 References:
-   recursive_alias_identity.ts:44:13
-   44|   type E2 = CondObj<T>['missing']; // ERROR
-                   ^^^^^^^^^^ [1]
+   recursive_alias_identity.ts:40:54
+   40| type CondObj<T> = T extends string ? { a: number } : { b: string };
+                                                            ^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------- recursive_alias_identity.ts:54:10

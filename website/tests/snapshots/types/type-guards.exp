@@ -9,24 +9,21 @@ Cannot assign `x` to `error` because properties `data` and `type` of `A` [1] are
 
 The above-mentioned two types must be the same because properties `data` and `type` are invariantly typed. To fix the
 error,
-- Either make `A` [3] and `B` [4] exactly the same
+- Either make `A` [1] and `B` [2] exactly the same
 - Or make properties `data` and `type` in `B` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    -:19:22
    19|     const error: B = x; // Error
-                            ^ [1]
+                            ^
 
 References:
-   -:19:18
-   19|     const error: B = x; // Error
-                        ^ [2]
    -:2:10
     2| type A = { type: "A"; data: string };
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    -:3:10
     3| type B = { type: "B"; data: number };
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -70,7 +67,7 @@ Error ------------------------------------------------------------------------- 
 
 Cannot return `true` because `Shape` [1] is incompatible with `Square` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `Square` [2]. See 1.
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `Square` [5]. See 1.
 in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    -:12:12
@@ -81,12 +78,15 @@ References:
    -:2:7
     2| class Shape {
              ^^^^^ [1]
-   -:11:23
-   11|   isSquare(): this is Square {
-                             ^^^^^^ [2]
+   -:19:7
+   19| class Square extends Shape { side: number }
+             ^^^^^^ [2]
    -:11:15
    11|   isSquare(): this is Square {
                      ^^^^ [3]
+   -:11:23
+   11|   isSquare(): this is Square {
+                             ^^^^^^ [5]
 
 
 Found 1 error
@@ -163,7 +163,7 @@ Cannot return `response.type === 'success'` because property `error` is missing 
 `{readonly error: string, readonly type: "error"}` [2]. [incompatible-type]
 
 The type of `response` [3] at the return expression `response.type === 'success'` [4] needs to be compatible with the
-guard type `Error` [2]. See 1. in
+guard type `Error` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    -:24:38
@@ -171,15 +171,18 @@ https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 References:
-   -:22:39
-   22| function filterError2(response: Array<Response>): Array<Error> {
-                                             ^^^^^^^^ [1]
-   -:24:29
-   24|     (response): response is Error => response.type === 'success' // Error
-                                   ^^^^^ [2]
+   -:2:25
+    2| type Success = Readonly<{type: 'success', value: 23}>;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   -:3:23
+    3| type Error = Readonly<{type: 'error', error: string}>;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    -:24:6
    24|     (response): response is Error => response.type === 'success' // Error
             ^^^^^^^^ [3]
+   -:24:29
+   24|     (response): response is Error => response.type === 'success' // Error
+                                   ^^^^^ [5]
 
 Error ------------------------------------------------------------------------- -:24:38
 
@@ -188,7 +191,7 @@ Cannot return `response.type === 'success'` because property `value` is extra in
 `{readonly error: string, readonly type: "error"}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
 The type of `response` [3] at the return expression `response.type === 'success'` [4] needs to be compatible with the
-guard type `Error` [2]. See 1. in
+guard type `Error` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    -:24:38
@@ -196,15 +199,18 @@ https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 References:
-   -:22:39
-   22| function filterError2(response: Array<Response>): Array<Error> {
-                                             ^^^^^^^^ [1]
-   -:24:29
-   24|     (response): response is Error => response.type === 'success' // Error
-                                   ^^^^^ [2]
+   -:2:25
+    2| type Success = Readonly<{type: 'success', value: 23}>;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   -:3:23
+    3| type Error = Readonly<{type: 'error', error: string}>;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    -:24:6
    24|     (response): response is Error => response.type === 'success' // Error
             ^^^^^^^^ [3]
+   -:24:29
+   24|     (response): response is Error => response.type === 'success' // Error
+                                   ^^^^^ [5]
 
 Error ------------------------------------------------------------------------- -:24:38
 
@@ -338,6 +344,22 @@ Found 1 error
 === block 18 ===
 Error -------------------------------------------------------------------------- -:3:10
 
+Cannot return `x` because `{...}` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   -:3:10
+   3|   return x; // Error
+               ^
+
+References:
+   -:2:29
+   2| function nonMaybe<V extends {...}>(x: ?V): x is V {
+                                  ^^^^^ [1]
+   -:2:44
+   2| function nonMaybe<V extends {...}>(x: ?V): x is V {
+                                                 ^^^^^^ [2]
+
+Error -------------------------------------------------------------------------- -:3:10
+
 Cannot return `x` because `null` [1] is incompatible with `boolean` [2]. [incompatible-type]
 
    -:3:10
@@ -364,22 +386,6 @@ References:
    -:2:39
    2| function nonMaybe<V extends {...}>(x: ?V): x is V {
                                             ^^ [1]
-   -:2:44
-   2| function nonMaybe<V extends {...}>(x: ?V): x is V {
-                                                 ^^^^^^ [2]
-
-Error -------------------------------------------------------------------------- -:3:10
-
-Cannot return `x` because `{...}` [1] is incompatible with `boolean` [2]. [incompatible-type]
-
-   -:3:10
-   3|   return x; // Error
-               ^
-
-References:
-   -:2:40
-   2| function nonMaybe<V extends {...}>(x: ?V): x is V {
-                                             ^ [1]
    -:2:44
    2| function nonMaybe<V extends {...}>(x: ?V): x is V {
                                                  ^^^^^^ [2]
@@ -517,22 +523,25 @@ Cannot return `x.tag === 'known'` because property `data` is extra in `{data: nu
 `Known` [2]. Exact objects do not accept extra props. [incompatible-type]
 
 The type of `x` [3] at the return expression `x.tag === 'known'` [4] needs to be compatible with the guard type
-`Known` [2]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
+`Known` [5]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    -:7:10
    7|   return x.tag === 'known'; // ERROR
                ^^^^^^^^^^^^^^^^^ [4]
 
 References:
-   -:6:24
-   6| function isKnown<T>(x: Item<T>): x is Known {
-                             ^^^^^^^ [1]
-   -:6:39
-   6| function isKnown<T>(x: Item<T>): x is Known {
-                                            ^^^^^ [2]
+   -:3:19
+   3| type Dynamic<T> = {tag: T, data: number};
+                        ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   -:2:14
+   2| type Known = {tag: 'known', value: string};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    -:6:21
    6| function isKnown<T>(x: Item<T>): x is Known {
                           ^ [3]
+   -:6:39
+   6| function isKnown<T>(x: Item<T>): x is Known {
+                                            ^^^^^ [5]
 
 Error -------------------------------------------------------------------------- -:7:10
 
@@ -540,22 +549,25 @@ Cannot return `x.tag === 'known'` because property `value` is missing in `{data:
 `Known` [2]. [incompatible-type]
 
 The type of `x` [3] at the return expression `x.tag === 'known'` [4] needs to be compatible with the guard type
-`Known` [2]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
+`Known` [5]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    -:7:10
    7|   return x.tag === 'known'; // ERROR
                ^^^^^^^^^^^^^^^^^ [4]
 
 References:
-   -:6:24
-   6| function isKnown<T>(x: Item<T>): x is Known {
-                             ^^^^^^^ [1]
-   -:6:39
-   6| function isKnown<T>(x: Item<T>): x is Known {
-                                            ^^^^^ [2]
+   -:3:19
+   3| type Dynamic<T> = {tag: T, data: number};
+                        ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   -:2:14
+   2| type Known = {tag: 'known', value: string};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    -:6:21
    6| function isKnown<T>(x: Item<T>): x is Known {
                           ^ [3]
+   -:6:39
+   6| function isKnown<T>(x: Item<T>): x is Known {
+                                            ^^^^^ [5]
 
 Error -------------------------------------------------------------------------- -:7:10
 
@@ -566,7 +578,7 @@ The type of `x` [3] at the return expression `x.tag === 'known'` [4] needs to be
 `Known` [5]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 The above-mentioned two types must be the same because property `tag` is invariantly typed. To fix the error,
 - Either make `{data: number, tag: T}` [6] and `Known` [7] exactly the same
-- Or make property `tag` in `Known` [5] readonly. See
+- Or make property `tag` in `Known` [7] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    -:7:10

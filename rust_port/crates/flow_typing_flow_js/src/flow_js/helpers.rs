@@ -13,9 +13,7 @@ use std::sync::Arc;
 
 use dupe::OptionDupedExt;
 use flow_common::reason::Name;
-use flow_common_utils::option_utils;
 use flow_typing_context::Narrowing;
-use flow_typing_context::TypingMode;
 use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
 use flow_typing_errors::error_message::ERecursionLimitWithUseOpData;
@@ -2818,309 +2816,39 @@ pub(super) fn get_statics<'cx>(
     Ok(statics.collect_to_vec())
 }
 
-/// Reposition `t` to `reason` for immediate flow/concretization, unwrapping top-level `OpenT`
-/// wrappers (except implicit type parameters and cycles).
 pub(super) fn reposition_reason<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    use_desc: bool,
+    _cx: &mut Context<'cx>,
+    _env: &FlowJsEnv,
+    _trace: Option<DepthTrace>,
+    _reason: &Reason,
+    _use_desc: bool,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    let loc = reason.loc().dupe();
-    let desc = if use_desc {
-        Some(reason.desc(false))
-    } else {
-        None
-    };
-    let annot_loc = reason.annot_loc().map(|l| l.dupe());
-    reposition_inner(cx, env, trace, loc, desc, annot_loc, true, t.dupe())
+    Ok(t.dupe())
 }
 
-/// Set the position of `t`, preserving top-level `OpenT` wrappers for value/binding callers.
 pub(super) fn reposition<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    loc: ALoc,
-    desc: Option<Option<&ReasonDesc>>,
-    annot_loc: Option<ALoc>,
+    _cx: &mut Context<'cx>,
+    _env: &FlowJsEnv,
+    _trace: Option<DepthTrace>,
+    _loc: ALoc,
+    _desc: Option<Option<&ReasonDesc>>,
+    _annot_loc: Option<ALoc>,
     t: Type,
 ) -> Result<Type, FlowJsException> {
-    reposition_inner(cx, env, trace, loc, desc, annot_loc, false, t)
+    Ok(t)
 }
 
 pub(super) fn reposition_for_flow<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    loc: ALoc,
-    desc: Option<Option<&ReasonDesc>>,
-    annot_loc: Option<ALoc>,
+    _cx: &mut Context<'cx>,
+    _env: &FlowJsEnv,
+    _trace: Option<DepthTrace>,
+    _loc: ALoc,
+    _desc: Option<Option<&ReasonDesc>>,
+    _annot_loc: Option<ALoc>,
     t: Type,
 ) -> Result<Type, FlowJsException> {
-    reposition_inner(cx, env, trace, loc, desc, annot_loc, true, t)
-}
-
-fn reposition_inner<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    loc: ALoc,
-    desc: Option<Option<&ReasonDesc>>,
-    annot_loc: Option<ALoc>,
-    unwrap_open: bool,
-    t: Type,
-) -> Result<Type, FlowJsException> {
-    if cx.no_reposition() {
-        return Ok(t);
-    }
-    use std::ops::Deref;
-    use std::rc::Rc;
-
-    use flow_data_structure_wrapper::int_map::IntHashMap;
-    use flow_typing_type::type_::CanonicalRendersForm;
-    use flow_typing_type::type_::DefT as DefTType;
-    use flow_typing_type::type_::DefTInner;
-    use flow_typing_type::type_::NominalType;
-    use flow_typing_type::type_::NominalTypeInner;
-    use flow_typing_type::type_::constraint::Constraints;
-    use flow_typing_type::type_::constraint::forcing_state::ForcingState;
-    use flow_typing_type::type_::empty_t;
-    use flow_typing_type::type_::nominal;
-    use flow_typing_type::type_::open_tvar;
-    use flow_typing_type::type_util::mod_reason_of_t;
-
-    let mod_reason = |reason: Reason| -> Reason {
-        match desc {
-            Some(d) => Reason::new(d.cloned(), loc.dupe()),
-            None => reason.reposition_and_opt_annotate(loc.dupe(), annot_loc.dupe()),
-        }
-    };
-
-    fn recurse<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        desc: Option<Option<&ReasonDesc>>,
-        unwrap_open: bool,
-        mod_reason: &dyn Fn(Reason) -> Reason,
-        seen: &mut IntHashMap<i32, Option<Type>>,
-        t: &Type,
-    ) -> Result<Type, FlowJsException> {
-        match t.deref() {
-            TypeInner::OpenT(tvar) => {
-                let r = tvar.reason();
-                let id = tvar.id() as i32;
-                let implicit = if !matches!(desc, Some(Some(_))) {
-                    tvar.implicit_type_param().duped()
-                } else {
-                    None
-                };
-                let with_implicit = |t: Type| -> Type {
-                    if let Some(implicit) = implicit.dupe()
-                        && let TypeInner::OpenT(tv) = t.deref()
-                    {
-                        Type::new(TypeInner::OpenT(
-                            tv.with_implicit_type_param(Some(implicit)),
-                        ))
-                    } else {
-                        t
-                    }
-                };
-                if let Some(slot) = seen.get_mut(&id) {
-                    return Ok(slot
-                        .get_or_insert_with(|| {
-                            let reason = mod_reason(r.dupe());
-                            with_implicit(flow_typing_tvar::mk_resolved(
-                                cx,
-                                reason.dupe(),
-                                empty_t::why(reason),
-                            ))
-                        })
-                        .dupe());
-                }
-                let known_placeholder_free =
-                    matches!(cx.find_constraints(id), Constraints::FullyResolved(_))
-                        && matches!(*cx.typing_mode(), TypingMode::CheckingMode)
-                        && !env.in_implicit_instantiation()
-                        && !env.speculating();
-                let inner_t = cx.resolve_tvar(id);
-                seen.insert(id, None);
-                let t_prime = recurse(
-                    cx,
-                    env,
-                    trace,
-                    desc,
-                    unwrap_open,
-                    mod_reason,
-                    seen,
-                    &inner_t,
-                );
-                let cycle = seen.remove(&id).flatten();
-                let t_prime = t_prime?;
-                match cycle {
-                    Some(tvar) => {
-                        let constraints = if !known_placeholder_free
-                            && flow_js_utils::tvar_visitors::has_placeholders(cx, &t_prime)
-                        {
-                            Constraints::Resolved(t_prime)
-                        } else {
-                            Constraints::FullyResolved(ForcingState::of_non_lazy_t(t_prime))
-                        };
-                        cx.set_constraints(open_tvar(&tvar).id() as i32, constraints);
-                        Ok(tvar)
-                    }
-                    None => {
-                        if unwrap_open && implicit.is_none() {
-                            return Ok(t_prime);
-                        }
-                        let reason = mod_reason(r.dupe());
-                        Ok(with_implicit(if known_placeholder_free {
-                            flow_typing_tvar::mk_fully_resolved(cx, reason, t_prime)
-                        } else {
-                            tvar_resolver::mk_fully_resolved_of_type(cx, reason, t_prime)
-                        }))
-                    }
-                }
-            }
-            TypeInner::EvalT {
-                type_: root,
-                defer_use_t,
-                id: eval_id,
-            } => {
-                let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
-                let eval_trace = match trace {
-                    None => DepthTrace::unit_trace(),
-                    Some(t) => DepthTrace::rec_trace(t),
-                };
-                recursion_check::check(cx, eval_trace)?;
-                let evaluated = eval_helpers::mk_type_destructor(
-                    cx,
-                    env,
-                    eval_trace,
-                    use_op_prime.dupe(),
-                    orig_reason,
-                    root,
-                    d,
-                    eval_id.dupe(),
-                )?;
-                recurse(
-                    cx,
-                    env,
-                    Some(eval_trace),
-                    desc,
-                    unwrap_open,
-                    mod_reason,
-                    seen,
-                    &evaluated,
-                )
-            }
-            TypeInner::UnionT(r, rep) => {
-                let r = mod_reason(r.dupe());
-                let rep = rep.try_ident_map_reasons(|inner_t| {
-                    recurse(cx, env, trace, desc, false, mod_reason, seen, inner_t)
-                })?;
-                Ok(Type::new(TypeInner::UnionT(r, rep)))
-            }
-            TypeInner::NominalT {
-                reason: r,
-                nominal_type,
-            } => {
-                let r = mod_reason(r.dupe());
-                let underlying_t = match &nominal_type.underlying_t {
-                    nominal::UnderlyingT::FullyOpaque => nominal_type.underlying_t.clone(),
-                    nominal::UnderlyingT::OpaqueWithLocal { t: inner_t } => {
-                        let t_prime =
-                            recurse(cx, env, trace, desc, false, mod_reason, seen, inner_t)?;
-                        if Type::ptr_eq(inner_t, &t_prime) {
-                            nominal_type.underlying_t.clone()
-                        } else {
-                            nominal::UnderlyingT::OpaqueWithLocal { t: t_prime }
-                        }
-                    }
-                    nominal::UnderlyingT::CustomError(
-                        deref!(nominal::CustomErrorData {
-                            t: inner_t,
-                            custom_error_loc,
-                        }),
-                    ) => {
-                        let t_prime =
-                            recurse(cx, env, trace, desc, false, mod_reason, seen, inner_t)?;
-                        if Type::ptr_eq(inner_t, &t_prime) {
-                            nominal_type.underlying_t.clone()
-                        } else {
-                            nominal::UnderlyingT::CustomError(Box::new(nominal::CustomErrorData {
-                                t: t_prime,
-                                custom_error_loc: custom_error_loc.dupe(),
-                            }))
-                        }
-                    }
-                };
-                let lower_t = option_utils::try_ident_map(
-                    |lt| recurse(cx, env, trace, desc, false, mod_reason, seen, lt),
-                    Type::ptr_eq,
-                    nominal_type.lower_t.dupe(),
-                )?;
-                let upper_t = if matches!(
-                    nominal_type.nominal_id,
-                    nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(
-                        _
-                    ))
-                ) {
-                    nominal_type.upper_t.dupe()
-                } else {
-                    option_utils::try_ident_map(
-                        |ut| recurse(cx, env, trace, desc, false, mod_reason, seen, ut),
-                        Type::ptr_eq,
-                        nominal_type.upper_t.dupe(),
-                    )?
-                };
-                Ok(Type::new(TypeInner::NominalT {
-                    reason: r,
-                    nominal_type: Rc::new(NominalType::new(NominalTypeInner {
-                        nominal_id: nominal_type.nominal_id.clone(),
-                        underlying_t,
-                        lower_t,
-                        upper_t,
-                        nominal_type_args: nominal_type.nominal_type_args.dupe(),
-                    })),
-                }))
-            }
-            TypeInner::DefT(r, def_t)
-                if let DefTInner::RendersT(renders_form, existing_elem) = def_t.deref()
-                    && let CanonicalRendersForm::StructuralRenders {
-                        renders_variant,
-                        renders_structural_type: inner_t,
-                    } = renders_form.deref() =>
-            {
-                let r = mod_reason(r.dupe());
-                let new_form = Rc::new(CanonicalRendersForm::StructuralRenders {
-                    renders_variant: *renders_variant,
-                    renders_structural_type: recurse(
-                        cx, env, trace, desc, false, mod_reason, seen, inner_t,
-                    )?,
-                });
-                Ok(Type::new(TypeInner::DefT(
-                    r,
-                    DefTType::new(DefTInner::RendersT(new_form, existing_elem.dupe())),
-                )))
-            }
-            _ => Ok(mod_reason_of_t(mod_reason, t)),
-        }
-    }
-
-    recurse(
-        cx,
-        env,
-        trace,
-        desc,
-        unwrap_open,
-        &mod_reason,
-        &mut IntHashMap::default(),
-        &t,
-    )
+    Ok(t)
 }
 
 pub(super) fn get_builtin_type<'cx>(

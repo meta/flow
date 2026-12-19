@@ -4,9 +4,12 @@ Cannot call `check` with `new A` bound to `inst` because `A` [1] is incompatible
 
    test2.js:10:10
    10| check(B, new A);
-                ^^^^^ [1]
+                ^^^^^
 
 References:
+   test2.js:6:7
+    6| class A { }
+             ^ [1]
    test2.js:7:7
     7| class B extends A { }
              ^ [2]
@@ -18,9 +21,12 @@ Cannot call `check` with `new A` bound to `inst` because `A` [1] is incompatible
 
    test2.js:12:10
    12| check(C, new A);
-                ^^^^^ [1]
+                ^^^^^
 
 References:
+   test2.js:6:7
+    6| class A { }
+             ^ [1]
    test2.js:8:7
     8| class C { }
              ^ [2]
@@ -32,9 +38,12 @@ Cannot call `check` with `new B` bound to `inst` because `B` [1] is incompatible
 
    test2.js:13:10
    13| check(C, new B);
-                ^^^^^ [1]
+                ^^^^^
 
 References:
+   test2.js:7:7
+    7| class B extends A { }
+             ^ [1]
    test2.js:8:7
     8| class C { }
              ^ [2]
@@ -46,9 +55,12 @@ Cannot call `check` with `new C` bound to `inst` because `C` [1] is incompatible
 
    test2.js:14:10
    14| check(B, new C);
-                ^^^^^ [1]
+                ^^^^^
 
 References:
+   test2.js:8:7
+    8| class C { }
+             ^ [1]
    test2.js:7:7
     7| class B extends A { }
              ^ [2]
@@ -60,7 +72,7 @@ Cannot get `o.p.foo` because `null` [1] is not an instance type. [incompatible-u
 
    test3.js:5:1
    5| o.p.foo;
-      ^^^
+      ^^^^^^^
 
 References:
    test3.js:1:33
@@ -76,7 +88,7 @@ Cannot get `c.a` because: [incompatible-use]
 
    test3.js:8:1
    8| c.a; // error: no member of the intersection is an instance type
-      ^
+      ^^^
 
 References:
    test3.js:7:23

@@ -4091,13 +4091,18 @@
 [0m[0m - [0m[0mOr[0m[0m[0m[0m [0m[0m[0m[0min[0m[0m [0m[0m[0m[0mindex[0m[0m [0m[0m[0m[0;1m0[0m[0m[0m[0m [0m[0m>[0m[0m [0m[0m[0m[0mindex[0m[0m [0m[0m[0m[0;1m1[0m[0m:[0m[0m [0m[0m[0m[0;4m[0m[0;1;4mnumber[0m[0;4m[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m[0m[0m [0m[0mis[0m[0m [0m[0mincompatible[0m[0m [0m[0mwith[0m[0m [0m[0m[0m[0;4m[0m[0;1;4mC[0m[0;4m[0m[0m [0m[0;2m[[0m[36m4[0m[0;2m][0m[0m.[0m[0m
 [0m[0m - [0m[0mOr[0m[0m[0m[0m [0m[0m[0m[0min[0m[0m [0m[0m[0m[0mindex[0m[0m [0m[0m[0m[0;1m0[0m[0m[0m[0m [0m[0m>[0m[0m [0m[0m[0m[0mindex[0m[0m [0m[0m[0m[0;1m1[0m[0m:[0m[0m [0m[0m[0m[0;4m[0m[0;1;4mnumber[0m[0;4m[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m[0m[0m [0m[0mis[0m[0m [0m[0mincompatible[0m[0m [0m[0mwith[0m[0m [0m[0m[0m[0;4m[0m[0;1;4mD[0m[0;4m[0m[0m [0m[0;2m[[0m[36m5[0m[0;2m][0m[0m.[0m[0m
 [0m[0m
-[0m[0m                 [0m[0m[0m[0;2m100[0m[0;2m|[0m[0m [0m[0;2m({a: true, b: true}) as {a: number | string | {}, b: number | {}}; // Error[0m[0m
-[0m[0m                 [0m[0m[0m[0;2m101[0m[0;2m|[0m[0;2m[0m[0m
-[0m[0m                 [0m[0m[0m[0;2m102[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun.[0m[0m
-[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0;2m[[0m[36m2[0m[0;2m][0m[0;2m[[0m[36m3[0m[0;2m][0m[0;2m[[0m[36m4[0m[0;2m][0m[0;2m[[0m[36m5[0m[0;2m][0m[0m [0m[0m[0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [0m[31m[[null, [0m[36mnumber[0m[31m]][0m[0;2m as [[null, [0m[36mA[0m[0;2m] | [null, [0m[36mB[0m[0;2m]] | [[null, [0m[36mC[0m[0;2m] | [null, [0m[36mD[0m[0;2m]];[0m[0m
-[0m[0m                 [0m[0m[0m[0;2m104[0m[0;2m|[0m[0;2m[0m[0m
-[0m[0m                 [0m[0m[0m[0;2m105[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show three.[0m[0m
-[0m[0m                 [0m[0m[0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, D]];[0m[0m
+[0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m [0m[0m  [0m[0;2m7[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mA[0m[0;2m;[0m[0m
+[0m[0m [0m[0;2m[[0m[36m3[0m[0;2m][0m[0m [0m[0m  [0m[0;2m8[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mB[0m[0;2m;[0m[0m
+[0m[0m [0m[0;2m[[0m[36m4[0m[0;2m][0m[0m [0m[0m  [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mC[0m[0;2m;[0m[0m
+[0m[0m [0m[0;2m[[0m[36m5[0m[0;2m][0m[0m [0m[0m [0m[0;2m10[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mD[0m[0;2m;[0m[0m
+[0m[0m        [0m[0;2m:[0m[0m
+[0m[0m     [0m[0m[0m[0;2m100[0m[0;2m|[0m[0m [0m[0;2m({a: true, b: true}) as {a: number | string | {}, b: number | {}}; // Error[0m[0m
+[0m[0m     [0m[0m[0m[0;2m101[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m     [0m[0m[0m[0;2m102[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun.[0m[0m
+[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m [0m[0m[0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [0m[31m[[null, [0m[36mnumber[0m[31m]][0m[0;2m as [[null, A] | [null, B]] | [[null, C] | [null, D]];[0m[0m
+[0m[0m     [0m[0m[0m[0;2m104[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m     [0m[0m[0m[0;2m105[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show three.[0m[0m
+[0m[0m     [0m[0m[0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, D]];[0m[0m
 [0m[0m
 [0m[0m
 [0m[31mError --------------------------------------------------------------------------------------------------- union.js:106:8[0m[0m
@@ -4110,13 +4115,18 @@
 [0m[0m[0m[0mFlow[0m[0m [0m[0mis[0m[0m [0m[0mshowing[0m[0m [0m[0mthe[0m[0m [0m[0munion/intersection[0m[0m [0m[0mbranches[0m[0m [0m[0mthat[0m[0m [0m[0mgot[0m[0m [0m[0mclosest[0m[0m [0m[0mto[0m[0m [0m[0mpassing.[0m[0m [0m[0mOther[0m[0m [0m[0mbranches[0m[0m [0m[0mwere[0m[0m [0m[0mless[0m[0m [0m[0mcompatible[0m[0m [0m[0mand[0m[0m [0m[0mare[0m[0m
 [0m[0mnot[0m[0m [0m[0mshown.[0m[0m [0m[0mTo[0m[0m [0m[0msee[0m[0m [0m[0mall[0m[0m [0m[0mbranches,[0m[0m [0m[0mre-run[0m[0m [0m[0mFlow[0m[0m [0m[0mwith[0m[0m [0m[0m--show-all-branches.[0m[0m
 [0m[0m
-[0m[0m              [0m[0m[0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | [null, B]] | [[null, C] | [null, D]];[0m[0m
-[0m[0m              [0m[0m[0m[0;2m104[0m[0;2m|[0m[0;2m[0m[0m
-[0m[0m              [0m[0m[0m[0;2m105[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show three.[0m[0m
-[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0;2m[[0m[36m2[0m[0;2m][0m[0;2m[[0m[36m3[0m[0;2m][0m[0;2m[[0m[36m4[0m[0;2m][0m[0m [0m[0m[0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [0m[31m[[null, [0m[36mnumber[0m[31m]][0m[0;2m as [[null, [0m[36mA[0m[0;2m] | {}] | [[null, [0m[36mC[0m[0;2m] | [null, [0m[36mD[0m[0;2m]];[0m[0m
-[0m[0m              [0m[0m[0m[0;2m107[0m[0;2m|[0m[0;2m[0m[0m
-[0m[0m              [0m[0m[0m[0;2m108[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show two.[0m[0m
-[0m[0m              [0m[0m[0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | {}];[0m[0m
+[0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m [0m[0m  [0m[0;2m7[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mA[0m[0;2m;[0m[0m
+[0m[0m     [0m[0m  [0m[0;2m8[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type B;[0m[0m
+[0m[0m [0m[0;2m[[0m[36m3[0m[0;2m][0m[0m [0m[0m  [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mC[0m[0;2m;[0m[0m
+[0m[0m [0m[0;2m[[0m[36m4[0m[0;2m][0m[0m [0m[0m [0m[0;2m10[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mD[0m[0;2m;[0m[0m
+[0m[0m        [0m[0;2m:[0m[0m
+[0m[0m     [0m[0m[0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | [null, B]] | [[null, C] | [null, D]];[0m[0m
+[0m[0m     [0m[0m[0m[0;2m104[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m     [0m[0m[0m[0;2m105[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show three.[0m[0m
+[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m [0m[0m[0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [0m[31m[[null, [0m[36mnumber[0m[31m]][0m[0;2m as [[null, A] | {}] | [[null, C] | [null, D]];[0m[0m
+[0m[0m     [0m[0m[0m[0;2m107[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m     [0m[0m[0m[0;2m108[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show two.[0m[0m
+[0m[0m     [0m[0m[0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | {}];[0m[0m
 [0m[0m
 [0m[0m
 [0m[31mError --------------------------------------------------------------------------------------------------- union.js:109:8[0m[0m
@@ -4128,13 +4138,17 @@
 [0m[0m[0m[0mFlow[0m[0m [0m[0mis[0m[0m [0m[0mshowing[0m[0m [0m[0mthe[0m[0m [0m[0munion/intersection[0m[0m [0m[0mbranches[0m[0m [0m[0mthat[0m[0m [0m[0mgot[0m[0m [0m[0mclosest[0m[0m [0m[0mto[0m[0m [0m[0mpassing.[0m[0m [0m[0mOther[0m[0m [0m[0mbranches[0m[0m [0m[0mwere[0m[0m [0m[0mless[0m[0m [0m[0mcompatible[0m[0m [0m[0mand[0m[0m [0m[0mare[0m[0m
 [0m[0mnot[0m[0m [0m[0mshown.[0m[0m [0m[0mTo[0m[0m [0m[0msee[0m[0m [0m[0mall[0m[0m [0m[0mbranches,[0m[0m [0m[0mre-run[0m[0m [0m[0mFlow[0m[0m [0m[0mwith[0m[0m [0m[0m--show-all-branches.[0m[0m
 [0m[0m
-[0m[0m           [0m[0m[0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, D]];[0m[0m
-[0m[0m           [0m[0m[0m[0;2m107[0m[0;2m|[0m[0;2m[0m[0m
-[0m[0m           [0m[0m[0m[0;2m108[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show two.[0m[0m
-[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0;2m[[0m[36m2[0m[0;2m][0m[0;2m[[0m[36m3[0m[0;2m][0m[0m [0m[0m[0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [0m[31m[[null, [0m[36mnumber[0m[31m]][0m[0;2m as [[null, [0m[36mA[0m[0;2m] | {}] | [[null, [0m[36mC[0m[0;2m] | {}];[0m[0m
-[0m[0m           [0m[0m[0m[0;2m110[0m[0;2m|[0m[0;2m[0m[0m
-[0m[0m           [0m[0m[0m[0;2m111[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show one.[0m[0m
-[0m[0m           [0m[0m[0m[0;2m112[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as {} | [[null, C] | {}];[0m[0m
+[0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m [0m[0m  [0m[0;2m7[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mA[0m[0;2m;[0m[0m
+[0m[0m     [0m[0m  [0m[0;2m8[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type B;[0m[0m
+[0m[0m [0m[0;2m[[0m[36m3[0m[0;2m][0m[0m [0m[0m  [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mC[0m[0;2m;[0m[0m
+[0m[0m        [0m[0;2m:[0m[0m
+[0m[0m     [0m[0m[0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, D]];[0m[0m
+[0m[0m     [0m[0m[0m[0;2m107[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m     [0m[0m[0m[0;2m108[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show two.[0m[0m
+[0m[0m [0m[0;2m[[0m[36m1[0m[0;2m][0m[0m [0m[0m[0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [0m[31m[[null, [0m[36mnumber[0m[31m]][0m[0;2m as [[null, A] | {}] | [[null, C] | {}];[0m[0m
+[0m[0m     [0m[0m[0m[0;2m110[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m     [0m[0m[0m[0;2m111[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show one.[0m[0m
+[0m[0m     [0m[0m[0m[0;2m112[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as {} | [[null, C] | {}];[0m[0m
 [0m[0m
 [0m[0m
 [0m[31mError --------------------------------------------------------------------------------------------------- union.js:112:8[0m[0m
@@ -4146,11 +4160,13 @@
 [0m[0m[0m[0mFlow[0m[0m [0m[0mis[0m[0m [0m[0mshowing[0m[0m [0m[0mthe[0m[0m [0m[0munion/intersection[0m[0m [0m[0mbranches[0m[0m [0m[0mthat[0m[0m [0m[0mgot[0m[0m [0m[0mclosest[0m[0m [0m[0mto[0m[0m [0m[0mpassing.[0m[0m [0m[0mOther[0m[0m [0m[0mbranches[0m[0m [0m[0mwere[0m[0m [0m[0mless[0m[0m [0m[0mcompatible[0m[0m [0m[0mand[0m[0m [0m[0mare[0m[0m
 [0m[0mnot[0m[0m [0m[0mshown.[0m[0m [0m[0mTo[0m[0m [0m[0msee[0m[0m [0m[0mall[0m[0m [0m[0mbranches,[0m[0m [0m[0mre-run[0m[0m [0m[0mFlow[0m[0m [0m[0mwith[0m[0m [0m[0m--show-all-branches.[0m[0m
 [0m[0m
-[0m[0m              [0m[0m[0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | {}];[0m[0m
-[0m[0m              [0m[0m[0m[0;2m110[0m[0;2m|[0m[0;2m[0m[0m
-[0m[0m              [0m[0m[0m[0;2m111[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show one.[0m[0m
-[0m[0m [0m[0;2m[[0m[33m3[0m[0;2m][0m[0;2m[[0m[36m1[0m[0;2m][0m[0;2m[[0m[36m2[0m[0;2m][0m[0;2m[[0m[36m4[0m[0;2m][0m[0m [0m[0m[0m[0;2m112[0m[0;2m|[0m[0m [0m[0;2many as [0m[31m[[0m[33m[null, [0m[36mnumber[0m[33m][0m[31m][0m[0;2m as {} | [[null, [0m[36mC[0m[0;2m] | [0m[36m{}[0m[0;2m];[0m[0m
-[0m[0m              [0m[0m[0m[0;2m113[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m      [0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m [0m[0m  [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mC[0m[0;2m;[0m[0m
+[0m[0m              [0m[0;2m:[0m[0m
+[0m[0m           [0m[0m[0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | {}];[0m[0m
+[0m[0m           [0m[0m[0m[0;2m110[0m[0;2m|[0m[0;2m[0m[0m
+[0m[0m           [0m[0m[0m[0;2m111[0m[0;2m|[0m[0m [0m[0;2m// Error: union inside union fun, but thanks to scoring we only show one.[0m[0m
+[0m[0m [0m[0;2m[[0m[33m3[0m[0;2m][0m[0;2m[[0m[36m1[0m[0;2m][0m[0;2m[[0m[36m4[0m[0;2m][0m[0m [0m[0m[0m[0;2m112[0m[0;2m|[0m[0m [0m[0;2many as [0m[31m[[0m[33m[null, [0m[36mnumber[0m[33m][0m[31m][0m[0;2m as {} | [[null, C] | [0m[36m{}[0m[0;2m];[0m[0m
+[0m[0m           [0m[0m[0m[0;2m113[0m[0;2m|[0m[0;2m[0m[0m
 [0m[0m
 [0m[0m
 [0m[33mWarning ------------------------------------------------------------------------------------------------ warning.js:11:1[0m[0m
@@ -8755,18 +8771,18 @@ References:
 [0m[0m   [0m[0munion.js:103:16[0m[0m
 [0m[0m   [0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [[null, [0m[36mnumber[0m[0;2m]] as [[null, A] | [null, B]] | [[null, C] | [null, D]];[0m[0m
 [0m[0m        [0m[36m               ^^^^^^[0m[36m [1][0m[0m
-[0m[0m   [0m[0munion.js:103:36[0m[0m
-[0m[0m   [0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, [0m[36mA[0m[0;2m] | [null, B]] | [[null, C] | [null, D]];[0m[0m
-[0m[0m        [0m[36m                                   ^[0m[36m [2][0m[0m
-[0m[0m   [0m[0munion.js:103:48[0m[0m
-[0m[0m   [0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | [null, [0m[36mB[0m[0;2m]] | [[null, C] | [null, D]];[0m[0m
-[0m[0m        [0m[36m                                               ^[0m[36m [3][0m[0m
-[0m[0m   [0m[0munion.js:103:62[0m[0m
-[0m[0m   [0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | [null, B]] | [[null, [0m[36mC[0m[0;2m] | [null, D]];[0m[0m
-[0m[0m        [0m[36m                                                             ^[0m[36m [4][0m[0m
-[0m[0m   [0m[0munion.js:103:74[0m[0m
-[0m[0m   [0m[0;2m103[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | [null, B]] | [[null, C] | [null, [0m[36mD[0m[0;2m]];[0m[0m
-[0m[0m        [0m[36m                                                                         ^[0m[36m [5][0m[0m
+[0m[0m   [0m[0munion.js:7:21[0m[0m
+[0m[0m     [0m[0;2m7[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mA[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [2][0m[0m
+[0m[0m   [0m[0munion.js:8:21[0m[0m
+[0m[0m     [0m[0;2m8[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mB[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [3][0m[0m
+[0m[0m   [0m[0munion.js:9:21[0m[0m
+[0m[0m     [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mC[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [4][0m[0m
+[0m[0m   [0m[0munion.js:10:21[0m[0m
+[0m[0m    [0m[0;2m10[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mD[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [5][0m[0m
 [0m[0m
 [0m[0m
 [0m[31mError --------------------------------------------------------------------------------------------------- union.js:106:8[0m[0m
@@ -8787,15 +8803,15 @@ References:
 [0m[0m   [0m[0munion.js:106:16[0m[0m
 [0m[0m   [0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [[null, [0m[36mnumber[0m[0;2m]] as [[null, A] | {}] | [[null, C] | [null, D]];[0m[0m
 [0m[0m        [0m[36m               ^^^^^^[0m[36m [1][0m[0m
-[0m[0m   [0m[0munion.js:106:36[0m[0m
-[0m[0m   [0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, [0m[36mA[0m[0;2m] | {}] | [[null, C] | [null, D]];[0m[0m
-[0m[0m        [0m[36m                                   ^[0m[36m [2][0m[0m
-[0m[0m   [0m[0munion.js:106:55[0m[0m
-[0m[0m   [0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, [0m[36mC[0m[0;2m] | [null, D]];[0m[0m
-[0m[0m        [0m[36m                                                      ^[0m[36m [3][0m[0m
-[0m[0m   [0m[0munion.js:106:67[0m[0m
-[0m[0m   [0m[0;2m106[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, [0m[36mD[0m[0;2m]];[0m[0m
-[0m[0m        [0m[36m                                                                  ^[0m[36m [4][0m[0m
+[0m[0m   [0m[0munion.js:7:21[0m[0m
+[0m[0m     [0m[0;2m7[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mA[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [2][0m[0m
+[0m[0m   [0m[0munion.js:9:21[0m[0m
+[0m[0m     [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mC[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [3][0m[0m
+[0m[0m   [0m[0munion.js:10:21[0m[0m
+[0m[0m    [0m[0;2m10[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mD[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [4][0m[0m
 [0m[0m
 [0m[0m
 [0m[31mError --------------------------------------------------------------------------------------------------- union.js:109:8[0m[0m
@@ -8815,12 +8831,12 @@ References:
 [0m[0m   [0m[0munion.js:109:16[0m[0m
 [0m[0m   [0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [[null, [0m[36mnumber[0m[0;2m]] as [[null, A] | {}] | [[null, C] | {}];[0m[0m
 [0m[0m        [0m[36m               ^^^^^^[0m[36m [1][0m[0m
-[0m[0m   [0m[0munion.js:109:36[0m[0m
-[0m[0m   [0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, [0m[36mA[0m[0;2m] | {}] | [[null, C] | {}];[0m[0m
-[0m[0m        [0m[36m                                   ^[0m[36m [2][0m[0m
-[0m[0m   [0m[0munion.js:109:55[0m[0m
-[0m[0m   [0m[0;2m109[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as [[null, A] | {}] | [[null, [0m[36mC[0m[0;2m] | {}];[0m[0m
-[0m[0m        [0m[36m                                                      ^[0m[36m [3][0m[0m
+[0m[0m   [0m[0munion.js:7:21[0m[0m
+[0m[0m     [0m[0;2m7[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mA[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [2][0m[0m
+[0m[0m   [0m[0munion.js:9:21[0m[0m
+[0m[0m     [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mC[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [3][0m[0m
 [0m[0m
 [0m[0m
 [0m[31mError --------------------------------------------------------------------------------------------------- union.js:112:8[0m[0m
@@ -8840,9 +8856,9 @@ References:
 [0m[0m   [0m[0munion.js:112:16[0m[0m
 [0m[0m   [0m[0;2m112[0m[0;2m|[0m[0m [0m[0;2many as [[null, [0m[36mnumber[0m[0;2m]] as {} | [[null, C] | {}];[0m[0m
 [0m[0m        [0m[36m               ^^^^^^[0m[36m [1][0m[0m
-[0m[0m   [0m[0munion.js:112:41[0m[0m
-[0m[0m   [0m[0;2m112[0m[0;2m|[0m[0m [0m[0;2many as [[null, number]] as {} | [[null, [0m[36mC[0m[0;2m] | {}];[0m[0m
-[0m[0m        [0m[36m                                        ^[0m[36m [2][0m[0m
+[0m[0m   [0m[0munion.js:9:21[0m[0m
+[0m[0m     [0m[0;2m9[0m[0;2m|[0m[0m [0m[0;2mdeclare opaque type [0m[36mC[0m[0;2m;[0m[0m
+[0m[0m        [0m[36m                    ^[0m[36m [2][0m[0m
 [0m[0m   [0m[0munion.js:112:9[0m[0m
 [0m[0m   [0m[0;2m112[0m[0;2m|[0m[0m [0m[0;2many as [[0m[33m[null, number][0m[0;2m] as {} | [[null, C] | {}];[0m[0m
 [0m[0m        [0m[33m        ^^^^^^^^^^^^^^[0m[33m [3][0m[0m

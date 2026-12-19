@@ -62,8 +62,6 @@ Error --------------------------------------------------------------------------
 
 Cannot instantiate `Gen` because in type argument `S`: [incompatible-type]
  - Either in property `kind`: `"b"` [1] is incompatible with `"a"` [2].
- - Or in property `kind`: `"b"` [1] is incompatible with `"a"` [2].
- - Or in property `kind`: `"a"` [2] is incompatible with `"b"` [1].
  - Or in property `kind`: `"a"` [2] is incompatible with `"b"` [1].
 
    test.js:48:69

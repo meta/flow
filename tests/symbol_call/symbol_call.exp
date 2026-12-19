@@ -104,9 +104,9 @@ Cannot get `c[otherKey]` because property `[symbol]` is missing in `C` [1]. [pro
          ^^^^^^^^
 
 References:
-   keys.js:16:18
-   16| declare const c: C;
-                        ^ [1]
+   keys.js:12:7
+   12| class C {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:35:1
@@ -118,9 +118,9 @@ Cannot cast `otherKey` to `Keys` because property `[symbol]` is missing in `{[sy
        ^^^^^^^^
 
 References:
-   keys.js:35:13
-   35| otherKey as Keys; // ERROR: not a key of `annotated`
-                   ^^^^ [1]
+   keys.js:8:26
+    8| declare const annotated: {[key]: number};
+                                ^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:36:1
@@ -322,9 +322,9 @@ Cannot use `new` on `SymbolConstructor` [1]. Only classes and interfaces with a 
                                ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:45:21
-   45| declare var Symbol: SymbolConstructor;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.disposable.js:22:11
+   22| interface SymbolConstructor {
+                 ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ notcalls.js:11:24

@@ -217,7 +217,6 @@ pub mod opts {
         pub builtin_lib: BuiltinLib,
         pub no_comment_syntax: bool,
         pub no_implicit_override: bool,
-        pub no_reposition: bool,
         pub no_unchecked_indexed_access: bool,
         pub node_modules_errors: bool,
         pub node_main_fields: Vec<String>,
@@ -363,7 +362,6 @@ pub mod opts {
             builtin_lib: BuiltinLib::FlowlibWithLibDomDts,
             no_comment_syntax: false,
             no_implicit_override: false,
-            no_reposition: false,
             no_unchecked_indexed_access: false,
             node_modules_errors: false,
             node_main_fields: vec!["main".to_owned()],
@@ -2171,14 +2169,7 @@ pub mod opts {
                 )
             }),
             ("experimental.no_reposition", |values, config| {
-                parse_boolean(
-                    |opts, v| {
-                        opts.no_reposition = v;
-                        Ok(())
-                    },
-                    values,
-                    config,
-                )
+                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             (
                 "experimental.oxc_type_feature_parser_rules",

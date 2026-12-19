@@ -7,9 +7,9 @@ Cannot cast `3` to `ID` because `3` [1] is incompatible with `ID` [2]. [incompat
       ^ [1]
 
 References:
-   importtest.js:6:6
-   6| 3 as ID; // Error: number ~> ID
-           ^^ [2]
+   test.js:1:20
+   1| export opaque type ID = number;
+                         ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- importtest.js:9:12
@@ -24,9 +24,9 @@ References:
    importtest.js:8:18
    8| function bad1(x: number) : ID { // Error: number ~> ID
                        ^^^^^^ [1]
-   importtest.js:8:28
-   8| function bad1(x: number) : ID { // Error: number ~> ID
-                                 ^^ [2]
+   test.js:1:20
+   1| export opaque type ID = number;
+                         ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:13:22
@@ -38,9 +38,9 @@ Cannot call `Test.hide` with `x` bound to `x` because `ID` [1] is incompatible w
                             ^
 
 References:
-   importtest.js:12:18
-   12| function bad2(x: ID) : ID {
-                        ^^ [1]
+   test.js:1:20
+    1| export opaque type ID = number;
+                          ^^ [1]
    test.js:11:25
    11| export function hide(x: number) : ID {
                                ^^^^^^ [2]
@@ -55,12 +55,12 @@ Cannot return `x` because `ID` [1] is incompatible with `number` [2]. [incompati
                   ^
 
 References:
-   importtest.js:16:18
-   16| function bad3(x: ID) : ID2 {
-                        ^^ [1]
-   importtest.js:16:24
-   16| function bad3(x: ID) : ID2 {
-                              ^^^ [2]
+   test.js:1:20
+    1| export opaque type ID = number;
+                          ^^ [1]
+   importtest.js:4:19
+    4| opaque type ID2 = number;
+                         ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:21:12
@@ -72,12 +72,12 @@ Cannot return `x` because `number` [1] is incompatible with `ID` [2]. [incompati
                   ^
 
 References:
-   importtest.js:20:18
-   20| function bad4(x: ID2) : ID { // Error: ID2 ~> ID
-                        ^^^ [1]
-   importtest.js:20:25
-   20| function bad4(x: ID2) : ID { // Error: ID2 ~> ID
-                               ^^ [2]
+   importtest.js:4:19
+    4| opaque type ID2 = number;
+                         ^^^^^^ [1]
+   test.js:1:20
+    1| export opaque type ID = number;
+                          ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- importtest.js:32:9
@@ -89,9 +89,9 @@ Cannot cast `opq` to `empty` because `null` [1] is incompatible with `empty` [2]
                ^^^
 
 References:
-   importtest.js:26:37
-   26| function compareImportedOpaque(opq: Str) {
-                                           ^^^ [1]
+   test.js:18:20
+   18| export opaque type Str = string;
+                          ^^^ [1]
    importtest.js:32:16
    32|         opq as empty; // Error: Str is opaque here (upper bound is unknown)
                       ^^^^^ [2]
@@ -106,9 +106,9 @@ Cannot cast `opq` to `empty` because `undefined` [1] is incompatible with `empty
                ^^^
 
 References:
-   importtest.js:26:37
-   26| function compareImportedOpaque(opq: Str) {
-                                           ^^^ [1]
+   test.js:18:20
+   18| export opaque type Str = string;
+                          ^^^ [1]
    importtest.js:35:16
    35|         opq as empty; // Error: Str is opaque here (upper bound is unknown)
                       ^^^^^ [2]
@@ -140,9 +140,9 @@ Cannot cast `"hello"` to `MyNum` because `"hello"` [1] is incompatible with `num
        ^^^^^^^ [1]
 
 References:
-   test.js:16:12
-   16| "hello" as MyNum // Error: string ~> number
-                  ^^^^^ [2]
+   test.js:15:21
+   15| opaque type MyNum = number;
+                           ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:28:5
@@ -161,9 +161,9 @@ References:
    test.js:28:11
    28|     x !== null; // Error: Str's underlying `string` is visible here
                  ^^^^ [2]
-   test.js:26:34
-   26| function compareLocalOpaque(opq: Str) {
-                                        ^^^ [3]
+   test.js:18:26
+   18| export opaque type Str = string;
+                                ^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:29:9
@@ -182,9 +182,9 @@ References:
    test.js:29:17
    29|     if (opq === null) { // Error: invalid-compare (Str is locally string)
                        ^^^^ [2]
-   test.js:26:34
-   26| function compareLocalOpaque(opq: Str) {
-                                        ^^^ [3]
+   test.js:18:26
+   18| export opaque type Str = string;
+                                ^^^^^^ [3]
 
 
 

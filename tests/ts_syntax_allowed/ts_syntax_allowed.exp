@@ -223,9 +223,9 @@ Cannot cast `'foo'` to `K` because property `foo` is missing in `B` [1]. [prop-m
        ^^^^^
 
 References:
-   keyof.js:10:10
-   10| 'foo' as K; // error: $Keys does not include props from super class, which is different from TS
-                ^ [1]
+   keyof.js:5:7
+    5| class B extends A {
+             ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- keyof.js:14:1
@@ -237,9 +237,9 @@ Cannot cast `'foo'` to `K2` because property `foo` is missing in `B` [1]. [prop-
        ^^^^^
 
 References:
-   keyof.js:14:10
-   14| 'foo' as K2; // error: $Keys does not include props from super class, which is different from TS
-                ^^ [1]
+   exported.js:25:7
+   25| class B extends A {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ optional_indexer.js:3:1
@@ -395,9 +395,9 @@ Cannot cast array literal to `W` because in index `0`: `1` [1] is incompatible w
         ^ [1]
 
 References:
-   optional_unlabeled_tuple.js:49:11
-   49| type W = [Alias?];
-                 ^^^^^ [2]
+   optional_unlabeled_tuple.js:48:14
+   48| type Alias = string;
+                    ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- optional_unlabeled_tuple.js:55:16
@@ -437,9 +437,9 @@ Cannot cast array literal to `OptionalReadonlyArray` because in index `0` > arra
          ^ [1]
 
 References:
-   optional_unlabeled_tuple.js:64:41
-   64| type OptionalReadonlyArray = [(readonly Alias[])?];
-                                               ^^^^^ [2]
+   optional_unlabeled_tuple.js:48:14
+   48| type Alias = string;
+                    ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:70:1
@@ -721,9 +721,9 @@ Cannot get `x.private` because property `private` is missing in `C` [1]. [prop-m
         ^^^^^^^
 
 References:
-   private_class_field.js:6:18
-   6| declare const x: C;
-                       ^ [1]
+   private_class_field.js:1:15
+   1| declare class C {
+                    ^ [1]
 
 
 Error -------------------------------------------------------------------------------------- private_constructor.js:13:5
@@ -1138,13 +1138,13 @@ Error --------------------------------------------------------------------------
 Cannot call `a.push` because property `push` is missing in `ReadonlyArray<number>` [1]. [prop-missing]
 
    type_names.js:3:5
-   3|   a.push(4); // error: readonly
-          ^^^^
+      3|   a.push(4); // error: readonly
+             ^^^^
 
 References:
-   type_names.js:2:12
-   2|   const a: ReadonlyArray<number> = [3]; // ok
-                 ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_names.js:5:5
@@ -1152,13 +1152,13 @@ Error --------------------------------------------------------------------------
 Cannot call `b.add` because property `add` is missing in `ReadonlySet<number>` [1]. [prop-missing]
 
    type_names.js:5:5
-   5|   b.add(3); // error: readonly
-          ^^^
+     5|   b.add(3); // error: readonly
+            ^^^
 
 References:
-   type_names.js:4:12
-   4|   const b: ReadonlySet<number> = new Set([3]); // ok
-                 ^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:191:11
+   191| interface ReadonlySet<out T> {
+                  ^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_names.js:7:5
@@ -1166,13 +1166,13 @@ Error --------------------------------------------------------------------------
 Cannot call `c.add` because property `add` is missing in `ReadonlyMap<number, string>` [1]. [prop-missing]
 
    type_names.js:7:5
-   7|   c.add(3, ''); // error: readonly
-          ^^^
+     7|   c.add(3, ''); // error: readonly
+            ^^^
 
 References:
-   type_names.js:6:12
-   6|   const c: ReadonlyMap<number, string> = new Map([[3, '']]); // ok
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_names.js:9:7
@@ -1203,13 +1203,13 @@ Cannot call `exported_with_ts_typenames.a.push` because property `push` is missi
 [prop-missing]
 
    type_names.js:16:32
-   16|   exported_with_ts_typenames.a.push(4); // error: readonly
-                                      ^^^^
+     16|   exported_with_ts_typenames.a.push(4); // error: readonly
+                                        ^^^^
 
 References:
-   exported.js:1:17
-    1| export const a: ReadonlyArray<number> = [3]; // ok
-                       ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- type_names.js:17:32
@@ -1218,13 +1218,13 @@ Cannot call `exported_with_ts_typenames.b.add` because property `add` is missing
 [prop-missing]
 
    type_names.js:17:32
-   17|   exported_with_ts_typenames.b.add(3); // error: readonly
-                                      ^^^
+    17|   exported_with_ts_typenames.b.add(3); // error: readonly
+                                       ^^^
 
 References:
-   exported.js:2:17
-    2| export const b: ReadonlySet<number> = new Set([3]); // ok
-                       ^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:191:11
+   191| interface ReadonlySet<out T> {
+                  ^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- type_names.js:18:32
@@ -1233,13 +1233,13 @@ Cannot call `exported_with_ts_typenames.c.add` because property `add` is missing
 [prop-missing]
 
    type_names.js:18:32
-   18|   exported_with_ts_typenames.c.add(3, ''); // error: readonly
-                                      ^^^
+    18|   exported_with_ts_typenames.c.add(3, ''); // error: readonly
+                                       ^^^
 
 References:
-   exported.js:3:17
-    3| export const c: ReadonlyMap<number, string> = new Map([[3, '']]); // ok
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- type_names.js:19:30

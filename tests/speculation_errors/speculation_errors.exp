@@ -10,9 +10,9 @@ References:
    exported_bad_evalt.js:2:14
    2|   get(): T | null;
                    ^^^^ [1]
-   bad_interaction_with_evalt.js:4:14
-   4| bad.get() as Obj2; // only subtyping error
-                   ^^^^ [2]
+   exported_bad_evalt.js:6:20
+   6| export type Obj2 = {...Obj}
+                         ^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- errors_intersection.js:17:8
@@ -250,15 +250,15 @@ Cannot cast `any` to `true` because: [incompatible-type]
               ^^^^^^^^^
 
 References:
-   errors_intersection.js:76:8
-   76| any as Num & Str as true; // Error
-              ^^^ [1]
+   errors_intersection.js:11:26
+   11| declare opaque type Num: number;
+                                ^^^^^^ [1]
    errors_intersection.js:76:21
    76| any as Num & Str as true; // Error
                            ^^^^ [2]
-   errors_intersection.js:76:14
-   76| any as Num & Str as true; // Error
-                    ^^^ [3]
+   errors_intersection.js:12:26
+   12| declare opaque type Str: string;
+                                ^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- errors_intersection.js:77:8
@@ -275,15 +275,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
               ^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:77:8
-   77| any as Num & Str & {} as true; // Error: should not show the {} branch
-              ^^^ [1]
+   errors_intersection.js:11:26
+   11| declare opaque type Num: number;
+                                ^^^^^^ [1]
    errors_intersection.js:77:26
    77| any as Num & Str & {} as true; // Error: should not show the {} branch
                                 ^^^^ [2]
-   errors_intersection.js:77:14
-   77| any as Num & Str & {} as true; // Error: should not show the {} branch
-                    ^^^ [3]
+   errors_intersection.js:12:26
+   12| declare opaque type Str: string;
+                                ^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- errors_intersection.js:78:8
@@ -300,15 +300,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
               ^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:78:13
-   78| any as {} & Num & Str as true; // Error: should not show the {} branch
-                   ^^^ [1]
+   errors_intersection.js:11:26
+   11| declare opaque type Num: number;
+                                ^^^^^^ [1]
    errors_intersection.js:78:26
    78| any as {} & Num & Str as true; // Error: should not show the {} branch
                                 ^^^^ [2]
-   errors_intersection.js:78:19
-   78| any as {} & Num & Str as true; // Error: should not show the {} branch
-                         ^^^ [3]
+   errors_intersection.js:12:26
+   12| declare opaque type Str: string;
+                                ^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- errors_intersection.js:79:8
@@ -325,15 +325,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
               ^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:79:8
-   79| any as Num & {} & Str as true; // Error: should not show the {} branch
-              ^^^ [1]
+   errors_intersection.js:11:26
+   11| declare opaque type Num: number;
+                                ^^^^^^ [1]
    errors_intersection.js:79:26
    79| any as Num & {} & Str as true; // Error: should not show the {} branch
                                 ^^^^ [2]
-   errors_intersection.js:79:19
-   79| any as Num & {} & Str as true; // Error: should not show the {} branch
-                         ^^^ [3]
+   errors_intersection.js:12:26
+   12| declare opaque type Str: string;
+                                ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:81:21
@@ -347,15 +347,15 @@ Cannot cast `any` to `{readonly a: true}` because in property `a`: [incompatible
                            ^^^^^^^^^
 
 References:
-   errors_intersection.js:81:21
-   81| any as {readonly a: Num & Str} as {readonly a: true}; // Error
-                           ^^^ [1]
+   errors_intersection.js:11:26
+   11| declare opaque type Num: number;
+                                ^^^^^^ [1]
    errors_intersection.js:81:48
    81| any as {readonly a: Num & Str} as {readonly a: true}; // Error
                                                       ^^^^ [2]
-   errors_intersection.js:81:27
-   81| any as {readonly a: Num & Str} as {readonly a: true}; // Error
-                                 ^^^ [3]
+   errors_intersection.js:12:26
+   12| declare opaque type Str: string;
+                                ^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- errors_intersection.js:83:8
@@ -429,18 +429,18 @@ Cannot cast `any` to `true` because: [incompatible-type]
                ^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:108:8
-   108| any as Num & (Str & False) as true; // Error: should be flattened
-               ^^^ [1]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [1]
    errors_intersection.js:108:31
    108| any as Num & (Str & False) as true; // Error: should be flattened
                                       ^^^^ [2]
-   errors_intersection.js:108:15
-   108| any as Num & (Str & False) as true; // Error: should be flattened
-                      ^^^ [3]
-   errors_intersection.js:108:21
-   108| any as Num & (Str & False) as true; // Error: should be flattened
-                            ^^^^^ [4]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [3]
+   errors_intersection.js:14:28
+    14| declare opaque type False: false;
+                                   ^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:109:8
@@ -455,18 +455,18 @@ Cannot cast `any` to `true` because: [incompatible-type]
                ^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:109:9
-   109| any as (Str & False) & Num as true; // Error: should be flattened
-                ^^^ [1]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [1]
    errors_intersection.js:109:31
    109| any as (Str & False) & Num as true; // Error: should be flattened
                                       ^^^^ [2]
-   errors_intersection.js:109:15
-   109| any as (Str & False) & Num as true; // Error: should be flattened
-                      ^^^^^ [3]
-   errors_intersection.js:109:24
-   109| any as (Str & False) & Num as true; // Error: should be flattened
-                               ^^^ [4]
+   errors_intersection.js:14:28
+    14| declare opaque type False: false;
+                                   ^^^^^ [3]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:110:8
@@ -484,18 +484,18 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:110:13
-   110| any as {} & Num & (Str & False) as true; // Error: should be flattened
-                    ^^^ [1]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [1]
    errors_intersection.js:110:36
    110| any as {} & Num & (Str & False) as true; // Error: should be flattened
                                            ^^^^ [2]
-   errors_intersection.js:110:20
-   110| any as {} & Num & (Str & False) as true; // Error: should be flattened
-                           ^^^ [3]
-   errors_intersection.js:110:26
-   110| any as {} & Num & (Str & False) as true; // Error: should be flattened
-                                 ^^^^^ [4]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [3]
+   errors_intersection.js:14:28
+    14| declare opaque type False: false;
+                                   ^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:111:8
@@ -513,18 +513,18 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:111:8
-   111| any as Num & (Str & False) & {} as true; // Error: should be flattened
-               ^^^ [1]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [1]
    errors_intersection.js:111:36
    111| any as Num & (Str & False) & {} as true; // Error: should be flattened
                                            ^^^^ [2]
-   errors_intersection.js:111:15
-   111| any as Num & (Str & False) & {} as true; // Error: should be flattened
-                      ^^^ [3]
-   errors_intersection.js:111:21
-   111| any as Num & (Str & False) & {} as true; // Error: should be flattened
-                            ^^^^^ [4]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [3]
+   errors_intersection.js:14:28
+    14| declare opaque type False: false;
+                                   ^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:112:8
@@ -542,108 +542,84 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:112:8
-   112| any as Num & (Str & {} & False) as true; // Error: should be flattened
-               ^^^ [1]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [1]
    errors_intersection.js:112:36
    112| any as Num & (Str & {} & False) as true; // Error: should be flattened
                                            ^^^^ [2]
-   errors_intersection.js:112:15
-   112| any as Num & (Str & {} & False) as true; // Error: should be flattened
-                      ^^^ [3]
-   errors_intersection.js:112:26
-   112| any as Num & (Str & {} & False) as true; // Error: should be flattened
-                                 ^^^^^ [4]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [3]
+   errors_intersection.js:14:28
+    14| declare opaque type False: false;
+                                   ^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:114:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
- - Or `number` [3] is incompatible with `true` [2].
- - Or `number` [4] is incompatible with `true` [2].
- - Or `string` [5] is incompatible with `true` [2].
+ - Or `string` [3] is incompatible with `true` [2].
 
    errors_intersection.js:114:8
    114| any as Num & Num & Num & Str as true; // Error: should be flattened
                ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:114:8
-   114| any as Num & Num & Num & Str as true; // Error: should be flattened
-               ^^^ [1]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [1]
    errors_intersection.js:114:33
    114| any as Num & Num & Num & Str as true; // Error: should be flattened
                                         ^^^^ [2]
-   errors_intersection.js:114:14
-   114| any as Num & Num & Num & Str as true; // Error: should be flattened
-                     ^^^ [3]
-   errors_intersection.js:114:20
-   114| any as Num & Num & Num & Str as true; // Error: should be flattened
-                           ^^^ [4]
-   errors_intersection.js:114:26
-   114| any as Num & Num & Num & Str as true; // Error: should be flattened
-                                 ^^^ [5]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:115:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
- - Or `number` [3] is incompatible with `true` [2].
- - Or `number` [4] is incompatible with `true` [2].
- - Or `string` [5] is incompatible with `true` [2].
+ - Or `string` [3] is incompatible with `true` [2].
 
    errors_intersection.js:115:8
    115| any as Num & Num & (Num & Str) as true; // Error: should be flattened
                ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:115:8
-   115| any as Num & Num & (Num & Str) as true; // Error: should be flattened
-               ^^^ [1]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [1]
    errors_intersection.js:115:35
    115| any as Num & Num & (Num & Str) as true; // Error: should be flattened
                                           ^^^^ [2]
-   errors_intersection.js:115:14
-   115| any as Num & Num & (Num & Str) as true; // Error: should be flattened
-                     ^^^ [3]
-   errors_intersection.js:115:21
-   115| any as Num & Num & (Num & Str) as true; // Error: should be flattened
-                            ^^^ [4]
-   errors_intersection.js:115:27
-   115| any as Num & Num & (Num & Str) as true; // Error: should be flattened
-                                  ^^^ [5]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:116:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
- - Or `number` [3] is incompatible with `true` [2].
- - Or `number` [4] is incompatible with `true` [2].
- - Or `string` [5] is incompatible with `true` [2].
+ - Or `string` [3] is incompatible with `true` [2].
 
    errors_intersection.js:116:8
    116| any as Num & (Num & (Num & Str)) as true; // Error: should be flattened
                ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:116:8
-   116| any as Num & (Num & (Num & Str)) as true; // Error: should be flattened
-               ^^^ [1]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [1]
    errors_intersection.js:116:37
    116| any as Num & (Num & (Num & Str)) as true; // Error: should be flattened
                                             ^^^^ [2]
-   errors_intersection.js:116:15
-   116| any as Num & (Num & (Num & Str)) as true; // Error: should be flattened
-                      ^^^ [3]
-   errors_intersection.js:116:22
-   116| any as Num & (Num & (Num & Str)) as true; // Error: should be flattened
-                             ^^^ [4]
-   errors_intersection.js:116:28
-   116| any as Num & (Num & (Num & Str)) as true; // Error: should be flattened
-                                   ^^^ [5]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:117:8
@@ -651,29 +627,21 @@ Error --------------------------------------------------------------------------
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `string` [1] is incompatible with `true` [2].
  - Or `number` [3] is incompatible with `true` [2].
- - Or `number` [4] is incompatible with `true` [2].
- - Or `number` [5] is incompatible with `true` [2].
 
    errors_intersection.js:117:8
    117| any as (Str & Num) & Num & Num as true; // Error: should be flattened
                ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:117:9
-   117| any as (Str & Num) & Num & Num as true; // Error: should be flattened
-                ^^^ [1]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [1]
    errors_intersection.js:117:35
    117| any as (Str & Num) & Num & Num as true; // Error: should be flattened
                                           ^^^^ [2]
-   errors_intersection.js:117:15
-   117| any as (Str & Num) & Num & Num as true; // Error: should be flattened
-                      ^^^ [3]
-   errors_intersection.js:117:22
-   117| any as (Str & Num) & Num & Num as true; // Error: should be flattened
-                             ^^^ [4]
-   errors_intersection.js:117:28
-   117| any as (Str & Num) & Num & Num as true; // Error: should be flattened
-                                   ^^^ [5]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:118:8
@@ -681,29 +649,21 @@ Error --------------------------------------------------------------------------
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `string` [1] is incompatible with `true` [2].
  - Or `number` [3] is incompatible with `true` [2].
- - Or `number` [4] is incompatible with `true` [2].
- - Or `number` [5] is incompatible with `true` [2].
 
    errors_intersection.js:118:8
    118| any as ((Str & Num) & Num) & Num as true; // Error: should be flattened
                ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:118:10
-   118| any as ((Str & Num) & Num) & Num as true; // Error: should be flattened
-                 ^^^ [1]
+   errors_intersection.js:12:26
+    12| declare opaque type Str: string;
+                                 ^^^^^^ [1]
    errors_intersection.js:118:37
    118| any as ((Str & Num) & Num) & Num as true; // Error: should be flattened
                                             ^^^^ [2]
-   errors_intersection.js:118:16
-   118| any as ((Str & Num) & Num) & Num as true; // Error: should be flattened
-                       ^^^ [3]
-   errors_intersection.js:118:23
-   118| any as ((Str & Num) & Num) & Num as true; // Error: should be flattened
-                              ^^^ [4]
-   errors_intersection.js:118:30
-   118| any as ((Str & Num) & Num) & Num as true; // Error: should be flattened
-                                     ^^^ [5]
+   errors_intersection.js:11:26
+    11| declare opaque type Num: number;
+                                 ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:120:8
@@ -784,21 +744,21 @@ Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:131:16
-   131| any as [[null, A] & [null, B]] & [[null, C] & [null, D]] as [[null, number]];
-                       ^ [1]
+   errors_intersection.js:7:21
+     7| declare opaque type A;
+                            ^ [1]
    errors_intersection.js:131:69
    131| any as [[null, A] & [null, B]] & [[null, C] & [null, D]] as [[null, number]];
                                                                             ^^^^^^ [2]
-   errors_intersection.js:131:28
-   131| any as [[null, A] & [null, B]] & [[null, C] & [null, D]] as [[null, number]];
-                                   ^ [3]
-   errors_intersection.js:131:42
-   131| any as [[null, A] & [null, B]] & [[null, C] & [null, D]] as [[null, number]];
-                                                 ^ [4]
-   errors_intersection.js:131:54
-   131| any as [[null, A] & [null, B]] & [[null, C] & [null, D]] as [[null, number]];
-                                                             ^ [5]
+   errors_intersection.js:8:21
+     8| declare opaque type B;
+                            ^ [3]
+   errors_intersection.js:9:21
+     9| declare opaque type C;
+                            ^ [4]
+   errors_intersection.js:10:21
+    10| declare opaque type D;
+                            ^ [5]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:134:8
@@ -816,18 +776,18 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:134:16
-   134| any as [[null, A] & {}] & [[null, C] & [null, D]] as [[null, number]];
-                       ^ [1]
+   errors_intersection.js:7:21
+     7| declare opaque type A;
+                            ^ [1]
    errors_intersection.js:134:62
    134| any as [[null, A] & {}] & [[null, C] & [null, D]] as [[null, number]];
                                                                      ^^^^^^ [2]
-   errors_intersection.js:134:35
-   134| any as [[null, A] & {}] & [[null, C] & [null, D]] as [[null, number]];
-                                          ^ [3]
-   errors_intersection.js:134:47
-   134| any as [[null, A] & {}] & [[null, C] & [null, D]] as [[null, number]];
-                                                      ^ [4]
+   errors_intersection.js:9:21
+     9| declare opaque type C;
+                            ^ [3]
+   errors_intersection.js:10:21
+    10| declare opaque type D;
+                            ^ [4]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:137:8
@@ -844,15 +804,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:137:16
-   137| any as [[null, A] & {}] & [[null, C] & {}] as [[null, number]];
-                       ^ [1]
+   errors_intersection.js:7:21
+     7| declare opaque type A;
+                            ^ [1]
    errors_intersection.js:137:55
    137| any as [[null, A] & {}] & [[null, C] & {}] as [[null, number]];
                                                               ^^^^^^ [2]
-   errors_intersection.js:137:35
-   137| any as [[null, A] & {}] & [[null, C] & {}] as [[null, number]];
-                                          ^ [3]
+   errors_intersection.js:9:21
+     9| declare opaque type C;
+                            ^ [3]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:140:8
@@ -869,8 +829,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   errors_intersection.js:140:21
-   140| any as {} & [[null, C] & {}] as [[null, number]];
+   errors_intersection.js:9:21
+     9| declare opaque type C;
                             ^ [1]
    errors_intersection.js:140:41
    140| any as {} & [[null, C] & {}] as [[null, number]];
@@ -892,9 +852,9 @@ Cannot call `f1` because `A` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:142:19
-   142| declare const f1: A | B;
-                          ^ [1]
+   errors_intersection.js:7:21
+     7| declare opaque type A;
+                            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:143:1
@@ -906,9 +866,9 @@ Cannot call `f1` because `B` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:142:23
-   142| declare const f1: A | B;
-                              ^ [1]
+   errors_intersection.js:8:21
+     8| declare opaque type B;
+                            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:146:1
@@ -920,9 +880,9 @@ Cannot call `f2` because `A` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:145:19
-   145| declare const f2: A | (B | C);
-                          ^ [1]
+   errors_intersection.js:7:21
+     7| declare opaque type A;
+                            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:146:1
@@ -934,9 +894,9 @@ Cannot call `f2` because `B` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:145:24
-   145| declare const f2: A | (B | C);
-                               ^ [1]
+   errors_intersection.js:8:21
+     8| declare opaque type B;
+                            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:146:1
@@ -948,9 +908,9 @@ Cannot call `f2` because `C` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:145:28
-   145| declare const f2: A | (B | C);
-                                   ^ [1]
+   errors_intersection.js:9:21
+     9| declare opaque type C;
+                            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:149:1
@@ -962,9 +922,9 @@ Cannot call `f3` because `A` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:148:19
-   148| declare const f3: A | (B | (C | D));
-                          ^ [1]
+   errors_intersection.js:7:21
+     7| declare opaque type A;
+                            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:149:1
@@ -976,9 +936,9 @@ Cannot call `f3` because `B` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:148:24
-   148| declare const f3: A | (B | (C | D));
-                               ^ [1]
+   errors_intersection.js:8:21
+     8| declare opaque type B;
+                            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:149:1
@@ -990,9 +950,9 @@ Cannot call `f3` because `C` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:148:29
-   148| declare const f3: A | (B | (C | D));
-                                    ^ [1]
+   errors_intersection.js:9:21
+     9| declare opaque type C;
+                            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------- errors_intersection.js:149:1
@@ -1004,9 +964,9 @@ Cannot call `f3` because `D` [1] is not a function. [not-a-function]
         ^^
 
 References:
-   errors_intersection.js:148:33
-   148| declare const f3: A | (B | (C | D));
-                                        ^ [1]
+   errors_intersection.js:10:21
+    10| declare opaque type D;
+                            ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- errors_union.js:13:6
@@ -2127,18 +2087,18 @@ References:
    errors_union.js:103:16
    103| any as [[null, number]] as [[null, A] | [null, B]] | [[null, C] | [null, D]];
                        ^^^^^^ [1]
-   errors_union.js:103:36
-   103| any as [[null, number]] as [[null, A] | [null, B]] | [[null, C] | [null, D]];
-                                           ^ [2]
-   errors_union.js:103:48
-   103| any as [[null, number]] as [[null, A] | [null, B]] | [[null, C] | [null, D]];
-                                                       ^ [3]
-   errors_union.js:103:62
-   103| any as [[null, number]] as [[null, A] | [null, B]] | [[null, C] | [null, D]];
-                                                                     ^ [4]
-   errors_union.js:103:74
-   103| any as [[null, number]] as [[null, A] | [null, B]] | [[null, C] | [null, D]];
-                                                                                 ^ [5]
+   errors_union.js:7:21
+     7| declare opaque type A;
+                            ^ [2]
+   errors_union.js:8:21
+     8| declare opaque type B;
+                            ^ [3]
+   errors_union.js:9:21
+     9| declare opaque type C;
+                            ^ [4]
+   errors_union.js:10:21
+    10| declare opaque type D;
+                            ^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- errors_union.js:106:8
@@ -2159,15 +2119,15 @@ References:
    errors_union.js:106:16
    106| any as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, D]];
                        ^^^^^^ [1]
-   errors_union.js:106:36
-   106| any as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, D]];
-                                           ^ [2]
-   errors_union.js:106:55
-   106| any as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, D]];
-                                                              ^ [3]
-   errors_union.js:106:67
-   106| any as [[null, number]] as [[null, A] | {}] | [[null, C] | [null, D]];
-                                                                          ^ [4]
+   errors_union.js:7:21
+     7| declare opaque type A;
+                            ^ [2]
+   errors_union.js:9:21
+     9| declare opaque type C;
+                            ^ [3]
+   errors_union.js:10:21
+    10| declare opaque type D;
+                            ^ [4]
 
 
 Error -------------------------------------------------------------------------------------------- errors_union.js:109:8
@@ -2187,12 +2147,12 @@ References:
    errors_union.js:109:16
    109| any as [[null, number]] as [[null, A] | {}] | [[null, C] | {}];
                        ^^^^^^ [1]
-   errors_union.js:109:36
-   109| any as [[null, number]] as [[null, A] | {}] | [[null, C] | {}];
-                                           ^ [2]
-   errors_union.js:109:55
-   109| any as [[null, number]] as [[null, A] | {}] | [[null, C] | {}];
-                                                              ^ [3]
+   errors_union.js:7:21
+     7| declare opaque type A;
+                            ^ [2]
+   errors_union.js:9:21
+     9| declare opaque type C;
+                            ^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- errors_union.js:112:8
@@ -2212,9 +2172,9 @@ References:
    errors_union.js:112:16
    112| any as [[null, number]] as {} | [[null, C] | {}];
                        ^^^^^^ [1]
-   errors_union.js:112:41
-   112| any as [[null, number]] as {} | [[null, C] | {}];
-                                                ^ [2]
+   errors_union.js:9:21
+     9| declare opaque type C;
+                            ^ [2]
    errors_union.js:112:9
    112| any as [[null, number]] as {} | [[null, C] | {}];
                 ^^^^^^^^^^^^^^ [3]
@@ -2232,9 +2192,9 @@ Cannot access `{foo: string}` [1] with computed property using `string` [2]. [in
                                ^^^^^^ [2]
 
 References:
-   exported_bad_evalt.js:8:21
-   8| export type Bad = C<Obj2[string]>;
-                          ^^^^ [1]
+   exported_bad_evalt.js:6:20
+   6| export type Obj2 = {...Obj}
+                         ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:19:1
@@ -2461,9 +2421,9 @@ References:
    intersection-function.js:41:23
    41| declare function e(x: interface {p: string}): void;
                              ^^^^^^^^^^^^^^^^^^^^^ [2]
-   intersection-function.js:40:23
-   40| declare function e(x: X): void;
-                             ^ [3]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [3]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:44:1
@@ -2486,12 +2446,12 @@ References:
    intersection-function.js:41:37
    41| declare function e(x: interface {p: string}): void;
                                            ^^^^^^ [2]
-   intersection-function.js:44:3
-   44| e(new Y());
-         ^^^^^^^ [3]
-   intersection-function.js:40:23
-   40| declare function e(x: X): void;
-                             ^ [4]
+   intersection-function.js:9:7
+    9| class Y {
+             ^ [3]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:45:1
@@ -2505,12 +2465,12 @@ Cannot call `e` because: [incompatible-type]
        ^
 
 References:
-   intersection-function.js:45:3
-   45| e(new Z());
-         ^^^^^^^ [1]
-   intersection-function.js:40:23
-   40| declare function e(x: X): void;
-                             ^ [2]
+   intersection-function.js:12:7
+   12| class Z {}
+             ^ [1]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [2]
    intersection-function.js:41:23
    41| declare function e(x: interface {p: string}): void;
                              ^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -2539,9 +2499,9 @@ References:
    intersection-function.js:46:3
    46| e({p: true});
          ^^^^^^^^^ [3]
-   intersection-function.js:40:23
-   40| declare function e(x: X): void;
-                             ^ [4]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:51:1
@@ -2643,12 +2603,12 @@ References:
    intersection-function.js:48:37
    48| declare function f(x: interface {p: string}): void;
                                            ^^^^^^ [2]
-   intersection-function.js:54:3
-   54| f(new Y());
-         ^^^^^^^ [3]
-   intersection-function.js:49:23
-   49| declare function f(x: ReadonlyArray<string>): void;
-                             ^^^^^^^^^^^^^^^^^^^^^ [4]
+   intersection-function.js:9:7
+    9| class Y {
+             ^ [3]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:55:1
@@ -2665,15 +2625,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
        ^
 
 References:
-   intersection-function.js:55:3
-   55| f(new Z());
-         ^^^^^^^ [1]
+   intersection-function.js:12:7
+   12| class Z {}
+             ^ [1]
    intersection-function.js:48:23
    48| declare function f(x: interface {p: string}): void;
                              ^^^^^^^^^^^^^^^^^^^^^ [2]
-   intersection-function.js:49:23
-   49| declare function f(x: ReadonlyArray<string>): void;
-                             ^^^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:56:1
@@ -2805,9 +2765,9 @@ References:
    intersection-function.js:61:23
    61| declare function g(x: string): void;
                              ^^^^^^ [2]
-   intersection-function.js:62:23
-   62| declare function g(x: Z): void;
-                             ^ [3]
+   intersection-function.js:12:7
+   12| class Z {}
+             ^ [3]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:64:1
@@ -2827,9 +2787,9 @@ References:
    intersection-function.js:64:3
    64| g({});
          ^^ [1]
-   intersection-function.js:62:23
-   62| declare function g(x: Z): void;
-                             ^ [2]
+   intersection-function.js:12:7
+   12| class Z {}
+             ^ [2]
    intersection-function.js:61:23
    61| declare function g(x: string): void;
                              ^^^^^^ [3]
@@ -2880,12 +2840,12 @@ References:
    intersection-function.js:70:29
    70| declare function i(a: Y, b: string): void;
                                    ^^^^^^ [2]
-   intersection-function.js:72:3
-   72| i(new Y(), 42);
-         ^^^^^^^ [3]
-   intersection-function.js:71:23
-   71| declare function i(a: X, b: number): void;
-                             ^ [4]
+   intersection-function.js:9:7
+    9| class Y {
+             ^ [3]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:76:1
@@ -3405,9 +3365,9 @@ References:
    union.js:33:14
    33| type E = X | interface {p: string};
                     ^^^^^^^^^^^^^^^^^^^^^ [2]
-   union.js:33:10
-   33| type E = X | interface {p: string};
-                ^ [3]
+   union.js:6:7
+    6| class X {
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:36:1
@@ -3421,7 +3381,7 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 
    union.js:36:1
    36| new Y() as E;
-       ^^^^^^^ [3]
+       ^^^^^^^
 
 References:
    union.js:10:6
@@ -3430,9 +3390,12 @@ References:
    union.js:33:28
    33| type E = X | interface {p: string};
                                   ^^^^^^ [2]
-   union.js:33:10
-   33| type E = X | interface {p: string};
-                ^ [4]
+   union.js:9:7
+    9| class Y {
+             ^ [3]
+   union.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:37:1
@@ -3443,12 +3406,15 @@ Cannot cast `new Z()` to `E` because: [incompatible-type]
 
    union.js:37:1
    37| new Z() as E;
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   union.js:33:10
-   33| type E = X | interface {p: string};
-                ^ [2]
+   union.js:12:7
+   12| class Z {}
+             ^ [1]
+   union.js:6:7
+    6| class X {
+             ^ [2]
    union.js:33:14
    33| type E = X | interface {p: string};
                     ^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -3474,9 +3440,9 @@ References:
    union.js:33:28
    33| type E = X | interface {p: string};
                                   ^^^^^^ [2]
-   union.js:33:10
-   33| type E = X | interface {p: string};
-                ^ [4]
+   union.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:41:1
@@ -3560,7 +3526,7 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 
    union.js:44:1
    44| new Y() as F;
-       ^^^^^^^ [3]
+       ^^^^^^^
 
 References:
    union.js:10:6
@@ -3569,9 +3535,12 @@ References:
    union.js:40:24
    40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
                               ^^^^^^ [2]
-   union.js:40:34
-   40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
-                                        ^^^^^^^^^^^^^^^^^^^^^ [4]
+   union.js:9:7
+    9| class Y {
+             ^ [3]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:45:1
@@ -3585,15 +3554,18 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 
    union.js:45:1
    45| new Z() as F;
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
+   union.js:12:7
+   12| class Z {}
+             ^ [1]
    union.js:40:10
    40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
                 ^^^^^^^^^^^^^^^^^^^^^ [2]
-   union.js:40:34
-   40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
-                                        ^^^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:46:8
@@ -3716,9 +3688,9 @@ References:
    union.js:51:10
    51| type G = string | Z;
                 ^^^^^^ [2]
-   union.js:51:19
-   51| type G = string | Z;
-                         ^ [3]
+   union.js:12:7
+   12| class Z {}
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:53:2
@@ -3735,15 +3707,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^^ [1]
 
 References:
-   union.js:51:19
-   51| type G = string | Z;
-                         ^ [2]
+   union.js:12:7
+   12| class Z {}
+             ^ [2]
    union.js:51:10
    51| type G = string | Z;
                 ^^^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------------------------- union.js:56:12
+Error ---------------------------------------------------------------------------------------------------- union.js:56:1
 
 Cannot cast `new W()` to `M` because: [incompatible-type]
  - Either in type argument `T` [1]: `number` [2] is incompatible with `string` [3].
@@ -3752,9 +3724,9 @@ Cannot cast `new W()` to `M` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   union.js:56:12
+   union.js:56:1
    56| new W() as W<number> as M;
-                  ^^^^^^^^^
+       ^^^^^^^^^^^^^^^^^^^^
 
 References:
    union.js:13:9
@@ -3773,29 +3745,27 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- union.js:64:2
 
-Cannot cast array literal to `[SB, SBox<SB> | boolean]` because in index `0`: properties `a_rec` and `z_bad` of `SA` [1]
-are incompatible with `SB` [2]. [incompatible-type]
+Cannot cast array literal to `[SB, SBox<SB> | boolean]` because in property `0.z_bad`: `number` [1] is incompatible with
+`string` [2]. [incompatible-type]
 
    union.js:64:2
    64| [sa, sboxA] as [SB, SBox<SB> | boolean];
         ^^
 
 References:
-   union.js:62:19
-   62| declare const sa: SA;
-                         ^^ [1]
-   union.js:64:17
-   64| [sa, sboxA] as [SB, SBox<SB> | boolean];
-                       ^^ [2]
+   union.js:60:54
+   60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
+                                                            ^^^^^^ [1]
+   union.js:61:64
+   61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
+                                                                      ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:64:6
 
 Cannot cast array literal to `[SB, SBox<SB> | boolean]` because in index `1`: [incompatible-type]
- - Either 
-    - `SA` [1] is incompatible with `SB` [2]
-       - in property `p.a_rec` > property `p.z_bad`: `number` [3] is incompatible with `string` [4]
- - Or in property `p.a_rec`: `{readonly p: SA}` [5] is incompatible with `boolean` [6].
+ - Either in property `p.z_bad`: `number` [1] is incompatible with `string` [2].
+ - Or `{readonly p: SA}` [3] is incompatible with `boolean` [4].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -3805,29 +3775,23 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
             ^^^^^
 
 References:
-   union.js:63:27
-   63| declare const sboxA: SBox<SA>;
-                                 ^^ [1]
-   union.js:64:26
-   64| [sa, sboxA] as [SB, SBox<SB> | boolean];
-                                ^^ [2]
    union.js:60:54
    60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
-                                                            ^^^^^^ [3]
+                                                            ^^^^^^ [1]
    union.js:61:64
    61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
-                                                                      ^^^^^^ [4]
-   union.js:60:28
-   60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
-                                  ^^^^^^^^ [5]
-   union.js:61:39
-   61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
-                                             ^^^^^^^ [6]
+                                                                      ^^^^^^ [2]
+   union.js:59:16
+   59| type SBox<T> = {readonly p: T};
+                      ^^^^^^^^^^^^^^^ [3]
+   union.js:64:32
+   64| [sa, sboxA] as [SB, SBox<SB> | boolean];
+                                      ^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:74:1
 
-Cannot cast `ca` to `CA2` because in property `x`: properties `bad` and `c` of `CB` [1] are incompatible with `CB2` [2].
+Cannot cast `ca` to `CA2` because properties `x` and `y` of `CA` [1] are incompatible with `CA2` [2].
 [incompatible-type]
 
    union.js:74:1
@@ -3835,17 +3799,17 @@ Cannot cast `ca` to `CA2` because in property `x`: properties `bad` and `c` of `
        ^^
 
 References:
-   union.js:67:24
+   union.js:67:11
    67| type CA = {readonly x: CB, readonly y: CC};
-                              ^^ [1]
-   union.js:70:25
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   union.js:70:12
    70| type CA2 = {readonly x: CB2, readonly y: CC2 | boolean};
-                               ^^^ [2]
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:77:1
 
-Cannot cast `sa` to `SB` because properties `a_rec` and `z_bad` of `SA` [1] are incompatible with `SB` [2].
+Cannot cast `sa` to `SB` because in property `z_bad`: `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
    union.js:77:1
@@ -3853,21 +3817,19 @@ Cannot cast `sa` to `SB` because properties `a_rec` and `z_bad` of `SA` [1] are 
        ^^
 
 References:
-   union.js:62:19
-   62| declare const sa: SA;
-                         ^^ [1]
-   union.js:77:7
-   77| sa as SB;
-             ^^ [2]
+   union.js:60:54
+   60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
+                                                            ^^^^^^ [1]
+   union.js:61:64
+   61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
+                                                                      ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:78:1
 
 Cannot cast `sboxA` to `SBox<SB> | boolean` because: [incompatible-type]
- - Either 
-    - `SA` [1] is incompatible with `SB` [2]
-       - in property `p.a_rec` > property `p.z_bad`: `number` [3] is incompatible with `string` [4]
- - Or in property `p.a_rec`: `{readonly p: SA}` [5] is incompatible with `boolean` [6].
+ - Either in property `p.z_bad`: `number` [1] is incompatible with `string` [2].
+ - Or `{readonly p: SA}` [3] is incompatible with `boolean` [4].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -3877,24 +3839,18 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
        ^^^^^
 
 References:
-   union.js:63:27
-   63| declare const sboxA: SBox<SA>;
-                                 ^^ [1]
-   union.js:78:15
-   78| sboxA as SBox<SB> | boolean;
-                     ^^ [2]
    union.js:60:54
    60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
-                                                            ^^^^^^ [3]
+                                                            ^^^^^^ [1]
    union.js:61:64
    61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
-                                                                      ^^^^^^ [4]
-   union.js:60:28
-   60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
-                                  ^^^^^^^^ [5]
-   union.js:61:39
-   61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
-                                             ^^^^^^^ [6]
+                                                                      ^^^^^^ [2]
+   union.js:59:16
+   59| type SBox<T> = {readonly p: T};
+                      ^^^^^^^^^^^^^^^ [3]
+   union.js:78:21
+   78| sboxA as SBox<SB> | boolean;
+                           ^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:87:2
@@ -3934,9 +3890,9 @@ References:
    union.js:86:23
    86| declare const twrapB: {readonly y: TBad};
                              ^^^^^^^^^^^^^^^^^^ [1]
-   union.js:87:46
-   87| [twrapA, twrapB, twrapB] as [TWrapA, TWrapB, TWrapB | boolean];
-                                                    ^^^^^^ [2]
+   union.js:84:15
+   84| type TWrapB = {readonly y: TGood};
+                     ^^^^^^^^^^^^^^^^^^^ [2]
    union.js:81:26
    81| type TBad = {readonly v: number};
                                 ^^^^^^ [3]

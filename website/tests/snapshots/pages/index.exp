@@ -5,14 +5,14 @@ No errors!
 No errors!
 
 === block 3 ===
-Error ------------------------------------------------------------------------------- -:12:18
+Error ------------------------------------------------------------------------------- -:12:17
 
 Cannot create `Layout` element because in property `header`: `Footer` element [1] does not render `Header` [2].
 [incompatible-type]
 
-   -:12:18
+   -:12:17
    12| <Layout header={<Footer />} />; // ERROR: doesn't render Header
-                        ^^^^^^
+                       ^^^^^^^^^^
 
 References:
    -:5:1
@@ -26,14 +26,14 @@ References:
 Found 1 error
 
 === block 4 ===
-Error ------------------------------------------------------------------------------- -:18:18
+Error ------------------------------------------------------------------------------- -:18:17
 
 Cannot create `Layout` element because in property `header`: `Footer` element [1] does not render `Header` [2].
 [incompatible-type]
 
-   -:18:18
+   -:18:17
    18| <Layout header={<Footer />} />; // ERROR
-                        ^^^^^^
+                       ^^^^^^^^^^
 
 References:
    -:9:1
@@ -57,9 +57,9 @@ to match `{id: string, type: "remove"}` [1]. [match-not-exhaustive]
                    ^^^^^
 
 References:
-   -:5:23
-   5| declare const action: Action;
-                            ^^^^^^ [1]
+   -:4:15
+   4|             | {type: 'remove', id: string};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Found 1 error
@@ -75,9 +75,9 @@ to match `{id: string, type: "remove"}` [1]. [match-not-exhaustive]
                    ^^^^^
 
 References:
-   -:6:23
-   6| declare const action: Action;
-                            ^^^^^^ [1]
+   -:5:5
+   5|   | {type: 'remove', id: string};
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Found 1 error
@@ -96,9 +96,9 @@ References:
    -:3:15
    3| const items = {apple: 1.5, banana: 0.5, sample: "free"};
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   -:5:15
-   5| const prices: Prices = items; // ERROR: extra property `sample`
-                    ^^^^^^ [2]
+   -:2:15
+   2| type Prices = {apple: number, banana: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 Error -------------------------------------------------------------------------------- -:8:12
 
@@ -135,9 +135,13 @@ References:
     9|   sample: "free",
    10| };
        ^ [1]
-   -:13:15
-   13| const prices: Prices = items; // ERROR
-                     ^^^^^^ [2]
+   -:2:15
+                     v
+    2| type Prices = {
+    3|   apple: number,
+    4|   banana: number,
+    5| };
+       ^ [2]
 
 Error ------------------------------------------------------------------------------- -:17:12
 

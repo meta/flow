@@ -20,13 +20,13 @@ Error --------------------------------------------------------------------------
 Cannot call `str.toFixed` because property `toFixed` (did you mean `fixed`?) is missing in `String` [1]. [prop-missing]
 
    issue-198.js:9:20
-     9|         return str.toFixed();
-                           ^^^^^^^
+    9|         return str.toFixed();
+                          ^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:552:39
-   552|     toFixed(fractionDigits?: number): string;
-                                              ^^^^^^ [1]
+   <BUILTINS>/lib.es2024.string.js:18:11
+   18| interface String {
+                 ^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ issue-324.js:8:10
@@ -43,12 +43,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                ^^^^^^
 
 References:
-   issue-324.js:6:13
-   6| var barstr: Bar | string = new Bar();
-                  ^^^ [1]
-   issue-324.js:5:13
-   5| var foostr: Foo | string = new Foo();
-                  ^^^ [2]
+   issue-324.js:3:7
+   3| class Bar{};
+            ^^^ [1]
+   issue-324.js:2:7
+   2| class Foo{};
+            ^^^ [2]
    issue-324.js:5:19
    5| var foostr: Foo | string = new Foo();
                         ^^^^^^ [3]
@@ -116,9 +116,9 @@ Type `T1` [1] includes members `a1`, `b1`, `c1` that are not included in type `T
               ^^
 
 References:
-   short_enum_error.js:9:23
-    9|     declare const t1: T1;
-                             ^^ [1]
+   short_enum_error.js:6:15
+    6|     type T1 = 'a1' | 'b1' | 'c1';
+                     ^^^^^^^^^^^^^^^^^^ [1]
    short_enum_error.js:10:28
    10|     declare function t2(x: T2): void;
                                   ^^ [2]
@@ -135,92 +135,178 @@ Type `T1` [1] includes members `a1`, `b1`, `c1` that are not included in type `T
            ^^
 
 References:
-   short_enum_error.js:9:23
-    9|     declare const t1: T1;
-                             ^^ [1]
+   short_enum_error.js:6:15
+    6|     type T1 = 'a1' | 'b1' | 'c1';
+                     ^^^^^^^^^^^^^^^^^^ [1]
    short_enum_error.js:12:11
    12|     t1 as T2; // error (cast)
                  ^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- short_enum_error.js:22:10
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:22:5
 
 Cannot cast `_` to `T1` because `string` [1] is incompatible with `T1` [2]. [incompatible-type]
 
-   short_enum_error.js:22:10
+   short_enum_error.js:22:5
    22|     _ as T2 as T1; // error fails quick_subtype and slow path
-                ^^ [1]
+           ^^^^^^^
 
 References:
+   short_enum_error.js:16:22
+   16|     const obj = { a: 'a', b: 'b', c: 'c' };
+                            ^^^ [1]
    short_enum_error.js:22:16
    22|     _ as T2 as T1; // error fails quick_subtype and slow path
                       ^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- short_enum_error.js:41:10
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:22:5
+
+Cannot cast `_` to `T1` because `string` [1] is incompatible with `T1` [2]. [incompatible-type]
+
+   short_enum_error.js:22:5
+   22|     _ as T2 as T1; // error fails quick_subtype and slow path
+           ^^^^^^^
+
+References:
+   short_enum_error.js:16:30
+   16|     const obj = { a: 'a', b: 'b', c: 'c' };
+                                    ^^^ [1]
+   short_enum_error.js:22:16
+   22|     _ as T2 as T1; // error fails quick_subtype and slow path
+                      ^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:22:5
+
+Cannot cast `_` to `T1` because `string` [1] is incompatible with `T1` [2]. [incompatible-type]
+
+   short_enum_error.js:22:5
+   22|     _ as T2 as T1; // error fails quick_subtype and slow path
+           ^^^^^^^
+
+References:
+   short_enum_error.js:16:38
+   16|     const obj = { a: 'a', b: 'b', c: 'c' };
+                                            ^^^ [1]
+   short_enum_error.js:22:16
+   22|     _ as T2 as T1; // error fails quick_subtype and slow path
+                      ^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:41:5
 
 Cannot cast `_` to `T2` because in at least one member of `T1` [1]: [incompatible-type]
- - Either `"a"` [1] is incompatible with `number` [2].
- - Or `"a"` [1] is incompatible with `number` [3].
- - Or `"a"` [1] is incompatible with `number` [4].
+ - Either `"a"` [2] is incompatible with `number` [3].
+ - Or `"a"` [2] is incompatible with `number` [4].
+ - Or `"a"` [2] is incompatible with `number` [5].
 
-   short_enum_error.js:41:10
+   short_enum_error.js:41:5
    41|     _ as T1 as T2; // error -- expanded pair-wise due to mismatching tags
-                ^^ [1]
+           ^^^^^^^
+
+References:
+   short_enum_error.js:38:15
+   38|     type T1 = 'a' | 'b' | 'c';
+                     ^^^^^^^^^^^^^^^ [1]
+   short_enum_error.js:38:15
+   38|     type T1 = 'a' | 'b' | 'c';
+                     ^^^ [2]
+   short_enum_error.js:36:22
+   36|     const obj = { a: 1, b: 2, c: 3 };
+                            ^ [3]
+   short_enum_error.js:36:28
+   36|     const obj = { a: 1, b: 2, c: 3 };
+                                  ^ [4]
+   short_enum_error.js:36:34
+   36|     const obj = { a: 1, b: 2, c: 3 };
+                                        ^ [5]
+
+
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:42:5
+
+Cannot cast `_` to `T1` because `number` [1] is incompatible with `T1` [2]. [incompatible-type]
+
+   short_enum_error.js:42:5
+   42|     _ as T2 as T1; // error -- folded into a single error
+           ^^^^^^^
 
 References:
    short_enum_error.js:36:22
    36|     const obj = { a: 1, b: 2, c: 3 };
-                            ^ [2]
-   short_enum_error.js:36:28
-   36|     const obj = { a: 1, b: 2, c: 3 };
-                                  ^ [3]
-   short_enum_error.js:36:34
-   36|     const obj = { a: 1, b: 2, c: 3 };
-                                        ^ [4]
-
-
-Error ---------------------------------------------------------------------------------------- short_enum_error.js:42:10
-
-Cannot cast `_` to `T1` because `number` [1] is incompatible with `T1` [2]. [incompatible-type]
-
-   short_enum_error.js:42:10
-   42|     _ as T2 as T1; // error -- folded into a single error
-                ^^ [1]
-
-References:
+                            ^ [1]
    short_enum_error.js:42:16
    42|     _ as T2 as T1; // error -- folded into a single error
                       ^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- short_enum_error.js:49:10
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:42:5
+
+Cannot cast `_` to `T1` because `number` [1] is incompatible with `T1` [2]. [incompatible-type]
+
+   short_enum_error.js:42:5
+   42|     _ as T2 as T1; // error -- folded into a single error
+           ^^^^^^^
+
+References:
+   short_enum_error.js:36:28
+   36|     const obj = { a: 1, b: 2, c: 3 };
+                                  ^ [1]
+   short_enum_error.js:42:16
+   42|     _ as T2 as T1; // error -- folded into a single error
+                      ^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:42:5
+
+Cannot cast `_` to `T1` because `number` [1] is incompatible with `T1` [2]. [incompatible-type]
+
+   short_enum_error.js:42:5
+   42|     _ as T2 as T1; // error -- folded into a single error
+           ^^^^^^^
+
+References:
+   short_enum_error.js:36:34
+   36|     const obj = { a: 1, b: 2, c: 3 };
+                                        ^ [1]
+   short_enum_error.js:42:16
+   42|     _ as T2 as T1; // error -- folded into a single error
+                      ^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:49:5
 
 Cannot cast `_` to `T2` because `T1` [1] is incompatible with `T2` [2]. [incompatible-type]
 
 Type `T1` [1] includes members `a1`, `b1`, `c1` and 5 more that are not included in type `T2` [2].
 
-   short_enum_error.js:49:10
+   short_enum_error.js:49:5
    49|     _ as T1 as T2; // error
-                ^^ [1]
+           ^^^^^^^
 
 References:
+   short_enum_error.js:46:15
+   46|     type T1 = 'a' | 'b' | 'c' | 'a1' | 'b1' | 'c1' | 'd1' | 'e1' | 'f1' | 'g1' | 'h1';
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    short_enum_error.js:49:16
    49|     _ as T1 as T2; // error
                       ^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- short_enum_error.js:50:10
+Error ----------------------------------------------------------------------------------------- short_enum_error.js:50:5
 
 Cannot cast `_` to `T1` because `T2` [1] is incompatible with `T1` [2]. [incompatible-type]
 
 Type `T2` [1] includes members `a2`, `b2`, `c2` that are not included in type `T1` [2].
 
-   short_enum_error.js:50:10
+   short_enum_error.js:50:5
    50|     _ as T2 as T1; // error
-                ^^ [1]
+           ^^^^^^^
 
 References:
+   short_enum_error.js:47:15
+   47|     type T2 = 'a' | 'b' | 'c' | 'a2' | 'b2' | 'c2';
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    short_enum_error.js:50:16
    50|     _ as T2 as T1; // error
                       ^^ [2]
@@ -232,12 +318,15 @@ Cannot instantiate `Foo` because in type argument `X`: `unknown` [1] is incompat
 
    test.js:8:23
    8| function foo<X>(x:Foo<X>) {} // error: X is not known to be a ?C
-                            ^ [1]
+                            ^
 
 References:
-   test.js:5:21
-   5| type Foo<X extends ?C> = Array<X>; // workaround
-                          ^ [2]
+   test.js:8:14
+   8| function foo<X>(x:Foo<X>) {} // error: X is not known to be a ?C
+                   ^ [1]
+   test-lib.js:1:7
+   1| class C { }
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- union.js:2:5
@@ -250,16 +339,16 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    union.js:2:5
-   2| bar(0);
-          ^ [1]
+    2| bar(0);
+           ^ [1]
 
 References:
    union.js:1:28
-   1| function bar(x: Document | string): void { }
-                                 ^^^^^^ [2]
-   union.js:1:17
-   1| function bar(x: Document | string): void { }
-                      ^^^^^^^^ [3]
+    1| function bar(x: Document | string): void { }
+                                  ^^^^^^ [2]
+   union.js:14:21
+   14| declare opaque type Document;
+                           ^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:8:13
@@ -268,12 +357,15 @@ Cannot assign `new E()` to `c` because `D` [1] is incompatible with `C` [2]. [in
 
    union.js:8:13
    8|   var c:C = new E(); // error, since E could be D, and D is not a subtype of C
-                  ^^^^^^^ [1]
+                  ^^^^^^^
 
 References:
-   union.js:8:9
-   8|   var c:C = new E(); // error, since E could be D, and D is not a subtype of C
-              ^ [2]
+   union.js:5:7
+   5| class D { }
+            ^ [1]
+   union.js:4:7
+   4| class C { }
+            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:9:19
@@ -295,10 +387,10 @@ Cannot use `new` on `1` [1]. Only classes and interfaces with a construct signat
            ^
 
 References:
-   union_dag.js:33:18
-   33| declare const u: U30;
-                        ^^^ [1]
+   union_dag.js:2:11
+    2| type U0 = 1 | 2;
+                 ^ [1]
 
 
 
-Found 18 errors
+Found 22 errors

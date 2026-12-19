@@ -85,9 +85,9 @@ Incomplete exhaustive check: the member `Off` of enum `Status` [1] has not been 
               ^^^^^^
 
 References:
-   -:7:15
-   7| const status: Status = Status.Active;
-                    ^^^^^^ [1]
+   -:2:6
+   2| enum Status {
+           ^^^^^^ [1]
 
 
 Found 1 error
@@ -103,9 +103,9 @@ at case [2]. [invalid-exhaustive-check]
               ^^^^^^^^^^^^^
 
 References:
-   -:7:15
-    7| const status: Status = Status.Active;
-                     ^^^^^^ [1]
+   -:2:6
+    2| enum Status {
+            ^^^^^^ [1]
    -:12:8
    12|   case Status.Paused:
               ^^^^^^^^^^^^^ [2]
@@ -126,9 +126,9 @@ already been checked. [invalid-exhaustive-check]
            -----^
 
 References:
-   -:7:15
-    7| const status: Status = Status.Active;
-                     ^^^^^^ [1]
+   -:2:6
+    2| enum Status {
+            ^^^^^^ [1]
 
 
 Found 1 error
@@ -178,9 +178,9 @@ enabled. [require-explicit-enum-switch-cases]
                ^^^^^^
 
 References:
-   -:8:15
-    8| const status: Status = Status.Active;
-                     ^^^^^^ [1]
+   -:2:6
+    2| enum Status {
+            ^^^^^^ [1]
    -:16:3
          v-------
    16|   default:

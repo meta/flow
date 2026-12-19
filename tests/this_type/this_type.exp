@@ -1,16 +1,19 @@
-Error ----------------------------------------------------------------------------------------- barrel_consumer.js:26:12
+Error ------------------------------------------------------------------------------------------ barrel_consumer.js:26:3
 
 Cannot implement `IBarrel` [1] with `BadBarrel` because in property `clone` > the return value: `IBarrel` [2] is
 incompatible with `this` [3]. [incompatible-type]
 
-   barrel_consumer.js:26:12
+   barrel_consumer.js:26:3
    26|   clone(): IBarrel { return this; } // ERROR — must return `this`, not `IBarrel`
-                  ^^^^^^^ [2]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    barrel_consumer.js:25:28
    25| class BadBarrel implements IBarrel {
                                   ^^^^^^^ [1]
+   barrel_base.js:2:18
+    2| export interface IBarrel {
+                        ^^^^^^^ [2]
    barrel_base.js:3:12
     3|   clone(): this;
                   ^^^^ [3]
@@ -29,24 +32,27 @@ References:
    barrel_ns_consumer.js:26:11
    26| interface SiblingOfNs extends NS.IBarrel {
                  ^^^^^^^^^^^ [1]
-   barrel_ns_consumer.js:30:15
-   30| sn.clone() as ChildOfNs; // ERROR — sibling `this` doesn't rebind to ChildOfNs
-                     ^^^^^^^^^ [2]
+   barrel_ns_consumer.js:17:11
+   17| interface ChildOfNs extends NS.IBarrel {
+                 ^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- barrel_two_step.js:19:12
+Error ------------------------------------------------------------------------------------------ barrel_two_step.js:19:3
 
 Cannot implement `IBarrel` [1] with `BadTwoStep` because in property `clone` > the return value: `IBarrel` [2] is
 incompatible with `this` [3]. [incompatible-type]
 
-   barrel_two_step.js:19:12
+   barrel_two_step.js:19:3
    19|   clone(): IBarrel { return this; } // ERROR — must return `this`, not `IBarrel`
-                  ^^^^^^^ [2]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    barrel_two_step.js:18:29
    18| class BadTwoStep implements IBarrel {
                                    ^^^^^^^ [1]
+   barrel_base.js:2:18
+    2| export interface IBarrel {
+                        ^^^^^^^ [2]
    barrel_base.js:3:12
     3|   clone(): this;
                   ^^^^ [3]
@@ -353,14 +359,14 @@ References:
              ^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------ default_import.js:26:12
+Error ------------------------------------------------------------------------------------------- default_import.js:26:3
 
 Cannot extend `CDefault` [1] with `BadCloneSub` [2] because in property `clone` > the return value: `CDefault` [3] is
 incompatible with `this` [4]. [incompatible-type]
 
-   default_import.js:26:12
+   default_import.js:26:3
    26|   clone(): CDefaultV { return this; } // ERROR — must return `this`, not `CDefaultV`
-                  ^^^^^^^^^ [3]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    default_import.js:25:27
@@ -372,6 +378,9 @@ References:
    26|   clone(): CDefaultV { return this; } // ERROR — must return `this`, not `CDefaultV`
    27| }
        ^ [2]
+   default_export.js:6:15
+    6| declare class CDefault {
+                     ^^^^^^^^ [3]
    default_export.js:7:12
     7|   clone(): this;
                   ^^^^ [4]
@@ -431,14 +440,14 @@ References:
                     ^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- import.js:8:10
+Error ---------------------------------------------------------------------------------------------------- import.js:8:3
 
 Cannot extend `A1` [1] with `B1` [2] because in property `foo` > the return value: `B1` [3] is incompatible with
 `this` [4]. [incompatible-type]
 
-   import.js:8:10
+   import.js:8:3
    8|   foo(): B1 { return new B1(); } // ERROR
-               ^^ [3]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    import.js:7:18
@@ -450,19 +459,22 @@ References:
    8|   foo(): B1 { return new B1(); } // ERROR
    9| }
       ^ [2]
+   import.js:7:7
+   7| class B1 extends A1 {
+            ^^ [3]
    export.js:2:10
    2|   foo(): this { return this; }
                ^^^^ [4]
 
 
-Error -------------------------------------------------------------------------------------------------- import.js:14:10
+Error --------------------------------------------------------------------------------------------------- import.js:14:3
 
 Cannot extend `A3<X>` [1] with `B3<X>` [2] because in property `foo` > the return value: `B3<X>` [3] is incompatible
 with `this` [4]. [incompatible-type]
 
-   import.js:14:10
+   import.js:14:3
    14|   foo(): B3<X> { return new B3(); } // ERROR
-                ^^^^^ [3]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    import.js:13:21
@@ -474,6 +486,9 @@ References:
    14|   foo(): B3<X> { return new B3(); } // ERROR
    15| }
        ^ [2]
+   import.js:13:7
+   13| class B3<X> extends A3<X> {
+             ^^ [3]
    export.js:7:10
     7|   foo(): this { return this; }
                 ^^^^ [4]
@@ -494,19 +509,22 @@ References:
               ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- import.js:21:30
+Error --------------------------------------------------------------------------------------------------- import.js:21:1
 
 Cannot cast `(new B3<...>()).bar()` to `A2<number>` because in type argument `X` [1]: `string` [2] is incompatible with
 `number` [3]. [incompatible-type]
 
-   import.js:21:30
+   import.js:21:1
    21| new B3<string>().bar() as B3<string> as A2<number>; // ERROR
-                                    ^^^^^^ [2]
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    export.js:6:17
     6| export class A2<X> {
                        ^ [1]
+   import.js:21:30
+   21| new B3<string>().bar() as B3<string> as A2<number>; // ERROR
+                                    ^^^^^^ [2]
    import.js:21:44
    21| new B3<string>().bar() as B3<string> as A2<number>; // ERROR
                                                   ^^^^^^ [3]
@@ -530,19 +548,22 @@ References:
                                           ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- import.js:57:12
+Error --------------------------------------------------------------------------------------------------- import.js:57:3
 
 Cannot implement `ICloneable` [1] with `BadCloneCM` because in property `clone` > the return value: `ICloneable` [2] is
 incompatible with `this` [3]. [incompatible-type]
 
-   import.js:57:12
+   import.js:57:3
    57|   clone(): ICloneable { return this; }  // ERROR — must return `this`, not `ICloneable`
-                  ^^^^^^^^^^ [2]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    import.js:56:29
    56| class BadCloneCM implements ICloneable {
                                    ^^^^^^^^^^ [1]
+   export.js:37:18
+   37| export interface ICloneable { clone(): this; }
+                        ^^^^^^^^^^ [2]
    export.js:37:40
    37| export interface ICloneable { clone(): this; }
                                               ^^^^ [3]
@@ -561,9 +582,9 @@ References:
    export.js:37:18
    37| export interface ICloneable { clone(): this; }
                         ^^^^^^^^^^ [1]
-   import.js:78:16
-   78| exa.clone() as IExtendedViaAlias; // OK — inherited `this` rebound through the imported alias (KNOWN LIMITATION: errors)
-                      ^^^^^^^^^^^^^^^^^ [2]
+   export.js:44:18
+   44| export interface IExtendedViaAlias extends ICloneableAlias {
+                        ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- import.js:106:5
@@ -575,9 +596,9 @@ Cannot get `ici.zzz` because property `zzz` is missing in `IChildOfIntersection`
             ^^^
 
 References:
-   import.js:102:20
-   102| declare const ici: IChildOfIntersection;
-                           ^^^^^^^^^^^^^^^^^^^^ [1]
+   export.js:61:18
+    61| export interface IChildOfIntersection extends IAB {
+                         ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ interface.js:70:1
@@ -593,78 +614,90 @@ References:
    interface.js:47:11
    47| interface Cloneable {
                  ^^^^^^^^^ [1]
-   interface.js:70:16
-   70| mba.clone() as MyBoxViaAlias; // OK — inherited `this` rebound through the alias (KNOWN LIMITATION: errors)
-                      ^^^^^^^^^^^^^ [2]
+   interface.js:65:11
+   65| interface MyBoxViaAlias extends CloneableAlias {
+                 ^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- interface.js:104:12
+Error ----------------------------------------------------------------------------------------------- interface.js:104:3
 
 Cannot implement `MyBox` [1] with `BadCloneChild` because in property `clone` > the return value: `Cloneable` [2] is
 incompatible with `this` [3]. [incompatible-type]
 
-   interface.js:104:12
+   interface.js:104:3
    104|   clone(): Cloneable { return this; } // ERROR: returning `Cloneable` doesn't satisfy `(): this`
-                   ^^^^^^^^^ [2]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    interface.js:102:32
    102| class BadCloneChild implements MyBox {
                                        ^^^^^ [1]
+   interface.js:47:11
+    47| interface Cloneable {
+                  ^^^^^^^^^ [2]
    interface.js:48:12
     48|   clone(): this;
                    ^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------- interface.js:109:12
+Error ----------------------------------------------------------------------------------------------- interface.js:109:3
 
 Cannot implement `Cloneable` [1] with `BadCloneSelf` because in property `clone` > the return value: `BadCloneSelf` [2]
 is incompatible with `this` [3]. [incompatible-type]
 
-   interface.js:109:12
+   interface.js:109:3
    109|   clone(): BadCloneSelf { return this; } // ERROR
-                   ^^^^^^^^^^^^ [2]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    interface.js:108:31
    108| class BadCloneSelf implements Cloneable {
                                       ^^^^^^^^^ [1]
+   interface.js:108:7
+   108| class BadCloneSelf implements Cloneable {
+              ^^^^^^^^^^^^ [2]
    interface.js:48:12
     48|   clone(): this;
                    ^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------- interface.js:115:12
+Error ----------------------------------------------------------------------------------------------- interface.js:115:3
 
 Cannot implement `MyBox` [1] with `BadInherited` because in property `clone` > the return value: `BadInherited` [2] is
 incompatible with `this` [3]. [incompatible-type]
 
-   interface.js:115:12
+   interface.js:115:3
    115|   clone(): BadInherited { return this; } // ERROR
-                   ^^^^^^^^^^^^ [2]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    interface.js:113:31
    113| class BadInherited implements MyBox {
                                       ^^^^^ [1]
+   interface.js:113:7
+   113| class BadInherited implements MyBox {
+              ^^^^^^^^^^^^ [2]
    interface.js:48:12
     48|   clone(): this;
                    ^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------- interface.js:123:12
+Error ----------------------------------------------------------------------------------------------- interface.js:123:3
 
 Cannot implement `Cloneable` [1] with `LeakBase` because in property `clone` > the return value: `LeakBase` [2] is
 incompatible with `this` [3]. [incompatible-type]
 
-   interface.js:123:12
+   interface.js:123:3
    123|   clone(): LeakBase { return this; } // ERROR
-                   ^^^^^^^^ [2]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    interface.js:122:27
    122| class LeakBase implements Cloneable {
                                   ^^^^^^^^^ [1]
+   interface.js:122:7
+   122| class LeakBase implements Cloneable {
+              ^^^^^^^^ [2]
    interface.js:48:12
     48|   clone(): this;
                    ^^^^ [3]
@@ -727,9 +760,9 @@ Cannot get `ci.zzz` because property `zzz` is missing in `ChildOfIntersection` [
            ^^^
 
 References:
-   interface.js:181:19
-   181| declare const ci: ChildOfIntersection;
-                          ^^^^^^^^^^^^^^^^^^^ [1]
+   interface.js:178:11
+   178| interface ChildOfIntersection extends IAB {
+                  ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- interface.js:198:27
@@ -851,9 +884,9 @@ References:
    statics.js:3:7
     3| class A {
              ^ [1]
-   statics.js:17:13
-   17| A.make() as B; // error
-                   ^ [2]
+   statics.js:12:7
+   12| class B extends A { } // inherits statics method too, with `this` bound to the class
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:5:28
@@ -879,14 +912,14 @@ References:
              ^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:20:10
+Error ----------------------------------------------------------------------------------------------------- test.js:20:3
 
 Cannot extend `Base` [1] with `Override` [2] because in property `bar` > the return value: `Override` [3] is
 incompatible with `this` [4]. [incompatible-type]
 
-   test.js:20:10
+   test.js:20:3
    20|   bar(): Override { return new Override; } // error (cf. OK above)
-                ^^^^^^^^ [3]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    test.js:16:24
@@ -906,6 +939,9 @@ References:
    25|   grault(that: this) { } // error, too (only variance error with new-generics)
    26| }
        ^ [2]
+   test.js:16:7
+   16| class Override extends Base {
+             ^^^^^^^^ [3]
    test.js:7:10
     7|   bar(): this { return this; }
                 ^^^^ [4]
@@ -938,9 +974,9 @@ References:
    25|   grault(that: this) { } // error, too (only variance error with new-generics)
    26| }
        ^ [2]
-   test.js:11:16
-   11|   grault(that: Base) { }
-                      ^^^^ [4]
+   test.js:3:7
+    3| class Base {
+             ^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:23:15
@@ -1012,9 +1048,9 @@ Cannot assign `this.m()` to `m` because `Foo3` [1] is incompatible with `number`
                              ^^^^^^^^
 
 References:
-   utility-type.js:20:8
-   20|   m(): this {
-              ^^^^ [1]
+   utility-type.js:19:7
+   19| class Foo3 {
+             ^^^^ [1]
    utility-type.js:24:14
    24|     const m: number = this.m(); // error: Foo3 ~> number
                     ^^^^^^ [2]
@@ -1029,9 +1065,17 @@ Cannot assign `this.m()` to `m` because `<<anonymous class>>` [1] is incompatibl
                              ^^^^^^^^
 
 References:
-   utility-type.js:29:8
+   utility-type.js:28:19
+                         v------
+   28| const AnonExact = class {
    29|   m(): this {
-              ^^^^ [1]
+   30|     return this;
+   31|   }
+   32|   test(y: $Exact<this>): void {
+   33|     const m: number = this.m(); // error: <<anonymous class>> ~> number
+   34|   }
+   35| };
+       ^ [1]
    utility-type.js:33:14
    33|     const m: number = this.m(); // error: <<anonymous class>> ~> number
                     ^^^^^^ [2]

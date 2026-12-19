@@ -7,9 +7,9 @@ Cannot get `a.x` because property `x` is missing in `A` [1]. [prop-missing]
                      ^
 
 References:
-   encaps.js:2:9
-   2| var a = new A();
-              ^^^^^^^ [1]
+   encaps.js:1:7
+   1| class A { }
+            ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- encaps.js:6:20

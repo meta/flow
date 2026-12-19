@@ -8,9 +8,9 @@ Cannot assign `empty` to `missing` because properties `first` and `second` are m
                                                         ^^^^^
 
 References:
-   instance.ts:9:22
-    9| declare const empty: Empty;
-                            ^^^^^ [1]
+   instance.ts:8:15
+    8| declare class Empty {}
+                     ^^^^^ [1]
    instance.ts:11:16
    11| const missing: {first: string; second: number} = empty; // ERROR: both properties are missing
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -26,9 +26,9 @@ exist in `{first: string, second: number}` [2]. [incompatible-type]
                                                                  ^^^^^^^
 
 References:
-   instance.ts:20:24
-   20| declare const derived: Derived;
-                              ^^^^^^^ [1]
+   instance.ts:17:15
+   17| declare class Derived extends Base {
+                     ^^^^^^^ [1]
    instance.ts:23:25
    23| const inheritedMissing: {first: string; second: number} = derived; // ERROR: both properties are missing
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -44,9 +44,9 @@ exist in `{first: string, inherited: number, second: number}` [2]. [incompatible
                                                                                       ^^^^^^^
 
 References:
-   instance.ts:20:24
-   20| declare const derived: Derived;
-                              ^^^^^^^ [1]
+   instance.ts:17:15
+   17| declare class Derived extends Base {
+                     ^^^^^^^ [1]
    instance.ts:24:27
    24| const partiallyInherited: {inherited: number; first: string; second: number} = derived; // ERROR: only first and second are missing
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -62,9 +62,9 @@ exist in `{first: string, left: string, right: number, second: number}` [2]. [in
                                                                                                  ^^^^
 
 References:
-   instance.ts:33:21
-   33| declare const both: Both;
-                           ^^^^ [1]
+   instance.ts:32:19
+   32| declare interface Both extends Left, Right {}
+                         ^^^^ [1]
    instance.ts:36:28
    36| const intersectionMissing: {left: string; right: number; first: string; second: number} = both; // ERROR: only first and second are missing
                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -80,9 +80,9 @@ Cannot assign `withSuggestion` to `suggested` because property `frist` (did you 
                                                           ^^^^^^^^^^^^^^
 
 References:
-   instance.ts:41:31
-   41| declare const withSuggestion: WithSuggestion;
-                                     ^^^^^^^^^^^^^^ [1]
+   instance.ts:38:15
+   38| declare class WithSuggestion {
+                     ^^^^^^^^^^^^^^ [1]
    instance.ts:43:18
    43| const suggested: {frist: string; second: number} = withSuggestion; // ERROR: preserve suggestion for `frist`
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -98,9 +98,9 @@ Cannot assign `withSuggestion` to `suggested` because property `second` is missi
                                                           ^^^^^^^^^^^^^^
 
 References:
-   instance.ts:41:31
-   41| declare const withSuggestion: WithSuggestion;
-                                     ^^^^^^^^^^^^^^ [1]
+   instance.ts:38:15
+   38| declare class WithSuggestion {
+                     ^^^^^^^^^^^^^^ [1]
    instance.ts:43:18
    43| const suggested: {frist: string; second: number} = withSuggestion; // ERROR: preserve suggestion for `frist`
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -116,83 +116,6 @@ more) are missing in object literal [1] but exist in `Large` [2]. [incompatible-
         ^^ [1]
 
 References:
-   props_missing_truncation.js:20:8
-   20| ({} as Large); // Error
-              ^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------- props_missing_truncation.js:23:2
-
-Cannot cast object literal to `Large` because properties `k`, `l`, and `m` are missing in object literal [1] but exist
-in `Large` [2]. [incompatible-type]
-
-   props_missing_truncation.js:23:2
-   23| ({a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10} as Large); // Error
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-References:
-   props_missing_truncation.js:23:67
-   23| ({a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10} as Large); // Error
-                                                                         ^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------- props_missing_truncation.js:43:2
-
-Cannot cast `largeStr` to `Readonly<Large>` because properties `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, and `j`, ...
-(3 more) of `LargeStr` [1] are incompatible with
-`{readonly a: number, readonly b: number, readonly c: number, readonly d: number, readonly e: number,...` [2].
-[incompatible-type]
-
-   props_missing_truncation.js:43:2
-   43| (largeStr as Readonly<Large>); // Error
-        ^^^^^^^^
-
-References:
-   props_missing_truncation.js:40:25
-   40| declare const largeStr: LargeStr;
-                               ^^^^^^^^ [1]
-   props_missing_truncation.js:43:23
-   43| (largeStr as Readonly<Large>); // Error
-                             ^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------- props_missing_truncation.js:46:2
-
-Cannot cast `largeStr` to `Large` because properties `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, and `j`, ... (3 more)
-of `LargeStr` [1] are not exactly the same as those of `Large` [2]. [incompatible-type]
-
-The above-mentioned two types must be the same because properties `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, and `j`,
-... (3 more) are invariantly typed. To fix the error,
-- Either make `LargeStr` [3] and `Large` [4] exactly the same
-- Or make properties `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, and `j`, ... (3 more) in `Large` [2] readonly. See
-https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
-
-   props_missing_truncation.js:46:2
-   46| (largeStr as Large); // Error
-        ^^^^^^^^ [1]
-
-References:
-   props_missing_truncation.js:46:14
-   46| (largeStr as Large); // Error
-                    ^^^^^ [2]
-   props_missing_truncation.js:25:17
-                       v
-   25| type LargeStr = {
-   26|   a: string,
-   27|   b: string,
-   28|   c: string,
-   29|   d: string,
-   30|   e: string,
-   31|   f: string,
-   32|   g: string,
-   33|   h: string,
-   34|   i: string,
-   35|   j: string,
-   36|   k: string,
-   37|   l: string,
-   38|   m: string,
-   39| };
-       ^ [3]
    props_missing_truncation.js:3:14
                     v
     3| type Large = {
@@ -210,7 +133,141 @@ References:
    15|   l: number,
    16|   m: number,
    17| };
-       ^ [4]
+       ^ [2]
+
+
+Error --------------------------------------------------------------------------------- props_missing_truncation.js:23:2
+
+Cannot cast object literal to `Large` because properties `k`, `l`, and `m` are missing in object literal [1] but exist
+in `Large` [2]. [incompatible-type]
+
+   props_missing_truncation.js:23:2
+   23| ({a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10} as Large); // Error
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   props_missing_truncation.js:3:14
+                    v
+    3| type Large = {
+    4|   a: number,
+    5|   b: number,
+    6|   c: number,
+    7|   d: number,
+    8|   e: number,
+    9|   f: number,
+   10|   g: number,
+   11|   h: number,
+   12|   i: number,
+   13|   j: number,
+   14|   k: number,
+   15|   l: number,
+   16|   m: number,
+   17| };
+       ^ [2]
+
+
+Error --------------------------------------------------------------------------------- props_missing_truncation.js:43:2
+
+Cannot cast `largeStr` to `Readonly<Large>` because properties `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, and `j`, ...
+(3 more) of `LargeStr` [1] are incompatible with
+`{readonly a: number, readonly b: number, readonly c: number, readonly d: number, readonly e: number,...` [2].
+[incompatible-type]
+
+   props_missing_truncation.js:43:2
+   43| (largeStr as Readonly<Large>); // Error
+        ^^^^^^^^
+
+References:
+   props_missing_truncation.js:25:17
+                       v
+   25| type LargeStr = {
+   26|   a: string,
+   27|   b: string,
+   28|   c: string,
+   29|   d: string,
+   30|   e: string,
+   31|   f: string,
+   32|   g: string,
+   33|   h: string,
+   34|   i: string,
+   35|   j: string,
+   36|   k: string,
+   37|   l: string,
+   38|   m: string,
+   39| };
+       ^ [1]
+   props_missing_truncation.js:3:14
+                    v
+    3| type Large = {
+    4|   a: number,
+    5|   b: number,
+    6|   c: number,
+    7|   d: number,
+    8|   e: number,
+    9|   f: number,
+   10|   g: number,
+   11|   h: number,
+   12|   i: number,
+   13|   j: number,
+   14|   k: number,
+   15|   l: number,
+   16|   m: number,
+   17| };
+       ^ [2]
+
+
+Error --------------------------------------------------------------------------------- props_missing_truncation.js:46:2
+
+Cannot cast `largeStr` to `Large` because properties `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, and `j`, ... (3 more)
+of `LargeStr` [1] are not exactly the same as those of `Large` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because properties `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, and `j`,
+... (3 more) are invariantly typed. To fix the error,
+- Either make `LargeStr` [1] and `Large` [2] exactly the same
+- Or make properties `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, and `j`, ... (3 more) in `Large` [2] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   props_missing_truncation.js:46:2
+   46| (largeStr as Large); // Error
+        ^^^^^^^^
+
+References:
+   props_missing_truncation.js:25:17
+                       v
+   25| type LargeStr = {
+   26|   a: string,
+   27|   b: string,
+   28|   c: string,
+   29|   d: string,
+   30|   e: string,
+   31|   f: string,
+   32|   g: string,
+   33|   h: string,
+   34|   i: string,
+   35|   j: string,
+   36|   k: string,
+   37|   l: string,
+   38|   m: string,
+   39| };
+       ^ [1]
+   props_missing_truncation.js:3:14
+                    v
+    3| type Large = {
+    4|   a: number,
+    5|   b: number,
+    6|   c: number,
+    7|   d: number,
+    8|   e: number,
+    9|   f: number,
+   10|   g: number,
+   11|   h: number,
+   12|   i: number,
+   13|   j: number,
+   14|   k: number,
+   15|   l: number,
+   16|   m: number,
+   17| };
+       ^ [2]
 
 
 Error --------------------------------------------------------------------------------- props_missing_truncation.js:64:2
@@ -458,7 +515,7 @@ References:
              ^^^^^^^^^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------- props_missing_truncation.js:130:72
+Error ------------------------------------------------------------------------------- props_missing_truncation.js:130:63
 
 The type predicate `Readonly<Large>` [1] needs to be compatible with parameter `x`'s type: properties `a`, `b`, `c`,
 `d`, `e`, `f`, `g`, `h`, `i`, and `j`, ... (3 more) of
@@ -467,17 +524,47 @@ incompatible with
 `{readonly a: string, readonly b: string, readonly c: string, readonly d: string, readonly e: string,...` [3].
 [incompatible-type-guard]
 
-   props_missing_truncation.js:130:72
-   130| declare function isReadonlyLarge(x: Readonly<LargeStr>): x is Readonly<Large>; // incompatible-type-guard
-                                                                               ^^^^^ [2]
-
-References:
    props_missing_truncation.js:130:63
    130| declare function isReadonlyLarge(x: Readonly<LargeStr>): x is Readonly<Large>; // incompatible-type-guard
                                                                       ^^^^^^^^^^^^^^^ [1]
-   props_missing_truncation.js:130:46
-   130| declare function isReadonlyLarge(x: Readonly<LargeStr>): x is Readonly<Large>; // incompatible-type-guard
-                                                     ^^^^^^^^ [3]
+
+References:
+   props_missing_truncation.js:3:14
+                     v
+     3| type Large = {
+     4|   a: number,
+     5|   b: number,
+     6|   c: number,
+     7|   d: number,
+     8|   e: number,
+     9|   f: number,
+    10|   g: number,
+    11|   h: number,
+    12|   i: number,
+    13|   j: number,
+    14|   k: number,
+    15|   l: number,
+    16|   m: number,
+    17| };
+        ^ [2]
+   props_missing_truncation.js:25:17
+                        v
+    25| type LargeStr = {
+    26|   a: string,
+    27|   b: string,
+    28|   c: string,
+    29|   d: string,
+    30|   e: string,
+    31|   f: string,
+    32|   g: string,
+    33|   h: string,
+    34|   i: string,
+    35|   j: string,
+    36|   k: string,
+    37|   l: string,
+    38|   m: string,
+    39| };
+        ^ [3]
 
 
 

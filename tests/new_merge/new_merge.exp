@@ -33,9 +33,9 @@ Cannot cast empty string to `T1` because `""` [1] is incompatible with `T1` [2].
       ^^ [1]
 
 References:
-   main.js:7:7
-   7| '' as T1; // error string ~> nunber
-            ^^ [2]
+   primitive.js:5:17
+   5| export type T = number;
+                      ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:15:1
@@ -47,9 +47,9 @@ Cannot cast `x3` to `empty` because `number` [1] is incompatible with `empty` [2
        ^^
 
 References:
-   lookup.js:8:25
-    8| declare export const x: typeof d.f;
-                               ^^^^^^^^^^ [1]
+   lookup.js:3:22
+    3| declare class C { f: number }
+                            ^^^^^^ [1]
    main.js:15:7
    15| x3 as empty; // error number ~> empty
              ^^^^^ [2]
@@ -64,9 +64,9 @@ Cannot cast `x4` to `empty` because `number` [1] is incompatible with `empty` [2
        ^^
 
 References:
-   get_prop_instantiation.js:8:25
-    8| declare export const x: typeof d.f;
-                               ^^^^^^^^^^ [1]
+   get_prop_instantiation.js:6:20
+    6| declare const d: C<number>;
+                          ^^^^^^ [1]
    main.js:24:7
    24| x4 as empty; // error number ~> empty
              ^^^^^ [2]
@@ -115,9 +115,9 @@ Cannot cast `1` to `T6` because `1` [1] is incompatible with `C` [2]. [incompati
        ^ [1]
 
 References:
-   main.js:32:6
-   32| 1 as T6; // error number ~> class
-            ^^ [2]
+   mk_instance_annot.js:3:15
+    3| declare class C {
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:34:1
@@ -129,9 +129,9 @@ Cannot cast `x6` to `empty` because `C` [1] is incompatible with `empty` [2]. [i
        ^^
 
 References:
-   main.js:33:19
-   33| declare const x6: T6;
-                         ^^ [1]
+   mk_instance_annot.js:3:15
+    3| declare class C {
+                     ^ [1]
    main.js:34:7
    34| x6 as empty; // error C ~> empty
              ^^^^^ [2]
@@ -660,9 +660,9 @@ exact `{f: string, g: string}` [2]. [incompatible-exact]
         ^^^^^
 
 References:
-   eval_spread.js:11:24
-    11| declare export var p1: P1;
-                               ^^ [1]
+   eval_spread.js:6:11
+     6| type P1 = { ...O1, f: string, ... };
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    main.js:129:10
    129| p1_22 as {f: string, g: string}; // error incompatible exact
                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -678,9 +678,9 @@ exact `{f: string, g: string}` [2]. [incompatible-exact]
         ^^^^^
 
 References:
-   eval_spread.js:12:24
-    12| declare export var p2: P2;
-                               ^^ [1]
+   eval_spread.js:7:11
+     7| type P2 = { ...O2, f: string, ... };
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    main.js:130:10
    130| p2_22 as {f: string, g: string}; // error incompatible exact
                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -695,9 +695,9 @@ Cannot cast `t24` to `empty` because `number` [1] is incompatible with `empty` [
         ^^^
 
 References:
-   main.js:135:20
-   135| declare const t24: T24;
-                           ^^^ [1]
+   <BUILTINS>/lib.es5.js:504:22
+   504|     readonly length: number;
+                             ^^^^^^ [1]
    main.js:136:8
    136| t24 as empty; // error number (length) ~> empty
                ^^^^^ [2]
@@ -733,9 +733,14 @@ Type `FrozenSuiteValues` [1] includes members `Extra Suite` that are not include
         ^^^^^^^^^^^^^^^^^
 
 References:
-   main.js:150:34
-   150| declare const frozenSuitevalues: FrozenSuiteValues;
-                                         ^^^^^^^^^^^^^^^^^ [1]
+   main.js:144:3
+          v-----------
+   144|   | 'Diamonds'
+   145|   | 'Clubs'
+   146|   | 'Hearts'
+   147|   | 'Spades'
+   148|   | 'Extra Suite';
+          --------------^ [1]
    main.js:151:22
    151| frozenSuitevalues as IndirectFrozenSuiteValues; // error = 'Extra Suite' missing
                              ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -751,9 +756,9 @@ Cannot cast `S26.getState()` to `empty` because `RecordInstance<{...}>` [1] is i
         ^^^^^^^^^^^^^^
 
 References:
-   type_of_typeapp.js:11:31
-    11| class Store extends BaseStore<State> {}
-                                      ^^^^^ [1]
+   type_of_typeapp.js:3:15
+     3| declare class RecordInstance<T> {}
+                      ^^^^^^^^^^^^^^ [1]
    main.js:157:19
    157| S26.getState() as empty; // error RecordInstance ~> empty
                           ^^^^^ [2]
@@ -768,9 +773,9 @@ Cannot cast `C27.Q` to `string` because `number` [1] is incompatible with `strin
         ^^^^^
 
 References:
-   recursive.js:8:13
-     8|   static Q: typeof (C.P);
-                    ^^^^^^^^^^^^ [1]
+   recursive.js:7:13
+     7|   static P: number;
+                    ^^^^^^ [1]
    main.js:163:10
    163| C27.Q as string; // error
                  ^^^^^^ [2]
@@ -785,9 +790,9 @@ Cannot cast `x27.q` to `string` because `number` [1] is incompatible with `strin
         ^^^^^
 
 References:
-   recursive.js:13:6
-    13|   q: typeof (x.p);
-             ^^^^^^^^^^^^ [1]
+   recursive.js:12:6
+    12|   p: number;
+             ^^^^^^ [1]
    main.js:165:10
    165| x27.q as string; // error
                  ^^^^^^ [2]
@@ -802,9 +807,9 @@ Cannot cast `t28` to `empty` because `number` [1] is incompatible with `empty` [
         ^^^
 
 References:
-   main.js:168:20
-   168| declare const t28: T28;
-                           ^^^ [1]
+   <BUILTINS>/lib.es5.js:504:22
+   504|     readonly length: number;
+                             ^^^^^^ [1]
    main.js:169:8
    169| t28 as empty; // error number (length) ~> empty
                ^^^^^ [2]

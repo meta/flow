@@ -70,9 +70,9 @@ References:
    exact_basics.js:41:23
    41| var subtypeOfPerson = { salutation: "Mr", first: "Bob", last: "Dobalina" };
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   exact_basics.js:43:45
-   43| declare function takesExactlyPerson(person: ExactPerson): void;
-                                                   ^^^^^^^^^^^ [2]
+   exact_basics.js:36:20
+   36| type ExactPerson = { salutation: string, last: string };
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- exact_basics.js:61:20
@@ -85,12 +85,12 @@ incompatible with exact `ExactPerson` [2]. [incompatible-exact]
                           ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   exact_basics.js:54:44
-   54| declare function returnsSubtypeOfPerson(): Person;
-                                                  ^^^^^^ [1]
-   exact_basics.js:43:45
-   43| declare function takesExactlyPerson(person: ExactPerson): void;
-                                                   ^^^^^^^^^^^ [2]
+   exact_basics.js:35:15
+   35| type Person = { salutation: string, last: string, ... };
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   exact_basics.js:36:20
+   36| type ExactPerson = { salutation: string, last: string };
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- exact_basics.js:71:20
@@ -103,12 +103,12 @@ Cannot call `takesExactlyPerson` with `returnsExactlyPerson2()` bound to `person
                           ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   exact_basics.js:68:43
-   68| declare function returnsExactlyPerson2(): ExactPerson2;
-                                                 ^^^^^^^^^^^^ [1]
-   exact_basics.js:43:45
-   43| declare function takesExactlyPerson(person: ExactPerson): void;
-                                                   ^^^^^^^^^^^ [2]
+   exact_basics.js:66:21
+   66| type ExactPerson2 = { salutation: string, first: string, last: string };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   exact_basics.js:36:20
+   36| type ExactPerson = { salutation: string, last: string };
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- exact_basics.js:85:23
@@ -121,12 +121,12 @@ in `ExactPerson` [1] but exists in `Person2` [2]. [incompatible-type]
                              ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   exact_basics.js:55:42
-   55| declare function returnsExactlyPerson(): ExactPerson;
-                                                ^^^^^^^^^^^ [1]
-   exact_basics.js:76:49
-   76| declare function takesSubtypeOfPerson2(person2: Person2): void;
-                                                       ^^^^^^^ [2]
+   exact_basics.js:36:20
+   36| type ExactPerson = { salutation: string, last: string };
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   exact_basics.js:65:16
+   65| type Person2 = { salutation: string, first: string, last: string, ... };
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- exact_basics.js:91:46
@@ -138,9 +138,9 @@ Cannot create exact type from `PersonPred` [1]. [invalid-exact]
                                                     ^^^^^^^^^^^^^^^^^^
 
 References:
-   exact_basics.js:91:53
-   91| declare function returnsExactlyPersonPred(): $Exact<PersonPred>; // error
-                                                           ^^^^^^^^^^ [1]
+   exact_basics.js:89:19
+   89| type PersonPred = (person: Person) => boolean;
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- literal.js:3:7
@@ -243,9 +243,13 @@ Cannot get `x.NONE` because property `NONE` is missing in `{all: string, some: s
             ^^^^
 
 References:
-   nonstrict-access.js:13:20
-   13|   declare const x: T;
-                          ^ [1]
+   nonstrict-access.js:1:10
+                v
+    1| type T = {
+    2|   all: string,
+    3|   some: string,
+    4| } | {
+       ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- nonstrict-access.js:23:6
@@ -257,9 +261,13 @@ Cannot get `x['NONE']` because property `NONE` is missing in `{all: string, some
             ^^^^^^
 
 References:
-   nonstrict-access.js:13:20
-   13|   declare const x: T;
-                          ^ [1]
+   nonstrict-access.js:1:10
+                v
+    1| type T = {
+    2|   all: string,
+    3|   some: string,
+    4| } | {
+       ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- nonstrict-access.js:28:3
@@ -288,9 +296,13 @@ Property `NONE` is missing in `{all: string, some: string}` [1]. [prop-missing]
                 ^^^^
 
 References:
-   nonstrict-access.js:13:20
-   13|   declare const x: T;
-                          ^ [1]
+   nonstrict-access.js:1:10
+                v
+    1| type T = {
+    2|   all: string,
+    3|   some: string,
+    4| } | {
+       ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- nonstrict-access.js:47:3
@@ -385,14 +397,14 @@ References:
              ^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- not_object.js:7:13
+Error ----------------------------------------------------------------------------------------------- not_object.js:7:18
 
 Cannot assign `new class { ... }()` to `c` because inexact `<<anonymous class>>` [1] is incompatible with exact
 `{}` [2]. [incompatible-exact]
 
-   not_object.js:7:13
+   not_object.js:7:18
    7| let c: {} = new (class {})();
-                  ^^^^^^^^^^^^^^^^ [1]
+                       ^^^^^^^^ [1]
 
 References:
    not_object.js:7:8
@@ -516,9 +528,9 @@ Cannot create exact type from `{name: string, ...}` [1]. [invalid-exact]
                   ^^^^^^^^^
 
 References:
-   not_object.js:21:19
-   21| new A() as $Exact<A>;
-                         ^ [1]
+   not_object.js:16:7
+   16| class A {}
+             ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- not_object.js:22:26
@@ -544,9 +556,9 @@ Cannot create exact type from `() => undefined` [1]. [invalid-exact]
                                 ^^^^^^^^^^^^^^^^^^
 
 References:
-   not_object.js:25:33
-   25| ((): undefined => {}) as $Exact<typeof foo>;
-                                       ^^^^^^^^^^ [1]
+   not_object.js:24:11
+   24| let foo = (): undefined => {};
+                 ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- not_object.js:27:12
@@ -558,9 +570,9 @@ Cannot create exact type from `{name: string, ...}` [1]. [invalid-exact]
                   ^^^^^^^^^^^^^^^^^^
 
 References:
-   not_object.js:27:19
-   27| new A() as $Exact<typeof bar>;
-                         ^^^^^^^^^^ [1]
+   not_object.js:16:7
+   16| class A {}
+             ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- objmap.js:10:36
@@ -573,9 +585,9 @@ Cannot assign object literal to `doesError` because in property `a`: `3` [1] is 
                                           ^ [1]
 
 References:
-   objmap.js:4:46
-    4| type MappedThing = {[K in keyof ExactThing]: Map1To2<ExactThing[K]>};
-                                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   objmap.js:3:29
+    3| type Map1To2<T extends 1> = 2;
+                                   ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- objmap.js:13:35
@@ -588,9 +600,9 @@ Cannot assign object literal to `shouldntWork` because property `b` is extra in 
                                          ^^^^^^^^^^^^ [1]
 
 References:
-   objmap.js:13:21
-   13| const shouldntWork: MappedThing = {a: 2, b: 1};
-                           ^^^^^^^^^^^ [2]
+   objmap.js:4:20
+    4| type MappedThing = {[K in keyof ExactThing]: Map1To2<ExactThing[K]>};
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- optional.js:1:50
@@ -646,9 +658,14 @@ Cannot assign object literal to `c1` because property `f` is extra in object lit
        ^ [1]
 
 References:
-   other_utilities.js:20:9
-   20| let c1: C = {
-               ^ [2]
+   other_utilities.js:7:6
+            v
+    7|   c: {
+    8|     d: ?{
+    9|       e: ?number,
+   10|     },
+   11|   },
+         ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- other_utilities.js:24:21
@@ -665,9 +682,14 @@ Cannot assign object literal to `c2` because property `f` is extra in object lit
        ^ [1]
 
 References:
-   other_utilities.js:24:9
-   24| let c2: $Exact<C> = {
-               ^^^^^^^^^ [2]
+   other_utilities.js:7:6
+            v
+    7|   c: {
+    8|     d: ?{
+    9|       e: ?number,
+   10|     },
+   11|   },
+         ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ prop_test.js:12:9
@@ -679,9 +701,9 @@ Cannot get `p.xxx` because property `xxx` is missing in `{first: string, last: s
                ^^^
 
 References:
-   prop_test.js:11:36
-   11| function prop_test_exact(p: $Exact<Person>): string {
-                                          ^^^^^^ [1]
+   prop_test.js:9:15
+    9| type Person = { first: string, last: string, ... };
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- prop_test.js:28:10

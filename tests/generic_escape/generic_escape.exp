@@ -10,9 +10,9 @@ type is desired.
               ^^^^^^
 
 References:
-   class.js:6:6
-   6|   s: X;
-           ^ [1]
+   class.js:5:9
+   5| class A<X> {
+              ^ [1]
    class.js:3:9
    3| var x = 42;
               ^^ [2]
@@ -30,9 +30,9 @@ Cannot assign `this.s` to `y` because `unknown` [1] is incompatible with `number
                ^^^^^^
 
 References:
-   class.js:6:6
-    6|   s: X;
-            ^ [1]
+   class.js:5:9
+    5| class A<X> {
+               ^ [1]
    class.js:8:12
     8|     var y: number = 42;
                   ^^^^^^ [2]
@@ -50,9 +50,9 @@ type is desired.
                  ^^^^^^
 
 References:
-   class.js:17:6
-   17|   s: X;
-            ^ [1]
+   class.js:16:9
+   16| class B<X> {
+               ^ [1]
    class.js:14:9
    14| var y = 22;
                ^^ [2]
@@ -90,9 +90,9 @@ type is desired.
                  ^
 
 References:
-   class.js:37:22
+   class.js:37:16
    37|     function h<Z>(z: Z) {
-                            ^ [1]
+                      ^ [1]
    class.js:35:13
    35|     var a = 42;
                    ^^ [2]
@@ -113,9 +113,9 @@ type is desired.
                  ^
 
 References:
-   class.js:41:12
+   class.js:41:6
    41|     <W>(w: W) => {
-                  ^ [1]
+            ^ [1]
    class.js:35:13
    35|     var a = 42;
                    ^^ [2]
@@ -136,9 +136,9 @@ type is desired.
                ^^^^^^
 
 References:
-   class.js:30:11
-   30|   f<Y>(y: Y, x: X) {
-                 ^ [1]
+   class.js:28:9
+   28| class C<X> {
+               ^ [1]
    class.js:26:9
    26| var z = 42;
                ^^ [2]
@@ -159,9 +159,9 @@ type is desired.
                ^^^^^^
 
 References:
-   class.js:30:17
+   class.js:30:5
    30|   f<Y>(y: Y, x: X) {
-                       ^ [1]
+           ^ [1]
    class.js:26:9
    26| var z = 42;
                ^^ [2]
@@ -182,9 +182,9 @@ type is desired.
             ^
 
 References:
-   func.js:5:19
+   func.js:5:13
    5| function f1<X>(a: X): X {
-                        ^ [1]
+                  ^ [1]
    func.js:3:9
    3| var x = 42;
               ^^ [2]
@@ -255,9 +255,9 @@ Cannot assign `a` to `xa[0]` because `unknown` [1] is incompatible with `empty` 
                    ^
 
 References:
-   func.js:44:19
+   func.js:44:13
    44| function fa<T>(a: T, b: boolean): T {
-                         ^ [1]
+                   ^ [1]
    func.js:43:5
    43| var xa = [];
            ^^ [2]
@@ -283,9 +283,9 @@ type is desired.
               ^^^^^
 
 References:
-   import.js:7:18
+   import.js:7:12
    7| function f<T>(t: T, escape: boolean): T | number {
-                       ^ [1]
+                 ^ [1]
    import.js:5:9
    5| var x = 42;
               ^^ [2]
@@ -306,8 +306,8 @@ type is desired.
                ^^^^^^^^
 
 References:
-   import.js:10:12
-   10|     x = id<T>(t);
+   import.js:7:12
+    7| function f<T>(t: T, escape: boolean): T | number {
                   ^ [1]
    import.js:5:9
     5| var x = 42;
@@ -505,9 +505,9 @@ Cannot assign `x` to `a2[n]` because `unknown` [1] is incompatible with `"x"` [2
                    ^
 
 References:
-   misc.js:32:19
+   misc.js:32:13
    32| function f3<X>(x: X, escape: boolean, n: number): X | string {
-                         ^ [1]
+                   ^ [1]
    misc.js:30:10
    30| var a2 = Object.keys({x: 42});
                 ^^^^^^^^^^^^^^^^^^^^ [2]
@@ -643,9 +643,9 @@ type is desired.
                 ^
 
 References:
-   misc.js:74:20
+   misc.js:74:14
    74|   function f<X>(y: X) {
-                          ^ [1]
+                    ^ [1]
    misc.js:73:10
    73| for (var x0 of []) {
                 ^^ [2]
@@ -663,9 +663,9 @@ type is desired.
                 ^
 
 References:
-   misc.js:80:20
+   misc.js:80:14
    80|   function f<X>(y: X) {
-                          ^ [1]
+                    ^ [1]
    misc.js:79:11
    79| for (var [x1] of []) {
                  ^^ [2]
@@ -683,9 +683,9 @@ type is desired.
                 ^
 
 References:
-   misc.js:86:20
+   misc.js:86:14
    86|   function f<X>(y: X) {
-                          ^ [1]
+                    ^ [1]
    misc.js:85:14
    85| for (var [...x2] of []) {
                     ^^ [2]
@@ -703,9 +703,9 @@ type is desired.
                 ^
 
 References:
-   misc.js:92:20
+   misc.js:92:14
    92|   function f<X>(y: X) {
-                          ^ [1]
+                    ^ [1]
    misc.js:91:14
    91| for (var {...x3} of []) {
                     ^^ [2]
@@ -719,19 +719,19 @@ All writes to `aaa` must be compatible with the type of its initializer [3]. Add
 different type is desired.
 
    misc.js:120:9
-   120|   aaa = x;
-                ^
+    120|   aaa = x;
+                 ^
 
 References:
-   misc.js:119:31
-   119| function foo<T extends {}>(x: Omit<T, empty>) {
-                                      ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
    misc.js:118:11
-   118| var aaa = 1;
-                  ^ [2]
+    118| var aaa = 1;
+                   ^ [2]
    misc.js:118:5
-   118| var aaa = 1;
-            ^^^ [3]
+    118| var aaa = 1;
+             ^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:123:5
@@ -751,9 +751,9 @@ Cannot assign `t` to `x4[0]` because `unknown` [1] is incompatible with `empty` 
                   ^
 
 References:
-   misc.js:124:18
+   misc.js:124:12
    124| function f<T>(t: T) {
-                         ^ [1]
+                   ^ [1]
    misc.js:123:5
    123| var x4 = [];
             ^^ [2]

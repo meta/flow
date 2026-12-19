@@ -77,9 +77,9 @@ Cannot call `value.build` because property `build` is missing in `A` [1]. [prop-
                  ^^^^^
 
 References:
-   -:15:24
-   15|   if (value instanceof A) {
-                              ^ [1]
+   -:2:7
+    2| class A {
+             ^ [1]
 
 
 Found 1 error

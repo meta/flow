@@ -7,9 +7,9 @@ Cannot assign `42` to `a2` because `42` [1] is incompatible with `Foo.MyType` [2
                   ^^ [1]
 
 References:
-   import_type_star.js:6:9
-   6| var a2: A = 42; // Error: number ~> string
-              ^ [2]
+   ExportNamed.js:1:22
+   1| export type MyType = string;
+                           ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- import_type_star.js:10:17
@@ -36,9 +36,9 @@ Cannot assign `'hello'` to `c2` because `"hello"` [1] is incompatible with `numb
                    ^^^^^^^ [1]
 
 References:
-   import_type_star.js:15:9
-   15| var c2: C = 'hello'; // Error: string ~> number
-               ^ [2]
+   ExportNamed.js:3:23
+    3| export const myValue: number = 42;
+                             ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- import_type_star.js:19:19
@@ -65,9 +65,9 @@ Cannot assign `42` to `e2` because `42` [1] is incompatible with `Foo.MyClass` [
                    ^^ [1]
 
 References:
-   import_type_star.js:24:9
-   24| var e2: E = 42; // Error: number ~> MyClass
-               ^ [2]
+   ExportNamed.js:5:14
+    5| export class MyClass {
+                    ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- import_type_star.js:27:1

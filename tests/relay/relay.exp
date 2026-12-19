@@ -77,9 +77,9 @@ Cannot create `ProfilePic` element because in property `image`: object literal [
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   ProfilePic.graphql.js:11:3
-   11|   ProfilePic_imageRef,
-         ^^^^^^^^^^^^^^^^^^^ [2]
+   ProfilePic.graphql.js:8:28
+    8| declare export opaque type ProfilePic_imageRef;
+                                  ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- ProfilePic.js:19:5
@@ -113,9 +113,14 @@ References:
    main.js:15:1
    15| <Profile user={userRef} />; // Error: Missing foo
        ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   Profile.js:39:6
-   39|   ...GetPropFragmentRef<Props>
-            ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   Relay.js:43:3
+         v-------------------------------------------
+   43|   [K in keyof O]: [readonly t: O[K]] extends [
+   44|     readonly t: Fragment<infer T, FragmentData>,
+   45|   ]
+   46|     ? T
+   47|     : O[K],
+           -----^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:16:2
@@ -132,9 +137,14 @@ References:
    main.js:16:1
    16| <Profile foo={42} />; // Error: Missing user
        ^^^^^^^^^^^^^^^^^^^^ [1]
-   Profile.js:39:6
-   39|   ...GetPropFragmentRef<Props>
-            ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   Relay.js:43:3
+         v-------------------------------------------
+   43|   [K in keyof O]: [readonly t: O[K]] extends [
+   44|     readonly t: Fragment<infer T, FragmentData>,
+   45|   ]
+   46|     ? T
+   47|     : O[K],
+           -----^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- main.js:17:29
@@ -166,9 +176,14 @@ References:
    main.js:18:1
    18| <Profile />; // Error: Missing user and foo
        ^^^^^^^^^^^ [1]
-   Profile.js:39:6
-   39|   ...GetPropFragmentRef<Props>
-            ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   Relay.js:43:3
+         v-------------------------------------------
+   43|   [K in keyof O]: [readonly t: O[K]] extends [
+   44|     readonly t: Fragment<infer T, FragmentData>,
+   45|   ]
+   46|     ? T
+   47|     : O[K],
+           -----^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- main.js:19:16
@@ -182,12 +197,20 @@ incompatible with `Profile_userRef` [2]. [incompatible-type]
                       ^^^^
 
 References:
-   main.js:11:21
-   11| declare const user: Profile_user;
-                           ^^^^^^^^^^^^ [1]
-   Profile.graphql.js:12:3
-   12|   Profile_userRef,
-         ^^^^^^^^^^^^^^^ [2]
+   Profile.graphql.js:13:3
+         v
+   13|   {
+   14|     readonly $$typeof: Relay.$$TypeofFragment,
+   15|     readonly id: string,
+   16|     readonly name: string,
+   17|     readonly pic: ProfilePic_imageRef & {
+   18|       readonly id: string,
+   19|     },
+   20|   },
+         ^ [1]
+   Profile.graphql.js:9:28
+    9| declare export opaque type Profile_userRef;
+                                  ^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- main.js:20:16
@@ -201,12 +224,20 @@ incompatible with `Profile_userRef` [2]. [incompatible-type]
                       ^^^^
 
 References:
-   main.js:11:21
-   11| declare const user: Profile_user;
-                           ^^^^^^^^^^^^ [1]
-   Profile.graphql.js:12:3
-   12|   Profile_userRef,
-         ^^^^^^^^^^^^^^^ [2]
+   Profile.graphql.js:13:3
+         v
+   13|   {
+   14|     readonly $$typeof: Relay.$$TypeofFragment,
+   15|     readonly id: string,
+   16|     readonly name: string,
+   17|     readonly pic: ProfilePic_imageRef & {
+   18|       readonly id: string,
+   19|     },
+   20|   },
+         ^ [1]
+   Profile.graphql.js:9:28
+    9| declare export opaque type Profile_userRef;
+                                  ^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- main.js:20:26
@@ -234,9 +265,9 @@ Cannot create `Profile` element because in property `user`: `unknown` [1] is inc
                               ^^^^^^^ [1]
 
 References:
-   Profile.graphql.js:12:3
-   12|   Profile_userRef,
-         ^^^^^^^^^^^^^^^ [2]
+   Profile.graphql.js:9:28
+    9| declare export opaque type Profile_userRef;
+                                  ^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- main.js:21:46
@@ -264,9 +295,9 @@ Cannot create `SingularTest` element because in property `user`: `null` [1] is i
                                                     ^^^^ [1]
 
 References:
-   more.js:31:50
-    31| type MapRelayProps<Props> = {[K in keyof Props]: MapRelayProp<Props[K]>};
-                                                         ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   more.js:35:7
+    35|     ? {readonly __fragments: FragmentReference<V>, ...}
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- more.js:114:2
@@ -282,9 +313,9 @@ References:
    more.js:114:1
    114| <SingularTest onClick={cb} string="x" nullableUser={null} />;
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   more.js:42:24
-    42| ): React.ComponentType<$RelayProps<Props, RelayProp>>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   more.js:31:29
+    31| type MapRelayProps<Props> = {[K in keyof Props]: MapRelayProp<Props[K]>};
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- more.js:117:45
@@ -298,12 +329,12 @@ Cannot create `SingularTest` element because in property `user.__fragments`:
                                                     ^^^^^^^^^^
 
 References:
-   more.js:104:25
-   104|   readonly __fragments: BadFragmentReference<{thing: true, ...}>,
-                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   more.js:35:30
-    35|     ? {readonly __fragments: FragmentReference<V>, ...}
-                                     ^^^^^^^^^^^^^^^^^^^^ [2]
+   more.js:14:21
+    14| declare opaque type BadFragmentReference<T>;
+                            ^^^^^^^^^^^^^^^^^^^^ [1]
+   more.js:13:21
+    13| declare opaque type FragmentReference<T extends FragmentTypeof>;
+                            ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- more.js:145:17
@@ -338,9 +369,9 @@ Cannot instantiate `FragmentReference` because in type argument `T`: `{thing1: t
                                          ^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   more.js:13:49
-    13| declare opaque type FragmentReference<T extends FragmentTypeof>;
-                                                        ^^^^^^^^^^^^^^ [2]
+   more.js:12:21
+    12| declare opaque type FragmentTypeof;
+                            ^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- more.js:152:23
@@ -353,9 +384,9 @@ Cannot instantiate `FragmentReference` because in type argument `T`: `{thing2: t
                               ^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   more.js:13:49
-    13| declare opaque type FragmentReference<T extends FragmentTypeof>;
-                                                        ^^^^^^^^^^^^^^ [2]
+   more.js:12:21
+    12| declare opaque type FragmentTypeof;
+                            ^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- more.js:164:20
@@ -368,9 +399,9 @@ Cannot create `PluralTest` element because in property `users`: `null` [1] is in
                            ^^^^ [1]
 
 References:
-   more.js:31:50
-    31| type MapRelayProps<Props> = {[K in keyof Props]: MapRelayProp<Props[K]>};
-                                                         ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   more.js:37:9
+    37|       ? ReadonlyArray<MapRelayProp<T[number]>> : T;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- more.js:167:2
@@ -386,9 +417,9 @@ References:
    more.js:167:1
    167| <PluralTest nullableUsers={null} />;
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   more.js:42:24
-    42| ): React.ComponentType<$RelayProps<Props, RelayProp>>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   more.js:31:29
+    31| type MapRelayProps<Props> = {[K in keyof Props]: MapRelayProp<Props[K]>};
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- more.js:170:21
@@ -402,12 +433,12 @@ Cannot create `PluralTest` element because in property `users` > array element >
                             ^^^^^^^^^^
 
 References:
-   more.js:104:25
-   104|   readonly __fragments: BadFragmentReference<{thing: true, ...}>,
-                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   more.js:35:30
-    35|     ? {readonly __fragments: FragmentReference<V>, ...}
-                                     ^^^^^^^^^^^^^^^^^^^^ [2]
+   more.js:14:21
+    14| declare opaque type BadFragmentReference<T>;
+                            ^^^^^^^^^^^^^^^^^^^^ [1]
+   more.js:13:21
+    13| declare opaque type FragmentReference<T extends FragmentTypeof>;
+                            ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- more.js:194:66
@@ -442,9 +473,9 @@ Cannot create `SingularTest` element because in property `onClick`: `"cb"` [1] i
                                ^^^^ [1]
 
 References:
-   more.js:31:50
-    31| type MapRelayProps<Props> = {[K in keyof Props]: MapRelayProp<Props[K]>};
-                                                         ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   more.js:66:12
+    66|   onClick: () => void,
+                   ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- more.js:200:36
@@ -457,9 +488,9 @@ Cannot create `SingularTest` element because in property `string`: `1` [1] is in
                                            ^ [1]
 
 References:
-   more.js:31:50
-    31| type MapRelayProps<Props> = {[K in keyof Props]: MapRelayProp<Props[K]>};
-                                                         ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   more.js:65:11
+    65|   string: string,
+                  ^^^^^^ [2]
 
 
 

@@ -8,9 +8,9 @@ Cannot call `(new Local()).on` with `1` bound to `name` because `1` [1] is incom
                      ^ [1]
 
 References:
-   lib/modules.d.ts:5:39
-   5|         on<Name extends string>(name: EventNames<Events, Name>): this;
-                                            ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   lib/modules.d.ts:3:72
+   3|     type EventNames<Events, Name extends string> = {} extends Events ? string : Name | (keyof Events & string);
+                                                                             ^^^^^^ [2]
 
 
 

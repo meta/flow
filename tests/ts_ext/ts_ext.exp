@@ -8,9 +8,9 @@ Cannot assign `"not-a-selector"` to `attrBad` because `"not-a-selector"` [1] is 
                                          ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   template_imports.ts:6:16
-   6| const attrBad: AttributeSelector = "not-a-selector"; // ERROR
-                     ^^^^^^^^^^^^^^^^^ [2]
+   template_palette.d.ts:5:33
+   5| export type AttributeSelector = `&[${string}]`;
+                                      ^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- template_imports.ts:8:35
@@ -23,9 +23,9 @@ Cannot assign `"not-a-selector"` to `parentBad` because `"not-a-selector"` [1] i
                                         ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   template_imports.ts:8:18
-   8| const parentBad: ParentSelector = "not-a-selector"; // ERROR
-                       ^^^^^^^^^^^^^^ [2]
+   template_types.ts:2:30
+   2| export type ParentSelector = `${string} &`;
+                                   ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- template_imports.ts:10:31
@@ -39,9 +39,9 @@ Cannot assign `"not-a-selector"` to `selectorBad` because: [incompatible-type]
                                      ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   template_palette.d.ts:6:24
-    6| export type Selector = AttributeSelector | `${string} &`;
-                              ^^^^^^^^^^^^^^^^^ [2]
+   template_palette.d.ts:5:33
+    5| export type AttributeSelector = `&[${string}]`;
+                                       ^^^^^^^^^^^^^^ [2]
    template_palette.d.ts:6:44
     6| export type Selector = AttributeSelector | `${string} &`;
                                                   ^^^^^^^^^^^^^ [3]
@@ -57,9 +57,9 @@ Cannot assign `"wrong-value"` to `unboundedBad` because `"wrong-value"` [1] is i
                                        ^^^^^^^^^^^^^ [1]
 
 References:
-   template_imports.ts:14:21
-   14| const unboundedBad: Unbounded = "wrong-value"; // ERROR
-                           ^^^^^^^^^ [2]
+   template_types.ts:3:25
+    3| export type Unbounded = `prefix-${string}`;
+                               ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- template_imports.ts:18:22
@@ -71,9 +71,9 @@ Cannot assign `"green1"` to `keyBad` because `"green1"` [1] is incompatible with
                             ^^^^^^^^ [1]
 
 References:
-   template_imports.ts:18:15
-   18| const keyBad: Keys = "green1"; // ERROR
-                     ^^^^ [2]
+   template_palette.d.ts:3:20
+    3| export type Keys = `${keyof Names}${1 | 2}`;
+                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ template_interfaces.d.ts:5:47
@@ -128,9 +128,9 @@ Cannot assign `"wrong-value"` to `localBad` because `"wrong-value"` [1] is incom
                                   ^^^^^^^^^^^^^ [1]
 
 References:
-   template_types.ts:7:17
-   7| const localBad: Unbounded = "wrong-value"; // ERROR
-                      ^^^^^^^^^ [2]
+   template_types.ts:3:25
+   3| export type Unbounded = `prefix-${string}`;
+                              ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- ts_syntax.ts:7:1
@@ -145,9 +145,9 @@ References:
    ts_syntax.ts:6:18
    6| declare const y: unknown;
                        ^^^^^^^ [1]
-   ts_syntax.ts:7:13
-   7| y satisfies T; // ERROR: expected - unknown is not empty
-                  ^ [2]
+   ts_syntax.ts:1:10
+   1| type T = never; // OK
+               ^^^^^ [2]
 
 
 

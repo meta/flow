@@ -104,9 +104,9 @@ Cannot cast `'asdf'` to `numType` because `"asdf"` [1] is incompatible with `num
        ^^^^^^ [1]
 
 References:
-   es_declare_module.js:16:11
-   16| 'asdf' as numType; // Error: string ~> number
-                 ^^^^^^^ [2]
+   flow-typed/declares.js:8:26
+    8|   declare type numType = number;
+                                ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- es_declare_module.js:18:9
@@ -160,9 +160,9 @@ Cannot cast `42` to `C` because `42` [1] is incompatible with `C` [2]. [incompat
        ^^ [1]
 
 References:
-   es_declare_module.js:30:7
-   30| 42 as C; // Error: number ~> C
-             ^ [2]
+   flow-typed/declares.js:19:24
+   19|   declare export class C {}
+                              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- es_declare_module.js:32:1
@@ -174,9 +174,9 @@ Cannot cast `42` to `C` because `42` [1] is incompatible with `C` [2]. [incompat
        ^^ [1]
 
 References:
-   es_declare_module.js:32:7
-   32| 42 as CType; // Error: number ~> CType
-             ^^^^^ [2]
+   flow-typed/declares.js:19:24
+   19|   declare export class C {}
+                              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- es_declare_module.js:34:9
@@ -196,9 +196,9 @@ Cannot cast `'asdf'` to `T2` because `"asdf"` [1] is incompatible with `T2` [2].
        ^^^^^^ [1]
 
 References:
-   es_declare_module.js:37:11
-   37| 'asdf' as T2; // Error: string ~> number
-                 ^^ [2]
+   flow-typed/declares.js:20:27
+   20|   declare export type T = number;
+                                 ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- es_declare_module.js:39:9

@@ -43,9 +43,9 @@ References:
    no_prototype_fallback.js:15:44
    15| declare class AnyPrototypeSubclass extends AnyPrototype {} // error: not inheritable
                                                   ^^^^^^^^^^^^ [1]
-   no_prototype_fallback.js:14:27
-   14| declare var AnyPrototype: AnyPrototypeConstructor;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   no_prototype_fallback.js:10:11
+   10| interface AnyPrototypeConstructor {
+                 ^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- this_typed.js:19:1
@@ -61,9 +61,9 @@ References:
    this_typed.js:12:7
    12| class UserBuffer extends Uint8Array {
              ^^^^^^^^^^ [1]
-   this_typed.js:19:30
-   19| new UserBuffer(2).fill(0) as DeclaredBuffer; // error: `UserBuffer` ~> `DeclaredBuffer`
-                                    ^^^^^^^^^^^^^^ [2]
+   this_typed.js:5:15
+    5| declare class DeclaredBuffer extends Uint8Array {
+                     ^^^^^^^^^^^^^^ [2]
 
 
 

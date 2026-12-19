@@ -137,7 +137,7 @@ At file.js:83:13
 file.js:83:13,83:15
 
 At file.js:92:14
-G1 | F1
+F1 | G1
 
 'F1' defined at file.js:6:5
 'G1' defined at file.js:10:5
@@ -145,7 +145,7 @@ G1 | F1
 file.js:92:14,92:16
 
 At file.js:94:14
-((x: Array<string>) => P1) | ((x: Array<string>) => O1)
+((x: Array<string>) => O1) | ((x: Array<string>) => P1)
 
 'O1' defined at file.js:1:20
 'P1' defined at file.js:3:20
@@ -153,7 +153,7 @@ At file.js:94:14
 file.js:94:14,94:16
 
 At file.js:96:14
-G3 | F3
+F3 | G3
 
 'F3' defined at file.js:8:5
 'G3' defined at file.js:12:5
@@ -161,7 +161,7 @@ G3 | F3
 file.js:96:14,96:16
 
 At file.js:98:17
-(G1 & G2 & G3) | (F1 & F2 & F3)
+(F1 & F2 & F3) | (G1 & G2 & G3)
 
 'F1' defined at file.js:6:5
 'F2' defined at file.js:7:5

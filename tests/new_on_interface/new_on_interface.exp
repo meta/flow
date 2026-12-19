@@ -8,12 +8,12 @@ Cannot cast `WrongC` to `Class<Bar>` because in the return value: property `b` i
        ^^^^^^
 
 References:
-   class_position.js:21:11
-   21|   new (): Wrong;
+   class_position.js:17:11
+   17| interface Wrong {
                  ^^^^^ [1]
-   class_position.js:24:17
-   24| WrongC as Class<Bar>; // ERROR: the construct signature returns Wrong, not Bar
-                       ^^^ [2]
+   class_position.js:5:11
+    5| interface Bar {
+                 ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- class_position.js:42:1
@@ -26,12 +26,12 @@ exists in `Bar` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^
 
 References:
-   class_position.js:21:11
-   21|   new (): Wrong;
+   class_position.js:17:11
+   17| interface Wrong {
                  ^^^^^ [1]
-   class_position.js:42:25
-   42| InheritsWrongC as Class<Bar>; // ERROR: the inherited signature returns Wrong, not Bar
-                               ^^^ [2]
+   class_position.js:5:11
+    5| interface Bar {
+                 ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- class_position.js:57:1
@@ -45,15 +45,15 @@ Cannot cast `MultiC` to `Class<Bar>` because: [incompatible-type]
        ^^^^^^
 
 References:
-   class_position.js:52:20
-   52|   new (x: string): Str;
-                          ^^^ [1]
-   class_position.js:57:17
-   57| MultiC as Class<Bar>; // ERROR: no construct overload returns Bar
-                       ^^^ [2]
-   class_position.js:53:20
-   53|   new (x: number): Num;
-                          ^^^ [3]
+   class_position.js:45:11
+   45| interface Str {
+                 ^^^ [1]
+   class_position.js:5:11
+    5| interface Bar {
+                 ^^^ [2]
+   class_position.js:48:11
+   48| interface Num {
+                 ^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------- class_position.js:64:1
@@ -66,9 +66,9 @@ missing in `Plain` [1] but exists in `Class<Bar>` [2]. [incompatible-type]
        ^^^^^
 
 References:
-   class_position.js:63:22
-   63| declare const plain: Plain;
-                            ^^^^^ [1]
+   class_position.js:60:11
+   60| interface Plain {
+                 ^^^^^ [1]
    class_position.js:64:10
    64| plain as Class<Bar>; // ERROR
                 ^^^^^^^^^^ [2]
@@ -83,9 +83,9 @@ Cannot cast `cls` to `Class<Cls>` because `Cls` [1] is incompatible with `Class<
        ^^^
 
 References:
-   class_position.js:68:20
-   68| declare const cls: Cls;
-                          ^^^ [1]
+   class_position.js:67:15
+   67| declare class Cls {}
+                     ^^^ [1]
    class_position.js:69:8
    69| cls as Class<Cls>; // ERROR
               ^^^^^^^^^^ [2]
@@ -100,9 +100,9 @@ Cannot get `derived.nope` because property `nope` is missing in `Derived` [1]. [
                ^^^^
 
 References:
-   extends_ctor.js:18:24
-   18| declare const derived: Derived;
-                              ^^^^^^^ [1]
+   extends_ctor.js:15:15
+   15| declare class Derived extends BarC {
+                     ^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- extends_ctor.js:37:11
@@ -114,9 +114,9 @@ Cannot get `fromProto.p` because property `p` is missing in `FromProto` [1]. [pr
                  ^
 
 References:
-   extends_ctor.js:35:26
-   35| declare const fromProto: FromProto;
-                                ^^^^^^^^^ [1]
+   extends_ctor.js:34:15
+   34| declare class FromProto extends ProtoC {}
+                     ^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- extends_ctor.js:51:11
@@ -128,9 +128,9 @@ Cannot get `fromMulti.b` because property `b` is missing in `FromMulti` [1]. [pr
                  ^
 
 References:
-   extends_ctor.js:49:26
-   49| declare const fromMulti: FromMulti;
-                                ^^^^^^^^^ [1]
+   extends_ctor.js:48:15
+   48| declare class FromMulti extends MultiC {}
+                     ^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- extends_ctor.js:65:13
@@ -159,9 +159,9 @@ References:
    extends_ctor.js:72:34
    72| declare class NotDerived extends plain {} // ERROR
                                         ^^^^^ [1]
-   extends_ctor.js:71:22
-   71| declare const plain: Plain;
-                            ^^^^^ [3]
+   extends_ctor.js:68:11
+   68| interface Plain {
+                 ^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- extends_ctor.js:86:1
@@ -283,9 +283,9 @@ Cannot get `BarC.nope` because property `nope` is missing in `BarCtor` [1]. [pro
             ^^^^
 
 References:
-   function_members.js:11:21
-   11| declare const BarC: BarCtor;
-                           ^^^^^^^ [1]
+   function_members.js:8:11
+    8| interface BarCtor {
+                 ^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- function_members.js:36:7
@@ -297,9 +297,9 @@ Cannot get `plain.name` because property `name` is missing in `Plain` [1]. [prop
              ^^^^
 
 References:
-   function_members.js:35:22
-   35| declare const plain: Plain;
-                            ^^^^^ [1]
+   function_members.js:32:11
+   32| interface Plain {
+                 ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- new_on_interface.js:16:7
@@ -348,9 +348,9 @@ Cannot use `new` on `NotConstructable` [1]. Only classes and interfaces with a c
            ^^
 
 References:
-   new_on_interface.js:31:19
-   31| declare const nc: NotConstructable;
-                         ^^^^^^^^^^^^^^^^ [1]
+   new_on_interface.js:28:11
+   28| interface NotConstructable {
+                 ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- new_on_interface.js:39:1

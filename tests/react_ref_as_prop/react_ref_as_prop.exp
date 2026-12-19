@@ -41,9 +41,9 @@ Cannot cast object literal to `React.ComponentProps<component(foo: string, ref: 
         ^^^^^^^^^ [1]
 
 References:
-   implicit_instantiation.js:13:16
-   13| ({foo: ''}) as React.ComponentProps<typeof IdMappedFnWithRequiredRefProp>; // error: missing ref prop
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   fn_components.js:3:54
+    3| declare export function FnWithRequiredRefProp(props: {foo: string, ref: React.RefSetter<HTMLElement>}): React.Node;
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:14:2
@@ -56,9 +56,9 @@ literal [1] but exists in `{readonly foo: string}` [2]. [incompatible-type]
         ^^ [1]
 
 References:
-   implicit_instantiation.js:14:9
-   14| ({}) as React.ComponentProps<typeof IdMappedFnWithoutRefProp>; // error: missing foo prop
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   fn_components.js:1:49
+    1| declare export function FnWithoutRefProp(props: {foo: string}): React.Node;
+                                                       ^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:15:2
@@ -72,9 +72,9 @@ property `foo` is missing in object literal [1] but exists in
         ^^ [1]
 
 References:
-   implicit_instantiation.js:15:9
-   15| ({}) as React.ComponentProps<typeof IdMappedFnWithOptionalRefProp>; // error: missing foo prop
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   fn_components.js:2:54
+    2| declare export function FnWithOptionalRefProp(props: {foo: string, ref?: React.RefSetter<HTMLElement>}): React.Node;
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:16:2
@@ -88,9 +88,9 @@ properties `foo` and `ref` are missing in object literal [1] but exist in
         ^^ [1]
 
 References:
-   implicit_instantiation.js:16:9
-   16| ({}) as React.ComponentProps<typeof IdMappedFnWithRequiredRefProp>; // error: missing foo prop
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   fn_components.js:3:54
+    3| declare export function FnWithRequiredRefProp(props: {foo: string, ref: React.RefSetter<HTMLElement>}): React.Node;
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:18:1
@@ -99,13 +99,13 @@ Cannot cast `null` to `React.ElementRef<component(foo: string)>` because `null` 
 `undefined` [2]. [incompatible-type]
 
    implicit_instantiation.js:18:1
-   18| null as React.ElementRef<typeof IdMappedFnWithoutRefProp>; // error: null ~> void
-       ^^^^ [1]
+    18| null as React.ElementRef<typeof IdMappedFnWithoutRefProp>; // error: null ~> void
+        ^^^^ [1]
 
 References:
-   implicit_instantiation.js:18:9
-   18| null as React.ElementRef<typeof IdMappedFnWithoutRefProp>; // error: null ~> void
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:137:11
+   137|         : undefined
+                  ^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:19:5
@@ -135,9 +135,9 @@ Cannot cast object literal to `React.ComponentProps<component(foo: string, ref: 
         ^^^^^^^^^ [1]
 
 References:
-   implicit_instantiation.js:32:16
-   32| ({foo: ''}) as React.ComponentProps<typeof IdMappedCompWithRequiredRefProp>; // error: missing ref prop
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   component_syntax_components.js:3:49
+    3| declare export component CompWithRequiredRefProp(foo: string, ref: React.RefSetter<HTMLElement>);
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:33:2
@@ -150,9 +150,9 @@ literal [1] but exists in `{readonly foo: string}` [2]. [incompatible-type]
         ^^ [1]
 
 References:
-   implicit_instantiation.js:33:9
-   33| ({}) as React.ComponentProps<typeof IdMappedCompWithoutRefProp>; // error: missing foo prop
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   component_syntax_components.js:1:44
+    1| declare export component CompWithoutRefProp(foo: string);
+                                                  ^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:34:2
@@ -166,9 +166,9 @@ property `foo` is missing in object literal [1] but exists in
         ^^ [1]
 
 References:
-   implicit_instantiation.js:34:9
-   34| ({}) as React.ComponentProps<typeof IdMappedCompWithOptionalRefProp>; // error: missing foo prop
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   component_syntax_components.js:2:49
+    2| declare export component CompWithOptionalRefProp(foo: string, ref?: React.RefSetter<HTMLElement>);
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:35:2
@@ -182,9 +182,9 @@ properties `foo` and `ref` are missing in object literal [1] but exist in
         ^^ [1]
 
 References:
-   implicit_instantiation.js:35:9
-   35| ({}) as React.ComponentProps<typeof IdMappedCompWithRequiredRefProp>; // error: missing foo prop
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   component_syntax_components.js:3:49
+    3| declare export component CompWithRequiredRefProp(foo: string, ref: React.RefSetter<HTMLElement>);
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:37:1
@@ -193,13 +193,13 @@ Cannot cast `null` to `React.ElementRef<component(foo: string)>` because `null` 
 `undefined` [2]. [incompatible-type]
 
    implicit_instantiation.js:37:1
-   37| null as React.ElementRef<typeof IdMappedCompWithoutRefProp>; // error: null ~> empty
-       ^^^^ [1]
+    37| null as React.ElementRef<typeof IdMappedCompWithoutRefProp>; // error: null ~> empty
+        ^^^^ [1]
 
 References:
-   implicit_instantiation.js:37:9
-   37| null as React.ElementRef<typeof IdMappedCompWithoutRefProp>; // error: null ~> empty
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:137:11
+   137|         : undefined
+                  ^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- implicit_instantiation.js:38:5

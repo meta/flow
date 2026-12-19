@@ -9,9 +9,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 
    fakelib/type_aliases.js:1:45
     1| type $jsx<C> = ExactReactElement_DEPRECATED<C>; // error: C is not known to be an element type
-                                                   ^ [1]
+                                                   ^
 
 References:
+   fakelib/type_aliases.js:1:11
+    1| type $jsx<C> = ExactReactElement_DEPRECATED<C>; // error: C is not known to be an element type
+                 ^ [1]
    <BUILTINS>/react.js:44:5
    44|   | component(...empty);
            ^^^^^^^^^^^^^^^^^^^ [2]
@@ -29,9 +32,9 @@ Cannot assign `3` to `x.foo` because property `foo` is missing in `{}` [1]. [pro
          ^^^
 
 References:
-   argless_function.js:9:18
-    9| declare const x: React.ComponentProps<typeof Component>;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   argless_function.js:5:23
+    5| function Component(): React.Node { return null; }
+                             ^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- bad_default_props.js:15:18
@@ -108,9 +111,9 @@ References:
    35|
    36| }
        ^ [2]
-   classes.js:7:42
-    7| class Foo extends React.Component<Props, State> {
-                                                ^^^^^ [3]
+   classes.js:5:14
+    5| type State = { y: number, ... };
+                    ^^^^^^^^^^^^^^^^^^ [3]
    classes.js:23:15
    23|   setState(o: { y_: string, ... }): void { }
                      ^^^^^^^^^^^^^^^^^^^ [4]
@@ -313,9 +316,9 @@ Cannot assign `0` to `Foo.defaultProps` because `0` [1] is incompatible with `De
                           ^ [1]
 
 References:
-   classes.js:8:24
-    8|   static defaultProps: DefaultProps;
-                              ^^^^^^^^^^^^ [2]
+   classes.js:3:21
+    3| type DefaultProps = { ...};
+                           ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- classes.js:39:32
@@ -325,16 +328,22 @@ Cannot create `Foo` element because property `x` is missing in `{...}` [1] but e
 [incompatible-type]
 
    classes.js:39:32
-   39| var foo: React.MixedElement = <Foo/>;
-                                      ^^^
+    39| var foo: React.MixedElement = <Foo/>;
+                                       ^^^
 
 References:
    classes.js:39:31
-   39| var foo: React.MixedElement = <Foo/>;
-                                     ^^^^^^ [1]
-   classes.js:7:7
-    7| class Foo extends React.Component<Props, State> {
-             ^^^ [2]
+    39| var foo: React.MixedElement = <Foo/>;
+                                      ^^^^^^ [1]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- import-react.js:13:21
@@ -393,13 +402,13 @@ Error --------------------------------------------------------------------------
 Cannot assign `null` to `_y` because `null` [1] is incompatible with `undefined` [2]. [incompatible-type]
 
    object_component.js:19:47
-   19| const _y: React.ElementRef<ObjectComponent> = null; // Error, ref is undefined
-                                                     ^^^^ [1]
+    19| const _y: React.ElementRef<ObjectComponent> = null; // Error, ref is undefined
+                                                      ^^^^ [1]
 
 References:
-   object_component.js:19:11
-   19| const _y: React.ElementRef<ObjectComponent> = null; // Error, ref is undefined
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:137:11
+   137|         : undefined
+                  ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- object_component.js:23:59
@@ -412,9 +421,9 @@ Cannot assign object literal to `_badProps2` because property `baz` is extra in 
                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_component.js:23:19
-   23| const _badProps2: React.ComponentProps<ObjectComponent> = {bar: 3, foo: 3, baz: 3}; // Error extra baz
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   object_component.js:8:11
+    8|   (props: {foo?: number, bar: number}): React.Node,
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- props4.js:6:11
@@ -434,7 +443,7 @@ References:
 Error --------------------------------------------------------------------------------------------------- props4.js:14:2
 
 Cannot create `Example` element because property `bar` is missing in `{foo: "foo"}` [1] but exists in
-`{readonly bar: string, readonly ref?: React.RefSetter<Example>, ...}` [2]. [incompatible-type]
+`{readonly bar: string, readonly ref?: React.RefSetter<Example>, ...}` [1]. [incompatible-type]
 
    props4.js:14:2
    14| <Example foo="foo" />;
@@ -444,9 +453,6 @@ References:
    props4.js:14:1
    14| <Example foo="foo" />;
        ^^^^^^^^^^^^^^^^^^^^^ [1]
-   props4.js:8:7
-    8| class Example extends React.Component<{ bar: string, ... }> {
-             ^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- state5.js:5:23
@@ -486,9 +492,9 @@ References:
    state6.js:5:33
     5| type State = {foo: number, bar: number};
                                        ^^^^^^ [2]
-   state6.js:11:64
-   11| class MyComponent extends React.Component<{prop: number, ...}, State> {
-                                                                      ^^^^^ [4]
+   state6.js:5:14
+    5| type State = {foo: number, bar: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error -------------------------------------------------------------------------------------------------- state6.js:31:29
@@ -500,9 +506,9 @@ Cannot get `prevState.nope` because property `nope` is missing in `State` [1]. [
                                    ^^^^
 
 References:
-   state6.js:11:64
-   11| class MyComponent extends React.Component<{prop: number, ...}, State> {
-                                                                      ^^^^^ [1]
+   state6.js:5:14
+    5| type State = {foo: number, bar: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- state6.js:34:25
@@ -519,7 +525,7 @@ References:
                                                  ^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------------- state6.js:39:26
+Error -------------------------------------------------------------------------------------------------- state6.js:39:19
 
 Cannot call `this.setState` with `any` bound to `partialState` because: [incompatible-type]
  - Either in the first parameter: `number` [1] is incompatible with `State` [2].
@@ -528,17 +534,20 @@ Cannot call `this.setState` with `any` bound to `partialState` because: [incompa
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   state6.js:39:26
+   state6.js:39:19
    39|     this.setState(any as StateUpdater3); // Error: It has the wrong signature
-                                ^^^^^^^^^^^^^ [3]
+                         ^^^^^^^^^^^^^^^^^^^^
 
 References:
    state6.js:9:27
     9| type StateUpdater3 = {(n: number): number, foo: number, bar: number, ...};
                                  ^^^^^^ [1]
-   state6.js:11:64
-   11| class MyComponent extends React.Component<{prop: number, ...}, State> {
-                                                                      ^^^^^ [2]
+   state6.js:5:14
+    5| type State = {foo: number, bar: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   state6.js:9:22
+    9| type StateUpdater3 = {(n: number): number, foo: number, bar: number, ...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- state6.js:45:2
@@ -551,9 +560,9 @@ Cannot cast function to `Partial<State>` because inexact `() => void` [1] is inc
         ^^^^^^^^ [1]
 
 References:
-   state6.js:45:23
-   45| (() => {}) as Partial<State>; // Error: Functions are not a valid object shape.
-                             ^^^^^ [2]
+   state6.js:5:14
+    5| type State = {foo: number, bar: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 

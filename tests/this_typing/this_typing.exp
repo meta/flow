@@ -8,12 +8,12 @@ incompatible with `I_Function_this` [2]. [incompatible-type]
        ^^^
 
 References:
-   class_interface_subtyping.js:24:26
-   24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
-   class_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   class_interface_subtyping.js:23:7
+   23| class C_Function_this {
+             ^^^^^^^^^^^^^^^ [1]
+   class_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- class_interface_subtyping.js:51:1
@@ -26,12 +26,12 @@ incompatible with `I_Method_this` [2]. [incompatible-type]
        ^^^
 
 References:
-   class_interface_subtyping.js:24:26
-   24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
-   class_interface_subtyping.js:6:14
-    6|     x(this : I_Method_this) : void
-                    ^^^^^^^^^^^^^ [2]
+   class_interface_subtyping.js:23:7
+   23| class C_Function_this {
+             ^^^^^^^^^^^^^^^ [1]
+   class_interface_subtyping.js:5:11
+    5| interface I_Method_this {
+                 ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- class_interface_subtyping.js:52:1
@@ -44,9 +44,9 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   class_interface_subtyping.js:24:26
-   24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
+   class_interface_subtyping.js:23:7
+   23| class C_Function_this {
+             ^^^^^^^^^^^^^^^ [1]
    class_interface_subtyping.js:10:26
    10|     readonly x : (this : unknown) => void
                                 ^^^^^^^ [2]
@@ -62,9 +62,9 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   class_interface_subtyping.js:24:26
-   24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
+   class_interface_subtyping.js:23:7
+   23| class C_Function_this {
+             ^^^^^^^^^^^^^^^ [1]
    class_interface_subtyping.js:14:14
    14|     x(this : unknown) : void
                     ^^^^^^^ [2]
@@ -80,12 +80,12 @@ incompatible with `I_Function_this` [2]. [incompatible-type]
        ^^^
 
 References:
-   class_interface_subtyping.js:28:14
-   28|     x(this : C_Method_this) : void {}
-                    ^^^^^^^^^^^^^ [1]
-   class_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   class_interface_subtyping.js:27:7
+   27| class C_Method_this {
+             ^^^^^^^^^^^^^ [1]
+   class_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- class_interface_subtyping.js:58:1
@@ -98,9 +98,9 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   class_interface_subtyping.js:28:14
-   28|     x(this : C_Method_this) : void {}
-                    ^^^^^^^^^^^^^ [1]
+   class_interface_subtyping.js:27:7
+   27| class C_Method_this {
+             ^^^^^^^^^^^^^ [1]
    class_interface_subtyping.js:10:26
    10|     readonly x : (this : unknown) => void
                                 ^^^^^^^ [2]
@@ -119,9 +119,9 @@ References:
    class_interface_subtyping.js:40:26
    40|     readonly x : (this : empty) => void
                                 ^^^^^ [1]
-   class_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   class_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- class_interface_subtyping.js:75:1
@@ -137,9 +137,9 @@ References:
    class_interface_subtyping.js:40:26
    40|     readonly x : (this : empty) => void
                                 ^^^^^ [1]
-   class_interface_subtyping.js:6:14
-    6|     x(this : I_Method_this) : void
-                    ^^^^^^^^^^^^^ [2]
+   class_interface_subtyping.js:5:11
+    5| interface I_Method_this {
+                 ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- class_interface_subtyping.js:76:1
@@ -536,7 +536,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------- class_poly_method.js:28:5
 
-Cannot define method `foo` [1] on `B` because in type argument `T` [2]: `unknown` [2] is incompatible with `T` [2].
+Cannot define method `foo` [1] on `B` because in type argument `T` [2]: `unknown` [2] is incompatible with `X` [2].
 [incompatible-type]
 
    class_poly_method.js:28:5
@@ -551,7 +551,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------- class_poly_method.js:28:5
 
-Cannot define method `foo` [1] on `B` because in type argument `T` [2]: `unknown` [2] is incompatible with `X` [2].
+Cannot define method `foo` [1] on `B` because in type argument `T` [2]: `unknown` [3] is incompatible with `T` [2].
 [incompatible-type]
 
    class_poly_method.js:28:5
@@ -562,6 +562,9 @@ References:
    class_poly_method.js:27:17
    27| declare class B<T> {
                        ^ [2]
+   class_poly_method.js:28:9
+   28|     foo<X>(this: B<X>) : void
+               ^ [3]
 
 
 Error ------------------------------------------------------------------------ declare_class_interface_subtyping.js:54:1
@@ -574,12 +577,12 @@ incompatible with `I_Function_this` [2]. [incompatible-type]
        ^^^
 
 References:
-   declare_class_interface_subtyping.js:24:26
-   24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
-   declare_class_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   declare_class_interface_subtyping.js:23:15
+   23| declare class C_Function_this {
+                     ^^^^^^^^^^^^^^^ [1]
+   declare_class_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------ declare_class_interface_subtyping.js:55:1
@@ -592,12 +595,12 @@ incompatible with `I_Method_this` [2]. [incompatible-type]
        ^^^
 
 References:
-   declare_class_interface_subtyping.js:24:26
-   24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
-   declare_class_interface_subtyping.js:6:14
-    6|     x(this : I_Method_this) : void
-                    ^^^^^^^^^^^^^ [2]
+   declare_class_interface_subtyping.js:23:15
+   23| declare class C_Function_this {
+                     ^^^^^^^^^^^^^^^ [1]
+   declare_class_interface_subtyping.js:5:11
+    5| interface I_Method_this {
+                 ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------ declare_class_interface_subtyping.js:56:1
@@ -610,9 +613,9 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   declare_class_interface_subtyping.js:24:26
-   24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
+   declare_class_interface_subtyping.js:23:15
+   23| declare class C_Function_this {
+                     ^^^^^^^^^^^^^^^ [1]
    declare_class_interface_subtyping.js:10:26
    10|     readonly x : (this : unknown) => void
                                 ^^^^^^^ [2]
@@ -628,9 +631,9 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   declare_class_interface_subtyping.js:24:26
-   24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
+   declare_class_interface_subtyping.js:23:15
+   23| declare class C_Function_this {
+                     ^^^^^^^^^^^^^^^ [1]
    declare_class_interface_subtyping.js:14:14
    14|     x(this : unknown) : void
                     ^^^^^^^ [2]
@@ -646,12 +649,12 @@ incompatible with `I_Function_this` [2]. [incompatible-type]
        ^^^
 
 References:
-   declare_class_interface_subtyping.js:28:14
-   28|     x(this : C_Method_this) : void
-                    ^^^^^^^^^^^^^ [1]
-   declare_class_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   declare_class_interface_subtyping.js:27:15
+   27| declare class C_Method_this {
+                     ^^^^^^^^^^^^^ [1]
+   declare_class_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------ declare_class_interface_subtyping.js:62:1
@@ -664,9 +667,9 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   declare_class_interface_subtyping.js:28:14
-   28|     x(this : C_Method_this) : void
-                    ^^^^^^^^^^^^^ [1]
+   declare_class_interface_subtyping.js:27:15
+   27| declare class C_Method_this {
+                     ^^^^^^^^^^^^^ [1]
    declare_class_interface_subtyping.js:10:26
    10|     readonly x : (this : unknown) => void
                                 ^^^^^^^ [2]
@@ -685,9 +688,9 @@ References:
    declare_class_interface_subtyping.js:40:26
    40|     readonly x : (this : empty) => void
                                 ^^^^^ [1]
-   declare_class_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   declare_class_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------ declare_class_interface_subtyping.js:79:1
@@ -703,9 +706,9 @@ References:
    declare_class_interface_subtyping.js:40:26
    40|     readonly x : (this : empty) => void
                                 ^^^^^ [1]
-   declare_class_interface_subtyping.js:6:14
-    6|     x(this : I_Method_this) : void
-                    ^^^^^^^^^^^^^ [2]
+   declare_class_interface_subtyping.js:5:11
+    5| interface I_Method_this {
+                 ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------ declare_class_interface_subtyping.js:80:1
@@ -1042,14 +1045,14 @@ References:
        ^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:13:1
+Error ----------------------------------------------------------------------------------------- declare_function.js:13:7
 
 Cannot call `myFun.apply` because in the `this` parameter > property `prop`: `number` [1] is incompatible with
 `boolean` [2]. [incompatible-type]
 
-   declare_function.js:13:1
+   declare_function.js:13:7
    13| myFun.apply({prop: true}, [] as Array<number>); // Error - boolean ~> number
-       ^^^^^
+             ^^^^^
 
 References:
    declare_function.js:1:46
@@ -1076,14 +1079,14 @@ References:
        ^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:14:1
+Error ----------------------------------------------------------------------------------------- declare_function.js:14:7
 
 Cannot call `myFun.call` because in the `this` parameter > property `prop`: `number` [1] is incompatible with
 `boolean` [2]. [incompatible-type]
 
-   declare_function.js:14:1
+   declare_function.js:14:7
    14| myFun.call({prop: true}); // Error - boolean ~> number
-       ^^^^^
+             ^^^^
 
 References:
    declare_function.js:1:46
@@ -1148,14 +1151,14 @@ References:
        ^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:16:1
+Error ---------------------------------------------------------------------------------------- declare_function.js:16:11
 
 Cannot call `myPolyFun.apply` because in the `this` parameter > property `prop`: `number` [1] is incompatible with
 `boolean` [2]. [incompatible-type]
 
-   declare_function.js:16:1
+   declare_function.js:16:11
    16| myPolyFun.apply({prop: true}, [] as Array<number>); // Error - boolean ~> number
-       ^^^^^^^^^
+                 ^^^^^
 
 References:
    declare_function.js:2:53
@@ -1182,14 +1185,14 @@ References:
        ^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:17:1
+Error ---------------------------------------------------------------------------------------- declare_function.js:17:11
 
 Cannot call `myPolyFun.call` because in the `this` parameter > property `prop`: `number` [1] is incompatible with
 `boolean` [2]. [incompatible-type]
 
-   declare_function.js:17:1
+   declare_function.js:17:11
    17| myPolyFun.call({prop: true}); // Error - boolean ~> number
-       ^^^^^^^^^
+                 ^^^^
 
 References:
    declare_function.js:2:53
@@ -1258,14 +1261,14 @@ References:
        ^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:20:1
+Error ----------------------------------------------------------------------------------------- declare_function.js:20:7
 
 Cannot call `myFun.apply` because in the `this` parameter: `{readonly prop: number, ...}` [1] is incompatible with
 `undefined` [2]. [incompatible-type]
 
-   declare_function.js:20:1
+   declare_function.js:20:7
    20| myFun.apply(); // Error - void ~> number
-       ^^^^^
+             ^^^^^
 
 References:
    declare_function.js:1:30
@@ -1292,14 +1295,14 @@ References:
        ^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:21:1
+Error ----------------------------------------------------------------------------------------- declare_function.js:21:7
 
 Cannot call `myFun.call` because in the `this` parameter: `{readonly prop: number, ...}` [1] is incompatible with
 `undefined` [2]. [incompatible-type]
 
-   declare_function.js:21:1
+   declare_function.js:21:7
    21| myFun.call(); // Error - void ~> number
-       ^^^^^
+             ^^^^
 
 References:
    declare_function.js:1:30
@@ -1368,14 +1371,14 @@ References:
        ^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:23:1
+Error ---------------------------------------------------------------------------------------- declare_function.js:23:11
 
 Cannot call `myPolyFun.apply` because in the `this` parameter: `{readonly prop: number, ...}` [1] is incompatible with
 `undefined` [2]. [incompatible-type]
 
-   declare_function.js:23:1
+   declare_function.js:23:11
    23| myPolyFun.apply(); // Error - void ~> number
-       ^^^^^^^^^
+                 ^^^^^
 
 References:
    declare_function.js:2:37
@@ -1402,14 +1405,14 @@ References:
        ^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:24:1
+Error ---------------------------------------------------------------------------------------- declare_function.js:24:11
 
 Cannot call `myPolyFun.call` because in the `this` parameter: `{readonly prop: number, ...}` [1] is incompatible with
 `undefined` [2]. [incompatible-type]
 
-   declare_function.js:24:1
+   declare_function.js:24:11
    24| myPolyFun.call(); // Error - void ~> number
-       ^^^^^^^^^
+                 ^^^^
 
 References:
    declare_function.js:2:37
@@ -1456,25 +1459,22 @@ Error --------------------------------------------------------------------------
 
 Cannot call `x.bind` because: [incompatible-type]
  - Either `""` [1] is incompatible with `number` [2].
- - Or in the `this` parameter: `number` [3] is incompatible with `string` [1].
+ - Or in the `this` parameter: `number` [2] is incompatible with `string` [1].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    function_type.js:5:4
-     5| (x.bind("")()); // error: number incompatible with string
-           ^^^^
+   5| (x.bind("")()); // error: number incompatible with string
+         ^^^^
 
 References:
    function_type.js:5:9
-     5| (x.bind("")()); // error: number incompatible with string
-                ^^ [1]
-   <BUILTINS>/lib.es5.js:344:31
-   344|     bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
-                                      ^^^^^^^^^^^^^^^^^^^^ [2]
+   5| (x.bind("")()); // error: number incompatible with string
+              ^^ [1]
    function_type.js:2:27
-     2| declare const x : (this : number) => void;
-                                  ^^^^^^ [3]
+   2| declare const x : (this : number) => void;
+                                ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- function_type.js:5:4
@@ -1513,25 +1513,22 @@ Error --------------------------------------------------------------------------
 
 Cannot call `y.bind` because: [incompatible-type]
  - Either `""` [1] is incompatible with `number` [2].
- - Or in the `this` parameter: `number` [3] is incompatible with `string` [1].
+ - Or in the `this` parameter: `number` [2] is incompatible with `string` [1].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    function_type.js:12:3
-    12| y.bind(""); // error: number incompatible with string
-          ^^^^
+   12| y.bind(""); // error: number incompatible with string
+         ^^^^
 
 References:
    function_type.js:12:8
-    12| y.bind(""); // error: number incompatible with string
-               ^^ [1]
-   <BUILTINS>/lib.es5.js:344:31
-   344|     bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
-                                      ^^^^^^^^^^^^^^^^^^^^ [2]
+   12| y.bind(""); // error: number incompatible with string
+              ^^ [1]
    function_type.js:10:21
-    10| declare const y : F<number>;
-                            ^^^^^^ [3]
+   10| declare const y : F<number>;
+                           ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- function_type.js:12:3
@@ -1576,13 +1573,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `z.bind(...)()` to `number` because `Object` [1] is incompatible with `number` [2]. [incompatible-type]
 
    function_type.js:18:1
-   18| z.bind(3)() as number;
-       ^^^^^^^^^^^ [1]
+    18| z.bind(3)() as number;
+        ^^^^^^^^^^^
 
 References:
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    function_type.js:18:16
-   18| z.bind(3)() as number;
-                      ^^^^^^ [2]
+    18| z.bind(3)() as number;
+                       ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- function_type.js:18:3
@@ -1606,13 +1606,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `z.bind(...)()` to `string` because `Object` [1] is incompatible with `string` [2]. [incompatible-type]
 
    function_type.js:19:1
-   19| z.bind("")() as string;
-       ^^^^^^^^^^^^ [1]
+    19| z.bind("")() as string;
+        ^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    function_type.js:19:17
-   19| z.bind("")() as string;
-                       ^^^^^^ [2]
+    19| z.bind("")() as string;
+                        ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- function_type.js:19:3
@@ -1636,13 +1639,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `z.bind(...)()` to `string` because `Object` [1] is incompatible with `string` [2]. [incompatible-type]
 
    function_type.js:20:1
-   20| z.bind(3)() as string; // error: number incompatible with string
-       ^^^^^^^^^^^ [1]
+    20| z.bind(3)() as string; // error: number incompatible with string
+        ^^^^^^^^^^^
 
 References:
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    function_type.js:20:16
-   20| z.bind(3)() as string; // error: number incompatible with string
-                      ^^^^^^ [2]
+    20| z.bind(3)() as string; // error: number incompatible with string
+                       ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- function_type.js:20:3
@@ -1666,13 +1672,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `z.bind(...)()` to `number` because `Object` [1] is incompatible with `number` [2]. [incompatible-type]
 
    function_type.js:21:1
-   21| z.bind("")() as number; // error: number incompatible with string
-       ^^^^^^^^^^^^ [1]
+    21| z.bind("")() as number; // error: number incompatible with string
+        ^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    function_type.js:21:17
-   21| z.bind("")() as number; // error: number incompatible with string
-                       ^^^^^^ [2]
+    21| z.bind("")() as number; // error: number incompatible with string
+                        ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- function_type.js:21:3
@@ -1745,7 +1754,7 @@ References:
 
 Error ---------------------------------------------------------------------------------- incompatible_this_param.js:5:10
 
-Cannot define method `foo4` [1] on `A` because `Class<this>` [2] is incompatible with `A` [3]. [incompatible-type]
+Cannot define method `foo4` [1] on `A` because `Class<this>` [2] is incompatible with `A` [2]. [incompatible-type]
 
    incompatible_this_param.js:5:10
    5|   static foo4(this : A) {} // error
@@ -1755,9 +1764,6 @@ References:
    incompatible_this_param.js:1:7
    1| class A {
             ^ [2]
-   incompatible_this_param.js:5:22
-   5|   static foo4(this : A) {} // error
-                           ^ [3]
 
 
 Error ----------------------------------------------------------------------------------- incompatible_this_param.js:7:3
@@ -1779,7 +1785,7 @@ References:
 
 Error ----------------------------------------------------------------------------------- incompatible_this_param.js:9:3
 
-Cannot define method `bar4` [1] on `A` because `A` [2] is incompatible with class `A` [3]. [incompatible-type]
+Cannot define method `bar4` [1] on `A` because `A` [2] is incompatible with class `A` [2]. [incompatible-type]
 
    incompatible_this_param.js:9:3
    9|   bar4 (this : typeof A) {} // error
@@ -1789,9 +1795,6 @@ References:
    incompatible_this_param.js:1:7
    1| class A {
             ^ [2]
-   incompatible_this_param.js:9:16
-   9|   bar4 (this : typeof A) {} // error
-                     ^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------- incompatible_this_param.js:14:10
@@ -1813,7 +1816,7 @@ References:
 
 Error --------------------------------------------------------------------------------- incompatible_this_param.js:16:10
 
-Cannot define method `foo4` [1] on `B` because `Class<this>` [2] is incompatible with `B` [3]. [incompatible-type]
+Cannot define method `foo4` [1] on `B` because `Class<this>` [2] is incompatible with `B` [2]. [incompatible-type]
 
    incompatible_this_param.js:16:10
    16|   static foo4(this : B) : void, // error
@@ -1823,9 +1826,6 @@ References:
    incompatible_this_param.js:12:15
    12| declare class B {
                      ^ [2]
-   incompatible_this_param.js:16:22
-   16|   static foo4(this : B) : void, // error
-                            ^ [3]
 
 
 Error ---------------------------------------------------------------------------------- incompatible_this_param.js:18:3
@@ -1847,7 +1847,7 @@ References:
 
 Error ---------------------------------------------------------------------------------- incompatible_this_param.js:20:3
 
-Cannot define method `bar4` [1] on `B` because `B` [2] is incompatible with class `B` [3]. [incompatible-type]
+Cannot define method `bar4` [1] on `B` because `B` [2] is incompatible with class `B` [2]. [incompatible-type]
 
    incompatible_this_param.js:20:3
    20|   bar4 (this : typeof B) : void // error
@@ -1857,9 +1857,6 @@ References:
    incompatible_this_param.js:12:15
    12| declare class B {
                      ^ [2]
-   incompatible_this_param.js:20:16
-   20|   bar4 (this : typeof B) : void // error
-                      ^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------- incompatible_this_param.js:25:3
@@ -2157,12 +2154,15 @@ subtype of `C_Function_this` [2]. Class instances are not subtypes of object typ
        ^^^
 
 References:
-   object_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
-   object_interface_subtyping.js:24:26
+   object_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [1]
+   object_interface_subtyping.js:23:24
+                              v
+   23| type C_Function_this = {
    24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   25| , ...}
+       -----^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_interface_subtyping.js:56:1
@@ -2176,12 +2176,15 @@ subtype of `C_Function_this` [2]. Class instances are not subtypes of object typ
        ^^^
 
 References:
-   object_interface_subtyping.js:6:14
-    6|     x(this : I_Method_this) : void
-                    ^^^^^^^^^^^^^ [1]
-   object_interface_subtyping.js:24:26
+   object_interface_subtyping.js:5:11
+    5| interface I_Method_this {
+                 ^^^^^^^^^^^^^ [1]
+   object_interface_subtyping.js:23:24
+                              v
+   23| type C_Function_this = {
    24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   25| , ...}
+       -----^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_interface_subtyping.js:57:1
@@ -2194,9 +2197,12 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   object_interface_subtyping.js:24:26
+   object_interface_subtyping.js:23:24
+                              v
+   23| type C_Function_this = {
    24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
+   25| , ...}
+       -----^ [1]
    object_interface_subtyping.js:10:26
    10|     readonly x : (this : unknown) => void
                                 ^^^^^^^ [2]
@@ -2212,9 +2218,12 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   object_interface_subtyping.js:24:26
+   object_interface_subtyping.js:23:24
+                              v
+   23| type C_Function_this = {
    24|     readonly x : (this : C_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
+   25| , ...}
+       -----^ [1]
    object_interface_subtyping.js:14:14
    14|     x(this : unknown) : void
                     ^^^^^^^ [2]
@@ -2231,12 +2240,15 @@ as an interface. [class-object-subtyping]
        ^^^
 
 References:
-   object_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [1]
-   object_interface_subtyping.js:28:14
+   object_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [1]
+   object_interface_subtyping.js:27:22
+                            v
+   27| type C_Method_this = {
    28|     x(this : C_Method_this) : void
-                    ^^^^^^^^^^^^^ [2]
+   29| , ...}
+       -----^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_interface_subtyping.js:62:1
@@ -2250,12 +2262,15 @@ as an interface. [class-object-subtyping]
        ^^^
 
 References:
-   object_interface_subtyping.js:6:14
-    6|     x(this : I_Method_this) : void
-                    ^^^^^^^^^^^^^ [1]
-   object_interface_subtyping.js:28:14
+   object_interface_subtyping.js:5:11
+    5| interface I_Method_this {
+                 ^^^^^^^^^^^^^ [1]
+   object_interface_subtyping.js:27:22
+                            v
+   27| type C_Method_this = {
    28|     x(this : C_Method_this) : void
-                    ^^^^^^^^^^^^^ [2]
+   29| , ...}
+       -----^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_interface_subtyping.js:63:1
@@ -2268,9 +2283,12 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   object_interface_subtyping.js:28:14
+   object_interface_subtyping.js:27:22
+                            v
+   27| type C_Method_this = {
    28|     x(this : C_Method_this) : void
-                    ^^^^^^^^^^^^^ [1]
+   29| , ...}
+       -----^ [1]
    object_interface_subtyping.js:10:26
    10|     readonly x : (this : unknown) => void
                                 ^^^^^^^ [2]
@@ -2286,9 +2304,12 @@ incompatible with `unknown` [2]. [incompatible-type]
        ^^^
 
 References:
-   object_interface_subtyping.js:28:14
+   object_interface_subtyping.js:27:22
+                            v
+   27| type C_Method_this = {
    28|     x(this : C_Method_this) : void
-                    ^^^^^^^^^^^^^ [1]
+   29| , ...}
+       -----^ [1]
    object_interface_subtyping.js:14:14
    14|     x(this : unknown) : void
                     ^^^^^^^ [2]
@@ -2307,9 +2328,9 @@ References:
    object_interface_subtyping.js:40:26
    40|     readonly x : (this : empty) => void
                                 ^^^^^ [1]
-   object_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   object_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_interface_subtyping.js:80:1
@@ -2325,9 +2346,9 @@ References:
    object_interface_subtyping.js:40:26
    40|     readonly x : (this : empty) => void
                                 ^^^^^ [1]
-   object_interface_subtyping.js:6:14
-    6|     x(this : I_Method_this) : void
-                    ^^^^^^^^^^^^^ [2]
+   object_interface_subtyping.js:5:11
+    5| interface I_Method_this {
+                 ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_interface_subtyping.js:81:1
@@ -2379,9 +2400,9 @@ References:
    object_interface_subtyping.js:44:26
    44|     readonly x : (this : empty) => void
                                 ^^^^^ [1]
-   object_interface_subtyping.js:2:26
-    2|     readonly x : (this : I_Function_this) => void
-                                ^^^^^^^^^^^^^^^ [2]
+   object_interface_subtyping.js:1:11
+    1| interface I_Function_this {
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_interface_subtyping.js:86:1
@@ -2397,9 +2418,9 @@ References:
    object_interface_subtyping.js:44:26
    44|     readonly x : (this : empty) => void
                                 ^^^^^ [1]
-   object_interface_subtyping.js:6:14
-    6|     x(this : I_Method_this) : void
-                    ^^^^^^^^^^^^^ [2]
+   object_interface_subtyping.js:5:11
+    5| interface I_Method_this {
+                 ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- object_interface_subtyping.js:87:1
@@ -2500,25 +2521,22 @@ Error --------------------------------------------------------------------------
 
 Cannot call `bar.bind` because: [incompatible-type]
  - Either property `f` is missing in `{y: string, ...}` [1] but exists in `{f: number, ...}` [2].
- - Or in the `this` parameter: property `f` is missing in `{y: string, ...}` [1] but exists in `{f: number, ...}` [3].
+ - Or in the `this` parameter: property `f` is missing in `{y: string, ...}` [1] but exists in `{f: number, ...}` [2].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    test.js:17:5
-    17| bar.bind(y)(); // error : number incompatible with string
-            ^^^^
+   17| bar.bind(y)(); // error : number incompatible with string
+           ^^^^
 
 References:
    test.js:3:19
-     3| declare const y : { y : string, ...};
-                          ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:344:31
-   344|     bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
-                                      ^^^^^^^^^^^^^^^^^^^^ [2]
+    3| declare const y : { y : string, ...};
+                         ^^^^^^^^^^^^^^^^^^ [1]
    test.js:12:22
-    12| function bar (this : {f : number, ...}) : number {
-                             ^^^^^^^^^^^^^^^^^ [3]
+   12| function bar (this : {f : number, ...}) : number {
+                            ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:17:5
@@ -2537,14 +2555,14 @@ References:
        ^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:25:1
+Error ----------------------------------------------------------------------------------------------------- test.js:25:3
 
 Cannot call `o.foo` because property `y` is missing in object literal [1] but exists in `{y: number, ...}` [2].
 [incompatible-type]
 
-   test.js:25:1
+   test.js:25:3
    25| o.foo(); // error o has no field y
-       ^
+         ^^^
 
 References:
    test.js:21:9
@@ -2590,14 +2608,14 @@ References:
        ^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:43:1
+Error ----------------------------------------------------------------------------------------------------- test.js:43:4
 
 Cannot call `o3.foo` because property `foo` is extra in object literal [1] but missing in `{y: number}` [2]. Exact
 objects do not accept extra props. [incompatible-type]
 
-   test.js:43:1
+   test.js:43:4
    43| o3.foo(); // error, foo is missing in type of this
-       ^^
+          ^^^
 
 References:
    test.js:38:10
@@ -2633,30 +2651,27 @@ Error --------------------------------------------------------------------------
 Cannot call `o3.foo.bind` because: [incompatible-type]
  - Either property `foo` is extra in object literal [1] but missing in `{y: number}` [2]. Exact objects do not accept
    extra props.
- - Or in the `this` parameter: property `foo` is extra in object literal [1] but missing in `{y: number}` [3]. Exact
+ - Or in the `this` parameter: property `foo` is extra in object literal [1] but missing in `{y: number}` [2]. Exact
    objects do not accept extra props.
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    test.js:45:8
-    45| o3.foo.bind(o2)(); // error, foo is missing in type of o2 this
-               ^^^^
+   45| o3.foo.bind(o2)(); // error, foo is missing in type of o2 this
+              ^^^^
 
 References:
    test.js:30:10
-                 v
-    30| let o2 = {
-    31|     foo(this : {y : number , ...}) {},
-    32|     y : 3
-    33| }
-        ^ [1]
-   <BUILTINS>/lib.es5.js:344:31
-   344|     bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
-                                      ^^^^^^^^^^^^^^^^^^^^ [2]
+                v
+   30| let o2 = {
+   31|     foo(this : {y : number , ...}) {},
+   32|     y : 3
+   33| }
+       ^ [1]
    test.js:39:16
-    39|     foo(this : {y : number}) {},
-                       ^^^^^^^^^^^^ [3]
+   39|     foo(this : {y : number}) {},
+                      ^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:45:8
@@ -2813,13 +2828,16 @@ Cannot cast `baz2.bind(...)(...)` to `number` because `Object` [1] is incompatib
 [incompatible-type]
 
    test.js:60:1
-   60| baz2.bind(3)(3) as number;
-       ^^^^^^^^^^^^^^^ [1]
+    60| baz2.bind(3)(3) as number;
+        ^^^^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    test.js:60:20
-   60| baz2.bind(3)(3) as number;
-                          ^^^^^^ [2]
+    60| baz2.bind(3)(3) as number;
+                           ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:60:6
@@ -2848,9 +2866,9 @@ Cannot cast `baz2.bind(...)(...)` to `string` because `number` [1] is incompatib
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:62:44
-   62| (baz2 as (this: NumOrStr, x: ?NumOrStr) => NumOrStr).bind(3)("") as string; // error : number incompatible with string
-                                                  ^^^^^^^^ [1]
+   test.js:61:17
+   61| type NumOrStr = number | string;
+                       ^^^^^^ [1]
    test.js:62:69
    62| (baz2 as (this: NumOrStr, x: ?NumOrStr) => NumOrStr).bind(3)("") as string; // error : number incompatible with string
                                                                            ^^^^^^ [2]

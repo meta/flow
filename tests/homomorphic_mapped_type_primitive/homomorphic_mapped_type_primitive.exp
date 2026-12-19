@@ -16,12 +16,18 @@ References:
                                ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:31:18
+Error ----------------------------------------------------------------------------------------------------- test.js:31:9
 
 Cannot make this type read-only because enum `E` [1] is not an object, array, or tuple. [not-an-object]
 
+   test.js:31:9
    31| any_ as Readonly<typeof E>; // ERROR: an enum object is not an object, array, or tuple
-                        ^^^^^^^^ [1]
+               ^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:26:6
+   26| enum E {
+            ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:38:1
@@ -50,9 +56,9 @@ Cannot cast `'b'` to `Readonly<T>` because `"b"` [1] is incompatible with `Reado
          ^^^ [1]
 
 References:
-   test.js:45:19
-   45|   'b' as Readonly<T>; // ERROR
-                         ^ [2]
+   test.js:41:18
+   41| function generic<T extends string>(t: T, ro: Readonly<T>) {
+                        ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:46:3
@@ -64,8 +70,8 @@ Cannot cast `'b'` to `Partial<T>` because `"b"` [1] is incompatible with `Partia
          ^^^ [1]
 
 References:
-   test.js:46:18
-   46|   'b' as Partial<T>; // ERROR
+   test.js:41:18
+   41| function generic<T extends string>(t: T, ro: Readonly<T>) {
                         ^ [2]
 
 
@@ -78,12 +84,12 @@ Cannot return `t` because `string` [1] is incompatible with `string` [2]. [incom
                 ^
 
 References:
-   test.js:48:40
+   test.js:48:29
    48| function deferred<T extends string>(t: T): ToNumber<T> {
-                                              ^ [1]
-   test.js:48:44
-   48| function deferred<T extends string>(t: T): ToNumber<T> {
-                                                  ^^^^^^^^^^^ [2]
+                                   ^^^^^^ [1]
+   test.js:6:33
+    6| type ToNumber<T> = {[K in keyof T]: number};
+                                       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:54:18
@@ -138,9 +144,9 @@ Cannot return `x` because: [incompatible-type]
                 ^
 
 References:
-   test.js:66:65
+   test.js:66:26
    66| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
-                                                                       ^ [1]
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    test.js:66:70
    66| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
                                                                             ^^^^ [2]

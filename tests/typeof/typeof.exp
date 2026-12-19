@@ -15,9 +15,9 @@ Cannot call `f2` with `'a'` bound to `y` because `"a"` [1] is incompatible with 
              ^^^ [1]
 
 References:
-   function_typeof.js:6:34
+   function_typeof.js:6:23
     6| export function f2(x: number, y: typeof x) {}
-                                        ^^^^^^^^ [2]
+                             ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- function_typeof.js:21:12
@@ -29,9 +29,9 @@ Cannot call `f3` with `'a'` bound to `y` because `"a"` [1] is incompatible with 
                   ^^^ [1]
 
 References:
-   function_typeof.js:7:39
+   function_typeof.js:7:27
     7| export function f3(x: {f: number}, y: typeof x.f) {}
-                                             ^^^^^^^^^^ [2]
+                                 ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- function_typeof.js:24:20
@@ -57,9 +57,9 @@ Cannot call `poly2` with `'a'` bound to `y` because `"a"` [1] is incompatible wi
                      ^^^ [1]
 
 References:
-   function_typeof.js:11:55
-   11| export function poly2<X extends {f: number}>(x: X, y: typeof x.f) {}
-                                                             ^^^^^^^^^^ [2]
+   function_typeof.js:30:11
+   30| poly2({f: 1}, 'a'); // error string ~> number
+                 ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- function_typeof.js:33:15
@@ -71,9 +71,9 @@ Cannot call `poly3` with `'a'` bound to `y` because `"a"` [1] is incompatible wi
                      ^^^ [1]
 
 References:
-   function_typeof.js:12:53
-   12| export function poly3<V, X extends {f: V}>(x: X, y: typeof x.f) {}
-                                                           ^^^^^^^^^^ [2]
+   function_typeof.js:33:11
+   33| poly3({f: 1}, 'a'); // error (TODO string ~> number)
+                 ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ function_typeof.js:46:1
@@ -86,9 +86,9 @@ Cannot cast `r1` to `(x: number) => string` because in the return value: `number
        ^^
 
 References:
-   function_typeof.js:35:32
+   function_typeof.js:35:23
    35| export function r1(x: number): typeof x { return x; }
-                                      ^^^^^^^^ [1]
+                             ^^^^^^ [1]
    function_typeof.js:46:22
    46| r1 as (x: number) => string; // error
                             ^^^^^^ [2]
@@ -104,9 +104,9 @@ Cannot cast `r2` to `(x: {f: number}) => string` because in the return value: `n
        ^^
 
 References:
-   function_typeof.js:36:37
+   function_typeof.js:36:27
    36| export function r2(x: {f: number}): typeof x.f { return x.f; }
-                                           ^^^^^^^^^^ [1]
+                                 ^^^^^^ [1]
    function_typeof.js:49:27
    49| r2 as (x: {f: number}) => string; // error
                                  ^^^^^^ [2]
@@ -122,9 +122,9 @@ Cannot cast `r4` to `<X>(x: X) => empty` because in the return value: `unknown` 
        ^^
 
 References:
-   function_typeof.js:38:30
+   function_typeof.js:38:20
    38| export function r4<X>(x: X): typeof x { return x; }
-                                    ^^^^^^^^ [1]
+                          ^ [1]
    function_typeof.js:54:20
    54| r4 as <X>(x: X) => empty // error
                           ^^^^^ [2]
@@ -169,9 +169,9 @@ with `string` [2]. [incompatible-type]
        ^^
 
 References:
-   function_typeof.js:40:50
+   function_typeof.js:40:34
    40| export function r6<X extends {f: number}>(x: X): typeof x.f { return x.f; }
-                                                        ^^^^^^^^^^ [1]
+                                        ^^^^^^ [1]
    function_typeof.js:60:40
    60| r6 as <X extends {f: number}>(x: X) => string; // error
                                               ^^^^^^ [2]
@@ -187,9 +187,9 @@ with `empty` [2]. [incompatible-type]
        ^^
 
 References:
-   function_typeof.js:41:48
+   function_typeof.js:41:20
    41| export function r7<V, X extends {f: V}>(x: X): typeof x.f { return x.f; }
-                                                      ^^^^^^^^^^ [1]
+                          ^ [1]
    function_typeof.js:63:38
    63| r7 as <V, X extends {f: V}>(x: X) => empty; // error
                                             ^^^^^ [2]
@@ -267,9 +267,9 @@ Cannot call `f2` with `'a'` bound to `y` because `"a"` [1] is incompatible with 
              ^^^ [1]
 
 References:
-   function_typeof.js:6:34
+   function_typeof.js:6:23
     6| export function f2(x: number, y: typeof x) {}
-                                        ^^^^^^^^ [2]
+                             ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- function_typeof_import.js:23:12
@@ -281,9 +281,9 @@ Cannot call `f3` with `'a'` bound to `y` because `"a"` [1] is incompatible with 
                   ^^^ [1]
 
 References:
-   function_typeof.js:7:39
+   function_typeof.js:7:27
     7| export function f3(x: {f: number}, y: typeof x.f) {}
-                                             ^^^^^^^^^^ [2]
+                                 ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- function_typeof_import.js:26:20
@@ -309,9 +309,9 @@ Cannot call `poly2` with `'a'` bound to `y` because `"a"` [1] is incompatible wi
                      ^^^ [1]
 
 References:
-   function_typeof.js:11:55
-   11| export function poly2<X extends {f: number}>(x: X, y: typeof x.f) {}
-                                                             ^^^^^^^^^^ [2]
+   function_typeof_import.js:32:11
+   32| poly2({f: 1}, 'a'); // error string ~> number
+                 ^ [2]
 
 
 Error ---------------------------------------------------------------------------------- function_typeof_import.js:35:15
@@ -323,9 +323,9 @@ Cannot call `poly3` with `'a'` bound to `y` because `"a"` [1] is incompatible wi
                      ^^^ [1]
 
 References:
-   function_typeof.js:12:53
-   12| export function poly3<V, X extends {f: V}>(x: X, y: typeof x.f) {}
-                                                           ^^^^^^^^^^ [2]
+   function_typeof_import.js:35:11
+   35| poly3({f: 1}, 'a'); // error (TODO string ~> number)
+                 ^ [2]
 
 
 Error ----------------------------------------------------------------------------------- function_typeof_import.js:38:1
@@ -338,9 +338,9 @@ Cannot cast `r1` to `(x: number) => string` because in the return value: `number
        ^^
 
 References:
-   function_typeof.js:35:32
+   function_typeof.js:35:23
    35| export function r1(x: number): typeof x { return x; }
-                                      ^^^^^^^^ [1]
+                             ^^^^^^ [1]
    function_typeof_import.js:38:22
    38| r1 as (x: number) => string; // error
                             ^^^^^^ [2]
@@ -356,9 +356,9 @@ Cannot cast `r2` to `(x: {f: number}) => string` because in the return value: `n
        ^^
 
 References:
-   function_typeof.js:36:37
+   function_typeof.js:36:27
    36| export function r2(x: {f: number}): typeof x.f { return x.f; }
-                                           ^^^^^^^^^^ [1]
+                                 ^^^^^^ [1]
    function_typeof_import.js:41:27
    41| r2 as (x: {f: number}) => string; // error
                                  ^^^^^^ [2]
@@ -374,9 +374,9 @@ Cannot cast `r4` to `<X>(x: X) => empty` because in the return value: `unknown` 
        ^^
 
 References:
-   function_typeof.js:38:30
+   function_typeof.js:38:20
    38| export function r4<X>(x: X): typeof x { return x; }
-                                    ^^^^^^^^ [1]
+                          ^ [1]
    function_typeof_import.js:46:20
    46| r4 as <X>(x: X) => empty // TODO error
                           ^^^^^ [2]
@@ -421,9 +421,9 @@ with `string` [2]. [incompatible-type]
        ^^
 
 References:
-   function_typeof.js:40:50
+   function_typeof.js:40:34
    40| export function r6<X extends {f: number}>(x: X): typeof x.f { return x.f; }
-                                                        ^^^^^^^^^^ [1]
+                                        ^^^^^^ [1]
    function_typeof_import.js:52:40
    52| r6 as <X extends {f: number}>(x: X) => string; // error
                                               ^^^^^^ [2]
@@ -439,9 +439,9 @@ with `empty` [2]. [incompatible-type]
        ^^
 
 References:
-   function_typeof.js:41:48
+   function_typeof.js:41:20
    41| export function r7<V, X extends {f: V}>(x: X): typeof x.f { return x.f; }
-                                                      ^^^^^^^^^^ [1]
+                          ^ [1]
    function_typeof_import.js:55:38
    55| r7 as <V, X extends {f: V}>(x: X) => empty; // error
                                             ^^^^^ [2]
@@ -540,7 +540,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- typeof.js:45:19
 
-Cannot assign `MyClass1` to `b` because class `MyClass1` [1] is incompatible with `MyClass1` [2]. [incompatible-type]
+Cannot assign `MyClass1` to `b` because class `MyClass1` [1] is incompatible with `MyClass1` [1]. [incompatible-type]
 
    typeof.js:45:19
    45| var b: MyClass1 = MyClass1;
@@ -550,24 +550,21 @@ References:
    typeof.js:11:7
    11| class MyClass1 {
              ^^^^^^^^ [1]
-   typeof.js:45:8
-   45| var b: MyClass1 = MyClass1;
-              ^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- typeof.js:57:26
 
-Cannot assign `new MyClass2()` to `c` because `MyClass2` [1] is incompatible with class `MyClass2` [2].
+Cannot assign `new MyClass2()` to `c` because `MyClass2` [1] is incompatible with class `MyClass2` [1].
 [incompatible-type]
 
    typeof.js:57:26
    57| var c: typeof MyClass2 = new MyClass2();
-                                ^^^^^^^^^^^^^^ [1]
+                                ^^^^^^^^^^^^^^
 
 References:
-   typeof.js:57:8
-   57| var c: typeof MyClass2 = new MyClass2();
-              ^^^^^^^^^^^^^^^ [2]
+   typeof.js:47:7
+   47| class MyClass2 {
+             ^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- typeof.js:65:26
@@ -579,9 +576,9 @@ Cannot assign `'asdf'` to `e` because `"asdf"` [1] is incompatible with `number`
                                 ^^^^^^ [1]
 
 References:
-   typeof.js:65:8
-   65| var e: typeof numValue = 'asdf'; // Error: string ~> number
-              ^^^^^^^^^^^^^^^ [2]
+   typeof.js:63:15
+   63| var numValue: number = 42;
+                     ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- typeof.js:77:15
@@ -616,9 +613,9 @@ Cannot cast `g` to `string` because `1` [1] is incompatible with `string` [2]. [
        ^
 
 References:
-   typeof.js:92:18
-   92| declare const g: typeof h;
-                        ^^^^^^^^ [1]
+   typeof.js:93:11
+   93| const h = 1;
+                 ^ [1]
    typeof.js:95:6
    95| g as string; // error
             ^^^^^^ [2]

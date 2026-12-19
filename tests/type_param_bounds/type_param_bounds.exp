@@ -19,9 +19,12 @@ Cannot instantiate `X` because in type argument `T`: `unknown` [1] is incompatib
 
    type_param_bounds.js:6:15
    6| type Y<T> = X<T>; // error: T is unknown
-                    ^ [1]
+                    ^
 
 References:
+   type_param_bounds.js:6:8
+   6| type Y<T> = X<T>; // error: T is unknown
+             ^ [1]
    type_param_bounds.js:1:18
    1| type X<T extends number> = boolean;
                        ^^^^^^ [2]
@@ -34,9 +37,12 @@ Cannot instantiate `X` because in type argument `T`: `unknown` [1] is incompatib
 
    type_param_bounds.js:8:28
    8| declare function f<T>(x: X<T>): void; // error
-                                 ^ [1]
+                                 ^
 
 References:
+   type_param_bounds.js:8:20
+   8| declare function f<T>(x: X<T>): void; // error
+                         ^ [1]
    type_param_bounds.js:1:18
    1| type X<T extends number> = boolean;
                        ^^^^^^ [2]
@@ -48,9 +54,12 @@ In type argument `T`: `unknown` [1] is incompatible with `number` [2]. [incompat
 
    type_param_bounds.js:10:31
    10| class Derived<T> extends Base<T> {} // error
-                                     ^ [1]
+                                     ^
 
 References:
+   type_param_bounds.js:10:15
+   10| class Derived<T> extends Base<T> {} // error
+                     ^ [1]
    type_param_bounds.js:9:22
     9| class Base<T extends number> {}
                             ^^^^^^ [2]
@@ -63,9 +72,12 @@ Cannot instantiate `X` because in type argument `T`: `unknown` [1] is incompatib
 
    type_param_bounds.js:11:15
    11| type Z<T> = X<T, T>; // error: too many type arguments
-                     ^ [1]
+                     ^
 
 References:
+   type_param_bounds.js:11:8
+   11| type Z<T> = X<T, T>; // error: too many type arguments
+              ^ [1]
    type_param_bounds.js:1:18
     1| type X<T extends number> = boolean;
                         ^^^^^^ [2]
@@ -92,9 +104,12 @@ Cannot instantiate `NeedsNum` because in type argument `N`: `unknown` [1] is inc
 
    type_param_bounds.js:23:54
    23| type BoxedNum<B> = B extends {v: infer X} ? NeedsNum<X> : empty; // error: X is unknown
-                                                            ^ [1]
+                                                            ^
 
 References:
+   type_param_bounds.js:23:40
+   23| type BoxedNum<B> = B extends {v: infer X} ? NeedsNum<X> : empty; // error: X is unknown
+                                              ^ [1]
    type_param_bounds.js:22:25
    22| type NeedsNum<N extends number> = N;
                                ^^^^^^ [2]

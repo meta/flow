@@ -4,16 +4,21 @@ Cannot cast `a` to `{f: string, t: number}` because inexact `{f: string, t: numb
 `{f: string, t: number}` [2]. [incompatible-exact]
 
    b.js:6:1
-   6| a as { f: string, t: number };
-      ^
+    6| a as { f: string, t: number };
+       ^
 
 References:
-   b.js:5:18
-   5| declare const a: A;
-                       ^ [1]
+   a.js:7:17
+                       v
+    7| export type A = {
+    8|     ...T,
+    9|     f: string,
+   10|     ...
+   11| }
+       ^ [1]
    b.js:6:6
-   6| a as { f: string, t: number };
-           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+    6| a as { f: string, t: number };
+            ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 

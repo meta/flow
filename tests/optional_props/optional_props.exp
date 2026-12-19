@@ -27,7 +27,7 @@ Cannot assign `direct` to `d` because property `b` is missing in `{a: number}` [
 `{a: number, b?: number}` [2]. [incompatible-type]
 
 This optional property of `{a: number, b?: number}` [2] is invariantly typed. To fix,
-- Either make `{a: number}` [3] and `{a: number, b?: number}` [2] exactly the same
+- Either make `{a: number}` [1] and `{a: number, b?: number}` [2] exactly the same
 - Or make `{a: number, b?: number}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
@@ -36,15 +36,12 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
                                          ^^^^^^
 
 References:
-   opaque_bound.js:8:23
-   8| declare const direct: Direct;
-                            ^^^^^^ [1]
+   opaque_export.js:2:28
+   2| export opaque type Direct: {a: number} = {a: number};
+                                 ^^^^^^^^^^^ [1]
    opaque_bound.js:9:10
    9| const d: {a: number, b?: number} = direct; // ERROR
                ^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   opaque_export.js:2:28
-   2| export opaque type Direct: {a: number} = {a: number};
-                                 ^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- opaque_bound.js:15:46
@@ -57,9 +54,9 @@ Cannot assign `missing` to `m` because properties `b` and `c` are missing in `{a
                                                     ^^^^^^^
 
 References:
-   opaque_bound.js:14:24
-   14| declare const missing: Missing;
-                              ^^^^^^^ [1]
+   opaque_export.js:3:29
+    3| export opaque type Missing: {a: number} = {a: number};
+                                   ^^^^^^^^^^^ [1]
    opaque_bound.js:15:10
    15| const m: {a: number, b: string, c: string} = missing; // ERROR
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -75,9 +72,9 @@ Cannot assign `single` to `s` because property `b` is missing in `{a: number}` [
                                          ^^^^^^
 
 References:
-   opaque_bound.js:20:23
-   20| declare const single: Single;
-                             ^^^^^^ [1]
+   opaque_export.js:4:28
+    4| export opaque type Single: {a: number} = {a: number};
+                                  ^^^^^^^^^^^ [1]
    opaque_bound.js:21:10
    21| const s: {a: number, b: string} = single; // ERROR
                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -93,9 +90,9 @@ missing in `{a: number}` [1] but exists in `{(): void, a: number}` [2]. [incompa
                                          ^^^^^^^^^^^^^^^
 
 References:
-   opaque_bound.js:23:32
-   23| declare const single_callable: SingleCallable;
-                                      ^^^^^^^^^^^^^^ [1]
+   opaque_export.js:5:36
+    5| export opaque type SingleCallable: {a: number} = {a: number};
+                                          ^^^^^^^^^^^ [1]
    opaque_bound.js:24:11
    24| const sc: {(): void, a: number} = single_callable; // ERROR
                  ^^^^^^^^^^^^^^^^^^^^^ [2]

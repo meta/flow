@@ -21,9 +21,12 @@ Cannot instantiate `PickKeysFromObject` because property `q` is missing in `MySp
                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   still_badly_positioned.js:9:31
-   9|   type A = PickKeysFromObject<MySpec, typeof keys>; // `q` is missing in `MySpec`
-                                    ^^^^^^ [1]
+   still_badly_positioned.js:3:15
+                    v
+   3| type MySpec = {
+   4|   x: number,
+   5| };
+      ^ [1]
 
 
 Error ---------------------------------------------------------------------------------- still_badly_positioned.js:11:17
@@ -39,9 +42,9 @@ References:
    still_badly_positioned.js:10:21
    10|   declare const _a: {x: number};
                            ^^^^^^^^^^^ [1]
-   still_badly_positioned.js:11:13
-   11|   const _b: A = _a; // `q` is missing in object type
-                   ^ [2]
+   still_badly_positioned.js:1:48
+    1| export type PickKeysFromObject<Spec, KeyMap> = {[K in keyof KeyMap]: Spec[K]};
+                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 

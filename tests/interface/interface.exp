@@ -37,9 +37,9 @@ References:
    extends_class.js:9:24
     9| declare const strings: Array<string>;
                               ^^^^^^^^^^^^^ [1]
-   extends_class.js:10:12
-   10| strings as StringArrayWithExtra; // Error: `extra` is missing, and nothing else
-                  ^^^^^^^^^^^^^^^^^^^^ [2]
+   extends_class.js:5:11
+    5| interface StringArrayWithExtra extends Array<string> {
+                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:13:1
@@ -55,9 +55,9 @@ References:
    extends_class.js:12:24
    12| declare const numbers: Array<number>;
                               ^^^^^^^^^^^^^ [1]
-   extends_class.js:13:12
-   13| numbers as StringArrayWithExtra; // Error: `extra` is missing, and `number` is not `string`
-                  ^^^^^^^^^^^^^^^^^^^^ [2]
+   extends_class.js:5:11
+    5| interface StringArrayWithExtra extends Array<string> {
+                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:13:1
@@ -97,9 +97,9 @@ References:
    extends_class.js:21:12
    21| box as Box<Array<string>>; // Error: `extra` is missing in `Array<string>`, and nothing else
                   ^^^^^^^^^^^^^ [2]
-   extends_class.js:20:24
-   20| declare const box: Box<StringArrayWithExtra>;
-                              ^^^^^^^^^^^^^^^^^^^^ [3]
+   extends_class.js:5:11
+    5| interface StringArrayWithExtra extends Array<string> {
+                 ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:30:7
@@ -115,9 +115,9 @@ References:
    extends_class.js:30:40
    30| class ImplementsWithoutBase implements BaseWithExtra { // Error: `base` is missing
                                               ^^^^^^^^^^^^^ [1]
-   extends_class.js:27:33
-   27| interface BaseWithExtra extends Base {
-                                       ^^^^ [3]
+   extends_class.js:24:7
+   24| class Base {
+             ^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:39:1
@@ -126,16 +126,16 @@ Cannot cast `tuple` to `StringArrayWithExtra` because `ReadonlyArray<string>` [1
 `Array<string>` [2]. [incompatible-type]
 
    extends_class.js:39:1
-   39| tuple as StringArrayWithExtra; // Error: `extra` is missing, and `ReadonlyArray` is not `Array`
-       ^^^^^
+     39| tuple as StringArrayWithExtra; // Error: `extra` is missing, and `ReadonlyArray` is not `Array`
+         ^^^^^
 
 References:
-   extends_class.js:38:22
-   38| declare const tuple: [string, string];
-                            ^^^^^^^^^^^^^^^^ [1]
-   extends_class.js:5:40
-    5| interface StringArrayWithExtra extends Array<string> {
-                                              ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:39:1
@@ -151,9 +151,9 @@ References:
    extends_class.js:38:22
    38| declare const tuple: [string, string];
                             ^^^^^^^^^^^^^^^^ [1]
-   extends_class.js:39:10
-   39| tuple as StringArrayWithExtra; // Error: `extra` is missing, and `ReadonlyArray` is not `Array`
-                ^^^^^^^^^^^^^^^^^^^^ [2]
+   extends_class.js:5:11
+    5| interface StringArrayWithExtra extends Array<string> {
+                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:48:1
@@ -169,9 +169,9 @@ References:
    extends_class.js:9:24
     9| declare const strings: Array<string>;
                               ^^^^^^^^^^^^^ [1]
-   extends_class.js:48:12
-   48| strings as NamedStringArray; // Error: `name` is missing, and nothing else
-                  ^^^^^^^^^^^^^^^^ [2]
+   extends_class.js:44:11
+   44| interface Named {
+                 ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:57:7
@@ -187,15 +187,15 @@ References:
    extends_class.js:57:36
    57| class ImplementsNothing implements DerivedBaseWithExtra {} // Error: `extra` and `base` are missing, once each
                                           ^^^^^^^^^^^^^^^^^^^^ [1]
-   extends_class.js:54:40
-   54| interface DerivedBaseWithExtra extends DerivedBase {
-                                              ^^^^^^^^^^^ [3]
+   extends_class.js:51:7
+   51| class DerivedBase extends Base {
+             ^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:57:7
 
 Cannot implement `DerivedBaseWithExtra` [1] with `ImplementsNothing` because property `extra` is missing in
-`ImplementsNothing` [2] but exists in `DerivedBaseWithExtra` [1]. [incompatible-type]
+`ImplementsNothing` [2] but exists in `DerivedBaseWithExtra` [3]. [incompatible-type]
 
    extends_class.js:57:7
    57| class ImplementsNothing implements DerivedBaseWithExtra {} // Error: `extra` and `base` are missing, once each
@@ -205,6 +205,9 @@ References:
    extends_class.js:57:36
    57| class ImplementsNothing implements DerivedBaseWithExtra {} // Error: `extra` and `base` are missing, once each
                                           ^^^^^^^^^^^^^^^^^^^^ [1]
+   extends_class.js:54:11
+   54| interface DerivedBaseWithExtra extends DerivedBase {
+                 ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- extends_class.js:64:1
@@ -220,9 +223,9 @@ References:
    extends_class.js:60:7
    60| class Statics {
              ^^^^^^^ [1]
-   extends_class.js:27:33
-   27| interface BaseWithExtra extends Base {
-                                       ^^^^ [2]
+   extends_class.js:24:7
+   24| class Base {
+             ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- extends_class.js:78:15
@@ -391,9 +394,9 @@ in `{base: number, ...}` [2]. [incompatible-type]
                                                  ^^^^^^^^^^^ [1]
 
 References:
-   extends_class.js:27:33
-    27| interface BaseWithExtra extends Base {
-                                        ^^^^ [2]
+   extends_class.js:24:7
+    24| class Base {
+              ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ extends_class.js:117:51
@@ -421,9 +424,9 @@ exists in `{base: number, ...}` [2]. [incompatible-type]
                                                                ^^^^^^^^^^^ [1]
 
 References:
-   extends_class.js:54:40
-    54| interface DerivedBaseWithExtra extends DerivedBase {
-                                               ^^^^^^^^^^^ [2]
+   extends_class.js:51:7
+    51| class DerivedBase extends Base {
+              ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ extends_class.js:122:40
@@ -632,19 +635,16 @@ Error --------------------------------------------------------------------------
 
 Cannot get `x['xxx']` because: [incompatible-type]
  - Either `"xxx"` [1] is incompatible with `` `${"a"}${string}` `` [2].
- - Or `"xxx"` [1] is incompatible with `` `${"b"}${string}` `` [3].
+ - Or `"xxx"` [1] is incompatible with `` `${"b"}${string}` `` [2].
 
    indexer.js:40:3
    40|   x['xxx']; // ERROR
          ^^^^^^^^ [1]
 
 References:
-   indexer.js:24:13
-   24| type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
-                   ^^^^^^^^^^^^^^^^^ [2]
-   indexer.js:24:33
-   24| type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
-                                       ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- indexer.js:45:5
@@ -659,19 +659,16 @@ Error --------------------------------------------------------------------------
 
 Cannot get `x['xxx']` because: [incompatible-type]
  - Either `"xxx"` [1] is incompatible with `` `${"a"}${string}` `` [2].
- - Or `"xxx"` [1] is incompatible with `` `${"b"}${string}` `` [3].
+ - Or `"xxx"` [1] is incompatible with `` `${"b"}${string}` `` [2].
 
    indexer.js:46:3
    46|   x['xxx']; // ERROR
          ^^^^^^^^ [1]
 
 References:
-   indexer.js:24:13
-   24| type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
-                   ^^^^^^^^^^^^^^^^^ [2]
-   indexer.js:24:33
-   24| type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
-                                       ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- indexer.js:50:5
@@ -686,19 +683,16 @@ Error --------------------------------------------------------------------------
 
 Cannot assign `1` to `x['xxx']` because: [incompatible-type]
  - Either `"xxx"` [1] is incompatible with `` `${"a"}${string}` `` [2].
- - Or `"xxx"` [1] is incompatible with `` `${"b"}${string}` `` [3].
+ - Or `"xxx"` [1] is incompatible with `` `${"b"}${string}` `` [2].
 
    indexer.js:52:3
    52|   x['xxx'] = 1; // ERROR
          ^^^^^^^^ [1]
 
 References:
-   indexer.js:24:13
-   24| type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
-                   ^^^^^^^^^^^^^^^^^ [2]
-   indexer.js:24:33
-   24| type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
-                                       ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- indexer.js:58:5
@@ -731,7 +725,7 @@ Cannot cast `x` to `Invariant` because in the indexer property: `number` [1] is 
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `{[key: Keys]: number}` [3] and `{[key: Keys]: number | string}` [4] exactly the same
-- Or make the indexer in `{[key: Keys]: number | string}` [5] readonly. See
+- Or make the indexer in `{[key: Keys]: number | string}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    indexer.js:64:3
@@ -751,9 +745,6 @@ References:
    indexer.js:26:11
    26| interface Invariant {
                  ^^^^^^^^^ [4]
-   indexer.js:64:8
-   64|   x as Invariant; // ERROR
-              ^^^^^^^^^ [5]
 
 
 Error -------------------------------------------------------------------------------------------------- indexer.js:70:3
@@ -869,9 +860,9 @@ Cannot cast `x[1]` to `string` because `ChildValue` [1] is incompatible with `st
           ^^^^
 
 References:
-   indexer.js:112:27
-   112|   readonly [key: number]: ChildValue;
-                                  ^^^^^^^^^^ [1]
+   indexer.js:105:11
+   105| interface ChildValue extends ParentValue {
+                  ^^^^^^^^^^ [1]
    indexer.js:117:11
    117|   x[1] as string; // ERROR
                   ^^^^^^ [2]
@@ -983,7 +974,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ indexer.js:192:11
 
-Cannot extend `M` [1] with `M2` [2] because property `bar` is read-only in `M2` [3] but writable in `M` [1].
+Cannot extend `M` [1] with `M2` [2] because property `bar` is read-only in `M2` [3] but writable in `M` [4].
 [incompatible-variance]
 
    indexer.js:192:11
@@ -1000,6 +991,9 @@ References:
    193|   bar(): boolean; // ERROR: a method is not a writable boolean
    194| }
         ^ [2]
+   indexer.js:182:11
+   182| interface M {
+                  ^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------- indexer.js:193:3
@@ -1038,19 +1032,16 @@ Error --------------------------------------------------------------------------
 
 Cannot get `x[true]` because: [incompatible-type]
  - Either `true` [1] is incompatible with `` `${"a"}${string}` `` [2].
- - Or `true` [1] is incompatible with `` `${"b"}${string}` `` [3].
+ - Or `true` [1] is incompatible with `` `${"b"}${string}` `` [2].
 
    indexer.js:209:5
    209|   x[true]; // ERROR
             ^^^^ [1]
 
 References:
-   indexer.js:24:13
-    24| type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
-                    ^^^^^^^^^^^^^^^^^ [2]
-   indexer.js:24:33
-    24| type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
-                                        ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:86:74
+    86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                 ^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- inline.js:5:6
@@ -1108,9 +1099,9 @@ Cannot cast object literal to `B` because property `p` is missing in object lite
         ^^^^^^ [1]
 
 References:
-   inline.js:10:12
-   10| ({q: 0} as B); // error: missing property p
-                  ^ [2]
+   inline.js:1:10
+    1| type A = interface { p: number }
+                ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- inline.js:11:2
@@ -1123,9 +1114,9 @@ Cannot cast object literal to `B` because property `q` is missing in object lite
         ^^^^^^ [1]
 
 References:
-   inline.js:11:12
-   11| ({p: 0} as B); // error: missing property q
-                  ^ [2]
+   inline.js:2:10
+    2| type B = interface extends A { q: number }
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- inline.js:16:3
@@ -1322,9 +1313,9 @@ Cannot get `o.name` because property `name` is missing in `I` [1]. [prop-missing
            ^^^^
 
 References:
-   interface.js:9:31
-    9| function testInterfaceName(o: I) {
-                                     ^ [1]
+   interface.js:5:11
+    5| interface I { x: number; }
+                 ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ interface.js:29:2
@@ -1848,12 +1839,15 @@ Cannot cast `new A()` to `J` because property `y` is missing in `A` [1] but exis
 
    subtyping.js:54:1
    54| new A() as J; // error
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   subtyping.js:54:12
-   54| new A() as J; // error
-                  ^ [2]
+   subtyping.js:41:7
+   41| class A {
+             ^ [1]
+   subtyping.js:49:11
+   49| interface J {
+                 ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:65:1
@@ -1862,12 +1856,15 @@ Cannot cast `new D()` to `K` because property `x` is missing in `D` [1] but exis
 
    subtyping.js:65:1
    65| new D() as K; // error
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   subtyping.js:65:12
-   65| new D() as K; // error
-                  ^ [2]
+   subtyping.js:57:7
+   57| class D {
+             ^ [1]
+   subtyping.js:61:11
+   61| interface K {
+                 ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:81:1
@@ -1882,9 +1879,9 @@ References:
    subtyping.js:68:7
    68| class E {
              ^ [1]
-   subtyping.js:81:6
-   81| E as L; // error
-            ^ [2]
+   subtyping.js:76:11
+   76| interface L {
+                 ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:92:1
@@ -1893,12 +1890,15 @@ Cannot cast `new G()` to `M` because property `z` is missing in `G` [1] but exis
 
    subtyping.js:92:1
    92| new G() as M; // error
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   subtyping.js:92:12
-   92| new G() as M; // error
-                  ^ [2]
+   subtyping.js:84:7
+   84| class G {}
+             ^ [1]
+   subtyping.js:86:11
+   86| interface M {
+                 ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:93:1
@@ -1907,12 +1907,15 @@ Cannot cast `new G()` to `N` because property `z` is missing in `G` [1] but exis
 
    subtyping.js:93:1
    93| new G() as N; // error
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   subtyping.js:90:21
-   90| interface N extends M {}
-                           ^ [2]
+   subtyping.js:84:7
+   84| class G {}
+             ^ [1]
+   subtyping.js:86:11
+   86| interface M {
+                 ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:116:1
@@ -2038,9 +2041,9 @@ Cannot get `l.z` because property `z` is missing in `L` [1]. [prop-missing]
                                        ^
 
 References:
-   test2.js:5:17
-   5| function foo(l: L) { l.x; l.y; l.z; } // error: z not found in L
-                      ^ [1]
+   test2.js:3:11
+   3| interface L extends J, K { y: string }
+                ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test3.js:3:31
@@ -2108,9 +2111,9 @@ Cannot cast function to `I` because property `foo` is missing in `{...}` [1] but
        ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   test4.js:2:33
-   2| (function foo(x: number) { } as I); // error, property `foo` not found function
-                                      ^ [2]
+   test4.js:1:11
+   1| interface I { foo(x: number): void; }
+                ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test4.js:9:9
@@ -2136,9 +2139,9 @@ References:
    test4.js:9:13
    9| new C().bar((x: string) => { }); // error, number ~/~> string
                   ^^^^^^^^^^^^^^^^^^ [3]
-   test4.js:5:10
-   5|   bar(i: I): void;
-               ^ [4]
+   test4.js:1:11
+   1| interface I { foo(x: number): void; }
+                ^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test5.js:12:1
@@ -2210,12 +2213,12 @@ Cannot cast `b` to `Readonly<K>` because property `qux` is missing in `B` [1] bu
        ^
 
 References:
-   utility.js:19:9
-   19| let b = new B();
-               ^^^^^^^ [1]
-   utility.js:33:15
-   33| b as Readonly<K>; // error
-                     ^ [2]
+   utility.js:13:7
+   13| class B {
+             ^ [1]
+   utility.js:29:11
+   29| interface K extends J {
+                 ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- variance_merging.js:1:11

@@ -7,9 +7,9 @@ Cannot get `c._ident` because property `_ident` is missing in `C` [1]. [prop-mis
          ^^^^^^
 
 References:
-   consumer.js:3:18
-    3| declare const c: C;
-                        ^ [1]
+   exported.js:8:14
+    8| export class C {
+                    ^ [1]
 
 
 

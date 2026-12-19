@@ -11,9 +11,9 @@ Cannot assign `myWin.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `
                                  ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:18
    11| export const s1: string = myWin.mid.leaf;
                         ^^^^^^ [2]
@@ -28,9 +28,9 @@ Cannot assign `myWin.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with
                                  ^^^^^^^^^^^^^^^^
 
 References:
-   aug.ts:16:17
-   16|     inlineLeaf: import('./trans2').Leaf;
-                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:12:18
    12| export const s2: string = myWin.inlineLeaf;
                         ^^^^^^ [2]
@@ -45,9 +45,9 @@ Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `Leaf` [1] is incompatible 
                                       ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:19:23
    19| export const umdLeaf: string = umdMid.mid.leaf;
                              ^^^^^^ [2]
@@ -135,9 +135,9 @@ Cannot assign `myWin.dtsTag` to `s4` because `DtsTag` [1] is incompatible with `
                                  ^^^^^^^^^^^^
 
 References:
-   aug.ts:18:13
-   18|     dtsTag: DtsTag;
-                   ^^^^^^ [1]
+   dep_dts.d.ts:1:22
+    1| export type DtsTag = number;
+                            ^^^^^^ [1]
    consumer.ts:14:18
    14| export const s4: string = myWin.dtsTag;
                         ^^^^^^ [2]
@@ -194,9 +194,9 @@ Cannot assign `myWin.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `
                                  ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:2:26
-    2| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:18
    11| export const s1: string = myWin.mid.leaf;
                         ^^^^^^ [2]
@@ -211,9 +211,9 @@ Cannot assign `myWin.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with
                                  ^^^^^^^^^^^^^^^^
 
 References:
-   aug.ts:9:17
-    9|     inlineLeaf: import('./trans2').Leaf;
-                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:12:18
    12| export const s2: string = myWin.inlineLeaf;
                         ^^^^^^ [2]
@@ -228,9 +228,9 @@ Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `Leaf` [1] is incompatible 
                                       ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:2:26
-    2| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:19:23
    19| export const umdLeaf: string = umdMid.mid.leaf;
                              ^^^^^^ [2]
@@ -247,9 +247,9 @@ Cannot assign `myWin.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `
                                  ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:2:26
-    2| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:18
    11| export const s1: string = myWin.mid.leaf;
                         ^^^^^^ [2]
@@ -264,9 +264,9 @@ Cannot assign `myWin.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with
                                  ^^^^^^^^^^^^^^^^
 
 References:
-   aug.ts:9:17
-    9|     inlineLeaf: import('./trans2').Leaf;
-                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:12:18
    12| export const s2: string = myWin.inlineLeaf;
                         ^^^^^^ [2]
@@ -281,9 +281,9 @@ Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `Leaf` [1] is incompatible 
                                       ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:2:26
-    2| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:19:23
    19| export const umdLeaf: string = umdMid.mid.leaf;
                              ^^^^^^ [2]
@@ -303,9 +303,9 @@ Cannot get `myWin.mid` because property `mid` is missing in `MyWin` [1]. [prop-m
                                        ^^^
 
 References:
-   lib/globals.d.ts:5:22
-    5| declare const myWin: MyWin;
-                            ^^^^^ [1]
+   lib/globals.d.ts:1:11
+    1| interface MyWin {
+                 ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:12:33
@@ -317,9 +317,9 @@ Cannot get `myWin.inlineLeaf` because property `inlineLeaf` is missing in `MyWin
                                        ^^^^^^^^^^
 
 References:
-   lib/globals.d.ts:5:22
-    5| declare const myWin: MyWin;
-                            ^^^^^ [1]
+   lib/globals.d.ts:1:11
+    1| interface MyWin {
+                 ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:13:33
@@ -331,9 +331,9 @@ Cannot get `myWin.cyc` because property `cyc` is missing in `MyWin` [1]. [prop-m
                                        ^^^
 
 References:
-   lib/globals.d.ts:5:22
-    5| declare const myWin: MyWin;
-                            ^^^^^ [1]
+   lib/globals.d.ts:1:11
+    1| interface MyWin {
+                 ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:14:33
@@ -345,9 +345,9 @@ Cannot get `myWin.dtsTag` because property `dtsTag` is missing in `MyWin` [1]. [
                                        ^^^^^^
 
 References:
-   lib/globals.d.ts:5:22
-    5| declare const myWin: MyWin;
-                            ^^^^^ [1]
+   lib/globals.d.ts:1:11
+    1| interface MyWin {
+                 ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:15:33
@@ -359,9 +359,9 @@ Cannot get `myWin.customEvent` because property `customEvent` is missing in `MyW
                                        ^^^^^^^^^^^
 
 References:
-   lib/globals.d.ts:5:22
-    5| declare const myWin: MyWin;
-                            ^^^^^ [1]
+   lib/globals.d.ts:1:11
+    1| interface MyWin {
+                 ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:16:27
@@ -381,9 +381,9 @@ Cannot call `myWin.unannotatedMethod` because property `unannotatedMethod` is mi
                                        ^^^^^^^^^^^^^^^^^
 
 References:
-   lib/globals.d.ts:5:22
-    5| declare const myWin: MyWin;
-                            ^^^^^ [1]
+   lib/globals.d.ts:1:11
+    1| interface MyWin {
+                 ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:19:32
@@ -395,9 +395,9 @@ Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `Leaf` [1] is incompatible 
                                       ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:2:26
-    2| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans2.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:19:23
    19| export const umdLeaf: string = umdMid.mid.leaf;
                              ^^^^^^ [2]

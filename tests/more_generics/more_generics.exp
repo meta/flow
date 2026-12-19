@@ -7,9 +7,9 @@ Cannot return `x` because `unknown` [1] is incompatible with `S` [2]. [incompati
                                          ^
 
 References:
-   poly.js:3:22
+   poly.js:3:15
    3| function foo2<T,S>(x:T):S { return x; }
-                           ^ [1]
+                    ^ [1]
    poly.js:3:25
    3| function foo2<T,S>(x:T):S { return x; }
                               ^ [2]
@@ -74,9 +74,9 @@ Cannot call `y` because `unknown` [1] is not a function. [not-a-function]
          ^
 
 References:
-   poly.js:22:24
+   poly.js:22:15
    22| function foo8<U>(x:U,y:U):U {
-                              ^ [1]
+                     ^ [1]
 
 
 

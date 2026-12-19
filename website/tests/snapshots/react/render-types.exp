@@ -5,14 +5,14 @@ No errors!
 No errors!
 
 === block 3 ===
-Error ------------------------------------------------------------------------ -:30:18
+Error ------------------------------------------------------------------------ -:30:17
 
 Cannot create `Layout` element because in property `header`: `Footer` element [1] does not render `Header` [2].
 [incompatible-type]
 
-   -:30:18
+   -:30:17
    30| <Layout header={<Footer />} />; // Error: Footer does not render Header
-                        ^^^^^^
+                       ^^^^^^^^^^
 
 References:
    -:14:1

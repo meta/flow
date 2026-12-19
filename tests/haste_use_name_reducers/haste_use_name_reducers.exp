@@ -7,9 +7,9 @@ Cannot cast `require(...)` to `boolean` because `Decl` [1] is incompatible with 
       ^^^^^^^^^^^^^^^^^^
 
 References:
-   dir1/Module1.js.flow:7:32
-   7| module.exports = new Decl() as Decl;
-                                     ^^^^ [1]
+   dir1/Module1.js.flow:5:7
+   5| class Decl {}
+            ^^^^ [1]
    index.js:3:23
    3| require('Module1') as boolean;
                             ^^^^^^^ [2]

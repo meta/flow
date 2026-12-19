@@ -24,9 +24,9 @@ to `Point` [1]. To fix, add `...` to the end of the pattern to match all other p
         ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   -:6:18
-   6| declare const p: Point;
-                       ^^^^^ [1]
+   -:2:7
+   2| class Point {
+            ^^^^^ [1]
 
 
 Found 1 error

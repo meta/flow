@@ -67,9 +67,9 @@ Cannot get `(new E()).x` because property `x` is missing in `E` [1]. [prop-missi
               ^
 
 References:
-   D.js:3:1
-   3| new E().x
-      ^^^^^^^ [1]
+   D.js:2:7
+   2| class E { }
+            ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- class_shapes.js:18:3
@@ -81,9 +81,9 @@ Cannot get `x.b` because property `b` is missing in `TestClass` [1]. [prop-missi
          ^
 
 References:
-   class_shapes.js:15:9
-   15| var x = new TestClass();
-               ^^^^^^^^^^^^^^^ [1]
+   class_shapes.js:10:7
+   10| class TestClass {
+             ^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- class_shapes.js:20:3
@@ -95,9 +95,9 @@ Cannot get `x.d` because property `d` is missing in `TestClass` [1]. [prop-missi
          ^
 
 References:
-   class_shapes.js:15:9
-   15| var x = new TestClass();
-               ^^^^^^^^^^^^^^^ [1]
+   class_shapes.js:10:7
+   10| class TestClass {
+             ^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- class_shapes.js:22:15
@@ -109,12 +109,18 @@ Cannot assign `x` to `y` because property `b` is missing in `TestClass` [1] but 
                      ^
 
 References:
-   class_shapes.js:15:9
-   15| var x = new TestClass();
-               ^^^^^^^^^^^^^^^ [1]
-   class_shapes.js:22:9
-   22| var y : Foo = x;
-               ^^^ [2]
+   class_shapes.js:10:7
+   10| class TestClass {
+             ^^^^^^^^^ [1]
+   class_shapes.js:3:12
+                  v----------
+    3| type Foo = interface {
+    4|   a: string;    // exists in TestClass
+    5|   b: string;    // doesn't exist
+    6|   c?: ?string;  // exists in TestClass, optional
+    7|   d?: number;   // doesn't exist
+    8| }
+       ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- class_shapes.js:35:15
@@ -190,12 +196,15 @@ Cannot assign `new _Alias()` to `alias1` because `Alias` [1] is incompatible wit
 
    expr.js:29:21
    29| var alias1: Alias = new _Alias(); // error: bad pun
-                           ^^^^^^^^^^^^ [1]
+                           ^^^^^^^^^^^^
 
 References:
-   expr.js:29:13
-   29| var alias1: Alias = new _Alias(); // error: bad pun
-                   ^^^^^ [2]
+   expr.js:24:20
+   24| var _Alias = class Alias {
+                          ^^^^^ [1]
+   expr.js:23:7
+   23| class Alias { }
+             ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- expr.js:30:21
@@ -207,12 +216,12 @@ Cannot assign `_Alias.factory()` to `alias2` because `Alias` [1] is incompatible
                            ^^^^^^^^^^^^^^^^
 
 References:
-   expr.js:25:21
-   25|   static factory(): Alias {
-                           ^^^^^ [1]
-   expr.js:30:13
-   30| var alias2: Alias = _Alias.factory(); // error: bad pun
-                   ^^^^^ [2]
+   expr.js:24:20
+   24| var _Alias = class Alias {
+                          ^^^^^ [1]
+   expr.js:23:7
+   23| class Alias { }
+             ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------- loc.js:3:6

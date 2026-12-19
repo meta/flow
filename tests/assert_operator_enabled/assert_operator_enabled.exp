@@ -21,7 +21,7 @@ Cannot cast `a!` to `empty` because `number` [1] is incompatible with `empty` [2
 
    test.js:4:3
    4|   a! as empty; // LHS is number
-        ^
+        ^^
 
 References:
    test.js:2:22
@@ -53,7 +53,7 @@ Cannot cast `a!` to `empty` because `number` [1] is incompatible with `empty` [2
 
    test.js:9:3
    9|   a! as empty; // LHS is number
-        ^
+        ^^
 
 References:
    test.js:7:15
@@ -85,7 +85,7 @@ Cannot cast `f()!` to `empty` because `number` [1] is incompatible with `empty` 
 
    test.js:14:3
    14|   f()! as empty; // LHS is number
-         ^^^
+         ^^^^
 
 References:
    test.js:12:21
@@ -165,7 +165,7 @@ Cannot cast `((a!).b()!).c!` to `empty` because `number` [1] is incompatible wit
 
    test.js:26:3
    26|   a!.b()!.c! as empty; // LHS is number
-         ^^^^^^^^^
+         ^^^^^^^^^^
 
 References:
    test.js:24:54
@@ -182,7 +182,7 @@ Cannot cast `a?.b!.c` to `number` because `undefined` [1] is incompatible with `
 
    test.js:30:3
    30|   a?.b!.c as number; // LHS is ?number
-         ^
+         ^^^^^^^
 
 References:
    test.js:29:15
@@ -199,7 +199,7 @@ Cannot cast `a?.b!.c!` to `empty` because `number` [1] is incompatible with `emp
 
    test.js:32:3
    32|   a?.b!.c! as empty; // LHS is number
-         ^^^^^^^
+         ^^^^^^^^
 
 References:
    test.js:29:39
@@ -233,7 +233,7 @@ Cannot cast `((a!).b()!).c!` to `empty` because `number` [1] is incompatible wit
 
    test.js:39:3
    39|   a!.b()!.c! as empty; // LHS is number
-         ^^^^^^^^^
+         ^^^^^^^^^^
 
 References:
    test.js:37:54
@@ -284,7 +284,7 @@ Cannot cast `a?.b()!['c']` to `number` because `undefined` [1] is incompatible w
 
    test.js:42:3
    42|   a?.b()!['c'] as number; // LHS is ?number
-         ^
+         ^^^^^^^^^^^^
 
 References:
    test.js:37:15
@@ -318,7 +318,7 @@ Cannot cast `a?.b()!['c']!` to `empty` because `number` [1] is incompatible with
 
    test.js:44:3
    44|   a?.b()!['c']! as empty; // LHS is number
-         ^^^^^^^^^^^^
+         ^^^^^^^^^^^^^
 
 References:
    test.js:37:54
@@ -335,7 +335,7 @@ Cannot cast `(((a!).b!)()!).c!` to `empty` because `number` [1] is incompatible 
 
    test.js:50:3
    50|   a!.b!()!.c! as empty; // LHS is number
-         ^^^^^^^^^^
+         ^^^^^^^^^^^
 
 References:
    test.js:48:59
@@ -352,7 +352,7 @@ Cannot cast `a?.b()!['c']` to `number` because `undefined` [1] is incompatible w
 
    test.js:54:3
    54|   a?.b()!['c'] as number; // LHS is ?number
-         ^
+         ^^^^^^^^^^^^
 
 References:
    test.js:53:15
@@ -386,7 +386,7 @@ Cannot cast `a?.().b?.c` to `number` because `undefined` [1] is incompatible wit
 
    test.js:60:3
    60|   a?.().b?.c as number // LHS is ?number from both nulls
-         ^
+         ^^^^^^^^^^
 
 References:
    test.js:59:15
@@ -403,7 +403,7 @@ Cannot cast `a?.().b?.c` to `number` because `undefined` [1] is incompatible wit
 
    test.js:60:3
    60|   a?.().b?.c as number // LHS is ?number from both nulls
-         ^^^^^^^
+         ^^^^^^^^^^
 
 References:
    test.js:59:34
@@ -420,7 +420,7 @@ Cannot cast `a?.().b!.c` to `number` because `undefined` [1] is incompatible wit
 
    test.js:61:3
    61|   a?.().b!.c as number // LHS is ?number from only a's null
-         ^
+         ^^^^^^^^^^
 
 References:
    test.js:59:15
@@ -587,7 +587,7 @@ Cannot cast `x.c.d! += 42` to `empty` because `number` [1] is incompatible with 
 
    test.js:82:4
    82|   (x.c.d! += 42) as empty; // LHS is number
-          ^^^^^
+          ^^^^^^^^^^^^
 
 References:
    test.js:81:4

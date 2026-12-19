@@ -21,7 +21,7 @@ Cannot return `x && '123'` because `false` [1] is incompatible with `number` [2]
 
    logical.js:9:10
    9|   return x && '123'; // constant-condition error
-               ^
+               ^^^^^^^^^^
 
 References:
    logical.js:8:11
@@ -233,7 +233,7 @@ Cannot return `x || 0` because `true` [1] is incompatible with `string` [2]. [in
 
    logical.js:185:10
    185|   return x || 0; // constant-condition error
-                 ^
+                 ^^^^^^
 
 References:
    logical.js:184:11
@@ -692,13 +692,13 @@ References:
                                                          ^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- logical.js:582:9
+Error ------------------------------------------------------------------------------------------------- logical.js:582:4
 
 Cannot cast `x && x.y` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   logical.js:582:9
+   logical.js:582:4
    582|   (x && x.y) as number; // error, x.y is a string (no error about x)
-                ^^^
+           ^^^^^^^^
 
 References:
    logical.js:581:27
@@ -718,9 +718,9 @@ Cannot cast `a ?? false` to `empty` because `number` [1] is incompatible with `e
            ^
 
 References:
-   logical.js:588:20
-   588|   declare const a: indirection1 | indirection2;
-                           ^^^^^^^^^^^^ [1]
+   logical.js:586:24
+   586|   type indirection1 = ?number;
+                               ^^^^^^ [1]
    logical.js:590:19
    590|   (a ?? false) as empty; // should error on `a` and `false`
                           ^^^^^ [2]
@@ -735,9 +735,9 @@ Cannot cast `a ?? false` to `empty` because `string` [1] is incompatible with `e
            ^
 
 References:
-   logical.js:588:35
-   588|   declare const a: indirection1 | indirection2;
-                                          ^^^^^^^^^^^^ [1]
+   logical.js:587:24
+   587|   type indirection2 = ?string;
+                               ^^^^^^ [1]
    logical.js:590:19
    590|   (a ?? false) as empty; // should error on `a` and `false`
                           ^^^^^ [2]
@@ -777,9 +777,9 @@ Cannot cast `b && false` to `empty` because `indirection3` [1] is incompatible w
            ^
 
 References:
-   logical.js:594:20
-   594|   declare const b: indirection3 | indirection4;
-                           ^^^^^^^^^^^^ [1]
+   logical.js:592:23
+   592|   type indirection3 = 0;
+                              ^ [1]
    logical.js:596:19
    596|   (b && false) as empty; // should only error on `b`
                           ^^^^^ [2]
@@ -794,9 +794,9 @@ Cannot cast `b && false` to `empty` because `indirection4` [1] is incompatible w
            ^
 
 References:
-   logical.js:594:35
-   594|   declare const b: indirection3 | indirection4;
-                                          ^^^^^^^^^^^^ [1]
+   logical.js:593:23
+   593|   type indirection4 = '';
+                              ^^ [1]
    logical.js:596:19
    596|   (b && false) as empty; // should only error on `b`
                           ^^^^^ [2]

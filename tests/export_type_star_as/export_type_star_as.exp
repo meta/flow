@@ -7,9 +7,9 @@ Cannot cast `42` to `aType0` because `42` [1] is incompatible with `aType0` [2].
       ^^ [1]
 
 References:
-   test.js:3:7
-   3| 42 as aType0; // error
-            ^^^^^^ [2]
+   origin.js:2:21
+   2| export type aType = string;
+                          ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:5:14
@@ -45,9 +45,9 @@ Cannot cast `"asdf"` to `aType1` because `"asdf"` [1] is incompatible with `aTyp
        ^^^^^^ [1]
 
 References:
-   test.js:20:11
-   20| "asdf" as aType1; // error
-                 ^^^^^^ [2]
+   local_override1.js:1:21
+    1| export type aType = number;
+                           ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:25:1
@@ -59,9 +59,9 @@ Cannot cast `"asdf"` to `aType2` because `"asdf"` [1] is incompatible with `aTyp
        ^^^^^^ [1]
 
 References:
-   test.js:25:11
-   25| "asdf" as aType2; // error
-                 ^^^^^^ [2]
+   local_override2.js:2:21
+    2| export type aType = number;
+                           ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:48:1
@@ -73,9 +73,9 @@ Cannot cast `"asdf"` to `42` because `"asdf"` [1] is incompatible with `42` [2].
        ^^^^^^ [1]
 
 References:
-   test.js:48:11
-   48| "asdf" as typeof aNum7; // error
-                 ^^^^^^^^^^^^ [2]
+   origin.js:1:21
+    1| export const aNum = 42;
+                           ^^ [2]
 
 
 

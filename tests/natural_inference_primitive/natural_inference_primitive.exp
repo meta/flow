@@ -66,9 +66,9 @@ Cannot cast `_` to `"abc"` because `"def"` [1] is incompatible with `"abc"` [2].
               ^^^^^ [1]
 
 References:
-   imported.js:44:17
-   44|   _ as "def" as typeof abc; // error "def" ~> "abc"
-                       ^^^^^^^^^^ [2]
+   local.js:3:20
+    3| export const abc = "abc";
+                          ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:49:3
@@ -114,9 +114,9 @@ Cannot cast `_` to `1` because `2` [1] is incompatible with `1` [2]. [incompatib
               ^ [1]
 
 References:
-   imported.js:53:13
-   53|   _ as 2 as typeof one; // error 2 ~> 1
-                   ^^^^^^^^^^ [2]
+   local.js:5:20
+    5| export const one = 1;
+                          ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:55:8
@@ -128,9 +128,9 @@ Cannot cast `_` to `-1` because `0` [1] is incompatible with `-1` [2]. [incompat
               ^ [1]
 
 References:
-   imported.js:55:13
-   55|   _ as 0 as typeof minusOne; // error 0 ~> -1
-                   ^^^^^^^^^^^^^^^ [2]
+   local.js:6:25
+    6| export const minusOne = -1;
+                               ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:60:3
@@ -176,9 +176,9 @@ Cannot cast `_` to `true` because `false` [1] is incompatible with `true` [2]. [
               ^^^^^ [1]
 
 References:
-   imported.js:64:17
-   64|   _ as false as typeof tru; // error false ~> true
-                       ^^^^^^^^^^ [2]
+   local.js:7:20
+    7| export const tru = true;
+                          ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:65:8
@@ -190,9 +190,9 @@ Cannot cast `_` to `false` because `true` [1] is incompatible with `false` [2]. 
               ^^^^ [1]
 
 References:
-   imported.js:65:16
-   65|   _ as true as typeof notTru; // error true ~> false
-                      ^^^^^^^^^^^^^ [2]
+   local.js:8:23
+    8| export const notTru = !tru;
+                             ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:71:3
@@ -221,9 +221,9 @@ Cannot cast `_` to `1n` because `2n` [1] is incompatible with `1n` [2]. [incompa
               ^^ [1]
 
 References:
-   imported.js:73:14
-   73|   _ as 2n as typeof bigOne; // error 2n ~> 1n
-                    ^^^^^^^^^^^^^ [2]
+   local.js:9:23
+    9| export const bigOne = 1n;
+                             ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:78:3
@@ -252,9 +252,9 @@ Cannot cast `_` to `"abc"` because `"def"` [1] is incompatible with `"abc"` [2].
               ^^^^^ [1]
 
 References:
-   imported.js:80:17
-   80|   _ as "def" as typeof abcRef; // error "def" ~> "abc"
-                       ^^^^^^^^^^^^^ [2]
+   local.js:3:20
+    3| export const abc = "abc";
+                          ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:85:3
@@ -283,9 +283,9 @@ Cannot cast `_` to `1` because `2` [1] is incompatible with `1` [2]. [incompatib
               ^ [1]
 
 References:
-   imported.js:87:13
-   87|   _ as 2 as typeof oneRef; // error 2 ~> 1
-                   ^^^^^^^^^^^^^ [2]
+   local.js:5:20
+    5| export const one = 1;
+                          ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:92:3
@@ -314,9 +314,9 @@ Cannot cast `_` to `true` because `false` [1] is incompatible with `true` [2]. [
               ^^^^^ [1]
 
 References:
-   imported.js:94:17
-   94|   _ as false as typeof truRef; // error false ~> true
-                       ^^^^^^^^^^^^^ [2]
+   local.js:7:20
+    7| export const tru = true;
+                          ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- imported.js:99:3
@@ -345,9 +345,9 @@ Cannot cast `_` to `1n` because `2n` [1] is incompatible with `1n` [2]. [incompa
                ^^ [1]
 
 References:
-   imported.js:101:14
-   101|   _ as 2n as typeof bigOneRef; // error 2n ~> 1n
-                     ^^^^^^^^^^^^^^^^ [2]
+   local.js:9:23
+     9| export const bigOne = 1n;
+                              ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:105:3
@@ -597,9 +597,9 @@ Cannot cast `_` to `"abc"` because `"def"` [1] is incompatible with `"abc"` [2].
                ^^^^^ [1]
 
 References:
-   imported.js:130:17
-   130|   _ as "def" as typeof asConst.abc; // error "def" ~> "abc"
-                        ^^^^^^^^^^^^^^^^^^ [2]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:131:8
@@ -611,9 +611,9 @@ Cannot cast `_` to `"abc"` because `"def"` [1] is incompatible with `"abc"` [2].
                ^^^^^ [1]
 
 References:
-   imported.js:131:17
-   131|   _ as "def" as typeof asConst.abcRef; // error "def" ~> "abc"
-                        ^^^^^^^^^^^^^^^^^^^^^ [2]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:132:8
@@ -625,9 +625,9 @@ Cannot cast `_` to `"abc"` because `string` [1] is incompatible with `"abc"` [2]
                ^^^^^^ [1]
 
 References:
-   imported.js:132:18
-   132|   _ as string as typeof asConst.abc; // error string ~> "abc"
-                         ^^^^^^^^^^^^^^^^^^ [2]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:133:8
@@ -639,9 +639,9 @@ Cannot cast `_` to `"abc"` because `string` [1] is incompatible with `"abc"` [2]
                ^^^^^^ [1]
 
 References:
-   imported.js:133:18
-   133|   _ as string as typeof asConst.abcRef; // error string ~> "abc"
-                         ^^^^^^^^^^^^^^^^^^^^^ [2]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:144:3
@@ -727,9 +727,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
           ^^^
 
 References:
-   imported.js:158:20
-   158|   const obj = { f: one };
-                           ^^^ [1]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [1]
    imported.js:159:14
    159|   obj as {f: 1}; // error number ~> 1
                      ^ [2]
@@ -814,9 +814,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
           ^^^^
 
 References:
-   imported.js:177:21
-   177|   const obj2 = { f: one ?? n0 };
-                            ^^^ [1]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [1]
    imported.js:178:15
    178|   obj2 as {f: 1}; // error number ~> 1
                       ^ [2]
@@ -843,9 +843,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
           ^^^^
 
 References:
-   imported.js:177:21
-   177|   const obj2 = { f: one ?? n0 };
-                            ^^^ [1]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [1]
    imported.js:179:15
    179|   obj2 as {f: 2}; // error number ~> 2
                       ^ [2]
@@ -898,9 +898,9 @@ Cannot call `set` with `2` bound to `y` because `2` [1] is incompatible with `1`
               ^ [1]
 
 References:
-   imported.js:215:20
-   215|   declare const x: typeof one;
-                           ^^^^^^^^^^ [2]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:225:11
@@ -913,9 +913,9 @@ Cannot call `set` with object literal bound to `y` because in property `f`: `2` 
                   ^ [1]
 
 References:
-   imported.js:222:20
-   222|   declare const x: typeof one;
-                           ^^^^^^^^^^ [2]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:233:11
@@ -1110,9 +1110,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
           ^^
 
 References:
-   imported.js:366:18
-   366|   const o1 = {f: x};
-                         ^ [1]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [1]
    imported.js:367:13
    367|   o1 as {f: 'abc'}; // error string ~> 'abc'
                     ^^^^^ [2]
@@ -1193,9 +1193,9 @@ Cannot cast `_` to `"abc"` because `"def"` [1] is incompatible with `"abc"` [2].
               ^^^^^ [1]
 
 References:
-   local.js:39:17
-   39|   _ as "def" as typeof abc; // error "def" ~> "abc"
-                       ^^^^^^^^^^ [2]
+   local.js:3:20
+    3| export const abc = "abc";
+                          ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:44:3
@@ -1241,9 +1241,9 @@ Cannot cast `_` to `1` because `2` [1] is incompatible with `1` [2]. [incompatib
               ^ [1]
 
 References:
-   local.js:48:13
-   48|   _ as 2 as typeof one; // error 2 ~> 1
-                   ^^^^^^^^^^ [2]
+   local.js:5:20
+    5| export const one = 1;
+                          ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:50:8
@@ -1255,9 +1255,9 @@ Cannot cast `_` to `-1` because `0` [1] is incompatible with `-1` [2]. [incompat
               ^ [1]
 
 References:
-   local.js:50:13
-   50|   _ as 0 as typeof minusOne; // error 0 ~> -1
-                   ^^^^^^^^^^^^^^^ [2]
+   local.js:6:25
+    6| export const minusOne = -1;
+                               ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:55:3
@@ -1303,9 +1303,9 @@ Cannot cast `_` to `true` because `false` [1] is incompatible with `true` [2]. [
               ^^^^^ [1]
 
 References:
-   local.js:59:17
-   59|   _ as false as typeof tru; // error false ~> true
-                       ^^^^^^^^^^ [2]
+   local.js:7:20
+    7| export const tru = true;
+                          ^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:60:8
@@ -1317,9 +1317,9 @@ Cannot cast `_` to `false` because `true` [1] is incompatible with `false` [2]. 
               ^^^^ [1]
 
 References:
-   local.js:60:16
-   60|   _ as true as typeof notTru; // error true ~> false
-                      ^^^^^^^^^^^^^ [2]
+   local.js:8:23
+    8| export const notTru = !tru;
+                             ^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:66:3
@@ -1348,9 +1348,9 @@ Cannot cast `_` to `1n` because `2n` [1] is incompatible with `1n` [2]. [incompa
               ^^ [1]
 
 References:
-   local.js:68:14
-   68|   _ as 2n as typeof bigOne; // error 2n ~> 1n
-                    ^^^^^^^^^^^^^ [2]
+   local.js:9:23
+    9| export const bigOne = 1n;
+                             ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:73:3
@@ -1379,9 +1379,9 @@ Cannot cast `_` to `"abc"` because `"def"` [1] is incompatible with `"abc"` [2].
               ^^^^^ [1]
 
 References:
-   local.js:75:17
-   75|   _ as "def" as typeof abcRef; // error "def" ~> "abc"
-                       ^^^^^^^^^^^^^ [2]
+   local.js:3:20
+    3| export const abc = "abc";
+                          ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:80:3
@@ -1410,9 +1410,9 @@ Cannot cast `_` to `1` because `2` [1] is incompatible with `1` [2]. [incompatib
               ^ [1]
 
 References:
-   local.js:82:13
-   82|   _ as 2 as typeof oneRef; // error 2 ~> 1
-                   ^^^^^^^^^^^^^ [2]
+   local.js:5:20
+    5| export const one = 1;
+                          ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:87:3
@@ -1441,9 +1441,9 @@ Cannot cast `_` to `true` because `false` [1] is incompatible with `true` [2]. [
               ^^^^^ [1]
 
 References:
-   local.js:89:17
-   89|   _ as false as typeof truRef; // error false ~> true
-                       ^^^^^^^^^^^^^ [2]
+   local.js:7:20
+    7| export const tru = true;
+                          ^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:94:3
@@ -1472,9 +1472,9 @@ Cannot cast `_` to `1n` because `2n` [1] is incompatible with `1n` [2]. [incompa
               ^^ [1]
 
 References:
-   local.js:96:14
-   96|   _ as 2n as typeof bigOneRef; // error 2n ~> 1n
-                    ^^^^^^^^^^^^^^^^ [2]
+   local.js:9:23
+    9| export const bigOne = 1n;
+                             ^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- local.js:100:3
@@ -1724,9 +1724,9 @@ Cannot cast `_` to `"abc"` because `"def"` [1] is incompatible with `"abc"` [2].
                ^^^^^ [1]
 
 References:
-   local.js:125:17
-   125|   _ as "def" as typeof asConst.abc; // error "def" ~> "abc"
-                        ^^^^^^^^^^^^^^^^^^ [2]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- local.js:126:8
@@ -1738,9 +1738,9 @@ Cannot cast `_` to `"abc"` because `"def"` [1] is incompatible with `"abc"` [2].
                ^^^^^ [1]
 
 References:
-   local.js:126:17
-   126|   _ as "def" as typeof asConst.abcRef; // error "def" ~> "abc"
-                        ^^^^^^^^^^^^^^^^^^^^^ [2]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- local.js:127:8
@@ -1752,9 +1752,9 @@ Cannot cast `_` to `"abc"` because `string` [1] is incompatible with `"abc"` [2]
                ^^^^^^ [1]
 
 References:
-   local.js:127:18
-   127|   _ as string as typeof asConst.abc; // error string ~> "abc"
-                         ^^^^^^^^^^^^^^^^^^ [2]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- local.js:128:8
@@ -1766,9 +1766,9 @@ Cannot cast `_` to `"abc"` because `string` [1] is incompatible with `"abc"` [2]
                ^^^^^^ [1]
 
 References:
-   local.js:128:18
-   128|   _ as string as typeof asConst.abcRef; // error string ~> "abc"
-                         ^^^^^^^^^^^^^^^^^^^^^ [2]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- local.js:139:3
@@ -1854,9 +1854,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
           ^^^
 
 References:
-   local.js:153:20
-   153|   const obj = { f: one };
-                           ^^^ [1]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [1]
    local.js:154:14
    154|   obj as {f: 1}; // error number ~> 1
                      ^ [2]
@@ -1870,7 +1870,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- local.js:167:3
 
-Cannot cast `obj1` to `{f: 1}` because in property `f`: `1 | number` [1] is not exactly the same as `1` [2].
+Cannot cast `obj1` to `{f: 1}` because in property `f`: `number | 1` [1] is not exactly the same as `1` [2].
 [incompatible-type]
 
 The above-mentioned two types must be the same because property `f` is invariantly typed. To fix the error,
@@ -1899,7 +1899,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- local.js:168:3
 
-Cannot cast `obj1` to `{f: 2}` because in property `f`: `1 | number` [1] is not exactly the same as `2` [2].
+Cannot cast `obj1` to `{f: 2}` because in property `f`: `number | 1` [1] is not exactly the same as `2` [2].
 [incompatible-type]
 
 The above-mentioned two types must be the same because property `f` is invariantly typed. To fix the error,
@@ -1941,9 +1941,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
           ^^^^
 
 References:
-   local.js:172:21
-   172|   const obj2 = { f: one ?? n0 };
-                            ^^^ [1]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [1]
    local.js:173:15
    173|   obj2 as {f: 1}; // error number ~> 1
                       ^ [2]
@@ -1970,9 +1970,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
           ^^^^
 
 References:
-   local.js:172:21
-   172|   const obj2 = { f: one ?? n0 };
-                            ^^^ [1]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [1]
    local.js:174:15
    174|   obj2 as {f: 2}; // error number ~> 2
                       ^ [2]
@@ -2104,9 +2104,9 @@ Cannot call `set` with `2` bound to `y` because `2` [1] is incompatible with `1`
               ^ [1]
 
 References:
-   local.js:227:20
-   227|   declare const x: typeof one;
-                           ^^^^^^^^^^ [2]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- local.js:237:11
@@ -2119,9 +2119,9 @@ Cannot call `set` with object literal bound to `y` because in property `f`: `2` 
                   ^ [1]
 
 References:
-   local.js:234:20
-   234|   declare const x: typeof one;
-                           ^^^^^^^^^^ [2]
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- local.js:245:11
@@ -2374,9 +2374,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
           ^^
 
 References:
-   local.js:432:18
-   432|   const o1 = {f: x};
-                         ^ [1]
+   local.js:3:20
+     3| export const abc = "abc";
+                           ^^^^^ [1]
    local.js:433:13
    433|   o1 as {f: 'abc'}; // error string ~> 'abc'
                     ^^^^^ [2]
@@ -2638,9 +2638,34 @@ Cannot call `foo` because property `prop3` (did you mean `prop1`?) is missing in
               ^^^^^^^
 
 References:
-   local.js:627:56
-   627|   declare function foo<K extends string>(key: K, args: Obj[K]): void;
-                                                               ^^^ [1]
+   local.js:622:14
+                     v
+   622|   type Obj = {
+   623|     prop1: {};
+   624|     prop2: {};
+   625|   };
+          ^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- local.js:658:12
+
+Cannot call `fn` with function bound to `fn` because in the return value > type argument `T` [1]: `"C"` [2] is
+incompatible with `"A" | "B"` [3]. [incompatible-type]
+
+   local.js:658:12
+   658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
+                   ^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:226:15
+   226| interface Set<T> extends ReadonlySet<T> {}
+                      ^ [1]
+   local.js:658:21
+   658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
+                            ^^^ [2]
+   local.js:653:77
+   653|     fn: (...args: Parameters<() => Set<'A' | 'B'>>) => ReturnType<() => Set<'A' | 'B'>>,
+                                                                                    ^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------------- local.js:658:12
@@ -2665,24 +2690,6 @@ References:
    local.js:658:21
    658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
                             ^^^ [4]
-
-
-Error -------------------------------------------------------------------------------------------------- local.js:658:21
-
-Cannot call `fn` with function bound to `fn` because in the return value > type argument `T` [1]: `"C"` [2] is
-incompatible with `"A" | "B"` [3]. [incompatible-type]
-
-   local.js:658:21
-   658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
-                            ^^^ [2]
-
-References:
-   <BUILTINS>/misc.js:226:15
-   226| interface Set<T> extends ReadonlySet<T> {}
-                      ^ [1]
-   local.js:653:77
-   653|     fn: (...args: Parameters<() => Set<'A' | 'B'>>) => ReturnType<() => Set<'A' | 'B'>>,
-                                                                                    ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- local.js:671:7
@@ -2793,9 +2800,9 @@ References:
    nested_generic_calls.js:67:20
    67|   type Wrapper<out V> = (value: unknown) => Readonly<{value: V}>;
                           ^ [1]
-   nested_generic_calls.js:75:28
-   75|     [K in keyof Wrappers]: MapWrapper<Wrappers[K]>,
-                                  ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   nested_generic_calls.js:86:55
+   86|     format: union(literal('A'), literal('B'), literal('C')),
+                                                             ^^^ [2]
    nested_generic_calls.js:81:35
    81|   type Params = Readonly<{format: 'A' | 'B'}>;
                                          ^^^^^^^^^ [3]
@@ -2864,9 +2871,9 @@ Cannot cast `e` to `empty` because `Event` [1] is incompatible with `empty` [2].
             ^
 
 References:
-   jsx-intrinsics-mini.js:7:22
-   7|   onClick?: ?(event: Event) => unknown,
-                           ^^^^^ [1]
+   jsx-intrinsics-mini.js:3:15
+   3| declare class Event {}
+                    ^^^^^ [1]
    react.js:9:12
    9|       e as empty; // error empty ~> Event
                  ^^^^^ [2]

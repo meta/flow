@@ -8,9 +8,9 @@ Cannot cast `x` to `"bar"` because in at least one member of `"foo" | "baz"` [1]
         ^ [1]
 
 References:
-   test.js:4:20
-   4|   declare const x: Enum;
-                         ^^^^ [2]
+   test.js:1:13
+   1| type Enum = 'foo' | 'bar' | 'baz';
+                  ^^^^^ [2]
    test.js:9:8
    9|   x as 'bar'; // error
              ^^^^^ [3]
@@ -65,9 +65,9 @@ Cannot cast `x` to `"foo"` because `"baz"` [1] is incompatible with `"foo"` [2].
          ^
 
 References:
-   test.js:35:18
-   35|   declare let x: Enum;
-                        ^^^^ [1]
+   test.js:1:29
+    1| type Enum = 'foo' | 'bar' | 'baz';
+                                   ^^^^^ [1]
    test.js:40:8
    40|   x as 'foo'; // error
               ^^^^^ [2]

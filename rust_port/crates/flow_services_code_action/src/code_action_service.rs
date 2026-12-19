@@ -787,10 +787,9 @@ fn refactor_match_coded_like_switch(
     if cx.enable_pattern_matching()
         && (include_quick_fixes(only) || include_rewrite_refactors(only))
         && cx.errors().exists(|error| {
-            let intermediate =
-                make_intermediate_error(loc_of_aloc, false, cx.no_reposition(), error, |file| {
-                    cx.is_global_libdef(file)
-                });
+            let intermediate = make_intermediate_error(loc_of_aloc, false, error, |file| {
+                cx.is_global_libdef(file)
+            });
             Loc::contains(&intermediate.loc, &loc)
         })
     {
@@ -1410,8 +1409,8 @@ pub fn ast_transforms_of_error(
             }
         }
         ErrorMessage::EClassToObject(deref!(EClassToObjectData { lower, upper, .. })) => {
-            let error_loc = lower.loc.dupe();
-            if loc_opt_intersects(loc, error_loc.dupe()) {
+            let error_loc = lazy_error_loc.unwrap_or_else(|| lower.loc.dupe());
+            if loc_opt_intersects(loc, error_loc) {
                 let obj_loc = upper.definition_loc.dupe();
                 let original = match &upper.type_desc {
                     TypeOrTypeDescT::Type(t) => reason_of_t(t)
@@ -2543,7 +2542,6 @@ fn code_actions_of_errors(
                     let intermediate = make_intermediate_error(
                         |aloc: &ALoc| loc_of_aloc_ref(aloc),
                         false,
-                        cx.no_reposition(),
                         &error,
                         |file| cx.is_global_libdef(file),
                     );
@@ -3204,7 +3202,6 @@ pub fn autofix_errors_cli(
                         make_intermediate_error(
                             |aloc: &ALoc| loc_of_aloc_ref(aloc),
                             false,
-                            cx.no_reposition(),
                             &error,
                             |file| cx.is_global_libdef(file),
                         )

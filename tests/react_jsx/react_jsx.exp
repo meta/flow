@@ -1,7 +1,7 @@
 Error ----------------------------------------------------------------------------------------------------- test.js:25:2
 
 Cannot create `ClassExact_NoProps` element because property `foo` is extra in `{foo: 42}` [1] but missing in
-`{readonly ref?: React.RefSetter<ClassExact_NoProps>}` [2]. Exact objects do not accept extra props. [incompatible-type]
+`{readonly ref?: React.RefSetter<ClassExact_NoProps>}` [1]. Exact objects do not accept extra props. [incompatible-type]
 
    test.js:25:2
    25| <ClassExact_NoProps foo={42} />; // Error: Exact type does not have `foo`.
@@ -11,9 +11,6 @@ References:
    test.js:25:1
    25| <ClassExact_NoProps foo={42} />; // Error: Exact type does not have `foo`.
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:23:7
-   23| class ClassExact_NoProps extends React.Component<$Exact<Props_NoProps>> {}
-             ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:37:2
@@ -29,9 +26,9 @@ References:
    test.js:37:1
    37| <FunctionExact_NoProps foo={42} />; // Error: Exact type does not have `foo`.
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:35:39
-   35| const FunctionExact_NoProps = (props: $Exact<Props_NoProps>) => any;
-                                             ^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:17:22
+   17| type Props_NoProps = {...};
+                            ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:45:2
@@ -47,16 +44,16 @@ References:
    test.js:45:1
    45| <AbstractExact_NoProps foo={42} />; // Error: Exact type does not have `foo`.
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:43:57
-   43| const AbstractExact_NoProps: React.ComponentType<$Exact<Props_NoProps>> = any;
-                                                               ^^^^^^^^^^^^^ [2]
+   test.js:17:22
+   17| type Props_NoProps = {...};
+                            ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:72:2
 
 Cannot create `Class_ManyProps` element because properties `boolean1`, `boolean2`, `number`, `string1`, and `string2`
 are missing in `{}` [1] but exist in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2].
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1].
 [incompatible-type]
 
    test.js:72:2
@@ -67,9 +64,6 @@ References:
    test.js:72:1
    72| <Class_ManyProps />; // Error: There are no props.
        ^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:71:7
-   71| class Class_ManyProps extends React.Component<Props_ManyProps> {}
-             ^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:91:12
@@ -151,7 +145,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `Class_ManyProps` element because property `number` is missing in
 `{boolean1: true, boolean2: false, string1: "foo", string2: "bar"}` [1] but exists in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2].
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1].
 [incompatible-type]
 
    test.js:109:2
@@ -166,9 +160,6 @@ References:
    111|   {...{boolean1: true, boolean2: false}}
    112| />;
         -^ [1]
-   test.js:71:7
-    71| class Class_ManyProps extends React.Component<Props_ManyProps> {}
-              ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:130:55
@@ -205,7 +196,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `ClassExact_ManyProps` element because properties `boolean1`, `boolean2`, `number`, `string1`, and
 `string2` are missing in `{}` [1] but exist in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2].
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1].
 [incompatible-type]
 
    test.js:134:2
@@ -216,16 +207,13 @@ References:
    test.js:134:1
    134| <ClassExact_ManyProps />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:133:7
-   133| class ClassExact_ManyProps extends React.Component<$Exact<Props_ManyProps>> {}
-              ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:142:2
 
 Cannot create `ClassExact_ManyProps` element because property `a`, property `b`, and property `c` are extra in
 `{a: 1, b: 2, boolean1: true, boolean2: false, c: 3, number: 42, string1: "foo", string2: "bar"}` [1] but missing in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2]. Exact
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1]. Exact
 objects do not accept extra props. [incompatible-type]
 
    test.js:142:2
@@ -246,9 +234,6 @@ References:
    150|   c={3}
    151| />;
         -^ [1]
-   test.js:133:7
-   133| class ClassExact_ManyProps extends React.Component<$Exact<Props_ManyProps>> {}
-              ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:153:12
@@ -330,7 +315,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `ClassExact_ManyProps` element because property `number` is missing in
 `{boolean1: true, boolean2: false, string1: "foo", string2: "bar"}` [1] but exists in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2].
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1].
 [incompatible-type]
 
    test.js:171:2
@@ -345,16 +330,13 @@ References:
    173|   {...{boolean1: true, boolean2: false}}
    174| />;
         -^ [1]
-   test.js:133:7
-   133| class ClassExact_ManyProps extends React.Component<$Exact<Props_ManyProps>> {}
-              ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:175:2
 
 Cannot create `ClassExact_ManyProps` element because property `a`, property `b`, and property `c` are extra in
 `{a: 1, b: 2, boolean1: true, boolean2: false, c: 3, number: 42, string1: "foo", string2: "bar"}` [1] but missing in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2]. Exact
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1]. Exact
 objects do not accept extra props. [incompatible-type]
 
    test.js:175:2
@@ -372,9 +354,6 @@ References:
    180|   {...{number: 42, a: 1, b: 2, c: 3}}
    181| />;
         -^ [1]
-   test.js:133:7
-   133| class ClassExact_ManyProps extends React.Component<$Exact<Props_ManyProps>> {}
-              ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:192:55
@@ -411,7 +390,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `ClassPure_ManyProps` element because properties `boolean1`, `boolean2`, `number`, `string1`, and
 `string2` are missing in `{}` [1] but exist in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2].
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1].
 [incompatible-type]
 
    test.js:196:2
@@ -422,9 +401,6 @@ References:
    test.js:196:1
    196| <ClassPure_ManyProps />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:195:7
-   195| class ClassPure_ManyProps extends React.PureComponent<Props_ManyProps> {}
-              ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:215:12
@@ -506,7 +482,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `ClassPure_ManyProps` element because property `number` is missing in
 `{boolean1: true, boolean2: false, string1: "foo", string2: "bar"}` [1] but exists in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2].
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1].
 [incompatible-type]
 
    test.js:233:2
@@ -521,9 +497,6 @@ References:
    235|   {...{boolean1: true, boolean2: false}}
    236| />;
         -^ [1]
-   test.js:195:7
-   195| class ClassPure_ManyProps extends React.PureComponent<Props_ManyProps> {}
-              ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:254:55
@@ -569,9 +542,16 @@ References:
    test.js:258:1
    258| <Function_ManyProps />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:257:36
-   257| const Function_ManyProps = (props: Props_ManyProps) => any;
-                                           ^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:277:12
@@ -667,9 +647,16 @@ References:
    297|   {...{boolean1: true, boolean2: false}}
    298| />;
         -^ [1]
-   test.js:257:36
-   257| const Function_ManyProps = (props: Props_ManyProps) => any;
-                                           ^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:316:55
@@ -716,9 +703,16 @@ References:
    test.js:320:1
    320| <FunctionExact_ManyProps />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:319:41
-   319| const FunctionExact_ManyProps = (props: $Exact<Props_ManyProps>) => any;
-                                                ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:328:2
@@ -746,9 +740,16 @@ References:
    336|   c={3}
    337| />;
         -^ [1]
-   test.js:319:41
-   319| const FunctionExact_ManyProps = (props: $Exact<Props_ManyProps>) => any;
-                                                ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:339:12
@@ -844,9 +845,16 @@ References:
    359|   {...{boolean1: true, boolean2: false}}
    360| />;
         -^ [1]
-   test.js:319:41
-   319| const FunctionExact_ManyProps = (props: $Exact<Props_ManyProps>) => any;
-                                                ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:361:2
@@ -871,9 +879,16 @@ References:
    366|   {...{number: 42, a: 1, b: 2, c: 3}}
    367| />;
         -^ [1]
-   test.js:319:41
-   319| const FunctionExact_ManyProps = (props: $Exact<Props_ManyProps>) => any;
-                                                ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:378:55
@@ -921,9 +936,16 @@ References:
    test.js:382:1
    382| <Abstract_ManyProps />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:381:47
-   381| const Abstract_ManyProps: React.ComponentType<Props_ManyProps> = any;
-                                                      ^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:401:12
@@ -1020,9 +1042,16 @@ References:
    421|   {...{boolean1: true, boolean2: false}}
    422| />;
         -^ [1]
-   test.js:381:47
-   381| const Abstract_ManyProps: React.ComponentType<Props_ManyProps> = any;
-                                                      ^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:440:55
@@ -1070,9 +1099,16 @@ References:
    test.js:445:1
    445| <AbstractExact_ManyProps />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:443:59
-   443| const AbstractExact_ManyProps: React.ComponentType<$Exact<Props_ManyProps>>
-                                                                  ^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:453:2
@@ -1100,9 +1136,16 @@ References:
    461|   c={3}
    462| />;
         -^ [1]
-   test.js:443:59
-   443| const AbstractExact_ManyProps: React.ComponentType<$Exact<Props_ManyProps>>
-                                                                  ^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:464:12
@@ -1199,9 +1242,16 @@ References:
    484|   {...{boolean1: true, boolean2: false}}
    485| />;
         -^ [1]
-   test.js:443:59
-   443| const AbstractExact_ManyProps: React.ComponentType<$Exact<Props_ManyProps>>
-                                                                  ^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:486:2
@@ -1226,9 +1276,16 @@ References:
    491|   {...{number: 42, a: 1, b: 2, c: 3}}
    492| />;
         -^ [1]
-   test.js:443:59
-   443| const AbstractExact_ManyProps: React.ComponentType<$Exact<Props_ManyProps>>
-                                                                  ^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:503:55
@@ -1265,7 +1322,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `Member_ManyProps.prop` element because properties `boolean1`, `boolean2`, `number`, `string1`, and
 `string2` are missing in `{}` [1] but exist in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2].
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1].
 [incompatible-type]
 
    test.js:507:2
@@ -1276,9 +1333,6 @@ References:
    test.js:507:1
    507| <Member_ManyProps.prop />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:71:7
-    71| class Class_ManyProps extends React.Component<Props_ManyProps> {}
-              ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:526:12
@@ -1360,7 +1414,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `Member_ManyProps.prop` element because property `number` is missing in
 `{boolean1: true, boolean2: false, string1: "foo", string2: "bar"}` [1] but exists in
-`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [2].
+`{readonly boolean1: boolean, readonly boolean2: boolean, readonly number: number, readonly ref?: Rea...` [1].
 [incompatible-type]
 
    test.js:544:2
@@ -1375,9 +1429,6 @@ References:
    546|   {...{boolean1: true, boolean2: false}}
    547| />;
         -^ [1]
-   test.js:71:7
-    71| class Class_ManyProps extends React.Component<Props_ManyProps> {}
-              ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:565:55
@@ -1425,9 +1476,9 @@ References:
    test.js:569:1
    569| <EnhancedClass_ManyProps />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:9:24
-     9| ): React.ComponentType<React.ComponentProps<Component>> {
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:71:7
+    71| class Class_ManyProps extends React.Component<Props_ManyProps> {}
+              ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:588:12
@@ -1524,9 +1575,9 @@ References:
    608|   {...{boolean1: true, boolean2: false}}
    609| />;
         -^ [1]
-   test.js:9:24
-     9| ): React.ComponentType<React.ComponentProps<Component>> {
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:71:7
+    71| class Class_ManyProps extends React.Component<Props_ManyProps> {}
+              ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:627:55
@@ -1574,9 +1625,16 @@ References:
    test.js:631:1
    631| <EnhancedFunction_ManyProps />; // Error: There are no props.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:9:24
-     9| ): React.ComponentType<React.ComponentProps<Component>> {
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:650:12
@@ -1673,9 +1731,16 @@ References:
    670|   {...{boolean1: true, boolean2: false}}
    671| />;
         -^ [1]
-   test.js:9:24
-     9| ): React.ComponentType<React.ComponentProps<Component>> {
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:63:24
+                               v
+    63| type Props_ManyProps = {
+    64|   string1: string,
+    65|   string2: string,
+    66|   boolean1: boolean,
+    67|   boolean2: boolean,
+    68|   number: number,
+    69|  ...};
+         ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:689:55
@@ -1711,7 +1776,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- test.js:699:2
 
 Cannot create `Class_OptionalProps` element because property `foo` is missing in `{}` [1] but exists in
-`{readonly bar?: number, readonly foo: ?number, readonly ref?: React.RefSetter<Class_OptionalProps>, ...` [2].
+`{readonly bar?: number, readonly foo: ?number, readonly ref?: React.RefSetter<Class_OptionalProps>, ...` [1].
 [incompatible-type]
 
    test.js:699:2
@@ -1722,9 +1787,6 @@ References:
    test.js:699:1
    699| <Class_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:698:7
-   698| class Class_OptionalProps extends React.Component<Props_OptionalProps> {}
-              ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:707:7
@@ -1760,7 +1822,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- test.js:717:2
 
 Cannot create `ClassExact_OptionalProps` element because property `foo` is missing in `{}` [1] but exists in
-`{readonly bar?: number, readonly foo: ?number, readonly ref?: React.RefSetter<ClassExact_OptionalPro...` [2].
+`{readonly bar?: number, readonly foo: ?number, readonly ref?: React.RefSetter<ClassExact_OptionalPro...` [1].
 [incompatible-type]
 
    test.js:717:2
@@ -1771,9 +1833,6 @@ References:
    test.js:717:1
    717| <ClassExact_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:715:7
-   715| class ClassExact_OptionalProps
-              ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:725:7
@@ -1809,7 +1868,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- test.js:735:2
 
 Cannot create `ClassPure_OptionalProps` element because property `foo` is missing in `{}` [1] but exists in
-`{readonly bar?: number, readonly foo: ?number, readonly ref?: React.RefSetter<ClassPure_OptionalProp...` [2].
+`{readonly bar?: number, readonly foo: ?number, readonly ref?: React.RefSetter<ClassPure_OptionalProp...` [1].
 [incompatible-type]
 
    test.js:735:2
@@ -1820,9 +1879,6 @@ References:
    test.js:735:1
    735| <ClassPure_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:733:7
-   733| class ClassPure_OptionalProps
-              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:743:7
@@ -1868,9 +1924,9 @@ References:
    test.js:752:1
    752| <Function_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:751:40
-   751| const Function_OptionalProps = (props: Props_OptionalProps) => any;
-                                               ^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:696:28
+   696| type Props_OptionalProps = {foo: ?number, bar?: number, ...};
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:760:7
@@ -1916,9 +1972,9 @@ References:
    test.js:769:1
    769| <FunctionExact_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:768:45
-   768| const FunctionExact_OptionalProps = (props: $Exact<Props_OptionalProps>) => any;
-                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:696:28
+   696| type Props_OptionalProps = {foo: ?number, bar?: number, ...};
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:777:7
@@ -1964,9 +2020,9 @@ References:
    test.js:786:1
    786| <Abstract_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:785:51
-   785| const Abstract_OptionalProps: React.ComponentType<Props_OptionalProps> = any;
-                                                          ^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:696:28
+   696| type Props_OptionalProps = {foo: ?number, bar?: number, ...};
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:794:7
@@ -2012,9 +2068,9 @@ References:
    test.js:804:1
    804| <AbstractExact_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:803:30
-   803|   React.ComponentType<$Exact<Props_OptionalProps>> = any;
-                                     ^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:696:28
+   696| type Props_OptionalProps = {foo: ?number, bar?: number, ...};
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:812:7
@@ -2050,7 +2106,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- test.js:821:2
 
 Cannot create `Member_OptionalProps.prop` element because property `foo` is missing in `{}` [1] but exists in
-`{readonly bar?: number, readonly foo: ?number, readonly ref?: React.RefSetter<Class_OptionalProps>, ...` [2].
+`{readonly bar?: number, readonly foo: ?number, readonly ref?: React.RefSetter<Class_OptionalProps>, ...` [1].
 [incompatible-type]
 
    test.js:821:2
@@ -2061,9 +2117,6 @@ References:
    test.js:821:1
    821| <Member_OptionalProps.prop />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:698:7
-   698| class Class_OptionalProps extends React.Component<Props_OptionalProps> {}
-              ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:829:7
@@ -2110,9 +2163,9 @@ References:
    test.js:838:1
    838| <EnhancedClass_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:9:24
-     9| ): React.ComponentType<React.ComponentProps<Component>> {
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:698:7
+   698| class Class_OptionalProps extends React.Component<Props_OptionalProps> {}
+              ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:846:7
@@ -2158,9 +2211,9 @@ References:
    test.js:855:1
    855| <EnhancedFunction_OptionalProps />; // Error: `foo` is required.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:9:24
-     9| ): React.ComponentType<React.ComponentProps<Component>> {
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:696:28
+   696| type Props_OptionalProps = {foo: ?number, bar?: number, ...};
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:863:7
@@ -2210,9 +2263,15 @@ References:
    893|   foo={1}
    894| />;
         -^ [1]
-   test.js:880:7
-   880| class Class_DefaultProps extends React.Component<Props_DefaultProps> {
-              ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:909:2
@@ -2232,9 +2291,14 @@ References:
    910|   foo={1}
    911| />;
         -^ [1]
-   test.js:896:7
-   896| class ClassExact_DefaultProps
-              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:159:11
+                  v
+   159|         ? {
+   160|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   161|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   162|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   163|           }
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:925:2
@@ -2254,9 +2318,15 @@ References:
    926|   foo={1}
    927| />;
         -^ [1]
-   test.js:913:7
-   913| class ClassPure_DefaultProps extends React.PureComponent<Props_DefaultProps> {
-              ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:937:2
@@ -2276,9 +2346,15 @@ References:
    938|   foo={1}
    939| />;
         -^ [1]
-   test.js:880:7
-   880| class Class_DefaultProps extends React.Component<Props_DefaultProps> {
-              ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:949:2
@@ -2298,14 +2374,20 @@ References:
    950|   foo={1}
    951| />;
         -^ [1]
-   test.js:9:24
-     9| ): React.ComponentType<React.ComponentProps<Component>> {
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:164:11
+                  v
+   164|         : {
+   165|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   166|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   167|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   168|             ...
+   169|           }
+                  ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:969:20
 
-The name of intrinsic element `div` [1] overlaps with a local definition [2] which has a type [1] that can be
+The name of intrinsic element `div` [1] overlaps with a local definition [2] which has a type [3] that can be
 instantiated as an element. To avoid confusion between this definition and the intrinsic, rename the definition
 [react-intrinsic-overlap]
 
@@ -2317,6 +2399,9 @@ References:
    test.js:970:4
    970|   <div />; // Error
            ^^^ [1]
+   test.js:969:23
+   969|   declare function div(): React.Node;
+                              ^^^^^^^^^^^^^^ [3]
 
 
 

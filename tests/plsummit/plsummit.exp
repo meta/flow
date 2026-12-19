@@ -7,9 +7,9 @@ Cannot assign `x` to `r` because `unknown` [1] is incompatible with `number` [2]
                                      ^
 
 References:
-   generics.js:4:20
+   generics.js:4:14
    4| function foo<X>(x: X): X { r = x; return x; }
-                         ^ [1]
+                   ^ [1]
    generics.js:3:8
    3| var r: number = 0;
              ^^^^^^ [2]
@@ -46,14 +46,14 @@ References:
               ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- objects.js:19:1
+Error -------------------------------------------------------------------------------------------------- objects.js:19:3
 
 Cannot call `o.bar` because in property `foo` > the `this` parameter: `{y: string | number, ...}` [1] is incompatible
 with `unknown` [2]. [incompatible-type]
 
-   objects.js:19:1
+   objects.js:19:3
    19| o.bar(); // error: `foo`'s receiver is incompatible with the method annotation
-       ^
+         ^^^
 
 References:
    objects.js:14:20
@@ -81,14 +81,14 @@ References:
               ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- objects.js:20:17
+Error ------------------------------------------------------------------------------------------------- objects.js:20:20
 
 Cannot call `o2.bar` because in property `foo` > the `this` parameter: `{y: string | number, ...}` [1] is incompatible
 with `unknown` [2]. [incompatible-type]
 
-   objects.js:20:17
+   objects.js:20:20
    20| var y: number = o2.bar(); // errors: receiver incompatibility and string ~> number
-                       ^^
+                          ^^^
 
 References:
    objects.js:14:20

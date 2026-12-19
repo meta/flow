@@ -32,9 +32,13 @@ References:
    18|   ...$Exact<ExtraProps>,
    19| })) => component(...$Exact<Props>) {
        ^ [1]
-   Bad.js:9:21
-    9| const Bad = (props: Props) => null;
-                           ^^^^^ [2]
+   Bad.js:4:14
+                    v
+    4| type Props = {
+    5|   foo: number,
+    6|   bar: number,
+    7|  ...};
+        ---^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ Bad.js:18:3

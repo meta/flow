@@ -7,9 +7,9 @@ Cannot assign `123` to `bWorkspaceType` because `123` [1] is incompatible with `
                                                    ^^^ [1]
 
 References:
-   bar/index.js:7:30
-   7| export const bWorkspaceType: WorkspaceType = 123; // Error: number ~> string
-                                   ^^^^^^^^^^^^^ [2]
+   node_modules/workspace_lib/index.js:1:29
+   1| export type WorkspaceType = string;
+                                  ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ foo/index.js:9:46
@@ -22,9 +22,9 @@ Cannot assign `'123'` to `bWorkspaceType` because `"123"` [1] is incompatible wi
                                                    ^^^^^ [1]
 
 References:
-   foo/index.js:9:30
-   9| export const bWorkspaceType: WorkspaceType = '123'; // Error: string ~> number
-                                   ^^^^^^^^^^^^^ [2]
+   foo/node_modules/workspace_lib/index.js:1:29
+   1| export type WorkspaceType = number;
+                                  ^^^^^^ [2]
 
 
 

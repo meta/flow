@@ -8,12 +8,12 @@ Cannot cast `roA` to `RWA` because property `p` is read-only in `ROA` [1] but wr
          ^^^
 
 References:
-   test.js:14:20
-   14| declare const roA: ROA;
-                          ^^^ [1]
-   test.js:49:10
-   49|   roA as RWA; // error
-                ^^^ [2]
+   test.js:7:12
+    7| type ROA = {readonly p: A}
+                  ^^^^^^^^^^^^^^^ [1]
+   test.js:6:12
+    6| type RWA = {p: A}
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:50:3
@@ -26,12 +26,12 @@ Cannot cast `droA` to `dRWA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test.js:31:21
-   31| declare const droA: dROA;
-                           ^^^^ [1]
-   test.js:50:11
-   50|   droA as dRWA; // error
-                 ^^^^ [2]
+   test.js:24:13
+   24| type dROA = {readonly [key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:23:13
+   23| type dRWA = {[key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:53:3
@@ -44,12 +44,12 @@ Cannot cast `woA` to `RWA` because property `p` is write-only in `WOA` [1] but r
          ^^^
 
 References:
-   test.js:15:20
-   15| declare const woA: WOA;
-                          ^^^ [1]
-   test.js:53:10
-   53|   woA as RWA; // error
-                ^^^ [2]
+   test.js:8:12
+    8| type WOA = {writeonly p: A}
+                  ^^^^^^^^^^^^^^^^ [1]
+   test.js:6:12
+    6| type RWA = {p: A}
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:54:3
@@ -62,12 +62,12 @@ Cannot cast `dwoA` to `dRWA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test.js:32:21
-   32| declare const dwoA: dWOA;
-                           ^^^^ [1]
-   test.js:54:11
-   54|   dwoA as dRWA; // error
-                 ^^^^ [2]
+   test.js:25:13
+   25| type dWOA = {writeonly [key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:23:13
+   23| type dRWA = {[key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:61:3
@@ -76,7 +76,7 @@ Cannot cast `rwB` to `RWA` because in property `p`: `B` [1] is not exactly the s
 
 The above-mentioned two types must be the same because property `p` is invariantly typed. To fix the error,
 - Either make `RWB` [3] and `RWA` [4] exactly the same
-- Or make property `p` in `RWA` [5] readonly. See
+- Or make property `p` in `RWA` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:61:3
@@ -96,9 +96,6 @@ References:
    test.js:6:12
     6| type RWA = {p: A}
                   ^^^^^^ [4]
-   test.js:61:10
-   61|   rwB as RWA; // error
-                ^^^ [5]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:62:3
@@ -108,7 +105,7 @@ Cannot cast `drwB` to `dRWA` because in the indexer property: `B` [1] is not exa
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `dRWB` [3] and `dRWA` [4] exactly the same
-- Or make the indexer in `dRWA` [5] readonly. See
+- Or make the indexer in `dRWA` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:62:3
@@ -128,9 +125,6 @@ References:
    test.js:23:13
    23| type dRWA = {[key: string]: A};
                    ^^^^^^^^^^^^^^^^^^ [4]
-   test.js:62:11
-   62|   drwB as dRWA; // error
-                 ^^^^ [5]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:65:3
@@ -143,12 +137,12 @@ Cannot cast `roB` to `RWA` because property `p` is read-only in `ROB` [1] but wr
          ^^^
 
 References:
-   test.js:18:20
-   18| declare const roB: ROB;
-                          ^^^ [1]
-   test.js:65:10
-   65|   roB as RWA; // error
-                ^^^ [2]
+   test.js:10:12
+   10| type ROB = {readonly p: B}
+                  ^^^^^^^^^^^^^^^ [1]
+   test.js:6:12
+    6| type RWA = {p: A}
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:66:3
@@ -161,12 +155,12 @@ Cannot cast `droB` to `dRWA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test.js:35:21
-   35| declare const droB: dROB;
-                           ^^^^ [1]
-   test.js:66:11
-   66|   droB as dRWA; // error
-                 ^^^^ [2]
+   test.js:27:13
+   27| type dROB = {readonly [key: string]: B};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:23:13
+   23| type dRWA = {[key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:69:3
@@ -179,12 +173,12 @@ Cannot cast `woB` to `RWA` because property `p` is write-only in `WOB` [1] but r
          ^^^
 
 References:
-   test.js:19:20
-   19| declare const woB: WOB;
-                          ^^^ [1]
-   test.js:69:10
-   69|   woB as RWA; // error
-                ^^^ [2]
+   test.js:11:12
+   11| type WOB = {writeonly p: B}
+                  ^^^^^^^^^^^^^^^^ [1]
+   test.js:6:12
+    6| type RWA = {p: A}
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:69:3
@@ -196,12 +190,12 @@ Cannot cast `woB` to `RWA` because in property `p`: `A` [1] is incompatible with
          ^^^
 
 References:
-   test.js:6:16
-    6| type RWA = {p: A}
-                      ^ [1]
-   test.js:11:26
-   11| type WOB = {writeonly p: B}
-                                ^ [2]
+   test.js:1:7
+    1| class A {}
+             ^ [1]
+   test.js:2:7
+    2| class B extends A {};
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:70:3
@@ -214,12 +208,12 @@ Cannot cast `dwoB` to `dRWA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test.js:36:21
-   36| declare const dwoB: dWOB;
-                           ^^^^ [1]
-   test.js:70:11
-   70|   dwoB as dRWA; // error
-                 ^^^^ [2]
+   test.js:28:13
+   28| type dWOB = {writeonly [key: string]: B};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:23:13
+   23| type dRWA = {[key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:70:3
@@ -231,12 +225,12 @@ Cannot cast `dwoB` to `dRWA` because in the indexer property: `A` [1] is incompa
          ^^^^
 
 References:
-   test.js:23:29
-   23| type dRWA = {[key: string]: A};
-                                   ^ [1]
-   test.js:28:39
-   28| type dWOB = {writeonly [key: string]: B};
-                                             ^ [2]
+   test.js:1:7
+    1| class A {}
+             ^ [1]
+   test.js:2:7
+    2| class B extends A {};
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:88:3
@@ -249,12 +243,12 @@ Cannot cast `woA` to `ROA` because property `p` is write-only in `WOA` [1] but r
          ^^^
 
 References:
-   test.js:15:20
-   15| declare const woA: WOA;
-                          ^^^ [1]
-   test.js:88:10
-   88|   woA as ROA; // error
-                ^^^ [2]
+   test.js:8:12
+    8| type WOA = {writeonly p: A}
+                  ^^^^^^^^^^^^^^^^ [1]
+   test.js:7:12
+    7| type ROA = {readonly p: A}
+                  ^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:89:3
@@ -267,12 +261,12 @@ Cannot cast `dwoA` to `dROA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test.js:32:21
-   32| declare const dwoA: dWOA;
-                           ^^^^ [1]
-   test.js:89:11
-   89|   dwoA as dROA; // error
-                 ^^^^ [2]
+   test.js:25:13
+   25| type dWOA = {writeonly [key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:24:13
+   24| type dROA = {readonly [key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:104:3
@@ -285,12 +279,12 @@ Cannot cast `woB` to `ROA` because property `p` is write-only in `WOB` [1] but r
           ^^^
 
 References:
-   test.js:19:20
-    19| declare const woB: WOB;
-                           ^^^ [1]
-   test.js:104:10
-   104|   woB as ROA; // error
-                 ^^^ [2]
+   test.js:11:12
+    11| type WOB = {writeonly p: B}
+                   ^^^^^^^^^^^^^^^^ [1]
+   test.js:7:12
+     7| type ROA = {readonly p: A}
+                   ^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:105:3
@@ -303,12 +297,12 @@ Cannot cast `dwoB` to `dROA` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test.js:36:21
-    36| declare const dwoB: dWOB;
-                            ^^^^ [1]
-   test.js:105:11
-   105|   dwoB as dROA; // error
-                  ^^^^ [2]
+   test.js:28:13
+    28| type dWOB = {writeonly [key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:24:13
+    24| type dROA = {readonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:119:3
@@ -321,12 +315,12 @@ Cannot cast `roA` to `WOA` because property `p` is read-only in `ROA` [1] but wr
           ^^^
 
 References:
-   test.js:14:20
-    14| declare const roA: ROA;
-                           ^^^ [1]
-   test.js:119:10
-   119|   roA as WOA; // error
-                 ^^^ [2]
+   test.js:7:12
+     7| type ROA = {readonly p: A}
+                   ^^^^^^^^^^^^^^^ [1]
+   test.js:8:12
+     8| type WOA = {writeonly p: A}
+                   ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:120:3
@@ -339,12 +333,12 @@ Cannot cast `droA` to `dWOA` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test.js:31:21
-    31| declare const droA: dROA;
-                            ^^^^ [1]
-   test.js:120:11
-   120|   droA as dWOA; // error
-                  ^^^^ [2]
+   test.js:24:13
+    24| type dROA = {readonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:25:13
+    25| type dWOA = {writeonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:131:3
@@ -356,12 +350,12 @@ Cannot cast `rwB` to `WOA` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test.js:8:26
-     8| type WOA = {writeonly p: A}
-                                 ^ [1]
-   test.js:9:16
-     9| type RWB = {p: B}
-                       ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:132:3
@@ -373,12 +367,12 @@ Cannot cast `drwB` to `dWOA` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test.js:25:39
-    25| type dWOA = {writeonly [key: string]: A};
-                                              ^ [1]
-   test.js:26:29
-    26| type dRWB = {[key: string]: B};
-                                    ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:135:3
@@ -391,12 +385,12 @@ Cannot cast `roB` to `WOA` because property `p` is read-only in `ROB` [1] but wr
           ^^^
 
 References:
-   test.js:18:20
-    18| declare const roB: ROB;
-                           ^^^ [1]
-   test.js:135:10
-   135|   roB as WOA; // error
-                 ^^^ [2]
+   test.js:10:12
+    10| type ROB = {readonly p: B}
+                   ^^^^^^^^^^^^^^^ [1]
+   test.js:8:12
+     8| type WOA = {writeonly p: A}
+                   ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:136:3
@@ -409,12 +403,12 @@ Cannot cast `droB` to `dWOA` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test.js:35:21
-    35| declare const droB: dROB;
-                            ^^^^ [1]
-   test.js:136:11
-   136|   droB as dWOA; // error
-                  ^^^^ [2]
+   test.js:27:13
+    27| type dROB = {readonly [key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:25:13
+    25| type dWOA = {writeonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:139:3
@@ -426,12 +420,12 @@ Cannot cast `woB` to `WOA` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test.js:8:26
-     8| type WOA = {writeonly p: A}
-                                 ^ [1]
-   test.js:11:26
-    11| type WOB = {writeonly p: B}
-                                 ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:140:3
@@ -443,12 +437,12 @@ Cannot cast `dwoB` to `dWOA` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test.js:25:39
-    25| type dWOA = {writeonly [key: string]: A};
-                                              ^ [1]
-   test.js:28:39
-    28| type dWOB = {writeonly [key: string]: B};
-                                              ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:146:8
@@ -457,12 +451,15 @@ Cannot cast object literal to `RWB` because in property `p`: `A` [1] is incompat
 
    test.js:146:8
    146|   ({p: new A} as RWB); // error
-               ^^^^^ [1]
+               ^^^^^
 
 References:
-   test.js:9:16
-     9| type RWB = {p: B}
-                       ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:147:8
@@ -471,12 +468,15 @@ Cannot cast object literal to `dRWB` because in property `p`: `A` [1] is incompa
 
    test.js:147:8
    147|   ({p: new A} as dRWB); // error
-               ^^^^^ [1]
+               ^^^^^
 
 References:
-   test.js:26:29
-    26| type dRWB = {[key: string]: B};
-                                    ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:150:3
@@ -485,7 +485,7 @@ Cannot cast `rwA` to `RWB` because in property `p`: `A` [1] is not exactly the s
 
 The above-mentioned two types must be the same because property `p` is invariantly typed. To fix the error,
 - Either make `RWA` [3] and `RWB` [4] exactly the same
-- Or make property `p` in `RWB` [5] readonly. See
+- Or make property `p` in `RWB` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:150:3
@@ -505,9 +505,6 @@ References:
    test.js:9:12
      9| type RWB = {p: B}
                    ^^^^^^ [4]
-   test.js:150:10
-   150|   rwA as RWB; // error
-                 ^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:151:3
@@ -517,7 +514,7 @@ Cannot cast `drwA` to `dRWB` because in the indexer property: `A` [1] is not exa
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `dRWA` [3] and `dRWB` [4] exactly the same
-- Or make the indexer in `dRWB` [5] readonly. See
+- Or make the indexer in `dRWB` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:151:3
@@ -537,9 +534,6 @@ References:
    test.js:26:13
     26| type dRWB = {[key: string]: B};
                     ^^^^^^^^^^^^^^^^^^ [4]
-   test.js:151:11
-   151|   drwA as dRWB; // error
-                  ^^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:154:3
@@ -552,12 +546,12 @@ Cannot cast `roA` to `RWB` because property `p` is read-only in `ROA` [1] but wr
           ^^^
 
 References:
-   test.js:14:20
-    14| declare const roA: ROA;
-                           ^^^ [1]
-   test.js:154:10
-   154|   roA as RWB; // error
-                 ^^^ [2]
+   test.js:7:12
+     7| type ROA = {readonly p: A}
+                   ^^^^^^^^^^^^^^^ [1]
+   test.js:9:12
+     9| type RWB = {p: B}
+                   ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:154:3
@@ -569,12 +563,12 @@ Cannot cast `roA` to `RWB` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test.js:7:25
-     7| type ROA = {readonly p: A}
-                                ^ [1]
-   test.js:9:16
-     9| type RWB = {p: B}
-                       ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:155:3
@@ -587,12 +581,12 @@ Cannot cast `droA` to `dRWB` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test.js:31:21
-    31| declare const droA: dROA;
-                            ^^^^ [1]
-   test.js:155:11
-   155|   droA as dRWB; // error
-                  ^^^^ [2]
+   test.js:24:13
+    24| type dROA = {readonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:26:13
+    26| type dRWB = {[key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:155:3
@@ -604,12 +598,12 @@ Cannot cast `droA` to `dRWB` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test.js:24:38
-    24| type dROA = {readonly [key: string]: A};
-                                             ^ [1]
-   test.js:26:29
-    26| type dRWB = {[key: string]: B};
-                                    ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:158:3
@@ -622,12 +616,12 @@ Cannot cast `woA` to `RWB` because property `p` is write-only in `WOA` [1] but r
           ^^^
 
 References:
-   test.js:15:20
-    15| declare const woA: WOA;
-                           ^^^ [1]
-   test.js:158:10
-   158|   woA as RWB; // error
-                 ^^^ [2]
+   test.js:8:12
+     8| type WOA = {writeonly p: A}
+                   ^^^^^^^^^^^^^^^^ [1]
+   test.js:9:12
+     9| type RWB = {p: B}
+                   ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:159:3
@@ -640,12 +634,12 @@ Cannot cast `dwoA` to `dRWB` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test.js:32:21
-    32| declare const dwoA: dWOA;
-                            ^^^^ [1]
-   test.js:159:11
-   159|   dwoA as dRWB; // error
-                  ^^^^ [2]
+   test.js:25:13
+    25| type dWOA = {writeonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:26:13
+    26| type dRWB = {[key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:165:8
@@ -654,12 +648,15 @@ Cannot cast object literal to `ROB` because in property `p`: `A` [1] is incompat
 
    test.js:165:8
    165|   ({p: new A} as ROB); // error
-               ^^^^^ [1]
+               ^^^^^
 
 References:
-   test.js:10:25
-    10| type ROB = {readonly p: B}
-                                ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:166:8
@@ -668,12 +665,15 @@ Cannot cast object literal to `dROB` because in property `p`: `A` [1] is incompa
 
    test.js:166:8
    166|   ({p: new A} as dROB); // error
-               ^^^^^ [1]
+               ^^^^^
 
 References:
-   test.js:27:38
-    27| type dROB = {readonly [key: string]: B};
-                                             ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:169:3
@@ -685,12 +685,12 @@ Cannot cast `rwA` to `ROB` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test.js:6:16
-     6| type RWA = {p: A}
-                       ^ [1]
-   test.js:10:25
-    10| type ROB = {readonly p: B}
-                                ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:170:3
@@ -702,12 +702,12 @@ Cannot cast `drwA` to `dROB` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test.js:23:29
-    23| type dRWA = {[key: string]: A};
-                                    ^ [1]
-   test.js:27:38
-    27| type dROB = {readonly [key: string]: B};
-                                             ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:173:3
@@ -719,12 +719,12 @@ Cannot cast `roA` to `ROB` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test.js:7:25
-     7| type ROA = {readonly p: A}
-                                ^ [1]
-   test.js:10:25
-    10| type ROB = {readonly p: B}
-                                ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:174:3
@@ -736,12 +736,12 @@ Cannot cast `droA` to `dROB` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test.js:24:38
-    24| type dROA = {readonly [key: string]: A};
-                                             ^ [1]
-   test.js:27:38
-    27| type dROB = {readonly [key: string]: B};
-                                             ^ [2]
+   test.js:1:7
+     1| class A {}
+              ^ [1]
+   test.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:177:3
@@ -754,12 +754,12 @@ Cannot cast `woA` to `ROB` because property `p` is write-only in `WOA` [1] but r
           ^^^
 
 References:
-   test.js:15:20
-    15| declare const woA: WOA;
-                           ^^^ [1]
-   test.js:177:10
-   177|   woA as ROB; // error
-                 ^^^ [2]
+   test.js:8:12
+     8| type WOA = {writeonly p: A}
+                   ^^^^^^^^^^^^^^^^ [1]
+   test.js:10:12
+    10| type ROB = {readonly p: B}
+                   ^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:178:3
@@ -772,12 +772,12 @@ Cannot cast `dwoA` to `dROB` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test.js:32:21
-    32| declare const dwoA: dWOA;
-                            ^^^^ [1]
-   test.js:178:11
-   178|   dwoA as dROB; // error
-                  ^^^^ [2]
+   test.js:25:13
+    25| type dWOA = {writeonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:27:13
+    27| type dROB = {readonly [key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:192:3
@@ -790,12 +790,12 @@ Cannot cast `roA` to `WOB` because property `p` is read-only in `ROA` [1] but wr
           ^^^
 
 References:
-   test.js:14:20
-    14| declare const roA: ROA;
-                           ^^^ [1]
-   test.js:192:10
-   192|   roA as WOB; // error
-                 ^^^ [2]
+   test.js:7:12
+     7| type ROA = {readonly p: A}
+                   ^^^^^^^^^^^^^^^ [1]
+   test.js:11:12
+    11| type WOB = {writeonly p: B}
+                   ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:193:3
@@ -808,12 +808,12 @@ Cannot cast `droA` to `dWOB` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test.js:31:21
-    31| declare const droA: dROA;
-                            ^^^^ [1]
-   test.js:193:11
-   193|   droA as dWOB; // error
-                  ^^^^ [2]
+   test.js:24:13
+    24| type dROA = {readonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:28:13
+    28| type dWOB = {writeonly [key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:207:18
@@ -976,40 +976,37 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `x1` to `T1` because property `f1` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2], property `f2` is read-only in
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1], property `f2` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2], property `f3` is read-only in
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1], property `f3` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2], property `f4` is read-only in
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1], property `f4` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2], and property `f5` is read-only in
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1], and property `f5` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2]. [incompatible-variance]
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1]. [incompatible-variance]
 
    test.js:225:3
    225|   x1 as T1; // error f1...f5 incompatible
           ^^
 
 References:
-   test.js:224:30
-   224|   declare const x1: Readonly<T1>;
-                                     ^^ [1]
-   test.js:225:9
-   225|   x1 as T1; // error f1...f5 incompatible
-                ^^ [2]
+   test.js:222:13
+   222|   type T1 = {[k in 'f1'|'f2'|'f3'|'f4'|'f5']: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:230:3
 
 Cannot cast `x2` to `T2` because property `f1` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [2], property `f2` is read-only
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [1], property `f2` is read-only
 in `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [2], property `f3` is read-only
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [1], property `f3` is read-only
 in `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [2], property `f4` is read-only
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [1], property `f4` is read-only
 in `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [2], and 2 other properties are
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [1], and 2 other properties are
 incompatible. [incompatible-variance]
 
    test.js:230:3
@@ -1017,12 +1014,9 @@ incompatible. [incompatible-variance]
           ^^
 
 References:
-   test.js:229:30
-   229|   declare const x2: Readonly<T2>;
-                                     ^^ [1]
-   test.js:230:9
-   230|   x2 as T2; // error f1...f4 and others incompatible
-                ^^ [2]
+   test.js:227:13
+   227|   type T2 = {...T1, f6: number};
+                    ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:49:3
@@ -1035,12 +1029,12 @@ Cannot cast `roA` to `RWA` because property `p` is read-only in `ROA` [1] but wr
          ^^^
 
 References:
-   test_keyword.js:14:20
-   14| declare const roA: ROA;
-                          ^^^ [1]
-   test_keyword.js:49:10
-   49|   roA as RWA; // error
-                ^^^ [2]
+   test_keyword.js:7:12
+    7| type ROA = {readonly p: A}
+                  ^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:6:12
+    6| type RWA = {p: A}
+                  ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:50:3
@@ -1053,12 +1047,12 @@ Cannot cast `droA` to `dRWA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test_keyword.js:31:21
-   31| declare const droA: dROA;
-                           ^^^^ [1]
-   test_keyword.js:50:11
-   50|   droA as dRWA; // error
-                 ^^^^ [2]
+   test_keyword.js:24:13
+   24| type dROA = {readonly [key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:23:13
+   23| type dRWA = {[key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:53:3
@@ -1071,12 +1065,12 @@ Cannot cast `woA` to `RWA` because property `p` is write-only in `WOA` [1] but r
          ^^^
 
 References:
-   test_keyword.js:15:20
-   15| declare const woA: WOA;
-                          ^^^ [1]
-   test_keyword.js:53:10
-   53|   woA as RWA; // error
-                ^^^ [2]
+   test_keyword.js:8:12
+    8| type WOA = {writeonly p: A}
+                  ^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:6:12
+    6| type RWA = {p: A}
+                  ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:54:3
@@ -1089,12 +1083,12 @@ Cannot cast `dwoA` to `dRWA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test_keyword.js:32:21
-   32| declare const dwoA: dWOA;
-                           ^^^^ [1]
-   test_keyword.js:54:11
-   54|   dwoA as dRWA; // error
-                 ^^^^ [2]
+   test_keyword.js:25:13
+   25| type dWOA = {writeonly [key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:23:13
+   23| type dRWA = {[key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:61:3
@@ -1103,7 +1097,7 @@ Cannot cast `rwB` to `RWA` because in property `p`: `B` [1] is not exactly the s
 
 The above-mentioned two types must be the same because property `p` is invariantly typed. To fix the error,
 - Either make `RWB` [3] and `RWA` [4] exactly the same
-- Or make property `p` in `RWA` [5] readonly. See
+- Or make property `p` in `RWA` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test_keyword.js:61:3
@@ -1123,9 +1117,6 @@ References:
    test_keyword.js:6:12
     6| type RWA = {p: A}
                   ^^^^^^ [4]
-   test_keyword.js:61:10
-   61|   rwB as RWA; // error
-                ^^^ [5]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:62:3
@@ -1135,7 +1126,7 @@ Cannot cast `drwB` to `dRWA` because in the indexer property: `B` [1] is not exa
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `dRWB` [3] and `dRWA` [4] exactly the same
-- Or make the indexer in `dRWA` [5] readonly. See
+- Or make the indexer in `dRWA` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test_keyword.js:62:3
@@ -1155,9 +1146,6 @@ References:
    test_keyword.js:23:13
    23| type dRWA = {[key: string]: A};
                    ^^^^^^^^^^^^^^^^^^ [4]
-   test_keyword.js:62:11
-   62|   drwB as dRWA; // error
-                 ^^^^ [5]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:65:3
@@ -1170,12 +1158,12 @@ Cannot cast `roB` to `RWA` because property `p` is read-only in `ROB` [1] but wr
          ^^^
 
 References:
-   test_keyword.js:18:20
-   18| declare const roB: ROB;
-                          ^^^ [1]
-   test_keyword.js:65:10
-   65|   roB as RWA; // error
-                ^^^ [2]
+   test_keyword.js:10:12
+   10| type ROB = {readonly p: B}
+                  ^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:6:12
+    6| type RWA = {p: A}
+                  ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:66:3
@@ -1188,12 +1176,12 @@ Cannot cast `droB` to `dRWA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test_keyword.js:35:21
-   35| declare const droB: dROB;
-                           ^^^^ [1]
-   test_keyword.js:66:11
-   66|   droB as dRWA; // error
-                 ^^^^ [2]
+   test_keyword.js:27:13
+   27| type dROB = {readonly [key: string]: B};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:23:13
+   23| type dRWA = {[key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:69:3
@@ -1206,12 +1194,12 @@ Cannot cast `woB` to `RWA` because property `p` is write-only in `WOB` [1] but r
          ^^^
 
 References:
-   test_keyword.js:19:20
-   19| declare const woB: WOB;
-                          ^^^ [1]
-   test_keyword.js:69:10
-   69|   woB as RWA; // error
-                ^^^ [2]
+   test_keyword.js:11:12
+   11| type WOB = {writeonly p: B}
+                  ^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:6:12
+    6| type RWA = {p: A}
+                  ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:69:3
@@ -1223,12 +1211,12 @@ Cannot cast `woB` to `RWA` because in property `p`: `A` [1] is incompatible with
          ^^^
 
 References:
-   test_keyword.js:6:16
-    6| type RWA = {p: A}
-                      ^ [1]
-   test_keyword.js:11:26
-   11| type WOB = {writeonly p: B}
-                                ^ [2]
+   test_keyword.js:1:7
+    1| class A {}
+             ^ [1]
+   test_keyword.js:2:7
+    2| class B extends A {};
+             ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:70:3
@@ -1241,12 +1229,12 @@ Cannot cast `dwoB` to `dRWA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test_keyword.js:36:21
-   36| declare const dwoB: dWOB;
-                           ^^^^ [1]
-   test_keyword.js:70:11
-   70|   dwoB as dRWA; // error
-                 ^^^^ [2]
+   test_keyword.js:28:13
+   28| type dWOB = {writeonly [key: string]: B};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:23:13
+   23| type dRWA = {[key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:70:3
@@ -1258,12 +1246,12 @@ Cannot cast `dwoB` to `dRWA` because in the indexer property: `A` [1] is incompa
          ^^^^
 
 References:
-   test_keyword.js:23:29
-   23| type dRWA = {[key: string]: A};
-                                   ^ [1]
-   test_keyword.js:28:39
-   28| type dWOB = {writeonly [key: string]: B};
-                                             ^ [2]
+   test_keyword.js:1:7
+    1| class A {}
+             ^ [1]
+   test_keyword.js:2:7
+    2| class B extends A {};
+             ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:88:3
@@ -1276,12 +1264,12 @@ Cannot cast `woA` to `ROA` because property `p` is write-only in `WOA` [1] but r
          ^^^
 
 References:
-   test_keyword.js:15:20
-   15| declare const woA: WOA;
-                          ^^^ [1]
-   test_keyword.js:88:10
-   88|   woA as ROA; // error
-                ^^^ [2]
+   test_keyword.js:8:12
+    8| type WOA = {writeonly p: A}
+                  ^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:7:12
+    7| type ROA = {readonly p: A}
+                  ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:89:3
@@ -1294,12 +1282,12 @@ Cannot cast `dwoA` to `dROA` because an index signature declaring the expected k
          ^^^^
 
 References:
-   test_keyword.js:32:21
-   32| declare const dwoA: dWOA;
-                           ^^^^ [1]
-   test_keyword.js:89:11
-   89|   dwoA as dROA; // error
-                 ^^^^ [2]
+   test_keyword.js:25:13
+   25| type dWOA = {writeonly [key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:24:13
+   24| type dROA = {readonly [key: string]: A};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:104:3
@@ -1312,12 +1300,12 @@ Cannot cast `woB` to `ROA` because property `p` is write-only in `WOB` [1] but r
           ^^^
 
 References:
-   test_keyword.js:19:20
-    19| declare const woB: WOB;
-                           ^^^ [1]
-   test_keyword.js:104:10
-   104|   woB as ROA; // error
-                 ^^^ [2]
+   test_keyword.js:11:12
+    11| type WOB = {writeonly p: B}
+                   ^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:7:12
+     7| type ROA = {readonly p: A}
+                   ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:105:3
@@ -1330,12 +1318,12 @@ Cannot cast `dwoB` to `dROA` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test_keyword.js:36:21
-    36| declare const dwoB: dWOB;
-                            ^^^^ [1]
-   test_keyword.js:105:11
-   105|   dwoB as dROA; // error
-                  ^^^^ [2]
+   test_keyword.js:28:13
+    28| type dWOB = {writeonly [key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:24:13
+    24| type dROA = {readonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:119:3
@@ -1348,12 +1336,12 @@ Cannot cast `roA` to `WOA` because property `p` is read-only in `ROA` [1] but wr
           ^^^
 
 References:
-   test_keyword.js:14:20
-    14| declare const roA: ROA;
-                           ^^^ [1]
-   test_keyword.js:119:10
-   119|   roA as WOA; // error
-                 ^^^ [2]
+   test_keyword.js:7:12
+     7| type ROA = {readonly p: A}
+                   ^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:8:12
+     8| type WOA = {writeonly p: A}
+                   ^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:120:3
@@ -1366,12 +1354,12 @@ Cannot cast `droA` to `dWOA` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test_keyword.js:31:21
-    31| declare const droA: dROA;
-                            ^^^^ [1]
-   test_keyword.js:120:11
-   120|   droA as dWOA; // error
-                  ^^^^ [2]
+   test_keyword.js:24:13
+    24| type dROA = {readonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:25:13
+    25| type dWOA = {writeonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:131:3
@@ -1383,12 +1371,12 @@ Cannot cast `rwB` to `WOA` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test_keyword.js:8:26
-     8| type WOA = {writeonly p: A}
-                                 ^ [1]
-   test_keyword.js:9:16
-     9| type RWB = {p: B}
-                       ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:132:3
@@ -1400,12 +1388,12 @@ Cannot cast `drwB` to `dWOA` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test_keyword.js:25:39
-    25| type dWOA = {writeonly [key: string]: A};
-                                              ^ [1]
-   test_keyword.js:26:29
-    26| type dRWB = {[key: string]: B};
-                                    ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:135:3
@@ -1418,12 +1406,12 @@ Cannot cast `roB` to `WOA` because property `p` is read-only in `ROB` [1] but wr
           ^^^
 
 References:
-   test_keyword.js:18:20
-    18| declare const roB: ROB;
-                           ^^^ [1]
-   test_keyword.js:135:10
-   135|   roB as WOA; // error
-                 ^^^ [2]
+   test_keyword.js:10:12
+    10| type ROB = {readonly p: B}
+                   ^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:8:12
+     8| type WOA = {writeonly p: A}
+                   ^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:136:3
@@ -1436,12 +1424,12 @@ Cannot cast `droB` to `dWOA` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test_keyword.js:35:21
-    35| declare const droB: dROB;
-                            ^^^^ [1]
-   test_keyword.js:136:11
-   136|   droB as dWOA; // error
-                  ^^^^ [2]
+   test_keyword.js:27:13
+    27| type dROB = {readonly [key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:25:13
+    25| type dWOA = {writeonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:139:3
@@ -1453,12 +1441,12 @@ Cannot cast `woB` to `WOA` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test_keyword.js:8:26
-     8| type WOA = {writeonly p: A}
-                                 ^ [1]
-   test_keyword.js:11:26
-    11| type WOB = {writeonly p: B}
-                                 ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:140:3
@@ -1470,12 +1458,12 @@ Cannot cast `dwoB` to `dWOA` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test_keyword.js:25:39
-    25| type dWOA = {writeonly [key: string]: A};
-                                              ^ [1]
-   test_keyword.js:28:39
-    28| type dWOB = {writeonly [key: string]: B};
-                                              ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:146:8
@@ -1484,12 +1472,15 @@ Cannot cast object literal to `RWB` because in property `p`: `A` [1] is incompat
 
    test_keyword.js:146:8
    146|   ({p: new A} as RWB); // error
-               ^^^^^ [1]
+               ^^^^^
 
 References:
-   test_keyword.js:9:16
-     9| type RWB = {p: B}
-                       ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:147:8
@@ -1498,12 +1489,15 @@ Cannot cast object literal to `dRWB` because in property `p`: `A` [1] is incompa
 
    test_keyword.js:147:8
    147|   ({p: new A} as dRWB); // error
-               ^^^^^ [1]
+               ^^^^^
 
 References:
-   test_keyword.js:26:29
-    26| type dRWB = {[key: string]: B};
-                                    ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:150:3
@@ -1512,7 +1506,7 @@ Cannot cast `rwA` to `RWB` because in property `p`: `A` [1] is not exactly the s
 
 The above-mentioned two types must be the same because property `p` is invariantly typed. To fix the error,
 - Either make `RWA` [3] and `RWB` [4] exactly the same
-- Or make property `p` in `RWB` [5] readonly. See
+- Or make property `p` in `RWB` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test_keyword.js:150:3
@@ -1532,9 +1526,6 @@ References:
    test_keyword.js:9:12
      9| type RWB = {p: B}
                    ^^^^^^ [4]
-   test_keyword.js:150:10
-   150|   rwA as RWB; // error
-                 ^^^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:151:3
@@ -1544,7 +1535,7 @@ Cannot cast `drwA` to `dRWB` because in the indexer property: `A` [1] is not exa
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `dRWA` [3] and `dRWB` [4] exactly the same
-- Or make the indexer in `dRWB` [5] readonly. See
+- Or make the indexer in `dRWB` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test_keyword.js:151:3
@@ -1564,9 +1555,6 @@ References:
    test_keyword.js:26:13
     26| type dRWB = {[key: string]: B};
                     ^^^^^^^^^^^^^^^^^^ [4]
-   test_keyword.js:151:11
-   151|   drwA as dRWB; // error
-                  ^^^^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:154:3
@@ -1579,12 +1567,12 @@ Cannot cast `roA` to `RWB` because property `p` is read-only in `ROA` [1] but wr
           ^^^
 
 References:
-   test_keyword.js:14:20
-    14| declare const roA: ROA;
-                           ^^^ [1]
-   test_keyword.js:154:10
-   154|   roA as RWB; // error
-                 ^^^ [2]
+   test_keyword.js:7:12
+     7| type ROA = {readonly p: A}
+                   ^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:9:12
+     9| type RWB = {p: B}
+                   ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:154:3
@@ -1596,12 +1584,12 @@ Cannot cast `roA` to `RWB` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test_keyword.js:7:25
-     7| type ROA = {readonly p: A}
-                                ^ [1]
-   test_keyword.js:9:16
-     9| type RWB = {p: B}
-                       ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:155:3
@@ -1614,12 +1602,12 @@ Cannot cast `droA` to `dRWB` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test_keyword.js:31:21
-    31| declare const droA: dROA;
-                            ^^^^ [1]
-   test_keyword.js:155:11
-   155|   droA as dRWB; // error
-                  ^^^^ [2]
+   test_keyword.js:24:13
+    24| type dROA = {readonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:26:13
+    26| type dRWB = {[key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:155:3
@@ -1631,12 +1619,12 @@ Cannot cast `droA` to `dRWB` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test_keyword.js:24:38
-    24| type dROA = {readonly [key: string]: A};
-                                             ^ [1]
-   test_keyword.js:26:29
-    26| type dRWB = {[key: string]: B};
-                                    ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:158:3
@@ -1649,12 +1637,12 @@ Cannot cast `woA` to `RWB` because property `p` is write-only in `WOA` [1] but r
           ^^^
 
 References:
-   test_keyword.js:15:20
-    15| declare const woA: WOA;
-                           ^^^ [1]
-   test_keyword.js:158:10
-   158|   woA as RWB; // error
-                 ^^^ [2]
+   test_keyword.js:8:12
+     8| type WOA = {writeonly p: A}
+                   ^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:9:12
+     9| type RWB = {p: B}
+                   ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:159:3
@@ -1667,12 +1655,12 @@ Cannot cast `dwoA` to `dRWB` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test_keyword.js:32:21
-    32| declare const dwoA: dWOA;
-                            ^^^^ [1]
-   test_keyword.js:159:11
-   159|   dwoA as dRWB; // error
-                  ^^^^ [2]
+   test_keyword.js:25:13
+    25| type dWOA = {writeonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:26:13
+    26| type dRWB = {[key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:165:8
@@ -1681,12 +1669,15 @@ Cannot cast object literal to `ROB` because in property `p`: `A` [1] is incompat
 
    test_keyword.js:165:8
    165|   ({p: new A} as ROB); // error
-               ^^^^^ [1]
+               ^^^^^
 
 References:
-   test_keyword.js:10:25
-    10| type ROB = {readonly p: B}
-                                ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:166:8
@@ -1695,12 +1686,15 @@ Cannot cast object literal to `dROB` because in property `p`: `A` [1] is incompa
 
    test_keyword.js:166:8
    166|   ({p: new A} as dROB); // error
-               ^^^^^ [1]
+               ^^^^^
 
 References:
-   test_keyword.js:27:38
-    27| type dROB = {readonly [key: string]: B};
-                                             ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:169:3
@@ -1712,12 +1706,12 @@ Cannot cast `rwA` to `ROB` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test_keyword.js:6:16
-     6| type RWA = {p: A}
-                       ^ [1]
-   test_keyword.js:10:25
-    10| type ROB = {readonly p: B}
-                                ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:170:3
@@ -1729,12 +1723,12 @@ Cannot cast `drwA` to `dROB` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test_keyword.js:23:29
-    23| type dRWA = {[key: string]: A};
-                                    ^ [1]
-   test_keyword.js:27:38
-    27| type dROB = {readonly [key: string]: B};
-                                             ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:173:3
@@ -1746,12 +1740,12 @@ Cannot cast `roA` to `ROB` because in property `p`: `A` [1] is incompatible with
           ^^^
 
 References:
-   test_keyword.js:7:25
-     7| type ROA = {readonly p: A}
-                                ^ [1]
-   test_keyword.js:10:25
-    10| type ROB = {readonly p: B}
-                                ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:174:3
@@ -1763,12 +1757,12 @@ Cannot cast `droA` to `dROB` because in the indexer property: `A` [1] is incompa
           ^^^^
 
 References:
-   test_keyword.js:24:38
-    24| type dROA = {readonly [key: string]: A};
-                                             ^ [1]
-   test_keyword.js:27:38
-    27| type dROB = {readonly [key: string]: B};
-                                             ^ [2]
+   test_keyword.js:1:7
+     1| class A {}
+              ^ [1]
+   test_keyword.js:2:7
+     2| class B extends A {};
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:177:3
@@ -1781,12 +1775,12 @@ Cannot cast `woA` to `ROB` because property `p` is write-only in `WOA` [1] but r
           ^^^
 
 References:
-   test_keyword.js:15:20
-    15| declare const woA: WOA;
-                           ^^^ [1]
-   test_keyword.js:177:10
-   177|   woA as ROB; // error
-                 ^^^ [2]
+   test_keyword.js:8:12
+     8| type WOA = {writeonly p: A}
+                   ^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:10:12
+    10| type ROB = {readonly p: B}
+                   ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:178:3
@@ -1799,12 +1793,12 @@ Cannot cast `dwoA` to `dROB` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test_keyword.js:32:21
-    32| declare const dwoA: dWOA;
-                            ^^^^ [1]
-   test_keyword.js:178:11
-   178|   dwoA as dROB; // error
-                  ^^^^ [2]
+   test_keyword.js:25:13
+    25| type dWOA = {writeonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:27:13
+    27| type dROB = {readonly [key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:192:3
@@ -1817,12 +1811,12 @@ Cannot cast `roA` to `WOB` because property `p` is read-only in `ROA` [1] but wr
           ^^^
 
 References:
-   test_keyword.js:14:20
-    14| declare const roA: ROA;
-                           ^^^ [1]
-   test_keyword.js:192:10
-   192|   roA as WOB; // error
-                 ^^^ [2]
+   test_keyword.js:7:12
+     7| type ROA = {readonly p: A}
+                   ^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:11:12
+    11| type WOB = {writeonly p: B}
+                   ^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:193:3
@@ -1835,12 +1829,12 @@ Cannot cast `droA` to `dWOB` because an index signature declaring the expected k
           ^^^^
 
 References:
-   test_keyword.js:31:21
-    31| declare const droA: dROA;
-                            ^^^^ [1]
-   test_keyword.js:193:11
-   193|   droA as dWOB; // error
-                  ^^^^ [2]
+   test_keyword.js:24:13
+    24| type dROA = {readonly [key: string]: A};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test_keyword.js:28:13
+    28| type dWOB = {writeonly [key: string]: B};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- test_keyword.js:207:18
@@ -2003,40 +1997,37 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `x1` to `T1` because property `f1` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2], property `f2` is read-only in
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1], property `f2` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2], property `f3` is read-only in
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1], property `f3` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2], property `f4` is read-only in
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1], property `f4` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2], and property `f5` is read-only in
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1], and property `f5` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [2]. [incompatible-variance]
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number}` [1]. [incompatible-variance]
 
    test_keyword.js:225:3
    225|   x1 as T1; // error f1...f5 incompatible
           ^^
 
 References:
-   test_keyword.js:224:30
-   224|   declare const x1: Readonly<T1>;
-                                     ^^ [1]
-   test_keyword.js:225:9
-   225|   x1 as T1; // error f1...f5 incompatible
-                ^^ [2]
+   test_keyword.js:222:13
+   222|   type T1 = {[k in 'f1'|'f2'|'f3'|'f4'|'f5']: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- test_keyword.js:230:3
 
 Cannot cast `x2` to `T2` because property `f1` is read-only in
 `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [2], property `f2` is read-only
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [1], property `f2` is read-only
 in `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [2], property `f3` is read-only
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [1], property `f3` is read-only
 in `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [2], property `f4` is read-only
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [1], property `f4` is read-only
 in `{readonly f1: number, readonly f2: number, readonly f3: number, readonly f4: number, readonly f5: nu...` [1] but
-writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [2], and 2 other properties are
+writable in `{f1: number, f2: number, f3: number, f4: number, f5: number, f6: number}` [1], and 2 other properties are
 incompatible. [incompatible-variance]
 
    test_keyword.js:230:3
@@ -2044,12 +2035,9 @@ incompatible. [incompatible-variance]
           ^^
 
 References:
-   test_keyword.js:229:30
-   229|   declare const x2: Readonly<T2>;
-                                     ^^ [1]
-   test_keyword.js:230:9
-   230|   x2 as T2; // error f1...f4 and others incompatible
-                ^^ [2]
+   test_keyword.js:227:13
+   227|   type T2 = {...T1, f6: number};
+                    ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 

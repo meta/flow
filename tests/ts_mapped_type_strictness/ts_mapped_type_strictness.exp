@@ -47,9 +47,9 @@ References:
    test.js:39:18
    39| declare const a: {a: number};
                         ^^^^^^^^^^^ [1]
-   node_modules/repro/index.d.ts:10:40
-   10| export declare function takeAB(values: Dict<'a' | 'b', number>): void;
-                                              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   node_modules/repro/index.d.ts:5:47
+    5| export type Dict<K extends PropertyKey, T> = {[P in K]: T};
+                                                     ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:46:1
@@ -88,7 +88,7 @@ exactly the same as `PartialNode | Node` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `{[key: string]: Node}` [3] and `{[string]: PartialNode | Node}` [4] exactly the same
-- Or make the indexer in `{[string]: PartialNode | Node}` [5] readonly. See
+- Or make the indexer in `{[string]: PartialNode | Node}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:47:1
@@ -108,9 +108,6 @@ References:
    test.js:45:43
    45| type FlowDict<K extends PropertyKey, T> = {[P in K]: T};
                                                  ^^^^^^^^^^^^^ [4]
-   test.js:47:14
-   47| flowNodes as FlowDict<string, PartialNode | Node>; // ERROR: invariant
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:48:1
@@ -127,9 +124,9 @@ References:
    test.js:18:20
    18| declare const abc: {a: number, b: number, c: number};
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:48:8
-   48| abc as FlowDict<'a' | 'b', number>; // ERROR: `c` is extra
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:45:43
+   45| type FlowDict<K extends PropertyKey, T> = {[P in K]: T};
+                                                 ^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:60:1

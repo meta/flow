@@ -2,28 +2,25 @@ Error --------------------------------------------------------------------------
 
 Cannot call `MyIterable` because: [incompatible-type]
  - Either `MyIterable<number>` [1] is incompatible with `Array<empty>` [2].
- - Or in type argument `Iter`: `Array<empty>` [3] is incompatible with `MyIterable<number>` [4].
+ - Or in type argument `Iter`: `Array<empty>` [3] is incompatible with `MyIterable<number>` [1].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    test.js:2:3
-   2|   MyIterable(items || []).size;
-        ^^^^^^^^^^
+    2|   MyIterable(items || []).size;
+         ^^^^^^^^^^
 
 References:
-   test.js:1:22
-   1| function Foo(items: ?MyIterable<number>) {
-                           ^^^^^^^^^^^^^^^^^^ [1]
-   lib/immutable.js:5:20
-   5|   static <T>(iter: Array<T>): MyIterable<T>;
-                         ^^^^^^^^ [2]
+   lib/immutable.js:3:15
+    3| declare class MyIterable<S> { // $FlowFixMe[unsupported-syntax]
+                     ^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [2]
    test.js:2:23
-   2|   MyIterable(items || []).size;
-                            ^^ [3]
-   lib/immutable.js:4:18
-   4|   static <V,Iter:MyIterable<V>>(iter: Iter): Iter;
-                       ^^^^^^^^^^^^^ [4]
+    2|   MyIterable(items || []).size;
+                             ^^ [3]
 
 
 

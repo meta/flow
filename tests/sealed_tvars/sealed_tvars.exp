@@ -161,9 +161,9 @@ Cannot assign `10` to `x` because `10` [1] is incompatible with `E.C` [2]. [inco
                    ^^ [1]
 
 References:
-   import.js:4:8
-   4| var x: E.C = 10;
-             ^^^ [2]
+   export.js:3:14
+   3| export class C { }
+                   ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- import.js:5:8
@@ -292,15 +292,18 @@ Error --------------------------------------------------------------------------
                       ^^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------- regression_tests.js:54:14
+Error ----------------------------------------------------------------------------------------- regression_tests.js:54:1
 
 Cannot cast `42` to `empty` because `ModScope` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   regression_tests.js:54:14
+   regression_tests.js:54:1
    54| 42 as any as ModScope as empty; // string ~> empty, not num ~> empty
-                    ^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   regression_tests.js:49:17
+   49| type ModScope = string
+                       ^^^^^^ [1]
    regression_tests.js:54:26
    54| 42 as any as ModScope as empty; // string ~> empty, not num ~> empty
                                 ^^^^^ [2]

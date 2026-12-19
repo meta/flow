@@ -7,9 +7,9 @@ Cannot assign `'asdf'` to `b` because `"asdf"` [1] is incompatible with `inlined
                              ^^^^^^ [1]
 
 References:
-   importer.js:11:8
-   11| var b: inlinedType1 = 'asdf'; // Error: string ~> number
-              ^^^^^^^^^^^^ [2]
+   types_only.js:3:28
+    3| export type inlinedType1 = number;
+                                  ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ importer.js:14:26
@@ -21,9 +21,9 @@ Cannot assign `'asdf'` to `d` because `"asdf"` [1] is incompatible with `standal
                                 ^^^^^^ [1]
 
 References:
-   importer.js:14:8
-   14| var d: standaloneType1 = 'asdf'; // Error: string ~> number
-              ^^^^^^^^^^^^^^^ [2]
+   types_only.js:7:24
+    7| type standaloneType1 = number;
+                              ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ importer.js:17:18
@@ -35,9 +35,9 @@ Cannot assign `'asdf'` to `f` because `"asdf"` [1] is incompatible with `talias1
                         ^^^^^^ [1]
 
 References:
-   importer.js:17:8
-   17| var f: talias1 = 'asdf'; // Error: string ~> number
-              ^^^^^^^ [2]
+   types_only2.js:3:23
+    3| export type talias1 = number;
+                             ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ importer.js:20:18
@@ -49,9 +49,9 @@ Cannot assign `'asdf'` to `h` because `"asdf"` [1] is incompatible with `talias3
                         ^^^^^^ [1]
 
 References:
-   importer.js:20:8
-   20| var h: talias3 = 'asdf'; // Error: string ~> number
-              ^^^^^^^ [2]
+   types_only2.js:4:23
+    4| export type talias2 = number;
+                             ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ importer.js:24:18
@@ -63,9 +63,9 @@ Cannot assign `'asdf'` to `j` because `"asdf"` [1] is incompatible with `talias4
                         ^^^^^^ [1]
 
 References:
-   importer.js:24:8
-   24| var j: talias4 = 'asdf'; // Error: string ~> number
-              ^^^^^^^ [2]
+   cjs_with_types.js:3:23
+    3| export type talias4 = number;
+                             ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ importer.js:29:22
@@ -131,9 +131,9 @@ Cannot cast `5` to `ClsType` because `5` [1] is incompatible with `ClsType` [2].
        ^ [1]
 
 References:
-   importer.js:42:6
-   42| 5 as ClsType;
-            ^^^^^^^ [2]
+   values_as_type_exports.js:9:7
+    9| class Cls {}
+             ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- types_only.js:5:23
@@ -145,9 +145,9 @@ Cannot assign `'asdf'` to `b` because `"asdf"` [1] is incompatible with `inlined
                             ^^^^^^ [1]
 
 References:
-   types_only.js:5:8
-   5| var b: inlinedType1 = 'asdf'; // Error: string ~> number
-             ^^^^^^^^^^^^ [2]
+   types_only.js:3:28
+   3| export type inlinedType1 = number;
+                                 ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- types_only.js:11:9

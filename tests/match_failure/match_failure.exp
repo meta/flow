@@ -673,9 +673,9 @@ References:
    enum.js:6:25
    6|   } else if (binary === 2) { // oops
                               ^ [2]
-   enum.js:3:34
-   3| function stringifyBinary(binary: Binary): string {
-                                       ^^^^^^ [3]
+   enum.js:1:19
+   1| type Binary = 0 | 1;
+                        ^ [3]
 
 
 Error -------------------------------------------------------------------------------------------------- generics.js:3:7

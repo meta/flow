@@ -4,7 +4,7 @@ Cannot assign `value!` to `wrong` because `number` [1] is incompatible with `str
 
    test.ts:12:25
    12|   const wrong: string = value!; // ERROR
-                               ^^^^^
+                               ^^^^^^
 
 References:
    test.ts:9:24
@@ -56,7 +56,7 @@ Cannot assign `value?.method!()` to `missing` because `undefined` [1] is incompa
 
    test.ts:27:27
    27|   const missing: number = value?.method!(); // ERROR: optional chain can short-circuit
-                                 ^^^^^
+                                 ^^^^^^^^^^^^^^^^
 
 References:
    test.ts:18:95
@@ -74,7 +74,7 @@ Cannot assign `(value?.method!)!()` to `repeatedMissing` because `undefined` [1]
 
    test.ts:30:35
    30|   const repeatedMissing: number = value?.method!!(); // ERROR: chain can short-circuit
-                                         ^^^^^
+                                         ^^^^^^^^^^^^^^^^^
 
 References:
    test.ts:18:95
@@ -92,7 +92,7 @@ Cannot assign `(value?.child!)?.prop` to `optionalAgainMissing` because `undefin
 
    test.ts:33:40
    33|   const optionalAgainMissing: number = value?.child!?.prop; // ERROR: original chain can short-circuit
-                                              ^^^^^
+                                              ^^^^^^^^^^^^^^^^^^^
 
 References:
    test.ts:18:95

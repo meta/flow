@@ -65,9 +65,9 @@ Cannot get `one.b` because property `b` is missing in `One` [1]. [prop-missing]
            ^
 
 References:
-   imp.js:40:20
-   40| declare const one: One;
-                          ^^^ [1]
+   exp.js:3:19
+    3| export type One = {['a']: number};
+                         ^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:44:23
@@ -80,9 +80,9 @@ Cannot assign object literal to `emptyOne` because property `a` is missing in ob
                              ^^ [1]
 
 References:
-   imp.js:44:17
-   44| const emptyOne: One = {}; // ERROR: a named property is required, unlike an indexer
-                       ^^^ [2]
+   exp.js:3:19
+    3| export type One = {['a']: number};
+                         ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:52:5
@@ -94,9 +94,9 @@ Cannot get `num[99]` because property `99` is missing in `Num` [1]. [prop-missin
            ^^
 
 References:
-   imp.js:50:20
-   50| declare const num: Num;
-                          ^^^ [1]
+   exp.js:5:19
+    5| export type Num = {[42]: boolean};
+                         ^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:59:3
@@ -108,9 +108,9 @@ Cannot get `u.c` because property `c` is missing in `Union` [1]. [prop-missing]
          ^
 
 References:
-   imp.js:57:18
-   57| declare const u: Union;
-                        ^^^^^ [1]
+   exp.js:7:21
+    7| export type Union = {[key: number | symbol]: number};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:64:1
@@ -173,9 +173,9 @@ Cannot get `fromConst.bar` because property `bar` is missing in `FromConst` [1].
                  ^^^
 
 References:
-   imp.js:75:26
-   75| declare const fromConst: FromConst;
-                                ^^^^^^^^^ [1]
+   exp.js:15:25
+   15| export type FromConst = {[key]: number};
+                               ^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:81:15
@@ -187,9 +187,9 @@ Cannot get `fromQualified.foo` because property `foo` is missing in `FromQualifi
                      ^^^
 
 References:
-   imp.js:79:30
-   79| declare const fromQualified: FromQualified;
-                                    ^^^^^^^^^^^^^ [1]
+   exp.js:17:29
+   17| export type FromQualified = {[keys.foo]: number};
+                                   ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:84:10
@@ -201,9 +201,9 @@ Cannot get `fromWide.anything` because property `anything` is missing in `FromWi
                 ^^^^^^^^
 
 References:
-   imp.js:83:25
-   83| declare const fromWide: FromWide;
-                               ^^^^^^^^ [1]
+   exp.js:19:24
+   19| export type FromWide = {[wide]: number}; // ERROR: `wide` names no one property
+                              ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:93:1
@@ -249,9 +249,9 @@ Cannot get `valueParam.b` because property `b` is missing in `{a: number}` [1]. 
                    ^
 
 References:
-   imp.js:100:27
-   100| declare const valueParam: ValueParam<number>;
-                                  ^^^^^^^^^^^^^^^^^^ [1]
+   exp.js:27:29
+    27| export type ValueParam<T> = {['a']: T};
+                                    ^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:106:1
@@ -382,9 +382,9 @@ Cannot get `dual.a` because property `a` is missing in `Dual` [1]. [prop-missing
              ^
 
 References:
-   imp.js:132:21
-   132| declare const dual: Dual;
-                            ^^^^ [1]
+   exp.js:50:20
+    50| export type Dual = {[key: K]: number};
+                           ^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:144:1
@@ -413,9 +413,9 @@ Cannot get `fromImportedConst.KEY` because property `KEY` is missing in `FromImp
                           ^^^
 
 References:
-   imp.js:146:34
-   146| declare const fromImportedConst: FromImportedConst;
-                                         ^^^^^^^^^^^^^^^^^ [1]
+   exp.js:59:33
+    59| export type FromImportedConst = {[KEY]: number};
+                                        ^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:152:8
@@ -427,9 +427,9 @@ Cannot get `negKey[1]` because property `1` is missing in `NegKey` [1]. [prop-mi
                ^
 
 References:
-   imp.js:150:23
-   150| declare const negKey: NegKey;
-                              ^^^^^^ [1]
+   exp.js:60:22
+    60| export type NegKey = {[-1]: boolean};
+                             ^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- imp.js:157:13
@@ -465,9 +465,9 @@ Cannot get `fromClass.anything` because property `anything` is missing in `FromC
                   ^^^^^^^^
 
 References:
-   imp.js:164:26
-   164| declare const fromClass: FromClass;
-                                 ^^^^^^^^^ [1]
+   exp.js:67:25
+    67| export type FromClass = {[Cls]: number}; // ERROR: a class object is not a key
+                                ^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- imp.js:169:17
@@ -479,9 +479,9 @@ Cannot get `unlabeledMerged.merged` because property `merged` is missing in `Unl
                         ^^^^^^
 
 References:
-   imp.js:168:32
-   168| declare const unlabeledMerged: UnlabeledMerged;
-                                       ^^^^^^^^^^^^^^^ [1]
+   exp.js:76:31
+    76| export type UnlabeledMerged = {[Merged.Key]: number}; // ERROR: reads `Merged.Key` as a value
+                                      ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- imp.js:174:15
@@ -493,9 +493,9 @@ Cannot get `labeledMerged.other` because property `other` is missing in `Labeled
                       ^^^^^
 
 References:
-   imp.js:172:30
-   172| declare const labeledMerged: LabeledMerged;
-                                     ^^^^^^^^^^^^^ [1]
+   exp.js:77:29
+    77| export type LabeledMerged = {[key: Merged.Key]: number}; // OK: explicit indexer with label
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:10:1
@@ -524,9 +524,9 @@ Cannot get `oneAlias.b` because property `b` is missing in `OneAlias` [1]. [prop
                 ^
 
 References:
-   type_keys.js:8:25
-    8| declare const oneAlias: OneAlias;
-                               ^^^^^^^^ [1]
+   type_keys.js:7:17
+    7| type OneAlias = {[key: AliasA]: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:21:12
@@ -538,9 +538,9 @@ Cannot get `fromAccess.bar` because property `bar` is missing in `FromAccess` [1
                   ^^^
 
 References:
-   type_keys.js:18:27
-   18| declare const fromAccess: FromAccess;
-                                 ^^^^^^^^^^ [1]
+   type_keys.js:17:19
+   17| type FromAccess = {[key: Accessed['foo']]: number};
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:29:1
@@ -570,9 +570,9 @@ Cannot get `x.anything` because property `anything` is missing in `{[key: keyof 
            ^^^^^^^^
 
 References:
-   type_keys.js:35:20
-   35|   declare const x: Unbounded<{a: number, b: number}>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   type_keys.js:33:21
+   33| type Unbounded<T> = {[key: keyof T]: string, ...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:44:3
@@ -599,9 +599,12 @@ Cannot instantiate `Filter` because in type argument `T`: `unknown` [1] is incom
 
    type_keys.js:50:33
    50| type Applied<T> = {[key: Filter<T>]: number}; // error: T is not known to be a string
-                                       ^ [1]
+                                       ^
 
 References:
+   type_keys.js:50:14
+   50| type Applied<T> = {[key: Filter<T>]: number}; // error: T is not known to be a string
+                    ^ [1]
    type_keys.js:49:23
    49| type Filter<T extends string> = T;
                              ^^^^^^ [2]
@@ -634,9 +637,9 @@ Cannot get `x.anything` because property `anything` is missing in `FromClass` [1
            ^^^^^^^^
 
 References:
-   type_keys.js:69:20
-   69|   declare const x: FromClass;
-                          ^^^^^^^^^ [1]
+   type_keys.js:66:18
+   66| type FromClass = {[C]: number}; // ERROR: a class object is not a key
+                        ^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:77:5
@@ -648,9 +651,9 @@ Cannot get `x.anything` because property `anything` is missing in `LabeledClass`
            ^^^^^^^^
 
 References:
-   type_keys.js:76:20
-   76|   declare const x: LabeledClass;
-                          ^^^^^^^^^^^^ [1]
+   type_keys.js:74:21
+   74| type LabeledClass = {[key: C]: number};
+                           ^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:88:33
@@ -694,9 +697,9 @@ Cannot get `x.other` because property `other` is missing in `LabeledMerged` [1].
            ^^^^^
 
 References:
-   type_keys.js:95:20
-   95|   declare const x: LabeledMerged;
-                          ^^^^^^^^^^^^^ [1]
+   type_keys.js:89:22
+   89| type LabeledMerged = {[key: Merged.Key]: number}; // OK: explicit indexer with label
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:100:5
@@ -708,9 +711,9 @@ Cannot get `y.anything` because property `anything` is missing in `BareMerged` [
             ^^^^^^^^
 
 References:
-   type_keys.js:99:20
-    99|   declare const y: BareMerged;
-                           ^^^^^^^^^^ [1]
+   type_keys.js:93:19
+    93| type BareMerged = {[Merged]: number}; // ERROR: the merged value is not a key
+                          ^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:109:5
@@ -722,9 +725,9 @@ Cannot get `x.b` because property `b` is missing in `{a: number}` [1]. [prop-mis
             ^
 
 References:
-   type_keys.js:107:20
-   107|   declare const x: ValueParam<number>;
-                           ^^^^^^^^^^^^^^^^^^ [1]
+   type_keys.js:105:22
+   105| type ValueParam<T> = {['a']: T};
+                             ^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:121:5
@@ -736,9 +739,9 @@ Cannot get `x.b` because property `b` is missing in `FromNs` [1]. [prop-missing]
             ^
 
 References:
-   type_keys.js:119:20
-   119|   declare const x: FromNs;
-                           ^^^^^^ [1]
+   type_keys.js:117:15
+   117| type FromNs = {[key: NsKeys.K]: number};
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- type_keys.js:128:26
@@ -777,9 +780,9 @@ Cannot get `x.anything` because property `anything` is missing in `FromImportedC
             ^^^^^^^^
 
 References:
-   type_keys.js:135:20
-   135|   declare const x: FromImportedClass;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   type_keys.js:132:26
+   132| type FromImportedClass = {[ImportedC]: number}; // ERROR: a class object is not a key
+                                 ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:138:5
@@ -791,9 +794,9 @@ Cannot get `y.anything` because property `anything` is missing in `FromImportedE
             ^^^^^^^^
 
 References:
-   type_keys.js:137:20
-   137|   declare const y: FromImportedEnum;
-                           ^^^^^^^^^^^^^^^^ [1]
+   type_keys.js:133:25
+   133| type FromImportedEnum = {[ImportedE]: number}; // ERROR: an enum object is not a key
+                                ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- type_keys.js:143:27
@@ -814,9 +817,9 @@ Cannot get `x.anything` because property `anything` is missing in `FromDeclareCl
             ^^^^^^^^
 
 References:
-   type_keys.js:145:20
-   145|   declare const x: FromDeclareClass;
-                           ^^^^^^^^^^^^^^^^ [1]
+   type_keys.js:143:25
+   143| type FromDeclareClass = {[Declared]: number}; // ERROR: a class object is not a key
+                                ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ value_keys.js:8:1
@@ -845,9 +848,9 @@ Cannot get `fromConst.bar` because property `bar` is missing in `FromConst` [1].
                 ^^^
 
 References:
-   value_keys.js:6:26
-   6| declare const fromConst: FromConst;
-                               ^^^^^^^^^ [1]
+   value_keys.js:5:18
+   5| type FromConst = {[key]: number};
+                       ^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:17:15
@@ -859,9 +862,9 @@ Cannot get `fromQualified.foo` because property `foo` is missing in `FromQualifi
                      ^^^
 
 References:
-   value_keys.js:14:30
-   14| declare const fromQualified: FromQualified;
-                                    ^^^^^^^^^^^^^ [1]
+   value_keys.js:13:22
+   13| type FromQualified = {[keys.foo]: number, [keys.bar]: string};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:28:12
@@ -873,9 +876,9 @@ Cannot get `fromStatic.k` because property `k` is missing in `FromStatic` [1]. [
                   ^
 
 References:
-   value_keys.js:26:27
-   26| declare const fromStatic: FromStatic;
-                                 ^^^^^^^^^^ [1]
+   value_keys.js:25:19
+   25| type FromStatic = {[Holder.k]: number};
+                         ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:37:25
@@ -919,9 +922,9 @@ Cannot get `fromNumber[8]` because property `8` is missing in `FromNumber` [1]. 
                   ^
 
 References:
-   value_keys.js:48:27
-   48| declare const fromNumber: FromNumber;
-                                 ^^^^^^^^^^ [1]
+   value_keys.js:47:19
+   47| type FromNumber = {[numKey]: boolean};
+                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:56:19
@@ -942,9 +945,9 @@ Cannot get `fromWide.anything` because property `anything` is missing in `FromWi
                 ^^^^^^^^
 
 References:
-   value_keys.js:57:25
-   57| declare const fromWide: FromWide;
-                               ^^^^^^^^ [1]
+   value_keys.js:56:17
+   56| type FromWide = {[wide]: number}; // ERROR: `wide` names no one property
+                       ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:62:18
@@ -1055,9 +1058,9 @@ Cannot get `dual.a` because property `a` is missing in `Dual` [1]. [prop-missing
             ^
 
 References:
-   value_keys.js:96:21
-   96| declare const dual: Dual;
-                           ^^^^ [1]
+   value_keys.js:95:13
+   95| type Dual = {[key: K]: number};
+                   ^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:125:1
@@ -1086,9 +1089,9 @@ Cannot get `fromImportedConst.KEY` because property `KEY` is missing in `FromImp
                           ^^^
 
 References:
-   value_keys.js:133:34
-   133| declare const fromImportedConst: FromImportedConst;
-                                         ^^^^^^^^^^^^^^^^^ [1]
+   value_keys.js:132:26
+   132| type FromImportedConst = {[KEY]: number};
+                                 ^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- value_keys.js:143:20
@@ -1100,9 +1103,9 @@ Cannot get `fromImportedStatic.k` because property `k` is missing in `FromImport
                            ^
 
 References:
-   value_keys.js:141:35
-   141| declare const fromImportedStatic: FromImportedStatic;
-                                          ^^^^^^^^^^^^^^^^^^ [1]
+   value_keys.js:140:27
+   140| type FromImportedStatic = {[ImportedHolder.k]: number};
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- value_keys.js:147:25
@@ -1123,9 +1126,9 @@ Cannot get `negKey[1]` because property `1` is missing in `NegKey` [1]. [prop-mi
                ^
 
 References:
-   value_keys.js:152:23
-   152| declare const negKey: NegKey;
-                              ^^^^^^ [1]
+   value_keys.js:151:15
+   151| type NegKey = {[-1]: boolean};
+                      ^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- value_keys.js:162:13
@@ -1178,9 +1181,9 @@ Cannot get `one.b` because property `b` is missing in `One` [1]. [prop-missing]
           ^
 
 References:
-   within.js:3:20
-   3| declare const one: One;
-                         ^^^ [1]
+   within.js:2:12
+   2| type One = {['a']: number};
+                 ^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:7:23
@@ -1193,9 +1196,9 @@ Cannot assign object literal to `emptyOne` because property `a` is missing in ob
                             ^^ [1]
 
 References:
-   within.js:7:17
-   7| const emptyOne: One = {}; // ERROR: a named property is required, unlike an indexer
-                      ^^^ [2]
+   within.js:2:12
+   2| type One = {['a']: number};
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:20:5
@@ -1207,9 +1210,9 @@ Cannot get `num[99]` because property `99` is missing in `Num` [1]. [prop-missin
            ^^
 
 References:
-   within.js:17:20
-   17| declare const num: Num;
-                          ^^^ [1]
+   within.js:16:12
+   16| type Num = {[42]: boolean};
+                  ^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:27:6
@@ -1221,9 +1224,9 @@ Cannot get `frac[2.5]` because property `2.5` (did you mean `1.5`?) is missing i
             ^^^
 
 References:
-   within.js:25:21
-   25| declare const frac: Frac;
-                           ^^^^ [1]
+   within.js:24:13
+   24| type Frac = {[1.5]: boolean};
+                   ^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:33:1
@@ -1252,9 +1255,9 @@ Cannot get `u.c` because property `c` is missing in `Union` [1]. [prop-missing]
          ^
 
 References:
-   within.js:37:18
-   37| declare const u: Union;
-                        ^^^^^ [1]
+   within.js:36:14
+   36| type Union = {[key: number | symbol]: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:48:1

@@ -129,9 +129,9 @@ Cannot return `x` because `void` [1] is incompatible with `string` [2]. [incompa
                 ^
 
 References:
-   assignability.js:34:52
+   assignability.js:34:43
    34| function genericMaybe<T extends ?string | void>(x: T): ?string {
-                                                          ^ [1]
+                                                 ^^^^ [1]
    assignability.js:34:57
    34| function genericMaybe<T extends ?string | void>(x: T): ?string {
                                                                ^^^^^^ [2]
@@ -146,9 +146,9 @@ Cannot return object literal because in property `p`: `void` [1] is incompatible
                     ^
 
 References:
-   assignability.js:37:54
+   assignability.js:37:45
    37| function genericOptional<T extends string | void>(x: T): {p?: string} {
-                                                            ^ [1]
+                                                   ^^^^ [1]
    assignability.js:37:63
    37| function genericOptional<T extends string | void>(x: T): {p?: string} {
                                                                      ^^^^^^ [2]

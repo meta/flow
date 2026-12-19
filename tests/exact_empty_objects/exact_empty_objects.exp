@@ -489,9 +489,9 @@ Cannot get `x.XXX` because property `XXX` is missing in `C` [1]. [prop-missing]
             ^^^
 
 References:
-   defaulting.js:85:19
-   85| declare const c: ?C;
-                         ^ [1]
+   defaulting.js:82:7
+   82| class C {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- defaulting.js:97:6

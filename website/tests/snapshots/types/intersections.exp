@@ -84,9 +84,9 @@ Cannot call `func` with `3.14` bound to `value` because `3.14` [1] is incompatib
            ^^^^ [1]
 
 References:
-   -:4:22
-   4| function func(value: NumberAndString) { /* ... */ }
-                           ^^^^^^^^^^^^^^^ [2]
+   -:2:24
+   2| type NumberAndString = number & string;
+                             ^^^^^^^^^^^^^^^ [2]
 
 Error ------------------------------------------------------------------------- -:7:6
 
@@ -97,9 +97,9 @@ Cannot call `func` with `'hi'` bound to `value` because `"hi"` [1] is incompatib
            ^^^^ [1]
 
 References:
-   -:4:22
-   4| function func(value: NumberAndString) { /* ... */ }
-                           ^^^^^^^^^^^^^^^ [2]
+   -:2:24
+   2| type NumberAndString = number & string;
+                             ^^^^^^^^^^^^^^^ [2]
 
 
 Found 2 errors

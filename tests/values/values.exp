@@ -7,9 +7,9 @@ Cannot cast `x` to `empty` because `number` [1] is incompatible with `empty` [2]
         ^
 
 References:
-   arrays.js:4:20
-   4|   declare const x: Arr;
-                         ^^^ [1]
+   arrays.js:1:12
+   1| type Arr = Values<Array<number>>;
+                 ^^^^^^^^^^^^^^^^^^^^^ [1]
    arrays.js:6:8
    6|   x as empty; // ERROR
              ^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `x` to `empty` because `number` [1] is incompatible with `empty` [2]
          ^
 
 References:
-   arrays.js:12:20
-   12|   declare const x: ROArr;
-                          ^^^^^ [1]
+   arrays.js:9:14
+    9| type ROArr = Values<ReadonlyArray<number>>;
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    arrays.js:14:8
    14|   x as empty; // ERROR
               ^^^^^ [2]
@@ -34,20 +34,23 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- arrays.js:23:3
 
-Cannot cast `x` to `empty` because in at least one member of `"a" | "b"` [1]: `"a"` [1] is incompatible with
-`empty` [2]. [incompatible-type]
+Cannot cast `x` to `empty` because in at least one member of `"a" | "b"` [1]: `"a"` [2] is incompatible with
+`empty` [3]. [incompatible-type]
 
    arrays.js:23:3
    23|   x as empty; // ERROR
          ^
 
 References:
-   arrays.js:21:20
-   21|   declare const x: Tup;
-                          ^^^ [1]
+   arrays.js:17:12
+   17| type Tup = Values<['a', 'b']>;
+                  ^^^^^^^^^^^^^^^^^^ [1]
+   arrays.js:17:20
+   17| type Tup = Values<['a', 'b']>;
+                          ^^^ [2]
    arrays.js:23:8
    23|   x as empty; // ERROR
-              ^^^^^ [2]
+              ^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------------- classes.js:24:1
@@ -364,9 +367,9 @@ Cannot cast `123` to `NoProps` because `123` [1] is incompatible with `empty` [2
       ^^^ [1]
 
 References:
-   object_types.js:4:8
-   4| 123 as NoProps; // Error: There are no props.
-             ^^^^^^^ [2]
+   object_types.js:1:16
+   1| type NoProps = Values<{}>;
+                     ^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- object_types.js:5:1
@@ -378,9 +381,9 @@ Cannot cast `345` to `NoReadProps` because `345` [1] is incompatible with `empty
       ^^^ [1]
 
 References:
-   object_types.js:5:8
-   5| 345 as NoReadProps; // Error: There are no props which can be read.
-             ^^^^^^^^^^^ [2]
+   object_types.js:3:20
+   3| type NoReadProps = Values<typeof noReadProps>;
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- object_types.js:9:1
@@ -392,9 +395,9 @@ Cannot cast `123` to `OneProp` because `123` [1] is incompatible with `string` [
       ^^^ [1]
 
 References:
-   object_types.js:9:8
-   9| 123 as OneProp; // Error: There is no property with the type of number.
-             ^^^^^^^ [2]
+   object_types.js:7:28
+   7| type OneProp = Values<{ a: string }>;
+                                 ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- object_types.js:10:1
@@ -406,20 +409,23 @@ Cannot cast `true` to `OneProp` because `true` [1] is incompatible with `string`
        ^^^^ [1]
 
 References:
-   object_types.js:10:9
-   10| true as OneProp; // Error: There is no property with the type of boolean.
-               ^^^^^^^ [2]
+   object_types.js:7:28
+    7| type OneProp = Values<{ a: string }>;
+                                  ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- object_types.js:12:16
+Error --------------------------------------------------------------------------------------------- object_types.js:12:1
 
 Cannot cast `null` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   object_types.js:12:16
+   object_types.js:12:1
    12| null as any as OneProp as number; // Error: There is no string in the final
-                      ^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   object_types.js:7:28
+    7| type OneProp = Values<{ a: string }>;
+                                  ^^^^^^ [1]
    object_types.js:12:27
    12| null as any as OneProp as number; // Error: There is no string in the final
                                  ^^^^^^ [2]
@@ -448,17 +454,20 @@ References:
                                                           ^^^^^^ [4]
 
 
-Error -------------------------------------------------------------------------------------------- object_types.js:21:16
+Error --------------------------------------------------------------------------------------------- object_types.js:21:1
 
 Cannot cast `null` to `string | boolean` because: [incompatible-type]
  - Either `number` [1] is incompatible with `string` [2].
  - Or `number` [1] is incompatible with `boolean` [3].
 
-   object_types.js:21:16
+   object_types.js:21:1
    21| null as any as ManyProps as string | boolean; // Error: There is no number in
-                      ^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   object_types.js:15:52
+   15| type ManyProps = Values<{ a: string, b: string, c: number }>;
+                                                          ^^^^^^ [1]
    object_types.js:21:29
    21| null as any as ManyProps as string | boolean; // Error: There is no number in
                                    ^^^^^^ [2]
@@ -486,17 +495,20 @@ References:
                                                             ^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- object_types.js:30:16
+Error --------------------------------------------------------------------------------------------- object_types.js:30:1
 
 Cannot cast `null` to `string | boolean` because: [incompatible-type]
  - Either `number` [1] is incompatible with `string` [2].
  - Or `number` [1] is incompatible with `boolean` [3].
 
-   object_types.js:30:16
+   object_types.js:30:1
    30| null as any as DictProps as string | boolean; // Error: There is no number in
-                      ^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   object_types.js:24:54
+   24| type DictProps = Values<{ a: boolean, [key: string]: number }>;
+                                                            ^^^^^^ [1]
    object_types.js:30:29
    30| null as any as DictProps as string | boolean; // Error: There is no number in
                                    ^^^^^^ [2]

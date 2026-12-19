@@ -5,9 +5,12 @@ Cannot instantiate `React.ComponentType` because in type argument `P`: `unknown`
 
    test1.js:5:24
      5| ): React.ComponentType<P>; // error: P is not known to be an object
-                               ^ [1]
+                               ^
 
 References:
+   test1.js:3:29
+     3| declare export function foo<P>(
+                                    ^ [1]
    <BUILTINS>/react.js:728:50
    728|   declare export type ComponentType<in P extends interface {}> = component(...P);
                                                          ^^^^^^^^^^^^ [2]

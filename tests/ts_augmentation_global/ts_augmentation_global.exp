@@ -25,9 +25,9 @@ Cannot assign `myWindow.token` to `bad2` because `"tok"` [1] is incompatible wit
                             ^^^^^^^^^^^^^^
 
 References:
-   aug1.ts:24:12
-   24|     token: typeof localToken;
-                  ^^^^^^^^^^^^^^^^^ [1]
+   aug1.ts:11:19
+   11| const localToken: 'tok' = 'tok';
+                         ^^^^^ [1]
    consumer.ts:89:13
    89| const bad2: number = myWindow.token; // error: 'tok' ~> number
                    ^^^^^^ [2]
@@ -78,9 +78,9 @@ example, property `b` is missing in object literal [1] but exists in `{a: number
                                        ^^^^^^ [1]
 
 References:
-   consumer.ts:92:13
-   92| const bad5: GlobalNs.Existing = {a: 1}; // error: missing `b`
-                   ^^^^^^^^^^^^^^^^^ [2]
+   lib/globals.d.ts:19:20
+   19|   export interface Existing {
+                          ^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:93:22
@@ -112,8 +112,8 @@ example, property `second` is missing in object literal [1] but exists in `{firs
                                     ^^^^^^^^^^ [1]
 
 References:
-   consumer.ts:94:13
-   94| const bad7: BrandNewGlobal = {first: 1}; // error: missing `second`
+   aug1.ts:57:13
+   57|   interface BrandNewGlobal {
                    ^^^^^^^^^^^^^^ [2]
 
 
@@ -240,9 +240,9 @@ Cannot assign `newFnNsRes` to `bad15` because `Res` [1] is incompatible with `nu
                               ^^^^^^^^^^
 
 References:
-   consumer.ts:76:19
-    76| const newFnNsRes: newFnWithTypeNs.Res = 'ok';
-                          ^^^^^^^^^^^^^^^^^^^ [1]
+   aug2.d.ts:31:16
+    31|     type Res = string;
+                       ^^^^^^ [1]
    consumer.ts:102:14
    102| const bad15: number = newFnNsRes; // error: string ~> number
                      ^^^^^^ [2]

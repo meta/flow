@@ -156,9 +156,9 @@ References:
    test.js:7:8
    7|   case 'bar': // Error
              ^^^^^ [2]
-   test.js:2:18
-   2| declare const x: Literal;
-                       ^^^^^^^ [3]
+   test.js:1:16
+   1| type Literal = 'foo';
+                     ^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:8:3
@@ -178,9 +178,9 @@ References:
    test.js:8:8
    8|   case 1: // Error
              ^ [2]
-   test.js:2:18
-   2| declare const x: Literal;
-                       ^^^^^^^ [3]
+   test.js:1:16
+   1| type Literal = 'foo';
+                     ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:3
@@ -201,9 +201,9 @@ References:
    test.js:14:8
    14|   case 'bar': // Error
               ^^^^^ [2]
-   test.js:3:22
-    3| declare const o: {p: Literal}
-                            ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:15:3
@@ -223,9 +223,9 @@ References:
    test.js:15:8
    15|   case 1: // Error
               ^ [2]
-   test.js:3:22
-    3| declare const o: {p: Literal}
-                            ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:21:7
@@ -246,9 +246,9 @@ References:
    test.js:21:13
    21|   if (x === 'bar') {} // Error
                    ^^^^^ [2]
-   test.js:2:18
-    2| declare const x: Literal;
-                        ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:22:7
@@ -268,9 +268,9 @@ References:
    test.js:22:13
    22|   if (x === 1) {} // Error
                    ^ [2]
-   test.js:2:18
-    2| declare const x: Literal;
-                        ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:25:7
@@ -291,9 +291,9 @@ References:
    test.js:25:15
    25|   if (o.p === 'bar') {} // Error
                      ^^^^^ [2]
-   test.js:3:22
-    3| declare const o: {p: Literal}
-                            ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:26:7
@@ -313,9 +313,9 @@ References:
    test.js:26:15
    26|   if (o.p === 1) {} // Error
                      ^ [2]
-   test.js:3:22
-    3| declare const o: {p: Literal}
-                            ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:31:7
@@ -336,9 +336,9 @@ References:
    test.js:2:15
     2| declare const x: Literal;
                      ^ [2]
-   test.js:2:18
-    2| declare const x: Literal;
-                        ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:32:7
@@ -358,9 +358,9 @@ References:
    test.js:2:15
     2| declare const x: Literal;
                      ^ [2]
-   test.js:2:18
-    2| declare const x: Literal;
-                        ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:35:7
@@ -381,9 +381,9 @@ References:
    test.js:35:17
    35|   if ('bar' === o.p) {} // Error
                        ^^^ [2]
-   test.js:3:22
-    3| declare const o: {p: Literal}
-                            ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:36:7
@@ -403,9 +403,9 @@ References:
    test.js:36:13
    36|   if (1 === o.p) {} // Error
                    ^^^ [2]
-   test.js:3:22
-    3| declare const o: {p: Literal}
-                            ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:40:23
@@ -426,9 +426,9 @@ References:
    test.js:40:29
    40| if (true && (false || x === 'bar')) {} // Error
                                    ^^^^^ [2]
-   test.js:2:18
-    2| declare const x: Literal;
-                        ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:41:23
@@ -449,9 +449,9 @@ References:
    test.js:41:31
    41| if (true && (false || o.p === 'bar')) {} // Error
                                      ^^^^^ [2]
-   test.js:3:22
-    3| declare const o: {p: Literal}
-                            ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:42:23
@@ -465,15 +465,15 @@ happens, you can cast one side to the union of both types to pass the flow check
                              ^^^^^^^
 
 References:
-   test.js:42:23
-   42| if (true && (false || x === 1)) {} // Error
+   test.js:40:23
+   40| if (true && (false || x === 'bar')) {} // Error
                              ^ [1]
    test.js:42:29
    42| if (true && (false || x === 1)) {} // Error
                                    ^ [2]
-   test.js:2:18
-    2| declare const x: Literal;
-                        ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:43:23
@@ -493,9 +493,9 @@ References:
    test.js:43:31
    43| if (true && (false || o.p === 1)) {} // Error
                                      ^ [2]
-   test.js:3:22
-    3| declare const o: {p: Literal}
-                            ^^^^^^^ [3]
+   test.js:1:16
+    1| type Literal = 'foo';
+                      ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:51:5
@@ -841,9 +841,9 @@ References:
    test.js:105:15
    105|   if (x() === 'bar') {} // Error
                       ^^^^^ [2]
-   test.js:100:12
-   100|   x: () => Literal,
-                   ^^^^^^^ [3]
+   test.js:1:16
+     1| type Literal = 'foo';
+                       ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:106:7
@@ -863,9 +863,9 @@ References:
    test.js:106:15
    106|   if (x() === 1) {} // Error
                       ^ [2]
-   test.js:100:12
-   100|   x: () => Literal,
-                   ^^^^^^^ [3]
+   test.js:1:16
+     1| type Literal = 'foo';
+                       ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:109:7
@@ -886,9 +886,9 @@ References:
    test.js:109:17
    109|   if (o().p === 'bar') {} // Error
                         ^^^^^ [2]
-   test.js:101:16
-   101|   o: () => {p: Literal},
-                       ^^^^^^^ [3]
+   test.js:1:16
+     1| type Literal = 'foo';
+                       ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:110:7
@@ -908,9 +908,9 @@ References:
    test.js:110:17
    110|   if (o().p === 1) {} // Error
                         ^ [2]
-   test.js:101:16
-   101|   o: () => {p: Literal},
-                       ^^^^^^^ [3]
+   test.js:1:16
+     1| type Literal = 'foo';
+                       ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:113:7
@@ -931,9 +931,9 @@ References:
    test.js:113:17
    113|   if (m.p.q === 'bar') {} // Error
                         ^^^^^ [2]
-   test.js:102:14
-   102|   m: {p: {q: Literal}},
-                     ^^^^^^^ [3]
+   test.js:1:16
+     1| type Literal = 'foo';
+                       ^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:114:7
@@ -953,9 +953,9 @@ References:
    test.js:114:17
    114|   if (m.p.q === 1) {} // Error
                         ^ [2]
-   test.js:102:14
-   102|   m: {p: {q: Literal}},
-                     ^^^^^^^ [3]
+   test.js:1:16
+     1| type Literal = 'foo';
+                       ^^^^^ [3]
 
 
 

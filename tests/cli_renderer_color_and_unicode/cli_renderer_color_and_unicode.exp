@@ -1197,13 +1197,13 @@
 [0m[0m
 [0m[0mCannot[0m[0m [0m[0mcall[0m[0m [0m[0m[0m[0;1mouchWithNamed[0m[0m[0m[0m [0m[0mwith[0m[0m [0m[0m[0m[0mobject[0m[0m [0m[0mliteral[0m[0m[0m[0m [0m[0mbound[0m[0m [0m[0mto[0m[0m [0m[0m[0m[0;1mfoo[0m[0m[0m[0m [0m[0mbecause:[0m[0m[0m[0m [0m[0m[[0m[0mincompatible-type[0m[0m][0m[0m
 [0m[0m ↳ [0m[0;4mobject[0m[0;4m [0m[0;4mliteral[0m[0m [0m[0;2m[[0m[33m1[0m[0;2m][0m[0m[0m[0m [0m[0mis[0m[0m [0m[0mincompatible[0m[0m [0m[0mwith[0m[0m [0m[0m[0m[0;4m[0m[0;1;4mFoo[0m[0;4m[0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m
-[0m[0m    ↳ [0m[0min[0m[0m [0m[0m[0m[0mproperty[0m[0m [0m[0m[0m[0;1mbar[0m[0m:[0m[0m [0m[0m[0m[0;4marray[0m[0;4m [0m[0;4mliteral[0m[0m [0m[0;2m[[0m[36m3[0m[0;2m][0m[0m[0m[0m [0m[0mis[0m[0m [0m[0mincompatible[0m[0m [0m[0mwith[0m[0m [0m[0m[0m[0;4m[0m[0;1;4mBar[0m[0;4m[0m[0m [0m[0;2m[[0m[36m4[0m[0;2m][0m[0m
+[0m[0m    ↳ [0m[0min[0m[0m [0m[0m[0m[0mproperty[0m[0m [0m[0m[0m[0;1mbar[0m[0m:[0m[0m [0m[0m[0m[0;4marray[0m[0;4m [0m[0;4mliteral[0m[0m [0m[0;2m[[0m[36m3[0m[0;2m][0m[0m[0m[0m [0m[0mis[0m[0m [0m[0mincompatible[0m[0m [0m[0mwith[0m[0m [0m[0m[0m[0;4m[0m[0;1;4mBar[0m[0;4m[0m[0m [0m[0;2m[[0m[33m4[0m[0;2m][0m[0m
 [0m[0m       ↳ [0m[0min[0m[0m [0m[0m[0m[0mindex[0m[0m [0m[0m[0m[0;1m0[0m[0m[0m[0m [0m[0m›[0m[0m [0m[0m[0m[0mproperty[0m[0m [0m[0m[0m[0;1mbaz[0m[0m[0m[0m [0m[0m›[0m[0m [0m[0m[0m[0marray[0m[0m [0m[0melement[0m[0m:[0m[0m [0m[0m[0m[0;4m[0m[0;1;4m3[0m[0;4m[0m[0m [0m[0;2m[[0m[31m5[0m[0;2m][0m[0m[0m[0m [0m[0mis[0m[0m [0m[0mincompatible[0m[0m [0m[0mwith[0m[0m [0m[0m[0m[0;4m[0m[0;1;4mstring[0m[0;4m[0m[0m [0m[0;2m[[0m[36m6[0m[0;2m][0m[0m
 [0m[0m
-[0m[0m      [0m[0m [0m[0;2m[[0m[36m6[0m[0;2m][0m[0m [0m[0m[0m[0;2m1[0m[0;2m│[0m[0m [0m[0;2mtype Bar = [{baz: Array<[0m[36mstring[0m[0;2m>}];[0m[0m
-[0m[0m      [0m[0m [0m[0;2m[[0m[36m4[0m[0;2m][0m[0m [0m[0m[0m[0;2m2[0m[0;2m│[0m[0m [0m[0;2mtype Foo = {bar: [0m[36mBar[0m[0;2m};[0m[0m
+[0m[0m   [0m[0m [0m[0;2m[[0m[33m4[0m[0;2m][0m[0;2m[[0m[36m6[0m[0;2m][0m[0m [0m[0m[0m[0;2m1[0m[0;2m│[0m[0m [0m[0;2mtype Bar = [0m[33m[{baz: Array<[0m[36mstring[0m[33m>}][0m[0;2m;[0m[0m
+[0m[0m      [0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m [0m[0m[0m[0;2m2[0m[0;2m│[0m[0m [0m[0;2mtype Foo = [0m[36m{bar: Bar}[0m[0;2m;[0m[0m
 [0m[0m           [0m[0m[0m[0;2m3[0m[0;2m│[0m[0;2m[0m[0m
-[0m[0m      [0m[0m [0m[0;2m[[0m[36m2[0m[0;2m][0m[0m [0m[0m[0m[0;2m4[0m[0;2m│[0m[0m [0m[0;2mdeclare function ouchWithNamed(foo: [0m[36mFoo[0m[0;2m): void;[0m[0m
+[0m[0m           [0m[0m[0m[0;2m4[0m[0;2m│[0m[0m [0m[0;2mdeclare function ouchWithNamed(foo: Foo): void;[0m[0m
 [0m[0m [0m[0;2m[[0m[33m1[0m[0;2m][0m[0;2m[[0m[36m3[0m[0;2m][0m[0;2m[[0m[31m5[0m[0;2m][0m[0m [0m[0m[0m[0;2m5[0m[0;2m│[0m[0m [0m[0;2mouchWithNamed([0m[33m{bar: [0m[36m[{baz: [[0m[31m3[0m[36m]}][0m[33m}[0m[0;2m);[0m[0m
 [0m[0m           [0m[0m[0m[0;2m6[0m[0;2m│[0m[0;2m[0m[0m
 [0m[0m           [0m[0m[0m[0;2m7[0m[0;2m│[0m[0m [0m[0;2mconst a: string | boolean = 3;[0m[0m

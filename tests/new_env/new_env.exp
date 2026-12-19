@@ -231,16 +231,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `y` to `empty` because `Promise<string>` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    globals.js:6:1
-    6| y as empty;
-       ^
+     6| y as empty;
+        ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:30:122
-   30|     new <T = unknown>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>;
-                                                                                                                                ^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
    globals.js:6:6
-    6| y as empty;
-            ^^^^^ [2]
+     6| y as empty;
+             ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- havoc.js:8:1
@@ -760,9 +760,9 @@ References:
    undef_class.js:3:8
    3| var x: number = C; // should be a TDZ error, but for now just undefined
              ^^^^^^ [1]
-   undef_class.js:4:6
-   4| x as C; // Error, number ~> C
-           ^ [2]
+   undef_class.js:6:7
+   6| class C {}
+            ^ [2]
 
 
 

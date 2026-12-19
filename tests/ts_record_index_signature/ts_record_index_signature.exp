@@ -23,7 +23,7 @@ as `unknown` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because property `type` is invariantly typed. To fix the error,
 - Either make `SerializedMyNode` [3] and `{[string]: unknown}` [4] exactly the same
-- Or make property `type` in `{[string]: unknown}` [5] readonly. See
+- Or make property `type` in `{[string]: unknown}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:45:12
@@ -43,9 +43,6 @@ References:
    <BUILTINS>/lib.es5.js:1596:5
    1596|     [P in K]: T;
              ^^^^^^^^^^^ [4]
-   test.js:44:37
-     44| declare function takeInFlow(values: Record<string, unknown>): void;
-                                             ^^^^^^^^^^^^^^^^^^^^^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:52:16
@@ -55,7 +52,7 @@ same as `unknown` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because property `type` is invariantly typed. To fix the error,
 - Either make `SerializedMyNode` [3] and `{[key: string]: unknown}` [4] exactly the same
-- Or make property `type` in `{[key: string]: unknown}` [5] readonly. See
+- Or make property `type` in `{[key: string]: unknown}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:52:16
@@ -75,9 +72,6 @@ References:
    flow_alias.js:4:23
     4| export type Dict<V> = {[key: string]: V};
                              ^^^^^^^^^^^^^^^^^^ [4]
-   test.js:51:41
-   51| declare function takeDictInFlow(values: Dict<unknown>): void;
-                                               ^^^^^^^^^^^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:54:17
@@ -87,7 +81,7 @@ same as `unknown` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because property `type` is invariantly typed. To fix the error,
 - Either make `SerializedMyNode` [3] and `{[key: string]: unknown}` [4] exactly the same
-- Or make property `type` in `{[key: string]: unknown}` [5] readonly. See
+- Or make property `type` in `{[key: string]: unknown}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:54:17
@@ -107,9 +101,6 @@ References:
    flow_alias.js:9:34
     9| export type DictD<V = unknown> = {[key: string]: V};
                                         ^^^^^^^^^^^^^^^^^^ [4]
-   test.js:53:42
-   53| declare function takeDictDInFlow(values: DictD): void;
-                                                ^^^^^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:66:20
@@ -122,9 +113,9 @@ incompatible with `Cat` [2]. [incompatible-type]
                           ^^^^^^^^^^ [1]
 
 References:
-   node_modules/repro/index.d.ts:38:45
-   38| export declare function takeCatBox(box: Box<Cat>): void;
-                                                   ^^^ [2]
+   flow_alias.js:12:14
+   12| export class Cat {
+                    ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:68:13

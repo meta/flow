@@ -7,9 +7,9 @@ Cannot cast `true` to `N` because `true` [1] is incompatible with `T` [2]. [inco
       ^^^^ [1]
 
 References:
-   nested.js:8:9
-   8| true as N; // error
-              ^ [2]
+   nested.js:3:14
+   3|     type T = number;
+                   ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:3:26
@@ -29,9 +29,9 @@ Cannot cast `'s'` to `A1` because `"s"` [1] is incompatible with `NS.T` [2]. [in
       ^^^ [1]
 
 References:
-   test.js:8:8
-   8| 's' as A1; // error
-             ^^ [2]
+   m.js:1:17
+   1| export type T = number;
+                      ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:13:11
@@ -98,9 +98,9 @@ Cannot cast `1` to `B1` because `1` [1] is incompatible with `T` [2]. [incompati
        ^ [1]
 
 References:
-   test.js:25:6
-   25| 1 as B1; // error
-            ^^ [2]
+   test.js:20:12
+   20|   type T = string;
+                  ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:26:11
@@ -162,9 +162,9 @@ Cannot cast `true` to `S` because `true` [1] is incompatible with `NS.T` [2]. [i
       ^^^^ [1]
 
 References:
-   union.js:9:9
-   9| true as S; // error
-              ^ [2]
+   m.js:1:17
+   1| export type T = number;
+                      ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- union.js:12:10
@@ -208,9 +208,9 @@ Cannot cast `1` to `K` because `1` [1] is incompatible with `<<anonymous class>>
        ^ [1]
 
 References:
-   union.js:22:6
-   22| 1 as K; // error
-            ^ [2]
+   cjs.js:2:6
+    2|   C: class {},
+            ^^^^^^^^ [2]
 
 
 

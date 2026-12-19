@@ -28,19 +28,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    commonjs.js:6:2
-    6| ({} as React.Node); // Error
-        ^^ [1]
+     6| ({} as React.Node); // Error
+         ^^ [1]
 
 References:
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------- commonjs.js:7:15
@@ -87,19 +87,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    es-default.js:6:2
-    6| ({} as React.Node); // Error.
-        ^^ [1]
+     6| ({} as React.Node); // Error.
+         ^^ [1]
 
 References:
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------- es-default.js:7:15
@@ -111,9 +111,9 @@ Cannot get `React.Missing` because property `Missing` is missing in `...` [1]. [
                        ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2193:26
-   2193|   declare export default typeof React;
-                                  ^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:1241:21
+   1241|   declare namespace React {
+                             ^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- es-namespace.js:4:1
@@ -146,19 +146,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    es-namespace.js:6:2
-    6| ({} as React.Node); // Error
-        ^^ [1]
+     6| ({} as React.Node); // Error
+         ^^ [1]
 
 References:
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------------- es-namespace.js:7:15
@@ -187,19 +187,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    use_type_without_import.js:2:2
-    2| ({}) as React.Node; // error
-        ^^ [1]
+     2| ({}) as React.Node; // error
+         ^^ [1]
 
 References:
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 

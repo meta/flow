@@ -8,9 +8,9 @@ Cannot cast `'hello world'` to `Arr_Elem` because `"hello world"` [1] is incompa
       ^^^^^^^^^^^^^ [1]
 
 References:
-   element_type.js:5:18
-   5| 'hello world' as Arr_Elem;
-                       ^^^^^^^^ [2]
+   element_type.js:1:18
+   1| type Arr = Array<number>;
+                       ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- element_type.js:16:1
@@ -23,9 +23,9 @@ Cannot cast `'hello world'` to `Obj_Elem` because `"hello world"` [1] is incompa
        ^^^^^^^^^^^^^ [1]
 
 References:
-   element_type.js:16:18
-   16| 'hello world' as Obj_Elem;
-                        ^^^^^^^^ [2]
+   element_type.js:12:29
+   12| type Obj = { [key: string]: number };
+                                   ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- element_type.js:24:8
@@ -37,9 +37,9 @@ Cannot access `"c"` on `Z` because property `c` is missing in `null` [1]. [incom
               ^^^
 
 References:
-   element_type.js:24:6
-   24| 1 as Z['c']; // Error - access 'c' on `void`/`null`
-            ^ [1]
+   element_type.js:23:10
+   23| type Z = ?{c: number, ...};
+                ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- element_type.js:24:8
@@ -51,9 +51,9 @@ Cannot access `"c"` on `Z` because property `c` is missing in `undefined` [1]. [
               ^^^
 
 References:
-   element_type.js:24:6
-   24| 1 as Z['c']; // Error - access 'c' on `void`/`null`
-            ^ [1]
+   element_type.js:23:10
+   23| type Z = ?{c: number, ...};
+                ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- non_maybe_type.js:5:17
@@ -136,9 +136,9 @@ Cannot cast `true` to `NonMaybeNumber` because `true` [1] is incompatible with `
        ^^^^ [1]
 
 References:
-   non_maybe_type.js:53:9
-   53| true as NonMaybeNumber; // Error
-               ^^^^^^^^^^^^^^ [2]
+   non_maybe_type.js:51:46
+   51| type NonMaybeNumber = NonNullable<Values<{a: number, b: void, ...}>>;
+                                                    ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- non_maybe_type.js:54:1
@@ -151,9 +151,9 @@ Cannot cast `undefined` to `NonMaybeNumber` because `undefined` [1] is incompati
        ^^^^^^^^^ [1]
 
 References:
-   non_maybe_type.js:54:14
-   54| undefined as NonMaybeNumber; // Error
-                    ^^^^^^^^^^^^^^ [2]
+   non_maybe_type.js:51:46
+   51| type NonMaybeNumber = NonNullable<Values<{a: number, b: void, ...}>>;
+                                                    ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- property_type.js:6:1
@@ -165,9 +165,9 @@ Cannot cast `42` to `Obj_Prop_x` because `42` [1] is incompatible with `string` 
       ^^ [1]
 
 References:
-   property_type.js:6:7
-   6| 42 as Obj_Prop_x;
-            ^^^^^^^^^^ [2]
+   property_type.js:3:17
+   3| type Obj = { x: string, ... };
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- property_type.js:10:15
@@ -235,12 +235,12 @@ Cannot cast `fn1(...)` to `B` because `A` [1] is incompatible with `B` [2]. [inc
        ^^^^^^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [1]
-   tvar3.js:20:11
-   20| fn1(a) as B; // Error
-                 ^ [2]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [1]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- tvar3.js:21:9
@@ -250,12 +250,15 @@ Cannot call `fn2` with function bound to `x` because in the first parameter: `A`
 
    tvar3.js:21:9
    21| fn2((a: A) => {}) as (b: B) => void; // Error
-               ^ [1]
+               ^
 
 References:
-   tvar3.js:21:26
-   21| fn2((a: A) => {}) as (b: B) => void; // Error
-                                ^ [2]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [1]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- tvar3.js:22:1
@@ -267,12 +270,12 @@ Cannot cast `fn3(...)` to `C` because `A` [1] is incompatible with `C` [2]. [inc
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [1]
-   tvar3.js:22:25
-   22| fn3(a, (b: B) => {}) as C; // Error
-                               ^ [2]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [1]
+   tvar3.js:5:21
+    5| declare opaque type C;
+                           ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- tvar3.js:22:12
@@ -282,12 +285,15 @@ Cannot call `fn3` with function bound to `y` because in the first parameter: `B`
 
    tvar3.js:22:12
    22| fn3(a, (b: B) => {}) as C; // Error
-                  ^ [1]
+                  ^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [2]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [1]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- tvar3.js:23:12
@@ -297,12 +303,15 @@ Cannot call `fn4` with function bound to `y` because in the first parameter: `B`
 
    tvar3.js:23:12
    23| fn4(a, (b: B) => {}) as (c: C) => void; // Error
-                  ^ [1]
+                  ^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [2]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [1]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- tvar3.js:23:12
@@ -312,12 +321,15 @@ Cannot call `fn4` with function bound to `y` because in the first parameter: `B`
 
    tvar3.js:23:12
    23| fn4(a, (b: B) => {}) as (c: C) => void; // Error
-                  ^ [1]
+                  ^
 
 References:
-   tvar3.js:23:29
-   23| fn4(a, (b: B) => {}) as (c: C) => void; // Error
-                                   ^ [2]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [1]
+   tvar3.js:5:21
+    5| declare opaque type C;
+                           ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- tvar3.js:25:1
@@ -329,12 +341,12 @@ Cannot cast `fn5(...)` to `B` because `unknown` [1] is incompatible with `B` [2]
        ^^^^^^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [1]
-   tvar3.js:25:11
-   25| fn5(a) as B; // Error
-                 ^ [2]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [1]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- tvar3.js:26:1
@@ -347,12 +359,12 @@ Cannot cast `fn6(...)` to `(b: B) => void` because in the first parameter: `A` [
        ^^^^^^^^^^^^^^^^^
 
 References:
-   tvar3.js:26:9
-   26| fn6((a: A) => {}) as (b: B) => void; // Error
-               ^ [1]
-   tvar3.js:26:26
-   26| fn6((a: A) => {}) as (b: B) => void; // Error
-                                ^ [2]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [1]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- tvar3.js:27:1
@@ -364,12 +376,12 @@ Cannot cast `fn7(...)` to `C` because `unknown` [1] is incompatible with `C` [2]
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [1]
-   tvar3.js:27:25
-   27| fn7(a, (b: B) => {}) as C; // Error
-                               ^ [2]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [1]
+   tvar3.js:5:21
+    5| declare opaque type C;
+                           ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- tvar3.js:27:12
@@ -379,12 +391,15 @@ Cannot call `fn7` with function bound to `y` because in the first parameter: `B`
 
    tvar3.js:27:12
    27| fn7(a, (b: B) => {}) as C; // Error
-                  ^ [1]
+                  ^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [2]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [1]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- tvar3.js:28:1
@@ -397,12 +412,12 @@ Cannot cast `fn8(...)` to `(c: C) => void` because in the first parameter: `A` [
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [1]
-   tvar3.js:28:29
-   28| fn8(a, (b: B) => {}) as (c: C) => void; // Error
-                                   ^ [2]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [1]
+   tvar3.js:5:21
+    5| declare opaque type C;
+                           ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- tvar3.js:28:12
@@ -412,12 +427,15 @@ Cannot call `fn8` with function bound to `y` because in the first parameter: `B`
 
    tvar3.js:28:12
    28| fn8(a, (b: B) => {}) as (c: C) => void; // Error
-                  ^ [1]
+                  ^
 
 References:
-   tvar3.js:6:18
-    6| declare const a: A;
-                        ^ [2]
+   tvar3.js:4:21
+    4| declare opaque type B;
+                           ^ [1]
+   tvar3.js:3:21
+    3| declare opaque type A;
+                           ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- tvar4.js:25:32

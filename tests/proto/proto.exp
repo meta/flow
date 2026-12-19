@@ -72,9 +72,9 @@ Cannot cast object literal to `O` because property `q` is missing in object lite
         ^^^^^^ [1]
 
 References:
-   annot.js:10:12
-   10| ({p: 0} as O); // error, property `q` not found
-                  ^ [2]
+   annot.js:1:33
+    1| type O = {p: number, __proto__: {q: string, ...}, ...};
+                                       ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- annot.js:15:12
@@ -86,9 +86,9 @@ Cannot get `o_optional.q` because property `q` is missing in `O_optional` [1]. [
                   ^
 
 References:
-   annot.js:14:27
-   14| declare const o_optional: O_optional;
-                                 ^^^^^^^^^^ [1]
+   annot.js:13:19
+   13| type O_optional = { __proto__?: { q: 0, ... }, ... };
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- annot.js:16:1
@@ -136,9 +136,9 @@ Cannot get `o_variance.q` because property `q` is missing in `O_variance` [1]. [
                   ^
 
 References:
-   annot.js:20:27
-   20| declare const o_variance: O_variance;
-                                 ^^^^^^^^^^ [1]
+   annot.js:19:19
+   19| type O_variance = { readonly __proto__: { q: 0, ... }, ... };
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- annot.js:22:1
@@ -176,9 +176,9 @@ Cannot get `o_callable.q` because property `q` is missing in `O_callable` [1]. [
                   ^
 
 References:
-   annot.js:26:27
-   26| declare const o_callable: O_callable;
-                                 ^^^^^^^^^^ [1]
+   annot.js:25:19
+   25| type O_callable = { (): void, __proto__: {...}, ... }; // error: unexpected proto after call
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- annot.js:28:1
@@ -187,13 +187,16 @@ Cannot cast `o_callable.__proto__` to `empty` because `CallableFunction` [1] is 
 [incompatible-type]
 
    annot.js:28:1
-   28| o_callable.__proto__ as empty; // error: function proto ~> empty
-       ^^^^^^^^^^^^^^^^^^^^ [1]
+    28| o_callable.__proto__ as empty; // error: function proto ~> empty
+        ^^^^^^^^^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/lib.es5.js:324:11
+   324| interface CallableFunction extends Function {
+                  ^^^^^^^^^^^^^^^^ [1]
    annot.js:28:25
-   28| o_callable.__proto__ as empty; // error: function proto ~> empty
-                               ^^^^^ [2]
+    28| o_callable.__proto__ as empty; // error: function proto ~> empty
+                                ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- annot.js:33:1

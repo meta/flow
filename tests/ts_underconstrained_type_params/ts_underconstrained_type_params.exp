@@ -70,13 +70,13 @@ Error --------------------------------------------------------------------------
 Cannot get `extension.config?.a` because property `a` is missing in `{}` [1]. [prop-missing]
 
    test.js:30:21
-   30|   extension.config?.a; // ERROR: `ConfigBase` has no `a`
-                           ^
+     30|   extension.config?.a; // ERROR: `ConfigBase` has no `a`
+                             ^
 
 References:
-   node_modules/repro/index.d.ts:7:56
-    7| export declare function defineExtension<Config extends ConfigBase, Name extends string, Output>(
-                                                              ^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:36:1

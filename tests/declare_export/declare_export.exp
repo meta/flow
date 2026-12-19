@@ -247,9 +247,9 @@ Cannot get `(new CJS_Clobb_Class()).doesntExist` because property `doesntExist` 
                              ^^^^^^^^^^^
 
 References:
-   es6modules.js:61:1
-   61| new CJS_Clobb_Class().doesntExist; // Error: Class has no `doesntExist` property
-       ^^^^^^^^^^^^^^^^^^^^^ [1]
+   CommonJS_Clobbering_Class.js:5:7
+    5| class Test extends Base {
+             ^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- es6modules.js:63:18

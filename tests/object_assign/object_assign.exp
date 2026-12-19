@@ -238,7 +238,7 @@ Flow's support for `Object.assign` is unsafe. Use spreads instead. [unsafe-objec
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- maybe.js:12:12
+Error --------------------------------------------------------------------------------------------------- maybe.js:12:34
 
 Cannot assign `Object.assign(...)` to `target[annotationTypeName]` because in at least one member of
 `"int" | "string"` [1] > the indexer property: `?string` [2] is not exactly the same as `?number` [3].
@@ -249,9 +249,13 @@ The above-mentioned two types must be the same because the indexer is invariantl
 - Or make the indexer in `{[key: string]: ?number}` [5] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
-   maybe.js:12:12
+   maybe.js:12:34
+                                        v----------------------
    12|     target[annotationTypeName] = Object.assign( // error
-                  ^^^^^^^^^^^^^^^^^^
+   13|       target[annotationTypeName],
+   14|       source[annotationTypeName],
+   15|     );
+           ^
 
 References:
    maybe.js:11:3
@@ -556,9 +560,9 @@ References:
    union_representative.js:3:22
    3| declare var src: {a: 'A' | 'B'};
                            ^^^ [2]
-   union_representative.js:2:22
-   2| declare var tgt: {a: En};
-                           ^^ [3]
+   union_representative.js:1:6
+   1| enum En {A, B}
+           ^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- union_representative.js:4:1

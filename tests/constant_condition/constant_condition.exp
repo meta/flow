@@ -119,13 +119,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    err1/promise.js:3:8
-   3|     if(p0) {} // Error, using unresolved promise
-             ^^
+     3|     if(p0) {} // Error, using unresolved promise
+               ^^
 
 References:
-   err1/promise.js:2:13
-   2|     let p0: Promise<0> = Promise.resolve(0);
-                  ^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- err1/promise.js:7:8
@@ -136,13 +136,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    err1/promise.js:7:8
-   7|     if(p1) {} // Error, using unresolved promise
-             ^^
+     7|     if(p1) {} // Error, using unresolved promise
+               ^^
 
 References:
-   err1/promise.js:6:13
-   6|     let p1: Promise<number> = Promise.resolve(1);
-                  ^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- err1/promise.js:12:8
@@ -153,13 +153,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    err1/promise.js:12:8
-   12|     if(!!!p2) {} // Error, using unresolved promise
-              ^^^^^
+    12|     if(!!!p2) {} // Error, using unresolved promise
+               ^^^^^
 
 References:
-   err1/promise.js:11:13
-   11|     let p2: Promise<boolean> = Promise.resolve(true);
-                   ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- err1/promise.js:16:8
@@ -170,13 +170,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    err1/promise.js:16:8
-   16|     if(p3) {} // Error, using unresolved promise
-              ^^
+    16|     if(p3) {} // Error, using unresolved promise
+               ^^
 
 References:
-   err1/promise.js:15:13
-   15|     let p3: Promise<null> = Promise.resolve(null);
-                   ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- err1/promise.js:20:8
@@ -187,13 +187,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    err1/promise.js:20:8
-   20|     if(p4) {} // Error, using unresolved promise
-              ^^
+    20|     if(p4) {} // Error, using unresolved promise
+               ^^
 
 References:
-   err1/promise.js:19:13
-   19|     let p4: Promise<void> = Promise.resolve();
-                   ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- err1/promise.js:24:8
@@ -204,13 +204,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    err1/promise.js:24:8
-   24|     if(p5) {} // Error, using unresolved promise
-              ^^
+    24|     if(p5) {} // Error, using unresolved promise
+               ^^
 
 References:
-   err1/promise.js:23:13
-   23|     let p5: Promise<true> = Promise.resolve(true);
-                   ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- err1/promise.js:28:8
@@ -221,13 +221,13 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 [constant-condition]
 
    err1/promise.js:28:8
-   28|     if(p6) {} // Error, using unresolved promise
-              ^^
+    28|     if(p6) {} // Error, using unresolved promise
+               ^^
 
 References:
-   err1/promise.js:27:13
-   27|     let p6: Promise<false> = Promise.resolve(false);
-                   ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- err2/boolean_literal.js:4:13
@@ -1327,23 +1327,9 @@ Cannot get `y.ha` because property `ha` is missing in `Boolean` [1]. [prop-missi
                ^^
 
 References:
-   typed_check.js:170:20
-   170|   declare const y: boolean | idk;
-                           ^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------------------- typed_check.js:172:8
-
-Cannot get `y.ha` because property `ha` is missing in `Boolean` [1]. [prop-missing]
-
-   typed_check.js:172:8
-   172|   && y.ha === 'fdas'; // [prop-missing] double errors
-               ^^
-
-References:
-   typed_check.js:170:30
-   170|   declare const y: boolean | idk;
-                                     ^^^ [1]
+   <BUILTINS>/lib.es5.js:533:15
+   533| declare class Boolean {
+                      ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- typed_check.js:191:7
@@ -1825,9 +1811,9 @@ References:
    typed_check.js:403:11
    403|     f === null; // error
                   ^^^^ [2]
-   typed_check.js:388:8
-   388|     f: OpqStr,
-               ^^^^^^ [3]
+   typed_check.js:376:23
+   376|   declare opaque type OpqStr: string;
+                              ^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- typed_check.js:404:5
@@ -1846,12 +1832,12 @@ References:
    typed_check.js:389:5
    389|     tn: TNull,
             ^^ [2]
-   typed_check.js:404:11
-   404|     f === tn; // error
-                  ^^ [3]
-   typed_check.js:388:8
-   388|     f: OpqStr,
-               ^^^^^^ [4]
+   typed_check.js:389:9
+   389|     tn: TNull,
+                ^^^^^ [3]
+   typed_check.js:376:23
+   376|   declare opaque type OpqStr: string;
+                              ^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------- unary_not.js:2:8
@@ -1999,4 +1985,4 @@ This condition is falsy. [constant-condition]
 
 
 
-Found 179 errors
+Found 178 errors

@@ -7,9 +7,9 @@ Cannot assign `"..."` to `b` because `"..."` [1] is incompatible with `number` [
                         ^^^^^ [1]
 
 References:
-   type.js:2:8
-   2| var b: typeof a = "...";
-             ^^^^^^^^ [2]
+   type.js:1:18
+   1| declare const a: number;
+                       ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:3:19
@@ -21,9 +21,9 @@ Cannot assign `"..."` to `c` because `"..."` [1] is incompatible with `number` [
                         ^^^^^ [1]
 
 References:
-   type.js:3:8
-   3| var c: typeof a = "...";
-             ^^^^^^^^ [2]
+   type.js:1:18
+   1| declare const a: number;
+                       ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:6:11
@@ -35,9 +35,9 @@ Cannot assign `"..."` to `x` because `"..."` [1] is incompatible with `T` [2]. [
                 ^^^^^ [1]
 
 References:
-   type.js:6:7
-   6| var x:T = "...";
-            ^ [2]
+   type.js:5:10
+   5| type T = number;
+               ^^^^^^ [2]
 
 
 

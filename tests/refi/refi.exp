@@ -109,9 +109,9 @@ Cannot cast `'b'` to `"a"` because `"b"` [1] is incompatible with `"a"` [2]. [in
           ^^^ [1]
 
 References:
-   filter_primitives.js:8:12
-   8|     'b' as typeof maybeStr; // error 'b' ~> 'a'
-                 ^^^^^^^^^^^^^^^ [2]
+   filter_primitives.js:1:26
+   1| declare const maybeStr: ?'a';
+                               ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- filter_primitives.js:13:5
@@ -123,9 +123,9 @@ Cannot cast `2` to `1` because `2` [1] is incompatible with `1` [2]. [incompatib
            ^ [1]
 
 References:
-   filter_primitives.js:13:10
-   13|     2 as typeof maybeNum; // error 2 ~> 1
-                ^^^^^^^^^^^^^^^ [2]
+   filter_primitives.js:2:26
+    2| declare const maybeNum: ?1;
+                                ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- filter_primitives.js:18:5
@@ -137,9 +137,9 @@ Cannot cast `false` to `true` because `false` [1] is incompatible with `true` [2
            ^^^^^ [1]
 
 References:
-   filter_primitives.js:18:14
-   18|     false as typeof maybeBool; // error false ~> true
-                    ^^^^^^^^^^^^^^^^ [2]
+   filter_primitives.js:3:27
+    3| declare const maybeBool: ?true;
+                                 ^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- filter_primitives.js:23:5
@@ -151,9 +151,9 @@ Cannot cast `2n` to `1n` because `2n` [1] is incompatible with `1n` [2]. [incomp
            ^^ [1]
 
 References:
-   filter_primitives.js:23:11
-   23|     2n as typeof maybeBigInt; // error 2n ~> 1n
-                 ^^^^^^^^^^^^^^^^^^ [2]
+   filter_primitives.js:4:29
+    4| declare const maybeBigInt: ?1n;
+                                   ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- heap.js:5:22

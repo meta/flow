@@ -313,9 +313,9 @@ References:
    -:3:18
    3| const annotated: unique symbol = Symbol('annotated');
                        ^^^^^^^^^^^^^ [1]
-   -:8:14
-   8| annotated as typeof inferred; // Error! A different symbol
-                   ^^^^^^^^^^^^^^^ [2]
+   -:2:18
+   2| const inferred = Symbol('inferred');
+                       ^^^^^^^^^^^^^^^^^^ [2]
 
 Error -------------------------------------------------------------------------- -:12:17
 
@@ -330,9 +330,9 @@ References:
    <BUILTINS>/lib.es2015.symbol.js:28:38
    28|     (description?: string | number): symbol;
                                             ^^^^^^ [1]
-   -:10:31
-   10| function acceptsDeclared(key: typeof declared) { /* ... */ }
-                                     ^^^^^^^^^^^^^^^ [2]
+   -:4:25
+    4| declare const declared: unique symbol;
+                               ^^^^^^^^^^^^^ [2]
 
 
 Found 2 errors
@@ -421,9 +421,9 @@ References:
    -:3:16
    3| const second = Symbol.for('app');
                      ^^^^^^^^^^^^^^^^^ [1]
-   -:4:11
-   4| second as typeof first; // Error!
-                ^^^^^^^^^^^^ [2]
+   -:2:15
+   2| const first = Symbol.for('app');
+                    ^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error

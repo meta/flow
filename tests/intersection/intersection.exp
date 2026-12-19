@@ -118,7 +118,7 @@ Cannot assign `c` to `e` because in the indexer property: `number` [1] is not ex
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `{[string]: number}` [3] and `E` [4] exactly the same
-- Or make the indexer in `E` [5] readonly. See
+- Or make the indexer in `E` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test_obj.js:29:12
@@ -138,9 +138,6 @@ References:
    test_obj.js:28:10
    28| type E = { [key: string]: string };
                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   test_obj.js:29:8
-   29| var e: E = c; // error
-              ^ [5]
 
 
 Error ------------------------------------------------------------------------------------------------- test_obj.js:38:1
@@ -154,9 +151,9 @@ Cannot assign `'x'` to `strFirst['a']` because: [incompatible-use]
        ^^^^^^^^^^^^^
 
 References:
-   test_obj.js:37:26
-   37| declare const strFirst: (Str | Num) & Bool;
-                                ^^^ [1]
+   test_obj.js:33:7
+   33| class Str { b: string }
+             ^^^ [1]
    test_obj.js:38:17
    38| strFirst['a'] = 'x'; // error, `a` is missing in `Str` as for `strFirst.a = 'x'`
                        ^^^ [2]

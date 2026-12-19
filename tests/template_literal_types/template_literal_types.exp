@@ -341,9 +341,9 @@ Cannot cast `"world"` to `Plain` because `"world"` [1] is incompatible with `Pla
       ^^^^^^^ [1]
 
 References:
-   basic.js:5:12
-   5| "world" as Plain; // ERROR
-                 ^^^^^ [2]
+   basic.js:3:14
+   3| type Plain = `hello`;
+                   ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:11:1
@@ -355,9 +355,9 @@ Cannot cast `'def'` to `TS1` because `"def"` [1] is incompatible with `TS1` [2].
        ^^^^^ [1]
 
 References:
-   basic.js:11:10
-   11| 'def' as TS1; // ERROR
-                ^^^ [2]
+   basic.js:9:12
+    9| type TS1 = `${'abc'}`;
+                  ^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:17:1
@@ -369,9 +369,9 @@ Cannot cast `'43'` to `TS2` because `"43"` [1] is incompatible with `TS2` [2]. [
        ^^^^ [1]
 
 References:
-   basic.js:17:9
-   17| '43' as TS2; // ERROR
-               ^^^ [2]
+   basic.js:15:12
+   15| type TS2 = `${42}`;
+                  ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:27:1
@@ -383,9 +383,9 @@ Cannot cast `'false'` to `TS3` because `"false"` [1] is incompatible with `TS3` 
        ^^^^^^^ [1]
 
 References:
-   basic.js:27:12
-   27| 'false' as TS3; // ERROR
-                  ^^^ [2]
+   basic.js:25:12
+   25| type TS3 = `${true}`;
+                  ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:34:1
@@ -411,9 +411,9 @@ Cannot cast `'101'` to `TS4` because `"101"` [1] is incompatible with `TS4` [2].
        ^^^^^ [1]
 
 References:
-   basic.js:38:10
-   38| '101' as TS4; // ERROR
-                ^^^ [2]
+   basic.js:36:12
+   36| type TS4 = `${100n}`;
+                  ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:46:1
@@ -425,9 +425,9 @@ Cannot cast `'+1'` to `BigBody` because `"+1"` [1] is incompatible with `BigBody
        ^^^^ [1]
 
 References:
-   basic.js:46:9
-   46| '+1' as BigBody; // ERROR (leading + sign not allowed)
-               ^^^^^^^ [2]
+   basic.js:42:16
+   42| type BigBody = `${bigint}`;
+                      ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:47:1
@@ -439,9 +439,9 @@ Cannot cast `'01'` to `BigBody` because `"01"` [1] is incompatible with `BigBody
        ^^^^ [1]
 
 References:
-   basic.js:47:9
-   47| '01' as BigBody; // ERROR (no leading zero in decimal)
-               ^^^^^^^ [2]
+   basic.js:42:16
+   42| type BigBody = `${bigint}`;
+                      ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:48:1
@@ -453,9 +453,9 @@ Cannot cast `'1_000'` to `BigBody` because `"1_000"` [1] is incompatible with `B
        ^^^^^^^ [1]
 
 References:
-   basic.js:48:12
-   48| '1_000' as BigBody; // ERROR (no separators)
-                  ^^^^^^^ [2]
+   basic.js:42:16
+   42| type BigBody = `${bigint}`;
+                      ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:54:1
@@ -467,9 +467,9 @@ Cannot cast `'5'` to `NegNum` because `"5"` [1] is incompatible with `NegNum` [2
        ^^^ [1]
 
 References:
-   basic.js:54:8
-   54| '5' as NegNum; // ERROR
-              ^^^^^^ [2]
+   basic.js:52:15
+   52| type NegNum = `${-5}`;
+                     ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:58:1
@@ -481,9 +481,9 @@ Cannot cast `'1'` to `DecNum` because `"1"` [1] is incompatible with `DecNum` [2
        ^^^ [1]
 
 References:
-   basic.js:58:8
-   58| '1' as DecNum; // ERROR
-              ^^^^^^ [2]
+   basic.js:56:15
+   56| type DecNum = `${1.5}`;
+                     ^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:66:1
@@ -495,9 +495,9 @@ Cannot cast `'0xff'` to `HexNum` because `"0xff"` [1] is incompatible with `HexN
        ^^^^^^ [1]
 
 References:
-   basic.js:66:11
-   66| '0xff' as HexNum; // ERROR
-                 ^^^^^^ [2]
+   basic.js:64:15
+   64| type HexNum = `${0xff}`;
+                     ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:70:1
@@ -509,9 +509,9 @@ Cannot cast `'1_000'` to `SepNum` because `"1_000"` [1] is incompatible with `Se
        ^^^^^^^ [1]
 
 References:
-   basic.js:70:12
-   70| '1_000' as SepNum; // ERROR
-                  ^^^^^^ [2]
+   basic.js:68:15
+   68| type SepNum = `${1_000}`;
+                     ^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:77:1
@@ -524,9 +524,9 @@ Cannot cast `"hello world!"` to `Greeting` because `"hello world!"` [1] is incom
        ^^^^^^^^^^^^^^ [1]
 
 References:
-   basic.js:77:19
-   77| "hello world!" as Greeting; // ERROR
-                         ^^^^^^^^ [2]
+   basic.js:75:17
+   75| type Greeting = `hello ${World}`;
+                       ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:87:1
@@ -553,9 +553,9 @@ Cannot cast `"unknown_id"` to `AllLocaleIDs` because `"unknown_id"` [1] is incom
        ^^^^^^^^^^^^ [1]
 
 References:
-   basic.js:98:17
-   98| "unknown_id" as AllLocaleIDs; // ERROR
-                       ^^^^^^^^^^^^ [2]
+   basic.js:93:21
+   93| type AllLocaleIDs = `${EmailLocaleIDs | FooterLocaleIDs}_id`;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:104:1
@@ -595,9 +595,9 @@ Cannot cast `"a_e"` to `ABCD` because `"a_e"` [1] is incompatible with `ABCD` [2
         ^^^^^ [1]
 
 References:
-   basic.js:114:10
-   114| "a_e" as ABCD; // ERROR
-                 ^^^^ [2]
+   basic.js:111:13
+   111| type ABCD = `${AB}_${CD}`;
+                    ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:121:1
@@ -637,9 +637,9 @@ Cannot cast `'abba'` to `D1` because `"abba"` [1] is incompatible with `D1` [2].
         ^^^^^^ [1]
 
 References:
-   basic.js:137:11
-   137| 'abba' as D1; // ERROR
-                  ^^ [2]
+   basic.js:135:11
+   135| type D1 = `${'ab'}${'ab'}`;
+                  ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:150:1
@@ -680,9 +680,9 @@ Cannot cast `'axybxyc'` to `TL3` because `"axybxyc"` [1] is incompatible with ``
         ^^^^^^^^^ [1]
 
 References:
-   basic.js:166:14
-   166| 'axybxyc' as TL3; // ERROR
-                     ^^^ [2]
+   basic.js:162:30
+   162| type TL1<T extends string> = `a${T}b${T}c`;
+                                     ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:167:1
@@ -695,9 +695,9 @@ Cannot cast `'aobyoc'` to `TL3` because `"aobyoc"` [1] is incompatible with `` `
         ^^^^^^^^ [1]
 
 References:
-   basic.js:167:13
-   167| 'aobyoc' as TL3; // ERROR
-                    ^^^ [2]
+   basic.js:162:30
+   162| type TL1<T extends string> = `a${T}b${T}c`;
+                                     ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:174:1
@@ -723,9 +723,9 @@ Cannot cast `'a-e'` to `AliasTemplate` because `"a-e"` [1] is incompatible with 
         ^^^^^ [1]
 
 References:
-   basic.js:183:10
-   183| 'a-e' as AliasTemplate; // ERROR
-                 ^^^^^^^^^^^^^ [2]
+   basic.js:180:22
+   180| type AliasTemplate = `${AB2}-${CD2}`;
+                             ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:192:1
@@ -767,9 +767,9 @@ Cannot cast `'NaNpx'` to `PixelValue` because `"NaNpx"` [1] is incompatible with
         ^^^^^^^ [1]
 
 References:
-   basic.js:227:12
-   227| 'NaNpx' as PixelValue; // ERROR
-                   ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:228:1
@@ -782,9 +782,9 @@ Cannot cast `'Infinitypx'` to `PixelValue` because `"Infinitypx"` [1] is incompa
         ^^^^^^^^^^^^ [1]
 
 References:
-   basic.js:228:17
-   228| 'Infinitypx' as PixelValue; // ERROR
-                        ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:229:1
@@ -797,9 +797,9 @@ Cannot cast `'1_000px'` to `PixelValue` because `"1_000px"` [1] is incompatible 
         ^^^^^^^^^ [1]
 
 References:
-   basic.js:229:14
-   229| '1_000px' as PixelValue; // ERROR (separators not allowed)
-                     ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:230:1
@@ -811,9 +811,9 @@ Cannot cast `'pxpx'` to `PixelValue` because `"pxpx"` [1] is incompatible with `
         ^^^^^^ [1]
 
 References:
-   basic.js:230:11
-   230| 'pxpx' as PixelValue; // ERROR (empty number portion)
-                  ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:231:1
@@ -826,9 +826,9 @@ Cannot cast `'1.5.5px'` to `PixelValue` because `"1.5.5px"` [1] is incompatible 
         ^^^^^^^^^ [1]
 
 References:
-   basic.js:231:14
-   231| '1.5.5px' as PixelValue; // ERROR (multiple decimals)
-                     ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:232:1
@@ -840,9 +840,9 @@ Cannot cast `'1epx'` to `PixelValue` because `"1epx"` [1] is incompatible with `
         ^^^^^^ [1]
 
 References:
-   basic.js:232:11
-   232| '1epx' as PixelValue; // ERROR (missing exponent digits)
-                  ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:233:1
@@ -854,9 +854,9 @@ Cannot cast `'--5px'` to `PixelValue` because `"--5px"` [1] is incompatible with
         ^^^^^^^ [1]
 
 References:
-   basic.js:233:12
-   233| '--5px' as PixelValue; // ERROR (double sign)
-                   ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:234:1
@@ -869,9 +869,9 @@ Cannot cast `'0xff_00px'` to `PixelValue` because `"0xff_00px"` [1] is incompati
         ^^^^^^^^^^^ [1]
 
 References:
-   basic.js:234:16
-   234| '0xff_00px' as PixelValue; // ERROR (underscore in hex)
-                       ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:235:1
@@ -883,9 +883,9 @@ Cannot cast `'.px'` to `PixelValue` because `".px"` [1] is incompatible with `Pi
         ^^^^^ [1]
 
 References:
-   basic.js:235:10
-   235| '.px' as PixelValue; // ERROR (dot only)
-                 ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:237:1
@@ -898,9 +898,9 @@ Cannot cast `'-0x10px'` to `PixelValue` because `"-0x10px"` [1] is incompatible 
         ^^^^^^^^^ [1]
 
 References:
-   basic.js:237:14
-   237| '-0x10px' as PixelValue; // ERROR (signed hex)
-                     ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:238:1
@@ -913,9 +913,9 @@ Cannot cast `'+0o10px'` to `PixelValue` because `"+0o10px"` [1] is incompatible 
         ^^^^^^^^^ [1]
 
 References:
-   basic.js:238:14
-   238| '+0o10px' as PixelValue; // ERROR (signed oct)
-                     ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:239:1
@@ -928,9 +928,9 @@ Cannot cast `'-0b10px'` to `PixelValue` because `"-0b10px"` [1] is incompatible 
         ^^^^^^^^^ [1]
 
 References:
-   basic.js:239:14
-   239| '-0b10px' as PixelValue; // ERROR (signed bin)
-                     ^^^^^^^^^^ [2]
+   basic.js:211:19
+   211| type PixelValue = `${number}px`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:244:1
@@ -942,9 +942,9 @@ Cannot cast `'%'` to `Percentage` because `"%"` [1] is incompatible with `Percen
         ^^^ [1]
 
 References:
-   basic.js:244:8
-   244| '%' as Percentage; // ERROR
-               ^^^^^^^^^^ [2]
+   basic.js:241:19
+   241| type Percentage = `${number}%`;
+                          ^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:252:1
@@ -956,9 +956,9 @@ Cannot cast `'1.2'` to `SemVerLike` because `"1.2"` [1] is incompatible with `Se
         ^^^^^ [1]
 
 References:
-   basic.js:252:10
-   252| '1.2' as SemVerLike; // ERROR (missing third)
-                 ^^^^^^^^^^ [2]
+   basic.js:248:19
+   248| type SemVerLike = `${number}.${number}.${number}`;
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:253:1
@@ -970,9 +970,9 @@ Cannot cast `'a.b.c'` to `SemVerLike` because `"a.b.c"` [1] is incompatible with
         ^^^^^^^ [1]
 
 References:
-   basic.js:253:12
-   253| 'a.b.c' as SemVerLike; // ERROR
-                   ^^^^^^^^^^ [2]
+   basic.js:248:19
+   248| type SemVerLike = `${number}.${number}.${number}`;
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:264:1
@@ -984,9 +984,9 @@ Cannot cast `'1.5n'` to `BigSuf` because `"1.5n"` [1] is incompatible with `BigS
         ^^^^^^ [1]
 
 References:
-   basic.js:264:11
-   264| '1.5n' as BigSuf; // ERROR (decimal not bigint)
-                  ^^^^^^ [2]
+   basic.js:257:15
+   257| type BigSuf = `${bigint}n`;
+                      ^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:265:1
@@ -998,9 +998,9 @@ Cannot cast `'+5n'` to `BigSuf` because `"+5n"` [1] is incompatible with `BigSuf
         ^^^^^ [1]
 
 References:
-   basic.js:265:10
-   265| '+5n' as BigSuf; // ERROR (no leading + for bigint)
-                 ^^^^^^ [2]
+   basic.js:257:15
+   257| type BigSuf = `${bigint}n`;
+                      ^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:266:1
@@ -1012,9 +1012,9 @@ Cannot cast `'05n'` to `BigSuf` because `"05n"` [1] is incompatible with `BigSuf
         ^^^^^ [1]
 
 References:
-   basic.js:266:10
-   266| '05n' as BigSuf; // ERROR (no leading zero)
-                 ^^^^^^ [2]
+   basic.js:257:15
+   257| type BigSuf = `${bigint}n`;
+                      ^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:273:1
@@ -1027,9 +1027,9 @@ Cannot cast `'is_maybe'` to `BoolPrefix` because `"is_maybe"` [1] is incompatibl
         ^^^^^^^^^^ [1]
 
 References:
-   basic.js:273:15
-   273| 'is_maybe' as BoolPrefix; // ERROR
-                      ^^^^^^^^^^ [2]
+   basic.js:270:19
+   270| type BoolPrefix = `is_${boolean}`;
+                          ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:279:1
@@ -1042,9 +1042,9 @@ Cannot cast `'pre_other_post'` to `NullInterp` because `"pre_other_post"` [1] is
         ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   basic.js:279:21
-   279| 'pre_other_post' as NullInterp; // ERROR
-                            ^^^^^^^^^^ [2]
+   basic.js:277:19
+   277| type NullInterp = `pre_${null}_post`;
+                          ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:283:1
@@ -1057,9 +1057,9 @@ Cannot cast `'<null>'` to `UndefInterp` because `"<null>"` [1] is incompatible w
         ^^^^^^^^ [1]
 
 References:
-   basic.js:283:13
-   283| '<null>' as UndefInterp; // ERROR
-                    ^^^^^^^^^^^ [2]
+   basic.js:281:20
+   281| type UndefInterp = `<${undefined}>`;
+                           ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:289:1
@@ -1085,9 +1085,9 @@ Cannot cast `'hello'` to `Bracketed` because `"hello"` [1] is incompatible with 
         ^^^^^^^ [1]
 
 References:
-   basic.js:379:12
-   379| 'hello' as Bracketed; // ERROR
-                   ^^^^^^^^^ [2]
+   basic.js:376:18
+   376| type Bracketed = `[${string}]`;
+                         ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:386:1
@@ -1130,9 +1130,9 @@ Cannot cast `'prefix_other'` to `OneOption` because `"prefix_other"` [1] is inco
         ^^^^^^^^^^^^^^ [1]
 
 References:
-   basic.js:393:19
-   393| 'prefix_other' as OneOption; // ERROR
-                          ^^^^^^^^^ [2]
+   basic.js:391:18
+   391| type OneOption = `prefix_${'only'}`;
+                         ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:409:1
@@ -1402,9 +1402,9 @@ Cannot cast `'abk'` to `AtLimit` because `"abk"` [1] is incompatible with `AtLim
         ^^^^^ [1]
 
 References:
-   basic.js:446:10
-   446| 'abk' as AtLimit; // ERROR
-                 ^^^^^^^ [2]
+   basic.js:442:16
+   442| type AtLimit = `${SmallSet}${SmallSet}${SmallSet}`;
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- basic.js:450:15
@@ -1506,9 +1506,9 @@ Cannot cast `'abcpx'` to `NumPx` because `"abcpx"` [1] is incompatible with `Num
         ^^^^^^^ [1]
 
 References:
-   basic.js:481:12
-   481| 'abcpx' as NumPx; // ERROR (not numeric body)
-                   ^^^^^ [2]
+   basic.js:477:14
+   477| type NumPx = `${number}px`;
+                     ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- basic.js:500:29
@@ -1624,9 +1624,9 @@ Cannot cast `'whatever'` to `P2` because `"whatever"` [1] is incompatible with `
        ^^^^^^^^^^ [1]
 
 References:
-   inference.js:44:15
-   44| 'whatever' as P2; // ERROR (string </: never)
-                     ^^ [2]
+   inference.js:36:39
+   36| type ExtractParam<S extends string> = S extends `${string}:${infer P}` ? P : never;
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ inference.js:54:1
@@ -1706,9 +1706,9 @@ Cannot cast `t22` to `string` because `unknown` [1] is incompatible with `string
        ^^^
 
 References:
-   inference.js:74:20
-   74| declare const t22: T22;
-                          ^^^ [1]
+   inference.js:59:83
+   59| type MatchPair<S extends string> = S extends `[${infer A},${infer B}]` ? [A, B] : unknown;
+                                                                                         ^^^^^^^ [1]
    inference.js:75:8
    75| t22 as string; // ERROR (unknown </: string)
               ^^^^^^ [2]
@@ -1723,9 +1723,9 @@ Cannot cast `t23` to `string` because `unknown` [1] is incompatible with `string
        ^^^
 
 References:
-   inference.js:79:20
-   79| declare const t23: T23;
-                          ^^^ [1]
+   inference.js:59:83
+   59| type MatchPair<S extends string> = S extends `[${infer A},${infer B}]` ? [A, B] : unknown;
+                                                                                         ^^^^^^^ [1]
    inference.js:80:8
    80| t23 as string; // ERROR
               ^^^^^^ [2]
@@ -1823,9 +1823,9 @@ Cannot cast `'other.com'` to `ED1` because `"other.com"` [1] is incompatible wit
         ^^^^^^^^^^^ [1]
 
 References:
-   inference.js:118:16
-   118| 'other.com' as ED1; // ERROR
-                       ^^^ [2]
+   inference.js:116:26
+   116| type ED1 = ExtractDomain<'https://example.com/path'>;
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:122:1
@@ -1838,9 +1838,9 @@ Cannot cast `'example.com'` to `ED2` because `"example.com"` [1] is incompatible
         ^^^^^^^^^^^^^ [1]
 
 References:
-   inference.js:122:18
-   122| 'example.com' as ED2; // ERROR
-                         ^^^ [2]
+   inference.js:120:26
+   120| type ED2 = ExtractDomain<'http://test.org'>;
+                                 ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:128:1
@@ -1852,9 +1852,11 @@ Cannot cast `'anything'` to `ED3` because `"anything"` [1] is incompatible with 
         ^^^^^^^^^^ [1]
 
 References:
-   inference.js:128:15
-   128| 'anything' as ED3; // ERROR (string </: never)
-                      ^^^ [2]
+   inference.js:113:5
+            v---------------------------------------------------------
+   113|     S extends `${infer Protocol}://${infer Domain}` ? Domain :
+   114|     never;
+            ----^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:136:1
@@ -1866,9 +1868,9 @@ Cannot cast `false` to `IN1` because `false` [1] is incompatible with `true` [2]
         ^^^^^ [1]
 
 References:
-   inference.js:136:10
-   136| false as IN1; // ERROR
-                 ^^^ [2]
+   inference.js:132:67
+   132| type IsNegative<T extends number> = `${T}` extends `-${string}` ? true : false;
+                                                                          ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:138:1
@@ -1880,9 +1882,9 @@ Cannot cast `true` to `IN2` because `true` [1] is incompatible with `false` [2].
         ^^^^ [1]
 
 References:
-   inference.js:138:9
-   138| true as IN2; // ERROR
-                ^^^ [2]
+   inference.js:132:74
+   132| type IsNegative<T extends number> = `${T}` extends `-${string}` ? true : false;
+                                                                                 ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:145:1
@@ -1895,9 +1897,9 @@ Cannot cast `'strange'` to `BB` because `"strange"` [1] is incompatible with `"E
         ^^^^^^^^^ [1]
 
 References:
-   inference.js:145:14
-   145| 'strange' as BB; // ERROR
-                     ^^ [2]
+   inference.js:141:59
+   141|     [true, true] extends [IsNegative<T>, IsNegative<Q>] ? 'Every thing is ok!' : ['strange', IsNegative<T>, IsNegative<Q>];
+                                                                  ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:152:1
@@ -1909,9 +1911,9 @@ Cannot cast `false` to `SW1` because `false` [1] is incompatible with `true` [2]
         ^^^^^ [1]
 
 References:
-   inference.js:152:10
-   152| false as SW1; // ERROR
-                 ^^^ [2]
+   inference.js:149:83
+   149| type StartsWith<S extends string, P extends string> = S extends `${P}${string}` ? true : false;
+                                                                                          ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:156:1
@@ -1923,9 +1925,9 @@ Cannot cast `true` to `SW2` because `true` [1] is incompatible with `false` [2].
         ^^^^ [1]
 
 References:
-   inference.js:156:9
-   156| true as SW2; // ERROR
-                ^^^ [2]
+   inference.js:149:90
+   149| type StartsWith<S extends string, P extends string> = S extends `${P}${string}` ? true : false;
+                                                                                                 ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:161:1
@@ -1937,9 +1939,9 @@ Cannot cast `false` to `EW1` because `false` [1] is incompatible with `true` [2]
         ^^^^^ [1]
 
 References:
-   inference.js:161:10
-   161| false as EW1; // ERROR
-                 ^^^ [2]
+   inference.js:158:91
+   158| type EndsWith<S extends string, Suffix extends string> = S extends `${string}${Suffix}` ? true : false;
+                                                                                                  ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:165:1
@@ -1951,9 +1953,9 @@ Cannot cast `true` to `EW2` because `true` [1] is incompatible with `false` [2].
         ^^^^ [1]
 
 References:
-   inference.js:165:9
-   165| true as EW2; // ERROR
-                ^^^ [2]
+   inference.js:158:98
+   158| type EndsWith<S extends string, Suffix extends string> = S extends `${string}${Suffix}` ? true : false;
+                                                                                                         ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:172:1
@@ -1965,9 +1967,9 @@ Cannot cast `false` to `IP1` because `false` [1] is incompatible with `true` [2]
         ^^^^^ [1]
 
 References:
-   inference.js:172:10
-   172| false as IP1; // ERROR
-                 ^^^ [2]
+   inference.js:168:37
+   168|     S extends `${P}${infer Rest}` ? true : false;
+                                            ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:176:1
@@ -1979,9 +1981,9 @@ Cannot cast `true` to `IP2` because `true` [1] is incompatible with `false` [2].
         ^^^^ [1]
 
 References:
-   inference.js:176:9
-   176| true as IP2; // ERROR
-                ^^^ [2]
+   inference.js:168:44
+   168|     S extends `${P}${infer Rest}` ? true : false;
+                                                   ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:185:1
@@ -1994,9 +1996,9 @@ Cannot cast `'hello world'` to `REP1` because `"hello world"` [1] is incompatibl
         ^^^^^^^^^^^^^ [1]
 
 References:
-   inference.js:185:18
-   185| 'hello world' as REP1; // ERROR
-                         ^^^^ [2]
+   inference.js:181:53
+   181|     S extends `${infer Head}${From}${infer Tail}` ? `${Head}${To}${Tail}` : S;
+                                                            ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:195:1
@@ -2042,9 +2044,9 @@ Cannot cast `t27` to `string` because ``[`${"a"}${""}`, ""]`` [1] is incompatibl
         ^^^
 
 References:
-   inference.js:204:20
-   204| declare const t27: T27;
-                           ^^^ [1]
+   inference.js:189:87
+   189| type FirstTwoAndRest<S extends string> = S extends `${infer A}${infer B}${infer R}` ? [`${A}${B}`, R] : unknown;
+                                                                                              ^^^^^^^^^^^^^^^ [1]
    inference.js:205:8
    205| t27 as string; // ERROR (unknown </: string)
                ^^^^^^ [2]
@@ -2077,9 +2079,9 @@ Cannot cast `l3` to `[string]` because `Array<string>` [1] has an unknown number
         ^^
 
 References:
-   inference.js:229:19
-   229| declare const l3: L3;
-                          ^^ [1]
+   inference.js:214:24
+   214|     string extends S ? string[] :
+                               ^^^^^^^^ [1]
    inference.js:231:7
    231| l3 as [string]; // ERROR (string[] is wider than a fixed tuple)
               ^^^^^^^^ [2]
@@ -2094,9 +2096,12 @@ Cannot cast `'#XYZ123'` to `HC3` because `"#XYZ123"` [1] is incompatible with `e
         ^^^^^^^^^ [1]
 
 References:
-   inference.js:258:14
-   258| '#XYZ123' as HC3; // ERROR (HC3 is never — XYZ are not HexDigit)
-                     ^^^ [2]
+   inference.js:244:9
+                v--------------------------------------------------------------------------------------------------------
+   244|         [R1, R2, G1, G2, B1, B2] extends Readonly<[HexDigit, HexDigit, HexDigit, HexDigit, HexDigit, HexDigit]> ?
+   245|             S :
+   246|             never :
+                    ----^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:268:1
@@ -2108,9 +2113,9 @@ Cannot cast `'qux'` to `S1_match` because `"qux"` [1] is incompatible with `"baz
         ^^^^^ [1]
 
 References:
-   inference.js:268:10
-   268| 'qux' as S1_match; // ERROR
-                 ^^^^^^^^ [2]
+   inference.js:266:20
+   266| type S1_match = S1<'foobazbar'>;
+                           ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:273:1
@@ -2122,9 +2127,9 @@ Cannot cast `'anything'` to `S1_nomatch` because `"anything"` [1] is incompatibl
         ^^^^^^^^^^ [1]
 
 References:
-   inference.js:273:15
-   273| 'anything' as S1_nomatch; // ERROR
-                      ^^^^^^^^^^ [2]
+   inference.js:263:14
+   263| type S1<T> = T extends `foo${infer U}bar` ? S2<U> : never;
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:288:1
@@ -2136,9 +2141,9 @@ Cannot cast `'foo'` to `TF2` because `"foo"` [1] is incompatible with `empty` [2
         ^^^^^ [1]
 
 References:
-   inference.js:288:10
-   288| 'foo' as TF2; // ERROR
-                 ^^^ [2]
+   inference.js:277:15
+   277| type Foo<T> = T extends `*${infer S}*` ? S : never;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:293:1
@@ -2150,9 +2155,9 @@ Cannot cast `'foo'` to `TF3` because `"foo"` [1] is incompatible with `empty` [2
         ^^^^^ [1]
 
 References:
-   inference.js:293:10
-   293| 'foo' as TF3; // ERROR
-                 ^^^ [2]
+   inference.js:277:15
+   277| type Foo<T> = T extends `*${infer S}*` ? S : never;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:297:1
@@ -2164,9 +2169,9 @@ Cannot cast `'xyz'` to `TF4` because `"xyz"` [1] is incompatible with `"abc"` [2
         ^^^^^ [1]
 
 References:
-   inference.js:297:10
-   297| 'xyz' as TF4; // ERROR
-                 ^^^ [2]
+   inference.js:295:16
+   295| type TF4 = Foo<'*abc*'>;  // 'abc'
+                       ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:301:1
@@ -2178,9 +2183,9 @@ Cannot cast `'x'` to `TF5` because `"x"` [1] is incompatible with `` `${number}`
         ^^^ [1]
 
 References:
-   inference.js:301:8
-   301| 'x' as TF5; // ERROR
-               ^^^ [2]
+   inference.js:299:20
+   299| type TF5 = Foo<`*${number}*`>; // `${number}`: the part of the string that `${number}` matches
+                           ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:305:1
@@ -2265,9 +2270,9 @@ Cannot cast `' hello'` to `TR1` because `" hello"` [1] is incompatible with `"he
         ^^^^^^^^ [1]
 
 References:
-   inference.js:372:13
-   372| ' hello' as TR1; // ERROR
-                    ^^^ [2]
+   inference.js:370:17
+   370| type TR1 = Trim<'  hello  '>;
+                        ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:376:1
@@ -2279,9 +2284,9 @@ Cannot cast `'other'` to `TR2` because `"other"` [1] is incompatible with `"no_s
         ^^^^^^^ [1]
 
 References:
-   inference.js:376:12
-   376| 'other' as TR2; // ERROR
-                   ^^^ [2]
+   inference.js:374:17
+   374| type TR2 = Trim<'no_spaces'>;
+                        ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:392:1
@@ -2328,9 +2333,9 @@ Cannot cast `'a.b.d'` to `J1` because `"a.b.d"` [1] is incompatible with
         ^^^^^^^ [1]
 
 References:
-   inference.js:417:12
-   417| 'a.b.d' as J1; // ERROR
-                   ^^ [2]
+   inference.js:412:134
+   412|     T extends Readonly<[string | number | boolean | bigint, ...infer U extends ReadonlyArray<string | number | boolean | bigint>]> ? `${T[0]}${D}${Join<U, D>}` :
+                                                                                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:421:1
@@ -2343,9 +2348,9 @@ Cannot cast `'wrong'` to `J2` because `"wrong"` [1] is incompatible with
         ^^^^^^^ [1]
 
 References:
-   inference.js:421:12
-   421| 'wrong' as J2; // ERROR
-                   ^^ [2]
+   inference.js:412:134
+   412|     T extends Readonly<[string | number | boolean | bigint, ...infer U extends ReadonlyArray<string | number | boolean | bigint>]> ? `${T[0]}${D}${Join<U, D>}` :
+                                                                                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:440:1
@@ -2358,9 +2363,9 @@ Cannot cast `'wrong'` to `RA1` because `"wrong"` [1] is incompatible with `` `${
         ^^^^^^^ [1]
 
 References:
-   inference.js:440:12
-   440| 'wrong' as RA1; // ERROR
-                   ^^^ [2]
+   inference.js:435:64
+   435|     S extends `${infer Head}${From}${infer Tail}` ? ReplaceAll<`${Head}${To}${Tail}`, From, To> :
+                                                                       ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:444:1
@@ -2373,9 +2378,9 @@ Cannot cast `'hello'` to `RA2` because `"hello"` [1] is incompatible with `` `${
         ^^^^^^^ [1]
 
 References:
-   inference.js:444:12
-   444| 'hello' as RA2; // ERROR
-                   ^^^ [2]
+   inference.js:435:64
+   435|     S extends `${infer Head}${From}${infer Tail}` ? ReplaceAll<`${Head}${To}${Tail}`, From, To> :
+                                                                       ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:449:1
@@ -2387,9 +2392,9 @@ Cannot cast `'helloX'` to `RA3` because `"helloX"` [1] is incompatible with `"he
         ^^^^^^^^ [1]
 
 References:
-   inference.js:449:13
-   449| 'helloX' as RA3; // ERROR
-                    ^^^ [2]
+   inference.js:447:23
+   447| type RA3 = ReplaceAll<'hello', '', 'X'>;
+                              ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:456:1
@@ -2402,9 +2407,9 @@ Cannot cast `'ade'` to `Backtrack<"c">` because `"ade"` [1] is incompatible with
         ^^^^^ [1]
 
 References:
-   inference.js:456:10
-   456| 'ade' as Backtrack<'c'>; // ERROR
-                 ^^^^^^^^^^^^^^ [2]
+   inference.js:454:36
+   454| type Backtrack<T extends string> = `${'a' | 'ab'}${T}`;
+                                           ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:463:1
@@ -2678,9 +2683,9 @@ Cannot cast `indirectUnion` to `"open_modal"` because `IndirectUnion` [1] is inc
           ^^^^^^^^^^^^^
 
 References:
-   literal_precision.js:171:32
-   171|   declare const indirectUnion: IndirectUnion;
-                                       ^^^^^^^^^^^^^ [1]
+   literal_precision.js:170:24
+   170|   type IndirectUnion = `open_${Readonly<Props>['type']}`;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    literal_precision.js:173:20
    173|   indirectUnion as 'open_modal'; // error
                            ^^^^^^^^^^^^ [2]
@@ -2696,9 +2701,9 @@ Cannot cast `indirectWide` to `` `bye_${string}` `` because `IndirectWide` [1] i
           ^^^^^^^^^^^^
 
 References:
-   literal_precision.js:176:31
-   176|   declare const indirectWide: IndirectWide;
-                                      ^^^^^^^^^^^^ [1]
+   literal_precision.js:175:23
+   175|   type IndirectWide = `hi_${Readonly<Props>['name']}_${Readonly<Props>['id']}`;
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    literal_precision.js:178:19
    178|   indirectWide as `bye_${string}`; // error
                           ^^^^^^^^^^^^^^^ [2]
@@ -2724,9 +2729,21 @@ References:
    path_test.js:8:28
     8| type Path<T> = PathImpl<T, keyof T> | keyof T;
                                   ^^^^^^^ [2]
-   path_test.js:36:23
-   36| declare const object: Obj;
-                             ^^^ [3]
+   path_test.js:23:12
+                  v
+   23| type Obj = {
+   24|   firstName: string;
+   25|   lastName: string;
+   26|   age: number;
+   27|   address: {
+   28|     city: string;
+   29|     state: {
+   30|       name: string;
+   31|       code: number;
+   32|     }
+   33|   }
+   34| };
+       ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- path_test.js:45:13
@@ -2749,9 +2766,21 @@ References:
    path_test.js:8:28
     8| type Path<T> = PathImpl<T, keyof T> | keyof T;
                                   ^^^^^^^ [2]
-   path_test.js:36:23
-   36| declare const object: Obj;
-                             ^^^ [3]
+   path_test.js:23:12
+                  v
+   23| type Obj = {
+   24|   firstName: string;
+   25|   lastName: string;
+   26|   age: number;
+   27|   address: {
+   28|     city: string;
+   29|     state: {
+   30|       name: string;
+   31|       code: number;
+   32|     }
+   33|   }
+   34| };
+       ^ [3]
 
 
 Error --------------------------------------------------------------------------------- recursive_concretization.js:3:18
@@ -2774,9 +2803,9 @@ Cannot cast `c` to `"0"` because `string` [1] is incompatible with `"0"` [2]. [i
       ^
 
 References:
-   recursive_concretization.js:3:18
-   3| declare const c: C<1>;
-                       ^^^^ [1]
+   recursive_concretization.js:2:33
+   2| type C<X> = X extends 0 ? '0' : `${C<X>}${C<X>}`;
+                                      ^^^^^^^^^^^^^^^^ [1]
    recursive_concretization.js:5:6
    5| c as '0'; // ERROR
            ^^^ [2]
@@ -2807,9 +2836,9 @@ Cannot cast `loop2` to `""` because `Loop2` [1] is incompatible with `""` [2]. [
        ^^^^^
 
 References:
-   recursive_concretization.js:15:22
-   15| declare const loop2: Loop2;
-                            ^^^^^ [1]
+   recursive_concretization.js:14:14
+   14| type Loop2 = `${Id<Loop2>}${Id<Loop2>}`;
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    recursive_concretization.js:17:10
    17| loop2 as ''; // ERROR
                 ^^ [2]
@@ -2824,9 +2853,9 @@ Cannot cast `t3` to `"ax"` because `T3` [1] is incompatible with `"ax"` [2]. [in
        ^^
 
 References:
-   recursive_concretization.js:21:19
-   21| declare const t3: T3;
-                         ^^ [1]
+   recursive_concretization.js:20:11
+   20| type T3 = `a${'x' | Id<T3>}`;
+                 ^^^^^^^^^^^^^^^^^^ [1]
    recursive_concretization.js:22:7
    22| t3 as 'ax'; // ERROR
              ^^^^ [2]
@@ -2841,9 +2870,23 @@ Cannot get `x.foo` because property `foo` is missing in `unknown` [1]. [incompat
            ^^^
 
 References:
-   recursive_path.js:24:18
+   recursive_path.js:22:36
+   22| type Deep<T> = T extends {a: infer A} ? Deep<A> : T;
+                                          ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- recursive_path.js:25:5
+
+Cannot get `x.foo` because property `foo` is missing in `unknown` [1]. [incompatible-use]
+
+   recursive_path.js:25:5
+   25|   x.foo; // ERROR
+           ^^^
+
+References:
+   recursive_path.js:24:12
    24| function h<T>(x: Deep<T>) {
-                        ^^^^^^^ [1]
+                  ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- recursive_path.js:35:3
@@ -2855,9 +2898,9 @@ Cannot cast `x` to `string` because `1` [1] is incompatible with `string` [2]. [
          ^
 
 References:
-   recursive_path.js:34:18
-   34| function i<T>(x: Segments<T, 'a.b.c.d.e'>) {
-                        ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   recursive_path.js:31:7
+   31|     : 1
+             ^ [1]
    recursive_path.js:35:8
    35|   x as string; // ERROR
               ^^^^^^ [2]
@@ -2872,9 +2915,9 @@ Cannot cast `x` to `string` because `number` [1] is incompatible with `string` [
          ^
 
 References:
-   recursive_path.js:48:19
-   48| function j2<P>(x: ShiftNoInfer<any, any, P>) {
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   recursive_path.js:46:65
+   46| type ShiftNoInfer<T, U, P> = P extends {a: P} ? ShiftNoInfer<U, number, P> : T;
+                                                                       ^^^^^^ [1]
    recursive_path.js:49:8
    49|   x as string; // ERROR: `number` ~> `string`
               ^^^^^^ [2]
@@ -2904,9 +2947,9 @@ Cannot get `h.onnope` because property `onnope` is missing in
          ^^^^^^
 
 References:
-   substituted_keys.js:7:18
-    7| declare const h: Handlers;
-                        ^^^^^^^^ [1]
+   substituted_keys.js:6:17
+    6| type Handlers = {[K in keyof Events as `on${K}`]: (e: Events[K]) => void};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- substituted_keys.js:23:2
@@ -2919,9 +2962,9 @@ Cannot cast object literal to `Alias` because property `onb` is missing in objec
         ^^^^^^^^ [1]
 
 References:
-   substituted_keys.js:23:15
-   23| ({ona: 1}) as Alias; // ERROR: property `onb` missing
-                     ^^^^^ [2]
+   substituted_keys.js:16:14
+   16| type Alias = {[K in On<AB>]: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- substituted_keys.js:26:2
@@ -2934,9 +2977,12 @@ Cannot cast object literal to `Filtered` because property `onmark` is extra in o
         ^^^^^^^^^^^ [1]
 
 References:
-   substituted_keys.js:26:18
-   26| ({onmark: 1}) as Filtered; // ERROR: property `onmeasure` missing
-                        ^^^^^^^^ [2]
+   substituted_keys.js:18:17
+                       v
+   18| type Filtered = {
+   19|   [K in keyof Events as K extends 'mark' ? never : `on${K}`]: number,
+   20| };
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- substituted_keys.js:26:2
@@ -2949,9 +2995,12 @@ Cannot cast object literal to `Filtered` because property `onmeasure` is missing
         ^^^^^^^^^^^ [1]
 
 References:
-   substituted_keys.js:26:18
-   26| ({onmark: 1}) as Filtered; // ERROR: property `onmeasure` missing
-                        ^^^^^^^^ [2]
+   substituted_keys.js:18:17
+                       v
+   18| type Filtered = {
+   19|   [K in keyof Events as K extends 'mark' ? never : `on${K}`]: number,
+   20| };
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- substituted_keys.js:30:5
@@ -2969,4 +3018,4 @@ References:
 
 
 
-Found 191 errors
+Found 192 errors

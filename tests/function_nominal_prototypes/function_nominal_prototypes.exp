@@ -10,8 +10,8 @@ References:
    test.js:1:12
     1| const fn = (x: number): number => x;
                   ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:17:7
-   17| fn as D; // ERROR
+   test.js:16:7
+   16| class D {}
              ^ [2]
 
 
@@ -27,9 +27,9 @@ References:
    test.js:11:7
    11| class C {}
              ^ [1]
-   test.js:18:6
-   18| C as D; // ERROR
-            ^ [2]
+   test.js:16:7
+   16| class D {}
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -39,12 +39,15 @@ Cannot cast `new C()` to `Function` because property `[hasInstance]` is missing 
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -54,12 +57,15 @@ Cannot cast `new C()` to `Function` because property `[metadata]` is missing in 
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -69,12 +75,15 @@ Cannot cast `new C()` to `Function` because property `apply` is missing in `C` [
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -84,12 +93,15 @@ Cannot cast `new C()` to `Function` because property `arguments` is missing in `
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -99,12 +111,15 @@ Cannot cast `new C()` to `Function` because property `bind` is missing in `C` [1
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -114,12 +129,15 @@ Cannot cast `new C()` to `Function` because property `call` is missing in `C` [1
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -129,12 +147,15 @@ Cannot cast `new C()` to `Function` because property `caller` is missing in `C` 
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -144,12 +165,15 @@ Cannot cast `new C()` to `Function` because property `length` is missing in `C` 
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -159,12 +183,15 @@ Cannot cast `new C()` to `Function` because property `name` is missing in `C` [1
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -174,12 +201,15 @@ Cannot cast `new C()` to `Function` because property `prototype` is missing in `
 
    test.js:19:1
    19| new C() as Function; // ERROR
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   test.js:19:12
-   19| new C() as Function; // ERROR
-                  ^^^^^^^^ [2]
+   test.js:11:7
+   11| class C {}
+             ^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:20:2
@@ -194,9 +224,9 @@ Cannot cast object literal to `Function` because properties `apply`, `arguments`
         ^^ [1]
 
 References:
-   test.js:20:9
-   20| ({}) as Function; // ERROR
-               ^^^^^^^^ [2]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:21:1
@@ -210,9 +240,9 @@ wrap it in `new Number(...))` to turn it into an object and attempt to use it as
        ^^ [1]
 
 References:
-   test.js:21:7
-   21| 42 as Function; // ERROR
-             ^^^^^^^^ [2]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [2]
 
 
 

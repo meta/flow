@@ -24,9 +24,9 @@ Cannot assign `d` to `y` because `Date` [1] is incompatible with `number` [2]. [
                       ^
 
 References:
-   <BUILTINS>/lib.es2015.core.js:89:42
-   89|     new (value: number | string | Date): Date;
-                                                ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
    date.js:4:7
     4| var y:number = d; // expect error
              ^^^^^^ [2]
@@ -51,12 +51,12 @@ References:
    date.js:18:10
     18| new Date({});
                  ^^ [1]
-   <BUILTINS>/lib.es2015.core.js:89:35
-    89|     new (value: number | string | Date): Date;
-                                          ^^^^ [2]
-   <BUILTINS>/lib.es5.js:130:16
-   130|     valueOf(): Object;
-                       ^^^^^^ [3]
+   <BUILTINS>/lib.esnext.date.js:20:11
+    20| interface Date {
+                  ^^^^ [2]
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [3]
    <BUILTINS>/lib.es5.js:768:16
    768|     valueOf(): number;
                        ^^^^^^ [4]
@@ -276,9 +276,9 @@ Cannot compare `Date` [1] to `number` [2]. [invalid-compare]
                        ^
 
 References:
-   <BUILTINS>/lib.es2015.core.js:89:42
-   89|     new (value: number | string | Date): Date;
-                                                ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
    date.js:28:21
    28| var b:boolean = d > 0; // expect error
                            ^ [2]
@@ -293,9 +293,9 @@ Cannot use operator `-` with operands `Date` [1] and `number` [2] [unsafe-arithm
                        ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.core.js:89:42
-   89|     new (value: number | string | Date): Date;
-                                                ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
    date.js:29:21
    29| var n1:number = d - 12; // expect error
                            ^^ [2]
@@ -310,9 +310,9 @@ Cannot use operator `&` with operands `Date` [1] and `number` [2] [unsafe-arithm
                        ^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.core.js:89:42
-   89|     new (value: number | string | Date): Date;
-                                                ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
    date.js:30:21
    30| var n2:number = d & 255; // expect error
                            ^^^ [2]
@@ -327,9 +327,9 @@ Cannot use operator `+` with operands `Date` [1] and `number` [2] [unsafe-additi
                        ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.core.js:89:42
-   89|     new (value: number | string | Date): Date;
-                                                ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
    date.js:31:21
    31| var n3:number = d + 12; // expect error
                            ^^ [2]
@@ -344,9 +344,9 @@ Cannot compare `Partial<Date>` [1] to `Partial<Date>` [1]. [invalid-compare]
                          ^^
 
 References:
-   date.js:33:27
-   33| declare const pd: Partial<Date>;
-                                 ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
 
 
 

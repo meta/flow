@@ -7,9 +7,9 @@ Cannot cast `M` to `false` because `MapConstructor` [1] is incompatible with `fa
        ^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:54:18
-   54| declare var Map: MapConstructor;
-                        ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2024.collection.js:18:11
+   18| interface MapConstructor {
+                 ^^^^^^^^^^^^^^ [1]
    test.js:5:6
     5| M as false; // error: `MapConstructor` ~> `false`
             ^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `S` to `false` because `SymbolConstructor` [1] is incompatible with 
        ^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:45:21
-   45| declare var Symbol: SymbolConstructor;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.disposable.js:22:11
+   22| interface SymbolConstructor {
+                 ^^^^^^^^^^^^^^^^^ [1]
    test.js:7:6
     7| S as false; // error: `SymbolConstructor` ~> `false`
             ^^^^^ [2]
@@ -41,9 +41,9 @@ Cannot cast `P` to `false` because `PromiseConstructor` [1] is incompatible with
        ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:71:22
-   71| declare var Promise: PromiseConstructor;
-                            ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2025.promise.js:18:11
+   18| interface PromiseConstructor {
+                 ^^^^^^^^^^^^^^^^^^ [1]
    test.js:9:6
     9| P as false; // error: `PromiseConstructor` ~> `false`
             ^^^^^ [2]
@@ -63,9 +63,9 @@ References:
    test.js:33:34
    33| declare const either: Callable | number;
                                         ^^^^^^ [1]
-   test.js:38:13
-   38|   either as Callable; // error: number ~> Callable
-                   ^^^^^^^^ [2]
+   test.js:11:11
+   11| interface Callable {
+                 ^^^^^^^^ [2]
 
 
 

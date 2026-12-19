@@ -7,9 +7,9 @@ Cannot cast `x` to `"abc"` because `string` [1] is incompatible with `"abc"` [2]
          ^
 
 References:
-   main.js:10:26
-   10| function test_default(x: typeof default_) {
-                                ^^^^^^^^^^^^^^^ [1]
+   es6_default.js:3:16
+    3| export default "abc";
+                      ^^^^^ [1]
    main.js:11:8
    11|   x as "abc"; // error string ~> "abc"
               ^^^^^ [2]

@@ -235,9 +235,9 @@ References:
    intersection-function.js:41:23
    41| declare function e(x: interface {p: string}): void;
                              ^^^^^^^^^^^^^^^^^^^^^ [2]
-   intersection-function.js:40:23
-   40| declare function e(x: X): void;
-                             ^ [3]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [3]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:44:1
@@ -257,12 +257,12 @@ References:
    intersection-function.js:41:37
    41| declare function e(x: interface {p: string}): void;
                                            ^^^^^^ [2]
-   intersection-function.js:44:3
-   44| e(new Y());
-         ^^^^^^^ [3]
-   intersection-function.js:40:23
-   40| declare function e(x: X): void;
-                             ^ [4]
+   intersection-function.js:9:7
+    9| class Y {
+             ^ [3]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:45:1
@@ -276,12 +276,12 @@ Cannot call `e` because: [incompatible-type]
        ^
 
 References:
-   intersection-function.js:45:3
-   45| e(new Z());
-         ^^^^^^^ [1]
-   intersection-function.js:40:23
-   40| declare function e(x: X): void;
-                             ^ [2]
+   intersection-function.js:12:7
+   12| class Z {}
+             ^ [1]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [2]
    intersection-function.js:41:23
    41| declare function e(x: interface {p: string}): void;
                              ^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -307,9 +307,9 @@ References:
    intersection-function.js:46:3
    46| e({p: true});
          ^^^^^^^^^ [3]
-   intersection-function.js:40:23
-   40| declare function e(x: X): void;
-                             ^ [4]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:51:1
@@ -412,12 +412,12 @@ References:
    intersection-function.js:48:37
    48| declare function f(x: interface {p: string}): void;
                                            ^^^^^^ [2]
-   intersection-function.js:54:3
-   54| f(new Y());
-         ^^^^^^^ [3]
-   intersection-function.js:49:23
-   49| declare function f(x: ReadonlyArray<string>): void;
-                             ^^^^^^^^^^^^^^^^^^^^^ [4]
+   intersection-function.js:9:7
+    9| class Y {
+             ^ [3]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [4]
    intersection-function.js:50:23
    50| declare function f(x: [string, string]): void;
                              ^^^^^^^^^^^^^^^^ [5]
@@ -435,15 +435,15 @@ Cannot call `f` because: [incompatible-type]
        ^
 
 References:
-   intersection-function.js:55:3
-   55| f(new Z());
-         ^^^^^^^ [1]
+   intersection-function.js:12:7
+   12| class Z {}
+             ^ [1]
    intersection-function.js:48:23
    48| declare function f(x: interface {p: string}): void;
                              ^^^^^^^^^^^^^^^^^^^^^ [2]
-   intersection-function.js:49:23
-   49| declare function f(x: ReadonlyArray<string>): void;
-                             ^^^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [3]
    intersection-function.js:50:23
    50| declare function f(x: [string, string]): void;
                              ^^^^^^^^^^^^^^^^ [4]
@@ -597,9 +597,9 @@ References:
    intersection-function.js:61:23
    61| declare function g(x: string): void;
                              ^^^^^^ [2]
-   intersection-function.js:62:23
-   62| declare function g(x: Z): void;
-                             ^ [3]
+   intersection-function.js:12:7
+   12| class Z {}
+             ^ [3]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:64:1
@@ -616,9 +616,9 @@ References:
    intersection-function.js:64:3
    64| g({});
          ^^ [1]
-   intersection-function.js:62:23
-   62| declare function g(x: Z): void;
-                             ^ [2]
+   intersection-function.js:12:7
+   12| class Z {}
+             ^ [2]
    intersection-function.js:61:23
    61| declare function g(x: string): void;
                              ^^^^^^ [3]
@@ -663,12 +663,12 @@ References:
    intersection-function.js:70:29
    70| declare function i(a: Y, b: string): void;
                                    ^^^^^^ [2]
-   intersection-function.js:72:3
-   72| i(new Y(), 42);
-         ^^^^^^^ [3]
-   intersection-function.js:71:23
-   71| declare function i(a: X, b: number): void;
-                             ^ [4]
+   intersection-function.js:9:7
+    9| class Y {
+             ^ [3]
+   intersection-function.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ------------------------------------------------------------------------------------ intersection-function.js:76:1
@@ -985,9 +985,9 @@ References:
    union.js:33:14
    33| type E = X | interface {p: string};
                     ^^^^^^^^^^^^^^^^^^^^^ [2]
-   union.js:33:10
-   33| type E = X | interface {p: string};
-                ^ [3]
+   union.js:6:7
+    6| class X {
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:36:1
@@ -998,7 +998,7 @@ Cannot cast `new Y()` to `E` because: [incompatible-type]
 
    union.js:36:1
    36| new Y() as E;
-       ^^^^^^^ [3]
+       ^^^^^^^
 
 References:
    union.js:10:6
@@ -1007,9 +1007,12 @@ References:
    union.js:33:28
    33| type E = X | interface {p: string};
                                   ^^^^^^ [2]
-   union.js:33:10
-   33| type E = X | interface {p: string};
-                ^ [4]
+   union.js:9:7
+    9| class Y {
+             ^ [3]
+   union.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:37:1
@@ -1020,12 +1023,15 @@ Cannot cast `new Z()` to `E` because: [incompatible-type]
 
    union.js:37:1
    37| new Z() as E;
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   union.js:33:10
-   33| type E = X | interface {p: string};
-                ^ [2]
+   union.js:12:7
+   12| class Z {}
+             ^ [1]
+   union.js:6:7
+    6| class X {
+             ^ [2]
    union.js:33:14
    33| type E = X | interface {p: string};
                     ^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -1048,9 +1054,9 @@ References:
    union.js:33:28
    33| type E = X | interface {p: string};
                                   ^^^^^^ [2]
-   union.js:33:10
-   33| type E = X | interface {p: string};
-                ^ [4]
+   union.js:6:7
+    6| class X {
+             ^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:41:1
@@ -1135,7 +1141,7 @@ Cannot cast `new Y()` to `F` because: [incompatible-type]
 
    union.js:44:1
    44| new Y() as F;
-       ^^^^^^^ [3]
+       ^^^^^^^
 
 References:
    union.js:10:6
@@ -1144,9 +1150,12 @@ References:
    union.js:40:24
    40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
                               ^^^^^^ [2]
-   union.js:40:34
-   40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
-                                        ^^^^^^^^^^^^^^^^^^^^^ [4]
+   union.js:9:7
+    9| class Y {
+             ^ [3]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [4]
    union.js:40:58
    40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
                                                                 ^^^^^^^^^^^^^^^^ [5]
@@ -1161,15 +1170,18 @@ Cannot cast `new Z()` to `F` because: [incompatible-type]
 
    union.js:45:1
    45| new Z() as F;
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
+   union.js:12:7
+   12| class Z {}
+             ^ [1]
    union.js:40:10
    40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
                 ^^^^^^^^^^^^^^^^^^^^^ [2]
-   union.js:40:34
-   40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
-                                        ^^^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [3]
    union.js:40:58
    40| type F = interface {p: string} | ReadonlyArray<string> | [string, string];
                                                                 ^^^^^^^^^^^^^^^^ [4]
@@ -1311,9 +1323,9 @@ References:
    union.js:51:10
    51| type G = string | Z;
                 ^^^^^^ [2]
-   union.js:51:19
-   51| type G = string | Z;
-                         ^ [3]
+   union.js:12:7
+   12| class Z {}
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:53:2
@@ -1327,23 +1339,23 @@ Cannot cast object literal to `G` because: [incompatible-type]
         ^^ [1]
 
 References:
-   union.js:51:19
-   51| type G = string | Z;
-                         ^ [2]
+   union.js:12:7
+   12| class Z {}
+             ^ [2]
    union.js:51:10
    51| type G = string | Z;
                 ^^^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------------------------- union.js:56:12
+Error ---------------------------------------------------------------------------------------------------- union.js:56:1
 
 Cannot cast `new W()` to `M` because: [incompatible-type]
  - Either in type argument `T` [1]: `number` [2] is incompatible with `string` [3].
  - Or in property `p`: `number` [2] is incompatible with `string` [4].
 
-   union.js:56:12
+   union.js:56:1
    56| new W() as W<number> as M;
-                  ^^^^^^^^^
+       ^^^^^^^^^^^^^^^^^^^^
 
 References:
    union.js:13:9

@@ -7,9 +7,9 @@ Cannot assign `foo1Inst` to `a2` because `ClassFoo1` [1] is incompatible with `n
                         ^^^^^^^^
 
 References:
-   ExportDefault_Class.js:10:22
-   10| export var foo1Inst: ClassFoo1 = new ClassFoo1();
-                            ^^^^^^^^^ [1]
+   ExportDefault_Class.js:5:7
+    5| class ClassFoo1 {
+             ^^^^^^^^^ [1]
    import_type.js:13:9
    13| var a2: number = foo1Inst; // Error: ClassFoo1 ~> number
                ^^^^^^ [2]
@@ -40,9 +40,9 @@ Cannot assign `foo2Inst` to `b2` because `ClassFoo2` [1] is incompatible with `n
                         ^^^^^^^^
 
 References:
-   ExportNamed_Class.js:10:22
-   10| export var foo2Inst: ClassFoo2 = new ClassFoo2();
-                            ^^^^^^^^^ [1]
+   ExportNamed_Class.js:5:7
+    5| class ClassFoo2 {
+             ^^^^^^^^^ [1]
    import_type.js:24:9
    24| var b2: number = foo2Inst; // Error: ClassFoo2 ~> number
                ^^^^^^ [2]
@@ -89,9 +89,9 @@ Cannot assign `foo4Inst` to `d2` because `ClassFoo4` [1] is incompatible with `n
                         ^^^^^^^^
 
 References:
-   ExportCJSNamed_Class.js:23:39
-   23| exports.foo4Inst = new ClassFoo4() as ClassFoo4;
-                                             ^^^^^^^^^ [1]
+   ExportCJSNamed_Class.js:5:7
+    5| class ClassFoo4 {
+             ^^^^^^^^^ [1]
    import_type.js:44:9
    44| var d2: number = foo4Inst; // Error: ClassFoo4 ~> number
                ^^^^^^ [2]
@@ -115,19 +115,16 @@ References:
 
 Error --------------------------------------------------------------------------------------------- import_type.js:46:28
 
-Cannot assign `foo5Inst` to `d3` because `ClassFoo5` [1] is incompatible with class `ClassFoo5` [2]. [incompatible-type]
+Cannot assign `foo5Inst` to `d3` because `ClassFoo5` [1] is incompatible with class `ClassFoo5` [1]. [incompatible-type]
 
    import_type.js:46:28
    46| var d3: typeof ClassFoo5 = foo5Inst; // Error: an instance is not the class
                                   ^^^^^^^^
 
 References:
-   ExportCJSNamed_Class.js:24:39
-   24| exports.foo5Inst = new ClassFoo5() as ClassFoo5;
-                                             ^^^^^^^^^ [1]
-   import_type.js:46:9
-   46| var d3: typeof ClassFoo5 = foo5Inst; // Error: an instance is not the class
-               ^^^^^^^^^^^^^^^^ [2]
+   ExportCJSNamed_Class.js:11:7
+   11| class ClassFoo5 {}
+             ^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- import_type.js:55:18
@@ -139,9 +136,12 @@ Cannot assign `givesAFoo3Obj()` to `e2` because `AliasFoo3` [1] is incompatible 
                         ^^^^^^^^^^^^^^^
 
 References:
-   ExportNamed_Alias.js:8:34
-    8| export function givesAFoo3Obj(): AliasFoo3 {
-                                        ^^^^^^^^^ [1]
+   ExportNamed_Alias.js:5:26
+                                v
+    5| export type AliasFoo3  = {
+    6|   givesANum(): number
+    7| };
+       ^ [1]
    import_type.js:55:9
    55| var e2: number = givesAFoo3Obj(); // Error: AliasFoo3 ~> number
                ^^^^^^ [2]
@@ -186,9 +186,9 @@ Cannot cast `'str'` to `T` because `"str"` [1] is incompatible with `T` [2]. [in
         ^^^^^ [1]
 
 References:
-   import_type.js:108:10
-   108| 'str' as T; // error
-                 ^ [2]
+   ExportClassAndType.js:3:17
+     3| export type T = number;
+                        ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- import_type.js:116:1
@@ -200,9 +200,9 @@ Cannot cast `'str'` to `T` because `"str"` [1] is incompatible with `T` [2]. [in
         ^^^^^ [1]
 
 References:
-   import_type.js:116:10
-   116| 'str' as U; // error
-                 ^ [2]
+   ExportClassAndType.js:3:17
+     3| export type T = number;
+                        ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- import_type.js:122:1

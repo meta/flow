@@ -7,9 +7,9 @@ Cannot assign `123` to `emailTest2` because `123` [1] is incompatible with `Emai
                                  ^^^ [1]
 
 References:
-   imported.js:22:19
-   22| const emailTest2: Email = 123; // Error: TODO: should show custom error, but doesn't since comment is not properly attached.
-                         ^^^^^ [2]
+   exported.js:9:21
+    9| export type Email = string;
+                           ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:25:23
@@ -24,9 +24,9 @@ Description of `Age`: custom desc.
                              ^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:25:17
-   25| const ageTest2: Age = "twenty-five"; // Error: Should show custom error
-                       ^^^ [2]
+   exported.js:15:13
+   15| export type Age = number;
+                   ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:34:35
@@ -46,9 +46,9 @@ Description of `UserProfile`: custom desc.
        ^ [1]
 
 References:
-   imported.js:34:21
-   34| const profileTest2: UserProfile = { // Error: age should show custom error
-                           ^^^^^^^^^^^ [2]
+   exported.js:21:13
+   21| export type UserProfile = {
+                   ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:40:35
@@ -68,9 +68,9 @@ Description of `UserProfile`: custom desc.
        ^ [1]
 
 References:
-   imported.js:40:21
-   40| const profileTest3: UserProfile = { // Error: email should show custom error
-                           ^^^^^^^^^^^ [2]
+   exported.js:21:13
+   21| export type UserProfile = {
+                   ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:46:35
@@ -85,9 +85,9 @@ Description of `UserProfile`: custom desc.
                                          ^^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:46:21
-   46| const profileTest4: UserProfile = "not an object"; // Error: Should show custom error
-                           ^^^^^^^^^^^ [2]
+   exported.js:21:13
+   21| export type UserProfile = {
+                   ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:55:48
@@ -107,9 +107,9 @@ Description of `ValidatedInput`: custom desc.
        ^ [1]
 
 References:
-   imported.js:55:23
-   55| const validatedTest2: ValidatedInput<number> = { // Error: Should show custom error
-                             ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   exported.js:31:13
+   31| export type ValidatedInput<T> = {
+                   ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:61:48
@@ -124,9 +124,9 @@ Description of `ValidatedInput`: custom desc.
                                                       ^^ [1]
 
 References:
-   imported.js:61:23
-   61| const validatedTest3: ValidatedInput<string> = 42; // Error: Should show custom error
-                             ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   exported.js:31:13
+   31| export type ValidatedInput<T> = {
+                   ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:74:39
@@ -145,9 +145,9 @@ Description of `ApiResponse`: custom desc.
        ^ [1]
 
 References:
-   imported.js:74:17
-   74| const apiTest3: ApiResponse<string> = { // Error: Should show custom error
-                       ^^^^^^^^^^^^^^^^^^^ [2]
+   exported.js:41:13
+   41| export type ApiResponse<T, E = string> =
+                   ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:79:39
@@ -162,9 +162,9 @@ Description of `ApiResponse`: custom desc.
                                              ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:79:17
-   79| const apiTest4: ApiResponse<string> = "not a response"; // Error: Should show custom error
-                       ^^^^^^^^^^^^^^^^^^^ [2]
+   exported.js:41:13
+   41| export type ApiResponse<T, E = string> =
+                   ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:84:21
@@ -178,9 +178,9 @@ Description of `ID`: custom desc.
                            ^^^^ [1]
 
 References:
-   imported.js:84:16
-   84| const idTest3: ID = true; // Error: Should show custom error
-                      ^^ [2]
+   exported.js:49:13
+   49| export type ID = string | number;
+                   ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:88:42
@@ -208,9 +208,12 @@ Cannot assign `"not an object"` to `normalTest3` because `"not an object"` [1] i
                                        ^^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:89:20
-   89| const normalTest3: NormalType = "not an object"; // Error: Normal error message
-                          ^^^^^^^^^^ [2]
+   exported.js:52:26
+                                v
+   52| export type NormalType = {
+   53|   field: string,
+   54| };
+       ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:93:29
@@ -225,9 +228,9 @@ Description of `Point3D`: custom desc.
                                    ^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:93:19
-   93| const pointTest2: Point3D = { x: 1, y: 2 }; // Error: Should show custom error
-                         ^^^^^^^ [2]
+   exported.js:70:13
+   70| export type Point3D = Coordinate & { z: number, ... };
+                   ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:94:29
@@ -242,9 +245,9 @@ Description of `Point3D`: custom desc.
                                    ^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:94:19
-   94| const pointTest3: Point3D = "not a point"; // Error: Should show custom error
-                         ^^^^^^^ [2]
+   exported.js:70:13
+   70| export type Point3D = Coordinate & { z: number, ... };
+                   ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ imported.js:99:27
@@ -258,9 +261,9 @@ Description of `Color`: custom desc.
                                  ^^^^^^^^ [1]
 
 References:
-   imported.js:99:19
-   99| const colorTest3: Color = "yellow"; // Error: Should show custom error
-                         ^^^^^ [2]
+   exported.js:76:13
+   76| export type Color = "red" | "green" | "blue";
+                   ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:114:41
@@ -280,9 +283,9 @@ Description of `ColorMap`: custom desc.
         ^ [1]
 
 References:
-   imported.js:114:22
-   114| const colorMapTest3: ColorMap<number> = { // Error: Should show custom error
-                             ^^^^^^^^^^^^^^^^ [2]
+   exported.js:82:13
+    82| export type ColorMap<T> = {
+                    ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:120:41
@@ -297,9 +300,9 @@ Description of `ColorMap`: custom desc.
                                                 ^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:120:22
-   120| const colorMapTest4: ColorMap<number> = "not a color map"; // Error: Should show custom error
-                             ^^^^^^^^^^^^^^^^ [2]
+   exported.js:82:13
+    82| export type ColorMap<T> = {
+                    ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:125:41
@@ -314,9 +317,9 @@ Description of `Callback`: custom desc.
                                                 ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:125:22
-   125| const callbackTest3: Callback<number> = "not a function"; // Error: Should show custom error
-                             ^^^^^^^^^^^^^^^^ [2]
+   exported.js:92:13
+    92| export type Callback<T> = (value: T) => void;
+                    ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:131:41
@@ -331,9 +334,9 @@ Description of `Optional`: custom desc.
                                                 ^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:131:22
-   131| const optionalTest4: Optional<number> = "not a number"; // Error: Should show custom error
-                             ^^^^^^^^^^^^^^^^ [2]
+   exported.js:98:13
+    98| export type Optional<T> = T | null | void;
+                    ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:145:53
@@ -352,9 +355,9 @@ Description of `ReadonlyRecord`: custom desc.
         ^ [1]
 
 References:
-   imported.js:145:20
-   145| const recordTest3: ReadonlyRecord<string, number> = { // Error: Should show custom error
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   exported.js:104:13
+   104| export type ReadonlyRecord<K extends string, V> = {
+                    ^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:150:53
@@ -369,9 +372,9 @@ Description of `ReadonlyRecord`: custom desc.
                                                             ^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:150:20
-   150| const recordTest4: ReadonlyRecord<string, number> = "not a record"; // Error: Should show custom error
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   exported.js:104:13
+   104| export type ReadonlyRecord<K extends string, V> = {
+                    ^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- imported.js:172:40
@@ -395,9 +398,9 @@ See relevant docs [3].
         ^ [1]
 
 References:
-   imported.js:172:22
-   172| const enrichedTest2: EnrichedProfile = { // Error: Should show custom error for EnrichedProfile
-                             ^^^^^^^^^^^^^^^ [2]
+   imported.js:156:6
+   156| type EnrichedProfile = {
+             ^^^^^^^^^^^^^^^ [2]
    imported.js:153:1
         v--
    153| /**
@@ -418,9 +421,9 @@ See relevant docs [3].
                                                ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   imported.js:182:22
-   182| const enrichedTest3: EnrichedProfile = "not an enriched profile"; // Error: Should show custom error for EnrichedProfile
-                             ^^^^^^^^^^^^^^^ [2]
+   imported.js:156:6
+   156| type EnrichedProfile = {
+             ^^^^^^^^^^^^^^^ [2]
    imported.js:153:1
         v--
    153| /**
@@ -438,9 +441,9 @@ Cannot assign `42` to `normalTest1` because `42` [1] is incompatible with `Norma
                                         ^^ [1]
 
 References:
-   simple_test.js:6:20
-   6| const normalTest1: NormalString = 42; // Error: number is not compatible with string
-                         ^^^^^^^^^^^^ [2]
+   simple_test.js:4:21
+   4| type NormalString = string;
+                          ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:16:27
@@ -454,9 +457,9 @@ Description of `UserId`: custom desc.
                                  ^^ [1]
 
 References:
-   simple_test.js:16:18
-   16| const userTest1: UserId = 42; // Error: Should show custom error
-                        ^^^^^^ [2]
+   simple_test.js:14:6
+   14| type UserId = string;
+            ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:31:29
@@ -471,9 +474,9 @@ Description of `Person`: custom desc.
                                    ^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:31:20
-   31| const personTest2: Person = { name: "Bob" }; // Error: Should show custom error
-                          ^^^^^^ [2]
+   simple_test.js:24:6
+   24| type Person = {
+            ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:32:29
@@ -487,9 +490,9 @@ Description of `Person`: custom desc.
                                    ^^ [1]
 
 References:
-   simple_test.js:32:20
-   32| const personTest3: Person = 42; // Error: Should show custom error
-                          ^^^^^^ [2]
+   simple_test.js:24:6
+   24| type Person = {
+            ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:42:29
@@ -504,9 +507,9 @@ Description of `Status`: custom desc.
                                    ^^^^^^^^^ [1]
 
 References:
-   simple_test.js:42:20
-   42| const statusTest2: Status = "invalid"; // Error: Should show custom error
-                          ^^^^^^ [2]
+   simple_test.js:39:6
+   39| type Status = "pending" | "approved" | "rejected";
+            ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:52:33
@@ -521,9 +524,9 @@ Description of `Employee`: custom desc.
                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:52:22
-   52| const employeeTest2: Employee = { name: "Diana", age: 28 }; // Error: Should show custom error
-                            ^^^^^^^^ [2]
+   simple_test.js:49:6
+   49| type Employee = Person & { employeeId: number, ... };
+            ^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:53:33
@@ -537,9 +540,9 @@ Description of `Employee`: custom desc.
                                        ^^ [1]
 
 References:
-   simple_test.js:53:22
-   53| const employeeTest3: Employee = 42; // Error: Should show custom error
-                            ^^^^^^^^ [2]
+   simple_test.js:49:6
+   49| type Employee = Person & { employeeId: number, ... };
+            ^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:63:37
@@ -553,9 +556,9 @@ Description of `ValidatorFn`: custom desc.
                                            ^^ [1]
 
 References:
-   simple_test.js:63:23
-   63| const validatorTest2: ValidatorFn = 42; // Error: Should show custom error
-                             ^^^^^^^^^^^ [2]
+   simple_test.js:60:6
+   60| type ValidatorFn = (value: string) => boolean;
+            ^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:73:33
@@ -570,9 +573,9 @@ Description of `UserList`: custom desc.
                                        ^^^^^^^^^ [1]
 
 References:
-   simple_test.js:73:22
-   73| const userListTest2: UserList = [1, 2, 3]; // Error: Should show custom error for array elements
-                            ^^^^^^^^ [2]
+   simple_test.js:70:6
+   70| type UserList = Array<UserId>;
+            ^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:78:37
@@ -585,9 +588,9 @@ Cannot assign `"not a number"` to `regularTest1` because `"not a number"` [1] is
                                            ^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:78:21
-   78| const regularTest1: RegularNumber = "not a number"; // Error: Normal error message
-                           ^^^^^^^^^^^^^ [2]
+   simple_test.js:76:22
+   76| type RegularNumber = number;
+                            ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:95:31
@@ -606,9 +609,9 @@ Description of `Department`: custom desc.
        ^ [1]
 
 References:
-   simple_test.js:95:18
-   95| const deptTest2: Department = {
-                        ^^^^^^^^^^ [2]
+   simple_test.js:86:6
+   86| type Department = {
+            ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- simple_test.js:99:31
@@ -623,9 +626,9 @@ Description of `Department`: custom desc.
                                      ^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:99:18
-   99| const deptTest3: Department = "not an object"; // Error: Should show custom error
-                        ^^^^^^^^^^ [2]
+   simple_test.js:86:6
+   86| type Department = {
+            ^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:113:36
@@ -640,9 +643,9 @@ Description of `OptionalUser`: custom desc.
                                            ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:113:21
-   113| const optUserTest3: OptionalUser = { nickname: "only_nick" }; // Error: Should show custom error
-                            ^^^^^^^^^^^^ [2]
+   simple_test.js:106:6
+   106| type OptionalUser = {
+             ^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:114:36
@@ -656,9 +659,9 @@ Description of `OptionalUser`: custom desc.
                                            ^^ [1]
 
 References:
-   simple_test.js:114:21
-   114| const optUserTest4: OptionalUser = 42; // Error: Should show custom error
-                            ^^^^^^^^^^^^ [2]
+   simple_test.js:106:6
+   106| type OptionalUser = {
+             ^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:128:31
@@ -673,9 +676,9 @@ Description of `Box`: custom desc.
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:128:17
-   128| const boxTest3: Box<number> = { value: "not a number", label: "wrong" }; // Error: Should show custom error
-                        ^^^^^^^^^^^ [2]
+   simple_test.js:121:6
+   121| type Box<T> = {
+             ^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:129:31
@@ -689,9 +692,9 @@ Description of `Box`: custom desc.
                                       ^^ [1]
 
 References:
-   simple_test.js:129:17
-   129| const boxTest4: Box<string> = 42; // Error: Should show custom error
-                        ^^^^^^^^^^^ [2]
+   simple_test.js:121:6
+   121| type Box<T> = {
+             ^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:143:41
@@ -706,9 +709,9 @@ Description of `Pair`: custom desc.
                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:143:18
-   143| const pairTest3: Pair<number, string> = { first: "wrong", second: "one" }; // Error: Should show custom error
-                         ^^^^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:136:6
+   136| type Pair<A, B> = {
+             ^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:144:41
@@ -723,9 +726,9 @@ Description of `Pair`: custom desc.
                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:144:18
-   144| const pairTest4: Pair<string, number> = { first: "one", second: "wrong" }; // Error: Should show custom error
-                         ^^^^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:136:6
+   136| type Pair<A, B> = {
+             ^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:145:41
@@ -739,9 +742,9 @@ Description of `Pair`: custom desc.
                                                 ^^ [1]
 
 References:
-   simple_test.js:145:18
-   145| const pairTest5: Pair<number, string> = 42; // Error: Should show custom error
-                         ^^^^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:136:6
+   136| type Pair<A, B> = {
+             ^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:159:43
@@ -756,9 +759,9 @@ Description of `Container`: custom desc.
                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:159:23
-   159| const containerTest3: Container<string> = { items: [1, 2], count: 2 }; // Error: Should show custom error
-                              ^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:152:6
+   152| type Container<T extends string | number> = {
+             ^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:160:43
@@ -773,9 +776,9 @@ Description of `Container`: custom desc.
                                                   ^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:160:23
-   160| const containerTest4: Container<number> = "not a container"; // Error: Should show custom error
-                              ^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:152:6
+   152| type Container<T extends string | number> = {
+             ^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:173:37
@@ -790,9 +793,9 @@ Description of `Result`: custom desc.
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:173:20
-   173| const resultTest3: Result<number> = { type: "success", value: "wrong" }; // Error: Should show custom error
-                           ^^^^^^^^^^^^^^ [2]
+   simple_test.js:167:6
+   167| type Result<T, E = string> =
+             ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:174:37
@@ -807,9 +810,9 @@ Description of `Result`: custom desc.
                                             ^^ [1]
 
 References:
-   simple_test.js:174:20
-   174| const resultTest4: Result<number> = 42; // Error: Should show custom error
-                           ^^^^^^^^^^^^^^ [2]
+   simple_test.js:167:6
+   167| type Result<T, E = string> =
+             ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:184:39
@@ -824,9 +827,9 @@ Description of `Wrapper`: custom desc.
                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:184:21
-   184| const wrapperTest2: Wrapper<number> = { value: "not a number", label: "wrong" }; // Error: Should show custom error
-                            ^^^^^^^^^^^^^^^ [2]
+   simple_test.js:181:6
+   181| type Wrapper<T> = Box<T>;
+             ^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:185:39
@@ -840,9 +843,9 @@ Description of `Wrapper`: custom desc.
                                               ^^ [1]
 
 References:
-   simple_test.js:185:21
-   185| const wrapperTest3: Wrapper<number> = 42; // Error: Should show custom error
-                            ^^^^^^^^^^^^^^^ [2]
+   simple_test.js:181:6
+   181| type Wrapper<T> = Box<T>;
+             ^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:196:33
@@ -857,9 +860,9 @@ Description of `List`: custom desc.
                                         ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:196:18
-   196| const listTest3: List<number> = ["not", "numbers"]; // Error: Should show custom error
-                         ^^^^^^^^^^^^ [2]
+   simple_test.js:192:6
+   192| type List<T> = Array<T>;
+             ^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:197:33
@@ -873,9 +876,9 @@ Description of `List`: custom desc.
                                         ^^ [1]
 
 References:
-   simple_test.js:197:18
-   197| const listTest4: List<string> = 42; // Error: Should show custom error
-                         ^^^^^^^^^^^^ [2]
+   simple_test.js:192:6
+   192| type List<T> = Array<T>;
+             ^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:206:45
@@ -890,9 +893,9 @@ Description of `Mapper`: custom desc.
                                                     ^^^^^^^^ [1]
 
 References:
-   simple_test.js:206:20
-   206| const mapperTest1: Mapper<number, string> = (x) => x; // Error: Should show custom error
-                           ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:204:6
+   204| type Mapper<T, U> = (input: T) => U;
+             ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:207:45
@@ -907,9 +910,9 @@ Description of `Mapper`: custom desc.
                                                     ^^ [1]
 
 References:
-   simple_test.js:207:20
-   207| const mapperTest2: Mapper<number, string> = 42; // Error: Should show custom error
-                           ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:204:6
+   204| type Mapper<T, U> = (input: T) => U;
+             ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:225:33
@@ -929,9 +932,9 @@ Example for `Tree`: `{value: 3}`.
         ^ [1]
 
 References:
-   simple_test.js:225:18
-   225| const treeTest2: Tree<number> = {
-                         ^^^^^^^^^^^^ [2]
+   simple_test.js:214:6
+   214| type Tree<T> = {
+             ^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:230:33
@@ -945,9 +948,9 @@ Example for `Tree`: `{value: 3}`.
                                         ^^ [1]
 
 References:
-   simple_test.js:230:18
-   230| const treeTest3: Tree<string> = 42; // Error: Should show custom error
-                         ^^^^^^^^^^^^ [2]
+   simple_test.js:214:6
+   214| type Tree<T> = {
+             ^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:245:41
@@ -962,9 +965,9 @@ Description of `ReadOnlyBox`: custom desc. Example for `ReadOnlyBox`: `{value: 4
                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   simple_test.js:245:19
-   245| const roBoxTest3: ReadOnlyBox<number> = { value: "wrong", label: "error" }; // Error: Should show custom error
-                          ^^^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:238:6
+   238| type ReadOnlyBox<out T> = {
+             ^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:246:41
@@ -978,9 +981,9 @@ Description of `ReadOnlyBox`: custom desc. Example for `ReadOnlyBox`: `{value: 4
                                                 ^^ [1]
 
 References:
-   simple_test.js:246:19
-   246| const roBoxTest4: ReadOnlyBox<number> = 42; // Error: Should show custom error
-                          ^^^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:238:6
+   238| type ReadOnlyBox<out T> = {
+             ^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:254:52
@@ -1007,9 +1010,12 @@ Cannot assign `42` to `normalBoxTest3` because `42` [1] is incompatible with `{v
                                                   ^^ [1]
 
 References:
-   simple_test.js:255:23
-   255| const normalBoxTest3: NormalBox<number> = 42; // Error: Normal error message
-                              ^^^^^^^^^^^^^^^^^ [2]
+   simple_test.js:249:21
+                            v
+   249| type NormalBox<T> = {
+   250|   value: T,
+   251| };
+        ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- simple_test.js:263:31
@@ -1024,9 +1030,9 @@ Description of `Callable`: custom desc.
                                       ^^^^^^ [1]
 
 References:
-   simple_test.js:263:20
-   263| const missingCall: Callable = {a: 1}; // ERROR: missing call signature
-                           ^^^^^^^^ [2]
+   simple_test.js:261:6
+   261| type Callable = {(): void, a: number};
+             ^^^^^^^^ [2]
 
 
 

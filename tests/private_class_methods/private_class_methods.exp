@@ -73,9 +73,9 @@ Cannot call `invalidOther.#foo` because property `#foo` is missing in `CanDefine
                         ^^^^
 
 References:
-   test.js:19:19
-   19|     invalidOther: CanDefinePrivateMethod,
-                         ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:3:7
+    3| class CanDefinePrivateMethod {
+             ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:47:14

@@ -189,9 +189,9 @@ with `number` [2]. [incompatible-type]
         ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:130:16
-   130|     valueOf(): Object;
-                       ^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    <BUILTINS>/lib.es5.js:567:16
    567|     valueOf(): number;
                        ^^^^^^ [2]
@@ -202,13 +202,13 @@ Error --------------------------------------------------------------------------
 Cannot call `z.charAt` because property `charAt` is missing in `Number` [1]. [prop-missing]
 
    conversion.js:19:3
-    19| z.charAt(0) as string;
-          ^^^^^^
+   19| z.charAt(0) as string;
+         ^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:155:18
-   155|     (o: number): Number;
-                         ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------- different_call_prop_no_fast_path.js:8:1

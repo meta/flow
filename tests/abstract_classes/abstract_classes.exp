@@ -88,11 +88,11 @@ Cannot cast `ai` to `C` because `WithArgs` [1] is incompatible with `C` [2]. [in
        ^^
 
 References:
-   constructor_type.js:27:19
-   27| declare const ai: InstanceType<typeof WithArgs>;
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   constructor_type.js:29:7
-   29| ai as C; // ERROR
+   constructor_type.js:21:16
+   21| abstract class WithArgs {
+                      ^^^^^^^^ [1]
+   constructor_type.js:5:7
+    5| class C extends A {
              ^ [2]
 
 

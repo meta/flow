@@ -26,7 +26,7 @@ Unexpected identifier, expected the token `(` [ParseError]
 
 Error --------------------------------------------------------------------------------------- accessor_half_pair.js:19:7
 
-Cannot extend `Base` [1] with `Sub` [2] because property `x` is read-only in `Sub` [3] but write-only in `Base` [1].
+Cannot extend `Base` [1] with `Sub` [2] because property `x` is read-only in `Sub` [3] but write-only in `Base` [4].
 [incompatible-variance]
 
    accessor_half_pair.js:19:7
@@ -46,11 +46,14 @@ References:
    23|   override set y(v: number) {} // ERROR (Flow variance, not override-related)
    24| }
        ^ [2]
+   accessor_half_pair.js:12:7
+   12| class Base {
+             ^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------- accessor_half_pair.js:19:7
 
-Cannot extend `Base` [1] with `Sub` [2] because property `y` is write-only in `Sub` [3] but read-only in `Base` [1].
+Cannot extend `Base` [1] with `Sub` [2] because property `y` is write-only in `Sub` [3] but read-only in `Base` [4].
 [incompatible-variance]
 
    accessor_half_pair.js:19:7
@@ -70,6 +73,9 @@ References:
    23|   override set y(v: number) {} // ERROR (Flow variance, not override-related)
    24| }
        ^ [2]
+   accessor_half_pair.js:12:7
+   12| class Base {
+             ^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------- class_expression.js:14:12
@@ -210,7 +216,7 @@ Member `foo` can't have an `override` modifier because its containing class `Lon
 
 Error ----------------------------------------------------------------------------------------- polarity_mismatch.js:7:7
 
-Cannot extend `A` [1] with `Named` [2] because property `p` is read-only in `Named` [3] but writable in `A` [1].
+Cannot extend `A` [1] with `Named` [2] because property `p` is read-only in `Named` [3] but writable in `A` [4].
 [incompatible-variance]
 
    polarity_mismatch.js:7:7
@@ -227,12 +233,15 @@ References:
    8|   readonly p: string = ''; // ERROR: read-only in `Named`
    9| }
       ^ [2]
+   polarity_mismatch.js:3:15
+   3| declare class A {
+                    ^ [4]
 
 
 Error --------------------------------------------------------------------------------------- polarity_mismatch.js:11:19
 
 Cannot extend `A` [1] with `<<anonymous class>>` [2] because property `p` is read-only in `<<anonymous class>>` [2] but
-writable in `A` [1]. [incompatible-variance]
+writable in `A` [3]. [incompatible-variance]
 
    polarity_mismatch.js:11:19
                          v----------------
@@ -245,12 +254,15 @@ References:
    polarity_mismatch.js:11:33
    11| const Anonymous = class extends A {
                                        ^ [1]
+   polarity_mismatch.js:3:15
+    3| declare class A {
+                     ^ [3]
 
 
 Error --------------------------------------------------------------------------------------- polarity_mismatch.js:15:15
 
 Cannot extend `A` [1] with `interface extends A {readonly p: string}` [2] because property `p` is read-only in
-`interface extends A {readonly p: string}` [2] but writable in `A` [1]. [incompatible-variance]
+`interface extends A {readonly p: string}` [2] but writable in `A` [3]. [incompatible-variance]
 
    polarity_mismatch.js:15:15
    15| type Inline = interface extends A { readonly p: string }; // ERROR: read-only in the inline interface's type
@@ -260,12 +272,15 @@ References:
    polarity_mismatch.js:15:33
    15| type Inline = interface extends A { readonly p: string }; // ERROR: read-only in the inline interface's type
                                        ^ [1]
+   polarity_mismatch.js:3:15
+    3| declare class A {
+                     ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- polarity_mismatch.js:21:7
 
 Cannot extend `Generic<T>` [1] with `FromGeneric<T>` [2] because property `p` is read-only in `FromGeneric` [3] but
-writable in `Generic<T>` [1]. [incompatible-variance]
+writable in `Generic<T>` [4]. [incompatible-variance]
 
    polarity_mismatch.js:21:7
    21| class FromGeneric<T> extends Generic<T> {
@@ -281,6 +296,9 @@ References:
    22|   readonly p: T; // ERROR: writable in `Generic<T>`
    23| }
        ^ [2]
+   polarity_mismatch.js:17:7
+   17| class Generic<T> {
+             ^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------- polarity_mismatch.js:26:12
@@ -327,7 +345,7 @@ Member `#foo` can't have an `override` modifier because it isn't declared in the
 
 Error ------------------------------------------------------------------------------------------- shape_mismatch.js:24:7
 
-Cannot extend `Base` [1] with `B` [2] because property `f` is read-only in `B` [3] but writable in `Base` [1].
+Cannot extend `Base` [1] with `B` [2] because property `f` is read-only in `B` [3] but writable in `Base` [4].
 [incompatible-variance]
 
    shape_mismatch.js:24:7
@@ -346,6 +364,9 @@ References:
    27|   }
    28| }
        ^ [2]
+   shape_mismatch.js:5:7
+    5| class Base {
+             ^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------- shape_mismatch.js:25:3
@@ -379,7 +400,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- shape_mismatch.js:37:7
 
-Cannot extend `Base` [1] with `D` [2] because property `f` is read-only in `D` [3] but writable in `Base` [1].
+Cannot extend `Base` [1] with `D` [2] because property `f` is read-only in `D` [3] but writable in `Base` [4].
 [incompatible-variance]
 
    shape_mismatch.js:37:7
@@ -398,6 +419,9 @@ References:
    40|   }
    41| }
        ^ [2]
+   shape_mismatch.js:5:7
+    5| class Base {
+             ^^^^ [4]
 
 
 Error -------------------------------------------------------------------------------- static_accessor_override.js:24:23

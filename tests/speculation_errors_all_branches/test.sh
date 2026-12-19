@@ -4,4 +4,4 @@
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
-assert_errors "$1" full-check . --all --builtin-lib prelude --show-all-errors --include-warnings --show-all-branches
+assert_errors "$1" full-check . --all --strip-root --builtin-lib prelude --show-all-errors --include-warnings --show-all-branches

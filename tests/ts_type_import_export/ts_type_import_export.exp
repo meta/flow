@@ -15,9 +15,9 @@ Cannot cast `x` to `string` because `MyType` [1] is incompatible with `string` [
        ^
 
 References:
-   importer.ts:11:18
-   11| declare const x: MyType;
-                        ^^^^^^ [1]
+   exporter.ts:8:22
+    8| export type MyType = number;
+                            ^^^^^^ [1]
    importer.ts:13:13
    13| x satisfies string; // ERROR: number ~> string (proves the type was resolved)
                    ^^^^^^ [2]
@@ -91,9 +91,9 @@ Cannot cast `lt` to `number` because `LocalType` [1] is incompatible with `numbe
        ^^
 
 References:
-   importer.ts:23:19
-   23| declare const lt: LocalType;
-                         ^^^^^^^^^ [1]
+   exporter.ts:15:18
+   15| type LocalType = string;
+                        ^^^^^^ [1]
    importer.ts:25:14
    25| lt satisfies number; // ERROR
                     ^^^^^^ [2]
@@ -153,9 +153,9 @@ Cannot cast `t` to `string` because `NS.MyType` [1] is incompatible with `string
        ^
 
 References:
-   importer_namespace.ts:18:18
-   18| declare const t: NS.MyType;
-                        ^^^^^^^^^ [1]
+   exporter.ts:8:22
+    8| export type MyType = number;
+                            ^^^^^^ [1]
    importer_namespace.ts:20:13
    20| t satisfies string; // ERROR: number ~> string (proves the type resolved)
                    ^^^^^^ [2]
@@ -219,9 +219,9 @@ Cannot cast `a` to `string` because `FromType` [1] is incompatible with `string`
        ^
 
 References:
-   importer_reexport.ts:12:18
-   12| declare const a: FromType;
-                        ^^^^^^^^ [1]
+   exporter.ts:8:22
+    8| export type MyType = number;
+                            ^^^^^^ [1]
    importer_reexport.ts:14:13
    14| a satisfies string; // ERROR: number ~> string
                    ^^^^^^ [2]
@@ -312,9 +312,9 @@ Cannot cast `c` to `string` because `FromType` [1] is incompatible with `string`
        ^
 
 References:
-   importer_reexport.ts:36:18
-   36| declare const c: ImpType;
-                        ^^^^^^^ [1]
+   exporter.ts:8:22
+    8| export type MyType = number;
+                            ^^^^^^ [1]
    importer_reexport.ts:38:13
    38| c satisfies string; // ERROR: number ~> string
                    ^^^^^^ [2]

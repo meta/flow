@@ -28,9 +28,12 @@ Cannot instantiate `React.ComponentType` because in type argument `P`: `unknown`
 
    error_positions.js:10:95
     10| declare function bar<P>(x: React.ComponentType<{ m: number, ...P, ...}>): React.ComponentType<P>; // error: P is not known to be an object
-                                                                                                      ^ [1]
+                                                                                                      ^
 
 References:
+   error_positions.js:10:22
+    10| declare function bar<P>(x: React.ComponentType<{ m: number, ...P, ...}>): React.ComponentType<P>; // error: P is not known to be an object
+                             ^ [1]
    <BUILTINS>/react.js:728:50
    728|   declare export type ComponentType<in P extends interface {}> = component(...P);
                                                          ^^^^^^^^^^^^ [2]
@@ -42,16 +45,16 @@ Cannot call `foo` with `bar(...)` bound to `x` because `component(ref?: React.Re
 class `C` [2]. [incompatible-type]
 
    error_positions.js:14:5
-   14| foo(bar(C)) as F<typeof C>; // error on call
-           ^^^^^^
+    14| foo(bar(C)) as F<typeof C>; // error on call
+            ^^^^^^
 
 References:
-   error_positions.js:10:75
-   10| declare function bar<P>(x: React.ComponentType<{ m: number, ...P, ...}>): React.ComponentType<P>; // error: P is not known to be an object
-                                                                                 ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   error_positions.js:14:18
-   14| foo(bar(C)) as F<typeof C>; // error on call
-                        ^^^^^^^^ [2]
+   <BUILTINS>/react.js:728:66
+   728|   declare export type ComponentType<in P extends interface {}> = component(...P);
+                                                                         ^^^^^^^^^^^^^^^ [1]
+   error_positions.js:12:7
+    12| class C extends React.Component<{...}> {}
+              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- exact.js:12:35
@@ -64,9 +67,13 @@ Cannot assign object literal to `spread_inexact_first` because inexact object li
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   exact.js:12:29
-   12| const spread_inexact_first: Foo = {...foo_inexact, ...other}; // not OK
-                                   ^^^ [2]
+   exact.js:1:12
+                  v
+    1| type Foo = {
+    2|   bar: string,
+    3|   baz: number,
+    4| };
+       ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- exact.js:13:36
@@ -447,9 +454,9 @@ because interfaces do not track the own-ness of their properties. Try using an o
        ^^^^^^^^^^^ [1]
 
 References:
-   test9.js:4:23
-   4| declare const o_call: I_call;
-                            ^^^^^^ [2]
+   test9.js:1:11
+   1| interface I_call {
+                ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test9.js:11:2
@@ -463,9 +470,9 @@ because interfaces do not track the own-ness of their properties. Try using an o
         ^^^^^^^^^^^^ [1]
 
 References:
-   test9.js:10:24
-   10| declare const o_index: I_index;
-                              ^^^^^^^ [2]
+   test9.js:7:11
+    7| interface I_index {
+                 ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test9.js:12:2
@@ -479,9 +486,9 @@ because interfaces do not track the own-ness of their properties. Try using an o
         ^^^^^^^^^^^^ [1]
 
 References:
-   test9.js:10:24
-   10| declare const o_index: I_index;
-                              ^^^^^^^ [2]
+   test9.js:7:11
+    7| interface I_index {
+                 ^^^^^^^ [2]
 
 
 

@@ -12,12 +12,12 @@ References:
    <BUILTINS>/react.js:216:70
    216|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
                                                                              ^ [1]
-   global.js:1:77
-     1| declare const html: React.DetailedReactHTMLElement<{readonly role: string}, HTMLDivElement>;
-                                                                                    ^^^^^^^^^^^^^^ [2]
-   global.js:3:65
-     3| html as React.DetailedReactHTMLElement<{readonly role: string}, HTMLInputElement>; // error
-                                                                        ^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.global.d.ts:72:11
+    72| interface HTMLDivElement extends HTMLElement {}
+                  ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.global.d.ts:83:11
+    83| interface HTMLInputElement extends HTMLElement {}
+                  ^^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:4:9
@@ -39,9 +39,9 @@ Cannot cast `1` to `JSX.Element` because `1` [1] is incompatible with `ExactReac
        ^ [1]
 
 References:
-   test.js:10:6
-   10| 1 as JSX.Element; // error
-            ^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:11:1
@@ -49,13 +49,13 @@ Error --------------------------------------------------------------------------
 Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-function]
 
    test.js:11:1
-     11| jsx('div', {}); // error: like createElement, jsx cannot be called
-         ^^^
+    11| jsx('div', {}); // error: like createElement, jsx cannot be called
+        ^^^
 
 References:
-   <BUILTINS>/react.js:2231:29
-   2231|   declare export const jsx: React$CreateElement;
-                                     ^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:495:21
+   495| declare opaque type React$CreateElement;
+                            ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:12:1
@@ -63,13 +63,13 @@ Error --------------------------------------------------------------------------
 Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a-function]
 
    test.js:12:1
-     12| jsxDEV('div', {}); // error
-         ^^^^^^
+    12| jsxDEV('div', {}); // error
+        ^^^^^^
 
 References:
-   <BUILTINS>/react.js:2265:32
-   2265|   declare export const jsxDEV: React$CreateElement;
-                                        ^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:495:21
+   495| declare opaque type React$CreateElement;
+                            ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -107,23 +107,57 @@ References:
 Error ----------------------------------------------------------------------------------------------------- test.js:27:1
 
 Cannot cast `html` to `React.ReactElement<{readonly role: string}, React.FC<{}>>` because in type argument
-`ElementType` [1] > at least one member of `React.HTMLElementType` [2]: `"a"` [2] is incompatible with
-`component()` [3]. [incompatible-type]
+`ElementType` [1] > at least one member of `React.HTMLElementType` [2]: `"a"` [3] is incompatible with
+`component()` [4]. [incompatible-type]
 
    test.js:27:1
-    27| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
-        ^^^^
+     27| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
+         ^^^^
 
 References:
    <BUILTINS>/react.js:58:54
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                                                             ^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:216:91
-   216|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
-                                                                                                  ^^^^^^^^^^^^^^^ [2]
-   test.js:27:53
-    27| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
-                                                            ^^^^^^^^^^^^ [3]
+     58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                              ^^^^^^^^^^^ [1]
+   <BUILTINS>/react-dom.d.ts:1925:9
+                 v----
+   1925|         | "a"
+   1926|         | "abbr"
+   1927|         | "address"
+   1928|         | "area"
+   1929|         | "article"
+   1930|         | "aside"
+   1931|         | "audio"
+   1932|         | "b"
+   1933|         | "base"
+   1934|         | "bdi"
+   1935|         | "bdo"
+   1936|         | "big"
+   1937|         | "blockquote"
+   1938|         | "body"
+   1939|         | "br"
+       :
+   2028|         | "td"
+   2029|         | "textarea"
+   2030|         | "tfoot"
+   2031|         | "th"
+   2032|         | "thead"
+   2033|         | "time"
+   2034|         | "title"
+   2035|         | "tr"
+   2036|         | "track"
+   2037|         | "u"
+   2038|         | "ul"
+   2039|         | "var"
+   2040|         | "video"
+   2041|         | "wbr"
+   2042|         | "webview";
+                 ----------^ [2]
+   <BUILTINS>/react-dom.d.ts:1925:11
+   1925|         | "a"
+                   ^^^ [3]
+   <BUILTINS>/react.js:1029:63
+   1029|   declare export type FC<in P extends interface {} = {...}> = component(...P);
+                                                                       ^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:31:43
@@ -133,19 +167,19 @@ with `React.HTMLAttributes<HTMLDivElement>` [2]. For example, `number` [3] is in
 [incompatible-type]
 
    test.js:31:43
-     31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
-                                                   ^^^^^^^^^^^^^^ [1]
+    31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+                                                  ^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1007:62
-   1007|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
-                                                                      ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react-dom.d.ts:793:15
+   793|     interface HTMLAttributes<T> extends AriaAttributes, DOMAttributes<T> {
+                      ^^^^^^^^^^^^^^ [2]
    test.js:31:50
-     31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
-                                                          ^^^^^^ [3]
+    31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+                                                         ^^^^^^ [3]
    <BUILTINS>/react-dom.d.ts:825:27
-    825|         role?: AriaRole | undefined;
-                                   ^^^^^^^^^ [4]
+   825|         role?: AriaRole | undefined;
+                                  ^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:36:3
@@ -213,11 +247,11 @@ example, property `accept` is missing in `HTMLDivElement` [1] but exists in `HTM
        ^^^^^^
 
 References:
-   test.js:46:23
-   46| declare const divRef: React.ComponentRef<'div'>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:48:11
-   48| divRef as HTMLInputElement; // error
+   <BUILTINS>/react.global.d.ts:72:11
+   72| interface HTMLDivElement extends HTMLElement {}
+                 ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.global.d.ts:83:11
+   83| interface HTMLInputElement extends HTMLElement {}
                  ^^^^^^^^^^^^^^^^ [2]
 
 
@@ -230,9 +264,9 @@ Cannot cast `'a'` to `CtxVal` because `"a"` [1] is incompatible with `number` [2
        ^^^ [1]
 
 References:
-   test.js:52:8
-   52| 'a' as CtxVal; // error
-              ^^^^^^ [2]
+   test.js:49:34
+   49| declare const ctx: React.Context<number>;
+                                        ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:56:1
@@ -244,9 +278,9 @@ Cannot cast `'a'` to `RedState` because `"a"` [1] is incompatible with `number` 
        ^^^ [1]
 
 References:
-   test.js:56:8
-   56| 'a' as RedState; // error
-              ^^^^^^^^ [2]
+   test.js:53:34
+   53| declare const red: React.Reducer<number, string>;
+                                        ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:98:76
@@ -338,13 +372,13 @@ Cannot instantiate `React.ActionDispatch` because in type argument `ActionArg`: 
 but `Readonly<[action?: any]>` [2] has 0-1 elements. [invalid-tuple-arity]
 
    test.js:133:47
-    133| type BadActionDispatch = React.ActionDispatch<[number, string]>; // error: violates AnyActionArg
-                                                       ^^^^^^^^^^^^^^^^ [1]
+   133| type BadActionDispatch = React.ActionDispatch<[number, string]>; // error: violates AnyActionArg
+                                                      ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1224:59
-   1224|   declare export type ActionDispatch<in ActionArg extends AnyActionArg> = globalThis.React.ActionDispatch<ActionArg>;
-                                                                   ^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:439:32
+   439|   type AnyActionArg = Readonly<[action?: any]>;
+                                       ^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:140:7
@@ -399,9 +433,9 @@ Cannot call `React.useImperativeHandle` with `null` bound to `deps` because `nul
                                                           ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1803:14
-   1803|       deps?: DependencyList,
-                      ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:2148:27
+   2148|     type DependencyList = ReadonlyArray<unknown>;
+                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:164:29
@@ -414,9 +448,9 @@ Cannot call `React.useEffect` with `null` bound to `deps` because `null` [1] is 
                                      ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1748:14
-   1748|       deps?: DependencyList,
-                      ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:2148:27
+   2148|     type DependencyList = ReadonlyArray<unknown>;
+                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:165:35
@@ -429,9 +463,9 @@ Cannot call `React.useLayoutEffect` with `null` bound to `deps` because `null` [
                                            ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1769:14
-   1769|       deps?: DependencyList,
-                      ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:2148:27
+   2148|     type DependencyList = ReadonlyArray<unknown>;
+                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:166:38
@@ -444,9 +478,9 @@ Cannot call `React.useInsertionEffect` with `null` bound to `deps` because `null
                                               ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1849:14
-   1849|       deps?: DependencyList,
-                      ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:2148:27
+   2148|     type DependencyList = ReadonlyArray<unknown>;
+                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:173:2
@@ -489,9 +523,9 @@ References:
    test.js:178:1
    178| <Field value={1} />; // error: missing onChange
         ^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:176:23
-   176| const Field: React.FC<InputProps> = Input;
-                              ^^^^^^^^^^ [2]
+   node_modules/lib/index.d.ts:7:18
+     7| export interface InputProps {
+                         ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:180:21

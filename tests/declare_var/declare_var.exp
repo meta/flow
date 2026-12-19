@@ -7,9 +7,9 @@ Cannot cast `null` to `T` because `null` [1] is incompatible with `T` [2]. [inco
       ^^^^ [1]
 
 References:
-   test.js:4:9
-   4| null as T; // error: null ~> number
-              ^ [2]
+   test.js:6:10
+   6| type T = number;
+               ^^^^^^ [2]
 
 
 

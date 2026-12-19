@@ -250,16 +250,19 @@ References:
 Error -------------------------------------------------------------------------------------------------------- E.js:5:31
 
 Cannot assign function to `b` because property `apply` is read-only in `CallableFunction` [1] but writable in
-`{apply: any, ...}` [1]. [incompatible-variance]
+`{apply: any, ...}` [2]. [incompatible-variance]
 
    E.js:5:31
-   5| var b : { apply: any, ... } = function () {};
-                                    ^^^^^^^^^^^^^^
+     5| var b : { apply: any, ... } = function () {};
+                                      ^^^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/lib.es5.js:324:11
+   324| interface CallableFunction extends Function {
+                  ^^^^^^^^^^^^^^^^ [1]
    E.js:5:9
-   5| var b : { apply: any, ... } = function () {};
-              ^^^^^^^^^^^^^^^^^^^ [1]
+     5| var b : { apply: any, ... } = function () {};
+                ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------------- F.js:6:46
@@ -282,13 +285,13 @@ Error --------------------------------------------------------------------------
 Cannot call `x.toFixed` because property `toFixed` (did you mean `fixed`?) is missing in `String` [1]. [prop-missing]
 
    F.js:9:48
-   9| var c: { (x: string): string, ... } = (x) => x.toFixed()
-                                                     ^^^^^^^
+    9| var c: { (x: string): string, ... } = (x) => x.toFixed()
+                                                      ^^^^^^^
 
 References:
-   F.js:9:14
-   9| var c: { (x: string): string, ... } = (x) => x.toFixed()
-                   ^^^^^^ [1]
+   <BUILTINS>/lib.es2024.string.js:18:11
+   18| interface String {
+                 ^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------------- G.js:5:1
@@ -325,9 +328,12 @@ object literal [1] but exists in `O` [2]. [incompatible-type]
        ^^ [1]
 
 References:
-   internal_slot.js:5:9
-   5| ({}) as O; // err: no callable property
-              ^ [2]
+   internal_slot.js:1:10
+               v
+   1| type O = {
+   2|   [[call]](): undefined;
+   3|  ...}
+       ---^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- internal_slot.js:6:2
@@ -367,9 +373,9 @@ object literal [1] but exists in `{(): undefined, ...}` [2]. [incompatible-type]
         ^^ [1]
 
 References:
-   internal_slot.js:13:9
-   13| ({}) as I; // err: no callable property
-               ^ [2]
+   internal_slot.js:9:11
+    9| interface I {
+                 ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- internal_slot.js:14:2

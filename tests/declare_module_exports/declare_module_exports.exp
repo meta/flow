@@ -34,9 +34,9 @@ Cannot cast `42` to `str2` because `42` [1] is incompatible with `str2` [2]. [in
        ^^ [1]
 
 References:
-   main.js:10:7
-   10| 42 as str2; // Error: number ~> string
-             ^^^^ [2]
+   flow-typed/libs.js:12:23
+   12|   declare type str2 = string;
+                             ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:19:1
@@ -118,9 +118,9 @@ Cannot cast `"str"` to `BT` because `"str"` [1] is incompatible with `AT` [2]. [
        ^^^^^ [1]
 
 References:
-   main.js:33:10
-   33| "str" as BT; // Error: string ~> number
-                ^^ [2]
+   flow-typed/AB.js:4:28
+    4|   declare export type AT = number;
+                                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:38:1
@@ -132,9 +132,9 @@ Cannot cast `42` to `BDefault` because `42` [1] is incompatible with `BDefault` 
        ^^ [1]
 
 References:
-   main.js:38:7
-   38| 42 as BDefault; // Error: number ~> Def
-             ^^^^^^^^ [2]
+   flow-typed/AB.js:11:17
+   11|   declare class Def { thisIsBDefault: true; }
+                       ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- main.js:54:1
@@ -143,9 +143,12 @@ Cannot cast `new E()` to `empty` because `BDefault` [1] is incompatible with `em
 
    main.js:54:1
    54| new E() as empty; // error
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
+   flow-typed/AB.js:11:17
+   11|   declare class Def { thisIsBDefault: true; }
+                       ^^^ [1]
    main.js:54:12
    54| new E() as empty; // error
                   ^^^^^ [2]

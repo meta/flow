@@ -8,12 +8,12 @@ exists in `ArrayLike<unknown>` [2]. [incompatible-type]
                       ^^
 
 References:
-   apply.js:3:11
-     3| const it: Iterable<number> = [7, 8, 9];
-                  ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:330:27
-   330|     apply<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, args?: A): R;
-                                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
+   <BUILTINS>/misc.js:286:11
+   286| interface ArrayLike<out T> {}
+                  ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- iterables.js:2:5
@@ -25,9 +25,9 @@ Error --------------------------------------------------------------------------
              ^^
 
 References:
-   iterables.js:1:11
-      1| const it: Iterable<number> = [7, 8, 9];
-                   ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+    238| interface Iterable<out T, out TReturn, in TNext> {}
+                   ^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -43,9 +43,9 @@ Cannot call `f` because `Iterable<number, any, any>` [1] is incompatible with `R
               ^^
 
 References:
-   iterables.js:1:11
-      1| const it: Iterable<number> = [7, 8, 9];
-                   ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+    238| interface Iterable<out T, out TReturn, in TNext> {}
+                   ^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -62,9 +62,9 @@ Cannot call `f.bind` because: [incompatible-type]
            ^^^^
 
 References:
-   iterables.js:1:11
-      1| const it: Iterable<number> = [7, 8, 9];
-                   ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+    238| interface Iterable<out T, out TReturn, in TNext> {}
+                   ^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -82,9 +82,9 @@ Error --------------------------------------------------------------------------
              ^^^
 
 References:
-   opaque.js:6:30
-      6| export const opaqueIterable: OpaqueIterable = [];
-                                      ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+    238| interface Iterable<out T, out TReturn, in TNext> {}
+                   ^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -100,9 +100,9 @@ Cannot call `f` because `Iterable<number, any, any>` [1] is incompatible with `R
               ^^^
 
 References:
-   opaque.js:6:30
-      6| export const opaqueIterable: OpaqueIterable = [];
-                                      ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+    238| interface Iterable<out T, out TReturn, in TNext> {}
+                   ^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -122,9 +122,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
            ^^^^
 
 References:
-   opaque.js:6:30
-      6| export const opaqueIterable: OpaqueIterable = [];
-                                      ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+    238| interface Iterable<out T, out TReturn, in TNext> {}
+                   ^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -142,9 +142,9 @@ Error --------------------------------------------------------------------------
               ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:181:62
-    181|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
-                                                                      ^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+    220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                   ^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -159,9 +159,9 @@ Error --------------------------------------------------------------------------
               ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:181:62
-    181|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
-                                                                      ^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+    220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                   ^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -176,9 +176,9 @@ Cannot call `f` because `Map<string, string>` [1] is incompatible with `Readonly
               ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:181:62
-    181|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
-                                                                      ^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+    220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                   ^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -193,9 +193,9 @@ Cannot call `f` because `Map<string, string>` [1] is incompatible with `Readonly
               ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:181:62
-    181|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
-                                                                      ^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+    220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                   ^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]

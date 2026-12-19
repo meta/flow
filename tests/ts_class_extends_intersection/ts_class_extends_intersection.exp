@@ -105,9 +105,9 @@ Cannot get `mixesSelf.nope` because property `nope` is missing in `MixesSelf` [1
                  ^^^^
 
 References:
-   cycles.js:50:26
-   50| declare const mixesSelf: MixesSelf;
-                                ^^^^^^^^^ [1]
+   cycles.d.ts:33:22
+   33| export declare class MixesSelf extends RMixesSelf {}
+                            ^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- cycles.js:59:22
@@ -119,9 +119,9 @@ Cannot get `(new LocalMixesSelf()).nope` because property `nope` is missing in `
                             ^^^^
 
 References:
-   cycles.js:59:1
-   59| new LocalMixesSelf().nope; // error
-       ^^^^^^^^^^^^^^^^^^^^ [1]
+   cycles.js:57:7
+   57| class LocalMixesSelf extends RLocalMixesSelf {}
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- cycles.js:62:1
@@ -131,12 +131,15 @@ Cannot cast `new LocalMixesSelf()` to `MI` because property `mi` is missing in `
 
    cycles.js:62:1
    62| new LocalMixesSelf() as MI; // error
-       ^^^^^^^^^^^^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   cycles.js:62:25
-   62| new LocalMixesSelf() as MI; // error
-                               ^^ [2]
+   cycles.js:57:7
+   57| class LocalMixesSelf extends RLocalMixesSelf {}
+             ^^^^^^^^^^^^^^ [1]
+   cycles.js:16:11
+   16| interface MI {
+                 ^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- cycles.js:64:6
@@ -205,9 +208,9 @@ Cannot get `cycleA.nope` because property `nope` is missing in `CycleA` [1]. [pr
                ^^^^
 
 References:
-   cycles.js:107:23
-   107| declare const cycleA: CycleA;
-                              ^^^^^^ [1]
+   cycles.js:105:11
+   105| interface CycleA extends CycleB, X {}
+                  ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- cycles.js:111:1
@@ -219,12 +222,12 @@ Cannot cast `cycleA` to `Other` because `CycleA` [1] is incompatible with `Other
         ^^^^^^
 
 References:
-   cycles.js:107:23
-   107| declare const cycleA: CycleA;
-                              ^^^^^^ [1]
-   cycles.js:111:11
-   111| cycleA as Other; // error
-                  ^^^^^ [2]
+   cycles.js:105:11
+   105| interface CycleA extends CycleB, X {}
+                  ^^^^^^ [1]
+   cycles.js:13:15
+    13| declare class Other {
+                      ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- cycles.js:129:9
@@ -236,9 +239,9 @@ Cannot get `wrapped.nope` because property `nope` is missing in `Wraps<Wraps<X>>
                 ^^^^
 
 References:
-   cycles.js:127:24
-   127| declare const wrapped: Wraps<Wraps<X>>;
-                               ^^^^^^^^^^^^^^^ [1]
+   cycles.js:124:11
+   124| interface Wraps<T extends interface {}> extends Id<T> {
+                  ^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- cycles.js:130:1
@@ -251,12 +254,12 @@ Cannot cast `wrapped` to `Y` because property `y` is missing in `Wraps<Wraps<X>>
         ^^^^^^^
 
 References:
-   cycles.js:127:24
-   127| declare const wrapped: Wraps<Wraps<X>>;
-                               ^^^^^^^^^^^^^^^ [1]
-   cycles.js:130:12
-   130| wrapped as Y; // error
-                   ^ [2]
+   cycles.js:124:11
+   124| interface Wraps<T extends interface {}> extends Id<T> {
+                  ^^^^^ [1]
+   cycles.js:102:11
+   102| interface Y {
+                  ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- importer.js:18:1
@@ -520,8 +523,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- local.js:38:7
 
-Cannot extend `{a: number, b: string, ...}` [1] with `FromNotCtor` [2] because `{a: number, b: string, ...}` [1] is not
-inheritable. [incompatible-use]
+Cannot extend `{a: number, ...} & {b: string, ...}` [1] with `FromNotCtor` [2] because `{a: number, b: string, ...}` [3]
+is not inheritable. [incompatible-use]
 
    local.js:38:7
    38| class FromNotCtor extends NotCtor {} // error: no construct signature
@@ -531,6 +534,9 @@ References:
    local.js:38:27
    38| class FromNotCtor extends NotCtor {} // error: no construct signature
                                  ^^^^^^^ [1]
+   local.js:37:24
+   37| declare const NotCtor: {a: number, ...} & {b: string, ...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:45:7
@@ -664,9 +670,9 @@ Cannot get `(new FromMixedOrA()).m` because property `m` is missing in `FromMixe
                            ^
 
 References:
-   local.js:118:1
-   118| new FromMixedOrA().m as boolean; // error: `m` is missing when extending `A`
-        ^^^^^^^^^^^^^^^^^^ [1]
+   local.js:117:7
+   117| class FromMixedOrA extends MixedOrA {}
+              ^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- local.js:130:17
@@ -678,9 +684,9 @@ Cannot get `(new FromGBoth()).gb` because property `gb` is missing in `FromGBoth
                         ^^
 
 References:
-   local.js:130:1
-   130| new FromGBoth().gb; // error: `gb` is missing in `FromGBoth`
-        ^^^^^^^^^^^^^^^ [1]
+   local.js:129:7
+   129| class FromGBoth extends GBoth<string> {}
+              ^^^^^^^^^ [1]
 
 
 

@@ -8,16 +8,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
 
    consumer.ts:8:26
-    8| export const s: string = myWin.mid.leaf;
-                                ^^^^^^^^^^^^^^
+   8| export const s: string = myWin.mid.leaf;
+                               ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+   1| export type Leaf = number;
+                         ^^^^^^ [1]
    consumer.ts:8:17
-    8| export const s: string = myWin.mid.leaf;
-                       ^^^^^^ [2]
+   8| export const s: string = myWin.mid.leaf;
+                      ^^^^^^ [2]
 
 
 
@@ -29,16 +29,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
 
    consumer.ts:8:26
-    8| export const s: string = myWin.mid.leaf;
-                                ^^^^^^^^^^^^^^
+   8| export const s: string = myWin.mid.leaf;
+                               ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+   1| export type Leaf = number;
+                         ^^^^^^ [1]
    consumer.ts:8:17
-    8| export const s: string = myWin.mid.leaf;
-                       ^^^^^^ [2]
+   8| export const s: string = myWin.mid.leaf;
+                      ^^^^^^ [2]
 
 
 
@@ -48,16 +48,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
 
    consumer.ts:8:26
-    8| export const s: string = myWin.mid.leaf;
-                                ^^^^^^^^^^^^^^
+   8| export const s: string = myWin.mid.leaf;
+                               ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+   1| export type Leaf = number;
+                         ^^^^^^ [1]
    consumer.ts:8:17
-    8| export const s: string = myWin.mid.leaf;
-                       ^^^^^^ [2]
+   8| export const s: string = myWin.mid.leaf;
+                      ^^^^^^ [2]
 
 
 
@@ -69,16 +69,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `number` [2]. [incompatible-type]
 
    consumer.ts:1:26
-    1| export const s: number = myWin.mid.leaf;
-                                ^^^^^^^^^^^^^^
+   1| export const s: number = myWin.mid.leaf;
+                               ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:8:20
+   8| export type Leaf = string;
+                         ^^^^^^ [1]
    consumer.ts:1:17
-    1| export const s: number = myWin.mid.leaf;
-                       ^^^^^^ [2]
+   1| export const s: number = myWin.mid.leaf;
+                      ^^^^^^ [2]
 
 
 
@@ -88,16 +88,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `number` [2]. [incompatible-type]
 
    consumer.ts:1:26
-    1| export const s: number = myWin.mid.leaf;
-                                ^^^^^^^^^^^^^^
+   1| export const s: number = myWin.mid.leaf;
+                               ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:8:20
+   8| export type Leaf = string;
+                         ^^^^^^ [1]
    consumer.ts:1:17
-    1| export const s: number = myWin.mid.leaf;
-                       ^^^^^^ [2]
+   1| export const s: number = myWin.mid.leaf;
+                      ^^^^^^ [2]
 
 
 
@@ -110,16 +110,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
 
    consumer.ts:8:26
-    8| export const s: string = myWin.mid.leaf;
-                                ^^^^^^^^^^^^^^
+   8| export const s: string = myWin.mid.leaf;
+                               ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+   1| export type Leaf = number;
+                         ^^^^^^ [1]
    consumer.ts:8:17
-    8| export const s: string = myWin.mid.leaf;
-                       ^^^^^^ [2]
+   8| export const s: string = myWin.mid.leaf;
+                      ^^^^^^ [2]
 
 
 
@@ -132,16 +132,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
 
    consumer.ts:8:26
-    8| export const s: string = myWin.mid.leaf;
-                                ^^^^^^^^^^^^^^
+   8| export const s: string = myWin.mid.leaf;
+                               ^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+   1| export type Leaf = number;
+                         ^^^^^^ [1]
    consumer.ts:8:17
-    8| export const s: string = myWin.mid.leaf;
-                       ^^^^^^ [2]
+   8| export const s: string = myWin.mid.leaf;
+                      ^^^^^^ [2]
 
 
 

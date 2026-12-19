@@ -28,7 +28,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- test.js:16:11
 
 Cannot extend `Options` [1] with `Narrowed` [2] because property `name` is read-only in `Narrowed` [3] but writable in
-`Options` [1]. [incompatible-variance]
+`Options` [4]. [incompatible-variance]
 
    test.js:16:11
    16| interface Narrowed extends Options { // ERROR: `name` is read-only here but writable in `Options`
@@ -44,6 +44,9 @@ References:
    17|   readonly name: string;
    18| }
        ^ [2]
+   test.js:10:11
+   10| interface Options {
+                 ^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:23:1

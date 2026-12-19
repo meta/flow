@@ -174,12 +174,12 @@ example, property `sub` is missing in `Node` [3] but exists in `Sub` [4]. [incom
                   ^^^^^^^^^^^^^^ [1]
 
 References:
-   declare_class_tparam_bound.d.ts:13:20
-   13|   config<C extends Config<this>>(config: C): C;
-                          ^^^^^^^^^^^^ [2]
-   declare_class_tparam_bound_import.ts:10:21
-   10| declare const node: Node;
-                           ^^^^ [3]
+   declare_class_tparam_bound.d.ts:9:11
+    9| interface Config<T extends Base> { node: T; }
+                 ^^^^^^ [2]
+   declare_class_tparam_bound.d.ts:12:22
+   12| export declare class Node extends Base {
+                            ^^^^ [3]
    declare_class_tparam_bound.d.ts:19:22
    19| export declare class Sub extends Node { sub: string; }
                             ^^^ [4]
@@ -194,9 +194,9 @@ Cannot return `rigid<...>(...)` because `unknown` [1] is incompatible with `numb
                 ^^^^^^^^^^^^^^^^
 
 References:
-   declare_class_tparam_bound_import.ts:30:37
+   declare_class_tparam_bound_import.ts:30:16
    30| function rigid<V>(v: V): <T extends V>(x: T) => T {
-                                           ^ [1]
+                      ^ [1]
    declare_class_tparam_bound_import.ts:31:16
    31|   return rigid<number>(1); // ERROR
                       ^^^^^^ [2]
@@ -229,12 +229,12 @@ example, property `sub` is missing in `Node` [3] but exists in `Sub` [4]. [incom
                   ^^^^^^^^^^^^^^ [1]
 
 References:
-   declare_class_tparam_bound_same_file.ts:12:20
-   12|   config<C extends Config<this>>(config: C): C;
-                          ^^^^^^^^^^^^ [2]
-   declare_class_tparam_bound_same_file.ts:17:21
-   17| declare const node: Node;
-                           ^^^^ [3]
+   declare_class_tparam_bound_same_file.ts:9:11
+    9| interface Config<T extends Base> { node: T; }
+                 ^^^^^^ [2]
+   declare_class_tparam_bound_same_file.ts:11:15
+   11| declare class Node extends Base {
+                     ^^^^ [3]
    declare_class_tparam_bound_same_file.ts:15:15
    15| declare class Sub extends Node { sub: string; }
                      ^^^ [4]
@@ -272,55 +272,64 @@ References:
                               ^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------ import_type_ts.ts:10:12
+Error ------------------------------------------------------------------------------------------- import_type_ts.ts:10:3
 
 Cannot implement `I` [1] with `BadCMT` because in property `clone` > the return value: `I` [2] is incompatible with
 `this` [3]. [incompatible-type]
 
-   import_type_ts.ts:10:12
+   import_type_ts.ts:10:3
    10|   clone(): I { return this; }      // ERROR — must return `this`, not `I`
-                  ^ [2]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    import_type_ts.ts:9:25
     9| class BadCMT implements I {
                                ^ [1]
+   module.ts:1:18
+    1| export interface I { clone(): this; }
+                        ^ [2]
    module.ts:1:31
     1| export interface I { clone(): this; }
                                      ^^^^ [3]
 
 
-Error ----------------------------------------------------------------------------------------- import_value_ts.ts:14:12
+Error ------------------------------------------------------------------------------------------ import_value_ts.ts:14:3
 
 Cannot implement `I` [1] with `BadCM` because in property `clone` > the return value: `I` [2] is incompatible with
 `this` [3]. [incompatible-type]
 
-   import_value_ts.ts:14:12
+   import_value_ts.ts:14:3
    14|   clone(): I { return this; }      // ERROR — must return `this`, not `I`
-                  ^ [2]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    import_value_ts.ts:13:24
    13| class BadCM implements I {
                               ^ [1]
+   module.ts:1:18
+    1| export interface I { clone(): this; }
+                        ^ [2]
    module.ts:1:31
     1| export interface I { clone(): this; }
                                      ^^^^ [3]
 
 
-Error ----------------------------------------------------------------------------------------- import_value_ts.ts:24:12
+Error ------------------------------------------------------------------------------------------ import_value_ts.ts:24:3
 
 Cannot implement `IBox<number>` [1] with `BadGen` because in property `clone` > the return value: `IBox<number>` [2] is
 incompatible with `this` [3]. [incompatible-type]
 
-   import_value_ts.ts:24:12
+   import_value_ts.ts:24:3
    24|   clone(): IBox<number> { return this; } // ERROR — must return `this`, not `IBox<number>`
-                  ^^^^^^^^^^^^ [2]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    import_value_ts.ts:22:25
    22| class BadGen implements IBox<number> {
                                ^^^^^^^^^^^^ [1]
+   module.ts:2:18
+    2| export interface IBox<T> { value(): T; clone(): this; }
+                        ^^^^ [2]
    module.ts:2:49
     2| export interface IBox<T> { value(): T; clone(): this; }
                                                        ^^^^ [3]

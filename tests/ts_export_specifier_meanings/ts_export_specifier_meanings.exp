@@ -73,9 +73,9 @@ Cannot cast `1` to `Late` because `1` [1] is incompatible with `Late` [2]. [inco
        ^ [1]
 
 References:
-   test.js:23:6
-   23| 1 as Late; // ERROR
-            ^^^^ [2]
+   exporter.ts:9:13
+    9| type Late = string;
+                   ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:26:1

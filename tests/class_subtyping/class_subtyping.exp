@@ -4,12 +4,15 @@ Cannot assign `new C()` to `y` because `C` [1] is incompatible with `B` [2]. [in
 
    test2.js:7:14
    7| var y: I.B = new C();
-                   ^^^^^^^ [1]
+                   ^^^^^^^
 
 References:
-   test2.js:7:8
-   7| var y: I.B = new C();
-             ^^^ [2]
+   test2.js:4:7
+   4| class C extends I.A {}
+            ^ [1]
+   test.js:3:7
+   3| class B {}
+            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test3.js:6:44
@@ -64,9 +67,9 @@ Cannot call `foo` with object literal bound to `x` because property `f` is missi
                          ^^^^^^^^^ [1]
 
 References:
-   test4.js:7:16
-   7| foo(new C as C<O>, { f_: 0 });
-                     ^ [2]
+   test4.js:5:10
+   5| type O = { f: number, ... };
+               ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test4.js:13:12
@@ -79,9 +82,9 @@ Cannot call `foo` with object literal bound to `x` because property `f` is missi
                   ^^^^^^^^^ [1]
 
 References:
-   test4.js:9:19
-    9| class D extends C<O> {
-                         ^ [2]
+   test4.js:5:10
+    5| type O = { f: number, ... };
+                ^^^^^^^^^^^^^^^^^^ [2]
 
 
 

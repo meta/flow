@@ -7,9 +7,9 @@ Cannot get `any.yep2` because property `yep2` (did you mean `yep1`?) is missing 
                                                          ^^^^
 
 References:
-   class.js:9:21
-   9| (any as NonNullable<React.ElementRef<Class<Foo>>>).yep2; // Error
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   class.js:5:7
+   5| class Foo extends React.Component<{}, void> {yep1: boolean}
+            ^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- class.js:10:52
@@ -21,9 +21,9 @@ Cannot get `any.nope` because property `nope` is missing in `Foo` [1]. [prop-mis
                                                           ^^^^
 
 References:
-   class.js:10:21
-   10| (any as NonNullable<React.ElementRef<Class<Foo>>>).nope; // Error
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   class.js:5:7
+    5| class Foo extends React.Component<{}, void> {yep1: boolean}
+             ^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- class.js:11:52
@@ -35,9 +35,9 @@ Cannot get `any.yep1` because property `yep1` (did you mean `yep2`?) is missing 
                                                           ^^^^
 
 References:
-   class.js:11:21
-   11| (any as NonNullable<React.ElementRef<Class<Bar>>>).yep1; // Error
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   class.js:6:7
+    6| class Bar extends React.Component<{}, void> {yep2: boolean}
+             ^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- class.js:13:52
@@ -49,9 +49,9 @@ Cannot get `any.nope` because property `nope` is missing in `Bar` [1]. [prop-mis
                                                           ^^^^
 
 References:
-   class.js:13:21
-   13| (any as NonNullable<React.ElementRef<Class<Bar>>>).nope; // Error
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   class.js:6:7
+    6| class Bar extends React.Component<{}, void> {yep2: boolean}
+             ^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- function.js:5:39
@@ -59,13 +59,13 @@ Error --------------------------------------------------------------------------
 Cannot get `any.nope` because property `nope` is missing in `undefined` [1]. [incompatible-use]
 
    function.js:5:39
-   5| (any as React.ElementRef<typeof Foo>).nope; // Error
-                                            ^^^^
+     5| (any as React.ElementRef<typeof Foo>).nope; // Error
+                                              ^^^^
 
 References:
-   function.js:5:9
-   5| (any as React.ElementRef<typeof Foo>).nope; // Error
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:137:11
+   137|         : undefined
+                  ^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- generic.js:26:63
@@ -79,12 +79,26 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 
    generic.js:26:63
     26| function stringBound<T extends string>(inst: React.ElementRef<T>): void { // Error: `T` may not be an intrinsic element
-                                                                      ^ [2]
+                                                                      ^
 
 References:
-   <BUILTINS>/react.js:770:50
-   770|   declare export type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = React.ElementRef<C>;
-                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   lib/jsx.js:1:35
+                                          v
+     1| type React$JSXIntrinsicElements = {
+     2|   foo: {
+     3|     ref?: React.RefSetter<{yep1: true, ...}>,
+     4|     ...
+     5|   },
+     6|   bar: {
+     7|     ref?: React.RefSetter<{yep2: true, ...}>,
+     8|     ...
+     9|   },
+    10|   ...
+    11| };
+        ^ [1]
+   generic.js:26:32
+    26| function stringBound<T extends string>(inst: React.ElementRef<T>): void { // Error: `T` may not be an intrinsic element
+                                       ^^^^^^ [2]
    <BUILTINS>/react.js:770:79
    770|   declare export type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = React.ElementRef<C>;
                                                                                       ^^^^^^^^^^^^^^^^^^^ [3]
@@ -100,9 +114,9 @@ Cannot get `any.yep2` because property `yep2` (did you mean `yep1`?) is missing 
                                        ^^^^
 
 References:
-   intrinsic.js:4:9
-   4| (any as React.ElementRef<'foo'>).yep2; // Error
-              ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   lib/jsx.js:3:27
+   3|     ref?: React.RefSetter<{yep1: true, ...}>,
+                                ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ intrinsic.js:5:34
@@ -114,9 +128,9 @@ Cannot get `any.nope` because property `nope` is missing in `{yep1: true, ...}` 
                                        ^^^^
 
 References:
-   intrinsic.js:5:9
-   5| (any as React.ElementRef<'foo'>).nope; // Error
-              ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   lib/jsx.js:3:27
+   3|     ref?: React.RefSetter<{yep1: true, ...}>,
+                                ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ intrinsic.js:6:34
@@ -129,9 +143,9 @@ Cannot get `any.yep1` because property `yep1` (did you mean `yep2`?) is missing 
                                        ^^^^
 
 References:
-   intrinsic.js:6:9
-   6| (any as React.ElementRef<'bar'>).yep1; // Error
-              ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   lib/jsx.js:7:27
+   7|     ref?: React.RefSetter<{yep2: true, ...}>,
+                                ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ intrinsic.js:8:34
@@ -143,9 +157,9 @@ Cannot get `any.nope` because property `nope` is missing in `{yep2: true, ...}` 
                                        ^^^^
 
 References:
-   intrinsic.js:8:9
-   8| (any as React.ElementRef<'bar'>).nope; // Error
-              ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   lib/jsx.js:7:27
+   7|     ref?: React.RefSetter<{yep2: true, ...}>,
+                                ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ intrinsic.js:9:26
@@ -162,9 +176,20 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                  ^^^^^ [2]
 
 References:
-   <BUILTINS>/react.js:132:35
-   132|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
-                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   lib/jsx.js:1:35
+                                          v
+     1| type React$JSXIntrinsicElements = {
+     2|   foo: {
+     3|     ref?: React.RefSetter<{yep1: true, ...}>,
+     4|     ...
+     5|   },
+     6|   bar: {
+     7|     ref?: React.RefSetter<{yep2: true, ...}>,
+     8|     ...
+     9|   },
+    10|   ...
+    11| };
+        ^ [1]
    <BUILTINS>/react.js:132:64
    132|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
                                                                        ^^^^^^^^^^^^^^^^^^^ [3]
@@ -184,12 +209,23 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                            ^^^^^ [2]
 
 References:
-   <BUILTINS>/react.js:93:30
-   93|   type RefOf<E extends keyof React$JSXIntrinsicElements | MixedElement | React$RendersExactly<React$ElementType>> = E extends ExactReactElement_DEPRECATED<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? ElementRef<C> : E extends React$RendersExactly<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? ElementRef<C> : (E extends keyof React$JSXIntrinsicElements ? ElementRef<E> : empty);
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:93:59
-   93|   type RefOf<E extends keyof React$JSXIntrinsicElements | MixedElement | React$RendersExactly<React$ElementType>> = E extends ExactReactElement_DEPRECATED<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? ElementRef<C> : E extends React$RendersExactly<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? ElementRef<C> : (E extends keyof React$JSXIntrinsicElements ? ElementRef<E> : empty);
-                                                                 ^^^^^^^^^^^^ [3]
+   lib/jsx.js:1:35
+                                         v
+    1| type React$JSXIntrinsicElements = {
+    2|   foo: {
+    3|     ref?: React.RefSetter<{yep1: true, ...}>,
+    4|     ...
+    5|   },
+    6|   bar: {
+    7|     ref?: React.RefSetter<{yep2: true, ...}>,
+    8|     ...
+    9|   },
+   10|   ...
+   11| };
+       ^ [1]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 

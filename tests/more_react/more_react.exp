@@ -11,9 +11,9 @@ References:
    inexact_config.js:12:12
    12| const _c = <Component2 foo={3} bar={3} />; // error
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   inexact_config.js:10:29
-   10| function Component2(props : Props) : React.Node { return null; }
-                                   ^^^^^ [2]
+   inexact_config.js:9:14
+    9| type Props = {}
+                    ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ inexact_config.js:13:13
@@ -29,9 +29,9 @@ References:
    inexact_config.js:13:12
    13| const _d = <Component2>{"foo"}</Component2>; //error
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   inexact_config.js:10:29
-   10| function Component2(props : Props) : React.Node { return null; }
-                                   ^^^^^ [2]
+   inexact_config.js:9:14
+    9| type Props = {}
+                    ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ inexact_config.js:22:13
@@ -73,7 +73,7 @@ References:
 Error -------------------------------------------------------------------------------------------- inexact_props.js:19:2
 
 Cannot create `B` element because property `z` is extra in `{x: 4, y: "hello", z: 3}` [1] but missing in
-`{readonly ref?: React.RefSetter<B>, readonly x: number, readonly y: string}` [2]. Exact objects do not accept extra
+`{readonly ref?: React.RefSetter<B>, readonly x: number, readonly y: string}` [1]. Exact objects do not accept extra
 props. [incompatible-type]
 
    inexact_props.js:19:2
@@ -84,9 +84,6 @@ References:
    inexact_props.js:19:1
    19| <B x={4} y={"hello"} z={3}></B>; // error
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   inexact_props.js:16:7
-   16| class B extends React.Component<Props2> {}
-             ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- inexact_props.js:44:34

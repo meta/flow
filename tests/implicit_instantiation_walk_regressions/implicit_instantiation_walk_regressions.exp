@@ -55,9 +55,14 @@ References:
    class_component_default_props.js:19:1
    19| <Boundary extra={1}><div /></Boundary>; // error: `extra` is not a prop of `Boundary`
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   class_component_default_props.js:9:31
-    9| class Boundary<TProps extends Props = Props> extends React.PureComponent<TProps> {
-                                     ^^^^^ [2]
+   class_component_default_props.js:3:23
+                             v
+    3| type Props = Readonly<{
+    4|   children: React.Node,
+    5|   fallback?: null | ((error: string) => React.Node),
+    6|   resetCount?: number,
+    7| }>;
+       ^ [2]
 
 
 Error -------------------------------------------------------------------------------- class_extends_constructor.js:10:1
@@ -282,7 +287,7 @@ References:
                                   ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- filter_optional_property.js:8:7
+Error ---------------------------------------------------------------------------------- filter_optional_property.js:8:1
 
 Cannot cast `[...].filter(...)` to `Array<string>` because in array element: `undefined` [1] is not exactly the same as
 `string` [2]. [incompatible-type]
@@ -292,11 +297,14 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<string>` [4] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   filter_optional_property.js:8:7
+   filter_optional_property.js:8:1
       8| [o.a, o.b].filter(v => v === undefined) as Array<string>; // error
-               ^^^ [1]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   filter_optional_property.js:4:34
+      4| declare const o: {a: string, b?: string};
+                                          ^^^^^^ [1]
    filter_optional_property.js:8:50
       8| [o.a, o.b].filter(v => v === undefined) as Array<string>; // error
                                                           ^^^^^^ [2]
@@ -792,9 +800,9 @@ Cannot cast `valFromOption(...)` to `empty` because `unknown` [1] is incompatibl
          ^^^^^^^^^^^^^^^^
 
 References:
-   generic_alias_application.js:8:18
+   generic_alias_application.js:8:12
     8| function f<A>(x: A, g: (v: A) => void) {
-                        ^ [1]
+                  ^ [1]
    generic_alias_application.js:13:23
    13|   valFromOption(x) as empty; // error
                              ^^^^^ [2]
@@ -802,16 +810,16 @@ References:
 
 Error -------------------------------------------------------------------------------- generic_alias_application.js:28:3
 
-Cannot cast `leafOf(...)` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `leafOf(...)` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    generic_alias_application.js:28:3
    28|   leafOf(o) as empty; // ERROR: T
          ^^^^^^^^^
 
 References:
-   generic_alias_application.js:26:69
+   generic_alias_application.js:26:37
    26| function throughParameter<T extends string | number, B extends Tree<T>, O extends B>(o: O) {
-                                                                           ^ [1]
+                                           ^^^^^^ [1]
    generic_alias_application.js:28:16
    28|   leafOf(o) as empty; // ERROR: T
                       ^^^^^ [2]
@@ -819,18 +827,35 @@ References:
 
 Error -------------------------------------------------------------------------------- generic_alias_application.js:28:3
 
-Cannot cast `leafOf(...)` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `leafOf(...)` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    generic_alias_application.js:28:3
    28|   leafOf(o) as empty; // ERROR: T
          ^^^^^^^^^
 
 References:
-   generic_alias_application.js:26:69
+   generic_alias_application.js:26:46
    26| function throughParameter<T extends string | number, B extends Tree<T>, O extends B>(o: O) {
-                                                                           ^ [1]
+                                                    ^^^^^^ [1]
    generic_alias_application.js:28:16
    28|   leafOf(o) as empty; // ERROR: T
+                      ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------- generic_alias_application.js:35:3
+
+Cannot cast `leafOf(...)` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   generic_alias_application.js:35:3
+   35|   leafOf(o) as empty; // ERROR: T
+         ^^^^^^^^^
+
+References:
+   generic_alias_application.js:33:33
+   33| function throughAlias<T extends string | number, O extends TreeAlias<T>>(o: O) {
+                                       ^^^^^^ [1]
+   generic_alias_application.js:35:16
+   35|   leafOf(o) as empty; // ERROR: T
                       ^^^^^ [2]
 
 
@@ -843,26 +868,9 @@ Cannot cast `leafOf(...)` to `empty` because `number` [1] is incompatible with `
          ^^^^^^^^^
 
 References:
-   generic_alias_application.js:32:26
-   32| type TreeAlias<T> = Tree<T>;
-                                ^ [1]
-   generic_alias_application.js:35:16
-   35|   leafOf(o) as empty; // ERROR: T
-                      ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------- generic_alias_application.js:35:3
-
-Cannot cast `leafOf(...)` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   generic_alias_application.js:35:3
-   35|   leafOf(o) as empty; // ERROR: T
-         ^^^^^^^^^
-
-References:
-   generic_alias_application.js:32:26
-   32| type TreeAlias<T> = Tree<T>;
-                                ^ [1]
+   generic_alias_application.js:33:42
+   33| function throughAlias<T extends string | number, O extends TreeAlias<T>>(o: O) {
+                                                ^^^^^^ [1]
    generic_alias_application.js:35:16
    35|   leafOf(o) as empty; // ERROR: T
                       ^^^^^ [2]
@@ -884,9 +892,9 @@ References:
    generic_callback.js:16:36
    16| promise.then(<C>(schema: Schema<C, string>): ListSchema<C, string> => new ListSchema(schema)); // error
                                           ^^^^^^ [2]
-   generic_callback.js:9:39
+   generic_callback.js:9:18
     9|   then<R>(f: <C, M>(schema: Schema<C, M>) => R | Promise<R>): Promise<R>;
-                                             ^ [3]
+                        ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- generic_callback.js:16:36
@@ -986,9 +994,9 @@ Cannot cast `send(...)` to `empty` because `(x: number) => string` [1] is incomp
        ^^^^^^^^^^^^^^^^^^
 
 References:
-   indexed_access_keys.js:9:4
-    9| ): Lookup<Api, NS, K>;
-          ^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_keys.js:1:30
+    1| type Api = {ns: {readonly a: (x: number) => string, readonly b: (x: string) => number}};
+                                    ^^^^^^^^^^^^^^^^^^^^^ [1]
    indexed_access_keys.js:12:23
    12| send('ns', 'a', 1) as empty; // error
                              ^^^^^ [2]
@@ -1003,9 +1011,9 @@ Cannot call `pickOther` with `'a'` bound to `k` because `"a"` [1] is incompatibl
                                ^^^ [1]
 
 References:
-   indexed_access_keys.js:16:40
+   indexed_access_keys.js:16:45
    16| declare function pickOther<T>(o: T, k: Excl<keyof T, 'a'>): T;
-                                              ^^^^^^^^^^^^^^^^^^ [2]
+                                                   ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- indexer_before_properties.js:10:34
@@ -1077,9 +1085,9 @@ Cannot cast `box` to `string` because `Box` [1] is incompatible with `string` [2
        ^^^
 
 References:
-   interface_construct_signature.js:9:39
-    9|   new (items: ReadonlyArray<number>): Box;
-                                             ^^^ [1]
+   interface_construct_signature.js:5:15
+    5| declare class Box {}
+                     ^^^ [1]
    interface_construct_signature.js:18:8
    18| box as string; // error
               ^^^^^^ [2]
@@ -1120,6 +1128,24 @@ References:
 
 Error ----------------------------------------------------------------------- intersection_contextual_signature.js:30:39
 
+Cannot assign function to `sameGeneric` because in the return value: `unknown` [1] is incompatible with `Set<T>` [2].
+[incompatible-type]
+
+   intersection_contextual_signature.js:30:39
+    30| const sameGeneric: SameGeneric = x => pick(); // error (tsc: ok)
+                                              ^^^^^^
+
+References:
+   intersection_contextual_signature.js:5:23
+     5| declare function pick<T>(): T;
+                              ^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [2]
+
+
+Error ----------------------------------------------------------------------- intersection_contextual_signature.js:30:39
+
 Cannot assign function to `sameGeneric` because in the return value: `unknown` [1] is incompatible with `Array<T>` [2].
 [incompatible-type]
 
@@ -1134,24 +1160,6 @@ References:
    intersection_contextual_signature.js:29:34
    29| type SameGeneric = (<T>(x: T) => Array<T>) & (<T>(x: T) => Set<T>);
                                         ^^^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------- intersection_contextual_signature.js:30:39
-
-Cannot assign function to `sameGeneric` because in the return value: `unknown` [1] is incompatible with `Set<T>` [2].
-[incompatible-type]
-
-   intersection_contextual_signature.js:30:39
-   30| const sameGeneric: SameGeneric = x => pick(); // error (tsc: ok)
-                                             ^^^^^^
-
-References:
-   intersection_contextual_signature.js:5:23
-    5| declare function pick<T>(): T;
-                             ^ [1]
-   intersection_contextual_signature.js:29:60
-   29| type SameGeneric = (<T>(x: T) => Array<T>) & (<T>(x: T) => Set<T>);
-                                                                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------- intersection_inexact_object.js:21:29
@@ -1203,9 +1211,9 @@ References:
    intersection_props.js:3:31
     3| type Base = {model(): Model | PairModel | null, focus(): void, ...};
                                      ^^^^^^^^^ [1]
-   intersection_props.js:12:39
-   12| declare function check<TModel extends Lines>(ref: Readonly<{current: ?HasModel<TModel>}>): void;
-                                             ^^^^^ [2]
+   intersection_props.js:6:11
+    6| interface Lines {
+                 ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- intersection_union_member.js:11:1
@@ -1225,14 +1233,14 @@ References:
                   ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- jsx_render_hint.js:33:16
+Error ----------------------------------------------------------------------------------------- jsx_render_hint.js:33:15
 
 Cannot create `Page` element because in property `header`: `Other` element [1] does not render `Header` [2].
 [incompatible-type]
 
-   jsx_render_hint.js:33:16
+   jsx_render_hint.js:33:15
    33| <Page header={<Boundary><Other /></Boundary>} />; // error
-                      ^^^^^^^^
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    jsx_render_hint.js:6:1
@@ -1247,7 +1255,7 @@ Error --------------------------------------------------------------------------
 
 Cannot call `listenTo` because in type argument `N`: [incompatible-type]
  - Either in array element: property `nope` is missing in `Events` [1].
- - Or array literal [2] is incompatible with `keyof Events` [3].
+ - Or array literal [2] is incompatible with `keyof Events` [1].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -1257,12 +1265,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                      ^^^^^^^^ [2]
 
 References:
-   literal_bound_mentions_other.js:14:28
-   14|   declare const e: Emitter<Events>;
-                                  ^^^^^^ [1]
-   literal_bound_mentions_other.js:11:15
-   11|     N extends keyof TEvents | ReadonlyArray<keyof TEvents>,
-                     ^^^^^^^^^^^^^ [3]
+   literal_bound_mentions_other.js:5:17
+    5|   type Events = {add: [], remove: [], change: [number]};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------- literal_bound_mentions_other.js:33:19
@@ -1330,9 +1335,9 @@ References:
    literal_precision_upper_bounds.js:16:29
    16| declare const onChange: (v: 'POST' | typeof C) => void;
                                    ^^^^^^ [2]
-   literal_precision_upper_bounds.js:16:38
-   16| declare const onChange: (v: 'POST' | typeof C) => void;
-                                            ^^^^^^^^ [3]
+   literal_precision_upper_bounds.js:14:11
+   14| const C = 'CONSIDERATION';
+                 ^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------ mapped_type_of_marker.js:20:1
@@ -1362,9 +1367,9 @@ missing in `{foo: {bar: number, foo: number}["foo"]}` [2]. Exact objects do not 
                                    ^^^^^^^^ [1]
 
 References:
-   mapped_type_selected_keys.js:5:6
-    5|   x: Pick<O, Keys>,
-            ^^^^^^^^^^^^^ [2]
+   mapped_type_selected_keys.js:1:35
+    1| type Pick<O, K extends keyof O> = {[P in K]: O[P]};
+                                         ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- mapped_type_selected_keys.js:10:29
@@ -1377,9 +1382,9 @@ exists in `{foo: {bar: number, foo: number}["foo"]}` [2]. [incompatible-type]
                                    ^^^^^^^^ [1]
 
 References:
-   mapped_type_selected_keys.js:5:6
-    5|   x: Pick<O, Keys>,
-            ^^^^^^^^^^^^^ [2]
+   mapped_type_selected_keys.js:1:35
+    1| type Pick<O, K extends keyof O> = {[P in K]: O[P]};
+                                         ^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- mapped_type_selected_keys.js:17:8
@@ -1392,9 +1397,9 @@ in `{foo: {bar: number, foo: number}["foo"]}` [2]. Exact objects do not accept e
               ^^^^^^^^ [1]
 
 References:
-   mapped_type_selected_keys.js:13:6
-   13|   x: Pick<{foo: number, bar: number}, Keys>,
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   mapped_type_selected_keys.js:1:35
+    1| type Pick<O, K extends keyof O> = {[P in K]: O[P]};
+                                         ^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- mapped_type_selected_keys.js:17:8
@@ -1407,9 +1412,9 @@ in `{foo: {bar: number, foo: number}["foo"]}` [2]. [incompatible-type]
               ^^^^^^^^ [1]
 
 References:
-   mapped_type_selected_keys.js:13:6
-   13|   x: Pick<{foo: number, bar: number}, Keys>,
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   mapped_type_selected_keys.js:1:35
+    1| type Pick<O, K extends keyof O> = {[P in K]: O[P]};
+                                         ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- mixed_maybe.js:8:5
@@ -1568,9 +1573,9 @@ Cannot call `f` with object literal bound to `x` because object literal [1] is i
         ^^^^^^ [1]
 
 References:
-   opaque_type_underlying_import.js:3:26
-   3| declare function f<T>(x: Op<T>): T;
-                               ^^^^^ [2]
+   opaque_type_underlying.js:2:20
+   2| export opaque type Op<T> = {v: T};
+                         ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- optional_generic_bound.js:17:3
@@ -1582,9 +1587,9 @@ Cannot call `inner` because in type argument `T`: `null` [1] is incompatible wit
          ^^^^^
 
 References:
-   optional_generic_bound.js:16:74
+   optional_generic_bound.js:16:43
    16| function outerNull<TColor extends Color | null>(props: Readonly<{color?: TColor}>) {
-                                                                                ^^^^^^ [1]
+                                                 ^^^^ [1]
    optional_generic_bound.js:4:34
     4| declare function inner<T extends Color>(props: Readonly<{color?: T}>): void;
                                         ^^^^^ [2]
@@ -1650,9 +1655,9 @@ Cannot call `objectOf` with `box` bound to `x` because `Box<number>` [1] is not 
                                      ^^^
 
 References:
-   optional_slot.js:68:20
-   68| declare const box: Box<number>;
-                          ^^^^^^^^^^^ [1]
+   optional_slot.js:64:15
+   64| declare class Box<out X> {
+                     ^^^ [1]
    optional_slot.js:67:34
    67| declare function objectOf<T>(x?: {readonly x: T, ...}): T;
                                         ^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1906,9 +1911,9 @@ Cannot cast `1` to `InferUnderParam<(f: (x: string) => void) => void>` because `
        ^ [1]
 
 References:
-   overloads_against_signature.js:38:6
+   overloads_against_signature.js:38:30
    38| 1 as InferUnderParam<(f: (x: string) => void) => void>; // error
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                                    ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ overloads_against_signature.js:46:1
@@ -2306,19 +2311,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    union_array_members.js:16:7
-   16| tuple(strings) as empty; // error: `Strings` is not a `Set`, and `X` is not `string`
-             ^^^^^^^
+    16| tuple(strings) as empty; // error: `Strings` is not a `Set`, and `X` is not `string`
+              ^^^^^^^
 
 References:
-   union_array_members.js:5:24
-    5| declare const strings: Strings;
-                              ^^^^^^^ [1]
-   union_array_members.js:15:36
-   15| declare function tuple<X>(x: [X] | Set<X>): X;
-                                          ^^^^^^ [2]
+   union_array_members.js:4:7
+     4| class Strings extends Array<string> {}
+              ^^^^^^^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [2]
    union_array_members.js:15:30
-   15| declare function tuple<X>(x: [X] | Set<X>): X;
-                                    ^^^ [3]
+    15| declare function tuple<X>(x: [X] | Set<X>): X;
+                                     ^^^ [3]
 
 
 Error -------------------------------------------------------------------- union_member_disagrees_with_arguments.js:25:1

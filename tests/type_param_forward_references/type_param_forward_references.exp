@@ -139,9 +139,9 @@ subtype of an interface. [incompatible-type]
                    ^ [1]
 
 References:
-   exporter.js:25:47
-   25| export declare function exportedMax<T extends Comparable<T>>(a: T, b: T): T; // OK: the bound refers to T through a type argument
-                                                     ^^^^^^^^^^^^^ [2]
+   exporter.js:21:18
+   21| export interface Comparable<T> {
+                        ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:47:16
@@ -155,9 +155,9 @@ subtype of an interface. [incompatible-type]
                       ^ [1]
 
 References:
-   exporter.js:25:47
-   25| export declare function exportedMax<T extends Comparable<T>>(a: T, b: T): T; // OK: the bound refers to T through a type argument
-                                                     ^^^^^^^^^^^^^ [2]
+   exporter.js:21:18
+   21| export interface Comparable<T> {
+                        ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:51:53
@@ -544,53 +544,34 @@ Cannot return `a` because `ReadonlyArray<B>` [1] is incompatible with `B` [2]. [
                 ^
 
 References:
-   recursive.js:19:79
+   recursive.js:19:30
    19| function mutualBad<A extends ReadonlyArray<B>, B extends ReadonlyArray<A>>(a: A): B {
-                                                                                     ^ [1]
+                                    ^^^^^^^^^^^^^^^^ [1]
    recursive.js:19:83
    19| function mutualBad<A extends ReadonlyArray<B>, B extends ReadonlyArray<A>>(a: A): B {
                                                                                          ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ recursive.js:34:5
+Error ------------------------------------------------------------------------------------------------ recursive.js:34:1
 
 Cannot call `max` because: [incompatible-type]
  - in type argument `T`: `Bad` [1] is incompatible with `Comparable` [2]
     - in property `compareTo` > the first parameter: `string` [3] is incompatible with `Bad` [1]
 
-   recursive.js:34:5
+   recursive.js:34:1
    34| max(new Bad(), new Bad()); // ERROR
-           ^^^^^^^^^ [1]
+       ^^^
 
 References:
-   recursive.js:26:32
-   26| declare function max<T extends Comparable<T>>(a: T, b: T): T;
-                                      ^^^^^^^^^^^^^ [2]
+   recursive.js:30:15
+   30| declare class Bad {
+                     ^^^ [1]
+   recursive.js:23:11
+   23| interface Comparable<T> {
+                 ^^^^^^^^^^ [2]
    recursive.js:31:20
    31|   compareTo(other: string): number;
                           ^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------------------ recursive.js:34:5
-
-Cannot call `max` because: [incompatible-type]
- - in type argument `T`: `Bad` [1] is incompatible with `Comparable` [2]
-    - in property `compareTo` > the first parameter: `string` [3] is incompatible with `Bad` [4]
-
-   recursive.js:34:5
-   34| max(new Bad(), new Bad()); // ERROR
-           ^^^^^^^^^ [1]
-
-References:
-   recursive.js:26:32
-   26| declare function max<T extends Comparable<T>>(a: T, b: T): T;
-                                      ^^^^^^^^^^^^^ [2]
-   recursive.js:31:20
-   31|   compareTo(other: string): number;
-                          ^^^^^^ [3]
-   recursive.js:34:16
-   34| max(new Bad(), new Bad()); // ERROR
-                      ^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------- recursive.js:39:13
@@ -600,7 +581,7 @@ Cannot call `strings` because in type argument `T` > property `a`: `number` [1] 
 
 The above-mentioned two types must be the same because property `a` is invariantly typed. To fix the error,
 - Either annotate object literal [3] with `{a: string}` [4]
-- Or make property `a` in `{a: string}` [5] readonly. See
+- Or make property `a` in `{a: string}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    recursive.js:39:13
@@ -617,9 +598,6 @@ References:
    recursive.js:36:56
    36| type RecordOf<K extends string | number | symbol, V> = {[P in K]: V};
                                                               ^^^^^^^^^^^^^ [4]
-   recursive.js:37:36
-   37| declare function strings<T extends RecordOf<keyof T, string>>(x: T): T;
-                                          ^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
 
 
 Error ------------------------------------------------------------------------------------------------ recursive.js:48:3
@@ -632,12 +610,12 @@ element > array element > array element: `ReadonlyArray<B>` [1] is incompatible 
          ^
 
 References:
-   recursive.js:45:27
-   45|   D extends ReadonlyArray<A>,
-                                 ^ [1]
-   recursive.js:48:64
-   48|   a as ReadonlyArray<ReadonlyArray<ReadonlyArray<ReadonlyArray<B>>>>; // ERROR
-                                                                      ^ [2]
+   recursive.js:42:13
+   42|   A extends ReadonlyArray<B>,
+                   ^^^^^^^^^^^^^^^^ [1]
+   recursive.js:43:3
+   43|   B extends ReadonlyArray<C>,
+         ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ recursive.js:53:3
@@ -652,9 +630,9 @@ References:
    recursive.js:51:53
    51| function deep<T extends ReadonlyArray<ReadonlyArray<ReadonlyArray<T>>>>(x: T): void {
                                                            ^^^^^^^^^^^^^^^^ [1]
-   recursive.js:53:23
-   53|   x[0][0][0][0][0] as T; // ERROR
-                             ^ [2]
+   recursive.js:51:15
+   51| function deep<T extends ReadonlyArray<ReadonlyArray<ReadonlyArray<T>>>>(x: T): void {
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- recursive.js:61:31
@@ -667,9 +645,9 @@ Cannot instantiate `TreeNode` because in type argument `T`: `number` [1] is inco
                                      ^^^^^^ [1]
 
 References:
-   recursive.js:56:34
+   recursive.js:56:15
    56| declare class TreeNode<T extends TreeNode<T>> {
-                                        ^^^^^^^^^^^ [2]
+                     ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- recursive.js:73:12
@@ -682,9 +660,9 @@ Cannot call `nodeSchema` because in type argument `N`: `{[key: string]: number}`
                   ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   recursive.js:71:39
-   71| declare function nodeSchema<N extends Checkable<N>>(): void;
-                                             ^^^^^^^^^^^^ [2]
+   recursive.js:70:21
+   70| type Checkable<N> = string extends keyof N ? empty : unknown;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- recursive.js:80:26
@@ -736,9 +714,9 @@ Cannot access `{next: T}` [1] with computed property using `keyof T` [2]. [inval
                   ^
 
 References:
-   recursive.js:97:46
+   recursive.js:97:32
    97| function indexByKeys<T extends {next: T}>(t: T, k: keyof T): unknown {
-                                                    ^ [1]
+                                      ^^^^^^^^^ [1]
    recursive.js:97:52
    97| function indexByKeys<T extends {next: T}>(t: T, k: keyof T): unknown {
                                                           ^^^^^^^ [2]
@@ -792,4 +770,4 @@ References:
 
 
 
-Found 55 errors
+Found 54 errors

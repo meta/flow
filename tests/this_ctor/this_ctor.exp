@@ -4,9 +4,12 @@ Cannot return `new this.constructor(...)` because `A` [1] is incompatible with `
 
    test.js:13:12
    13|     return new this.constructor(this.n); // Error A ~> number
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   test.js:1:7
+    1| class A {
+             ^ [1]
    test.js:12:15
    12|   badClone(): number {
                      ^^^^^^ [2]

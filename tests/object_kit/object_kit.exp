@@ -8,9 +8,9 @@ read-only in `{readonly [string]: number}` [1] but writable in `{[key: string]: 
          ^^^^^
 
 References:
-   dict_polarity.js:33:31
-   33|   declare const exact: $Exact<ReadonlyDict>;
-                                     ^^^^^^^^^^^^ [1]
+   dict_polarity.js:4:21
+    4| type ReadonlyDict = {readonly [key: string]: number};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:34:12
    34|   exact as {[key: string]: number}; // ERROR
                   ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -26,9 +26,9 @@ is read-only in `{readonly [string]: number}` [1] but writable in `{[key: string
          ^^^^^^^^
 
 References:
-   dict_polarity.js:36:36
-   36|   declare const readonly: Readonly<ReadonlyDict>;
-                                          ^^^^^^^^^^^^ [1]
+   dict_polarity.js:4:21
+    4| type ReadonlyDict = {readonly [key: string]: number};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:37:15
    37|   readonly as {[key: string]: number}; // ERROR
                      ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -44,9 +44,9 @@ read-only in `{readonly [string]: number}` [1] but writable in `{[key: string]: 
          ^^^^^^^
 
 References:
-   dict_polarity.js:39:34
-   39|   declare const partial: Partial<ReadonlyDict>;
-                                        ^^^^^^^^^^^^ [1]
+   dict_polarity.js:4:21
+    4| type ReadonlyDict = {readonly [key: string]: number};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:40:14
    40|   partial as {[key: string]: number}; // ERROR
                     ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -62,9 +62,9 @@ is read-only in `{readonly [string]: number}` [1] but writable in `{[key: string
          ^^^^^^^^
 
 References:
-   dict_polarity.js:42:36
-   42|   declare const required: Required<ReadonlyDict>;
-                                          ^^^^^^^^^^^^ [1]
+   dict_polarity.js:4:21
+    4| type ReadonlyDict = {readonly [key: string]: number};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:43:15
    43|   required as {[key: string]: number}; // ERROR
                      ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -77,16 +77,16 @@ read-only in `{readonly [string]: ReadonlyDict[string]}` [1] but writable in `{[
 [incompatible-variance]
 
    dict_polarity.js:46:3
-   46|   omit as {[key: string]: number}; // ERROR
-         ^^^^
+     46|   omit as {[key: string]: number}; // ERROR
+           ^^^^
 
 References:
-   dict_polarity.js:45:23
-   45|   declare const omit: Omit<ReadonlyDict, empty>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
    dict_polarity.js:46:11
-   46|   omit as {[key: string]: number}; // ERROR
-                 ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     46|   omit as {[key: string]: number}; // ERROR
+                   ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- dict_polarity.js:49:3
@@ -99,9 +99,9 @@ read-only in `{readonly [string]: number}` [1] but writable in `{[key: string]: 
          ^^^^^^
 
 References:
-   dict_polarity.js:48:25
-   48|   declare const mapped: ConstantMapped<ReadonlyDict>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   dict_polarity.js:7:40
+    7| type ConstantMapped<T extends {...}> = {[K in keyof T]: number};
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:49:13
    49|   mapped as {[key: string]: number}; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -118,9 +118,9 @@ write-only in `{writeonly [string]: unknown}` [1] but readable in `{[key: string
          ^^^^^
 
 References:
-   dict_polarity.js:54:31
-   54|   declare const exact: $Exact<WriteonlyDict>;
-                                     ^^^^^^^^^^^^^ [1]
+   dict_polarity.js:5:22
+    5| type WriteonlyDict = {writeonly [key: string]: number};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:55:12
    55|   exact as {[key: string]: unknown}; // ERROR
                   ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -137,9 +137,9 @@ is write-only in `{writeonly [string]: unknown}` [1] but readable in `{[key: str
          ^^^^^^^
 
 References:
-   dict_polarity.js:60:34
-   60|   declare const partial: Partial<WriteonlyDict>;
-                                        ^^^^^^^^^^^^^ [1]
+   dict_polarity.js:5:22
+    5| type WriteonlyDict = {writeonly [key: string]: number};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:61:14
    61|   partial as {[key: string]: unknown}; // ERROR
                     ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -156,9 +156,9 @@ is write-only in `{writeonly [string]: unknown}` [1] but readable in `{[key: str
          ^^^^^^^^
 
 References:
-   dict_polarity.js:63:36
-   63|   declare const required: Required<WriteonlyDict>;
-                                          ^^^^^^^^^^^^^ [1]
+   dict_polarity.js:5:22
+    5| type WriteonlyDict = {writeonly [key: string]: number};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:64:15
    64|   required as {[key: string]: unknown}; // ERROR
                      ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -180,16 +180,16 @@ write-only in `{writeonly [string]: WriteonlyDict[string]}` [1] but readable in 
 [incompatible-variance]
 
    dict_polarity.js:67:3
-   67|   omit as {[key: string]: unknown}; // ERROR
-         ^^^^
+     67|   omit as {[key: string]: unknown}; // ERROR
+           ^^^^
 
 References:
-   dict_polarity.js:66:23
-   66|   declare const omit: Omit<WriteonlyDict, empty>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
    dict_polarity.js:67:11
-   67|   omit as {[key: string]: unknown}; // ERROR
-                 ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     67|   omit as {[key: string]: unknown}; // ERROR
+                   ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- dict_polarity.js:70:3
@@ -202,9 +202,9 @@ write-only in `{writeonly [string]: number}` [1] but readable in `{[key: string]
          ^^^^^^
 
 References:
-   dict_polarity.js:69:25
-   69|   declare const mapped: ConstantMapped<WriteonlyDict>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   dict_polarity.js:7:40
+    7| type ConstantMapped<T extends {...}> = {[K in keyof T]: number};
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dict_polarity.js:70:13
    70|   mapped as {[key: string]: number}; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -234,21 +234,21 @@ Cannot assign `0` to `writeonly.arbitrary` because property `arbitrary` is not w
                     ^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------ dict_polarity.js:160:22
+Error ------------------------------------------------------------------------------------------- dict_polarity.js:160:4
 
 Cannot create `DictComponent` element because in property `key`: [incompatible-type]
  - Either `unknown` [1] is incompatible with `string` [2].
  - Or `unknown` [1] is incompatible with `number` [3].
  - Or `unknown` [1] is incompatible with `bigint` [4].
 
-   dict_polarity.js:160:22
+   dict_polarity.js:160:4
    160|   <DictComponent {...writeonly} />; // ERROR: writeonly indexer cannot provide a key
-                             ^^^^^^^^^
+           ^^^^^^^^^^^^^
 
 References:
-   dict_polarity.js:159:28
-   159|   declare const writeonly: WriteonlyDict;
-                                   ^^^^^^^^^^^^^ [1]
+   dict_polarity.js:5:22
+     5| type WriteonlyDict = {writeonly [key: string]: number};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    <BUILTINS>/react.js:79:26
     79| declare type React$Key = string | number | bigint;
                                  ^^^^^^ [2]

@@ -70,9 +70,9 @@ References:
    caching_bug.js:21:28
     21| function miss_the_cache(x: Array<string | number>): Iterable<string> { return x; }
                                    ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   caching_bug.js:21:53
-    21| function miss_the_cache(x: Array<string | number>): Iterable<string> { return x; }
-                                                            ^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:77:26
     77|     [Symbol.iterator](): ArrayIterator<T>;
                                  ^^^^^^^^^^^^^^^^ [3]
@@ -136,19 +136,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    iterator_result.js:11:16
-   11|         return { done };
-                      ^^^^^^^^ [3]
+    11|         return { done };
+                       ^^^^^^^^ [3]
 
 References:
    iterator_result.js:3:41
-    3| function makeIterator1(coin_flip: () => boolean ): $IteratorProtocol<string> {
-                                               ^^^^^^^ [1]
+     3| function makeIterator1(coin_flip: () => boolean ): $IteratorProtocol<string> {
+                                                ^^^^^^^ [1]
    <BUILTINS>/lib.es2015.iterable.js:29:12
-   29|     done?: false;
-                  ^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:38:66
-   38| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
-                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+    29|     done?: false;
+                   ^^^^^ [2]
+   <BUILTINS>/misc.js:234:11
+   234| interface IteratorReturnResult<out TReturn> {}
+                  ^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------- iterator_result.js:23:16
@@ -189,19 +189,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    iterator_result.js:25:16
-   25|         return { done }; // Error void ~> string, LTI: prop-missing of value
-                      ^^^^^^^^ [3]
+    25|         return { done }; // Error void ~> string, LTI: prop-missing of value
+                       ^^^^^^^^ [3]
 
 References:
    iterator_result.js:17:41
-   17| function makeIterator2(coin_flip: () => boolean ): $IteratorProtocol<string> {
-                                               ^^^^^^^ [1]
+    17| function makeIterator2(coin_flip: () => boolean ): $IteratorProtocol<string> {
+                                                ^^^^^^^ [1]
    <BUILTINS>/lib.es2015.iterable.js:34:11
-   34|     done: true;
-                 ^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:38:41
-   38| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
-                                               ^^^^^^^^^^^^^^^^^^^^^^ [4]
+    34|     done: true;
+                  ^^^^ [2]
+   <BUILTINS>/misc.js:232:11
+   232| interface IteratorYieldResult<out TYield> {}
+                  ^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- map.js:14:10
@@ -217,12 +217,12 @@ Cannot return `map` because: [incompatible-type]
                  ^^^
 
 References:
-   map.js:13:24
-    13| function mapTest4(map: Map<number, string>): Iterable<string> {
-                               ^^^^^^^^^^^^^^^^^^^ [1]
-   map.js:13:46
-    13| function mapTest4(map: Map<number, string>): Iterable<string> {
-                                                     ^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [1]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:142:26
    142|     [Symbol.iterator](): MapIterator<[K, V]>;
                                  ^^^^^^^^^^^^^^^^^^^ [3]
@@ -252,12 +252,12 @@ Cannot return `set` because: [incompatible-type]
                  ^^^
 
 References:
-   set.js:13:24
-    13| function setTest4(set: Set<string>): Iterable<number> {
-                               ^^^^^^^^^^^ [1]
-   set.js:13:38
-    13| function setTest4(set: Set<string>): Iterable<number> {
-                                             ^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [1]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:196:26
    196|     [Symbol.iterator](): SetIterator<T>;
                                  ^^^^^^^^^^^^^^ [3]

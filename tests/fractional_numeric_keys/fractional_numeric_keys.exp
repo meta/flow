@@ -25,9 +25,9 @@ Cannot cast object literal to `Fractional` because property `-0.5` is missing in
           ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   annotations.js:15:31
-   15|   ({0.5: 'half', 1.5: 15}) as Fractional; // ERROR: missing signed field
-                                     ^^^^^^^^^^ [2]
+   annotations.js:2:19
+    2| type Fractional = {0.5: string, 1.5: number, '-0.5': boolean}; // OK
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- annotations.js:16:10
@@ -115,9 +115,9 @@ Cannot get `o[3.5]` because property `3.5` is missing in `FractionalClass` [1]. 
            ^^^
 
 References:
-   annotations.js:42:20
-   42|   declare const o: FractionalClass;
-                          ^^^^^^^^^^^^^^^ [1]
+   annotations.js:34:15
+   34| declare class FractionalClass {
+                     ^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- annotations.js:60:3
@@ -147,9 +147,9 @@ Cannot access `2.5` on `Fractional` because property `2.5` (did you mean `0.5`?)
                                    ^^^
 
 References:
-   annotations.js:61:18
-   61|   type Missing = Fractional[2.5]; // ERROR
-                        ^^^^^^^^^^ [1]
+   annotations.js:2:19
+    2| type Fractional = {0.5: string, 1.5: number, '-0.5': boolean}; // OK
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- annotations.js:62:34
@@ -162,9 +162,9 @@ Cannot access `"0.50"` on `Fractional` because property `0.50` (did you mean `0.
                                         ^^^^^^
 
 References:
-   annotations.js:62:23
-   62|   type NonCanonical = Fractional['0.50']; // ERROR
-                             ^^^^^^^^^^ [1]
+   annotations.js:2:19
+    2| type Fractional = {0.5: string, 1.5: number, '-0.5': boolean}; // OK
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- annotations.js:72:3
@@ -177,9 +177,9 @@ Cannot cast `0.5` to `keyof Fractional` because `0.5` [1] is incompatible with `
          ^^^ [1]
 
 References:
-   annotations.js:72:10
-   72|   0.5 as keyof Fractional; // ERROR
-                ^^^^^^^^^^^^^^^^ [2]
+   annotations.js:2:19
+    2| type Fractional = {0.5: string, 1.5: number, '-0.5': boolean}; // OK
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- annotations.js:73:3
@@ -192,9 +192,9 @@ Cannot cast `-0.5` to `LegacyKeys<Fractional>` because `-0.5` [1] is incompatibl
          ^^^^ [1]
 
 References:
-   annotations.js:73:11
-   73|   -0.5 as LegacyKeys<Fractional>; // ERROR
-                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   annotations.js:2:19
+    2| type Fractional = {0.5: string, 1.5: number, '-0.5': boolean}; // OK
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- annotations.js:74:3
@@ -207,9 +207,9 @@ Cannot cast `'0.50'` to `keyof Fractional` because property `0.50` (did you mean
          ^^^^^^
 
 References:
-   annotations.js:74:19
-   74|   '0.50' as keyof Fractional; // ERROR
-                         ^^^^^^^^^^ [1]
+   annotations.js:2:19
+    2| type Fractional = {0.5: string, 1.5: number, '-0.5': boolean}; // OK
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- annotations.js:77:3
@@ -264,9 +264,9 @@ Cannot cast `identity[1.5]` to `string` because `number` [1] is incompatible wit
          ^^^^^^^^^^^^^
 
 References:
-   annotations.js:83:51
-   83| type Identity<O extends {...}> = {[K in keyof O]: O[K]}; // OK
-                                                         ^^^^ [1]
+   annotations.js:2:38
+    2| type Fractional = {0.5: string, 1.5: number, '-0.5': boolean}; // OK
+                                            ^^^^^^ [1]
    annotations.js:90:20
    90|   identity[1.5] as string; // ERROR
                           ^^^^^^ [2]
@@ -307,9 +307,9 @@ Cannot cast object literal to `Optional<Fractional>` because in property `0.5`: 
                 ^ [1]
 
 References:
-   annotations.js:84:52
-   84| type Optional<O extends {...}> = {[K in keyof O]?: O[K]}; // OK
-                                                          ^^^^ [2]
+   annotations.js:2:25
+    2| type Fractional = {0.5: string, 1.5: number, '-0.5': boolean}; // OK
+                               ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- annotations.js:99:4
@@ -322,9 +322,9 @@ in `{"-0.5": Fractional["-0.5"], "0.5": Fractional["0.5"], "1.5": Fractional["1.
           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   annotations.js:99:32
-   99|   ({1.5: 15, '-0.5': true}) as Identity<Fractional>; // ERROR
-                                      ^^^^^^^^^^^^^^^^^^^^ [2]
+   annotations.js:83:34
+   83| type Identity<O extends {...}> = {[K in keyof O]: O[K]}; // OK
+                                        ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ array_boundaries.js:5:5
@@ -332,13 +332,13 @@ Error --------------------------------------------------------------------------
 Cannot get `a['1.5']` because property `1.5` is missing in `Array<string>` [1]. [prop-missing]
 
    array_boundaries.js:5:5
-   5|   a['1.5']; // ERROR
-          ^^^^^
+    5|   a['1.5']; // ERROR
+           ^^^^^
 
 References:
-   array_boundaries.js:3:20
-   3|   declare const a: Array<string>;
-                         ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ array_boundaries.js:6:5
@@ -346,13 +346,13 @@ Error --------------------------------------------------------------------------
 Cannot get `a['1e-7']` because property `1e-7` is missing in `Array<string>` [1]. [prop-missing]
 
    array_boundaries.js:6:5
-   6|   a['1e-7']; // ERROR
-          ^^^^^^
+    6|   a['1e-7']; // ERROR
+           ^^^^^^
 
 References:
-   array_boundaries.js:3:20
-   3|   declare const a: Array<string>;
-                         ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ array_boundaries.js:7:5
@@ -360,13 +360,13 @@ Error --------------------------------------------------------------------------
 Cannot get `a['1e+21']` because property `1e+21` is missing in `Array<string>` [1]. [prop-missing]
 
    array_boundaries.js:7:5
-   7|   a['1e+21']; // ERROR
-          ^^^^^^^
+    7|   a['1e+21']; // ERROR
+           ^^^^^^^
 
 References:
-   array_boundaries.js:3:20
-   3|   declare const a: Array<string>;
-                         ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ array_boundaries.js:8:5
@@ -374,13 +374,13 @@ Error --------------------------------------------------------------------------
 Cannot get `a['9007199254740992']` because property `9007199254740992` is missing in `Array<string>` [1]. [prop-missing]
 
    array_boundaries.js:8:5
-   8|   a['9007199254740992']; // ERROR
-          ^^^^^^^^^^^^^^^^^^
+    8|   a['9007199254740992']; // ERROR
+           ^^^^^^^^^^^^^^^^^^
 
 References:
-   array_boundaries.js:3:20
-   3|   declare const a: Array<string>;
-                         ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ array_boundaries.js:9:5
@@ -388,13 +388,13 @@ Error --------------------------------------------------------------------------
 Cannot assign `'fraction'` to `a['1.5']` because property `1.5` is missing in `Array<string>` [1]. [prop-missing]
 
    array_boundaries.js:9:5
-   9|   a['1.5'] = 'fraction'; // ERROR
-          ^^^^^
+    9|   a['1.5'] = 'fraction'; // ERROR
+           ^^^^^
 
 References:
-   array_boundaries.js:3:20
-   3|   declare const a: Array<string>;
-                         ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:10:5
@@ -407,9 +407,9 @@ Cannot assign `'large'` to `a['9007199254740992']` because property `90071992547
            ^^^^^^^^^^^^^^^^^^
 
 References:
-   array_boundaries.js:3:20
-    3|   declare const a: Array<string>;
-                          ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:11:5
@@ -421,9 +421,9 @@ Cannot get `a.length` because property `length` is missing in `Array<string>` [1
            ^^^^^^
 
 References:
-   array_boundaries.js:3:20
-    3|   declare const a: Array<string>;
-                          ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:12:5
@@ -435,9 +435,9 @@ Cannot call `a.map` because property `map` is missing in `Array<string>` [1]. [p
            ^^^
 
 References:
-   array_boundaries.js:3:20
-    3|   declare const a: Array<string>;
-                          ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:12:9
@@ -479,9 +479,9 @@ Cannot call `functions['1.5']` because property `1.5` is missing in `Array<() =>
                    ^^^^^
 
 References:
-   array_boundaries.js:14:28
-   14|   declare const functions: Array<() => number>;
-                                  ^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:23:5
@@ -493,9 +493,9 @@ Cannot get `a['0.5']` because property `0.5` is missing in `ReadonlyArray<string
            ^^^^^
 
 References:
-   array_boundaries.js:21:20
-   21|   declare const a: ReadonlyArray<string>;
-                          ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:24:5
@@ -508,9 +508,9 @@ Cannot get `a['9007199254740992']` because property `9007199254740992` is missin
            ^^^^^^^^^^^^^^^^^^
 
 References:
-   array_boundaries.js:21:20
-   21|   declare const a: ReadonlyArray<string>;
-                          ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------- array_boundaries.js:26:13
@@ -522,9 +522,9 @@ Cannot call `functions['0.5']` because property `0.5` is missing in `ReadonlyArr
                    ^^^^^
 
 References:
-   array_boundaries.js:25:28
-   25|   declare const functions: ReadonlyArray<() => number>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:29:9
@@ -536,9 +536,9 @@ Cannot get `tuple['0.5']` because property `0.5` is missing in `ReadonlyArray<st
                ^^^^^
 
 References:
-   array_boundaries.js:27:24
-   27|   declare const tuple: [string, number];
-                              ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:30:9
@@ -560,9 +560,9 @@ Cannot get `tuple['9007199254740992']` because property `9007199254740992` is mi
                ^^^^^^^^^^^^^^^^^^
 
 References:
-   array_boundaries.js:27:24
-   27|   declare const tuple: [string, number];
-                              ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:36:5
@@ -574,9 +574,9 @@ Cannot get `a[key]` because property `1` is missing in `Array<string>` [1]. [pro
            ^^^
 
 References:
-   array_boundaries.js:35:38
-   35| function safeAlias<K extends '1'>(a: Array<string>, key: K): void {
-                                            ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:37:5
@@ -588,9 +588,9 @@ Cannot get `a[key]` because property `1` is missing in `Array<string>` [1]. [pro
            ^^^
 
 References:
-   array_boundaries.js:35:38
-   35| function safeAlias<K extends '1'>(a: Array<string>, key: K): void {
-                                            ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:44:3
@@ -670,9 +670,9 @@ Cannot get `custom['0.6']` because property `0.6` is missing in `Custom` [1]. [p
                 ^^^^^
 
 References:
-   array_boundaries.js:64:25
-   64|   declare const custom: Custom;
-                               ^^^^^^ [1]
+   array_boundaries.js:61:15
+   61| declare class Custom extends Array<string> { '0.5': number } // OK
+                     ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- array_boundaries.js:72:3
@@ -765,9 +765,9 @@ exists in `ExportedFractional` [2]. [incompatible-type]
                  ^^^^^^^^^ [1]
 
 References:
-   signatures.js:4:34
-    4| export function roundtrip(value: ExportedFractional): ExportedFractional {
-                                        ^^^^^^^^^^^^^^^^^^ [2]
+   signatures.js:2:34
+    2| export type ExportedFractional = {0.5: string, '1.5': number}; // OK
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.js:18:1
@@ -779,9 +779,9 @@ Cannot cast `5` to `NumericValue` because `5` [1] is incompatible with `string` 
        ^ [1]
 
 References:
-   consumer.js:18:6
-   18| 5 as NumericValue; // ERROR
-            ^^^^^^^^^^^^ [2]
+   signatures.js:2:40
+    2| export type ExportedFractional = {0.5: string, '1.5': number}; // OK
+                                              ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.js:25:1
@@ -1430,9 +1430,9 @@ Cannot assign `'new'` to `dict['0.50']` because property `0.50` is missing in `U
               ^^^^^^
 
 References:
-   dictionaries.js:28:15
-   28|   const dict: UnknownDictionary = values; // OK
-                     ^^^^^^^^^^^^^^^^^ [1]
+   dictionaries.js:21:26
+   21| type UnknownDictionary = {[key: number]: unknown}; // OK
+                                ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:38:8
@@ -1444,9 +1444,9 @@ Cannot assign `false` to `dict['-0']` because property `-0` is missing in `Unkno
               ^^^^
 
 References:
-   dictionaries.js:28:15
-   28|   const dict: UnknownDictionary = values; // OK
-                     ^^^^^^^^^^^^^^^^^ [1]
+   dictionaries.js:21:26
+   21| type UnknownDictionary = {[key: number]: unknown}; // OK
+                                ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- dictionaries.js:39:43
@@ -1460,9 +1460,9 @@ in object literal [2]. Any property that does not exist in `UnknownDictionary` [
                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 References:
-   dictionaries.js:39:23
-   39|   const nonCanonical: UnknownDictionary = {'5e-1': true as unknown}; // ERROR
-                             ^^^^^^^^^^^^^^^^^ [1]
+   dictionaries.js:21:26
+   21| type UnknownDictionary = {[key: number]: unknown}; // OK
+                                ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:21:33
    21| type UnknownDictionary = {[key: number]: unknown}; // OK
                                        ^^^^^^ [3]
@@ -1479,9 +1479,9 @@ object literal [2]. Any property that does not exist in `UnknownDictionary` [1] 
                                                  ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 References:
-   dictionaries.js:40:23
-   40|   const negativeZero: UnknownDictionary = {'-0': false as unknown}; // ERROR
-                             ^^^^^^^^^^^^^^^^^ [1]
+   dictionaries.js:21:26
+   21| type UnknownDictionary = {[key: number]: unknown}; // OK
+                                ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:21:33
    21| type UnknownDictionary = {[key: number]: unknown}; // OK
                                        ^^^^^^ [3]
@@ -1925,9 +1925,9 @@ with `number` [2]. [incompatible-type]
           ^^^^^^^^
 
 References:
-   dictionaries.js:111:27
-   111|   declare const inferred: InferredKeys<{0.5: boolean, '1.5': string}>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   dictionaries.js:110:58
+   110|   type InferredKeys<O> = O extends {readonly [key: infer K]: unknown} ? K : empty;
+                                                                 ^ [1]
    dictionaries.js:113:15
    113|   inferred as number; // ERROR
                       ^^^^^^ [2]
@@ -2532,9 +2532,9 @@ Cannot get `arr['0.5']` because property `0.5` is missing in `Array<string>` [1]
              ^^^^^
 
 References:
-   objects.js:91:22
-   91|   declare const arr: Array<string>;
-                            ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:28:15
+   28| declare class Array<T> extends ReadonlyArray<T> {
+                     ^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- objects.js:98:9
@@ -2555,9 +2555,9 @@ Cannot get `tuple['0.5']` because property `0.5` is missing in `ReadonlyArray<st
                ^^^^^
 
 References:
-   objects.js:95:24
-   95|   declare const tuple: [string, number];
-                              ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ objects.js:100:46
@@ -3017,9 +3017,14 @@ literal [1] but exist in `TSFractionalObject` [2]. [incompatible-type]
         ^^ [1]
 
 References:
-   typescript.ts:19:9
-   19| ({}) as TSFractionalObject; // ERROR
-               ^^^^^^^^^^^^^^^^^^ [2]
+   libs/fractional.d.ts:15:27
+                                 v
+   15| type TSFractionalObject = {
+   16|   0.5: string; // OK
+   17|   [1.5]: number; // OK
+   18|   '-0.5': boolean; // OK
+   19| };
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- typescript.ts:31:7
@@ -3085,9 +3090,14 @@ literal [1] but exists in `TSFractionalObject` [2]. [incompatible-type]
                            ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   libs/fractional.d.ts:21:45
-   21| declare function fractionalRoundtrip(value: TSFractionalObject): TSFractionalObject;
-                                                   ^^^^^^^^^^^^^^^^^^ [2]
+   libs/fractional.d.ts:15:27
+                                 v
+   15| type TSFractionalObject = {
+   16|   0.5: string; // OK
+   17|   [1.5]: number; // OK
+   18|   '-0.5': boolean; // OK
+   19| };
+       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- typescript.ts:45:27
@@ -3155,9 +3165,9 @@ Cannot get `instance[-1.5]` because property `-1.5` is missing in `TSFractionalC
                 ^^^^
 
 References:
-   typescript.ts:50:25
-   50| declare const instance: TSFractionalClass;
-                               ^^^^^^^^^^^^^^^^^ [1]
+   libs/fractional.d.ts:24:15
+   24| declare class TSFractionalClass {
+                     ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- typescript.ts:67:1
@@ -3201,9 +3211,9 @@ Cannot cast `5` to `Numeric` because `5` [1] is incompatible with `string` [2]. 
        ^ [1]
 
 References:
-   typescript.ts:75:6
-   75| 5 as Numeric; // ERROR
-            ^^^^^^^ [2]
+   typescript.ts:23:19
+   23|   readonly '0.5': string; // OK
+                         ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- typescript.ts:78:1
@@ -3215,9 +3225,9 @@ Cannot cast `0.5` to `keyof Local` because `0.5` [1] is incompatible with `keyof
        ^^^ [1]
 
 References:
-   typescript.ts:78:8
-   78| 0.5 as keyof Local; // ERROR
-              ^^^^^^^^^^^ [2]
+   typescript.ts:22:11
+   22| interface Local {
+                 ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- typescript.ts:80:1
@@ -3326,9 +3336,9 @@ but exists in
         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   typescript.ts:99:30
-   99| ({1.5: 15, '-0.5': true}) as TSIdentity<TSFractionalObject>; // ERROR
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   libs/fractional.d.ts:40:23
+   40| type TSIdentity<O> = {[K in keyof O]: O[K]}; // OK
+                             ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- typescript.ts:107:1
@@ -3357,9 +3367,9 @@ Cannot get `finite['5e-1']` because property `5e-1` is missing in `TSFinite` [1]
                ^^^^^^
 
 References:
-   typescript.ts:102:23
-   102| declare const finite: TSFinite;
-                              ^^^^^^^^ [1]
+   libs/fractional.d.ts:32:11
+    32| interface TSFinite {
+                  ^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- typescript.ts:109:8
@@ -3371,9 +3381,9 @@ Cannot get `finite['1e21']` because property `1e21` is missing in `TSFinite` [1]
                ^^^^^^
 
 References:
-   typescript.ts:102:23
-   102| declare const finite: TSFinite;
-                              ^^^^^^^^ [1]
+   libs/fractional.d.ts:32:11
+    32| interface TSFinite {
+                  ^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- typescript.ts:110:8
@@ -3385,9 +3395,9 @@ Cannot get `finite['9007199254740993']` because property `9007199254740993` is m
                ^^^^^^^^^^^^^^^^^^
 
 References:
-   typescript.ts:102:23
-   102| declare const finite: TSFinite;
-                              ^^^^^^^^ [1]
+   libs/fractional.d.ts:32:11
+    32| interface TSFinite {
+                  ^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- typescript.ts:116:1
@@ -3446,9 +3456,9 @@ exists in `ExportedFractional` [2]. [incompatible-type]
                   ^^^^^^^^^^^^^ [1]
 
 References:
-   signatures.js:4:34
-     4| export function roundtrip(value: ExportedFractional): ExportedFractional {
-                                         ^^^^^^^^^^^^^^^^^^ [2]
+   signatures.js:2:34
+     2| export type ExportedFractional = {0.5: string, '1.5': number}; // OK
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- typescript.ts:130:1
@@ -3460,9 +3470,9 @@ Cannot cast `5` to `QuotedValue` because `5` [1] is incompatible with `string` [
         ^ [1]
 
 References:
-   typescript.ts:130:6
-   130| 5 as QuotedValue; // ERROR
-             ^^^^^^^^^^^ [2]
+   signatures.js:2:40
+     2| export type ExportedFractional = {0.5: string, '1.5': number}; // OK
+                                               ^^^^^^ [2]
 
 
 

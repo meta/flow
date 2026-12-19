@@ -24,9 +24,9 @@ Error --------------------------------------------------------------------------
                                       ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   GenericRecord.js:13:32
-   13| class GenericRecord<T> extends GenericRecordBase<T> {} // ERROR
-                                      ^^^^^^^^^^^^^^^^^ [1]
+   immutable.js.flow:6:46
+    6| declare export function Record<T>(value: T): Class<any>;
+                                                    ^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------- GenericRecordWithDefaults.js:5:39
@@ -207,9 +207,9 @@ class `C` [1] is not a polymorphic type. [incompatible-use]
                          ^^^^
 
 References:
-   non_polymorphic_super.js:2:20
-   2| class D<T> extends C<T> {} // ERROR
-                         ^ [1]
+   non_polymorphic_super.js:1:7
+   1| class C {}
+            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------ non_polymorphic_super.js:6:20
@@ -221,9 +221,9 @@ Error --------------------------------------------------------------------------
                          ^^^^
 
 References:
-   non_polymorphic_super.js:6:20
-   6| class E<T> extends B<T> {} // ERROR
-                         ^ [1]
+   non_polymorphic_super.js:5:16
+   5| declare var B: Class<Foo>;
+                     ^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- strict_test.js:6:9
@@ -319,9 +319,9 @@ Cannot cast empty string to `DtsT` because `""` [1] is incompatible with `DtsT` 
        ^^ [1]
 
 References:
-   test.js:26:7
-   26| '' as DtsT; // error: should be number
-             ^^^^ [2]
+   dts/DtsShadowed.d.ts:2:17
+    2| export type T = number;
+                       ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:30:1

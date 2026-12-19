@@ -92,9 +92,9 @@ References:
    test.js:45:18
    45|   else if (x === 'qux') {} // error
                         ^^^^^ [2]
-   test.js:42:20
-   42|   declare const x: Enum;
-                          ^^^^ [3]
+   test.js:1:29
+    1| type Enum = 'foo' | 'bar' | 'baz';
+                                   ^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:54:5
@@ -230,9 +230,9 @@ References:
    test.js:108:13
    108|   if (s === "a" || s === "b") {} // error
                     ^^^ [2]
-   test.js:107:20
-   107|   declare const s: String;
-                           ^^^^^^ [3]
+   <BUILTINS>/prelude.js:22:15
+    22| declare class String {}
+                      ^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:108:20
@@ -252,9 +252,9 @@ References:
    test.js:108:26
    108|   if (s === "a" || s === "b") {} // error
                                  ^^^ [2]
-   test.js:107:20
-   107|   declare const s: String;
-                           ^^^^^^ [3]
+   <BUILTINS>/prelude.js:22:15
+    22| declare class String {}
+                      ^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:109:7
@@ -274,9 +274,9 @@ References:
    test.js:109:13
    109|   if (s === "a" && s === "b") {} // error
                     ^^^ [2]
-   test.js:107:20
-   107|   declare const s: String;
-                           ^^^^^^ [3]
+   <BUILTINS>/prelude.js:22:15
+    22| declare class String {}
+                      ^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:109:20

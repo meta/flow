@@ -5,19 +5,19 @@ incompatible with `TsDog` [3]. For example, property `bark` is missing in `TsAni
 [incompatible-type]
 
    test.js:2:1
-    2| tsDogFlowBox as FlowBuiltinBox<TsAnimal>; // ERROR: Flow generic with TypeScript arguments.
-       ^^^^^^^^^^^^
+   2| tsDogFlowBox as FlowBuiltinBox<TsAnimal>; // ERROR: Flow generic with TypeScript arguments.
+      ^^^^^^^^^^^^
 
 References:
    a_flow.js:6:30
-    6| declare class FlowBuiltinBox<T> {
-                                    ^ [1]
-   test.js:2:32
-    2| tsDogFlowBox as FlowBuiltinBox<TsAnimal>; // ERROR: Flow generic with TypeScript arguments.
-                                      ^^^^^^^^ [2]
-   b_ts.d.ts:18:42
-   18| declare var tsDogFlowBox: FlowBuiltinBox<TsDog>;
-                                                ^^^^^ [3]
+   6| declare class FlowBuiltinBox<T> {
+                                   ^ [1]
+   b_ts.d.ts:8:15
+   8| declare class TsAnimal {}
+                    ^^^^^^^^ [2]
+   b_ts.d.ts:9:15
+   9| declare class TsDog extends TsAnimal {
+                    ^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:1
@@ -26,13 +26,13 @@ Cannot cast `'mousedown'` to `keyof FlowDerivedMap` because property `mousedown`
 [prop-missing]
 
    test.js:9:1
-   9| 'mousedown' as typeof flowKeys; // ERROR: inherited members are not Flow keys.
-      ^^^^^^^^^^^
+    9| 'mousedown' as typeof flowKeys; // ERROR: inherited members are not Flow keys.
+       ^^^^^^^^^^^
 
 References:
-   test.js:9:16
-   9| 'mousedown' as typeof flowKeys; // ERROR: inherited members are not Flow keys.
-                     ^^^^^^^^^^^^^^^ [1]
+   a_flow.js:13:19
+   13| declare interface FlowDerivedMap extends FlowBaseMap {
+                         ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:12:1
@@ -44,9 +44,9 @@ Cannot cast `'other'` to `keyof TsMethods` because property `other` is missing i
        ^^^^^^^
 
 References:
-   test.js:12:12
-   12| 'other' as typeof tsMethodKeys; // ERROR
-                  ^^^^^^^^^^^^^^^^^^^ [1]
+   b_ts.d.ts:31:11
+   31| interface TsMethods extends TsBaseMethods {
+                 ^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:20:12
@@ -84,9 +84,9 @@ References:
    b_ts.d.ts:52:11
    52| interface TsIface {
                  ^^^^^^^ [1]
-   test.js:27:17
-   27| tsIfaceClass as {name: string | number, ...}; // ERROR: a null prototype, but `name` is OK.
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/prelude.js:12:15
+   12| declare class Object {}
+                     ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:28:1
@@ -193,7 +193,7 @@ Cannot extend `FlowBuiltinNode` [1] with `FlowBuiltinSubNode` [2] because in pro
 
    test.js:47:22
    47|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
-                            ^^^^^^^^^^^^^^^^^^ [3]
+                            ^^^^^^^^^^^^^^^^^^
 
 References:
    test.js:46:34
@@ -207,6 +207,9 @@ References:
    49|   }
    50| }
        ^ [2]
+   test.js:46:7
+   46| class FlowBuiltinSubNode extends FlowBuiltinNode {
+             ^^^^^^^^^^^^^^^^^^ [3]
    a_flow.js:34:22
    34|   static clone(data: unknown): FlowBuiltinNode;
                             ^^^^^^^ [4]

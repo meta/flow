@@ -213,9 +213,9 @@ Cannot get `y.x` because property `x` is missing in `Number` [1]. [prop-missing]
          ^
 
 References:
-   test.js:38:9
-   38| let y : number | { x : number }  = 1;
-               ^^^^^^ [1]
+   <BUILTINS>/prelude.js:20:15
+   20| declare class Number {}
+                     ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:42:1
@@ -252,9 +252,9 @@ Cannot get `y.x` because property `x` is missing in `Number` [1]. [prop-missing]
          ^
 
 References:
-   test.js:38:9
-   38| let y : number | { x : number }  = 1;
-               ^^^^^^ [1]
+   <BUILTINS>/prelude.js:20:15
+   20| declare class Number {}
+                     ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:46:3
@@ -266,9 +266,9 @@ Cannot get `y.x` because property `x` is missing in `Number` [1]. [prop-missing]
          ^
 
 References:
-   test.js:38:9
-   38| let y : number | { x : number }  = 1;
-               ^^^^^^ [1]
+   <BUILTINS>/prelude.js:20:15
+   20| declare class Number {}
+                     ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:49:1
@@ -348,9 +348,9 @@ Cannot get `y.x` because property `x` is missing in `Number` [1]. [prop-missing]
          ^
 
 References:
-   test.js:38:9
-   38| let y : number | { x : number }  = 1;
-               ^^^^^^ [1]
+   <BUILTINS>/prelude.js:20:15
+   20| declare class Number {}
+                     ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:91:1

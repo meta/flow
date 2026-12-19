@@ -12,9 +12,9 @@ References:
    <BUILTINS>/lib.es2020.number.js:20:11
    20| interface Number {
                  ^^^^^^ [1]
-   lib/legacy.js:1:28
-    1| declare function listen(e: Event): void;
-                                  ^^^^^ [2]
+   <BUILTINS>/react.global.d.ts:34:11
+   34| interface Event {}
+                 ^^^^^ [2]
 
 
 
@@ -33,9 +33,9 @@ References:
    <BUILTINS>/lib.es2020.number.js:20:11
    20| interface Number {
                  ^^^^^^ [1]
-   lib/legacy.js:1:28
-    1| declare function listen(e: Event): void;
-                                  ^^^^^ [2]
+   <BUILTINS>/react.global.d.ts:34:11
+   34| interface Event {}
+                 ^^^^^ [2]
 
 
 

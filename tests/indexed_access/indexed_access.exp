@@ -3,13 +3,13 @@ Error --------------------------------------------------------------------------
 Cannot cast `1` to `ObjFoo` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
 
    import.js:4:1
-   4| 1 as ObjFoo; // Error
-      ^ [1]
+    4| 1 as ObjFoo; // Error
+       ^ [1]
 
 References:
-   import.js:4:6
-   4| 1 as ObjFoo; // Error
-           ^^^^^^ [2]
+   test.js:24:8
+   24|   foo: boolean,
+              ^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- import.js:10:1
@@ -509,9 +509,9 @@ Cannot call `f` because property `xxx` is missing in `Z` [1]. [prop-missing]
             ^^^^^
 
 References:
-   optional.js:77:18
-   77| declare const z: Z;
-                        ^ [1]
+   optional.js:17:10
+   17| type Z = {c: number};
+                ^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- optional.js:84:1
@@ -557,9 +557,9 @@ Cannot call `f` because property `xxx` is missing in `Z` [1]. [prop-missing]
              ^^^^^
 
 References:
-   optional.js:82:19
-   82| declare const mz: MaybeZ;
-                         ^^^^^^ [1]
+   optional.js:17:10
+   17| type Z = {c: number};
+                ^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- optional.js:88:1
@@ -637,9 +637,9 @@ Cannot cast `true` to `NonMaybeNumber` because `true` [1] is incompatible with `
         ^^^^ [1]
 
 References:
-   optional.js:122:9
-   122| true as NonMaybeNumber; // Error
-                ^^^^^^^^^^^^^^ [2]
+   optional.js:3:10
+     3|     bar: number,
+                 ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ optional.js:123:1
@@ -652,9 +652,9 @@ Cannot cast `undefined` to `NonMaybeNumber` because `undefined` [1] is incompati
         ^^^^^^^^^ [1]
 
 References:
-   optional.js:123:14
-   123| undefined as NonMaybeNumber; // Error
-                     ^^^^^^^^^^^^^^ [2]
+   optional.js:3:10
+     3|     bar: number,
+                 ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- optional.js:130:12
@@ -668,12 +668,12 @@ Cannot access `"xxx"` on `IAB` because: [incompatible-use]
                    ^^^^^
 
 References:
-   optional.js:127:14
-   127| type IAB = ?(IA & IB);
-                     ^^ [1]
-   optional.js:127:19
-   127| type IAB = ?(IA & IB);
-                          ^^ [2]
+   optional.js:125:15
+   125| declare class IA { a: number }
+                      ^^ [1]
+   optional.js:126:15
+   126| declare class IB { b: string }
+                      ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ optional.js:135:1
@@ -800,9 +800,9 @@ Cannot cast `'hello world'` to `ArrElem` because `"hello world"` [1] is incompat
       ^^^^^^^^^^^^^ [1]
 
 References:
-   test.js:5:18
-   5| 'hello world' as ArrElem; // Error
-                       ^^^^^^^ [2]
+   test.js:1:18
+   1| type Arr = Array<number>;
+                       ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:16:1
@@ -815,9 +815,9 @@ Cannot cast `'hello world'` to `DictElem` because `"hello world"` [1] is incompa
        ^^^^^^^^^^^^^ [1]
 
 References:
-   test.js:16:18
-   16| 'hello world' as DictElem; // Error
-                        ^^^^^^^^ [2]
+   test.js:12:30
+   12| type Dict = { [key: string]: number };
+                                    ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:31:1
@@ -829,9 +829,9 @@ Cannot cast `1` to `ObjFoo` because `1` [1] is incompatible with `boolean` [2]. 
        ^ [1]
 
 References:
-   test.js:31:6
-   31| 1 as ObjFoo; // Error
-            ^^^^^^ [2]
+   test.js:24:8
+   24|   foo: boolean,
+              ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:34:1
@@ -874,9 +874,14 @@ Cannot access `"bork"` on `Obj` because property `bork` is missing in `Obj` [1].
                                ^^^^^^
 
 References:
-   test.js:44:21
-   44| type Nonexistant1 = Obj['bork']; // Error
-                           ^^^ [1]
+   test.js:23:12
+                  v
+   23| type Obj = {
+   24|   foo: boolean,
+   25|   baz: string,
+   26|   ...
+   27| };
+       ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:47:25
@@ -888,9 +893,14 @@ Cannot access `Obj` [1] with computed property using `string` [2]. [invalid-comp
                                ^^^^^^ [2]
 
 References:
-   test.js:47:21
-   47| type Nonexistant2 = Obj[string]; // Error
-                           ^^^ [1]
+   test.js:23:12
+                  v
+   23| type Obj = {
+   24|   foo: boolean,
+   25|   baz: string,
+   26|   ...
+   27| };
+       ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:50:27
@@ -1065,9 +1075,9 @@ Cannot cast `w` to `M["a"]` because `string` [1] is incompatible with `number` [
        ^
 
 References:
-   unions.js:19:18
-   19| declare const w: W;
-                        ^ [1]
+   unions.js:3:6
+    3|   b: string,
+            ^^^^^^ [1]
    unions.js:2:6
     2|   a: number,
             ^^^^^^ [2]

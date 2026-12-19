@@ -8,9 +8,13 @@ Error --------------------------------------------------------------------------
                       ^^^^^^^^^
 
 References:
-   a.js:8:24
-   8| export type A = Values<T>;
-                             ^ [1]
+   a.js:3:10
+               v-
+   3| type T = ?{
+   4|     m: number,
+   5|     n: number,
+   6| }
+      ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------------- a.js:8:17
@@ -22,9 +26,13 @@ Error --------------------------------------------------------------------------
                       ^^^^^^^^^
 
 References:
-   a.js:8:24
-   8| export type A = Values<T>;
-                             ^ [1]
+   a.js:3:10
+               v-
+   3| type T = ?{
+   4|     m: number,
+   5|     n: number,
+   6| }
+      ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------------- b.js:6:2
@@ -37,9 +45,31 @@ Cannot cast `a` to `{m: number, n: number}` because `number` [1] is incompatible
        ^
 
 References:
-   b.js:5:18
-   5| declare const a: A;
-                       ^ [1]
+   a.js:4:8
+   4|     m: number,
+             ^^^^^^ [1]
+   b.js:6:7
+            v
+   6| (a as {
+   7|     m: number,
+   8|     n: number,
+   9| });
+      ^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------------- b.js:6:2
+
+Cannot cast `a` to `{m: number, n: number}` because `number` [1] is incompatible with `{m: number, n: number}` [2].
+[incompatible-type]
+
+   b.js:6:2
+   6| (a as {
+       ^
+
+References:
+   a.js:5:8
+   5|     n: number,
+             ^^^^^^ [1]
    b.js:6:7
             v
    6| (a as {
@@ -50,4 +80,4 @@ References:
 
 
 
-Found 3 errors
+Found 4 errors

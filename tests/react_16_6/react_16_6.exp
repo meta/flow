@@ -1,4 +1,4 @@
-Error ------------------------------------------------------------------------------------------------ Suspense.js:10:23
+Error ------------------------------------------------------------------------------------------------- Suspense.js:10:4
 
 Cannot create `Suspense` element because in type argument `TFallback`: [incompatible-type]
  - Either `() => React.MixedElement` [1] is incompatible with
@@ -10,23 +10,23 @@ Cannot create `Suspense` element because in type argument `TFallback`: [incompat
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   Suspense.js:10:23
-   10|   <Suspense fallback={Loading} /> // Error: function is incompatible with exact React.Element
-                             ^^^^^^^
+   Suspense.js:10:4
+    10|   <Suspense fallback={Loading} /> // Error: function is incompatible with exact React.Element
+           ^^^^^^^^
 
 References:
    Suspense.js:5:1
-    5| function Loading() {
-       ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+     5| function Loading() {
+        ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- lazy.js:9:18
@@ -37,22 +37,16 @@ and `then` are missing in `{...}` [1] but exist in
 [incompatible-type]
 
    lazy.js:9:18
-      9| React.lazy(() => FunctionComponent); // Error incompatible with Promise
-                          ^^^^^^^^^^^^^^^^^
+     9| React.lazy(() => FunctionComponent); // Error incompatible with Promise
+                         ^^^^^^^^^^^^^^^^^
 
 References:
    lazy.js:6:1
-      6| function FunctionComponent(x: Props): React.Node { return null }
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1404:24
-                                v-------
-   1404|       component: () => Promise<
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
-   1409|       >,
-               ^ [2]
+     6| function FunctionComponent(x: Props): React.Node { return null }
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- lazy.js:9:18
@@ -63,22 +57,16 @@ missing in `{...}` [1] but exists in
 [incompatible-type]
 
    lazy.js:9:18
-      9| React.lazy(() => FunctionComponent); // Error incompatible with Promise
-                          ^^^^^^^^^^^^^^^^^
+     9| React.lazy(() => FunctionComponent); // Error incompatible with Promise
+                         ^^^^^^^^^^^^^^^^^
 
 References:
    lazy.js:6:1
-      6| function FunctionComponent(x: Props): React.Node { return null }
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1404:24
-                                v-------
-   1404|       component: () => Promise<
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
-   1409|       >,
-               ^ [2]
+     6| function FunctionComponent(x: Props): React.Node { return null }
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- lazy.js:10:18
@@ -88,22 +76,16 @@ missing in class `ClassComponent` [1] but exists in
 `Promise<Readonly<{default: component(...any) renders any, ...}>>` [2]. [incompatible-type]
 
    lazy.js:10:18
-     10| React.lazy(() => ClassComponent); // Error incompatible with Promise
-                          ^^^^^^^^^^^^^^
+    10| React.lazy(() => ClassComponent); // Error incompatible with Promise
+                         ^^^^^^^^^^^^^^
 
 References:
    lazy.js:7:7
-      7| class ClassComponent extends React.Component<Props> {}
-               ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1404:24
-                                v-------
-   1404|       component: () => Promise<
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
-   1409|       >,
-               ^ [2]
+     7| class ClassComponent extends React.Component<Props> {}
+              ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- lazy.js:10:18
@@ -113,22 +95,16 @@ class `ClassComponent` [1] but exists in `Promise<Readonly<{default: component(.
 [incompatible-type]
 
    lazy.js:10:18
-     10| React.lazy(() => ClassComponent); // Error incompatible with Promise
-                          ^^^^^^^^^^^^^^
+    10| React.lazy(() => ClassComponent); // Error incompatible with Promise
+                         ^^^^^^^^^^^^^^
 
 References:
    lazy.js:7:7
-      7| class ClassComponent extends React.Component<Props> {}
-               ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1404:24
-                                v-------
-   1404|       component: () => Promise<
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
-   1409|       >,
-               ^ [2]
+     7| class ClassComponent extends React.Component<Props> {}
+              ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- lazy.js:10:18
@@ -138,22 +114,16 @@ in class `ClassComponent` [1] but exists in `Promise<Readonly<{default: componen
 [incompatible-type]
 
    lazy.js:10:18
-     10| React.lazy(() => ClassComponent); // Error incompatible with Promise
-                          ^^^^^^^^^^^^^^
+    10| React.lazy(() => ClassComponent); // Error incompatible with Promise
+                         ^^^^^^^^^^^^^^
 
 References:
    lazy.js:7:7
-      7| class ClassComponent extends React.Component<Props> {}
-               ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1404:24
-                                v-------
-   1404|       component: () => Promise<
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
-   1409|       >,
-               ^ [2]
+     7| class ClassComponent extends React.Component<Props> {}
+              ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- lazy.js:10:18
@@ -163,22 +133,16 @@ class `ClassComponent` [1] but exists in `Promise<Readonly<{default: component(.
 [incompatible-type]
 
    lazy.js:10:18
-     10| React.lazy(() => ClassComponent); // Error incompatible with Promise
-                          ^^^^^^^^^^^^^^
+    10| React.lazy(() => ClassComponent); // Error incompatible with Promise
+                         ^^^^^^^^^^^^^^
 
 References:
    lazy.js:7:7
-      7| class ClassComponent extends React.Component<Props> {}
-               ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1404:24
-                                v-------
-   1404|       component: () => Promise<
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
-   1409|       >,
-               ^ [2]
+     7| class ClassComponent extends React.Component<Props> {}
+              ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- lazy.js:11:34

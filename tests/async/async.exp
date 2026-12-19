@@ -68,16 +68,16 @@ Cannot assign `voidoid1` to `voidoid3` because in the return value: `Promise<voi
 `undefined` [2]. [incompatible-type]
 
    async2.js:30:35
-   30|   var voidoid3: () => undefined = voidoid1; // error, undefined != Promise<void>
-                                         ^^^^^^^^
+    30|   var voidoid3: () => undefined = voidoid1; // error, undefined != Promise<void>
+                                          ^^^^^^^^
 
 References:
-   async2.js:24:28
-   24|   async function voidoid1() {
-                                  ^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
    async2.js:30:23
-   30|   var voidoid3: () => undefined = voidoid1; // error, undefined != Promise<void>
-                             ^^^^^^^^^ [2]
+    30|   var voidoid3: () => undefined = voidoid1; // error, undefined != Promise<void>
+                              ^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- async2.js:48:30
@@ -204,18 +204,15 @@ Unexpected number, expected the token `,` [ParseError]
               ^
 
 
-Error ----------------------------------------------------------------------------------------------- generator.js:22:12
+Error ----------------------------------------------------------------------------------------------- generator.js:22:31
 
 Cannot yield `await Promise.all(...)` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   generator.js:22:12
+   generator.js:22:31
    22|     yield* await Promise.all(["a"]); // error string ~> number
-                  ^^^^^^^^^^^^^^^^^^^^^^^^
+                                     ^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:38:92
-   38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
-                                                                                                  ^^^^^^^^^^^^^ [1]
    generator.js:21:45
    21| async function *genError1(): AsyncGenerator<number, void, void> {
                                                    ^^^^^^ [2]

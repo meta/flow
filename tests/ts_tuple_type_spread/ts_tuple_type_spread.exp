@@ -113,9 +113,9 @@ Cannot assign `mid` to `bad3` because `[boolean, ...Array<string>, number]` [1] 
                                                               ^^^
 
 References:
-   non_last_rest.ts:16:20
-   16| declare const mid: Mid;
-                          ^^^ [1]
+   non_last_rest.ts:11:12
+   11| type Mid = [boolean, ...string[], number];
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:34:15
    34|   const bad3: [boolean, ...string[], string, number] = mid; // ERROR
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -131,9 +131,9 @@ Cannot assign `mid` to `bad4` because `[boolean, ...Array<string | number>]` [1]
                                                                           ^^^
 
 References:
-   non_last_rest.ts:16:20
-   16| declare const mid: Mid;
-                          ^^^ [1]
+   non_last_rest.ts:11:12
+   11| type Mid = [boolean, ...string[], number];
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:35:15
    35|   const bad4: [boolean, string | number, ...(string | number)[]] = mid; // ERROR
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -182,9 +182,9 @@ Cannot assign `mid.length` to `lenBad` because `number` [1] is incompatible with
                            ^^^^^^^^^^
 
 References:
-   non_last_rest.ts:16:20
-   16| declare const mid: Mid;
-                          ^^^ [1]
+   non_last_rest.ts:11:12
+   11| type Mid = [boolean, ...string[], number];
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:46:17
    46|   const lenBad: 2 = mid.length; // ERROR: number ~> 2
                        ^ [2]
@@ -237,9 +237,9 @@ Cannot assign array literal to `badShort` because array literal [1] is incompati
                                ^^^^^^ [1]
 
 References:
-   non_last_rest.ts:70:19
-   70|   const badShort: Mid = [true]; // ERROR: too few elements
-                         ^^^ [2]
+   non_last_rest.ts:11:12
+   11| type Mid = [boolean, ...string[], number];
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- non_last_rest.ts:71:31
@@ -318,9 +318,9 @@ References:
    non_last_rest.ts:58:23
    58| declare const strArr: string[];
                              ^^^^^^^^ [1]
-   non_last_rest.ts:75:19
-   75|   const badArray: Lead = strArr; // ERROR: non-literal array
-                         ^^^^ [2]
+   non_last_rest.ts:10:20
+   10| export type Lead = [...string[], number];
+                          ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- non_last_rest.ts:86:34
@@ -333,9 +333,9 @@ Cannot assign `lead` to `badRev` because `[...Array<string>, number]` [1] is inc
                                         ^^^^
 
 References:
-   non_last_rest.ts:17:21
-   17| declare const lead: Lead;
-                           ^^^^ [1]
+   non_last_rest.ts:10:20
+   10| export type Lead = [...string[], number];
+                          ^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:86:17
    86|   const badRev: [...M, number] = lead; // ERROR: concrete rest ~> variadic
                        ^^^^^^^^^^^^^^ [2]
@@ -368,9 +368,9 @@ Cannot assign `fnRest` to `f3` because `[boolean, ...Array<string>, number]` [1]
                                           ^^^^^^
 
 References:
-   non_last_rest.ts:95:33
-   95| declare const fnRest: (...args: Mid) => void;
-                                       ^^^ [1]
+   non_last_rest.ts:11:12
+   11| type Mid = [boolean, ...string[], number];
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:99:13
    99|   const f3: (a: boolean) => void = fnRest; // ERROR: too few params
                    ^^^^^^^^^^^^^^^^^^^^ [2]
@@ -404,12 +404,12 @@ Cannot call `fsPull` because in index `0`: `Transform` [1] is incompatible with 
                ^^
 
 References:
-   non_last_rest.ts:124:19
-   124| declare const tf: Transform;
-                          ^^^^^^^^^ [1]
-   non_last_rest.ts:116:72
-   116| declare function fsPull(...args: [...transforms: Transform[], options: PullOptions]): ByteReadableStream;
-                                                                               ^^^^^^^^^^^ [2]
+   non_last_rest.ts:105:11
+   105| interface Transform { readonly kind: 'transform'; }
+                  ^^^^^^^^^ [1]
+   non_last_rest.ts:108:11
+   108| interface PullOptions { readonly signal: string; }
+                  ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- non_last_rest.ts:144:1
@@ -441,12 +441,12 @@ exists in `ComposeDestination<any>` [2]. [incompatible-type]
                       ^^^
 
 References:
-   non_last_rest.ts:127:20
-   127| declare const cTf: ComposeTransform<string, string>;
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   non_last_rest.ts:118:69
-   118|   ...streams: [ComposeSource<any>, ...ComposeTransform<any, any>[], ComposeDestination<any>]
-                                                                            ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_last_rest.ts:113:11
+   113| interface ComposeTransform<S, D> { readonly cfrom: S; readonly cto: D; }
+                  ^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:114:11
+   114| interface ComposeDestination<S> { readonly cdest: S; }
+                  ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- non_last_rest.ts:146:1
@@ -477,12 +477,12 @@ example, `"transform"` [3] is incompatible with `"source"` [4]. [incompatible-ty
                  ^^
 
 References:
-   non_last_rest.ts:124:19
-   124| declare const tf: Transform;
-                          ^^^^^^^^^ [1]
-   non_last_rest.ts:121:35
-   121| declare function iterPull(source: Source, ...args: [...transforms: Transform[], options: PullOptions]): ByteReadableStream;
-                                          ^^^^^^ [2]
+   non_last_rest.ts:105:11
+   105| interface Transform { readonly kind: 'transform'; }
+                  ^^^^^^^^^ [1]
+   non_last_rest.ts:106:11
+   106| interface Source { readonly kind: 'source'; }
+                  ^^^^^^ [2]
    non_last_rest.ts:105:38
    105| interface Transform { readonly kind: 'transform'; }
                                              ^^^^^^^^^^^ [3]
@@ -501,9 +501,9 @@ Cannot assign array literal to `badRoShort` because array literal [1] is incompa
                                     ^^^^^^ [1]
 
 References:
-   non_last_rest.ts:166:21
-   166|   const badRoShort: RoMid = [true]; // ERROR: too few elements
-                            ^^^^^ [2]
+   non_last_rest.ts:150:23
+   150| type RoMid = readonly [boolean, ...string[], number];
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ non_last_rest.ts:167:35
@@ -532,12 +532,12 @@ Cannot assign `roMid` to `badRoToMut` because tuple element at index `0` is read
                                   ^^^^^
 
 References:
-   non_last_rest.ts:154:22
-   154| declare const roMid: RoMid;
-                             ^^^^^ [1]
-   non_last_rest.ts:168:21
-   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
-                            ^^^ [2]
+   non_last_rest.ts:150:23
+   150| type RoMid = readonly [boolean, ...string[], number];
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:11:12
+    11| type Mid = [boolean, ...string[], number];
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ non_last_rest.ts:168:27
@@ -551,12 +551,12 @@ Cannot assign `roMid` to `badRoToMut` because tuple element at index `1` is read
                                   ^^^^^
 
 References:
-   non_last_rest.ts:154:22
-   154| declare const roMid: RoMid;
-                             ^^^^^ [1]
-   non_last_rest.ts:168:21
-   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
-                            ^^^ [2]
+   non_last_rest.ts:150:23
+   150| type RoMid = readonly [boolean, ...string[], number];
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:11:12
+    11| type Mid = [boolean, ...string[], number];
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ non_last_rest.ts:168:27
@@ -570,12 +570,12 @@ Cannot assign `roMid` to `badRoToMut` because tuple element at index `2` is read
                                   ^^^^^
 
 References:
-   non_last_rest.ts:154:22
-   154| declare const roMid: RoMid;
-                             ^^^^^ [1]
-   non_last_rest.ts:168:21
-   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
-                            ^^^ [2]
+   non_last_rest.ts:150:23
+   150| type RoMid = readonly [boolean, ...string[], number];
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:11:12
+    11| type Mid = [boolean, ...string[], number];
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ non_last_rest.ts:169:56
@@ -588,9 +588,9 @@ Cannot assign `roMid` to `badRoToArr` because `Readonly<[boolean, ...Array<strin
                                                                ^^^^^
 
 References:
-   non_last_rest.ts:154:22
-   154| declare const roMid: RoMid;
-                             ^^^^^ [1]
+   non_last_rest.ts:150:23
+   150| type RoMid = readonly [boolean, ...string[], number];
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:169:21
    169|   const badRoToArr: Array<boolean | string | number> = roMid; // ERROR: readonly -> mutable array
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -606,9 +606,9 @@ Cannot assign `roLead` to `badRoLeadToArr` because `Readonly<[...Array<string>, 
                                                          ^^^^^^
 
 References:
-   non_last_rest.ts:155:23
-   155| declare const roLead: RoLead;
-                              ^^^^^^ [1]
+   non_last_rest.ts:151:24
+   151| type RoLead = readonly [...string[], number];
+                               ^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:170:25
    170|   const badRoLeadToArr: Array<string | number> = roLead; // ERROR: readonly -> mutable array
                                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -776,9 +776,9 @@ Cannot assign array literal to `badSpreadShort` because array literal [1] is inc
                                       ^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   non_last_rest.ts:230:25
-   230|   const badSpreadShort: Mid = [true, ...strArr]; // ERROR: missing trailing number
-                                ^^^ [2]
+   non_last_rest.ts:11:12
+    11| type Mid = [boolean, ...string[], number];
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ non_last_rest.ts:231:48
@@ -1001,12 +1001,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^^^^^^^^^^^^^^^
 
 References:
-   non_last_rest.ts:289:20
-   289| declare const pTf: PipelineTransform<string, string>;
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   non_last_rest.ts:272:77
-   272|   streams: readonly [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>],
-                                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_last_rest.ts:258:11
+   258| interface PipelineTransform<S, D> { readonly from: S; readonly to: D; }
+                  ^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:259:11
+   259| interface PipelineDestination<S, P> { readonly dest: S; readonly out: P; }
+                  ^^^^^^^^^^^^^^^^^^^ [2]
    non_last_rest.ts:337:1
    337| promisePipeline([pSrc, pTf]); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -1058,12 +1058,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^^^^^^^^^^^^^^^
 
 References:
-   non_last_rest.ts:289:20
-   289| declare const pTf: PipelineTransform<string, string>;
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   non_last_rest.ts:276:71
-   276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
-                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_last_rest.ts:258:11
+   258| interface PipelineTransform<S, D> { readonly from: S; readonly to: D; }
+                  ^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:259:11
+   259| interface PipelineDestination<S, P> { readonly dest: S; readonly out: P; }
+                  ^^^^^^^^^^^^^^^^^^^ [2]
    non_last_rest.ts:339:1
    339| promisePipeline(pSrc, pTf); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -1081,9 +1081,9 @@ Cannot assign `'a'` to `lastBad` because `"a"` [1] is incompatible with `number`
                                      ^^^ [1]
 
 References:
-   non_last_rest.ts:353:18
-   353|   const lastBad: Last<Mid> = 'a'; // ERROR
-                         ^^^^^^^^^ [2]
+   non_last_rest.ts:11:35
+    11| type Mid = [boolean, ...string[], number];
+                                          ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ non_last_rest.ts:355:37
@@ -1317,9 +1317,9 @@ Cannot assign array literal to `leadingLitShort` because `Array<empty>` [1] is i
                                                        ^^ [1]
 
 References:
-   tuple_spread.ts:49:24
-   49| const leadingLitShort: Leading<Array<string>> = []; // ERROR
-                              ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   tuple_spread.ts:42:50
+   42| type Leading<A extends ReadonlyArray<unknown>> = [...A, boolean];
+                                                        ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:50:59

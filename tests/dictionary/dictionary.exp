@@ -36,12 +36,15 @@ Cannot assign `new A()` to `o.p` because `A` [1] is incompatible with `B` [2]. [
 
    dictionary.js:41:9
    41|   o.p = new A(); // error, A ~> B
-               ^^^^^^^ [1]
+               ^^^^^^^
 
 References:
-   dictionary.js:40:46
-   40| function set_prop_covariant(o: {[k: string]: B}) {
-                                                    ^ [2]
+   dictionary.js:18:7
+   18| class A {}
+             ^ [1]
+   dictionary.js:19:7
+   19| class B extends A {}
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- dictionary.js:50:3
@@ -53,12 +56,12 @@ Cannot cast `o.p` to `C` because `B` [1] is incompatible with `C` [2]. [incompat
          ^^^
 
 References:
-   dictionary.js:47:50
-   47| function get_prop_contravariant(o: {[k: string]: B}) {
-                                                        ^ [1]
-   dictionary.js:50:10
-   50|   o.p as C; // error, C ~> B
-                ^ [2]
+   dictionary.js:19:7
+   19| class B extends A {}
+             ^ [1]
+   dictionary.js:20:7
+   20| class C extends B {}
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- dictionary.js:56:5
@@ -119,9 +122,9 @@ Cannot assign `'not-x'` to `o[0]` because `"not-x"` [1] is incompatible with `X`
                 ^^^^^^^ [1]
 
 References:
-   dictionary.js:85:8
-   85|   '0': X,
-              ^ [2]
+   dictionary.js:23:7
+   23| class X {}
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- dictionary.js:91:36
@@ -191,12 +194,12 @@ Cannot cast `x[0].p` to `C` because `B` [1] is incompatible with `C` [2]. [incom
          ^^^^^^
 
 References:
-   dictionary.js:90:67
-   90| function unification_dict_values_invariant(x: Array<{[k: string]: B}>) {
-                                                                         ^ [1]
-   dictionary.js:97:13
-   97|   x[0].p as C; // not true
-                   ^ [2]
+   dictionary.js:19:7
+   19| class B extends A {}
+             ^ [1]
+   dictionary.js:20:7
+   20| class C extends B {}
+             ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- dictionary.js:101:29
@@ -266,12 +269,12 @@ Cannot cast `x.p` to `C` because `B` [1] is incompatible with `C` [2]. [incompat
           ^^^
 
 References:
-   dictionary.js:100:57
-   100| function subtype_dict_values_invariant(x: {[k: string]: B}) {
-                                                                ^ [1]
-   dictionary.js:107:10
-   107|   x.p as C; // not true
-                 ^ [2]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- dictionary.js:118:8
@@ -280,12 +283,15 @@ Cannot assign object literal to `b` because in property `a`: `A` [1] is incompat
 
    dictionary.js:118:8
    118|     a: new A(), // error, A not <: B
-               ^^^^^^^ [1]
+               ^^^^^^^
 
 References:
-   dictionary.js:117:24
-   117|   let b: {[k: string]: B} = {
-                               ^ [2]
+   dictionary.js:18:7
+    18| class A {}
+              ^ [1]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- dictionary.js:124:8
@@ -294,12 +300,15 @@ Cannot assign object literal to `c` because in property `a`: `A` [1] is incompat
 
    dictionary.js:124:8
    124|     a: new A(), // error, A not <: C
-               ^^^^^^^ [1]
+               ^^^^^^^
 
 References:
-   dictionary.js:123:24
-   123|   let c: {[k: string]: C} = {
-                               ^ [2]
+   dictionary.js:18:7
+    18| class A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- dictionary.js:125:8
@@ -308,12 +317,15 @@ Cannot assign object literal to `c` because in property `b`: `B` [1] is incompat
 
    dictionary.js:125:8
    125|     b: new B(), // error, A not <: C
-               ^^^^^^^ [1]
+               ^^^^^^^
 
 References:
-   dictionary.js:123:24
-   123|   let c: {[k: string]: C} = {
-                               ^ [2]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- dictionary.js:136:33
@@ -499,12 +511,12 @@ Cannot cast `x[0].p` to `C` because `B` [1] is incompatible with `C` [2]. [incom
           ^^^^^^
 
 References:
-   dictionary.js:148:26
-   148|   x: Array<{[k: string]: B}>,
-                                 ^ [1]
-   dictionary.js:156:13
-   156|   x[0].p as C; // not true
-                    ^ [2]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- dictionary.js:164:36
@@ -574,12 +586,12 @@ Cannot cast `xc[0].p` to `C` because `B` [1] is incompatible with `C` [2]. [inco
           ^^^^^^^
 
 References:
-   dictionary.js:162:33
-   162|   xc: Array<{[k: string]: C, p: B}>,
-                                        ^ [1]
-   dictionary.js:170:14
-   170|   xc[0].p as C; // not true
-                     ^ [2]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- dictionary.js:174:35
@@ -647,12 +659,12 @@ Cannot cast `x.p` to `C` because `B` [1] is incompatible with `C` [2]. [incompat
           ^^^
 
 References:
-   dictionary.js:173:71
-   173| function subtype_mix_with_declared_props_invariant_l(x: {[k: string]: B}) {
-                                                                              ^ [1]
-   dictionary.js:180:10
-   180|   x.p as C; // not true
-                 ^ [2]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- dictionary.js:188:29
@@ -720,12 +732,12 @@ Cannot cast `xc.p` to `C` because `B` [1] is incompatible with `C` [2]. [incompa
           ^^^^
 
 References:
-   dictionary.js:186:27
-   186|   xc: {[k: string]: C, p: B},
-                                  ^ [1]
-   dictionary.js:194:11
-   194|   xc.p as C; // not true
-                  ^ [2]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- dictionary.js:198:10
@@ -851,12 +863,12 @@ Cannot cast `x.p` to `C` because `B` [1] is incompatible with `C` [2]. [incompat
           ^^^
 
 References:
-   dictionary.js:205:47
-   205| function subtype_dict_to_obj(x: {[k: string]: B}) {
-                                                      ^ [1]
-   dictionary.js:212:10
-   212|   x.p as C; // not true
-                 ^ [2]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- dictionary.js:216:29
@@ -924,12 +936,12 @@ Cannot cast `x.p` to `C` because `B` [1] is incompatible with `C` [2]. [incompat
           ^^^
 
 References:
-   dictionary.js:215:37
-   215| function subtype_obj_to_dict(x: {p: B}) {
-                                            ^ [1]
-   dictionary.js:222:10
-   222|   x.p as C; // not true
-                 ^ [2]
+   dictionary.js:19:7
+    19| class B extends A {}
+              ^ [1]
+   dictionary.js:20:7
+    20| class C extends B {}
+              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- dictionary.js:228:35
@@ -1547,7 +1559,7 @@ as `"a"` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
 - Either make `{[key: string]: string}` [3] and `{[key: string]: "a"}` [3] exactly the same
-- Or make the indexer in `{[key: string]: "a"}` [4] readonly. See
+- Or make the indexer in `{[key: string]: "a"}` [3] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    incompatible.js:67:1
@@ -1564,9 +1576,6 @@ References:
    incompatible.js:64:35
    64| declare function mkDict<T>(x: T): {[key: string]: T};
                                          ^^^^^^^^^^^^^^^^^^ [3]
-   incompatible.js:67:15
-   67| stringDict as typeof aDict; // error, string !~> 'a'
-                     ^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:6:12

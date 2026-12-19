@@ -7,9 +7,9 @@ Cannot cast `test` to `boolean` because `Test` [1] is incompatible with `boolean
       ^^^^
 
 References:
-   node_modules/test/Module1.js:4:32
-   4| module.exports = new Test() as Test;
-                                     ^^^^ [1]
+   node_modules/test/Module1.js:3:7
+   3| class Test {};
+            ^^^^ [1]
    Module1.js:5:9
    5| test as boolean;
               ^^^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `require(...)` to `boolean` because `Test` [1] is incompatible with 
       ^^^^^^^^^^^^^^^^^^
 
 References:
-   node_modules/test/Module1.js:4:32
-   4| module.exports = new Test() as Test;
-                                     ^^^^ [1]
+   node_modules/test/Module1.js:3:7
+   3| class Test {};
+            ^^^^ [1]
    index.js:3:23
    3| require('Module1') as boolean;
                             ^^^^^^^ [2]
@@ -42,9 +42,9 @@ Cannot cast `require(...).foo()` to `boolean` because `Test2` [1] is incompatibl
       ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   foo/Module2.js.flow:2:32
-   2| declare export function foo(): Test2;
-                                     ^^^^^ [1]
+   foo/Module2.js.flow:1:15
+   1| declare class Test2 {}
+                    ^^^^^ [1]
    index.js:4:29
    4| require('Module2').foo() as boolean;
                                   ^^^^^^^ [2]

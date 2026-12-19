@@ -15,9 +15,9 @@ Cannot cast `options.foo` to `empty` because `number` [1] is incompatible with `
        ^^^^^^^^^^^
 
 References:
-   exported_eval_values.js:1:47
-    1| declare export const options: {[key: string]: Value};
-                                                     ^^^^^ [1]
+   exported_eval_values.js:3:27
+    3| export opaque type Value: number = Values<
+                                 ^^^^^^ [1]
    eval_values.js:12:16
    12| options.foo as empty; // error
                       ^^^^^ [2]
@@ -81,12 +81,12 @@ Cannot call `cases[type.kind]` because in at least one member of `"a" | "b" | "c
                                   ^^^^^^^^^ [1]
 
 References:
-   issue6155.js:14:47
-   14| function matcher<R>(cases: TypeCases<R>): (t: Type) => R {
-                                                     ^^^^ [2]
-   issue6155.js:9:12
-    9|     a: (a: A) => R,
-                  ^ [3]
+   issue6155.js:4:10
+    4| type B = {kind: 'b', k: Type, v: Type, ...};
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   issue6155.js:3:10
+    3| type A = {kind: 'a', e: Type, ...};
+                ^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- issue6155.js:15:28
@@ -99,12 +99,12 @@ Cannot call `cases[type.kind]` because in at least one member of `"a" | "b" | "c
                                   ^^^^^^^^^ [1]
 
 References:
-   issue6155.js:14:47
-   14| function matcher<R>(cases: TypeCases<R>): (t: Type) => R {
-                                                     ^^^^ [2]
-   issue6155.js:9:12
-    9|     a: (a: A) => R,
-                  ^ [3]
+   issue6155.js:5:10
+    5| type C = {kind: 'c', ...};
+                ^^^^^^^^^^^^^^^^ [2]
+   issue6155.js:3:10
+    3| type A = {kind: 'a', e: Type, ...};
+                ^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- issue6155.js:15:28
@@ -115,7 +115,7 @@ Cannot call `cases[type.kind]` because: [incompatible-type]
 
 The above-mentioned two types must be the same because property `kind` is invariantly typed. To fix the error,
 - Either make `B` [6] and `A` [7] exactly the same
-- Or make property `kind` in `A` [3] readonly. See
+- Or make property `kind` in `A` [7] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    issue6155.js:15:28
@@ -151,7 +151,7 @@ Cannot call `cases[type.kind]` because: [incompatible-type]
 
 The above-mentioned two types must be the same because property `kind` is invariantly typed. To fix the error,
 - Either make `C` [6] and `A` [7] exactly the same
-- Or make property `kind` in `A` [3] readonly. See
+- Or make property `kind` in `A` [7] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    issue6155.js:15:28
@@ -268,9 +268,9 @@ Cannot cast `pstar.x` to `string` because `P<number>` [1] is incompatible with `
        ^^^^^^^
 
 References:
-   test.js:15:20
-   15| pstar = new P as P<P<number>>; // OK
-                          ^^^^^^^^^ [1]
+   test.js:1:7
+    1| class P<X> { x: X; } // this is like Promise
+             ^ [1]
    test.js:16:12
    16| pstar.x as string; // error
                   ^^^^^^ [2]
@@ -300,19 +300,22 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                          ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test2.js:4:12
+Error ----------------------------------------------------------------------------------------------------- test2.js:4:1
 
 Cannot cast `new C` to `D<string>` because in type argument `X` [1]: `number` [2] is incompatible with `string` [3].
 [incompatible-type]
 
-   test2.js:4:12
+   test2.js:4:1
    4| new C as C<number> as D<string> // error: number ~/~ string
-                 ^^^^^^ [2]
+      ^^^^^^^^^^^^^^^^^^
 
 References:
    test2.js:1:9
    1| class D<X> { }
               ^ [1]
+   test2.js:4:12
+   4| new C as C<number> as D<string> // error: number ~/~ string
+                 ^^^^^^ [2]
    test2.js:4:25
    4| new C as C<number> as D<string> // error: number ~/~ string
                               ^^^^^^ [3]
@@ -328,12 +331,12 @@ Cannot return `x` because in the return value: `{x: P<number>, ...}` [1] is inco
                 ^
 
 References:
-   test3.js:10:19
+   test3.js:9:13
+    9| type Q<X> = { x: X; ... }
+                   ^^^^^^^^^^^^^ [1]
+   test3.js:10:13
    10| type P<X> = () => Q<P<X>>;
-                         ^^^^^^^ [1]
-   test3.js:12:35
-   12| function bar(x: P<number>): () => P<number> {
-                                         ^^^^^^^^^ [2]
+                   ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test4.js:1:10
@@ -362,7 +365,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- this_subst.js:1:23
 
-Cannot extend `undefined` [1] with `InstrumentedContainer` [2] because uninitialized variable [1] is not inheritable.
+Cannot extend `undefined` [1] with `InstrumentedContainer` [2] because uninitialized variable [3] is not inheritable.
 [incompatible-use]
 
    this_subst.js:1:23
@@ -373,6 +376,9 @@ References:
    this_subst.js:1:53
    1| var container = class InstrumentedContainer extends container {
                                                           ^^^^^^^^^ [1]
+   this_subst.js:1:5
+   1| var container = class InstrumentedContainer extends container {
+          ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------- trivially_recursive_with_evalt.js:2:10
@@ -480,19 +486,19 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                          ^
 
 
-Error -------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:19:20
+Error -------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:17:13
 
 All branches are incompatible: [incompatible-use]
  - Either cannot instantiate `Bad` because property `missing` is missing in `{}` [1].
 
-   trivially_recursive_with_typeapps_concretization.js:19:20
-   19|   const r = match (m) { 1 => 1 }; // error: both branches fail on `Bad<T>`, `1` is unused
-                          ^
+   trivially_recursive_with_typeapps_concretization.js:17:13
+   17| type W<Z> = Z & Z;
+                   ^^^^^
 
 References:
-   trivially_recursive_with_typeapps_concretization.js:16:15
-   16| type Bad<X> = X['missing'] | null;
-                     ^ [1]
+   trivially_recursive_with_typeapps_concretization.js:18:22
+   18| function f<T extends {}>(m: W<Bad<T>>) {
+                            ^^ [1]
 
 
 Error -------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:19:25
@@ -508,16 +514,19 @@ Error -------------------------------------------------------- trivially_recursi
 
 `match` hasn't checked all possible cases of the input type. To fix, add the missing patterns:
 - `null` to match `null` [1]
-- `_` to match `number` [1] [match-not-exhaustive]
+- `_` to match `number` [2] [match-not-exhaustive]
 
    trivially_recursive_with_typeapps_concretization.js:25:13
    25|   const r = match (m) { 1 => 1 }; // error: `null` and `number` are not checked
                    ^^^^^
 
 References:
-   trivially_recursive_with_typeapps_concretization.js:24:44
+   trivially_recursive_with_typeapps_concretization.js:21:20
+   21| type Wrap<X> = X | null;
+                          ^^^^ [1]
+   trivially_recursive_with_typeapps_concretization.js:24:49
    24| function g<T extends {}>(m: W2<BadWrap<T>, Wrap<number>>) {
-                                                  ^^^^^^^^^^^^ [1]
+                                                       ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------- trivially_recursive_with_union_intersections.js:1:12

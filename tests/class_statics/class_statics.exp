@@ -216,9 +216,12 @@ Cannot return `new this()` because `B` [1] is incompatible with `number` [2]. [i
 
    test.js:26:12
    26|     return new this(); // error B ~> number
-                  ^^^^^^^^^^ [1]
+                  ^^^^^^^^^^
 
 References:
+   test.js:9:7
+    9| class B extends A {
+             ^ [1]
    test.js:25:37
    25|   static badCreate(this: typeof B): number {
                                            ^^^^^^ [2]
@@ -256,16 +259,16 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:47:1
 
-Cannot cast `new A` to class `A` because `A` [1] is incompatible with class `A` [2]. [incompatible-type]
+Cannot cast `new A` to class `A` because `A` [1] is incompatible with class `A` [1]. [incompatible-type]
 
    test.js:47:1
    47| new A as typeof A;
-       ^^^^^ [1]
+       ^^^^^
 
 References:
-   test.js:47:10
-   47| new A as typeof A;
-                ^^^^^^^^ [2]
+   test.js:1:7
+    1| class A {
+             ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:53:10
@@ -278,9 +281,9 @@ Cannot call `this.bar` because property `bar` is missing in
                 ^^^
 
 References:
-   test.js:52:20
-   52|   static foo(this: typeof E): string {
-                          ^^^^^^^^ [1]
+   test.js:50:7
+   50| class E {
+             ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:54:12
@@ -379,9 +382,9 @@ References:
    test.js:80:5
    80|     static s(): void {}
            ^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:83:10
-   83|   A.s as typeof Boolean; // error FunT ~> ClassT
-                ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/prelude.js:18:15
+   18| declare class Boolean {}
+                     ^^^^^^^ [2]
 
 
 

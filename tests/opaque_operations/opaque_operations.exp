@@ -21,9 +21,9 @@ Cannot cast `foo` to `empty` because `{readonly foo: string}` [1] is incompatibl
          ^^^
 
 References:
-   test.js:10:22
-   10|   declare const foo: React.ComponentProps<T2>;
-                            ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:9:27
+    9|   declare opaque type T2: component(foo: string);
+                                 ^^^^^^^^^^^^^^^^^^^^^^ [1]
    test.js:12:10
    12|   foo as empty; // error
                 ^^^^^ [2]
@@ -56,12 +56,12 @@ Cannot cast `o` to `NonNullable<T4>` because `null` [1] is incompatible with `{r
          ^
 
 References:
-   test.js:25:20
-   25|   declare const o: T4;
-                          ^^ [1]
-   test.js:30:20
-   30|   o as NonNullable<T4>; // error
-                          ^^ [2]
+   test.js:24:27
+   24|   declare opaque type T4: ?{readonly foo: string};
+                                 ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:24:28
+   24|   declare opaque type T4: ?{readonly foo: string};
+                                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:30:3
@@ -74,12 +74,12 @@ Cannot cast `o` to `NonNullable<T4>` because `undefined` [1] is incompatible wit
          ^
 
 References:
-   test.js:25:20
-   25|   declare const o: T4;
-                          ^^ [1]
-   test.js:30:20
-   30|   o as NonNullable<T4>; // error
-                          ^^ [2]
+   test.js:24:27
+   24|   declare opaque type T4: ?{readonly foo: string};
+                                 ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:24:28
+   24|   declare opaque type T4: ?{readonly foo: string};
+                                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:37:29
@@ -108,9 +108,9 @@ Cannot call `f` with `null` bound to `u` because `null` [1] is incompatible with
            ^^^^ [1]
 
 References:
-   test.js:50:37
-   50|   declare function f(u: NonNullable<U>): void;
-                                           ^ [2]
+   test.js:49:67
+   49|   declare opaque type U super null | {readonly foo: 'a'} extends ?{readonly foo: string};
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:60:7
@@ -142,9 +142,9 @@ Cannot call `ks.push` because in array element: `"zzz"` [1] is incompatible with
                  ^^^^^ [1]
 
 References:
-   test.js:64:25
-   64|   declare const d: {[k: K]: boolean};
-                               ^ [2]
+   test.js:63:31
+   63|   declare opaque type K super 'a' | 1 extends string | number;
+                                     ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:71:33
@@ -156,16 +156,16 @@ Cannot assign `null` to `p` because `null` [1] is incompatible with `"a"` [2]. [
                                        ^^^^ [1]
 
 References:
-   test.js:71:24
-   71|   const p: NonNullable<Outer> = null; // error
-                              ^^^^^ [2]
+   test.js:69:35
+   69|   declare opaque type Plain super 'a' extends string;
+                                         ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:79:31
 
 Cannot assign `'y'` to `cy` because: [incompatible-type]
  - Either `"y"` [1] is incompatible with `"x" | null` [2].
- - Or `"y"` [1] is incompatible with `null` [2].
+ - Or `"y"` [1] is incompatible with `null` [3].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -175,9 +175,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                      ^^^ [1]
 
 References:
-   test.js:79:25
-   79|   const cy: NonNullable<C2> = 'y'; // error
-                               ^^ [2]
+   test.js:75:32
+   75|   declare opaque type C0 super 'x' | null extends ?string;
+                                      ^^^^^^^^^^ [2]
+   test.js:76:37
+   76|   declare opaque type C1 super C0 | null extends C0 | ?string;
+                                           ^^^^ [3]
 
 
 

@@ -7,9 +7,9 @@ Cannot call `this.b` with `a` bound to `x` because `unknown` [1] is incompatible
                  ^
 
 References:
-   class.js:2:15
+   class.js:2:5
    2|   a<A>(x:T, a:A) {
-                    ^ [1]
+          ^ [1]
    class.js:7:7
    7|   b(x:T) {}
             ^ [2]
@@ -24,12 +24,12 @@ Cannot call `h` with `c` bound to `d` because `unknown` [1] is incompatible with
             ^
 
 References:
-   default_params.js:2:24
+   default_params.js:1:12
+   1| function f<T>(a:T) {
+                 ^ [1]
+   default_params.js:2:14
    2|   function g<U>(b:U, c:T = a) {
-                             ^ [1]
-   default_params.js:3:18
-   3|     function h(d:U = b) {}
-                       ^ [2]
+                   ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- default_params.js:10:7
@@ -41,9 +41,9 @@ Cannot call `g` with `0` bound to `c` because `0` [1] is incompatible with `T` [
              ^ [1]
 
 References:
-   default_params.js:2:24
-    2|   function g<U>(b:U, c:T = a) {
-                              ^ [2]
+   default_params.js:1:12
+    1| function f<T>(a:T) {
+                  ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- method_shadow.js:37:15
@@ -77,9 +77,9 @@ Cannot assign `x` to `this.x` because `unknown` [1] is incompatible with `T` [2]
                         ^
 
 References:
-   method_shadow.js:50:12
+   method_shadow.js:50:7
    50|     m<T>(x:T) {
-                  ^ [1]
+             ^ [1]
    method_shadow.js:49:7
    49|     x:T;
              ^ [2]

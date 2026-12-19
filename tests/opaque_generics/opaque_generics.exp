@@ -192,12 +192,12 @@ Cannot return `x` because `Container<string>` [1] is incompatible with `Box<stri
                   ^
 
 References:
-   importtest.js:20:20
-   20| function test5(x : Container<string>) : Box<string> { // Error: Container ~> Box
-                          ^^^^^^^^^^^^^^^^^ [1]
-   importtest.js:20:41
-   20| function test5(x : Container<string>) : Box<string> { // Error: Container ~> Box
-                                               ^^^^^^^^^^^ [2]
+   test.js:2:20
+    2| export opaque type Container<T> = Box<T>;
+                          ^^^^^^^^^ [1]
+   test.js:1:20
+    1| export opaque type Box<T> = [T];
+                          ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:25:12
@@ -209,12 +209,12 @@ Cannot return `x` because `Box<string>` [1] is incompatible with `Container<stri
                   ^
 
 References:
-   importtest.js:24:20
-   24| function test6(x : Box<string>) : Container<string> { // Error: Box ~> Container
-                          ^^^^^^^^^^^ [1]
-   importtest.js:24:35
-   24| function test6(x : Box<string>) : Container<string> { // Error: Box ~> Container
-                                         ^^^^^^^^^^^^^^^^^ [2]
+   test.js:1:20
+    1| export opaque type Box<T> = [T];
+                          ^^^ [1]
+   test.js:2:20
+    2| export opaque type Container<T> = Box<T>;
+                          ^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- test-polarity.js:9:30

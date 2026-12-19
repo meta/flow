@@ -10,9 +10,9 @@ type is desired.
             ^^^^ [1]
 
 References:
-   lower_bound.js:4:18
-   4| declare const n: N;
-                       ^ [2]
+   lower_bound.js:3:52
+   3| declare opaque type N super string | null extends ?string;
+                                                         ^^^^^^ [2]
    lower_bound.js:7:7
    7|   let m = n;
             ^ [3]
@@ -30,9 +30,9 @@ type is desired.
              ^ [1]
 
 References:
-   lower_bound.js:13:18
-   13| declare const v: V;
-                        ^ [2]
+   lower_bound.js:12:45
+   12| declare opaque type V super 'a' | 1 extends string | number;
+                                                   ^^^^^^ [2]
    lower_bound.js:15:7
    15|   let w = v;
              ^ [3]
@@ -47,12 +47,15 @@ type is desired.
 
    lower_bound.js:28:7
    28|   u = new A(); // error
-             ^^^^^^^ [1]
+             ^^^^^^^
 
 References:
-   lower_bound.js:25:18
-   25| declare const t: T;
-                        ^ [2]
+   lower_bound.js:22:15
+   22| declare class A extends Base {}
+                     ^ [1]
+   lower_bound.js:23:15
+   23| declare class C extends Base {}
+                     ^ [2]
    lower_bound.js:27:7
    27|   let u = t;
              ^ [3]
@@ -78,9 +81,9 @@ type is desired.
              ^^^^ [1]
 
 References:
-   lower_bound.js:32:18
-   32| declare const r: R<number>;
-                        ^^^^^^^^^ [2]
+   lower_bound.js:31:53
+   31| declare opaque type R<X> super R<X> | null extends ?string;
+                                                           ^^^^^^ [2]
    lower_bound.js:34:7
    34|   let p = r;
              ^ [3]
@@ -98,9 +101,9 @@ type is desired.
              ^^^^ [1]
 
 References:
-   lower_bound.js:39:19
-   39| declare const al: AnyLower;
-                         ^^^^^^^^ [2]
+   lower_bound.js:38:56
+   38| declare opaque type AnyLower super any | null extends ?string;
+                                                              ^^^^^^ [2]
    lower_bound.js:41:7
    41|   let p = al;
              ^ [3]
@@ -110,9 +113,9 @@ Error --------------------------------------------------------------------------
 
 Cannot assign `'y'` to `p` because: [incompatible-type]
  - Either `"y"` [1] is incompatible with `"x" | null` [2].
- - Or `"y"` [1] is incompatible with `null` [2].
+ - Or `"y"` [1] is incompatible with `null` [3].
 
-All writes to `p` must be compatible with the type of its initializer [3]. Add an annotation to `p` [3] if a different
+All writes to `p` must be compatible with the type of its initializer [4]. Add an annotation to `p` [4] if a different
 type is desired.
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
@@ -123,12 +126,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
              ^^^ [1]
 
 References:
-   lower_bound.js:48:18
-   48| declare const c: C2;
-                        ^^ [2]
+   lower_bound.js:45:30
+   45| declare opaque type C0 super 'x' | null extends ?string;
+                                    ^^^^^^^^^^ [2]
+   lower_bound.js:46:35
+   46| declare opaque type C1 super C0 | null extends C0 | ?string;
+                                         ^^^^ [3]
    lower_bound.js:50:7
    50|   let p = c;
-             ^ [3]
+             ^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:7:5
@@ -155,9 +161,26 @@ Cannot cast `u` to `empty` because `V` [1] is incompatible with `empty` [2]. [in
            ^
 
 References:
-   test.js:52:20
-   52|   declare const u: V | string;
-                          ^ [1]
+   test.js:42:7
+   42|     | {readonly tag: 'a', readonly a: number}
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:55:10
+   55|     u as empty; // error
+                ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:55:5
+
+Cannot cast `u` to `empty` because `V` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:55:5
+   55|     u as empty; // error
+           ^
+
+References:
+   test.js:43:7
+   43|     | {readonly tag: 'b', readonly b: string};
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    test.js:55:10
    55|     u as empty; // error
                 ^^^^^ [2]
@@ -197,9 +220,9 @@ Cannot cast `p` to `empty` because `null` [1] is incompatible with `empty` [2]. 
            ^
 
 References:
-   test.js:72:20
-   72|   declare const p: P;
-                          ^ [1]
+   test.js:71:23
+   71|   declare opaque type P;
+                             ^ [1]
    test.js:81:10
    81|     p as empty; // error
                 ^^^^^ [2]
@@ -215,13 +238,13 @@ Cannot cast `p` to `empty` because `{readonly [string]: unknown}` [1] is incompa
            ^
 
 References:
-   test.js:72:20
-   72|   declare const p: P;
-                          ^ [1]
+   test.js:71:23
+   71|   declare opaque type P;
+                             ^ [1]
    test.js:81:10
    81|     p as empty; // error
                 ^^^^^ [2]
 
 
 
-Found 13 errors
+Found 14 errors

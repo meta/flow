@@ -5,12 +5,15 @@ Cannot assign `new Bar()` to `foo` because `Bar` [1] is incompatible with `Foo` 
 
    -:14:18
    14| const foo: Foo = new Bar(); // Error!
-                        ^^^^^^^^^ [1]
+                        ^^^^^^^^^
 
 References:
-   -:14:12
-   14| const foo: Foo = new Bar(); // Error!
-                  ^^^ [2]
+   -:10:7
+   10| class Bar {
+             ^^^ [1]
+   -:6:7
+    6| class Foo {
+             ^^^ [2]
 
 
 Found 1 error
@@ -27,9 +30,9 @@ instances are not subtypes of object types; consider rewriting `{a: number, ...}
                   ^^^
 
 References:
-   -:5:13
-    5| const foo = new Foo();
-                   ^^^^^^^^^ [1]
+   -:2:7
+    2| class Foo {
+             ^^^ [1]
    -:16:24
    16| function acceptsObj(x: {a: number, ...}) { /* ... */ }
                               ^^^^^^^^^^^^^^^^ [2]
@@ -113,16 +116,16 @@ Cannot call `logAll` with `msgs` bound to `items` because `"foo"` [1], a primiti
 as a subtype of an interface. [incompatible-type]
 
    -:7:8
-   7| logAll(msgs); // Error: `string` is not a subtype of `Iterable<string>`
-             ^^^^
+     7| logAll(msgs); // Error: `string` is not a subtype of `Iterable<string>`
+               ^^^^
 
 References:
    -:6:14
-   6| const msgs = "foo";
-                   ^^^^^ [1]
-   -:2:24
-   2| function logAll(items: Iterable<string>) {
-                             ^^^^^^^^^^^^^^^^ [2]
+     6| const msgs = "foo";
+                     ^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
 
 
 Found 1 error
@@ -144,7 +147,7 @@ Cannot assign `x` to `value1` because in property `property`: `number` [1] is no
 
 The above-mentioned two types must be the same because property `property` is invariantly typed. To fix the error,
 - Either make `{property: number}` [3] and `{property: number | string, ...}` [4] exactly the same
-- Or make property `property` in `{property: number | string, ...}` [5] readonly. See
+- Or make property `property` in `{property: number | string, ...}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    -:12:27
@@ -164,9 +167,6 @@ References:
    -:2:11
     2| interface Invariant {
                  ^^^^^^^^^ [4]
-   -:12:15
-   12| const value1: Invariant = x; // Error!
-                     ^^^^^^^^^ [5]
 
 
 Found 1 error

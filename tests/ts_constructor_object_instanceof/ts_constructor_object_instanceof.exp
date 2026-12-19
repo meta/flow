@@ -76,9 +76,9 @@ Cannot get `element.htmlOnly` because property `htmlOnly` is missing in `Element
                  ^^^^^^^^
 
 References:
-   typescript.ts:14:29
-   14| export declare var element: ElementLike;
-                                   ^^^^^^^^^^^ [1]
+   typescript.ts:1:18
+    1| export interface ElementLike {
+                        ^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:47:14
@@ -90,9 +90,9 @@ Cannot get `unionValue.other` because property `other` is missing in `HTMLElemen
                     ^^^^^
 
 References:
-   typescript.ts:41:32
-   41| export declare var unionValue: HTMLElementLike | OtherLike;
-                                      ^^^^^^^^^^^^^^^ [1]
+   typescript.ts:5:18
+    5| export interface HTMLElementLike extends ElementLike {
+                        ^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:60:21
@@ -104,9 +104,9 @@ Cannot get `overloadedOrOther.tagName` because property `tagName` is missing in 
                            ^^^^^^^
 
 References:
-   typescript.ts:48:57
-   48| export declare var overloadedOrOther: HTMLElementLike | OtherLike;
-                                                               ^^^^^^^^^ [1]
+   typescript.ts:37:18
+   37| export interface OtherLike {
+                        ^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:70:11
@@ -118,9 +118,9 @@ Cannot get `element.htmlOnly` because property `htmlOnly` is missing in `Element
                  ^^^^^^^^
 
 References:
-   typescript.ts:14:29
-   14| export declare var element: ElementLike;
-                                   ^^^^^^^^^^^ [1]
+   typescript.ts:1:18
+    1| export interface ElementLike {
+                        ^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:77:16
@@ -132,9 +132,9 @@ Cannot get `unknownValue.tagName` because property `tagName` is missing in `BoxL
                       ^^^^^^^
 
 References:
-   consumer.js:75:29
-   75| if (unknownValue instanceof BoxLikeConstructor) {
-                                   ^^^^^^^^^^^^^^^^^^ [1]
+   typescript.ts:50:18
+   50| export interface BoxLike<T> {
+                        ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.js:82:3
@@ -165,9 +165,9 @@ Cannot cast `multiParentBase` to `empty` because `MultiParentChild` [1] is incom
          ^^^^^^^^^^^^^^^
 
 References:
-   typescript.ts:76:10
-   76|   new(): MultiParentChild;
-                ^^^^^^^^^^^^^^^^ [1]
+   typescript.ts:70:18
+   70| export interface MultiParentChild extends MultiParentBase {
+                        ^^^^^^^^^^^^^^^^ [1]
    consumer.js:83:22
    83|   multiParentBase as empty; // ERROR: the positive branch is not `empty`
                             ^^^^^ [2]
@@ -200,9 +200,9 @@ Cannot get `multiParentUnion.other` because property `other` is missing in `Mult
                           ^^^^^
 
 References:
-   typescript.ts:76:10
-   76|   new(): MultiParentChild;
-                ^^^^^^^^^^^^^^^^ [1]
+   typescript.ts:70:18
+   70| export interface MultiParentChild extends MultiParentBase {
+                        ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:100:3
@@ -231,9 +231,9 @@ Cannot get `element.htmlOnly` because property `htmlOnly` is missing in `Element
                   ^^^^^^^^
 
 References:
-   typescript.ts:14:29
-    14| export declare var element: ElementLike;
-                                    ^^^^^^^^^^^ [1]
+   typescript.ts:1:18
+     1| export interface ElementLike {
+                         ^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- overloaded.js:7:14
@@ -245,9 +245,9 @@ Cannot get `boxOrOther.other` because property `other` is missing in `BoxLike<nu
                     ^^^^^
 
 References:
-   typescript.ts:94:32
-   94| export declare var boxOrOther: BoxLike<number> | OtherLike;
-                                      ^^^^^^^^^^^^^^^ [1]
+   typescript.ts:50:18
+   50| export interface BoxLike<T> {
+                        ^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- overloaded.js:12:14
@@ -259,9 +259,9 @@ Cannot get `boxOrOther.value` because property `value` is missing in `OtherLike`
                     ^^^^^
 
 References:
-   typescript.ts:94:50
-   94| export declare var boxOrOther: BoxLike<number> | OtherLike;
-                                                        ^^^^^^^^^ [1]
+   typescript.ts:37:18
+   37| export interface OtherLike {
+                        ^^^^^^^^^ [1]
 
 
 

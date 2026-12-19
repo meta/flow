@@ -130,9 +130,9 @@ Cannot cast `x` to `number` because `X` [1] is incompatible with `number` [2]. [
       ^
 
 References:
-   imports_tparam.js:6:9
-   6| var x = new (f())();
-              ^^^^^^^^^^^ [1]
+   tparam.js:8:7
+   8| class X {
+            ^ [1]
    imports_tparam.js:8:6
    8| x as number; // nope
            ^^^^^^ [2]

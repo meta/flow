@@ -417,12 +417,12 @@ example, property `b` is missing in `Animal` [1] but exists in `Dog` [2]. [incom
                     ^^^^^^^^^^^^^^
 
 References:
-   lib.ts:42:15
-    42|   handle: (a: Animal) => void;
-                      ^^^^^^ [1]
-   test.ts:108:17
-   108| ph.handle = (d: Dog) => {}; // ERROR: function property is contravariant
-                        ^^^ [2]
+   lib.ts:8:18
+     8| export interface Animal {
+                         ^^^^^^ [1]
+   lib.ts:11:18
+    11| export interface Dog extends Animal {
+                         ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.ts:111:26
@@ -438,15 +438,15 @@ References:
    test.ts:109:30
    109| declare const objNarrowProp: { handle: (d: Dog) => void };
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.ts:111:12
-   111| const ph2: PropHandler = objNarrowProp; // ERROR: function property is contravariant
-                   ^^^^^^^^^^^ [2]
-   lib.ts:42:15
-    42|   handle: (a: Animal) => void;
-                      ^^^^^^ [3]
-   test.ts:109:44
-   109| declare const objNarrowProp: { handle: (d: Dog) => void };
-                                                   ^^^ [4]
+   lib.ts:41:18
+    41| export interface PropHandler {
+                         ^^^^^^^^^^^ [2]
+   lib.ts:8:18
+     8| export interface Animal {
+                         ^^^^^^ [3]
+   lib.ts:11:18
+    11| export interface Dog extends Animal {
+                         ^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.ts:116:8
@@ -628,12 +628,12 @@ Cannot assign function to `localPropLit.handle` because in the first parameter: 
                               ^^^^^^^^^^^^^^
 
 References:
-   test.ts:176:36
-   176| const localPropLit = { handle: (a: Animal) => {} };
-                                           ^^^^^^ [1]
-   test.ts:177:27
-   177| localPropLit.handle = (d: Dog) => {}; // ERROR: function property is contravariant
-                                  ^^^ [2]
+   lib.ts:8:18
+     8| export interface Animal {
+                         ^^^^^^ [1]
+   lib.ts:11:18
+    11| export interface Dog extends Animal {
+                         ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.ts:183:9
@@ -681,9 +681,9 @@ References:
    test.ts:205:24
    205| it.m = function (this: number, x: number) {}; // ERROR: incompatible `this`
                                ^^^^^^ [1]
-   lib.ts:66:11
-    66|   m(this: IThis, x: number): void;
-                  ^^^^^ [2]
+   lib.ts:65:18
+    65| export interface IThis {
+                         ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.ts:210:5

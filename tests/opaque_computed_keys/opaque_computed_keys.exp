@@ -49,9 +49,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
       ^^^
 
 References:
-   main.js:4:15
-   4| const obj = {[op]: 'abc'};
-                    ^^ [1]
+   defs.js:1:20
+   1| export opaque type Op: string = 'special';
+                         ^^ [1]
    main.js:9:15
    9| obj as {[key: string]: string}; // error invariant position
                     ^^^^^^ [2]
@@ -94,9 +94,9 @@ References:
    main.js:10:8
    10| obj as {['special']: string}; // error Op is opaque - no knowledge of specific value
               ^^^^^^^^^^^^^^^^^^^^^ [1]
-   defs.js:3:18
-    3| export const op: Op = 'special';
-                        ^^ [2]
+   defs.js:1:20
+    1| export opaque type Op: string = 'special';
+                          ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- main.js:15:37

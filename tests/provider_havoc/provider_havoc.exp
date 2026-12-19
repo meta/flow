@@ -144,7 +144,7 @@ References:
            ^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- empty.js:74:16
+Error ---------------------------------------------------------------------------------------------------- empty.js:74:8
 
 Cannot assign `new Set<...>()` to `si` because in type argument `T` [1]: `string` [2] is incompatible with `number` [3].
 [incompatible-type]
@@ -152,14 +152,17 @@ Cannot assign `new Set<...>()` to `si` because in type argument `T` [1]: `string
 All writes to `si` must be compatible with the type of its initializer [4]. Add an annotation to `si` [4] if a different
 type is desired.
 
-   empty.js:74:16
+   empty.js:74:8
    74|   si = new Set<string>(); // error
-                      ^^^^^^ [2]
+              ^^^^^^^^^^^^^^^^^
 
 References:
    empty.js:67:23
    67| declare class Set<out T> {
                              ^ [1]
+   empty.js:74:16
+   74|   si = new Set<string>(); // error
+                      ^^^^^^ [2]
    empty.js:72:20
    72|   let si = new Set<number>();
                           ^^^^^^ [3]

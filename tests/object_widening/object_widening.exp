@@ -11,9 +11,12 @@ Cannot assign object literal to `x` because property `thisFieldIsMissing` is mis
        ^ [1]
 
 References:
-   annot_in_union.js:16:10
-   16| const x: LiterallyAnyObject = {
-                ^^^^^^^^^^^^^^^^^^ [2]
+   annot_in_union.js:4:27
+                                 v
+    4| type LiterallyAnyObject = {
+    5|   thisFieldIsMissing: true,
+    6| };                     
+       ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- exact_indexer.js:4:11
@@ -45,9 +48,9 @@ Cannot assign object literal to `i` because properties `bar` and `foo` are missi
                              ^^^^^^^^^ [1]
 
 References:
-   intersection.js:5:10
-   5| const i: Intersected = {...null}; // error, missing foo and bar
-               ^^^^^^^^^^^ [2]
+   intersection.js:4:20
+   4| type Intersected = Props & OtherProps;
+                         ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- let_var_widen_with_spread.js:12:6

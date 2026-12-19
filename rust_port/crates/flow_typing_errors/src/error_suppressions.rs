@@ -401,7 +401,6 @@ impl ErrorSuppressions {
         root: &Path,
         file_options: Option<&flow_common::files::FileOptions>,
         node_modules_errors: bool,
-        no_reposition: bool,
         unsuppressable_codes: &BTreeSet<FlowSmolStr>,
         loc_of_aloc: F,
         get_ast: G,
@@ -421,13 +420,8 @@ impl ErrorSuppressions {
             (ConcreteLocPrintableErrorSet::new(), Vec::new()),
             |acc, error| {
                 let (mut errors, mut suppressed) = acc;
-                let intermediate_error = make_intermediate_error(
-                    &loc_of_aloc,
-                    false,
-                    no_reposition,
-                    error,
-                    is_lib.clone(),
-                );
+                let intermediate_error =
+                    make_intermediate_error(&loc_of_aloc, false, error, is_lib.clone());
 
                 match Self::check(
                     root,

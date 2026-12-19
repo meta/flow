@@ -273,9 +273,9 @@ Cannot cast `o1` to `empty` because `MyType` [1] is incompatible with `empty` [2
       ^^
 
 References:
-   test_interface_import.js:6:19
-   6| declare const o1: MyType;
-                        ^^^^^^ [1]
+   shadowing.js.flow:1:22
+   1| export type MyType = string;
+                           ^^^^^^ [1]
    test_interface_import.js:8:7
    8| o1 as empty; // error
             ^^^^^ [2]

@@ -224,12 +224,12 @@ if a different type is desired.
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   wiki_examples.js:12:28
-   12|   let Component = ({prop}: Props) => { return <>{prop}</> }
-                                  ^^^^^ [1]
-   wiki_examples.js:22:30
-   22|   Component = ({other_prop}: OtherProps) => { return <>{other_prop}</> }; // Error
-                                    ^^^^^^^^^^ [2]
+   wiki_examples.js:4:16
+    4|   type Props = { prop: string };
+                      ^^^^^^^^^^^^^^^^ [1]
+   wiki_examples.js:17:21
+   17|   type OtherProps = { other_prop: string };
+                           ^^^^^^^^^^^^^^^^^^^^^^ [2]
    wiki_examples.js:12:7
    12|   let Component = ({prop}: Props) => { return <>{prop}</> }
              ^^^^^^^^^ [3]
@@ -248,12 +248,12 @@ if a different type is desired.
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   wiki_examples.js:12:28
-   12|   let Component = ({prop}: Props) => { return <>{prop}</> }
-                                  ^^^^^ [1]
-   wiki_examples.js:22:30
-   22|   Component = ({other_prop}: OtherProps) => { return <>{other_prop}</> }; // Error
-                                    ^^^^^^^^^^ [2]
+   wiki_examples.js:4:16
+    4|   type Props = { prop: string };
+                      ^^^^^^^^^^^^^^^^ [1]
+   wiki_examples.js:17:21
+   17|   type OtherProps = { other_prop: string };
+                           ^^^^^^^^^^^^^^^^^^^^^^ [2]
    wiki_examples.js:12:7
    12|   let Component = ({prop}: Props) => { return <>{prop}</> }
              ^^^^^^^^^ [3]
@@ -269,9 +269,12 @@ different type is desired.
 
    wiki_examples.js:23:13
    23|   element = <OtherComponent {...other_props} />; // Error
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    wiki_examples.js:14:17
    14|   let element = <Component {...props} />
                        ^^^^^^^^^^^^^^^^^^^^^^^^ [2]

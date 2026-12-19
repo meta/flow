@@ -10,9 +10,9 @@ enabled. [require-explicit-enum-switch-cases]
                  ^
 
 References:
-   a.js:11:27
-   11| export type Fn = (cb: (s: E) => void) => void;
-                                 ^ [1]
+   a.js:13:13
+   13| export enum E {A, B}
+                   ^ [1]
    b.js:8:16
     8|   switch (x) { default: }
                       ^^^^^^^^ [2]

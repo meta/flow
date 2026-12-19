@@ -107,9 +107,9 @@ References:
    bigint.js:44:20
    44|   declare const x: 0n | 1n;
                           ^^ [2]
-   bigint.js:47:8
-   47|   x as typeof b; // ERROR typeof b is `1n`
-              ^^^^^^^^ [3]
+   bigint.js:46:13
+   46|   const b = 1n; // OK
+                   ^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- bigint.js:49:3
@@ -474,9 +474,12 @@ Cannot cast object literal to `T` because property `1` is missing in object lite
        ^^^^^^^^^^^^^ [1]
 
 References:
-   object_key.js:5:20
-   5| ({ 1n: "foo" }) as T; // error (TODO: non-string literals not supported)
-                         ^ [2]
+   object_key.js:1:10
+               v
+   1| type T = {
+   2|   "1": string,
+   3| }
+      ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ object_key.js:5:4
@@ -497,9 +500,12 @@ Cannot cast object literal to `T` because property `1` is missing in object lite
        ^^^^^^^^^^^^^ [1]
 
 References:
-   object_key.js:6:20
-   6| ({ 2n: "foo" }) as T; // error
-                         ^ [2]
+   object_key.js:1:10
+               v
+   1| type T = {
+   2|   "1": string,
+   3| }
+      ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ object_key.js:6:4
@@ -512,7 +518,7 @@ Unsupported key in object literal. Only identifier, string literal, and number l
 
 Error --------------------------------------------------------------------------------------------------- unions.js:5:10
 
-Cannot return `x` because in at least one member of `nums` [1]: `1` [1] is incompatible with `bigints` [2].
+Cannot return `x` because in at least one member of `nums` [1]: `1` [2] is incompatible with `bigints` [3].
 [incompatible-type]
 
    unions.js:5:10
@@ -520,17 +526,20 @@ Cannot return `x` because in at least one member of `nums` [1]: `1` [1] is incom
                ^
 
 References:
-   unions.js:4:15
-   4| function f(x: nums): bigints {
-                    ^^^^ [1]
+   unions.js:1:13
+   1| type nums = 1 | 2
+                  ^^^^^ [1]
+   unions.js:1:13
+   1| type nums = 1 | 2
+                  ^ [2]
    unions.js:4:22
    4| function f(x: nums): bigints {
-                           ^^^^^^^ [2]
+                           ^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- unions.js:9:10
 
-Cannot return `x` because in at least one member of `bigints` [1]: `1n` [1] is incompatible with `nums` [2].
+Cannot return `x` because in at least one member of `bigints` [1]: `1n` [2] is incompatible with `nums` [3].
 [incompatible-type]
 
    unions.js:9:10
@@ -538,12 +547,15 @@ Cannot return `x` because in at least one member of `bigints` [1]: `1n` [1] is i
                ^
 
 References:
-   unions.js:8:15
-   8| function g(x: bigints): nums {
-                    ^^^^^^^ [1]
+   unions.js:2:16
+   2| type bigints = 1n | 2n
+                     ^^^^^^^ [1]
+   unions.js:2:16
+   2| type bigints = 1n | 2n
+                     ^^ [2]
    unions.js:8:25
    8| function g(x: bigints): nums {
-                              ^^^^ [2]
+                              ^^^^ [3]
 
 
 

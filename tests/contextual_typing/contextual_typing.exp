@@ -7,9 +7,9 @@ Error --------------------------------------------------------------------------
                   ^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:235:45
-   235|     new <T>(iterable?: Iterable<T> | null): Set<T>;
-                                                    ^^^^^^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- arr_rest.js:9:20
@@ -71,13 +71,13 @@ Error --------------------------------------------------------------------------
 Cannot call `commit` because property `variables` is missing in `Promise<{variables: any}>` [1]. [prop-missing]
 
    async.js:15:16
-   15|   return await commit({});  // error: property 'variables' is missing (reference
-                      ^^^^^^
+    15|   return await commit({});  // error: property 'variables' is missing (reference
+                       ^^^^^^
 
 References:
-   async.js:14:21
-   14| async function g(): Promise<{ variables: any }> {
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- call_rest.js:6:9
@@ -887,16 +887,16 @@ Cannot call `resolve` with `'s'` bound to `value` because: [incompatible-type]
    `new String(...))` to turn it into an object and attempt to use it as a subtype of an interface.
 
    new_typeof_constructor_interface.js:30:11
-   30|   resolve('s'); // error: string ~> number
-                 ^^^ [1]
+    30|   resolve('s'); // error: string ~> number
+                  ^^^ [1]
 
 References:
    new_typeof_constructor_interface.js:29:7
-   29| new P<number>(resolve => {
-             ^^^^^^ [2]
-   <BUILTINS>/lib.es2015.promise.js:30:55
-   30|     new <T = unknown>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>;
-                                                             ^^^^^^^^^^^^^^ [3]
+    29| new P<number>(resolve => {
+              ^^^^^^ [2]
+   <BUILTINS>/misc.js:391:11
+   391| interface PromiseLike<out T> {}
+                  ^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- param_default.js:2:19

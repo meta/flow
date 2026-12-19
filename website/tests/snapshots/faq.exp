@@ -47,9 +47,9 @@ Cannot cast `x` to `string` because `number` [1] is incompatible with `string` [
          ^
 
 References:
-   -:4:8
-    4| let x: T = 'hi';
-              ^ [1]
+   -:2:19
+    2| type T = string | number;
+                         ^^^^^^ [1]
    -:12:8
    12|   x as string; // Error
               ^^^^^^ [2]
@@ -199,13 +199,13 @@ Error --------------------------------------------------------------------------
 Cannot get `payload.length` because property `length` is missing in `Number` [1]. [prop-missing]
 
    -:9:30
-   9|     case 'A': return payload.length; // Error!
-                                   ^^^^^^
+    9|     case 'A': return payload.length; // Error!
+                                    ^^^^^^
 
 References:
-   -:4:26
-   4|   | {type: 'B', payload: number};
-                               ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Found 1 error

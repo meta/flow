@@ -4,16 +4,16 @@ Cannot create `RefetchContainer` element because property `user` is missing in `
 `{readonly user: {user: unknown}["user"]}` [2]. [incompatible-type]
 
    error_positioning/error_positioning.js:31:2
-   31| <RefetchContainer />; // Error, `user` is missing
-        ^^^^^^^^^^^^^^^^
+     31| <RefetchContainer />; // Error, `user` is missing
+          ^^^^^^^^^^^^^^^^
 
 References:
    error_positioning/error_positioning.js:31:1
-   31| <RefetchContainer />; // Error, `user` is missing
-       ^^^^^^^^^^^^^^^^^^^^ [1]
-   error_positioning/error_positioning.js:12:4
-   12|    Omit<React.ComponentProps<TComponent>, 'foo'>
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     31| <RefetchContainer />; // Error, `user` is missing
+         ^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- strict.js:4:12
@@ -39,16 +39,16 @@ Cannot call `foo` with `ref` bound to `a` because `unknown` [1] is incompatible 
 `React.Component<any, any, any>` [2]. [incompatible-type]
 
    strict.js:9:5
-   9| foo(ref);
-          ^^^
+      9| foo(ref);
+             ^^^
 
 References:
-   strict.js:8:21
-   8| declare const ref: ?React.ElementRef<React.ElementType>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   strict.js:7:26
-   7| declare function foo(a: ?React.Component<any, any>): void;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   flow-typed/jsx.js:1:21
+      1| declare opaque type CommonInstance;
+                             ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:1471:19
+   1471|     declare class Component<Props, State = void, Snapshot = any> {
+                           ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- test_prop.js:5:9
@@ -61,9 +61,9 @@ Cannot get `x.notOnEitherSFCOrClass` because property `notOnEitherSFCOrClass` is
               ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test_prop.js:3:18
-   3| function test(x: React.ComponentType<any>) {
-                       ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   flow-typed/statics.js:1:19
+   1| declare interface React$AbstractComponentStatics {
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- test_prop.js:6:3

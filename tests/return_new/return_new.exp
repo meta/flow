@@ -5,9 +5,12 @@ Cannot cast `new MaybeObject()` to `number` because `MaybeObject` [1] is incompa
 
    concretization.js:9:1
    9| new MaybeObject() as number; // error x2
-      ^^^^^^^^^^^^^^^^^ [1]
+      ^^^^^^^^^^^^^^^^^
 
 References:
+   concretization.js:4:15
+   4| declare class MaybeObject {
+                    ^^^^^^^^^^^ [1]
    concretization.js:9:22
    9| new MaybeObject() as number; // error x2
                            ^^^^^^ [2]
@@ -20,9 +23,12 @@ Cannot cast `new MaybeObject()` to `number` because `{x: number}` [1] is incompa
 
    concretization.js:9:1
    9| new MaybeObject() as number; // error x2
-      ^^^^^^^^^^^^^^^^^ [1]
+      ^^^^^^^^^^^^^^^^^
 
 References:
+   concretization.js:5:18
+   5|   constructor(): {x: number} | void;
+                       ^^^^^^^^^^^ [1]
    concretization.js:9:22
    9| new MaybeObject() as number; // error x2
                            ^^^^^^ [2]
@@ -35,9 +41,12 @@ but exists in `{x: number, z: string, ...}` [2]. [incompatible-type]
 
    concretization.js:24:1
    24| new Intersection() as {x: number, z: string, ...}; // error
-       ^^^^^^^^^^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^
 
 References:
+   concretization.js:21:18
+   21|   constructor(): {x: number} & ExtraZ;
+                        ^^^^^^^^^^^ [1]
    concretization.js:24:23
    24| new Intersection() as {x: number, z: string, ...}; // error
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -50,9 +59,12 @@ Cannot cast `new Intersection()` to `number` because `{x: number}` [1] is incomp
 
    concretization.js:25:1
    25| new Intersection() as number; // error
-       ^^^^^^^^^^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^
 
 References:
+   concretization.js:21:18
+   21|   constructor(): {x: number} & ExtraZ;
+                        ^^^^^^^^^^^ [1]
    concretization.js:25:23
    25| new Intersection() as number; // error
                              ^^^^^^ [2]
@@ -65,9 +77,12 @@ Cannot cast `new NumberFirst()` to `number` because `NumberFirst` [1] is incompa
 
    concretization.js:31:1
    31| new NumberFirst() as number; // error
-       ^^^^^^^^^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^
 
 References:
+   concretization.js:27:15
+   27| declare class NumberFirst {
+                     ^^^^^^^^^^^ [1]
    concretization.js:31:22
    31| new NumberFirst() as number; // error
                             ^^^^^^ [2]
@@ -80,9 +95,12 @@ Cannot cast `new FunctionReturn()` to `number` because `() => void` [1] is incom
 
    concretization.js:37:1
    37| new FunctionReturn() as number; // error
-       ^^^^^^^^^^^^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^^^
 
 References:
+   concretization.js:34:18
+   34|   constructor(): () => void;
+                        ^^^^^^^^^^ [1]
    concretization.js:37:25
    37| new FunctionReturn() as number; // error
                                ^^^^^^ [2]
@@ -95,9 +113,12 @@ Cannot cast `new StringReturn()` to `string` because `StringReturn` [1] is incom
 
    concretization.js:43:1
    43| new StringReturn() as string; // error
-       ^^^^^^^^^^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^
 
 References:
+   concretization.js:39:15
+   39| declare class StringReturn {
+                     ^^^^^^^^^^^^ [1]
    concretization.js:43:23
    43| new StringReturn() as string; // error
                              ^^^^^^ [2]
@@ -123,12 +144,15 @@ Cannot cast `new D` to `D` because `{x: number}` [1] is incompatible with `D` [2
 
    test2.js:9:1
    9| new D as D; // error, new D is an object, D not in proto chain
-      ^^^^^ [1]
+      ^^^^^
 
 References:
-   test2.js:9:10
-   9| new D as D; // error, new D is an object, D not in proto chain
-               ^ [2]
+   test2.js:2:18
+   2|   constructor(): { x: number }; // OK
+                       ^^^^^^^^^^^^^ [1]
+   test2.js:1:15
+   1| declare class D {
+                    ^ [2]
 
 
 

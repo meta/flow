@@ -7,9 +7,9 @@ Cannot call `options.find` because property `find` is missing in `ReadonlyArray<
                      ^^^^
 
 References:
-   test.js:35:24
-   35| declare const options: ReadonlyArray<Option>;
-                              ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:40:20
@@ -30,12 +30,16 @@ incompatible with exact `LocalDateInterval` [2]. [incompatible-exact]
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:12:29
-   12|   readonly thatReturnsNull: FunctionReturning<null>,
-                                   ^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:43:47
-   43|         calculateInterval(_today: LocalDate): LocalDateInterval {
-                                                     ^^^^^^^^^^^^^^^^^ [2]
+   test.js:9:33
+    9| type FunctionReturning<out T> = (...args: ReadonlyArray<unknown>) => T;
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:20:26
+                                v
+   20| type LocalDateInterval = {
+   21|   readonly start: number,
+   22|   readonly end: number,
+   23| };
+       ^ [2]
 
 
 

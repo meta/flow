@@ -23,7 +23,7 @@ Cannot cast `data` to `SystemData` because in property `kind`: `"user"` [1] is n
 
 The above-mentioned two types must be the same because property `kind` is invariantly typed. To fix the error,
 - Either make `UserData` [3] and `SystemData` [4] exactly the same
-- Or make property `kind` in `SystemData` [5] readonly. See
+- Or make property `kind` in `SystemData` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    type-decls-neg.js:29:3
@@ -53,9 +53,6 @@ References:
    17|   kind: 'system',
    18| };
        ^ [4]
-   type-decls-neg.js:29:11
-   29|   data as SystemData;
-                 ^^^^^^^^^^ [5]
 
 
 

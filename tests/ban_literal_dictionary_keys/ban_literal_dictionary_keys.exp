@@ -88,9 +88,9 @@ Cannot access `"a"` on `BadClass` because property `a` is missing in `BadClass` 
                                  ^^^
 
 References:
-   class_indexer.d.ts:29:18
-   29|   type BadRead = BadClass['a']; // error: prop-missing
-                        ^^^^^^^^ [1]
+   class_indexer.d.ts:9:9
+    9|   class BadClass {
+               ^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- class_indexer.d.ts:33:29
@@ -352,9 +352,9 @@ Cannot get `expAliasKey['a']` because property `a` is missing in `Defs.ExportedA
                   ^^^
 
 References:
-   resolved_keys_imports.js:3:28
-   3| declare const expAliasKey: Defs.ExportedAliasKey;
-                                 ^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:7:32
+   7| export type ExportedAliasKey = {[key: LocalUnion]: number}; // error
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------ resolved_keys_imports.js:9:18
@@ -366,9 +366,9 @@ Cannot get `expAliasLitOrNum['a']` because property `a` is missing in `Defs.Expo
                        ^^^
 
 References:
-   resolved_keys_imports.js:7:33
-   7| declare const expAliasLitOrNum: Defs.ExportedAliasLitOrNum;
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:9:37
+   9| export type ExportedAliasLitOrNum = {[key: LocalLitOrNum]: string}; // error
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:11:13
@@ -380,9 +380,9 @@ Cannot get `expKeyofKey['a']` because property `a` is missing in `Defs.ExportedK
                    ^^^
 
 References:
-   resolved_keys_imports.js:10:28
-   10| declare const expKeyofKey: Defs.ExportedKeyofKey;
-                                  ^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:10:32
+   10| export type ExportedKeyofKey = {[key: keyof LocalKeyed]: number}; // error
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:13:17
@@ -394,9 +394,9 @@ Cannot get `expAliasGeneric['a']` because property `a` is missing in `{}` [1]. [
                        ^^^
 
 References:
-   resolved_keys_imports.js:12:32
-   12| declare const expAliasGeneric: Defs.ExportedAliasGeneric<boolean>;
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:11:39
+   11| export type ExportedAliasGeneric<V> = {[key: LocalLit]: V}; // error
+                                             ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:18:17
@@ -408,9 +408,9 @@ Cannot get `expIndexedKeyed.lit` because property `lit` is missing in `Defs.Expo
                        ^^^
 
 References:
-   resolved_keys_imports.js:16:32
-   16| declare const expIndexedKeyed: Defs.ExportedIndexedKeyed;
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:17:36
+   17| export type ExportedIndexedKeyed = {[key: LocalLitSource['a'] | number]: number}; // error
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:19:32
@@ -431,9 +431,9 @@ Cannot get `indexedKeyedHere.lit` because property `lit` is missing in `IndexedK
                         ^^^
 
 References:
-   resolved_keys_imports.js:20:33
-   20| declare const indexedKeyedHere: IndexedKeyedHere;
-                                       ^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_imports.js:19:25
+   19| type IndexedKeyedHere = {[key: Defs.ExportedIndexedKey]: number}; // error
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:29:16
@@ -446,9 +446,9 @@ Cannot get `expAliasSpread['a']` because property `a` is missing in `{[key: numb
                       ^^^
 
 References:
-   resolved_keys_imports.js:26:31
-   26| declare const expAliasSpread: Defs.ExportedAliasSpread;
-                                     ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:24:35
+   24| export type ExportedAliasSpread = {...{foo: boolean}, [key: LocalLitOrNum]: string}; // error
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------ resolved_keys_imports.js:33:1
@@ -460,9 +460,9 @@ Cannot get `expAliasIface['a']` because `"a"` [1] is incompatible with `number` 
        ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   resolved_keys_defs.js:27:9
-   27|   [key: LocalLitOrNum]: string; // error
-               ^^^^^^^^^^^^^ [2]
+   resolved_keys_defs.js:5:28
+    5| type LocalLitOrNum = 'a' | number;
+                                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:40:19
@@ -474,9 +474,9 @@ Cannot get `expAliasDeclClass['a']` because property `a` is missing in `Defs.Exp
                          ^^^
 
 References:
-   resolved_keys_imports.js:38:34
-   38| declare const expAliasDeclClass: Defs.ExportedAliasDeclClass;
-                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:39:22
+   39| export declare class ExportedAliasDeclClass {
+                            ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:42:21
@@ -488,9 +488,9 @@ Cannot get `expAliasInlineIface['a']` because property `a` is missing in `interf
                            ^^^
 
 References:
-   resolved_keys_imports.js:41:36
-   41| declare const expAliasInlineIface: Defs.ExportedAliasInlineIface;
-                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:44:40
+   44| export type ExportedAliasInlineIface = interface {[key: LocalLit]: number}; // error
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:46:14
@@ -502,9 +502,9 @@ Cannot get `expKeyofThis['x']` because property `x` is missing in `Defs.Exported
                     ^^^
 
 References:
-   resolved_keys_imports.js:44:29
-   44| declare const expKeyofThis: Defs.ExportedKeyofThis;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   resolved_keys_defs.js:46:18
+   46| export interface ExportedKeyofThis {
+                        ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:29:22
@@ -687,9 +687,9 @@ Cannot get `strLitOrNum['a']` because property `a` is missing in `StrLitOrNum` [
                      ^^^
 
 References:
-   test.js:58:30
-   58|   declare const strLitOrNum: StrLitOrNum;
-                                    ^^^^^^^^^^^ [1]
+   test.js:44:20
+   44| type StrLitOrNum = {[key: 'a' | number]: number}; // error
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:64:11
@@ -1043,9 +1043,9 @@ Cannot get `genBounded['a']` because property `a` is missing in `BadGenericBound
                      ^^^
 
 References:
-   test.js:186:29
-   186|   declare const genBounded: BadGenericBounded<'a'>;
-                                    ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:180:41
+   180| type BadGenericBounded<T extends 'a'> = {[key: T]: number}; // error
+                                                ^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:214:39
@@ -1112,9 +1112,9 @@ Cannot get `strLit['a']` because property `a` is missing in `StrLit` [1]. [prop-
                  ^^^
 
 References:
-   test.js:227:25
-   227|   declare const strLit: StrLit;
-                                ^^^^^^ [1]
+   test.js:29:15
+    29| type StrLit = {[key: 'a']: number}; // error
+                      ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:230:4
@@ -1127,9 +1127,9 @@ Exact objects do not accept extra props. [incompatible-type]
            ^^^^^^ [1]
 
 References:
-   test.js:230:15
-   230|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
-                      ^^^^^^ [2]
+   test.js:29:15
+    29| type StrLit = {[key: 'a']: number}; // error
+                      ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:231:32
@@ -1141,9 +1141,9 @@ Cannot assign `'a'` to `badKey` because property `a` is missing in `StrLit` [1].
                                        ^^^
 
 References:
-   test.js:231:23
-   231|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
-                              ^^^^^^ [1]
+   test.js:29:15
+    29| type StrLit = {[key: 'a']: number}; // error
+                      ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:232:34
@@ -1169,9 +1169,9 @@ Cannot get `inexact['a']` because property `a` is missing in `InexactObj` [1]. [
                   ^^^
 
 References:
-   test.js:236:26
-   236|   declare const inexact: InexactObj;
-                                 ^^^^^^^^^^ [1]
+   test.js:109:19
+   109| type InexactObj = {[key: 'a']: number, ...}; // error
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:240:40
@@ -1192,9 +1192,9 @@ Cannot get `withProp['a']` because property `a` is missing in `WithProp` [1]. [p
                    ^^^
 
 References:
-   test.js:241:27
-   241|   declare const withProp: WithProp;
-                                  ^^^^^^^^ [1]
+   test.js:240:19
+   240|   type WithProp = {foo: boolean, [key: 'a']: number}; // error on key
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:245:26
@@ -1241,9 +1241,9 @@ Cannot get `spreadObj['a']` because property `a` is missing in `{foo: boolean}` 
                     ^^^
 
 References:
-   test.js:251:28
-   251|   declare const spreadObj: SpreadWithBad;
-                                   ^^^^^^^^^^^^^ [1]
+   test.js:250:24
+   250|   type SpreadWithBad = {...{foo: boolean}, [key: 'a']: number}; // error on key
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:255:41
@@ -1264,9 +1264,9 @@ Cannot get `genBad['a']` because property `a` is missing in `{x: boolean}` [1]. 
                  ^^^
 
 References:
-   test.js:256:25
-   256|   declare const genBad: GenericWithBad<boolean>;
-                                ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:255:28
+   255|   type GenericWithBad<T> = {x: T, [key: 'a']: T}; // error on key
+                                   ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:261:12
@@ -1278,9 +1278,9 @@ Cannot get `badIface['a']` because property `a` is missing in `BadIface` [1]. [p
                    ^^^
 
 References:
-   test.js:260:27
-   260|   declare const badIface: BadIface;
-                                  ^^^^^^^^ [1]
+   test.js:111:11
+   111| interface BadIface {
+                  ^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:264:11
@@ -1318,9 +1318,9 @@ Cannot get `badDeclClass['a']` because property `a` is missing in `BadDeclClass`
                        ^^^
 
 References:
-   test.js:271:31
-   271|   declare const badDeclClass: BadDeclClass;
-                                      ^^^^^^^^^^^^ [1]
+   test.js:119:15
+   119| declare class BadDeclClass {
+                      ^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:280:11
@@ -1413,9 +1413,9 @@ Cannot get `tplLitOrNum['foo_a']` because property `foo_a` is missing in `TplLit
                       ^^^^^^^
 
 References:
-   test.js:299:30
-   299|   declare const tplLitOrNum: TplLitOrNum;
-                                     ^^^^^^^^^^^ [1]
+   test.js:297:22
+   297|   type TplLitOrNum = {[key: `foo_${'a' | number}`]: number}; // error
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:324:34
@@ -1463,9 +1463,9 @@ Cannot get `badDirectEmpty['a']` because property `a` is missing in `BadDirectEm
                          ^^^
 
 References:
-   test.js:328:33
-   328|   declare const badDirectEmpty: BadDirectEmptyOrLit;
-                                        ^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:327:30
+   327|   type BadDirectEmptyOrLit = {[key: 'a' | empty]: number}; // error
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:335:12
@@ -1477,9 +1477,9 @@ Cannot get `expExact['a']` because property `a` is missing in `ExportedBadExact`
                    ^^^
 
 References:
-   test.js:334:27
-   334|   declare const expExact: ExportedBadExact;
-                                  ^^^^^^^^^^^^^^^^ [1]
+   defs.js:8:32
+     8| export type ExportedBadExact = {[key: 'a']: number}; // error
+                                       ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:337:4
@@ -1492,9 +1492,9 @@ Cannot cast object literal to `ExportedBadExact` because property `a` is extra i
            ^^^^^^ [1]
 
 References:
-   test.js:337:15
-   337|   ({a: 1}) as ExportedBadExact; // error: extra property on exact `{}`
-                      ^^^^^^^^^^^^^^^^ [2]
+   defs.js:8:32
+     8| export type ExportedBadExact = {[key: 'a']: number}; // error
+                                       ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:340:14
@@ -1506,9 +1506,9 @@ Cannot get `expInexact['a']` because property `a` is missing in `ExportedBadInex
                      ^^^
 
 References:
-   test.js:339:29
-   339|   declare const expInexact: ExportedBadInexact;
-                                    ^^^^^^^^^^^^^^^^^^ [1]
+   defs.js:9:34
+     9| export type ExportedBadInexact = {[key: 'a']: number, ...}; // error
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:345:3
@@ -1537,9 +1537,9 @@ Cannot get `expSpread['a']` because property `a` is missing in `{foo: boolean}` 
                     ^^^
 
 References:
-   test.js:347:28
-   347|   declare const expSpread: ExportedBadSpread;
-                                   ^^^^^^^^^^^^^^^^^ [1]
+   defs.js:11:33
+    11| export type ExportedBadSpread = {...{foo: boolean}, [key: 'a']: number}; // error
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:352:10
@@ -1551,9 +1551,9 @@ Cannot get `expTpl['foo_a']` because property `foo_a` is missing in `ExportedBad
                  ^^^^^^^
 
 References:
-   test.js:351:25
-   351|   declare const expTpl: ExportedBadTpl;
-                                ^^^^^^^^^^^^^^ [1]
+   defs.js:12:30
+    12| export type ExportedBadTpl = {[key: `foo_${'a' | 'b'}`]: number}; // error
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:355:12
@@ -1565,9 +1565,9 @@ Cannot get `expUpper['A']` because property `A` is missing in `ExportedBadUpper`
                    ^^^
 
 References:
-   test.js:354:27
-   354|   declare const expUpper: ExportedBadUpper;
-                                  ^^^^^^^^^^^^^^^^ [1]
+   defs.js:13:32
+    13| export type ExportedBadUpper = {[key: Uppercase<'a'>]: number}; // error
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:358:12
@@ -1579,9 +1579,9 @@ Cannot get `expInter['a']` because property `a` is missing in `ExportedBadInter`
                    ^^^
 
 References:
-   test.js:357:27
-   357|   declare const expInter: ExportedBadInter;
-                                  ^^^^^^^^^^^^^^^^ [1]
+   defs.js:14:32
+    14| export type ExportedBadInter = {[key: 'a' & string]: number}; // error
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:362:18
@@ -1593,9 +1593,9 @@ Cannot get `expStrLitOrNum['a']` because property `a` is missing in `ExportedStr
                          ^^^
 
 References:
-   test.js:360:33
-   360|   declare const expStrLitOrNum: ExportedStrLitOrNum;
-                                        ^^^^^^^^^^^^^^^^^^^ [1]
+   defs.js:15:35
+    15| export type ExportedStrLitOrNum = {[key: 'a' | number]: string}; // error
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:365:12
@@ -1607,9 +1607,9 @@ Cannot get `expIface['a']` because property `a` is missing in `ExportedBadIface`
                    ^^^
 
 References:
-   test.js:364:27
-   364|   declare const expIface: ExportedBadIface;
-                                  ^^^^^^^^^^^^^^^^ [1]
+   defs.js:17:18
+    17| export interface ExportedBadIface {
+                         ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:369:3
@@ -1638,9 +1638,9 @@ Cannot get `expClass['a']` because property `a` is missing in `ExportedBadClass`
                    ^^^
 
 References:
-   test.js:371:27
-   371|   declare const expClass: ExportedBadClass;
-                                  ^^^^^^^^^^^^^^^^ [1]
+   defs.js:26:22
+    26| export declare class ExportedBadClass {
+                             ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:376:3
@@ -1669,9 +1669,9 @@ Cannot get `libBanned['a']` because property `a` is missing in `LibBanned` [1]. 
                     ^^^
 
 References:
-   test.js:378:28
-   378|   declare const libBanned: LibBanned;
-                                   ^^^^^^^^^ [1]
+   lib.js:2:26
+     2| declare type LibBanned = {[key: 'a']: number}; // error
+                                 ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:381:12
@@ -1683,9 +1683,9 @@ Cannot get `libIface['a']` because property `a` is missing in `LibIface` [1]. [p
                    ^^^
 
 References:
-   test.js:380:27
-   380|   declare const libIface: LibIface;
-                                  ^^^^^^^^ [1]
+   lib.js:5:19
+     5| declare interface LibIface {
+                          ^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:383:12
@@ -1697,9 +1697,9 @@ Cannot get `libClass[1]` because property `1` is missing in `LibClass` [1]. [pro
                    ^
 
 References:
-   test.js:382:27
-   382|   declare const libClass: LibClass;
-                                  ^^^^^^^^ [1]
+   lib.js:13:15
+    13| declare class LibClass {
+                      ^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:385:13
@@ -1711,9 +1711,9 @@ Cannot get `modBanned['x']` because property `x` is missing in `ModBanned` [1]. 
                     ^^^
 
 References:
-   test.js:384:28
-   384|   declare const modBanned: ModBanned;
-                                   ^^^^^^^^^ [1]
+   lib.js:19:35
+    19|   declare export type ModBanned = {[key: 'x']: number}; // error
+                                          ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:396:3
@@ -1769,9 +1769,9 @@ Cannot get `fromAlias['a']` because property `a` is missing in `FromAliasUnion` 
                     ^^^
 
 References:
-   test.js:422:28
-   422|   declare const fromAlias: FromAliasUnion;
-                                   ^^^^^^^^^^^^^^ [1]
+   test.js:85:23
+    85| type FromAliasUnion = {[key: AliasUnion]: number}; // error
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:426:13
@@ -1783,9 +1783,9 @@ Cannot get `fromKeyof['a']` because property `a` is missing in `FromKeyof` [1]. 
                     ^^^
 
 References:
-   test.js:425:28
-   425|   declare const fromKeyof: FromKeyof;
-                                   ^^^^^^^^^ [1]
+   test.js:89:18
+    89| type FromKeyof = {[key: keyof LocalObj]: number}; // error
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:428:15
@@ -1797,9 +1797,9 @@ Cannot get `fromIndexed['x']` because property `x` is missing in `FromIndexedAcc
                       ^^^
 
 References:
-   test.js:427:30
-   427|   declare const fromIndexed: FromIndexedAccess;
-                                     ^^^^^^^^^^^^^^^^^ [1]
+   test.js:91:26
+    91| type FromIndexedAccess = {[key: LocalObj['a']]: number}; // error
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:430:12
@@ -1811,9 +1811,9 @@ Cannot get `fromCond['a']` because property `a` is missing in `FromCond` [1]. [p
                    ^^^
 
 References:
-   test.js:429:27
-   429|   declare const fromCond: FromCond;
-                                  ^^^^^^^^ [1]
+   test.js:93:17
+    93| type FromCond = {[key: Cond<1>]: number}; // error
+                        ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:433:35
@@ -1834,9 +1834,9 @@ Cannot get `fromAliasLitOrNum['a']` because property `a` is missing in `FromAlia
                             ^^^
 
 References:
-   test.js:434:36
-   434|   declare const fromAliasLitOrNum: FromAliasLitOrNum;
-                                           ^^^^^^^^^^^^^^^^^ [1]
+   test.js:433:28
+   433|   type FromAliasLitOrNum = {[key: AliasLitOrNum]: string}; // error
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:438:28
@@ -1892,9 +1892,9 @@ Cannot get `aliasValueGeneric['a']` because property `a` is missing in `{}` [1].
                             ^^^
 
 References:
-   test.js:447:36
-   447|   declare const aliasValueGeneric: AliasValueGeneric<number>;
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:446:31
+   446|   type AliasValueGeneric<V> = {[key: AliasLit]: V}; // error
+                                      ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:461:13
@@ -1906,9 +1906,9 @@ Cannot get `selfKeyed.lit` because property `lit` is missing in `SelfKeyed` [1].
                     ^^^
 
 References:
-   test.js:459:28
-   459|   declare const selfKeyed: SelfKeyed;
-                                   ^^^^^^^^^ [1]
+   test.js:458:20
+   458|   type SelfKeyed = {[key: SelfKey]: string, a: 1};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:475:53
@@ -1935,9 +1935,9 @@ Cannot get `genAlias['a']` because property `a` is missing in `{}` [1]. [prop-mi
                    ^^^
 
 References:
-   test.js:486:27
-   486|   declare const genAlias: BadGenericAliasBounded<'a'>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:183:53
+   183| type BadGenericAliasBounded<T extends AliasUnion> = {[key: T]: number}; // error
+                                                            ^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:489:46
@@ -1958,9 +1958,9 @@ Cannot get `litOrParam.a` because property `a` is missing in `{[key: number]: nu
                      ^
 
 References:
-   test.js:490:29
-   490|   declare const litOrParam: LitOrParam<number>;
-                                    ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:489:39
+   489|   type LitOrParam<T extends number> = {[key: AliasLit | T]: number}; // error
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:496:30
@@ -2008,9 +2008,9 @@ Cannot get `aliasIface['a']` because `"a"` [1] is incompatible with `number` [2]
           ^^^^^^^^^^^^^^^ [1]
 
 References:
-   test.js:525:11
-   525|     [key: IfaceLitOrNum]: string; // error
-                  ^^^^^^^^^^^^^ [2]
+   test.js:523:30
+   523|   type IfaceLitOrNum = 'a' | number;
+                                     ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:532:11
@@ -2049,9 +2049,9 @@ Cannot get `aliasDeclClass['a']` because property `a` is missing in `AliasDeclCl
                          ^^^
 
 References:
-   test.js:550:33
-   550|   declare const aliasDeclClass: AliasDeclClass;
-                                        ^^^^^^^^^^^^^^ [1]
+   test.js:546:17
+   546|   declare class AliasDeclClass {
+                        ^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:554:44
@@ -2072,9 +2072,9 @@ Cannot get `aliasInlineIface['a']` because property `a` is missing in `interface
                            ^^^
 
 References:
-   test.js:555:35
-   555|   declare const aliasInlineIface: AliasInlineIface;
-                                          ^^^^^^^^^^^^^^^^ [1]
+   test.js:554:27
+   554|   type AliasInlineIface = interface {[key: AliasLit]: number}; // error
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:567:11
@@ -2095,9 +2095,9 @@ Cannot get `keyofThisDecl['x']` because property `x` is missing in `KeyofThisDec
                         ^^^
 
 References:
-   test.js:569:32
-   569|   declare const keyofThisDecl: KeyofThisDecl;
-                                       ^^^^^^^^^^^^^ [1]
+   test.js:565:17
+   565|   declare class KeyofThisDecl {
+                        ^^^^^^^^^^^^^ [1]
 
 
 

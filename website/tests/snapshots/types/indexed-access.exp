@@ -14,9 +14,9 @@ Cannot assign `'one'` to `wrong` because `"one"` [1] is incompatible with `numbe
                         ^^^^^ [1]
 
 References:
-   -:7:14
-   7| const wrong: Id = 'one'; // Error
-                   ^^ [2]
+   -:3:22
+   3| type Tagged = {[id]: number, name: string};
+                           ^^^^^^ [2]
 
 
 Found 1 error
@@ -34,9 +34,9 @@ Cannot access `2` on `Pair` because `Pair` [1] only has 2 elements, so index 2 i
                         ^
 
 References:
-   -:6:14
-   6| const wrong: Pair[2] = true; // Error - `Pair` only has two elements
-                   ^^^^ [1]
+   -:2:13
+   2| type Pair = [string, number];
+                  ^^^^^^^^^^^^^^^^ [1]
 
 
 Found 1 error

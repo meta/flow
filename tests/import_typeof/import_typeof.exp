@@ -1,16 +1,16 @@
 Error ------------------------------------------------------------------------------------------- import_typeof.js:13:22
 
-Cannot assign `new ClassFoo1()` to `a2` because `ClassFoo1T` [1] is incompatible with class `ClassFoo1` [2].
+Cannot assign `new ClassFoo1()` to `a2` because `ClassFoo1T` [1] is incompatible with class `ClassFoo1` [1].
 [incompatible-type]
 
    import_typeof.js:13:22
    13| var a2: ClassFoo1T = new ClassFoo1(); // Error: ClassFoo1 (inst) ~> ClassFoo1 (class)
-                            ^^^^^^^^^^^^^^^ [1]
+                            ^^^^^^^^^^^^^^^
 
 References:
-   import_typeof.js:13:9
-   13| var a2: ClassFoo1T = new ClassFoo1(); // Error: ClassFoo1 (inst) ~> ClassFoo1 (class)
-               ^^^^^^^^^^ [2]
+   ExportDefault_Class.js:5:7
+    5| class ClassFoo1 {
+             ^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- import_typeof.js:14:5
@@ -31,17 +31,17 @@ References:
 
 Error ------------------------------------------------------------------------------------------- import_typeof.js:24:22
 
-Cannot assign `new ClassFoo2()` to `b2` because `ClassFoo2T` [1] is incompatible with class `ClassFoo2` [2].
+Cannot assign `new ClassFoo2()` to `b2` because `ClassFoo2T` [1] is incompatible with class `ClassFoo2` [1].
 [incompatible-type]
 
    import_typeof.js:24:22
    24| var b2: ClassFoo2T = new ClassFoo2(); // Error: ClassFoo2 (inst) ~> ClassFoo2 (class)
-                            ^^^^^^^^^^^^^^^ [1]
+                            ^^^^^^^^^^^^^^^
 
 References:
-   import_typeof.js:24:9
-   24| var b2: ClassFoo2T = new ClassFoo2(); // Error: ClassFoo2 (inst) ~> ClassFoo2 (class)
-               ^^^^^^^^^^ [2]
+   ExportNamed_Class.js:5:7
+    5| class ClassFoo2 {
+             ^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- import_typeof.js:25:5
@@ -62,32 +62,32 @@ References:
 
 Error ------------------------------------------------------------------------------------------- import_typeof.js:35:22
 
-Cannot assign `new ClassFoo3()` to `c2` because `ClassFoo3T` [1] is incompatible with class `ClassFoo3` [2].
+Cannot assign `new ClassFoo3()` to `c2` because `ClassFoo3T` [1] is incompatible with class `ClassFoo3` [1].
 [incompatible-type]
 
    import_typeof.js:35:22
    35| var c2: ClassFoo3T = new ClassFoo3(); // Error: ClassFoo3 (inst) ~> ClassFoo3 (class)
-                            ^^^^^^^^^^^^^^^ [1]
+                            ^^^^^^^^^^^^^^^
 
 References:
-   import_typeof.js:35:9
-   35| var c2: ClassFoo3T = new ClassFoo3(); // Error: ClassFoo3 (inst) ~> ClassFoo3 (class)
-               ^^^^^^^^^^ [2]
+   ExportCJSDefault_Class.js:5:7
+    5| class ClassFoo3 {
+             ^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- import_typeof.js:45:22
 
-Cannot assign `new ClassFoo4()` to `d2` because `ClassFoo4T` [1] is incompatible with class `ClassFoo4` [2].
+Cannot assign `new ClassFoo4()` to `d2` because `ClassFoo4T` [1] is incompatible with class `ClassFoo4` [1].
 [incompatible-type]
 
    import_typeof.js:45:22
    45| var d2: ClassFoo4T = new ClassFoo4(); // Error: ClassFoo4 (inst) ~> ClassFoo4 (class)
-                            ^^^^^^^^^^^^^^^ [1]
+                            ^^^^^^^^^^^^^^^
 
 References:
-   import_typeof.js:45:9
-   45| var d2: ClassFoo4T = new ClassFoo4(); // Error: ClassFoo4 (inst) ~> ClassFoo4 (class)
-               ^^^^^^^^^^ [2]
+   ExportCJSNamed_Class.js:5:7
+    5| class ClassFoo4 {}
+             ^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- import_typeof.js:54:7
@@ -168,9 +168,9 @@ Cannot assign `'asdf'` to `f2` because `"asdf"` [1] is incompatible with `number
                               ^^^^^^ [1]
 
 References:
-   import_typeof.js:104:9
-   104| var f2: num_default = 'asdf'; // Error: string ~> number
-                ^^^^^^^^^^^ [2]
+   ExportDefault_Number.js:3:16
+     3| export default 42;
+                       ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ import_typeof.js:113:21
@@ -182,9 +182,9 @@ Cannot assign `'asdf'` to `g2` because `"asdf"` [1] is incompatible with `42` [2
                             ^^^^^^ [1]
 
 References:
-   import_typeof.js:113:9
-   113| var g2: num_named = 'asdf'; // Error: string ~> number
-                ^^^^^^^^^ [2]
+   ExportNamed_Number.js:3:20
+     3| export const num = 42;
+                           ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ import_typeof.js:122:27
@@ -196,9 +196,9 @@ Cannot assign `'asdf'` to `h2` because `"asdf"` [1] is incompatible with `number
                                   ^^^^^^ [1]
 
 References:
-   import_typeof.js:122:9
-   122| var h2: num_cjs_default = 'asdf'; // Error: string ~> number
-                ^^^^^^^^^^^^^^^ [2]
+   ExportCJSDefault_Number.js:3:18
+     3| module.exports = 42;
+                         ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ import_typeof.js:131:25
@@ -210,9 +210,9 @@ Cannot assign `'asdf'` to `i2` because `"asdf"` [1] is incompatible with `number
                                 ^^^^^^ [1]
 
 References:
-   import_typeof.js:131:9
-   131| var i2: num_cjs_named = 'asdf'; // Error: string ~> number
-                ^^^^^^^^^^^^^ [2]
+   ExportCJSNamed_Number.js:3:15
+     3| exports.num = 42;
+                      ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ import_typeof.js:139:39
@@ -240,9 +240,8 @@ objects do not accept extra props. [incompatible-type]
          ^^^^^^ [1]
 
 References:
-   import_typeof.js:146:13
-   146| ({a: 1}) as E; // Error
-                    ^ [2]
+   empty.js
+   ^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- import_typeof.js:155:1
@@ -254,9 +253,9 @@ Cannot cast `'str'` to class `C` because `"str"` [1] is incompatible with class 
         ^^^^^ [1]
 
 References:
-   import_typeof.js:155:10
-   155| 'str' as C; // Error
-                 ^ [2]
+   ExportClassAndType.js:4:14
+     4| export class C {};
+                     ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- import_typeof.js:164:1
@@ -268,9 +267,9 @@ Cannot cast `'str'` to class `C` because `"str"` [1] is incompatible with class 
         ^^^^^ [1]
 
 References:
-   import_typeof.js:164:10
-   164| 'str' as CPrime; // Error
-                 ^^^^^^ [2]
+   ExportClassAndType.js:4:14
+     4| export class C {};
+                     ^ [2]
 
 
 Error ---------------------------------------------------------------------------------- import_typeof_generics.js:15:19

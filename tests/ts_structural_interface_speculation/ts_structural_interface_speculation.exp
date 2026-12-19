@@ -9,12 +9,12 @@ Cannot assign `resolvedLower` to `interfaceMissing` because `ResolvedLower` [1] 
                                                    ^^^^^^^^^^^^^
 
 References:
-   interfaces.d.ts:31:30
-   31| declare const resolvedLower: ResolvedLower;
-                                    ^^^^^^^^^^^^^ [1]
-   test.js:1:25
-    1| const interfaceMissing: RequiredInterface = resolvedLower; // ERROR: one error for the resolved structural interface mismatch
-                               ^^^^^^^^^^^^^^^^^ [2]
+   interfaces.d.ts:1:11
+    1| interface ResolvedLower {}
+                 ^^^^^^^^^^^^^ [1]
+   interfaces.d.ts:13:11
+   13| interface RequiredInterface extends RequiredBase, RequiredMixin {
+                 ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:2:50
@@ -27,12 +27,12 @@ Cannot assign `incompatibleLower` to `interfaceIncompatible` because `Incompatib
                                                         ^^^^^^^^^^^^^^^^^
 
 References:
-   interfaces.d.ts:32:34
-   32| declare const incompatibleLower: IncompatibleLower;
-                                        ^^^^^^^^^^^^^^^^^ [1]
-   test.js:2:30
-    2| const interfaceIncompatible: RequiredInterface = incompatibleLower; // ERROR: one error for the first resolved property incompatibility
-                                    ^^^^^^^^^^^^^^^^^ [2]
+   interfaces.d.ts:18:11
+   18| interface IncompatibleLower {
+                 ^^^^^^^^^^^^^^^^^ [1]
+   interfaces.d.ts:13:11
+   13| interface RequiredInterface extends RequiredBase, RequiredMixin {
+                 ^^^^^^^^^^^^^^^^^ [2]
    interfaces.d.ts:23:13
    23|   ownFirst: number;
                    ^^^^^^ [3]
@@ -61,12 +61,12 @@ References:
    test.js:8:7
     8|   a?: number;
              ^^^^^^ [2]
-   test.js:11:65
-   11| declare const badOptionalIntersection: {a: string, b: string} & EmptyClass;
-                                                                       ^^^^^^^^^^ [3]
-   test.js:12:16
-   12| const _badOpt: FlowWithOptional = badOptionalIntersection; // ERROR
-                      ^^^^^^^^^^^^^^^^ [4]
+   test.js:6:7
+    6| class EmptyClass {}
+             ^^^^^^^^^^ [3]
+   test.js:7:11
+    7| interface FlowWithOptional {
+                 ^^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:14:38
@@ -89,12 +89,12 @@ References:
    test.js:8:7
     8|   a?: number;
              ^^^^^^ [2]
-   test.js:13:36
-   13| declare const badOptionalReversed: EmptyClass & {a: string, b: string};
-                                          ^^^^^^^^^^ [3]
-   test.js:14:19
-   14| const _badOptRev: FlowWithOptional = badOptionalReversed; // ERROR
-                         ^^^^^^^^^^^^^^^^ [4]
+   test.js:6:7
+    6| class EmptyClass {}
+             ^^^^^^^^^^ [3]
+   test.js:7:11
+    7| interface FlowWithOptional {
+                 ^^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:30:10
@@ -110,12 +110,12 @@ Cannot return `x` because: [incompatible-type]
                 ^
 
 References:
-   test.js:29:52
+   test.js:29:41
    29| function testPrimIntersection<T extends number>(x: T & number): HasToString {
-                                                          ^ [1]
-   test.js:29:65
-   29| function testPrimIntersection<T extends number>(x: T & number): HasToString {
-                                                                       ^^^^^^^^^^^ [2]
+                                               ^^^^^^ [1]
+   test.js:26:11
+   26| interface HasToString {
+                 ^^^^^^^^^^^ [2]
    test.js:29:56
    29| function testPrimIntersection<T extends number>(x: T & number): HasToString {
                                                               ^^^^^^ [3]
@@ -141,12 +141,12 @@ References:
    test.js:36:16
    36|   [k: string]: number;
                       ^^^^^^ [2]
-   test.js:38:78
+   test.js:38:31
    38| function testDictIntersection<T>(x: ({a: number, ...} & {b: boolean, ...}) & T): FlowHasDict {
-                                                                                    ^ [3]
-   test.js:38:82
-   38| function testDictIntersection<T>(x: ({a: number, ...} & {b: boolean, ...}) & T): FlowHasDict {
-                                                                                        ^^^^^^^^^^^ [4]
+                                     ^ [3]
+   test.js:34:11
+   34| interface FlowHasDict {
+                 ^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:44:10
@@ -163,12 +163,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                 ^
 
 References:
-   test.js:42:46
-   42|   x: ({a: number, ...} & {b: number, ...}) & T,
-                                                    ^ [1]
-   test.js:43:4
-   43| ): FlowHasDict {
-          ^^^^^^^^^^^ [2]
+   test.js:41:35
+   41| function testUnindexedInexactDict<T>(
+                                         ^ [1]
+   test.js:34:11
+   34| interface FlowHasDict {
+                 ^^^^^^^^^^^ [2]
    test.js:42:7
    42|   x: ({a: number, ...} & {b: number, ...}) & T,
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -190,18 +190,18 @@ Cannot return `x` because: [incompatible-type]
                 ^
 
 References:
-   test.js:54:4
-   54| ): NumIndexed {
-          ^^^^^^^^^^ [1]
+   test.js:47:11
+   47| interface NumIndexed {
+                 ^^^^^^^^^^ [1]
    test.js:53:7
    53|   x: ({a: number, foo: string, ...} & {b: number, ...}) & T,
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    test.js:50:7
    50|   [k: number]: number;
              ^^^^^^ [3]
-   test.js:53:59
-   53|   x: ({a: number, foo: string, ...} & {b: number, ...}) & T,
-                                                                 ^ [4]
+   test.js:52:36
+   52| function testNumIndexedKeyMismatch<T>(
+                                          ^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:63:38
@@ -230,9 +230,9 @@ References:
    test.js:62:47
    62| declare const phantomInter: Phantom<string> & {extra: boolean};
                                                      ^^^^^^^^^^^^^^^^ [4]
-   test.js:63:20
-   63| const _badPhantom: Phantom<number> = phantomInter; // ERROR
-                          ^^^^^^^^^^^^^^^ [5]
+   test.js:59:11
+   59| interface Phantom<T> {
+                 ^^^^^^^ [5]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:145:10
@@ -250,18 +250,18 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                  ^
 
 References:
-   test.js:142:61
-   142| function testOptionalInvalid<T extends {req2: boolean, opt: string}>(
-                                                                    ^^^^^^ [1]
+   <BUILTINS>/prelude.js:22:15
+    22| declare class String {}
+                      ^^^^^^ [1]
    interfaces.d.ts:79:9
     79|   opt?: { a: number };
                 ^^^^^^^^^^^^^ [2]
    test.js:143:6
    143|   x: {req1: string} & T,
              ^^^^^^^^^^^^^^ [3]
-   test.js:144:4
-   144| ): WithOptional {
-           ^^^^^^^^^^^^ [4]
+   interfaces.d.ts:78:11
+    78| interface WithOptional {
+                  ^^^^^^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:170:38
@@ -276,12 +276,12 @@ Cannot assign `abstractCtor` to `_badAbstract` because: [incompatible-type]
                                              ^^^^^^^^^^^^
 
 References:
-   test.js:169:29
-   169| declare const abstractCtor: typeof TsAbstractBase & {tag: number};
-                                    ^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:170:21
-   170| const _badAbstract: TsConcreteCtor = abstractCtor; // ERROR
-                            ^^^^^^^^^^^^^^ [2]
+   interfaces.d.ts:101:24
+   101| declare abstract class TsAbstractBase {
+                               ^^^^^^^^^^^^^^ [1]
+   interfaces.d.ts:104:11
+   104| interface TsConcreteCtor {
+                  ^^^^^^^^^^^^^^ [2]
    test.js:169:53
    169| declare const abstractCtor: typeof TsAbstractBase & {tag: number};
                                                             ^^^^^^^^^^^^^ [3]
@@ -313,9 +313,9 @@ References:
    test.js:176:47
    176| declare const implPhantomInter: ImplPhantom & {extra: boolean};
                                                       ^^^^^^^^^^^^^^^^ [4]
-   test.js:177:24
-   177| const _badImplPhantom: Phantom<number> = implPhantomInter; // ERROR
-                               ^^^^^^^^^^^^^^^ [5]
+   test.js:59:11
+    59| interface Phantom<T> {
+                  ^^^^^^^ [5]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:184:42
@@ -331,15 +331,15 @@ Cannot assign `ifaceInter` to `_badClassToObj` because: [incompatible-type]
                                                  ^^^^^^^^^^
 
 References:
-   test.js:183:27
-   183| declare const ifaceInter: GenericBox<number> & FlowExtra;
-                                  ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:17:11
+    17| interface GenericBox<T> {
+                  ^^^^^^^^^^ [1]
    test.js:184:23
    184| const _badClassToObj: {a: number, ...} = ifaceInter; // ERROR
                               ^^^^^^^^^^^^^^^^ [2]
-   test.js:183:48
-   183| declare const ifaceInter: GenericBox<number> & FlowExtra;
-                                                       ^^^^^^^^^ [3]
+   test.js:180:11
+   180| interface FlowExtra {
+                  ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:188:37
@@ -359,9 +359,9 @@ References:
    test.js:188:23
    188| const _badMixedExact: {a: number} = mixedExact; // ERROR
                               ^^^^^^^^^^^ [2]
-   test.js:187:61
-   187| declare const mixedExact: {a: number, extra: string, ...} & TsTag<string>;
-                                                                    ^^^^^^^^^^^^^ [3]
+   interfaces.d.ts:95:11
+    95| interface TsTag<U> {
+                  ^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:190:40
@@ -386,9 +386,9 @@ References:
    test.js:189:29
    189| declare const mixedMut: {a: 1, ...} & TsTag<string>;
                                     ^ [2]
-   test.js:189:39
-   189| declare const mixedMut: {a: 1, ...} & TsTag<string>;
-                                              ^^^^^^^^^^^^^ [3]
+   interfaces.d.ts:95:11
+    95| interface TsTag<U> {
+                  ^^^^^ [3]
    test.js:190:21
    190| const _badMixedMut: {a: number, ...} = mixedMut; // ERROR
                             ^^^^^^^^^^^^^^^^ [4]
@@ -406,9 +406,9 @@ Cannot assign `tsObjWithFlowFn` to `_badTsFlowExact` because: [incompatible-type
                                                        ^^^^^^^^^^^^^^^
 
 References:
-   test.js:213:32
-   213| declare const tsObjWithFlowFn: TsOpenObj & (() => void);
-                                       ^^^^^^^^^ [1]
+   interfaces.d.ts:112:18
+   112| type TsOpenObj = { a: number };
+                         ^^^^^^^^^^^^^ [1]
    test.js:214:24
    214| const _badTsFlowExact: {a: number, (): void} = tsObjWithFlowFn; // ERROR
                                ^^^^^^^^^^^^^^^^^^^^^ [2]

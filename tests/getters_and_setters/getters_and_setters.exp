@@ -291,12 +291,15 @@ Cannot assign `new C()` to `obj.exampleOfOrderOfGetterAndSetter` because `C` [1]
 
    object.js:70:39
    70| obj.exampleOfOrderOfGetterAndSetter = new C(); // Error C ~> B
-                                             ^^^^^^^ [1]
+                                             ^^^^^^^
 
 References:
-   object.js:39:42
-   39|   set exampleOfOrderOfGetterAndSetter(x: B) {},
-                                                ^ [2]
+   object.js:9:7
+    9| class C extends A {}
+             ^ [1]
+   object.js:8:7
+    8| class B extends A {}
+             ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- object.js:74:3
@@ -309,9 +312,9 @@ Cannot assign `obj.exampleOfOrderOfGetterAndSetterReordered` to `testExampleOrOr
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   object.js:42:51
-   42|   get exampleOfOrderOfGetterAndSetterReordered(): A {
-                                                         ^ [1]
+   object.js:7:7
+    7| class A {}
+             ^ [1]
    object.js:73:51
    73| var testExampleOrOrderOfGetterAndSetterReordered: number =
                                                          ^^^^^^ [2]
@@ -426,12 +429,15 @@ Cannot assign `new C()` to `obj.exampleOfOrderOfGetterAndSetter` because `C` [1]
 
    object_type.js:48:41
    48|   obj.exampleOfOrderOfGetterAndSetter = new C(); // Error C ~> B
-                                               ^^^^^^^ [1]
+                                               ^^^^^^^
 
 References:
-   object_type.js:26:42
-   26|   set exampleOfOrderOfGetterAndSetter(x: B): void,
-                                                ^ [2]
+   object_type.js:9:7
+    9| class C extends A {}
+             ^ [1]
+   object_type.js:8:7
+    8| class B extends A {}
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- object_type.js:52:5
@@ -444,9 +450,9 @@ Cannot assign `obj.exampleOfOrderOfGetterAndSetterReordered` to `testExampleOrOr
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   object_type.js:29:51
-   29|   get exampleOfOrderOfGetterAndSetterReordered(): A,
-                                                         ^ [1]
+   object_type.js:7:7
+    7| class A {}
+             ^ [1]
    object_type.js:51:53
    51|   var testExampleOrOrderOfGetterAndSetterReordered: number =
                                                            ^^^^^^ [2]
@@ -455,7 +461,7 @@ References:
 Error ------------------------------------------------------------------------------------------------- variance.js:21:2
 
 Cannot extend `Base` [1] with `<<anonymous class>>` [2] because property `x` is read-only in `<<anonymous class>>` [2]
-but writable in `Base` [1]. [incompatible-variance]
+but writable in `Base` [3]. [incompatible-variance]
 
    variance.js:21:2
         v-------------------
@@ -469,12 +475,15 @@ References:
    variance.js:21:16
    21| (class extends Base {
                       ^^^^ [1]
+   variance.js:11:7
+   11| class Base {
+             ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------- variance.js:26:2
 
 Cannot extend `Base` [1] with `<<anonymous class>>` [2] because property `x` is write-only in `<<anonymous class>>` [2]
-but readable in `Base` [1]. [incompatible-variance]
+but readable in `Base` [3]. [incompatible-variance]
 
    variance.js:26:2
         v-------------------
@@ -488,12 +497,15 @@ References:
    variance.js:26:16
    26| (class extends Base {
                       ^^^^ [1]
+   variance.js:11:7
+   11| class Base {
+             ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------- variance.js:37:2
 
 Cannot extend `Base` [1] with `<<anonymous class>>` [2] because property `pos` is write-only in
-`<<anonymous class>>` [2] but read-only in `Base` [1]. [incompatible-variance]
+`<<anonymous class>>` [2] but read-only in `Base` [3]. [incompatible-variance]
 
    variance.js:37:2
         v-------------------
@@ -507,12 +519,15 @@ References:
    variance.js:37:16
    37| (class extends Base {
                       ^^^^ [1]
+   variance.js:11:7
+   11| class Base {
+             ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------- variance.js:47:2
 
 Cannot extend `Base` [1] with `<<anonymous class>>` [2] because property `neg` is read-only in `<<anonymous class>>` [2]
-but write-only in `Base` [1]. [incompatible-variance]
+but write-only in `Base` [3]. [incompatible-variance]
 
    variance.js:47:2
         v-------------------
@@ -526,6 +541,9 @@ References:
    variance.js:47:16
    47| (class extends Base {
                       ^^^^ [1]
+   variance.js:11:7
+   11| class Base {
+             ^^^^ [3]
 
 
 

@@ -21,9 +21,9 @@ Cannot call `bar` with `0` bound to `y` because `0` [1] is incompatible with `T`
           ^ [1]
 
 References:
-   scope.js:1:25
-   1| declare function bar(y: T): string;
-                              ^ [2]
+   scope.js:2:10
+   2| type T = string;
+               ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- signatures.js:20:10

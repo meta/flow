@@ -105,9 +105,9 @@ Cannot get `one.b` because property `b` is missing in `One` [1]. [prop-missing]
            ^
 
 References:
-   imp.js:39:20
-   39| declare const one: One;
-                          ^^^ [1]
+   exp.js:4:18
+    4| export interface One {
+                        ^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:43:23
@@ -120,9 +120,9 @@ Cannot assign object literal to `emptyOne` because property `a` is missing in ob
                              ^^ [1]
 
 References:
-   imp.js:43:17
-   43| const emptyOne: One = {}; // ERROR: a named property is required
-                       ^^^ [2]
+   exp.js:4:18
+    4| export interface One {
+                        ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:51:5
@@ -134,9 +134,9 @@ Cannot get `num[99]` because property `99` is missing in `Num` [1]. [prop-missin
            ^^
 
 References:
-   imp.js:49:20
-   49| declare const num: Num;
-                          ^^^ [1]
+   exp.js:11:18
+   11| export interface Num {
+                        ^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:55:1
@@ -165,9 +165,9 @@ Cannot get `mixed.other` because property `other` is missing in `Mixed` [1]. [pr
              ^^^^^
 
 References:
-   imp.js:53:22
-   53| declare const mixed: Mixed;
-                            ^^^^^ [1]
+   exp.js:14:18
+   14| export interface Mixed {
+                        ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:61:1
@@ -196,9 +196,9 @@ Cannot get `labeled.a` because property `a` is missing in `Labeled` [1]. [prop-m
                ^
 
 References:
-   imp.js:63:24
-   63| declare const labeled: Labeled;
-                              ^^^^^^^ [1]
+   exp.js:22:18
+   22| export interface Labeled {
+                        ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:70:1
@@ -227,9 +227,9 @@ Cannot get `fromQualified.foo` because property `foo` is missing in `FromQualifi
                      ^^^
 
 References:
-   imp.js:72:30
-   72| declare const fromQualified: FromQualified;
-                                    ^^^^^^^^^^^^^ [1]
+   exp.js:33:18
+   33| export interface FromQualified {
+                        ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:77:10
@@ -241,9 +241,9 @@ Cannot get `fromWide.anything` because property `anything` is missing in `FromWi
                 ^^^^^^^^
 
 References:
-   imp.js:76:25
-   76| declare const fromWide: FromWide;
-                               ^^^^^^^^ [1]
+   exp.js:37:18
+   37| export interface FromWide {
+                        ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:85:1
@@ -453,9 +453,9 @@ Cannot get `dual['a']` because `"a"` [1] is incompatible with `K` [2]. [incompat
         ^^^^^^^^^ [1]
 
 References:
-   exp.js:139:9
-   139|   [key: K]: number,
-                ^ [2]
+   exp.js:137:10
+   137| type K = number;
+                 ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- imp.js:143:19
@@ -467,9 +467,9 @@ Cannot get `fromImportedConst.KEY` because property `KEY` is missing in `FromImp
                           ^^^
 
 References:
-   imp.js:141:34
-   141| declare const fromImportedConst: FromImportedConst;
-                                         ^^^^^^^^^^^^^^^^^ [1]
+   exp.js:144:18
+   144| export interface FromImportedConst {
+                         ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- imp.js:148:13
@@ -489,9 +489,9 @@ Cannot get `fromClass.anything` because property `anything` is missing in `FromC
                   ^^^^^^^^
 
 References:
-   imp.js:150:26
-   150| declare const fromClass: FromClass;
-                                 ^^^^^^^^^ [1]
+   exp.js:155:18
+   155| export interface FromClass {
+                         ^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:155:1
@@ -552,9 +552,9 @@ Cannot get `oneAlias['b']` because `"b"` [1] is incompatible with `AliasA` [2]. 
        ^^^^^^^^^^^^^ [1]
 
 References:
-   type_keys.js:8:9
-    8|   [key: AliasA]: number,
-               ^^^^^^ [2]
+   type_keys.js:6:15
+    6| type AliasA = number;
+                     ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:15:10
@@ -566,9 +566,9 @@ Cannot get `oneAlias.a` because property `a` is missing in `OneAlias` [1]. [prop
                 ^
 
 References:
-   type_keys.js:10:25
-   10| declare const oneAlias: OneAlias;
-                               ^^^^^^^^ [1]
+   type_keys.js:7:11
+    7| interface OneAlias {
+                 ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:25:1
@@ -598,9 +598,9 @@ Cannot assign object literal to `emptyParam` because property `a` is missing in 
                                                 ^^ [1]
 
 References:
-   type_keys.js:41:21
-   41|   const emptyParam: ValueParam<number> = {}; // ERROR: `a` is required
-                           ^^^^^^^^^^^^^^^^^^ [2]
+   type_keys.js:32:11
+   32| interface ValueParam<T> {
+                 ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:53:4
@@ -630,9 +630,9 @@ Cannot get `x.anything` because property `anything` is missing in `FromClass` [1
            ^^^^^^^^
 
 References:
-   type_keys.js:59:20
-   59|   declare const x: FromClass;
-                          ^^^^^^^^^ [1]
+   type_keys.js:52:11
+   52| interface FromClass {
+                 ^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:62:5
@@ -644,9 +644,9 @@ Cannot get `y.anything` because property `anything` is missing in `FromEnum` [1]
            ^^^^^^^^
 
 References:
-   type_keys.js:61:20
-   61|   declare const y: FromEnum;
-                          ^^^^^^^^ [1]
+   type_keys.js:55:11
+   55| interface FromEnum {
+                 ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:70:3
@@ -658,9 +658,9 @@ Cannot get `x['anything']` because `"anything"` [1] is incompatible with `C` [2]
          ^^^^^^^^^^^^^ [1]
 
 References:
-   type_keys.js:66:9
-   66|   [key: C]: number,
-               ^ [2]
+   type_keys.js:48:7
+   48| class C {}
+             ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:78:4
@@ -690,9 +690,9 @@ Cannot get `x.anything` because property `anything` is missing in `FromImportedC
            ^^^^^^^^
 
 References:
-   type_keys.js:84:20
-   84|   declare const x: FromImportedClass;
-                          ^^^^^^^^^^^^^^^^^ [1]
+   type_keys.js:77:11
+   77| interface FromImportedClass {
+                 ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:87:5
@@ -704,9 +704,9 @@ Cannot get `y.anything` because property `anything` is missing in `FromImportedE
            ^^^^^^^^
 
 References:
-   type_keys.js:86:20
-   86|   declare const y: FromImportedEnum;
-                          ^^^^^^^^^^^^^^^^ [1]
+   type_keys.js:80:11
+   80| interface FromImportedEnum {
+                 ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:93:11
@@ -727,9 +727,9 @@ Cannot get `withTypeKey.a` because property `a` is missing in `WithTypeKey` [1].
                    ^
 
 References:
-   type_keys.js:95:21
-   95| const withTypeKey = new WithTypeKey();
-                           ^^^^^^^^^^^^^^^^^ [1]
+   type_keys.js:91:15
+   91| declare class WithTypeKey {
+                     ^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:98:13
@@ -778,9 +778,9 @@ Cannot get `x['other']` because `"other"` [1] is incompatible with `Key` [2]. [i
           ^^^^^^^^^^ [1]
 
 References:
-   type_keys.js:110:9
-   110|   [key: Merged.Key]: number,
-                ^^^^^^^^^^ [2]
+   type_keys.js:104:14
+   104|   type Key = number;
+                     ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:117:5
@@ -792,9 +792,9 @@ Cannot get `y.merged` because property `merged` is missing in `UnlabeledMerged` 
             ^^^^^^
 
 References:
-   type_keys.js:116:20
-   116|   declare const y: UnlabeledMerged;
-                           ^^^^^^^^^^^^^^^ [1]
+   type_keys.js:106:11
+   106| interface UnlabeledMerged {
+                  ^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- value_keys.js:10:1
@@ -823,9 +823,9 @@ Cannot get `fromConst.bar` because property `bar` is missing in `FromConst` [1].
                  ^^^
 
 References:
-   value_keys.js:8:26
-    8| declare const fromConst: FromConst;
-                                ^^^^^^^^^ [1]
+   value_keys.js:5:11
+    5| interface FromConst {
+                 ^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:22:15
@@ -837,9 +837,9 @@ Cannot get `fromQualified.foo` because property `foo` is missing in `FromQualifi
                      ^^^
 
 References:
-   value_keys.js:19:30
-   19| declare const fromQualified: FromQualified;
-                                    ^^^^^^^^^^^^^ [1]
+   value_keys.js:15:11
+   15| interface FromQualified {
+                 ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:35:12
@@ -851,9 +851,9 @@ Cannot get `fromStatic.k` because property `k` is missing in `FromStatic` [1]. [
                   ^
 
 References:
-   value_keys.js:33:27
-   33| declare const fromStatic: FromStatic;
-                                 ^^^^^^^^^^ [1]
+   value_keys.js:30:11
+   30| interface FromStatic {
+                 ^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- value_keys.js:42:4
@@ -874,9 +874,9 @@ Cannot get `fromWide.anything` because property `anything` is missing in `FromWi
                 ^^^^^^^^
 
 References:
-   value_keys.js:44:25
-   44| declare const fromWide: FromWide;
-                               ^^^^^^^^ [1]
+   value_keys.js:41:11
+   41| interface FromWide {
+                 ^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- value_keys.js:54:4
@@ -932,9 +932,9 @@ Cannot get `fromImportedConst.KEY` because property `KEY` is missing in `FromImp
                          ^^^
 
 References:
-   value_keys.js:76:34
-   76| declare const fromImportedConst: FromImportedConst;
-                                        ^^^^^^^^^^^^^^^^^ [1]
+   value_keys.js:73:11
+   73| interface FromImportedConst {
+                 ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- value_keys.js:84:4
@@ -1176,9 +1176,9 @@ Cannot get `dual['a']` because `"a"` [1] is incompatible with `K` [2]. [incompat
         ^^^^^^^^^ [1]
 
 References:
-   value_keys.js:211:9
-   211|   [key: K]: number,
-                ^ [2]
+   value_keys.js:209:10
+   209| type K = number;
+                 ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:223:1
@@ -1232,9 +1232,9 @@ Cannot get `one.b` because property `b` is missing in `One` [1]. [prop-missing]
           ^
 
 References:
-   within.js:6:20
-   6| declare const one: One;
-                         ^^^ [1]
+   within.js:3:11
+   3| interface One {
+                ^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- within.js:13:23
@@ -1247,14 +1247,14 @@ Cannot assign object literal to `emptyOne` because property `a` is missing in ob
                              ^^ [1]
 
 References:
-   within.js:13:17
-   13| const emptyOne: One = {}; // ERROR: a named property is required
-                       ^^^ [2]
+   within.js:3:11
+    3| interface One {
+                 ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:17:7
 
-Cannot implement `One` [1] with `NotImpl` because property `a` is missing in `NotImpl` [2] but exists in `One` [1].
+Cannot implement `One` [1] with `NotImpl` because property `a` is missing in `NotImpl` [2] but exists in `One` [3].
 [incompatible-type]
 
    within.js:17:7
@@ -1265,6 +1265,9 @@ References:
    within.js:17:26
    17| class NotImpl implements One {} // ERROR: property `a` is missing
                                 ^^^ [1]
+   within.js:3:11
+    3| interface One {
+                 ^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:35:1
@@ -1293,9 +1296,9 @@ Cannot get `num[99]` because property `99` is missing in `Num` [1]. [prop-missin
            ^^
 
 References:
-   within.js:41:20
-   41| declare const num: Num;
-                          ^^^ [1]
+   within.js:38:11
+   38| interface Num {
+                 ^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:57:1
@@ -1324,9 +1327,9 @@ Cannot get `mixed.other` because property `other` is missing in `Mixed` [1]. [pr
              ^^^^^
 
 References:
-   within.js:54:22
-   54| declare const mixed: Mixed;
-                            ^^^^^ [1]
+   within.js:49:11
+   49| interface Mixed {
+                 ^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:69:1
@@ -1380,9 +1383,9 @@ Cannot get `labeled.a` because property `a` is missing in `Labeled` [1]. [prop-m
                ^
 
 References:
-   within.js:80:24
-   80| declare const labeled: Labeled;
-                              ^^^^^^^ [1]
+   within.js:77:11
+   77| interface Labeled {
+                 ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:89:1
@@ -1442,9 +1445,9 @@ Cannot get `(new Holder()).b` because property `b` is missing in `Holder` [1]. [
                      ^
 
 References:
-   within.js:101:1
-   101| new Holder().b; // ERROR: `b` is a static property, not an instance one
-        ^^^^^^^^^^^^ [1]
+   within.js:93:15
+    93| declare class Holder {
+                      ^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- within.js:112:15

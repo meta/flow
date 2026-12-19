@@ -7,9 +7,9 @@ Cannot cast `1` to `renders C` because `1` [1] does not render `C` [2]. [incompa
       ^ [1]
 
 References:
-   annotation_inference_regression_test/test.js:2:6
-   2| 1 as R; // error
-           ^ [2]
+   annotation_inference_regression_test/a.js:2:71
+   2| type ComponentThatRendersC<Props extends {...}> = component(...Props) renders C;
+                                                                            ^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- cyclic_types.js:10:40
@@ -41,14 +41,14 @@ References:
                  ^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- generic_provider.js:93:23
+Error ---------------------------------------------------------------------------------------- generic_provider.js:93:22
 
 Cannot create `AcceptsFirst` element because in property `child`: `Second` element [1] does not render `First` [2].
 [incompatible-type]
 
-   generic_provider.js:93:23
+   generic_provider.js:93:22
    93| <AcceptsFirst child={<GenericProvider><Second /></GenericProvider>} />; // ERROR
-                             ^^^^^^^^^^^^^^^
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    generic_provider.js:50:1
@@ -59,32 +59,37 @@ References:
                                      ^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- generic_provider.js:96:6
+Error ----------------------------------------------------------------------------------------- generic_provider.js:96:5
 
 Cannot create `AcceptsEither` element because in property `child`: [incompatible-type]
  - Either `Third` element [1] does not render `First` [2].
  - Or `Third` element [1] does not render `Second` [2].
 
-   generic_provider.js:96:6
-   96|     <EitherGenericProvider
-            ^^^^^^^^^^^^^^^^^^^^^
+   generic_provider.js:96:5
+            v---------------------
+    96|     <EitherGenericProvider
+    97|       chooseLeft={false}
+    98|       left={<First />}
+    99|       right={<Third />}
+   100|     />
+            -^
 
 References:
    generic_provider.js:54:1
-   54| component Third() {
-       ^^^^^^^^^^^^^^^^^ [1]
+    54| component Third() {
+        ^^^^^^^^^^^^^^^^^ [1]
    generic_provider.js:66:32
-   66| component AcceptsEither(child: renders (First | Second)) {
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+    66| component AcceptsEither(child: renders (First | Second)) {
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- import.js:7:2
+Error ---------------------------------------------------------------------------------------------------- import.js:7:1
 
 Cannot cast `<Foo />` to `renders Bar` because `Foo` element [1] does not render `Bar` [2]. [incompatible-type]
 
-   import.js:7:2
+   import.js:7:1
    7| <Foo /> as renders Bar; // ERROR
-       ^^^
+      ^^^^^^^
 
 References:
    export.js:1:8
@@ -95,13 +100,13 @@ References:
                  ^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- import.js:8:2
+Error ---------------------------------------------------------------------------------------------------- import.js:8:1
 
 Cannot cast `<Bar />` to `renders Foo` because `Bar` element [1] does not render `Foo` [2]. [incompatible-type]
 
-   import.js:8:2
+   import.js:8:1
    8| <Bar /> as renders Foo; // ERROR
-       ^^^
+      ^^^^^^^
 
 References:
    import.js:6:1
@@ -112,14 +117,14 @@ References:
                  ^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- import.js:10:2
+Error --------------------------------------------------------------------------------------------------- import.js:10:1
 
 Cannot cast `<MaybeFoo />` to `renders Foo` because a value that renders nothing [1] does not render `Foo` [2].
 [incompatible-type]
 
-   import.js:10:2
+   import.js:10:1
    10| <MaybeFoo /> as renders Foo; // ERROR
-        ^^^^^^^^
+       ^^^^^^^^^^^^
 
 References:
    export.js:6:29
@@ -130,32 +135,32 @@ References:
                        ^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- import.js:14:2
+Error --------------------------------------------------------------------------------------------------- import.js:14:1
 
 Cannot cast `<StarFoo />` to `renders Foo` because `ReadonlyArray<renders* Foo>` [1] does not render `Foo` [2].
 [incompatible-type]
 
-   import.js:14:2
-   14| <StarFoo /> as renders Foo; // ERROR
-        ^^^^^^^
+   import.js:14:1
+     14| <StarFoo /> as renders Foo; // ERROR
+         ^^^^^^^^^^^
 
 References:
-   export.js:7:28
-    7| export component StarFoo() renders* Foo { return null }
-                                  ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
    import.js:14:16
-   14| <StarFoo /> as renders Foo; // ERROR
-                      ^^^^^^^^^^^ [2]
+     14| <StarFoo /> as renders Foo; // ERROR
+                        ^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- import.js:14:2
+Error --------------------------------------------------------------------------------------------------- import.js:14:1
 
 Cannot cast `<StarFoo />` to `renders Foo` because a value that renders nothing [1] does not render `Foo` [2].
 [incompatible-type]
 
-   import.js:14:2
+   import.js:14:1
    14| <StarFoo /> as renders Foo; // ERROR
-        ^^^^^^^
+       ^^^^^^^^^^^
 
 References:
    export.js:7:28
@@ -166,140 +171,164 @@ References:
                       ^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- import.js:15:2
+Error --------------------------------------------------------------------------------------------------- import.js:15:1
 
 Cannot cast `<StarFoo />` to `renders? Foo` because `ReadonlyArray<renders* Foo>` [1] does not render `Foo` [2].
 [incompatible-type]
 
-   import.js:15:2
-   15| <StarFoo /> as renders? Foo; // ERROR
-        ^^^^^^^
+   import.js:15:1
+     15| <StarFoo /> as renders? Foo; // ERROR
+         ^^^^^^^^^^^
 
 References:
-   export.js:7:28
-    7| export component StarFoo() renders* Foo { return null }
-                                  ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
    import.js:15:16
-   15| <StarFoo /> as renders? Foo; // ERROR
-                      ^^^^^^^^^^^^ [2]
+     15| <StarFoo /> as renders? Foo; // ERROR
+                        ^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------- import_typeof_renders.js:15:25
+Error ----------------------------------------------------------------------------------- import_typeof_renders.js:15:24
 
 Cannot assign `<NotPoly />` to `bad1` because `NotPoly` element [1] does not render `Poly` [2]. [incompatible-type]
 
-   import_typeof_renders.js:15:25
+   import_typeof_renders.js:15:24
    15| const bad1: U_direct = <NotPoly />; // ERROR
-                               ^^^^^^^
+                              ^^^^^^^^^^^
 
 References:
    import_typeof_renders.js:14:1
    14| component NotPoly() { return null }
        ^^^^^^^^^^^^^^^^^^^ [1]
-   import_typeof_renders.js:15:13
-   15| const bad1: U_direct = <NotPoly />; // ERROR
-                   ^^^^^^^^ [2]
+   import_typeof_renders.js:6:24
+    6| export type U_direct = renders Poly; // control — OK
+                              ^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------- import_typeof_renders.js:16:25
+Error ----------------------------------------------------------------------------------- import_typeof_renders.js:16:24
 
 Cannot assign `<NotPoly />` to `bad2` because `NotPoly` element [1] does not render `Poly` [2]. [incompatible-type]
 
-   import_typeof_renders.js:16:25
+   import_typeof_renders.js:16:24
    16| const bad2: U_typeof = <NotPoly />; // ERROR
-                               ^^^^^^^
+                              ^^^^^^^^^^^
 
 References:
    import_typeof_renders.js:14:1
    14| component NotPoly() { return null }
        ^^^^^^^^^^^^^^^^^^^ [1]
-   import_typeof_renders.js:16:13
-   16| const bad2: U_typeof = <NotPoly />; // ERROR
-                   ^^^^^^^^ [2]
+   import_typeof_renders.js:7:24
+    7| export type U_typeof = renders PolyT; // should also be OK
+                              ^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------- import_typeof_renders.js:17:29
+Error ----------------------------------------------------------------------------------- import_typeof_renders.js:17:28
 
 Cannot assign `<NotPoly />` to `bad3` because `NotPoly` element [1] does not render `Poly` [2]. [incompatible-type]
 
-   import_typeof_renders.js:17:29
+   import_typeof_renders.js:17:28
    17| const bad3: U_cjs_getter = <NotPoly />; // ERROR
-                                   ^^^^^^^
+                                  ^^^^^^^^^^^
 
 References:
    import_typeof_renders.js:14:1
    14| component NotPoly() { return null }
        ^^^^^^^^^^^^^^^^^^^ [1]
-   import_typeof_renders.js:17:13
-   17| const bad3: U_cjs_getter = <NotPoly />; // ERROR
-                   ^^^^^^^^^^^^ [2]
+   import_typeof_renders.js:8:28
+    8| export type U_cjs_getter = renders CJSGetterPoly; // should also be OK
+                                  ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------- import_typeof_renders_import.js:8:30
+Error ----------------------------------------------------------------------------- import_typeof_renders_import.js:8:29
 
 Cannot assign `<NotPoly />` to `badTypeof` because `NotPoly` element [1] does not render `Poly` [2]. [incompatible-type]
 
-   import_typeof_renders_import.js:8:30
+   import_typeof_renders_import.js:8:29
    8| const badTypeof: U_typeof = <NotPoly />; // ERROR
-                                   ^^^^^^^
+                                  ^^^^^^^^^^^
 
 References:
    import_typeof_renders_import.js:4:1
    4| component NotPoly() {
       ^^^^^^^^^^^^^^^^^^^ [1]
-   import_typeof_renders_import.js:8:18
-   8| const badTypeof: U_typeof = <NotPoly />; // ERROR
-                       ^^^^^^^^ [2]
+   import_typeof_renders.js:7:24
+   7| export type U_typeof = renders PolyT; // should also be OK
+                             ^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------- import_typeof_renders_import.js:9:37
+Error ----------------------------------------------------------------------------- import_typeof_renders_import.js:9:36
 
 Cannot assign `<NotPoly />` to `badCJSGetter` because `NotPoly` element [1] does not render `Poly` [2].
 [incompatible-type]
 
-   import_typeof_renders_import.js:9:37
+   import_typeof_renders_import.js:9:36
    9| const badCJSGetter: U_cjs_getter = <NotPoly />; // ERROR
-                                          ^^^^^^^
+                                         ^^^^^^^^^^^
 
 References:
    import_typeof_renders_import.js:4:1
    4| component NotPoly() {
       ^^^^^^^^^^^^^^^^^^^ [1]
-   import_typeof_renders_import.js:9:21
-   9| const badCJSGetter: U_cjs_getter = <NotPoly />; // ERROR
-                          ^^^^^^^^^^^^ [2]
+   import_typeof_renders.js:8:28
+   8| export type U_cjs_getter = renders CJSGetterPoly; // should also be OK
+                                 ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- interop.js:6:25
 
 Cannot use `() => React.Node` [1] as the type argument of renders type. [invalid-render]
 
+   interop.js:6:25
    6| component Bar() renders typeof Foo { // invalid-render, turned into any
-                              ^^^^^^^^^^ [1]
+                              ^^^^^^^^^^
+
+References:
+   interop.js:4:1
+   4| function Foo(): React.Node { return undefined; }
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- interop.js:10:22
 
 Cannot use `() => React.Node` [1] as the type argument of renders type. [invalid-render]
 
+   interop.js:10:22
    10| (<Bar />) as renders typeof Foo; // invalid-render, so RHS becomes any
-                            ^^^^^^^^^^ [1]
+                            ^^^^^^^^^^
+
+References:
+   interop.js:4:1
+    4| function Foo(): React.Node { return undefined; }
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- interop.js:21:32
 
 Cannot use `() => renders Bar` [1] as the type argument of renders type. [invalid-render]
 
+   interop.js:21:32
    21| function RendersBaz(): renders typeof Baz { // invalid-render
-                                      ^^^^^^^^^^ [1]
+                                      ^^^^^^^^^^
+
+References:
+   interop.js:12:1
+   12| function Baz(): renders Bar {
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- interop.js:27:33
 
 Cannot use `() => renders any` [1] as the type argument of renders type. [invalid-render]
 
+   interop.js:27:33
    27| function LongerChain(): renders typeof RendersBaz { // invalid-render
-                                       ^^^^^^^^^^^^^^^^^ [1]
+                                       ^^^^^^^^^^^^^^^^^
+
+References:
+   interop.js:21:1
+   21| function RendersBaz(): renders typeof Baz { // invalid-render
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------- no_any_with_renders_react_node.js:5:10
@@ -313,22 +342,22 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    no_any_with_renders_react_node.js:5:10
-    5|   return Bar; // ERROR
-                ^^^
+     5|   return Bar; // ERROR
+                 ^^^
 
 References:
    no_any_with_renders_react_node.js:3:7
-    3| class Bar {}
-             ^^^ [1]
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+     3| class Bar {}
+              ^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------- no_spoofing_element_types.js:3:1
@@ -337,16 +366,16 @@ Cannot cast `x` to `ExactReactElement_DEPRECATED<() => null>` because `{readonly
 with `ExactReactElement_DEPRECATED<() => null, React.ComponentProps<() => null>>` [2]. [incompatible-type]
 
    no_spoofing_element_types.js:3:1
-   3| x as ExactReactElement_DEPRECATED<typeof Foo>; // ERROR!
-      ^
+    3| x as ExactReactElement_DEPRECATED<typeof Foo>; // ERROR!
+       ^
 
 References:
    no_spoofing_element_types.js:2:18
-   2| declare const x: {readonly type: typeof Foo};
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   no_spoofing_element_types.js:3:6
-   3| x as ExactReactElement_DEPRECATED<typeof Foo>; // ERROR!
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+    2| declare const x: {readonly type: typeof Foo};
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- no_spoofing_element_types.js:7:1
@@ -386,14 +415,17 @@ appear in renders. If you want to express the idea of rendering zero or one item
                      ^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- poly.js:33:6
+Error ----------------------------------------------------------------------------------------------------- poly.js:33:5
 
 Cannot create `FooContainer` element because in property `children`: `Bar` element [1] does not render `Foo` [2].
 [incompatible-type]
 
-   poly.js:33:6
+   poly.js:33:5
+           v---------
    33|     <Fragment>
-            ^^^^^^^^
+   34|       <Bar />
+   35|     </Fragment>
+           ----------^
 
 References:
    poly.js:16:1
@@ -422,14 +454,14 @@ References:
             ^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------- poly_component_type.js:15:9
+Error -------------------------------------------------------------------------------------- poly_component_type.js:15:1
 
 Cannot cast `<Poly2 />` to `renders? NotAButton` because `Button` element [1] does not render `NotAButton` [2].
 [incompatible-type]
 
-   poly_component_type.js:15:9
+   poly_component_type.js:15:1
    15| <Poly2><Button /></Poly2> as renders? NotAButton; // ERROR
-               ^^^^^^
+       ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    poly_component_type.js:4:1
@@ -440,14 +472,14 @@ References:
                                     ^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------- poly_component_type.js:17:9
+Error -------------------------------------------------------------------------------------- poly_component_type.js:17:1
 
 Cannot cast `<Poly2 />` to `renders* NotAButton` because `Button` element [1] does not render `NotAButton` [2].
 [incompatible-type]
 
-   poly_component_type.js:17:9
+   poly_component_type.js:17:1
    17| <Poly2><Button /></Poly2> as renders* NotAButton; // ERROR
-               ^^^^^^
+       ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    poly_component_type.js:4:1
@@ -481,32 +513,32 @@ References:
                            ^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- poly_no_args.js:15:18
+Error -------------------------------------------------------------------------------------------- poly_no_args.js:15:17
 
 Cannot assign `<NotPoly />` to `bad1` because `NotPoly` element [1] does not render `Poly` [2]. [incompatible-type]
 
-   poly_no_args.js:15:18
+   poly_no_args.js:15:17
    15| const bad1: U = <NotPoly />; // ERROR
-                        ^^^^^^^
+                       ^^^^^^^^^^^
 
 References:
    poly_no_args.js:14:1
    14| component NotPoly() { return null }
        ^^^^^^^^^^^^^^^^^^^ [1]
-   poly_no_args.js:15:13
-   15| const bad1: U = <NotPoly />; // ERROR
-                   ^ [2]
+   poly_no_args.js:5:17
+    5| export type U = renders Poly; // OK!
+                       ^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- poly_no_args.js:16:22
+Error -------------------------------------------------------------------------------------------- poly_no_args.js:16:21
 
 Cannot assign `<NotPoly />` to `bad2` because: [incompatible-type]
  - Either `NotPoly` element [1] does not render `Poly` [2].
  - Or `NotPoly` element [1] does not render `Poly2` [2].
 
-   poly_no_args.js:16:22
+   poly_no_args.js:16:21
    16| const bad2: Multi = <NotPoly />; // ERROR
-                            ^^^^^^^
+                           ^^^^^^^^^^^
 
 References:
    poly_no_args.js:14:1
@@ -531,49 +563,49 @@ References:
                            ^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------- poly_no_args_import.js:14:18
+Error ------------------------------------------------------------------------------------- poly_no_args_import.js:14:17
 
 Cannot assign `<NotPoly />` to `bad1` because `NotPoly` element [1] does not render `Poly` [2]. [incompatible-type]
 
-   poly_no_args_import.js:14:18
+   poly_no_args_import.js:14:17
    14| const bad1: U = <NotPoly />; // ERROR
-                        ^^^^^^^
+                       ^^^^^^^^^^^
 
 References:
    poly_no_args_import.js:13:1
    13| component NotPoly() { return null }
        ^^^^^^^^^^^^^^^^^^^ [1]
-   poly_no_args_import.js:14:13
-   14| const bad1: U = <NotPoly />; // ERROR
-                   ^ [2]
+   poly_no_args.js:5:17
+    5| export type U = renders Poly; // OK!
+                       ^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- poly_no_args_import.js:15:19
+Error ------------------------------------------------------------------------------------- poly_no_args_import.js:15:18
 
 Cannot assign `<NotPoly />` to `bad2` because `NotPoly` element [1] does not render `Poly` [2]. [incompatible-type]
 
-   poly_no_args_import.js:15:19
+   poly_no_args_import.js:15:18
    15| const bad2: U2 = <NotPoly />; // ERROR
-                         ^^^^^^^
+                        ^^^^^^^^^^^
 
 References:
    poly_no_args_import.js:13:1
    13| component NotPoly() { return null }
        ^^^^^^^^^^^^^^^^^^^ [1]
-   poly_no_args_import.js:15:13
-   15| const bad2: U2 = <NotPoly />; // ERROR
-                   ^^ [2]
+   poly_no_args_import.js:6:11
+    6| type U2 = renders Poly; // OK
+                 ^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- poly_no_args_import.js:16:22
+Error ------------------------------------------------------------------------------------- poly_no_args_import.js:16:21
 
 Cannot assign `<NotPoly />` to `bad3` because: [incompatible-type]
  - Either `NotPoly` element [1] does not render `Poly` [2].
  - Or `NotPoly` element [1] does not render `Poly2` [2].
 
-   poly_no_args_import.js:16:22
+   poly_no_args_import.js:16:21
    16| const bad3: Multi = <NotPoly />; // ERROR
-                            ^^^^^^^
+                           ^^^^^^^^^^^
 
 References:
    poly_no_args_import.js:13:1
@@ -601,14 +633,14 @@ renders. If you want to express the idea of rendering zero or one item, please u
                                ^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- renders_maybe.js:23:3
+Error -------------------------------------------------------------------------------------------- renders_maybe.js:23:2
 
 Cannot cast `<Bar />` to `renders? MenuItem` because `Bar` element [1] does not render `MenuItem` [2].
 [incompatible-type]
 
-   renders_maybe.js:23:3
+   renders_maybe.js:23:2
    23| (<Bar />) as renders? MenuItem; // ERROR
-         ^^^
+        ^^^^^^^
 
 References:
    renders_maybe.js:13:1
@@ -784,15 +816,15 @@ References:
                                           ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- renders_maybe.js:55:3
+Error -------------------------------------------------------------------------------------------- renders_maybe.js:55:2
 
 Cannot cast `<Bar />` to `?renders (BlueMenuItem | MenuItem)` because: [incompatible-type]
  - Either `Bar` element [1] does not render `BlueMenuItem` [2].
  - Or `Bar` element [1] does not render `MenuItem` [2].
 
-   renders_maybe.js:55:3
+   renders_maybe.js:55:2
    55| (<Bar />) as ?(renders (MenuItem | BlueMenuItem)); // ERROR
-         ^^^
+        ^^^^^^^
 
 References:
    renders_maybe.js:13:1
@@ -823,8 +855,14 @@ Cannot use `ReadonlyArray<React.ChildrenArray<React.RendersExactly<typeof BlueMe
 renders type. Only elements of a component-syntax components can appear in renders. If you want to express the idea of
 rendering zero or more items, please use `renders*` instead. [invalid-render]
 
-   21| declare const rendersChildrenArrayBlueMenuItem: renders? React.ChildrenArray<BlueMenuItem>; // invalid-render
-                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   renders_star.js:21:58
+     21| declare const rendersChildrenArrayBlueMenuItem: renders? React.ChildrenArray<BlueMenuItem>; // invalid-render
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:1914:33
+   1914|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- renders_star.js:25:30
@@ -860,14 +898,14 @@ References:
                                        ^^^^ [4]
 
 
-Error -------------------------------------------------------------------------------------------- renders_star.js:31:35
+Error -------------------------------------------------------------------------------------------- renders_star.js:31:34
 
 Cannot cast array literal to `renders* MenuItem` because `Bad` element [1] does not render `MenuItem` [2].
 [incompatible-type]
 
-   renders_star.js:31:35
+   renders_star.js:31:34
    31| [<MenuItem />, <BlueMenuItem />, <Bad />] as renders* MenuItem; // ERROR
-                                         ^^^
+                                        ^^^^^^^
 
 References:
    renders_star.js:24:1
@@ -889,53 +927,159 @@ renders. If you want to express the idea of rendering zero or one item, please u
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
 
-Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as the type argument of renders type.
-[invalid-render]
-
-   5| component BarBad() renders React.Node { /* invalid-render */ return null; }
-                                 ^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
-
-Cannot use `Iterable<?React.Node, any, any>` [1], `null` [1] and `undefined` [1] as the type argument of renders type.
+Cannot use `Iterable<?React.Node, any, any>` [1], `null` [2] and `undefined` [3] as the type argument of renders type.
 Only elements of a component-syntax components can appear in renders. If you want to express the idea of rendering zero
 or more items, please use `renders*` instead. [invalid-render]
 
-   5| component BarBad() renders React.Node { /* invalid-render */ return null; }
-                                 ^^^^^^^^^^ [1]
+   renders_to_renders.js:5:28
+     5| component BarBad() renders React.Node { /* invalid-render */ return null; }
+                                   ^^^^^^^^^^
 
-
-Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
-
-Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-render]
-
-   5| component BarBad() renders React.Node { /* invalid-render */ return null; }
-                                 ^^^^^^^^^^ [1]
+References:
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
+   <BUILTINS>/react.js:17:5
+    17|   | null
+            ^^^^ [2]
+   <BUILTINS>/react.js:16:5
+    16|   | undefined
+            ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
 
 Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
 
-   5| component BarBad() renders React.Node { /* invalid-render */ return null; }
-                                 ^^^^^^^^^^ [1]
+   renders_to_renders.js:5:28
+    5| component BarBad() renders React.Node { /* invalid-render */ return null; }
+                                  ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:18:5
+   18|   | boolean
+           ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
 
 Cannot use `number` [1] as the type argument of renders type. [invalid-render]
 
-   5| component BarBad() renders React.Node { /* invalid-render */ return null; }
-                                 ^^^^^^^^^^ [1]
+   renders_to_renders.js:5:28
+    5| component BarBad() renders React.Node { /* invalid-render */ return null; }
+                                  ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:19:5
+   19|   | number
+           ^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
 
 Cannot use `string` [1] as the type argument of renders type. [invalid-render]
 
-   5| component BarBad() renders React.Node { /* invalid-render */ return null; }
-                                 ^^^^^^^^^^ [1]
+   renders_to_renders.js:5:28
+    5| component BarBad() renders React.Node { /* invalid-render */ return null; }
+                                  ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:20:5
+   20|   | string
+           ^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
+
+Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as the type argument of renders type.
+[invalid-render]
+
+   renders_to_renders.js:5:28
+    5| component BarBad() renders React.Node { /* invalid-render */ return null; }
+                                  ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
+
+Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-render]
+
+   renders_to_renders.js:5:28
+    5| component BarBad() renders React.Node { /* invalid-render */ return null; }
+                                  ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:87:21
+   87| declare opaque type React$Portal;
+                           ^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
+
+Cannot use `Iterable<?React.Node, any, any>` [1], `null` [2] and `undefined` [3] as the type argument of renders type.
+Only elements of a component-syntax components can appear in renders. If you want to express the idea of rendering zero
+or more items, please use `renders*` instead. [invalid-render]
+
+   renders_to_renders.js:20:36
+    20| declare const rendersNode: renders React.Node; // invalid-render
+                                           ^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
+   <BUILTINS>/react.js:17:5
+    17|   | null
+            ^^^^ [2]
+   <BUILTINS>/react.js:16:5
+    16|   | undefined
+            ^^^^^^^^^ [3]
+
+
+Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
+
+Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
+
+   renders_to_renders.js:20:36
+   20| declare const rendersNode: renders React.Node; // invalid-render
+                                          ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:18:5
+   18|   | boolean
+           ^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
+
+Cannot use `number` [1] as the type argument of renders type. [invalid-render]
+
+   renders_to_renders.js:20:36
+   20| declare const rendersNode: renders React.Node; // invalid-render
+                                          ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:19:5
+   19|   | number
+           ^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
+
+Cannot use `string` [1] as the type argument of renders type. [invalid-render]
+
+   renders_to_renders.js:20:36
+   20| declare const rendersNode: renders React.Node; // invalid-render
+                                          ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:20:5
+   20|   | string
+           ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
@@ -943,50 +1087,92 @@ Error --------------------------------------------------------------------------
 Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as the type argument of renders type.
 [invalid-render]
 
+   renders_to_renders.js:20:36
    20| declare const rendersNode: renders React.Node; // invalid-render
-                                          ^^^^^^^^^^ [1]
+                                          ^^^^^^^^^^
 
-
-Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
-
-Cannot use `Iterable<?React.Node, any, any>` [1], `null` [1] and `undefined` [1] as the type argument of renders type.
-Only elements of a component-syntax components can appear in renders. If you want to express the idea of rendering zero
-or more items, please use `renders*` instead. [invalid-render]
-
-   20| declare const rendersNode: renders React.Node; // invalid-render
-                                          ^^^^^^^^^^ [1]
+References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
 
 Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-render]
 
+   renders_to_renders.js:20:36
    20| declare const rendersNode: renders React.Node; // invalid-render
-                                          ^^^^^^^^^^ [1]
+                                          ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:87:21
+   87| declare opaque type React$Portal;
+                           ^^^^^^^^^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
+Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
+
+Cannot use `Iterable<?React.Node, any, any>` [1], `null` [2] and `undefined` [3] as the type argument of renders type.
+Only elements of a component-syntax components can appear in renders. If you want to express the idea of rendering zero
+or more items, please use `renders*` instead. [invalid-render]
+
+   renders_to_renders.js:37:26
+    37|   rendersNode as renders React.Node; // type checks, but invalid-render
+                                 ^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
+   <BUILTINS>/react.js:17:5
+    17|   | null
+            ^^^^ [2]
+   <BUILTINS>/react.js:16:5
+    16|   | undefined
+            ^^^^^^^^^ [3]
+
+
+Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
 
 Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
 
-   20| declare const rendersNode: renders React.Node; // invalid-render
-                                          ^^^^^^^^^^ [1]
+   renders_to_renders.js:37:26
+   37|   rendersNode as renders React.Node; // type checks, but invalid-render
+                                ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:18:5
+   18|   | boolean
+           ^^^^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
+Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
 
 Cannot use `number` [1] as the type argument of renders type. [invalid-render]
 
-   20| declare const rendersNode: renders React.Node; // invalid-render
-                                          ^^^^^^^^^^ [1]
+   renders_to_renders.js:37:26
+   37|   rendersNode as renders React.Node; // type checks, but invalid-render
+                                ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:19:5
+   19|   | number
+           ^^^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
+Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
 
 Cannot use `string` [1] as the type argument of renders type. [invalid-render]
 
-   20| declare const rendersNode: renders React.Node; // invalid-render
-                                          ^^^^^^^^^^ [1]
+   renders_to_renders.js:37:26
+   37|   rendersNode as renders React.Node; // type checks, but invalid-render
+                                ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:20:5
+   20|   | string
+           ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
@@ -994,50 +1180,28 @@ Error --------------------------------------------------------------------------
 Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as the type argument of renders type.
 [invalid-render]
 
+   renders_to_renders.js:37:26
    37|   rendersNode as renders React.Node; // type checks, but invalid-render
-                                ^^^^^^^^^^ [1]
+                                ^^^^^^^^^^
 
-
-Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
-
-Cannot use `Iterable<?React.Node, any, any>` [1], `null` [1] and `undefined` [1] as the type argument of renders type.
-Only elements of a component-syntax components can appear in renders. If you want to express the idea of rendering zero
-or more items, please use `renders*` instead. [invalid-render]
-
-   37|   rendersNode as renders React.Node; // type checks, but invalid-render
-                                ^^^^^^^^^^ [1]
+References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
 
 Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-render]
 
+   renders_to_renders.js:37:26
    37|   rendersNode as renders React.Node; // type checks, but invalid-render
-                                ^^^^^^^^^^ [1]
+                                ^^^^^^^^^^
 
-
-Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
-
-Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
-
-   37|   rendersNode as renders React.Node; // type checks, but invalid-render
-                                ^^^^^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
-
-Cannot use `number` [1] as the type argument of renders type. [invalid-render]
-
-   37|   rendersNode as renders React.Node; // type checks, but invalid-render
-                                ^^^^^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
-
-Cannot use `string` [1] as the type argument of renders type. [invalid-render]
-
-   37|   rendersNode as renders React.Node; // type checks, but invalid-render
-                                ^^^^^^^^^^ [1]
+References:
+   <BUILTINS>/react.js:87:21
+   87| declare opaque type React$Portal;
+                           ^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:38:3
@@ -1120,8 +1284,14 @@ Error --------------------------------------------------------------------------
 
 Cannot use `renders Foo` [1] as the type argument of renders type. [invalid-render]
 
+   renders_to_renders.js:49:25
    49|   rendersBaz as renders typeof rendersFoo; // type checks, but invalid-render
-                               ^^^^^^^^^^^^^^^^^ [1]
+                               ^^^^^^^^^^^^^^^^^
+
+References:
+   renders_to_renders.js:18:27
+   18| declare const rendersFoo: renders Foo;
+                                 ^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:56:5
@@ -1146,8 +1316,14 @@ Error --------------------------------------------------------------------------
 
 Cannot use React element [1] as the type argument of renders type. [invalid-render]
 
+   renders_to_renders.js:60:25
    60|   rendersFoo as renders React.MixedElement; // type checks, but invalid-render
-                               ^^^^^^^^^^^^^^^^^^ [1]
+                               ^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:62:3
@@ -1349,9 +1525,9 @@ Cannot cast `mixedElement` to `renders (Bar | Foo)` because React element [1] do
           ^^^^^^^^^^^^
 
 References:
-   renders_to_renders.js:99:31
-    99|   declare const mixedElement: React.MixedElement;
-                                      ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    renders_to_renders.js:101:19
                           v--------
    101|   mixedElement as renders (
@@ -1370,9 +1546,9 @@ Cannot cast `rendersFooOrBar` to `empty` because React element [1] is incompatib
           ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:732:38
-   732|   declare export type MixedElement = React.MixedElement;
-                                             ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    renders_to_renders.js:112:22
    112|   rendersFooOrBar as empty; // ERROR
                              ^^^^^ [2]
@@ -1406,9 +1582,37 @@ Cannot get `rendersFooOrBar.props` because property `props` is missing in `{...}
                           ^^^^^
 
 References:
-   <BUILTINS>/react.js:732:38
-   732|   declare export type MixedElement = React.MixedElement;
-                                             ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:137
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                                                                                                ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
+
+Cannot get `rendersNode.props` because property `props` is missing in `Number` [1]. [prop-missing]
+
+   renders_to_renders.js:120:15
+   120|   rendersNode.props; // ERROR
+                      ^^^^^
+
+References:
+   <BUILTINS>/lib.es2020.number.js:20:11
+    20| interface Number {
+                  ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
+
+Cannot get `rendersNode.props` because property `props` is missing in `String` [1]. [prop-missing]
+
+   renders_to_renders.js:120:15
+   120|   rendersNode.props; // ERROR
+                      ^^^^^
+
+References:
+   <BUILTINS>/lib.es2024.string.js:18:11
+    18| interface String {
+                  ^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
@@ -1420,9 +1624,9 @@ Cannot get `rendersNode.props` because property `props` is missing in `Boolean` 
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:746:30
-   746|   declare export type Node = React$Node;
-                                     ^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:533:15
+   533| declare class Boolean {
+                      ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
@@ -1435,65 +1639,9 @@ Cannot get `rendersNode.props` because property `props` is missing in `Iterable<
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:746:30
-   746|   declare export type Node = React$Node;
-                                     ^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
-
-Cannot get `rendersNode.props` because property `props` is missing in `Number` [1]. [prop-missing]
-
-   renders_to_renders.js:120:15
-   120|   rendersNode.props; // ERROR
-                      ^^^^^
-
-References:
-   <BUILTINS>/react.js:746:30
-   746|   declare export type Node = React$Node;
-                                     ^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
-
-Cannot get `rendersNode.props` because property `props` is missing in `React.Portal` [1]. [incompatible-use]
-
-   renders_to_renders.js:120:15
-   120|   rendersNode.props; // ERROR
-                      ^^^^^
-
-References:
-   <BUILTINS>/react.js:746:30
-   746|   declare export type Node = React$Node;
-                                     ^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
-
-Cannot get `rendersNode.props` because property `props` is missing in `String` [1]. [prop-missing]
-
-   renders_to_renders.js:120:15
-   120|   rendersNode.props; // ERROR
-                      ^^^^^
-
-References:
-   <BUILTINS>/react.js:746:30
-   746|   declare export type Node = React$Node;
-                                     ^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
-
-Cannot get `rendersNode.props` because property `props` is missing in `null` [1]. [incompatible-use]
-
-   renders_to_renders.js:120:15
-   120|   rendersNode.props; // ERROR
-                      ^^^^^
-
-References:
-   <BUILTINS>/react.js:746:30
-   746|   declare export type Node = React$Node;
-                                     ^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
@@ -1505,9 +1653,23 @@ Cannot get `rendersNode.props` because property `props` is missing in `undefined
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:746:30
-   746|   declare export type Node = React$Node;
-                                     ^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:16:5
+    16|   | undefined
+            ^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
+
+Cannot get `rendersNode.props` because property `props` is missing in `null` [1]. [incompatible-use]
+
+   renders_to_renders.js:120:15
+   120|   rendersNode.props; // ERROR
+                      ^^^^^
+
+References:
+   <BUILTINS>/react.js:17:5
+    17|   | null
+            ^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
@@ -1519,9 +1681,23 @@ Cannot get `rendersNode.props` because property `props` is missing in `{...}` [1
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:746:30
-   746|   declare export type Node = React$Node;
-                                     ^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:137
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                                                                                                ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
+
+Cannot get `rendersNode.props` because property `props` is missing in `React.Portal` [1]. [incompatible-use]
+
+   renders_to_renders.js:120:15
+   120|   rendersNode.props; // ERROR
+                      ^^^^^
+
+References:
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:126:3
@@ -1533,9 +1709,9 @@ Cannot cast `rendersBaz` to `empty` because React element [1] is incompatible wi
           ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:732:38
-   732|   declare export type MixedElement = React.MixedElement;
-                                             ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    renders_to_renders.js:126:17
    126|   rendersBaz as empty; // ERROR
                         ^^^^^ [2]
@@ -1550,9 +1726,9 @@ Cannot get `rendersBaz.props` because property `props` is missing in `{...}` [1]
                      ^^^^^
 
 References:
-   <BUILTINS>/react.js:732:38
-   732|   declare export type MixedElement = React.MixedElement;
-                                             ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:137
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                                                                                                ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ svg.js:4:35
@@ -1568,13 +1744,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `<div />` to `renders "svg"` because React element [1] does not render `"svg"` [2]. [incompatible-type]
 
    svg.js:9:1
-   9| <div /> as renders 'svg'; // error
-      ^^^^^^^ [1]
+    9| <div /> as renders 'svg'; // error
+       ^^^^^^^
 
 References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    svg.js:9:12
-   9| <div /> as renders 'svg'; // error
-                 ^^^^^^^^^^^^^ [2]
+    9| <div /> as renders 'svg'; // error
+                  ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ svg.js:10:1
@@ -1583,9 +1762,12 @@ Cannot cast `<div />` to `renders? "svg"` because React element [1] does not ren
 
    svg.js:10:1
    10| <div /> as renders? 'svg'; // error
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    svg.js:10:12
    10| <div /> as renders? 'svg'; // error
                   ^^^^^^^^^^^^^^ [2]
@@ -1597,21 +1779,24 @@ Cannot cast `<div />` to `renders* "svg"` because React element [1] does not ren
 
    svg.js:11:1
    11| <div /> as renders* 'svg'; // error
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    svg.js:11:12
    11| <div /> as renders* 'svg'; // error
                   ^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ svg.js:22:2
+Error ------------------------------------------------------------------------------------------------------ svg.js:22:1
 
 Cannot cast `<Bar />` to `renders "svg"` because `Bar` element [1] does not render `"svg"` [2]. [incompatible-type]
 
-   svg.js:22:2
+   svg.js:22:1
    22| <Bar /> as renders 'svg'; // error
-        ^^^
+       ^^^^^^^
 
 References:
    svg.js:21:1
@@ -1672,25 +1857,25 @@ components can appear in renders. If you want to express the idea of rendering z
 instead. [invalid-render]
 
    validation/autofixable.js:8:23
-   8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   validation/autofixable.js:8:71
-   8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
-                                                                            ^^^^^^^^ [1]
-   validation/autofixable.js:8:82
-   8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
-                                                                                       ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [1]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
    validation/autofixable.js:8:50
-   8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
-                                                       ^^^^^^^^^^^^^^^^^^ [3]
+     8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
+                                                         ^^^^^^^^^^^^^^^^^^ [3]
    validation/autofixable.js:8:42
-   8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
-                                               ^^^^^ [4]
+     8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
+                                                 ^^^^^ [4]
    validation/autofixable.js:8:29
-   8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
-                                  ^^^^^^^^^^ [5]
+     8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
+                                    ^^^^^^^^^^ [5]
 
 
 Error ----------------------------------------------------------------------------------- validation/autofixable.js:9:23
@@ -1831,8 +2016,14 @@ Error --------------------------------------------------------------------------
 
 Cannot use React element [1] as the type argument of renders type. [invalid-render]
 
-   8| type RBadDeprecated = renders React.MixedElement; // error
-                                    ^^^^^^^^^^^^^^^^^^ [1]
+   validation/validation.js:8:31
+    8| type RBadDeprecated = renders React.MixedElement; // error
+                                     ^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------ validation/validation.js:9:27
@@ -1845,64 +2036,112 @@ Cannot use `1` [1] as the type argument of renders type. [invalid-render]
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
 
-Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as the type argument of renders type.
-[invalid-render]
-
-   10| type RBadNode = renders React.Node; // error
-                               ^^^^^^^^^^ [1]
-
-
-Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
-
-Cannot use `Iterable<?React.Node, any, any>` [1], `null` [1] and `undefined` [1] as the type argument of renders type.
+Cannot use `Iterable<?React.Node, any, any>` [1], `null` [2] and `undefined` [3] as the type argument of renders type.
 Only elements of a component-syntax components can appear in renders. If you want to express the idea of rendering zero
 or more items, please use `renders*` instead. [invalid-render]
 
-   10| type RBadNode = renders React.Node; // error
-                               ^^^^^^^^^^ [1]
+   validation/validation.js:10:25
+    10| type RBadNode = renders React.Node; // error
+                                ^^^^^^^^^^
 
-
-Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
-
-Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-render]
-
-   10| type RBadNode = renders React.Node; // error
-                               ^^^^^^^^^^ [1]
+References:
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
+   <BUILTINS>/react.js:17:5
+    17|   | null
+            ^^^^ [2]
+   <BUILTINS>/react.js:16:5
+    16|   | undefined
+            ^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
 
 Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
 
+   validation/validation.js:10:25
    10| type RBadNode = renders React.Node; // error
-                               ^^^^^^^^^^ [1]
+                               ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:18:5
+   18|   | boolean
+           ^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
 
 Cannot use `number` [1] as the type argument of renders type. [invalid-render]
 
+   validation/validation.js:10:25
    10| type RBadNode = renders React.Node; // error
-                               ^^^^^^^^^^ [1]
+                               ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:19:5
+   19|   | number
+           ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
 
 Cannot use `string` [1] as the type argument of renders type. [invalid-render]
 
+   validation/validation.js:10:25
    10| type RBadNode = renders React.Node; // error
-                               ^^^^^^^^^^ [1]
+                               ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:20:5
+   20|   | string
+           ^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
+
+Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as the type argument of renders type.
+[invalid-render]
+
+   validation/validation.js:10:25
+   10| type RBadNode = renders React.Node; // error
+                               ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
+
+Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-render]
+
+   validation/validation.js:10:25
+   10| type RBadNode = renders React.Node; // error
+                               ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:87:21
+   87| declare opaque type React$Portal;
+                           ^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:11:26
 
 Cannot use `Error` [1] as the type argument of renders type. [invalid-render]
 
+   validation/validation.js:11:26
    11| type RBadError = renders Error; // error
-                                ^^^^^ [1]
+                                ^^^^^
+
+References:
+   <BUILTINS>/lib.es2022.error.js:24:11
+   24| interface Error {
+                 ^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------- validation/validation.js:18:72
+Error ----------------------------------------------------------------------------------- validation/validation.js:18:63
 
 Render types must be a subtype of `React.Node` or a reference to a component-syntax component: [incompatible-type]
  - Either `Error` [1] is incompatible with `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [2].
@@ -1912,20 +2151,23 @@ Render types must be a subtype of `React.Node` or a reference to a component-syn
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   validation/validation.js:18:72
-   18| component BannedGenericRenders1<T extends Error>(children: T) renders? T { return children } // error
-                                                                              ^ [1]
+   validation/validation.js:18:63
+    18| component BannedGenericRenders1<T extends Error>(children: T) renders? T { return children } // error
+                                                                      ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/lib.es2022.error.js:24:11
+    24| interface Error {
+                  ^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:19:78
@@ -1991,8 +2233,14 @@ Cannot use `Iterable<React.RendersExactly<typeof Foo>, any, any>` [1] as the typ
 elements of a component-syntax components can appear in renders. If you want to express the idea of rendering zero or
 more items, please use `renders*` instead. [invalid-render]
 
-   25| type BadSpecificRenders4 = renders (Iterable<Foo>); // error
-                                           ^^^^^^^^^^^^^ [1]
+   validation/validation.js:25:37
+    25| type BadSpecificRenders4 = renders (Iterable<Foo>); // error
+                                            ^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:26:37
@@ -2001,18 +2249,33 @@ Cannot use `ReadonlyArray<React.ChildrenArray<React.RendersExactly<typeof Foo>>>
 type. Only elements of a component-syntax components can appear in renders. If you want to express the idea of rendering
 zero or more items, please use `renders*` instead. [invalid-render]
 
-   26| type BadSpecificRenders5 = renders (React.ChildrenArray<Foo>); // error
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   validation/validation.js:26:37
+     26| type BadSpecificRenders5 = renders (React.ChildrenArray<Foo>); // error
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:1914:33
+   1914|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:27:37
 
-Cannot use `ReadonlyArray<React.ChildrenArray<React.RendersExactly<typeof Foo> | null>>` [1] and `null` [1] as the type
+Cannot use `ReadonlyArray<React.ChildrenArray<React.RendersExactly<typeof Foo> | null>>` [1] and `null` [2] as the type
 argument of renders type. Only elements of a component-syntax components can appear in renders. If you want to express
 the idea of rendering zero or more items, please use `renders*` instead. [invalid-render]
 
-   27| type BadSpecificRenders6 = renders (React.ChildrenArray<Foo | null>); // error
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   validation/validation.js:27:37
+     27| type BadSpecificRenders6 = renders (React.ChildrenArray<Foo | null>); // error
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:1914:33
+   1914|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   validation/validation.js:27:63
+     27| type BadSpecificRenders6 = renders (React.ChildrenArray<Foo | null>); // error
+                                                                       ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:29:26
@@ -2024,9 +2287,9 @@ Cannot use `() => React.Node` [1] as the type argument of renders type. [invalid
                                 ^^^^^^^^^^^^^^^^
 
 References:
-   validation/validation.js:29:32
-   29| type BadUnion = renders (Bar | typeof Baz); // error
-                                      ^^^^^^^^^^ [1]
+   validation/validation.js:5:21
+    5| declare function Baz(): React.Node;
+                           ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:31:40

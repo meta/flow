@@ -8,9 +8,9 @@ Cannot cast `B1.fun()` to `boolean` because `Implementation` [1] is incompatible
       ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-   4| module.exports.fun = (): Implementation => new Implementation();
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+   3| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -25,9 +25,9 @@ Cannot cast `B2.fun()` to `boolean` because `Implementation` [1] is incompatible
       ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-   4| module.exports.fun = (): Implementation => new Implementation();
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+   3| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -42,9 +42,9 @@ Cannot cast `C1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -59,9 +59,9 @@ Cannot cast `D1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -76,9 +76,9 @@ Cannot cast `E1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -93,9 +93,9 @@ Cannot cast `F1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -110,9 +110,9 @@ Cannot cast `B3.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -127,9 +127,9 @@ Cannot cast `B4.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -144,9 +144,9 @@ Cannot cast `C2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -161,9 +161,9 @@ Cannot cast `D2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -178,9 +178,9 @@ Cannot cast `E2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -195,9 +195,9 @@ Cannot cast `F2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -212,9 +212,9 @@ Cannot cast `foo()` to `boolean` because `Implementation` [1] is incompatible wi
       ^^^^^
 
 References:
-   A.js:2:24
-   2| export function foo(): Implementation { return new Implementation; }
-                             ^^^^^^^^^^^^^^ [1]
+   A.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -231,9 +231,9 @@ Cannot cast `B1.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -248,9 +248,9 @@ Cannot cast `B2.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -265,9 +265,9 @@ Cannot cast `C1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -282,9 +282,9 @@ Cannot cast `D1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -299,9 +299,9 @@ Cannot cast `E1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -316,9 +316,9 @@ Cannot cast `F1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -333,9 +333,9 @@ Cannot cast `B3.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -350,9 +350,9 @@ Cannot cast `B4.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -367,9 +367,9 @@ Cannot cast `C2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -384,9 +384,9 @@ Cannot cast `D2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -401,9 +401,9 @@ Cannot cast `E2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -418,9 +418,9 @@ Cannot cast `F2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -435,9 +435,9 @@ Cannot cast `foo()` to `boolean` because `Definition` [1] is incompatible with `
       ^^^^^
 
 References:
-   A.js.flow:2:32
-   2| declare export function foo(): Definition;
-                                     ^^^^^^^^^^ [1]
+   A.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -454,9 +454,9 @@ Cannot cast `B1.fun()` to `boolean` because `Implementation` [1] is incompatible
       ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-   4| module.exports.fun = (): Implementation => new Implementation();
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+   3| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -471,9 +471,9 @@ Cannot cast `B2.fun()` to `boolean` because `Implementation` [1] is incompatible
       ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-   4| module.exports.fun = (): Implementation => new Implementation();
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+   3| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -488,9 +488,9 @@ Cannot cast `C1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -505,9 +505,9 @@ Cannot cast `D1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -522,9 +522,9 @@ Cannot cast `E1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -539,9 +539,9 @@ Cannot cast `F1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -556,9 +556,9 @@ Cannot cast `B3.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -573,9 +573,9 @@ Cannot cast `B4.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -590,9 +590,9 @@ Cannot cast `C2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -607,9 +607,9 @@ Cannot cast `D2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -624,9 +624,9 @@ Cannot cast `E2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -641,9 +641,9 @@ Cannot cast `F2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -658,9 +658,9 @@ Cannot cast `foo()` to `boolean` because `Implementation` [1] is incompatible wi
       ^^^^^
 
 References:
-   A.js:2:24
-   2| export function foo(): Implementation { return new Implementation; }
-                             ^^^^^^^^^^^^^^ [1]
+   A.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -680,9 +680,9 @@ Cannot cast `B1.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -697,9 +697,9 @@ Cannot cast `B2.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -714,9 +714,9 @@ Cannot cast `C1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -731,9 +731,9 @@ Cannot cast `D1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -748,9 +748,9 @@ Cannot cast `E1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -765,9 +765,9 @@ Cannot cast `F1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -782,9 +782,9 @@ Cannot cast `B3.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -799,9 +799,9 @@ Cannot cast `B4.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -816,9 +816,9 @@ Cannot cast `C2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -833,9 +833,9 @@ Cannot cast `D2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -850,9 +850,9 @@ Cannot cast `E2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -867,9 +867,9 @@ Cannot cast `F2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -884,9 +884,9 @@ Cannot cast `foo()` to `boolean` because `Definition` [1] is incompatible with `
       ^^^^^
 
 References:
-   A.js.flow:2:32
-   2| declare export function foo(): Definition;
-                                     ^^^^^^^^^^ [1]
+   A.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -903,9 +903,9 @@ Cannot cast `B1.fun()` to `boolean` because `Implementation` [1] is incompatible
       ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-   4| module.exports.fun = (): Implementation => new Implementation();
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+   3| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -920,9 +920,9 @@ Cannot cast `B2.fun()` to `boolean` because `Implementation` [1] is incompatible
       ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-   4| module.exports.fun = (): Implementation => new Implementation();
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+   3| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -937,9 +937,9 @@ Cannot cast `C1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -954,9 +954,9 @@ Cannot cast `D1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -971,9 +971,9 @@ Cannot cast `E1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -988,9 +988,9 @@ Cannot cast `F1.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1005,9 +1005,9 @@ Cannot cast `B3.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1022,9 +1022,9 @@ Cannot cast `B4.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/B.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/B.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1039,9 +1039,9 @@ Cannot cast `C2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1056,9 +1056,9 @@ Cannot cast `D2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1073,9 +1073,9 @@ Cannot cast `E2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1090,9 +1090,9 @@ Cannot cast `F2.fun()` to `boolean` because `Implementation` [1] is incompatible
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js:4:26
-    4| module.exports.fun = (): Implementation => new Implementation();
-                                ^^^^^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js:3:7
+    3| class Implementation {}
+             ^^^^^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1107,9 +1107,9 @@ Cannot cast `foo()` to `boolean` because `Implementation` [1] is incompatible wi
       ^^^^^
 
 References:
-   A.js:2:24
-   2| export function foo(): Implementation { return new Implementation; }
-                             ^^^^^^^^^^^^^^ [1]
+   A.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -1126,9 +1126,9 @@ Cannot cast `B1.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -1143,9 +1143,9 @@ Cannot cast `B2.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -1160,9 +1160,9 @@ Cannot cast `C1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1177,9 +1177,9 @@ Cannot cast `D1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1194,9 +1194,9 @@ Cannot cast `E1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1211,9 +1211,9 @@ Cannot cast `F1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1228,9 +1228,9 @@ Cannot cast `B3.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1245,9 +1245,9 @@ Cannot cast `B4.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1262,9 +1262,9 @@ Cannot cast `C2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1279,9 +1279,9 @@ Cannot cast `D2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1296,9 +1296,9 @@ Cannot cast `E2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1313,9 +1313,9 @@ Cannot cast `F2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1330,9 +1330,9 @@ Cannot cast `foo()` to `boolean` because `Definition` [1] is incompatible with `
       ^^^^^
 
 References:
-   A.js.flow:2:32
-   2| declare export function foo(): Definition;
-                                     ^^^^^^^^^^ [1]
+   A.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -1352,9 +1352,9 @@ Cannot cast `B1.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -1369,9 +1369,9 @@ Cannot cast `B2.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -1386,9 +1386,9 @@ Cannot cast `C1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1403,9 +1403,9 @@ Cannot cast `D1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1420,9 +1420,9 @@ Cannot cast `E1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1437,9 +1437,9 @@ Cannot cast `F1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1454,9 +1454,9 @@ Cannot cast `B3.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1471,9 +1471,9 @@ Cannot cast `B4.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1488,9 +1488,9 @@ Cannot cast `C2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1505,9 +1505,9 @@ Cannot cast `D2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1522,9 +1522,9 @@ Cannot cast `E2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1539,9 +1539,9 @@ Cannot cast `F2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1556,9 +1556,9 @@ Cannot cast `foo()` to `boolean` because `Definition` [1] is incompatible with `
       ^^^^^
 
 References:
-   A.js.flow:2:32
-   2| declare export function foo(): Definition;
-                                     ^^^^^^^^^^ [1]
+   A.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -1575,9 +1575,9 @@ Cannot cast `B1.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -1592,9 +1592,9 @@ Cannot cast `B2.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -1609,9 +1609,9 @@ Cannot cast `C1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1626,9 +1626,9 @@ Cannot cast `D1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1643,9 +1643,9 @@ Cannot cast `E1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1660,9 +1660,9 @@ Cannot cast `F1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1677,9 +1677,9 @@ Cannot cast `B3.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1694,9 +1694,9 @@ Cannot cast `B4.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1711,9 +1711,9 @@ Cannot cast `C2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1728,9 +1728,9 @@ Cannot cast `D2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1745,9 +1745,9 @@ Cannot cast `E2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1762,9 +1762,9 @@ Cannot cast `F2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1779,9 +1779,9 @@ Cannot cast `foo()` to `boolean` because `Definition` [1] is incompatible with `
       ^^^^^
 
 References:
-   A.js.flow:2:32
-   2| declare export function foo(): Definition;
-                                     ^^^^^^^^^^ [1]
+   A.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -1798,9 +1798,9 @@ Cannot cast `B1.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -1815,9 +1815,9 @@ Cannot cast `B2.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -1832,9 +1832,9 @@ Cannot cast `C1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1849,9 +1849,9 @@ Cannot cast `D1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1866,9 +1866,9 @@ Cannot cast `E1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1883,9 +1883,9 @@ Cannot cast `F1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1900,9 +1900,9 @@ Cannot cast `B3.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1917,9 +1917,9 @@ Cannot cast `B4.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1934,9 +1934,9 @@ Cannot cast `C2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1951,9 +1951,9 @@ Cannot cast `D2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1968,9 +1968,9 @@ Cannot cast `E2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -1985,9 +1985,9 @@ Cannot cast `F2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2002,9 +2002,9 @@ Cannot cast `foo()` to `boolean` because `Definition` [1] is incompatible with `
       ^^^^^
 
 References:
-   A.js.flow:2:32
-   2| declare export function foo(): Definition;
-                                     ^^^^^^^^^^ [1]
+   A.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]
@@ -2130,9 +2130,9 @@ Cannot cast `B1.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:5:13
    5| B1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -2147,9 +2147,9 @@ Cannot cast `B2.fun()` to `boolean` because `Definition` [1] is incompatible wit
       ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-   2| declare export function fun(): Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_absolute.js:9:13
    9| B2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                   ^^^^^^^ [2]
@@ -2164,9 +2164,9 @@ Cannot cast `C1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:12:13
    12| C1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2181,9 +2181,9 @@ Cannot cast `D1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:15:13
    15| D1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2198,9 +2198,9 @@ Cannot cast `E1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:18:13
    18| E1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2215,9 +2215,9 @@ Cannot cast `F1.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:21:13
    21| F1.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2232,9 +2232,9 @@ Cannot cast `B3.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:25:13
    25| B3.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2249,9 +2249,9 @@ Cannot cast `B4.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/B.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/B.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:29:13
    29| B4.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2266,9 +2266,9 @@ Cannot cast `C2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_full_main/code.js.flow:4:24
-    4| declare var fun: () => Definition;
-                              ^^^^^^^^^^ [1]
+   node_modules/package_with_full_main/code.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:32:13
    32| C2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2283,9 +2283,9 @@ Cannot cast `D2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_partial_main/code.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_partial_main/code.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:35:13
    35| D2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2300,9 +2300,9 @@ Cannot cast `E2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_no_package_json/index.js.flow:2:32
-    2| declare export function fun(): Definition;
-                                      ^^^^^^^^^^ [1]
+   node_modules/package_with_no_package_json/index.js.flow:1:15
+    1| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:38:13
    38| E2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2317,9 +2317,9 @@ Cannot cast `F2.fun()` to `boolean` because `Definition` [1] is incompatible wit
        ^^^^^^^^
 
 References:
-   node_modules/package_with_dir_main/dir/index.js.flow:4:31
-    4| declare export var fun: () => Definition;
-                                     ^^^^^^^^^^ [1]
+   node_modules/package_with_dir_main/dir/index.js.flow:3:15
+    3| declare class Definition {}
+                     ^^^^^^^^^^ [1]
    test_absolute.js:41:13
    41| F2.fun() as boolean; // Error either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -2334,9 +2334,9 @@ Cannot cast `foo()` to `boolean` because `Definition` [1] is incompatible with `
       ^^^^^
 
 References:
-   A.js.flow:2:32
-   2| declare export function foo(): Definition;
-                                     ^^^^^^^^^^ [1]
+   A.js.flow:1:15
+   1| declare class Definition {}
+                    ^^^^^^^^^^ [1]
    test_relative.js:3:10
    3| foo() as boolean; // Error: either Implementation ~> boolean or Definition ~> boolean
                ^^^^^^^ [2]

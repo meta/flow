@@ -8,9 +8,14 @@ Cannot assign `'nope'` to `nope` because property `nope` is missing in object li
                              ^^^^^^
 
 References:
-   -:11:13
-   11| const nope: Country = 'nope'; // Error!
-                   ^^^^^^^ [1]
+   -:2:19
+                         v
+    2| const countries = {
+    3|   US: "United States",
+    4|   IT: "Italy",
+    5|   FR: "France"
+    6| };
+       ^ [1]
 
 
 Found 1 error
@@ -29,9 +34,9 @@ References:
    <BUILTINS>/lib.es2015.symbol.js:28:38
    28|     (description?: string | number): symbol;
                                             ^^^^^^ [1]
-   -:8:13
-    8| Symbol() as Keys; // Error!
-                   ^^^^ [2]
+   -:3:16
+    3| const tagged = {[id]: 1, name: 'tagged'};
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -105,29 +110,26 @@ No errors!
 Error ---------------------------------------------------------------------------- -:13:1
 
 Cannot cast `c` to `Person` because properties `age` and `name` of `{age?: number, name?: string}` [1] are not exactly
-the same as those of `Person` [2]. [incompatible-type]
+the same as those of `Person` [1]. [incompatible-type]
 
 The above-mentioned two types must be the same because properties `age` and `name` are invariantly typed. To fix the
 error,
-- Either make `{age?: number, name?: string}` [3] and `Person` [3] exactly the same
-- Or make properties `age` and `name` in `Person` [2] readonly. See
+- Either make `{age?: number, name?: string}` [1] and `Person` [1] exactly the same
+- Or make properties `age` and `name` in `Person` [1] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    -:13:1
    13| c as Person; // ERROR: `PartialPerson` is not a `Person`
-       ^ [1]
+       ^
 
 References:
-   -:13:6
-   13| c as Person; // ERROR: `PartialPerson` is not a `Person`
-            ^^^^^^ [2]
    -:2:15
                      v
     2| type Person = {
     3|   name: string,
     4|   age: number,
     5| };
-       ^ [3]
+       ^ [1]
 
 
 Found 1 error
@@ -139,29 +141,26 @@ No errors!
 Error --------------------------------------------------------------------------- -:13:10
 
 Cannot call `noPerson` with `person` bound to `o` because properties `age` and `name` of `Person` [1] are not exactly
-the same as those of `{age?: number, name?: string}` [2]. [incompatible-type]
+the same as those of `{age?: number, name?: string}` [1]. [incompatible-type]
 
 The above-mentioned two types must be the same because properties `age` and `name` are invariantly typed. To fix the
 error,
-- Either make `Person` [3] and `{age?: number, name?: string}` [3] exactly the same
-- Or make properties `age` and `name` in `{age?: number, name?: string}` [2] readonly. See
+- Either make `Person` [1] and `{age?: number, name?: string}` [1] exactly the same
+- Or make properties `age` and `name` in `{age?: number, name?: string}` [1] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    -:13:10
    13| noPerson(person); // Error!
-                ^^^^^^ [1]
+                ^^^^^^
 
 References:
-   -:9:30
-    9| function noPerson(o: Partial<Person>) {
-                                    ^^^^^^ [2]
    -:2:15
                      v
     2| type Person = {
     3|   name: string,
     4|   age: number,
     5| };
-       ^ [3]
+       ^ [1]
 
 
 Found 1 error
@@ -177,9 +176,13 @@ Cannot assign object literal to `b` because property `name` is missing in object
                          ^^^^^^^^^^ [1]
 
 References:
-   -:10:10
-   10| const b: Person = {age: 123}; // ERROR: missing `name` property
-                ^^^^^^ [2]
+   -:2:22
+                            v
+    2| type PartialPerson = {
+    3|   name?: string,
+    4|   age?: number,
+    5| };
+       ^ [2]
 
 
 Found 1 error
@@ -195,9 +198,9 @@ Cannot cast array literal to `Required<AllOptional>` because `Readonly<[]>` [1] 
       ^^ [1]
 
 References:
-   -:3:16
-   3| [] as Required<AllOptional>; // ERROR: like `[a: number, b: string]` now
-                     ^^^^^^^^^^^ [2]
+   -:2:20
+   2| type AllOptional = [a?: number, b?: string];
+                         ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -209,13 +212,13 @@ Cannot get `fooAndBar.baz` because property `baz` (did you mean `bar`?) is missi
 `{bar: O["bar"], foo: O["foo"]}` [1]. [prop-missing]
 
    -:6:11
-   6| fooAndBar.baz; // error: baz is missing
-                ^^^
+      6| fooAndBar.baz; // error: baz is missing
+                   ^^^
 
 References:
-   -:5:26
-   5| declare const fooAndBar: FooAndBar;
-                               ^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Found 1 error
@@ -226,13 +229,13 @@ Error --------------------------------------------------------------------------
 Cannot get `justBaz.foo` because property `foo` is missing in `{baz: O["baz"]}` [1]. [prop-missing]
 
    -:7:9
-   7| justBaz.foo; // error: missing foo
-              ^^^
+      7| justBaz.foo; // error: missing foo
+                 ^^^
 
 References:
-   -:5:24
-   5| declare const justBaz: JustBaz;
-                             ^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 Error ----------------------------------------------------------------------------- -:8:9
 
@@ -240,13 +243,13 @@ Cannot get `justBaz.bar` because property `bar` (did you mean `baz`?) is missing
 [prop-missing]
 
    -:8:9
-   8| justBaz.bar; // error: missing bar
-              ^^^
+      8| justBaz.bar; // error: missing bar
+                 ^^^
 
 References:
-   -:5:24
-   5| declare const justBaz: JustBaz;
-                             ^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Found 2 errors
@@ -257,13 +260,13 @@ Error --------------------------------------------------------------------------
 Cannot get `withoutId[id]` because property `[symbol]` is missing in `{name: Tagged["name"]}` [1]. [prop-missing]
 
    -:7:11
-   7| withoutId[id]; // Error! `id` was omitted
-                ^^
+      7| withoutId[id]; // Error! `id` was omitted
+                   ^^
 
 References:
-   -:5:26
-   5| declare const withoutId: Omit<Tagged, typeof id>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Found 1 error
@@ -275,13 +278,13 @@ Cannot get `numberRecord.baz` because property `baz` (did you mean `bar`?) is mi
 `{bar: number, foo: number}` [1]. [prop-missing]
 
    -:6:14
-   6| numberRecord.baz; // error
-                   ^^^
+      6| numberRecord.baz; // error
+                      ^^^
 
 References:
-   -:3:29
-   3| declare const numberRecord: NumberRecord;
-                                  ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [1]
 
 
 Found 1 error
@@ -293,13 +296,13 @@ Cannot assign object literal to `size` because property `[symbol]` is missing in
 `{[symbol]: number, [symbol]: number}` [2]. [incompatible-type]
 
    -:6:20
-   6| const size: Size = {[width]: 1}; // Error! Missing the `height` property
-                         ^^^^^^^^^^^^ [1]
+      6| const size: Size = {[width]: 1}; // Error! Missing the `height` property
+                            ^^^^^^^^^^^^ [1]
 
 References:
-   -:6:13
-   6| const size: Size = {[width]: 1}; // Error! Missing the `height` property
-                  ^^^^ [2]
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -311,13 +314,13 @@ Cannot assign object literal to `rec` because properties `bar` and `foo` are mis
 `{bar: number, foo: number}` [2]. [incompatible-type]
 
    -:6:27
-   6| const rec: NumberRecord = {}; // error
-                                ^^ [1]
+      6| const rec: NumberRecord = {}; // error
+                                   ^^ [1]
 
 References:
-   -:6:12
-   6| const rec: NumberRecord = {}; // error
-                 ^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -332,9 +335,9 @@ Cannot cast `1` to `T` because `1` [1] is incompatible with `empty` [2]. [incomp
       ^ [1]
 
 References:
-   -:3:6
-   3| 1 as T; // error
-           ^ [2]
+   -:2:10
+   2| type T = Exclude<1 | 2 | 3 | 4, 1 | 3>; // evaluates to 2 | 4
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 Error ----------------------------------------------------------------------------- -:5:1
 
@@ -345,9 +348,9 @@ Cannot cast `3` to `T` because `3` [1] is incompatible with `empty` [2]. [incomp
       ^ [1]
 
 References:
-   -:5:6
-   5| 3 as T; // error
-           ^ [2]
+   -:2:10
+   2| type T = Exclude<1 | 2 | 3 | 4, 1 | 3>; // evaluates to 2 | 4
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 2 errors
@@ -361,15 +364,18 @@ Cannot cast `new Car()` to `T` because: [incompatible-type]
 
    -:7:1
    7| new Car() as T; // error
-      ^^^^^^^^^ [1]
+      ^^^^^^^^^
 
 References:
-   -:6:24
-   6| type T = Extract<Car | Dog | Cat, Animal>; // evaluates to Dog | Cat
-                             ^^^ [2]
-   -:6:30
-   6| type T = Extract<Car | Dog | Cat, Animal>; // evaluates to Dog | Cat
-                                   ^^^ [3]
+   -:2:15
+   2| declare class Car {}
+                    ^^^ [1]
+   -:4:15
+   4| declare class Dog extends Animal {}
+                    ^^^ [2]
+   -:5:15
+   5| declare class Cat extends Animal {}
+                    ^^^ [3]
 
 
 Found 1 error
@@ -384,9 +390,9 @@ Cannot cast `1` to `Bool` because `1` [1] is incompatible with `boolean` [2]. [i
       ^ [1]
 
 References:
-   -:5:6
-   5| 1 as Bool; // Error: number is not boolean
-           ^^^^ [2]
+   -:2:43
+   2| declare function f(s: string, n: number): boolean;
+                                                ^^^^^^^ [2]
 
 
 Found 1 error
@@ -402,9 +408,9 @@ Cannot access `2` on `Tuple` because `[s: string, n: number]` [1] only has 2 ele
                      ^
 
 References:
-   -:6:10
-   6| false as Tuple[2]; // Error: tuple type only has two elements
-               ^^^^^ [1]
+   -:2:43
+   2| declare function f(s: string, n: number): boolean;
+                                                ^^^^^^^ [1]
 
 
 Found 1 error
@@ -455,9 +461,9 @@ Cannot cast array literal to `EmptyArgs` because array literal [1] has 1 element
       ^^^ [1]
 
 References:
-   -:5:8
-   5| [1] as EmptyArgs; // Error: default constructor takes no arguments
-             ^^^^^^^^^ [2]
+   -:2:7
+   2| class Empty {}
+            ^^^^^ [2]
 
 
 Found 1 error
@@ -496,9 +502,9 @@ Cannot cast `'1'` to `T` because `"1"` [1] is incompatible with `number` [2]. [i
       ^^^ [1]
 
 References:
-   -:3:8
-   3| '1' as T; // error
-             ^ [2]
+   -:2:35
+   2| type T = ThisParameterType<(this: number, bar: string) => void>; // Evaluates to number
+                                        ^^^^^^ [2]
 
 
 Found 1 error
@@ -531,9 +537,9 @@ Cannot cast `42` to `Response` because `42` [1] is incompatible with `string` [2
       ^^ [1]
 
 References:
-   -:4:7
-   4| 42 as Response; // Error: number is not string
-            ^^^^^^^^ [2]
+   -:2:33
+   2| type Response = Awaited<Promise<string>>; // Evaluates to string
+                                      ^^^^^^ [2]
 
 
 Found 1 error
@@ -548,9 +554,9 @@ Cannot cast `'hello'` to `A` because `"hello"` [1] is incompatible with `number`
       ^^^^^^^ [1]
 
 References:
-   -:7:12
-   7| 'hello' as A; // Error: string is not number
-                 ^ [2]
+   -:2:26
+   2| type A = Awaited<Promise<number>>; // number
+                               ^^^^^^ [2]
 
 Error ----------------------------------------------------------------------------- -:8:1
 
@@ -561,9 +567,9 @@ Cannot cast `42` to `B` because `42` [1] is incompatible with `string` [2]. [inc
       ^^ [1]
 
 References:
-   -:8:7
-   8| 42 as B; // Error: number is not string
-            ^ [2]
+   -:3:18
+   3| type B = Awaited<string>; // string (non-Promise types are returned as-is)
+                       ^^^^^^ [2]
 
 
 Found 2 errors
@@ -579,9 +585,9 @@ Cannot assign `'not a user'` to `bad` because `"not a user"` [1] is incompatible
                         ^^^^^^^^^^^^ [1]
 
 References:
-   -:9:12
-   9| const bad: User = 'not a user'; // Error
-                 ^^^^ [2]
+   -:2:37
+   2| async function fetchUser(): Promise<{name: string}> {
+                                          ^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -596,9 +602,9 @@ Cannot cast `null` to `Name` because `null` [1] is incompatible with `string` [2
       ^^^^ [1]
 
 References:
-   -:8:9
-   8| null as Name; // Error! `null` can't be annotated as Name because Name is not a maybe type
-              ^^^^ [2]
+   -:2:19
+   2| type MaybeName = ?string;
+                        ^^^^^^ [2]
 
 
 Found 1 error
@@ -675,12 +681,12 @@ Cannot cast `makeStore(...)` to `Model` because `Store` [1] is incompatible with
        ^^^^^^^^^^^^^^^^
 
 References:
-   -:7:10
-    7|   return new storeClass();
-                ^^^^^^^^^^^^^^^^ [1]
-   -:12:21
-   12| makeStore(Model) as Model; // Error!
-                           ^^^^^ [2]
+   -:2:7
+    2| class Store {}
+             ^^^^^ [1]
+   -:4:7
+    4| class Model {}
+             ^^^^^ [2]
 
 Error --------------------------------------------------------------------------- -:12:11
 
@@ -695,9 +701,9 @@ References:
    -:4:7
     4| class Model {}
              ^^^^^ [1]
-   -:6:38
-    6| function makeStore(storeClass: Class<Store>) {
-                                            ^^^^^ [2]
+   -:2:7
+    2| class Store {}
+             ^^^^^ [2]
 
 
 Found 2 errors
@@ -731,9 +737,9 @@ Cannot cast `'other-name'` to `DataProp` because `"other-name"` [1] is incompati
       ^^^^^^^^^^^^ [1]
 
 References:
-   -:5:17
-   5| 'other-name' as DataProp; // ERROR: wrong prefix
-                      ^^^^^^^^ [2]
+   -:3:17
+   3| type DataProp = `data-${string}`;
+                      ^^^^^^^^^^^^^^^^ [2]
 
 Error ---------------------------------------------------------------------------- -:10:1
 
@@ -744,9 +750,9 @@ Cannot cast `'yay'` to `Exclaim` because `"yay"` [1] is incompatible with `Excla
        ^^^^^ [1]
 
 References:
-   -:10:10
-   10| 'yay' as Exclaim; // ERROR: missing suffix
-                ^^^^^^^ [2]
+   -:8:16
+    8| type Exclaim = `${string}!`;
+                      ^^^^^^^^^^^^ [2]
 
 
 Found 2 errors
@@ -758,13 +764,13 @@ Cannot cast `'random string'` to `DataProp` because `"random string"` [1] is inc
 `` `${"data-"}${string}` `` [2]. [incompatible-type]
 
    -:5:1
-   5| 'random string' as DataProp; // ERROR
-      ^^^^^^^^^^^^^^^ [1]
+    5| 'random string' as DataProp; // ERROR
+       ^^^^^^^^^^^^^^^ [1]
 
 References:
-   -:5:20
-   5| 'random string' as DataProp; // ERROR
-                         ^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -776,13 +782,13 @@ Cannot cast `'random string'` to `Exclaim` because `"random string"` [1] is inco
 `` `${string}${"!"}` `` [2]. [incompatible-type]
 
    -:5:1
-   5| 'random string' as Exclaim; // ERROR
-      ^^^^^^^^^^^^^^^ [1]
+    5| 'random string' as Exclaim; // ERROR
+       ^^^^^^^^^^^^^^^ [1]
 
 References:
-   -:5:20
-   5| 'random string' as Exclaim; // ERROR
-                         ^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -794,13 +800,13 @@ Cannot cast `'random string'` to `CSSVar` because `"random string"` [1] is incom
 `` `${"var(--"}${string}` `` [2]. [incompatible-type]
 
    -:4:1
-   4| 'random string' as CSSVar; // ERROR
-      ^^^^^^^^^^^^^^^ [1]
+    4| 'random string' as CSSVar; // ERROR
+       ^^^^^^^^^^^^^^^ [1]
 
 References:
-   -:2:15
-   2| type CSSVar = StringPrefix<'var(--'> & StringSuffix<')'>;
-                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 Error ----------------------------------------------------------------------------- -:4:1
 
@@ -808,13 +814,13 @@ Cannot cast `'random string'` to `CSSVar` because `"random string"` [1] is incom
 `` `${string}${")"}` `` [2]. [incompatible-type]
 
    -:4:1
-   4| 'random string' as CSSVar; // ERROR
-      ^^^^^^^^^^^^^^^ [1]
+    4| 'random string' as CSSVar; // ERROR
+       ^^^^^^^^^^^^^^^ [1]
 
 References:
-   -:2:40
-   2| type CSSVar = StringPrefix<'var(--'> & StringSuffix<')'>;
-                                             ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Found 2 errors
@@ -826,13 +832,13 @@ Cannot cast `'$999'` to `Price` because `"$999"` [1] is incompatible with `` `${
 [incompatible-type]
 
    -:5:1
-   5| '$999' as Price; // ERROR
-      ^^^^^^ [1]
+    5| '$999' as Price; // ERROR
+       ^^^^^^ [1]
 
 References:
-   -:5:11
-   5| '$999' as Price; // ERROR
-                ^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -847,9 +853,9 @@ Cannot cast `'hello'` to `Greeting` because `"hello"` [1] is incompatible with `
       ^^^^^^^ [1]
 
 References:
-   -:4:12
-   4| 'hello' as Greeting; // ERROR
-                 ^^^^^^^^ [2]
+   -:2:17
+   2| type Greeting = Uppercase<'hello'>; // 'HELLO'
+                      ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -864,9 +870,9 @@ Cannot cast `'WARNING'` to `Tag` because `"WARNING"` [1] is incompatible with `T
       ^^^^^^^^^ [1]
 
 References:
-   -:4:14
-   4| 'WARNING' as Tag; // ERROR
-                   ^^^ [2]
+   -:2:12
+   2| type Tag = Lowercase<'WARNING'>; // 'warning'
+                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -881,9 +887,9 @@ Cannot cast `'flow'` to `Name` because `"flow"` [1] is incompatible with `Name` 
       ^^^^^^ [1]
 
 References:
-   -:4:11
-   4| 'flow' as Name; // ERROR
-                ^^^^ [2]
+   -:2:13
+   2| type Name = Capitalize<'flow'>; // 'Flow'
+                  ^^^^^^^^^^^^^^^^^^ [2]
 
 Error ----------------------------------------------------------------------------- -:5:1
 
@@ -894,9 +900,9 @@ Cannot cast `'FLOW'` to `Name` because `"FLOW"` [1] is incompatible with `Name` 
       ^^^^^^ [1]
 
 References:
-   -:5:11
-   5| 'FLOW' as Name; // ERROR
-                ^^^^ [2]
+   -:2:13
+   2| type Name = Capitalize<'flow'>; // 'Flow'
+                  ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 2 errors
@@ -911,9 +917,9 @@ Cannot cast `'FullName'` to `Field` because `"FullName"` [1] is incompatible wit
       ^^^^^^^^^^ [1]
 
 References:
-   -:4:15
-   4| 'FullName' as Field; // ERROR
-                    ^^^^^ [2]
+   -:2:14
+   2| type Field = Uncapitalize<'FullName'>; // 'fullName'
+                   ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 Error ----------------------------------------------------------------------------- -:5:1
 
@@ -924,9 +930,9 @@ Cannot cast `'fullname'` to `Field` because `"fullname"` [1] is incompatible wit
       ^^^^^^^^^^ [1]
 
 References:
-   -:5:15
-   5| 'fullname' as Field; // ERROR (the tail is left untouched)
-                    ^^^^^ [2]
+   -:2:14
+   2| type Field = Uncapitalize<'FullName'>; // 'fullName'
+                   ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 2 errors
@@ -963,9 +969,9 @@ The string literal must already be in `Uppercase` canonical form to be a member 
       ^^^^^^^^^^ [1]
 
 References:
-   -:6:15
-   6| 'anything' as Loud; // ERROR (not already upper case)
-                    ^^^^ [2]
+   -:2:13
+   2| type Loud = Uppercase<string>;
+                  ^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error

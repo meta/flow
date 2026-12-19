@@ -7,9 +7,9 @@ Cannot cast `tsRead` to `string` because `number` [1] is incompatible with `stri
       ^^^^^^
 
 References:
-   annotation_position.js:7:22
-   7| export const tsRead: typeof tsMap.someKey = 1;
-                           ^^^^^^^^^^^^^^^^^^^^ [1]
+   typescript.ts:2:19
+   2|   [name: string]: number;
+                        ^^^^^^ [1]
    annotation_consumer.js:5:11
    5| tsRead as string; // ERROR: the indexer value is a number
                 ^^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `alias` to `string` because `number` [1] is incompatible with `strin
       ^^^^^
 
 References:
-   annotation_consumer.js:8:22
-   8| declare const alias: TSAlias;
-                           ^^^^^^^ [1]
+   typescript.ts:2:19
+   2|   [name: string]: number;
+                        ^^^^^^ [1]
    annotation_consumer.js:9:10
    9| alias as string; // ERROR: the indexer value is a number
                ^^^^^^ [2]
@@ -41,9 +41,9 @@ Cannot cast `flowReadInTs` to `string` because `number` [1] is incompatible with
        ^^^^^^^^^^^^
 
 References:
-   ts_annotation_position.ts:6:28
-    6| export const flowReadInTs: typeof flowMap.someKey = 1;
-                                  ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   flow_declarations.js:4:19
+    4|   [name: string]: number,
+                         ^^^^^^ [1]
    annotation_consumer.js:16:17
    16| flowReadInTs as string; // ERROR: the indexer value is a number
                        ^^^^^^ [2]
@@ -58,9 +58,9 @@ Cannot cast `aliasInTs` to `string` because `number` [1] is incompatible with `s
        ^^^^^^^^^
 
 References:
-   annotation_consumer.js:18:26
-   18| declare const aliasInTs: FlowAliasInTs;
-                                ^^^^^^^^^^^^^ [1]
+   flow_declarations.js:4:19
+    4|   [name: string]: number,
+                         ^^^^^^ [1]
    annotation_consumer.js:19:14
    19| aliasInTs as string; // ERROR: the indexer value is a number
                     ^^^^^^ [2]
@@ -75,9 +75,9 @@ Cannot get `flowMap.someKey` because property `someKey` is missing in `FlowMap` 
                                              ^^^^^^^
 
 References:
-   annotation_position.js:13:24
-   13| declare const flowMap: FlowMap;
-                              ^^^^^^^ [1]
+   annotation_position.js:10:11
+   10| interface FlowMap {
+                 ^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
@@ -106,9 +106,9 @@ Cannot get `flowMap.applicationKey` because property `applicationKey` is missing
                                  ^^^^^^^^^^^^^^
 
 References:
-   consumer.js:13:24
-   13| declare const flowMap: FlowMap;
-                              ^^^^^^^ [1]
+   consumer.js:9:11
+    9| interface FlowMap {
+                 ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.js:16:1
@@ -153,9 +153,9 @@ Cannot get `flowDerivedMap.inheritedKey` because property `inheritedKey` is miss
                                                  ^^^^^^^^^^^^
 
 References:
-   consumer.js:29:31
-   29| declare const flowDerivedMap: FlowDerivedMap;
-                                     ^^^^^^^^^^^^^^ [1]
+   consumer.js:27:11
+   27| interface FlowDerivedMap extends FlowBaseMap {}
+                 ^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.js:32:1
@@ -185,9 +185,9 @@ Cannot assign `1` to `flowDerivedMap.writeKey` because property `writeKey` is mi
                       ^^^^^^^^
 
 References:
-   consumer.js:29:31
-   29| declare const flowDerivedMap: FlowDerivedMap;
-                                     ^^^^^^^^^^^^^^ [1]
+   consumer.js:27:11
+   27| interface FlowDerivedMap extends FlowBaseMap {}
+                 ^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:34:16
@@ -200,9 +200,9 @@ Cannot assign `'no'` to `flowDerivedMap.badWrite` because property `badWrite` is
                       ^^^^^^^^
 
 References:
-   consumer.js:29:31
-   29| declare const flowDerivedMap: FlowDerivedMap;
-                                     ^^^^^^^^^^^^^^ [1]
+   consumer.js:27:11
+   27| interface FlowDerivedMap extends FlowBaseMap {}
+                 ^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:34:27
@@ -230,12 +230,12 @@ in `RequiredNamedProperty` [2]. [incompatible-type]
        ^^^^^^^
 
 References:
-   consumer.js:13:24
-   13| declare const flowMap: FlowMap;
-                              ^^^^^^^ [1]
-   consumer.js:40:12
-   40| flowMap as RequiredNamedProperty; // ERROR: an indexer does not guarantee a required structural property
-                  ^^^^^^^^^^^^^^^^^^^^^ [2]
+   consumer.js:9:11
+    9| interface FlowMap {
+                 ^^^^^^^ [1]
+   consumer.js:36:11
+   36| interface RequiredNamedProperty {
+                 ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:57:35
@@ -247,9 +247,9 @@ Cannot get `sharedFlowMap.applicationKey` because property `applicationKey` is m
                                          ^^^^^^^^^^^^^^
 
 References:
-   flow_declarations.js:7:31
-    7| declare export const flowMap: FlowMap;
-                                     ^^^^^^^ [1]
+   flow_declarations.js:3:18
+    3| export interface FlowMap {
+                        ^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- ts_consumer.ts:7:1
@@ -310,9 +310,9 @@ Cannot get `tsNumberMap.applicationKey` because property `applicationKey` is mis
                    ^^^^^^^^^^^^^^
 
 References:
-   typescript.ts:15:28
-   15| declare const tsNumberMap: TSNumberMap;
-                                  ^^^^^^^^^^^ [1]
+   typescript.ts:11:11
+   11| interface TSNumberMap {
+                 ^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- typescript.ts:27:1

@@ -196,7 +196,7 @@ Cannot cast `DEFAULT_MIME_TYPE_CONFIG['text/html']` to `string` because `number`
 References:
    clipboard.d.ts:8:50
     8|   [key in keyof ClipboardData | (string & {})]?: number | undefined;
-                                                        ^^^^^^^^^^^^^^^^^^ [1]
+                                                        ^^^^^^ [1]
    ts_imports.js:13:42
    13| DEFAULT_MIME_TYPE_CONFIG['text/html'] as string; // ERROR
                                                 ^^^^^^ [2]
@@ -220,13 +220,31 @@ References:
                                                 ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- ts_imports.js:20:16
+Error ----------------------------------------------------------------------------------------------- ts_imports.js:13:1
+
+Cannot cast `DEFAULT_MIME_TYPE_CONFIG['text/html']` to `string` because `undefined` [1] is incompatible with
+`string` [2]. [incompatible-type]
+
+   ts_imports.js:13:1
+   13| DEFAULT_MIME_TYPE_CONFIG['text/html'] as string; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   clipboard.d.ts:8:59
+    8|   [key in keyof ClipboardData | (string & {})]?: number | undefined;
+                                                                 ^^^^^^^^^ [1]
+   ts_imports.js:13:42
+   13| DEFAULT_MIME_TYPE_CONFIG['text/html'] as string; // ERROR
+                                                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- ts_imports.js:20:1
 
 Cannot get `symbolLastKeys[s]` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   ts_imports.js:20:16
+   ts_imports.js:20:1
    20| symbolLastKeys[s] as number;
-                      ^
+       ^^^^^^^^^^^^^^^^^
 
 References:
    ts_imports.js:19:18
@@ -246,10 +264,10 @@ Cannot get `symbolFirstKeys.zz` because property `zz` is missing in `{[symbol]: 
                        ^^
 
 References:
-   member_order.d.ts:11:39
-   11| export declare const symbolFirstKeys: SymbolFirstKeys;
-                                             ^^^^^^^^^^^^^^^ [1]
+   member_order.d.ts:9:32
+    9| export type SymbolFirstKeys = {[K in keyof SymbolFirst | 'g']: number};
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 
-Found 17 errors
+Found 18 errors

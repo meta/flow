@@ -501,7 +501,7 @@ Cannot cast `a1` to `A` because in property `p`: `number` [1] is not exactly the
 
 The above-mentioned two types must be the same because property `p` is invariantly typed. To fix the error,
 - Either make `{p: number, ...}` [3] and `A` [4] exactly the same
-- Or make property `p` in `A` [5] readonly. See
+- Or make property `p` in `A` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    loc-primary.js:8:1
@@ -521,9 +521,6 @@ References:
    loc-primary.js:6:10
    6| type A = {p: string, ...};
                ^^^^^^^^^^^^^^^^ [4]
-   loc-primary.js:8:7
-   8| a1 as A; // Error: string ~> number. We should point to a1.
-            ^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------- loc-primary.js:10:6
@@ -566,7 +563,7 @@ Cannot cast `b1` to `B` because in property `a`: `{b: number, ...}` [1] is not e
 
 The above-mentioned two types must be the same because property `a` is invariantly typed. To fix the error,
 - Either make `{a: {b: number, ...}, ...}` [3] and `B` [4] exactly the same
-- Or make property `a` in `B` [5] readonly. See
+- Or make property `a` in `B` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    loc-primary.js:15:1
@@ -586,9 +583,6 @@ References:
    loc-primary.js:13:10
    13| type B = {a: {b: string, ...}, ...};
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   loc-primary.js:15:7
-   15| b1 as B; // Error: string ~> number. We should point to b1.
-             ^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------- loc-primary.js:17:6
@@ -660,7 +654,7 @@ Cannot cast `c1` to `C` because in property `a`: `{b: {c: number, ...}, ...}` [1
 
 The above-mentioned two types must be the same because property `a` is invariantly typed. To fix the error,
 - Either make `{a: {b: {c: number, ...}, ...}, ...}` [3] and `C` [4] exactly the same
-- Or make property `a` in `C` [5] readonly. See
+- Or make property `a` in `C` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    loc-primary.js:24:1
@@ -680,9 +674,6 @@ References:
    loc-primary.js:22:10
    22| type C = {a: {b: {c: string, ...}, ...}, ...};
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   loc-primary.js:24:7
-   24| c1 as C; // Error: string ~> number. We should point to c1.
-             ^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------- loc-primary.js:26:6
@@ -783,7 +774,7 @@ Cannot cast `d1` to `D` because in property `a`: `{b: {c: {d: number, ...}, ...}
 
 The above-mentioned two types must be the same because property `a` is invariantly typed. To fix the error,
 - Either make `{a: {b: {c: {d: number, ...}, ...}, ...}, ...}` [3] and `D` [4] exactly the same
-- Or make property `a` in `D` [5] readonly. See
+- Or make property `a` in `D` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    loc-primary.js:35:1
@@ -803,9 +794,6 @@ References:
    loc-primary.js:33:10
    33| type D = {a: {b: {c: {d: string, ...}, ...}, ...}, ...};
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   loc-primary.js:35:7
-   35| d1 as D; // Error: string ~> number. We should point to d1.
-             ^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------- loc-primary.js:37:6
@@ -937,9 +925,9 @@ Cannot cast `x1` to `empty` because `X` [1] is incompatible with `empty` [2]. [i
        ^^
 
 References:
-   loc-reference.js:8:12
-    8| const x1 = new X();
-                  ^^^^^^^ [1]
+   loc-reference.js:6:7
+    6| class X {}
+             ^ [1]
    loc-reference.js:15:7
    15| x1 as empty; // X ~> empty. Ref should point to first `new X()`.
              ^^^^^ [2]
@@ -954,9 +942,9 @@ Cannot cast `x2` to `empty` because `X` [1] is incompatible with `empty` [2]. [i
        ^^
 
 References:
-   loc-reference.js:9:11
-    9| const x2: X = new X();
-                 ^ [1]
+   loc-reference.js:6:7
+    6| class X {}
+             ^ [1]
    loc-reference.js:16:7
    16| x2 as empty; // X ~> empty. Ref should point to first `X` annotation.
              ^^^^^ [2]
@@ -971,9 +959,9 @@ Cannot cast `x3` to `empty` because `X` [1] is incompatible with `empty` [2]. [i
        ^^
 
 References:
-   loc-reference.js:8:12
-    8| const x1 = new X();
-                  ^^^^^^^ [1]
+   loc-reference.js:6:7
+    6| class X {}
+             ^ [1]
    loc-reference.js:17:7
    17| x3 as empty; // X ~> empty. Ref should point to first `new X()`.
              ^^^^^ [2]
@@ -988,9 +976,9 @@ Cannot cast `x4` to `empty` because `X` [1] is incompatible with `empty` [2]. [i
        ^^
 
 References:
-   loc-reference.js:9:11
-    9| const x2: X = new X();
-                 ^ [1]
+   loc-reference.js:6:7
+    6| class X {}
+             ^ [1]
    loc-reference.js:18:7
    18| x4 as empty; // X ~> empty. Ref should point to first `X` annotation.
              ^^^^^ [2]
@@ -1005,9 +993,9 @@ Cannot cast `x5` to `empty` because `X` [1] is incompatible with `empty` [2]. [i
        ^^
 
 References:
-   loc-reference.js:12:11
-   12| const x5: X = x1;
-                 ^ [1]
+   loc-reference.js:6:7
+    6| class X {}
+             ^ [1]
    loc-reference.js:19:7
    19| x5 as empty; // X ~> empty. Ref should point to second `X` annotation.
              ^^^^^ [2]
@@ -1022,9 +1010,9 @@ Cannot cast `x6` to `empty` because `X` [1] is incompatible with `empty` [2]. [i
        ^^
 
 References:
-   loc-reference.js:8:12
-    8| const x1 = new X();
-                  ^^^^^^^ [1]
+   loc-reference.js:6:7
+    6| class X {}
+             ^ [1]
    loc-reference.js:20:7
    20| x6 as empty; // X ~> empty. Ref should point to second `X` annotation.
              ^^^^^ [2]
@@ -1158,9 +1146,9 @@ Cannot cast `x` to `number` because `unknown` [1] is incompatible with `number` 
          ^
 
 References:
-   loc-reference.js:40:20
+   loc-reference.js:40:14
    40| function fn2<T>(x: T) {
-                          ^ [1]
+                    ^ [1]
    loc-reference.js:41:8
    41|   x as number; // T ~> number. Ref should point to `x: T`.
               ^^^^^^ [2]
@@ -1182,7 +1170,7 @@ References:
 
 Error --------------------------------------------------------------------------------------- misc-incompatibles.js:5:11
 
-Cannot extend `A` [1] with `B` [2] because `A` [1] is not inheritable. [incompatible-use]
+Cannot extend `A` [1] with `B` [2] because `A` [3] is not inheritable. [incompatible-use]
 
    misc-incompatibles.js:5:11
    5| interface B extends A {}
@@ -1195,6 +1183,9 @@ References:
    misc-incompatibles.js:5:1
    5| interface B extends A {}
       ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   misc-incompatibles.js:4:10
+   4| type A = number;
+               ^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- misc-incompatibles.js:8:3

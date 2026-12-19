@@ -8,9 +8,9 @@ Cannot call `ifRequired` with `'A'` bound to `id` because `"A"` [1] is incompati
                   ^^^ [1]
 
 References:
-   B.js:6:7
-    6|   id: $Flow$ModuleRef<TModule>,
-             ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/prelude.js:79:21
+   79| declare opaque type $Flow$ModuleRef<out T>;
+                           ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------- B.js:11:26
@@ -48,9 +48,9 @@ Cannot cast `E` to `number` because `string` [1] is incompatible with `number` [
            ^
 
 References:
-   G.js:23:45
-   23|     callback: (...modules: {[K in keyof I]: I[K] extends JSResourceReference<infer T> ? T : empty}) => void,
-                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   E.js:5:25
+    5| declare module.exports: string;
+                               ^^^^^^ [1]
    G.js:34:10
    34|     E as number; // Error - E exports string
                 ^^^^^^ [2]
@@ -65,9 +65,9 @@ Cannot cast `F` to `string` because `number` [1] is incompatible with `string` [
            ^
 
 References:
-   G.js:23:45
-   23|     callback: (...modules: {[K in keyof I]: I[K] extends JSResourceReference<infer T> ? T : empty}) => void,
-                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   F.js:5:25
+    5| declare module.exports: number;
+                               ^^^^^^ [1]
    G.js:35:10
    35|     F as string; // Error - F exports number
                 ^^^^^^ [2]

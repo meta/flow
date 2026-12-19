@@ -12,9 +12,9 @@ References:
    <BUILTINS>/lib.es2020.number.js:20:11
    20| interface Number {
                  ^^^^^^ [1]
-   test.ts:18:14
-   18| const badFn: test.TestFn = 1; // ERROR
-                    ^^^^^^^^^^^ [2]
+   test.ts:7:13
+    7|   interface TestFn {
+                   ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.ts:19:28
@@ -55,9 +55,9 @@ References:
    <BUILTINS>/lib.es5.js:533:15
    533| declare class Boolean {
                       ^^^^^^^ [3]
-   test.ts:5:27
-     5| declare function test(fn: test.TestFn): void;
-                                  ^^^^^^^^^^^ [4]
+   test.ts:7:13
+     7|   interface TestFn {
+                    ^^^^^^ [4]
 
 
 

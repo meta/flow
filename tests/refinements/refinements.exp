@@ -24,9 +24,13 @@ References:
    assignment.js:11:11
    11|   parent: ?Bar;
                  ^^^^ [1]
-   assignment.js:15:19
-   15| function bar0(x : Bar) {
-                         ^^^ [2]
+   assignment.js:10:12
+                  v
+   10| type Bar = {
+   11|   parent: ?Bar;
+   12|   doStuff: () => void
+   13| , ...}
+       -----^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- assignment.js:16:14
@@ -41,9 +45,13 @@ References:
    assignment.js:11:11
    11|   parent: ?Bar;
                  ^^^^ [1]
-   assignment.js:15:19
-   15| function bar0(x : Bar) {
-                         ^^^ [2]
+   assignment.js:10:12
+                  v
+   10| type Bar = {
+   11|   parent: ?Bar;
+   12|   doStuff: () => void
+   13| , ...}
+       -----^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- assignment.js:17:5
@@ -117,9 +125,13 @@ References:
    assignment.js:11:11
    11|   parent: ?Bar;
                  ^^^^ [1]
-   assignment.js:27:19
-   27| function bar2(x : Bar) {
-                         ^^^ [2]
+   assignment.js:10:12
+                  v
+   10| type Bar = {
+   11|   parent: ?Bar;
+   12|   doStuff: () => void
+   13| , ...}
+       -----^ [2]
    assignment.js:28:7
    28|   var y = x;
              ^ [3]
@@ -140,9 +152,13 @@ References:
    assignment.js:11:11
    11|   parent: ?Bar;
                  ^^^^ [1]
-   assignment.js:27:19
-   27| function bar2(x : Bar) {
-                         ^^^ [2]
+   assignment.js:10:12
+                  v
+   10| type Bar = {
+   11|   parent: ?Bar;
+   12|   doStuff: () => void
+   13| , ...}
+       -----^ [2]
    assignment.js:28:7
    28|   var y = x;
              ^ [3]
@@ -832,9 +848,9 @@ Cannot call `getTypeASTName` with `typeAST.type` bound to `typeAST` because `Bad
                                ^^^^^^^^^^^^
 
 References:
-   cond_prop.js:6:66
-    6| type NonNullType = {kind: 'NonNullType', type: Name | ListType | BadType, ...};
-                                                                        ^^^^^^^ [1]
+   cond_prop.js:7:16
+    7| type BadType = {...};
+                      ^^^^^ [1]
    cond_prop.js:9:34
     9| function getTypeASTName(typeAST: Type): string {
                                         ^^^^ [2]
@@ -948,9 +964,9 @@ Cannot get `t.bar` because property `bar` (did you mean `baz`?) is missing in `{
                  ^^^
 
 References:
-   cond_prop.js:32:38
-   32|     function testAlwaysTruthyProp(t: T) {
-                                            ^ [1]
+   cond_prop.js:30:47
+   30|     type T = {foo: {...}, bar: string, ...} | {baz: string, quux: string, ...};
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ cond_prop.js:36:9
@@ -976,9 +992,9 @@ Cannot get `t.foo` because property `foo` is missing in `{baz: string, quux: str
                  ^^^
 
 References:
-   cond_prop.js:42:41
-   42|     function testSometimesTruthyProp(t: T) {
-                                               ^ [1]
+   cond_prop.js:30:47
+   30|     type T = {foo: {...}, bar: string, ...} | {baz: string, quux: string, ...};
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- cond_prop.js:46:11
@@ -990,9 +1006,9 @@ Cannot get `t.quux` because property `quux` is missing in `{bar: string, foo: {.
                  ^^^^
 
 References:
-   cond_prop.js:42:41
-   42|     function testSometimesTruthyProp(t: T) {
-                                               ^ [1]
+   cond_prop.js:30:14
+   30|     type T = {foo: {...}, bar: string, ...} | {baz: string, quux: string, ...};
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- cond_prop.js:52:11
@@ -1672,9 +1688,9 @@ Cannot call `obj.field` because the parameter types of an unknown function [1] a
                        ^^^^^
 
 References:
-   fn.js:72:12
-   72| if (typeof obj.field === 'function') {
-                  ^^^^^^^^^ [1]
+   fn.js:71:30
+   71| declare const obj : {field : unknown, ...};
+                                    ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------- fn.js:79:5
@@ -1724,13 +1740,13 @@ Error --------------------------------------------------------------------------
 Cannot get `x.foo` because property `foo` is missing in `CallableFunction` [1]. [prop-missing]
 
    fn.js:81:7
-   81|     x.foo; // error
-             ^^^
+    81|     x.foo; // error
+              ^^^
 
 References:
-   fn.js:81:5
-   81|     x.foo; // error
-           ^ [1]
+   <BUILTINS>/lib.es5.js:324:11
+   324| interface CallableFunction extends Function {
+                  ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- func_call.js:7:7
@@ -2176,9 +2192,9 @@ Cannot cast `x` to `empty` because `1` [1] is incompatible with `empty` [2]. [in
            ^
 
 References:
-   ident.js:5:20
-    5|   declare const x: 1 | 2;
-                          ^ [1]
+   ident.js:3:22
+    3|   declare const one: 1;
+                            ^ [1]
    ident.js:25:10
    25|     x as empty; // ERROR: it is `1`
                 ^^^^^ [2]
@@ -2193,9 +2209,9 @@ Cannot cast `x` to `empty` because `1` [1] is incompatible with `empty` [2]. [in
            ^
 
 References:
-   ident.js:21:13
-   21|   if (x !== one) {
-                   ^^^ [1]
+   ident.js:5:20
+    5|   declare const x: 1 | 2;
+                          ^ [1]
    ident.js:25:10
    25|     x as empty; // ERROR: it is `1`
                 ^^^^^ [2]
@@ -2673,9 +2689,9 @@ References:
    inclusion_check_widening.js:35:11
    35| if (y === 'val') {} // error, invalid-compare. LHS is null but RHS does not include null
                  ^^^^^ [2]
-   inclusion_check_widening.js:35:5
-   35| if (y === 'val') {} // error, invalid-compare. LHS is null but RHS does not include null
-           ^ [3]
+   inclusion_check_widening.js:31:11
+   31| const x = null;
+                 ^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------- inclusion_check_widening.js:43:5
@@ -2743,9 +2759,9 @@ References:
    inclusion_check_widening.js:58:18
    58|         prop !== 0 // error (0 incompatible with C)
                         ^ [2]
-   inclusion_check_widening.js:49:23
-   49| type State = { prop: ?C, ... };
-                             ^ [3]
+   inclusion_check_widening.js:48:7
+   48| class C {}
+             ^ [3]
 
 
 Error --------------------------------------------------------------------------------- inclusion_check_widening.js:68:1
@@ -2774,9 +2790,9 @@ Cannot cast `x` to `empty` because `Done` [1] is incompatible with `empty` [2]. 
            ^
 
 References:
-   instance_prop_exists.js:10:20
-   10|   declare const x: Done | NotDone;
-                          ^^^^ [1]
+   instance_prop_exists.js:2:9
+    2|   class Done {
+               ^^^^ [1]
    instance_prop_exists.js:12:10
    12|     x as empty; // ERROR: only Done
                 ^^^^^ [2]
@@ -2819,9 +2835,9 @@ Cannot cast `x` to `empty` because `NotDone` [1] is incompatible with `empty` [2
            ^
 
 References:
-   instance_prop_exists.js:10:27
-   10|   declare const x: Done | NotDone;
-                                 ^^^^^^^ [1]
+   instance_prop_exists.js:6:9
+    6|   class NotDone {
+               ^^^^^^^ [1]
    instance_prop_exists.js:15:10
    15|     x as empty; // ERROR: only NotDone
                 ^^^^^ [2]
@@ -2965,12 +2981,12 @@ Cannot cast `x` to `ReadOnly` because property `b` is missing in `WriteOnly` [1]
            ^
 
 References:
-   instance_prop_exists.js:82:20
-   82|   declare const x: WriteOnly | ReadOnly;
-                          ^^^^^^^^^ [1]
-   instance_prop_exists.js:84:10
-   84|     x as ReadOnly; // ERROR
-                ^^^^^^^^ [2]
+   instance_prop_exists.js:74:13
+   74|   interface WriteOnly {
+                   ^^^^^^^^^ [1]
+   instance_prop_exists.js:78:13
+   78|   interface ReadOnly {
+                   ^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- instance_prop_exists.js:84:5
@@ -2983,12 +2999,12 @@ Cannot cast `x` to `ReadOnly` because property `done` is write-only in `WriteOnl
            ^
 
 References:
-   instance_prop_exists.js:82:20
-   82|   declare const x: WriteOnly | ReadOnly;
-                          ^^^^^^^^^ [1]
-   instance_prop_exists.js:84:10
-   84|     x as ReadOnly; // ERROR
-                ^^^^^^^^ [2]
+   instance_prop_exists.js:74:13
+   74|   interface WriteOnly {
+                   ^^^^^^^^^ [1]
+   instance_prop_exists.js:78:13
+   78|   interface ReadOnly {
+                   ^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- instance_prop_exists.js:84:5
@@ -3050,12 +3066,12 @@ Cannot cast `x` to `WithoutMethod` because `WithMethod` [1] is incompatible with
             ^
 
 References:
-   instance_prop_exists.js:108:20
-   108|   declare const x: WithMethod | WithoutMethod;
-                           ^^^^^^^^^^ [1]
-   instance_prop_exists.js:110:10
-   110|     x as WithoutMethod; // ERROR
-                 ^^^^^^^^^^^^^ [2]
+   instance_prop_exists.js:102:9
+   102|   class WithMethod {
+                ^^^^^^^^^^ [1]
+   instance_prop_exists.js:105:9
+   105|   class WithoutMethod {
+                ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ instance_prop_exists.js:125:5
@@ -3067,12 +3083,12 @@ Cannot cast `x` to `Other` because `Child` [1] is incompatible with `Other` [2].
             ^
 
 References:
-   instance_prop_exists.js:123:20
-   123|   declare const x: Child | Other;
-                           ^^^^^ [1]
-   instance_prop_exists.js:125:10
-   125|     x as Other; // ERROR
-                 ^^^^^ [2]
+   instance_prop_exists.js:119:9
+   119|   class Child extends Parent {}
+                ^^^^^ [1]
+   instance_prop_exists.js:120:9
+   120|   class Other {
+                ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ instance_prop_exists.js:139:5
@@ -3084,12 +3100,12 @@ Cannot cast `x` to `FalseP` because `ObjP` [1] is incompatible with `FalseP` [2]
             ^
 
 References:
-   instance_prop_exists.js:137:20
-   137|   declare const x: ObjP | FalseP;
-                           ^^^^ [1]
-   instance_prop_exists.js:139:10
-   139|     x as FalseP; // ERROR
-                 ^^^^^^ [2]
+   instance_prop_exists.js:131:9
+   131|   class ObjP {
+                ^^^^ [1]
+   instance_prop_exists.js:134:9
+   134|   class FalseP {
+                ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- invalidation.js:13:10
@@ -8333,9 +8349,9 @@ Cannot cast `box` to `empty` because `{readonly type: "BAD", readonly value: str
                      ^^^
 
 References:
-   issue-7103.js:7:12
-    7|   let box: Box = { type: "GOOD", value: t };
-                  ^^^ [1]
+   issue-7103.js:5:62
+    5| type Box = {readonly type: "GOOD", readonly value: string} | {readonly type: "BAD", readonly value: string};
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    issue-7103.js:13:22
    13|       return (box as empty).value;
                             ^^^^^ [2]
@@ -8365,9 +8381,9 @@ Cannot cast `box` to `empty` because `{readonly type: "BAD", readonly value: str
                      ^^^
 
 References:
-   issue-7104.js:3:12
-    3|   let box: Box = { type: "GOOD", value: t };
-                  ^^^ [1]
+   issue-7104.js:1:62
+    1| type Box = {readonly type: "GOOD", readonly value: string} | {readonly type: "BAD", readonly value: string};
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    issue-7104.js:20:22
    20|       return (box as empty).value; // error, but no underconstrained error
                             ^^^^^ [2]
@@ -8397,9 +8413,9 @@ Cannot cast `box` to `empty` because `{readonly type: "BAD", readonly value: str
                                             ^^^
 
 References:
-   issue-7105.js:4:12
-   4|   let box: Box = { type: "GOOD", value: t };
-                 ^^^ [1]
+   issue-7105.js:1:62
+   1| type Box = {readonly type: "GOOD", readonly value: string} | {readonly type: "BAD", readonly value: string};
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    issue-7105.js:9:46
    9|         yield { type: "DONE", value: (box as empty).value };
                                                    ^^^^^ [2]
@@ -10337,9 +10353,9 @@ Cannot get `x[0]` because property `0` is missing in `Number` [1]. [prop-missing
              ^
 
 References:
-   not.js:9:18
-    9| function bar(x: ?number) {
-                        ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- not.js:16:21
@@ -10402,9 +10418,9 @@ Cannot get `x[0]` because property `0` is missing in `Number` [1]. [prop-missing
              ^
 
 References:
-   not.js:15:18
-   15| function baz(x: ?number) {
-                        ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- not.js:31:12
@@ -12005,9 +12021,9 @@ Cannot cast `foo` to `empty` because `null` [1] is incompatible with `empty` [2]
            ^^^
 
 References:
-   opaque_type.js:18:22
-   18|   declare const foo: ?Foo;
-                            ^^^^ [1]
+   opaque_type.js:17:23
+   17|   declare opaque type Foo;
+                             ^^^ [1]
    opaque_type.js:24:12
    24|     foo as empty; // error
                   ^^^^^ [2]
@@ -12022,9 +12038,9 @@ Cannot cast `foo` to `empty` because `undefined` [1] is incompatible with `empty
            ^^^
 
 References:
-   opaque_type.js:18:22
-   18|   declare const foo: ?Foo;
-                            ^^^^ [1]
+   opaque_type.js:17:23
+   17|   declare opaque type Foo;
+                             ^^^ [1]
    opaque_type.js:24:12
    24|     foo as empty; // error
                   ^^^^^ [2]
@@ -12039,9 +12055,9 @@ Cannot cast `foo` to `empty` because `null` [1] is incompatible with `empty` [2]
            ^^^
 
 References:
-   opaque_type.js:18:23
+   opaque_type.js:18:22
    18|   declare const foo: ?Foo;
-                             ^^^ [1]
+                            ^^^^ [1]
    opaque_type.js:24:12
    24|     foo as empty; // error
                   ^^^^^ [2]
@@ -12056,9 +12072,9 @@ Cannot cast `foo` to `empty` because `undefined` [1] is incompatible with `empty
            ^^^
 
 References:
-   opaque_type.js:18:23
+   opaque_type.js:18:22
    18|   declare const foo: ?Foo;
-                             ^^^ [1]
+                            ^^^^ [1]
    opaque_type.js:24:12
    24|     foo as empty; // error
                   ^^^^^ [2]
@@ -12101,9 +12117,9 @@ Cannot cast `foo` to `empty` because `undefined` [1] is incompatible with `empty
            ^^^
 
 References:
-   opaque_type.js:18:22
-   18|   declare const foo: ?Foo;
-                            ^^^^ [1]
+   opaque_type.js:17:23
+   17|   declare opaque type Foo;
+                             ^^^ [1]
    opaque_type.js:28:12
    28|     foo as empty; // error
                   ^^^^^ [2]
@@ -12118,9 +12134,9 @@ Cannot cast `foo` to `empty` because `undefined` [1] is incompatible with `empty
            ^^^
 
 References:
-   opaque_type.js:18:23
+   opaque_type.js:18:22
    18|   declare const foo: ?Foo;
-                             ^^^ [1]
+                            ^^^^ [1]
    opaque_type.js:28:12
    28|     foo as empty; // error
                   ^^^^^ [2]
@@ -12163,9 +12179,9 @@ Cannot cast `foo` to `empty` because `null` [1] is incompatible with `empty` [2]
            ^^^
 
 References:
-   opaque_type.js:18:22
-   18|   declare const foo: ?Foo;
-                            ^^^^ [1]
+   opaque_type.js:17:23
+   17|   declare opaque type Foo;
+                             ^^^ [1]
    opaque_type.js:32:12
    32|     foo as empty; // error
                   ^^^^^ [2]
@@ -12180,9 +12196,9 @@ Cannot cast `foo` to `empty` because `null` [1] is incompatible with `empty` [2]
            ^^^
 
 References:
-   opaque_type.js:18:23
+   opaque_type.js:18:22
    18|   declare const foo: ?Foo;
-                             ^^^ [1]
+                            ^^^^ [1]
    opaque_type.js:32:12
    32|     foo as empty; // error
                   ^^^^^ [2]
@@ -13531,9 +13547,9 @@ Cannot get `text[0]` because property `0` is missing in `Number` [1]. [prop-miss
                          ^
 
 References:
-   switch.js:23:30
-   23| function baz1(text: string | number): string {
-                                    ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- switch.js:37:14
@@ -13559,9 +13575,9 @@ Cannot get `text[0]` because property `0` is missing in `Number` [1]. [prop-miss
                          ^
 
 References:
-   switch.js:33:30
-   33| function baz2(text: string | number): string {
-                                    ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- switch.js:46:14
@@ -13768,9 +13784,9 @@ Cannot get `x.raw` because property `raw` is missing in `Orange` [1]. [prop-miss
              ^^^
 
 References:
-   tagged_union.js:38:17
-   38| function qux(x: Breakfast) {
-                       ^^^^^^^^^ [1]
+   tagged_union.js:27:15
+   27| type Orange = { kind: 'Fruit', taste: 'Good', ... }
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- tagged_union.js:54:34
@@ -13844,9 +13860,9 @@ Cannot get `x.A` because property `A` is missing in `C` [1]. [prop-missing]
                            ^
 
 References:
-   tagged_union.js:68:26
-   68| function kind(x: A | B | C): number {
-                                ^ [1]
+   tagged_union.js:67:10
+   67| type C = { kind: 3, C: number, ... };
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- tagged_union.js:82:15
@@ -13872,9 +13888,9 @@ Cannot get `x.kindTypo` because property `kindTypo` is missing in `A` [1]. [prop
                  ^^^^^^^^
 
 References:
-   tagged_union.js:87:21
-   87|   function test7(x: A) {
-                           ^ [1]
+   tagged_union.js:65:10
+   65| type A = { kind: 1, A: number, ... };
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- tagged_union.js:89:7
@@ -14329,9 +14345,9 @@ Cannot cast `x.str` to `"not str"` because `"str"` [1] is incompatible with `"no
               ^^^^^
 
 References:
-   tagged_union.js:146:9
-   146|     if (x.str === 'str') {
-                ^^^^^ [1]
+   tagged_union.js:145:22
+   145|   function(x: { str: string, num: number, boolean: boolean, ... }) {
+                             ^^^^^^ [1]
    tagged_union.js:147:16
    147|       x.str as 'not str'; // error: 'str' !~> 'not str'
                        ^^^^^^^^^ [2]
@@ -14360,9 +14376,9 @@ Cannot cast `x.num` to `456` because `123` [1] is incompatible with `456` [2]. [
               ^^^^^
 
 References:
-   tagged_union.js:149:9
-   149|     if (x.num === 123) {
-                ^^^^^ [1]
+   tagged_union.js:145:35
+   145|   function(x: { str: string, num: number, boolean: boolean, ... }) {
+                                          ^^^^^^ [1]
    tagged_union.js:150:16
    150|       x.num as 456; // error: 123 !~> 456
                        ^^^ [2]
@@ -14391,9 +14407,9 @@ Cannot cast `x.boolean` to `false` because `true` [1] is incompatible with `fals
               ^^^^^^^^^
 
 References:
-   tagged_union.js:152:9
-   152|     if (x.boolean === true) {
-                ^^^^^^^^^ [1]
+   tagged_union.js:145:52
+   145|   function(x: { str: string, num: number, boolean: boolean, ... }) {
+                                                           ^^^^^^^ [1]
    tagged_union.js:153:20
    153|       x.boolean as false; // error: true !~> false
                            ^^^^^ [2]
@@ -16131,12 +16147,12 @@ Error --------------------------------------------------------------------------
 Cannot get `x[0]` because property `0` is missing in `Boolean` [1]. [prop-missing]
 
    typeof.js:5:7
-   5|     x[0]; // error for boolean, not number
-            ^
+     5|     x[0]; // error for boolean, not number
+              ^
 
 References:
-   typeof.js:3:17
-   3| function foo(x: boolean | number) {
+   <BUILTINS>/lib.es5.js:533:15
+   533| declare class Boolean {
                       ^^^^^^^ [1]
 
 
@@ -16320,9 +16336,9 @@ Cannot return `x` because `Function` [1] is incompatible with `number` [2]. [inc
                 ^
 
 References:
-   typeof.js:32:29
-   32| function anyfun(x: number | Function): number {
-                                   ^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [1]
    typeof.js:32:40
    32| function anyfun(x: number | Function): number {
                                               ^^^^^^ [2]
@@ -16400,9 +16416,9 @@ Cannot cast `x` to `empty` because `Foo` [1] is incompatible with `empty` [2]. [
            ^
 
 References:
-   typeof.js:75:11
-   75|   let x = new Foo();
-                 ^^^^^^^^^ [1]
+   typeof.js:74:9
+   74|   class Foo {}
+               ^^^ [1]
    typeof.js:77:10
    77|     x as empty; // error
                 ^^^^^ [2]
@@ -17262,9 +17278,9 @@ Cannot get `x[0]` because property `0` is missing in `Number` [1]. [prop-missing
              ^
 
 References:
-   union.js:11:17
-   11| function bar(x: thing) {
-                       ^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- union.js:18:12
@@ -17307,9 +17323,9 @@ Cannot get `x[0]` because property `0` is missing in `Number` [1]. [prop-missing
              ^
 
 References:
-   union.js:17:18
-   17| function baz(x: ?thing) {
-                        ^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ union_enum.js:9:3

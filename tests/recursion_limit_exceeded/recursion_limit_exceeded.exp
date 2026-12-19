@@ -53,7 +53,7 @@ bypass the check.
                                       ^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:39:23
+Error ---------------------------------------------------------------------------------------------------- test.js:39:19
 
 Cannot spread object literal because the recursion limit was exceeded. [RecursionLimitError]
 
@@ -61,7 +61,7 @@ Consider simplifying the types involved, adding explicit type annotations, or ca
 bypass the check.
 
    39| const spreadErr = {...s};
-                             ^
+                         ^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:42:22
@@ -111,9 +111,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
        ^^^^^^^^^^^^^^^
 
 References:
-   types.js:36:29
-   36| export declare const deepA: DeepA;
-                                   ^^^^^ [1]
+   types.js:15:12
+   15| type A12 = {readonly a: A11};
+                  ^^^^^^^^^^^^^^^^^ [1]
    types.js:35:8
    35|   ((x: number) => void);
               ^^^^^^ [2]
@@ -128,6 +128,15 @@ with `as any as TargetType` to bypass the check. [RecursionLimitError]
                                                ^^^^^^^^^^^^
 
 
+Error ---------------------------------------------------------------------------------------------------- test.js:89:13
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   89| declare var keysCycleB: keyof typeof keysCycleA;
+                   ^^^^^^^^^^
+
+
 Error ----------------------------------------------------------------------------------------------------- test.js:90:1
 
 Cannot cast `keysCycleB` to `string` because the recursion limit was exceeded. [RecursionLimitError]
@@ -139,22 +148,13 @@ bypass the check.
        ^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:90:1
+Error ---------------------------------------------------------------------------------------------------- test.js:97:15
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   90| keysCycleB as string;
-       ^^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- test.js:98:5
-
-The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
-with `as any as TargetType` to bypass the check. [RecursionLimitError]
-
-   98| [...deepList];
-           ^^^^^^^^
+   97| declare const deepList: L17;
+                     ^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:102:33

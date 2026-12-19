@@ -15,9 +15,9 @@ Cannot assign `1` to `l2` because `1` [1] is incompatible with `Foo` [2]. [incom
                               ^ [1]
 
 References:
-   body.ts:30:18
-   30| export const l2: L.T = 1; // error: number ~> string
-                        ^^^ [2]
+   body.ts:3:12
+    3| type Foo = string;
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- body.ts:45:9
@@ -83,9 +83,9 @@ Cannot cast `1` to `T` because `1` [1] is incompatible with `Foo` [2]. [incompat
       ^ [1]
 
 References:
-   test.js:7:6
-   7| 1 as N.T; // error: number ~> string
-           ^^^ [2]
+   shadow.d.ts:3:12
+   3| type Foo = string;
+                 ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:1
@@ -100,9 +100,9 @@ References:
    <BUILTINS>/lib.es2020.number.js:20:11
    20| interface Number {
                  ^^^^^^ [1]
-   test.js:9:6
-    9| 1 as M.T; // error
-            ^^^ [2]
+   ns.d.ts:1:24
+    1| export type Readable = {r: string};
+                              ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:11:7
@@ -114,9 +114,9 @@ Cannot call `e1` with `1` bound to `x` because `1` [1] is incompatible with `Foo
              ^ [1]
 
 References:
-   shadow.d.ts:18:44
-   18| export declare function e1(Foo: number, x: Foo): Foo; // (number, string) => string
-                                                  ^^^ [2]
+   shadow.d.ts:3:12
+    3| type Foo = string;
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:12:7
@@ -128,9 +128,9 @@ Cannot call `e2` with `1` bound to `x` because `1` [1] is incompatible with `Foo
              ^ [1]
 
 References:
-   shadow.d.ts:19:36
-   19| export function e2(Foo: number, x: Foo): Foo;
-                                          ^^^ [2]
+   shadow.d.ts:3:12
+    3| type Foo = string;
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:7
@@ -142,9 +142,9 @@ Cannot call `e3` with `1` bound to `x` because `1` [1] is incompatible with `Foo
              ^ [1]
 
 References:
-   shadow.d.ts:20:35
-   20| export type E3 = (Foo: number, x: Foo) => Foo;
-                                         ^^^ [2]
+   shadow.d.ts:3:12
+    3| type Foo = string;
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:16:6
@@ -156,9 +156,9 @@ Cannot call `f` with `1` bound to `x` because `1` [1] is incompatible with `Foo`
             ^ [1]
 
 References:
-   body.ts:5:35
-    5| export function f(Foo: number, x: Foo): Foo {
-                                         ^^^ [2]
+   body.ts:3:12
+    3| type Foo = string;
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:20:1
@@ -187,9 +187,9 @@ Cannot cast `1` to `FmT` because `1` [1] is incompatible with `T` [2]. [incompat
        ^ [1]
 
 References:
-   test.js:22:6
-   22| 1 as FmT; // error
-            ^^^ [2]
+   shadow.d.ts:35:14
+   35|     type T = string;
+                    ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:25:1

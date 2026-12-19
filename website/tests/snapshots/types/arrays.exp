@@ -20,26 +20,26 @@ Error --------------------------------------------------------------------------
 Cannot call `readonlyArray.push` because property `push` is missing in `ReadonlyArray<number>` [1]. [prop-missing]
 
    -:6:15
-   6| readonlyArray.push(4);          // Error!
-                    ^^^^
+      6| readonlyArray.push(4);          // Error!
+                       ^^^^
 
 References:
-   -:2:22
-   2| const readonlyArray: ReadonlyArray<number> = [1, 2, 3]
-                           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 Error ------------------------------------------------------------------------------- -:7:15
 
 Cannot call `readonlyArray.unshift` because property `unshift` is missing in `ReadonlyArray<number>` [1]. [prop-missing]
 
    -:7:15
-   7| readonlyArray.unshift(4);       // Error!
-                    ^^^^^^^
+      7| readonlyArray.unshift(4);       // Error!
+                       ^^^^^^^
 
 References:
-   -:2:22
-   2| const readonlyArray: ReadonlyArray<number> = [1, 2, 3]
-                           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Found 3 errors

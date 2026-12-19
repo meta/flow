@@ -157,13 +157,13 @@ An expression of type `void` cannot be tested for truthiness. [constant-conditio
                 ^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- index.js:83:25
+Error --------------------------------------------------------------------------------------------------- index.js:83:10
 
 Cannot return `invariant() || invariant()` because `void` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   index.js:83:25
+   index.js:83:10
    83|   return invariant() || invariant(); // Error: invariant must be a top-level statement call
-                               ^^^^^^^^^^^
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    index.js:3:68
@@ -230,7 +230,7 @@ Cannot return `invariant() && invariant()` because `void` [1] is incompatible wi
 
    index.js:107:10
    107|   return invariant() && invariant(); // Error: invariant must be a top-level statement call
-                 ^^^^^^^^^^^
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    index.js:3:68
@@ -306,7 +306,7 @@ Cannot return `invariant() && invariant()` because `void` [1] is incompatible wi
 
    index.js:135:10
    135|   return invariant() && invariant(); // Error: invariant must be a top-level statement call
-                 ^^^^^^^^^^^
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    index.js:3:68

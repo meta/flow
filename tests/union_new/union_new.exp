@@ -127,35 +127,29 @@ References:
                                                    ^^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------------------- test17.js:7:1
+Error --------------------------------------------------------------------------------------------------- test17.js:7:30
 
 Cannot cast `[].concat(...)[1]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test17.js:7:1
-   7| ([] as Array<empty>).concat([0, 1])[1] as string;
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    test17.js:7:30
    7| ([] as Array<empty>).concat([0, 1])[1] as string;
                                    ^ [1]
+
+References:
    test17.js:7:43
    7| ([] as Array<empty>).concat([0, 1])[1] as string;
                                                 ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test17.js:7:1
+Error --------------------------------------------------------------------------------------------------- test17.js:7:33
 
 Cannot cast `[].concat(...)[1]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test17.js:7:1
-   7| ([] as Array<empty>).concat([0, 1])[1] as string;
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    test17.js:7:33
    7| ([] as Array<empty>).concat([0, 1])[1] as string;
                                       ^ [1]
+
+References:
    test17.js:7:43
    7| ([] as Array<empty>).concat([0, 1])[1] as string;
                                                 ^^^^^^ [2]
@@ -195,9 +189,12 @@ Cannot get `x.result` because property `result` is missing in `{type: "ERROR", .
                        ^^^^^^
 
 References:
-   test22.js:18:17
-   18| function foo(x: T) {
-                       ^ [1]
+   test22.js:12:14
+                    v
+   12| type Error = {
+   13|   type: 'ERROR';
+   14|  ...} & Empty;
+        -----------^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test26.js:8:1
@@ -229,22 +226,25 @@ Error --------------------------------------------------------------------------
 
 Cannot call `foo` because: [incompatible-type]
  - Either `string` [1] is incompatible with `number` [2].
- - Or `number` [1] is incompatible with `string` [3].
+ - Or `number` [3] is incompatible with `string` [4].
 
    test26.js:13:1
    13| foo(y) as T;
        ^^^
 
 References:
-   test26.js:11:18
-   11| declare const y: T;
-                        ^ [1]
+   test26.js:10:19
+   10| type T = number | string;
+                         ^^^^^^ [1]
    test26.js:3:25
     3| declare function foo(x: number): number;
                                ^^^^^^ [2]
+   test26.js:10:10
+   10| type T = number | string;
+                ^^^^^^ [3]
    test26.js:4:25
     4| declare function foo(x: string): string;
-                               ^^^^^^ [3]
+                               ^^^^^^ [4]
 
 
 Error -------------------------------------------------------------------------------------------------- test26.js:20:14

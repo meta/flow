@@ -9,9 +9,12 @@ literal [2]. Any property that does not exist in `Props` [1] must be compatible 
                              ^^^^^^^^ [2]
 
 References:
-   test.js:14:15
-   14| const error1: Props = {foo: 3}; // One error
-                     ^^^^^ [1]
+   test.js:10:14
+                    v
+   10| type Props = {
+   11|   [key: StringPrefix<'data-'>]: string | void,
+   12| }
+       ^ [1]
    test.js:11:9
    11|   [key: StringPrefix<'data-'>]: string | void,
                ^^^^^^^^^^^^^^^^^^^^^ [3]

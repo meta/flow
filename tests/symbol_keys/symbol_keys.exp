@@ -24,9 +24,9 @@ References:
    <BUILTINS>/lib.es2015.symbol.js:28:38
    28|     (description?: string | number): symbol;
                                             ^^^^^^ [1]
-   call.js:42:18
-   42| const viaTypeof: typeof declared = Symbol(); // ERROR
-                        ^^^^^^^^^^^^^^^ [2]
+   call.js:7:25
+    7| declare const declared: unique symbol;
+                               ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- call.js:47:37
@@ -245,9 +245,9 @@ Cannot get `c[key3]` because property `[symbol]` is missing in `C` [1]. [prop-mi
          ^^^^
 
 References:
-   class_local.js:16:18
-   16| declare const c: C;
-                        ^ [1]
+   class_local.js:7:7
+    7| class C {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- class_operations.js:21:3
@@ -256,13 +256,13 @@ Cannot get `o[a]` because property `[symbol]` is missing in `interface {x: C["x"
 [prop-missing]
 
    class_operations.js:21:3
-   21| o[a]; // ERROR: [a] removed
-         ^
+     21| o[a]; // ERROR: [a] removed
+           ^
 
 References:
-   class_operations.js:18:18
-   18| declare const o: O;
-                        ^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- class_operations.js:27:3
@@ -270,13 +270,13 @@ Error --------------------------------------------------------------------------
 Cannot get `p[b]` because property `[symbol]` is missing in `interface {[symbol]: C[unique symbol]}` [1]. [prop-missing]
 
    class_operations.js:27:3
-   27| p[b]; // ERROR: [b] not picked
-         ^
+     27| p[b]; // ERROR: [b] not picked
+           ^
 
 References:
-   class_operations.js:25:18
-   25| declare const p: P;
-                        ^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- class_operations.js:35:1
@@ -288,9 +288,9 @@ Cannot cast `m[a]` to `string` because `number` [1] is incompatible with `string
        ^^^^
 
 References:
-   class_operations.js:31:27
-   31| type M = {[K in keyof C]: C[K]};
-                                 ^^^^ [1]
+   class_operations.js:11:8
+   11|   [a]: number = 1;
+              ^^^^^^ [1]
    class_operations.js:35:9
    35| m[a] as string; // ERROR: number is not string (a did not merge with b)
                ^^^^^^ [2]
@@ -305,9 +305,9 @@ Cannot cast `other` to `keyof C` because property `[symbol]` is missing in `C` [
        ^^^^^
 
 References:
-   class_operations.js:42:16
-   42| other as keyof C; // ERROR: `other` is not a key of `C`
-                      ^ [1]
+   class_operations.js:10:7
+   10| class C {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ class_override.js:28:13
@@ -405,9 +405,9 @@ Cannot get `i[key3]` because property `[symbol]` is missing in `I` [1]. [prop-mi
          ^^^^
 
 References:
-   interface_local.js:16:18
-   16| declare const i: I;
-                        ^ [1]
+   interface_local.js:10:11
+   10| interface I {
+                 ^ [1]
 
 
 Error ------------------------------------------------------------------------------------ interface_member_expr.js:14:1
@@ -436,9 +436,13 @@ Cannot cast `sym2` to `Keys` because property `[symbol]` is missing in `Obj` [1]
        ^^^^
 
 References:
-   keyof.js:22:9
-   22| sym2 as Keys; // ERROR: sym2 is not a key of Obj
-               ^^^^ [1]
+   keyof.js:9:12
+                  v
+    9| type Obj = {
+   10|   a: number,
+   11|   [sym1]: string,
+   12| };
+       ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- keyof.js:24:1
@@ -450,9 +454,13 @@ Cannot cast `"b"` to `Keys` because property `b` is missing in `Obj` [1]. [prop-
        ^^^
 
 References:
-   keyof.js:24:8
-   24| "b" as Keys; // ERROR: string literal 'b' is not a key of Obj
-              ^^^^ [1]
+   keyof.js:9:12
+                  v
+    9| type Obj = {
+   10|   a: number,
+   11|   [sym1]: string,
+   12| };
+       ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- keyof.js:33:24
@@ -464,9 +472,13 @@ Cannot instantiate `Wrap` because in type argument `K`: property `[symbol]` is m
                               ^^^^^^^^^^^
 
 References:
-   keyof.js:28:21
-   28| type Wrap<K extends Keys> = {key: K};
-                           ^^^^ [1]
+   keyof.js:9:12
+                  v
+    9| type Obj = {
+   10|   a: number,
+   11|   [sym1]: string,
+   12| };
+       ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- keyof.js:43:1
@@ -478,9 +490,9 @@ Cannot cast `sym2` to `keyof SymOnly` because property `[symbol]` is missing in 
        ^^^^
 
 References:
-   keyof.js:43:15
-   43| sym2 as keyof SymOnly; // ERROR: sym2 is not a key of SymOnly
-                     ^^^^^^^ [1]
+   keyof.js:41:16
+   41| type SymOnly = {[sym1]: number};
+                      ^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- keyof.js:53:10
@@ -543,9 +555,9 @@ Cannot cast `ikey` to `string` because `SKey` [1] is incompatible with `string` 
        ^^^^
 
 References:
-   keys.d.ts:29:7
-   29|   [k: SKey]: number;
-             ^^^^ [1]
+   keys.d.ts:26:20
+   26| export type SKey = symbol;
+                          ^^^^^^ [1]
    keyof_annotation.js:16:9
    16| ikey as string; // ERROR: the key is `symbol`, not a string
                ^^^^^^ [2]
@@ -560,9 +572,9 @@ Cannot cast `ckey` to `string` because `SKey` [1] is incompatible with `string` 
        ^^^^
 
 References:
-   keys.d.ts:33:7
-   33|   [k: SKey]: number;
-             ^^^^ [1]
+   keys.d.ts:26:20
+   26| export type SKey = symbol;
+                          ^^^^^^ [1]
    keyof_annotation.js:20:9
    20| ckey as string; // ERROR: the key is `symbol`, not a string
                ^^^^^^ [2]
@@ -577,9 +589,9 @@ Cannot cast `akey` to `string` because `SKey` [1] is incompatible with `string` 
        ^^^^
 
 References:
-   keyof_annotation.js:24:32
-   24| declare const akey: keyof {[k: SKey]: number};
-                                      ^^^^ [1]
+   keys.d.ts:26:20
+   26| export type SKey = symbol;
+                          ^^^^^^ [1]
    keyof_annotation.js:26:9
    26| akey as string; // ERROR: the key is `symbol`, not a string
                ^^^^^^ [2]
@@ -594,9 +606,9 @@ Cannot cast `aliasKey` to `string` because `symbol` [1] is incompatible with `st
        ^^^^^^^^
 
 References:
-   keyof_deferred_key.js:15:31
+   keyof_deferred_key.js:15:34
    15| declare const aliasDict: {[k: Id<symbol>]: number};
-                                     ^^^^^^^^^^ [1]
+                                        ^^^^^^ [1]
    keyof_deferred_key.js:19:13
    19| aliasKey as string; // ERROR: the key is `symbol`, not a string
                    ^^^^^^ [2]
@@ -611,9 +623,9 @@ Cannot cast `condKey` to `string` because `symbol` [1] is incompatible with `str
        ^^^^^^^
 
 References:
-   keyof_deferred_key.js:23:30
-   23| declare const condDict: {[k: PickKey<true>]: number};
-                                    ^^^^^^^^^^^^^ [1]
+   keyof_deferred_key.js:22:36
+   22| type PickKey<B> = B extends true ? symbol : string;
+                                          ^^^^^^ [1]
    keyof_deferred_key.js:27:12
    27| condKey as string; // ERROR: the key is `symbol`, not a string
                   ^^^^^^ [2]
@@ -628,9 +640,9 @@ Cannot cast `condStrKey` to `symbol` because `string` [1] is incompatible with `
        ^^^^^^^^^^
 
 References:
-   keyof_deferred_key.js:31:33
-   31| declare const condStrDict: {[k: PickKey<false>]: number};
-                                       ^^^^^^^^^^^^^^ [1]
+   keyof_deferred_key.js:22:45
+   22| type PickKey<B> = B extends true ? symbol : string;
+                                                   ^^^^^^ [1]
    keyof_deferred_key.js:35:15
    35| condStrKey as symbol; // ERROR: the key is a string, not a symbol
                      ^^^^^^ [2]
@@ -645,9 +657,9 @@ Cannot cast `importedKey` to `string` because `symbol` [1] is incompatible with 
        ^^^^^^^^^^^
 
 References:
-   deferred_key.js:7:33
+   deferred_key.js:7:36
     7| export type DeferredDict = {[k: Id<symbol>]: number};
-                                       ^^^^^^^^^^ [1]
+                                          ^^^^^^ [1]
    keyof_deferred_key.js:42:16
    42| importedKey as string; // ERROR: the key is `symbol`, not a string
                       ^^^^^^ [2]
@@ -683,9 +695,9 @@ References:
    keyof_deferred_key.js:47:31
    47| declare const symDict: {[key: symbol]: number};
                                      ^^^^^^ [1]
-   keyof_deferred_key.js:51:20
-   51| keysOf(symDict) as typeof t; // ERROR: general `symbol` is not a specific `unique symbol`
-                          ^^^^^^^^ [2]
+   keyof_deferred_key.js:11:18
+   11| declare const t: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:57:1
@@ -701,9 +713,9 @@ References:
    keyof_deferred_key.js:54:31
    54| declare const strDict: {[key: string]: number};
                                      ^^^^^^ [1]
-   keyof_deferred_key.js:57:20
-   57| keysOf(strDict) as typeof s; // ERROR: the key is a string, not a symbol
-                          ^^^^^^^^ [2]
+   keyof_deferred_key.js:10:18
+   10| declare const s: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:64:1
@@ -749,9 +761,9 @@ Cannot cast `k` to `string` because `symbol` [1] is incompatible with `string` [
          ^
 
 References:
-   keyof_deferred_key.js:72:55
+   keyof_deferred_key.js:72:33
    72| function checkBounded<K extends symbol>(k: keyof {[k: K]: number}) {
-                                                             ^ [1]
+                                       ^^^^^^ [1]
    keyof_deferred_key.js:74:8
    74|   k as string; // ERROR: the key is a symbol, not a string
               ^^^^^^ [2]
@@ -766,9 +778,9 @@ Cannot cast `other` to `keyof I` because property `[symbol]` is missing in `I` [
        ^^^^^
 
 References:
-   keyof_instance.js:12:16
-   12| other as keyof I; // ERROR: `other` is not a key of `I`
-                      ^ [1]
+   keys.d.ts:36:18
+   36| export interface I {
+                        ^ [1]
 
 
 Error --------------------------------------------------------------------------------------- mapped_homomorphic.js:13:1
@@ -780,9 +792,9 @@ Cannot cast `m[Keys.a]` to `string` because `number` [1] is incompatible with `s
        ^^^^^^^^^
 
 References:
-   mapped_homomorphic.js:9:27
-    9| type M = {[K in keyof I]: I[K]};
-                                 ^^^^ [1]
+   keys.d.ts:37:13
+   37|   [Keys.a]: number;
+                   ^^^^^^ [1]
    mapped_homomorphic.js:13:14
    13| m[Keys.a] as string; // ERROR: number is not string (key `a` kept distinct)
                     ^^^^^^ [2]
@@ -814,9 +826,9 @@ Cannot cast `m[Keys.a]` to `string` because `number` [1] is incompatible with `s
        ^^^^^^^^^
 
 References:
-   mapped_remap.js:6:32
-    6| type M = {[K in keyof I as K]: I[K]};
-                                      ^^^^ [1]
+   keys.d.ts:37:13
+   37|   [Keys.a]: number;
+                   ^^^^^^ [1]
    mapped_remap.js:10:14
    10| m[Keys.a] as string; // ERROR: number is not string (a did not merge with b)
                     ^^^^^^ [2]
@@ -827,13 +839,13 @@ Error --------------------------------------------------------------------------
 Cannot get `o[Keys.a]` because property `[a]` is missing in `{x: T["x"], [b]: T[unique symbol]}` [1]. [prop-missing]
 
    omit.js:12:3
-   12| o[Keys.a]; // ERROR: [a] removed
-         ^^^^^^
+     12| o[Keys.a]; // ERROR: [a] removed
+           ^^^^^^
 
 References:
-   omit.js:9:18
-    9| declare const o: O;
-                        ^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:19:3
@@ -845,9 +857,9 @@ Cannot get `p[Keys.b]` because property `[b]` is missing in `{[a]: number}` [1].
          ^^^^^^
 
 References:
-   omit.js:17:18
-   17| declare const p: P;
-                        ^ [1]
+   omit.js:16:10
+   16| type P = {[K in typeof Keys.a]: number};
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ position.js:11:19
@@ -1249,9 +1261,9 @@ References:
    symbol_index_signature.js:4:20
     4| declare const gen: symbol;
                           ^^^^^^ [1]
-   symbol_index_signature.js:20:12
-   20| const in4: keyof StrOnly = gen; // ERROR: no symbol indexer to accept it
-                  ^^^^^^^^^^^^^ [2]
+   symbol_index_signature.js:19:16
+   19| type StrOnly = {a: string};
+                      ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- symbol_index_signature.js:23:26
@@ -1266,9 +1278,9 @@ References:
    symbol_index_signature.js:4:20
     4| declare const gen: symbol;
                           ^^^^^^ [1]
-   symbol_index_signature.js:23:12
-   23| const in5: keyof Named = gen; // ERROR: `[s]` is one specific key, not every symbol
-                  ^^^^^^^^^^^ [2]
+   symbol_index_signature.js:22:14
+   22| type Named = {[s]: number};
+                    ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- symbol_index_signature.js:28:27
@@ -1277,9 +1289,12 @@ Cannot assign `gen` to `in7` because `symbol` [1] is incompatible with `string` 
 
    symbol_index_signature.js:28:27
    28| const in7: keyof StrIdx = gen; // ERROR: that indexer takes strings
-                                 ^^^ [1]
+                                 ^^^
 
 References:
+   symbol_index_signature.js:4:20
+    4| declare const gen: symbol;
+                          ^^^^^^ [1]
    symbol_index_signature.js:27:20
    27| type StrIdx = {[k: string]: number};
                           ^^^^^^ [2]
@@ -1291,9 +1306,12 @@ Cannot assign `gen` to `in8` because `symbol` [1] is incompatible with `number` 
 
    symbol_index_signature.js:31:27
    31| const in8: keyof NumIdx = gen; // ERROR: that indexer takes numbers
-                                 ^^^ [1]
+                                 ^^^
 
 References:
+   symbol_index_signature.js:4:20
+    4| declare const gen: symbol;
+                          ^^^^^^ [1]
    symbol_index_signature.js:30:20
    30| type NumIdx = {[k: number]: number};
                           ^^^^^^ [2]
@@ -1308,9 +1326,9 @@ Cannot assign `ku` to `out4` because `string` [1] is incompatible with `symbol` 
                               ^^
 
 References:
-   symbol_index_signature.js:45:18
-   45|   ku: keyof {[k: K]: number},
-                        ^ [1]
+   symbol_index_signature.js:44:40
+   44| function checkUnion<K extends symbol | `x${string}`>(
+                                              ^^^^^^^^^^^^ [1]
    symbol_index_signature.js:48:15
    48|   const out4: symbol = ku; // ERROR: the key set has both, not just `symbol`
                      ^^^^^^ [2]
@@ -1325,9 +1343,9 @@ Cannot assign `ku` to `out5` because `symbol` [1] is incompatible with `string` 
                               ^^
 
 References:
-   symbol_index_signature.js:45:18
-   45|   ku: keyof {[k: K]: number},
-                        ^ [1]
+   symbol_index_signature.js:44:31
+   44| function checkUnion<K extends symbol | `x${string}`>(
+                                     ^^^^^^ [1]
    symbol_index_signature.js:49:15
    49|   const out5: string = ku; // ERROR: the symbol is not a string
                      ^^^^^^ [2]
@@ -1359,9 +1377,9 @@ Cannot get `mapped['x']` because property `x` is missing in `{[symbol]: boolean}
                                    ^^^
 
 References:
-   symbol_index_signature.js:67:23
-   67| declare const mapped: Mapped;
-                             ^^^^^^ [1]
+   symbol_index_signature.js:66:15
+   66| type Mapped = {[K in keyof Idx]: boolean};
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ typeof_identity.js:10:1
@@ -1376,9 +1394,9 @@ References:
    typeof_identity.js:6:18
     6| declare const t: unique symbol;
                         ^^^^^^^^^^^^^ [1]
-   typeof_identity.js:10:6
-   10| t as typeof s; // ERROR: a distinct unique symbol, not merged into `symbol`
-            ^^^^^^^^ [2]
+   typeof_identity.js:5:18
+    5| declare const s: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ typeof_identity.js:11:1
@@ -1393,9 +1411,9 @@ References:
    typeof_identity.js:7:20
     7| declare const gen: symbol;
                           ^^^^^^ [1]
-   typeof_identity.js:11:8
-   11| gen as typeof s; // ERROR: generic `symbol` is not the unique symbol `s`
-              ^^^^^^^^ [2]
+   typeof_identity.js:5:18
+    5| declare const s: unique symbol;
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- value_as_type.js:15:1
@@ -1424,9 +1442,9 @@ Cannot get `o[other]` because property `[symbol]` is missing in `T` [1]. [prop-m
          ^^^^^
 
 References:
-   value_as_type.js:11:18
-   11| declare const o: T;
-                        ^ [1]
+   value_as_type.js:10:10
+   10| type T = {[s]: number, [t]: string};
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- value_consumer.js:9:1

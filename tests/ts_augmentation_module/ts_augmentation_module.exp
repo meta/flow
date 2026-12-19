@@ -32,9 +32,9 @@ Cannot assign `widget.token` to `bad2` because `"tok"` [1] is incompatible with 
                              ^^^^^^^^^^^^
 
 References:
-   aug1.ts:23:12
-    23|     token: typeof localToken;
-                   ^^^^^^^^^^^^^^^^^ [1]
+   aug1.ts:11:19
+    11| const localToken: 'tok' = 'tok';
+                          ^^^^^ [1]
    consumer.ts:127:13
    127| const bad2: number = widget.token; // error: 'tok' ~> number
                     ^^^^^^ [2]
@@ -84,9 +84,9 @@ property `b` is missing in object literal [1] but exists in `{a: number, b: stri
                                   ^^^^^^ [1]
 
 References:
-   consumer.ts:130:13
-   130| const bad5: Ns.Existing = {a: 1}; // error: missing `b`
-                    ^^^^^^^^^^^ [2]
+   target.d.ts:22:20
+    22|   export interface Existing {
+                           ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- consumer.ts:131:22
@@ -117,8 +117,8 @@ property `second` is missing in object literal [1] but exists in `{first: number
                                ^^^^^^^^^^ [1]
 
 References:
-   consumer.ts:132:13
-   132| const bad7: BrandNew = {first: 1}; // error: missing `second`
+   aug1.ts:58:13
+    58|   interface BrandNew {
                     ^^^^^^^^ [2]
 
 
@@ -227,9 +227,9 @@ Cannot assign `newFnNsRes` to `bad14` because `Res` [1] is incompatible with `nu
                               ^^^^^^^^^^
 
 References:
-   consumer.ts:99:19
-    99| const newFnNsRes: newFnWithTypeNs.Res = 'ok';
-                          ^^^^^^^^^^^^^^^^^^^ [1]
+   aug2.d.ts:32:16
+    32|     type Res = string;
+                       ^^^^^^ [1]
    consumer.ts:139:14
    139| const bad14: number = newFnNsRes; // error: string ~> number
                      ^^^^^^ [2]
@@ -262,9 +262,9 @@ Cannot get `(new Munged())._private` because property `_private` is missing in `
                                            ^^^^^^^^
 
 References:
-   consumer.ts:141:23
-   141| const bad16: number = new Munged()._private; // error: munged
-                              ^^^^^^^^^^^^ [1]
+   munged.ts:9:14
+     9| export class Munged {
+                     ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- consumer.ts:142:23

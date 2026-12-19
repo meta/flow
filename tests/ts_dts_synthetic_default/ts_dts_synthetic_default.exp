@@ -141,9 +141,9 @@ Cannot get `namedDef.y` because property `y` is missing in `Number` [1]. [prop-m
                 ^
 
 References:
-   lib/modules.d.ts:76:12
-   76|   const x: number;
-                  ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:88:1
@@ -200,9 +200,9 @@ Cannot get `mergedDef.f1` because property `f1` is missing in `Boolean` [1]. [pr
                   ^^
 
 References:
-   lib/modules.d.ts:127:14
-   127|   const def: boolean;
-                     ^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:533:15
+   533| declare class Boolean {
+                      ^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:124:9

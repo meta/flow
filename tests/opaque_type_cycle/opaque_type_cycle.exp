@@ -10,9 +10,9 @@ References:
    test2.js:4:25
    4| export function hide(x: number) : ID {
                               ^^^^^^ [1]
-   test2.js:4:35
-   4| export function hide(x: number) : ID {
-                                        ^^ [2]
+   test1.js:2:20
+   2| export opaque type ID = number;
+                         ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test2.js:9:12
@@ -27,9 +27,9 @@ References:
    test1.js:4:31
    4| export function show(x: ID) : number {
                                     ^^^^^^ [1]
-   test2.js:8:23
-   8| function bad(x: ID) : ID {
-                            ^^ [2]
+   test1.js:2:20
+   2| export opaque type ID = number;
+                         ^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test2.js:13:12
@@ -41,9 +41,9 @@ Cannot return `opaquify(...)` because `ID` [1] is incompatible with `number` [2]
                   ^^^^^^^^^^^
 
 References:
-   test1.js:8:39
-    8| export function opaquify(x: number) : ID {
-                                             ^^ [1]
+   test1.js:2:20
+    2| export opaque type ID = number;
+                          ^^ [1]
    test2.js:12:27
    12| function bad2(x: number): number {
                                  ^^^^^^ [2]
@@ -61,9 +61,9 @@ References:
    test3.js:5:25
    5| export function test(x: number): typeof y {
                               ^^^^^^ [1]
-   test3.js:6:8
-   6|   x as typeof y;
-             ^^^^^^^^ [2]
+   cycle.js:3:13
+   3| opaque type num = number;
+                  ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test3.js:7:10
@@ -78,9 +78,9 @@ References:
    test3.js:5:25
    5| export function test(x: number): typeof y {
                               ^^^^^^ [1]
-   test3.js:5:34
-   5| export function test(x: number): typeof y {
-                                       ^^^^^^^^ [2]
+   cycle.js:3:13
+   3| opaque type num = number;
+                  ^^^ [2]
 
 
 

@@ -145,13 +145,13 @@ Cannot get `arr['9007199254740993']` because property `9007199254740993` is miss
 [prop-missing]
 
    test.js:53:5
-   53| arr['9007199254740993']; // ERROR: outside the safe-integer range, so a named key
-           ^^^^^^^^^^^^^^^^^^
+     53| arr['9007199254740993']; // ERROR: outside the safe-integer range, so a named key
+             ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:7:20
-    7| declare const arr: Array<number>;
-                          ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:54:5
@@ -159,13 +159,13 @@ Error --------------------------------------------------------------------------
 Cannot get `arr['1.5']` because property `1.5` is missing in `Array<number>` [1]. [prop-missing]
 
    test.js:54:5
-   54| arr['1.5']; // ERROR: not an integer, so a named key
-           ^^^^^
+     54| arr['1.5']; // ERROR: not an integer, so a named key
+             ^^^^^
 
 References:
-   test.js:7:20
-    7| declare const arr: Array<number>;
-                          ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:55:5
@@ -173,13 +173,13 @@ Error --------------------------------------------------------------------------
 Cannot get `arr['01']` because property `01` is missing in `Array<number>` [1]. [prop-missing]
 
    test.js:55:5
-   55| arr['01']; // ERROR: not a canonical integer, so a named key
-           ^^^^
+     55| arr['01']; // ERROR: not a canonical integer, so a named key
+             ^^^^
 
 References:
-   test.js:7:20
-    7| declare const arr: Array<number>;
-                          ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:56:5
@@ -187,13 +187,13 @@ Error --------------------------------------------------------------------------
 Cannot get `arr['nope']` because property `nope` is missing in `Array<number>` [1]. [prop-missing]
 
    test.js:56:5
-   56| arr['nope']; // ERROR: no such named member
-           ^^^^^^
+     56| arr['nope']; // ERROR: no such named member
+             ^^^^^^
 
 References:
-   test.js:7:20
-    7| declare const arr: Array<number>;
-                          ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:57:5
@@ -202,13 +202,13 @@ Cannot get `tup['9007199254740993']` because property `9007199254740993` is miss
 `ReadonlyArray<number | string>` [1]. [prop-missing]
 
    test.js:57:5
-   57| tup['9007199254740993']; // ERROR: outside the safe-integer range, so a named key
-           ^^^^^^^^^^^^^^^^^^
+     57| tup['9007199254740993']; // ERROR: outside the safe-integer range, so a named key
+             ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:39:20
-   39| declare const tup: [number, string];
-                          ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 

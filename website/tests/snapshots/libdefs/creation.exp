@@ -23,9 +23,9 @@ References:
    -:3:22
    3|   declare const bar: string;
                            ^^^^^^ [1]
-   -:7:12
-   7| Foo.bar as Foo.Baz; // error
-                 ^^^^^^^ [2]
+   -:4:14
+   4|   type Baz = number;
+                   ^^^^^^ [2]
 
 
 Found 1 error

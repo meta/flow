@@ -3,13 +3,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `this` to `number` because `Object` [1] is incompatible with `number` [2]. [incompatible-type]
 
    arrow.js:2:3
-   2|   this as number; // ERROR
-        ^^^^ [1]
+    2|   this as number; // ERROR
+         ^^^^
 
 References:
+   <BUILTINS>/prelude.js:12:15
+   12| declare class Object {}
+                     ^^^^^^ [1]
    arrow.js:2:11
-   2|   this as number; // ERROR
-                ^^^^^^ [2]
+    2|   this as number; // ERROR
+                 ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- arrow.js:7:1
@@ -314,9 +317,14 @@ References:
    used_as_callable_object.js:1:1
     1| function add(x: number, y: number) {
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   used_as_callable_object.js:33:8
-   33| add as InexactCallableObj; // error prop 'bar' missing
-              ^^^^^^^^^^^^^^^^^^ [2]
+   used_as_callable_object.js:11:27
+                                 v
+   11| type InexactCallableObj = {
+   12|   (a: number, b: number): number,
+   13|   bar: string,
+   14|   ...
+   15| };
+       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------- used_as_callable_object.js:34:1
@@ -332,9 +340,13 @@ References:
    used_as_callable_object.js:1:1
     1| function add(x: number, y: number) {
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   used_as_callable_object.js:34:8
-   34| add as ExactCallableObj; // error inexact obj
-              ^^^^^^^^^^^^^^^^ [2]
+   used_as_callable_object.js:17:25
+                               v
+   17| type ExactCallableObj = {
+   18|   (a: number, b: number): number,
+   19|   bar: string,
+   20| };
+       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------- used_as_callable_object.js:35:1
@@ -349,9 +361,9 @@ References:
    used_as_callable_object.js:1:1
     1| function add(x: number, y: number) {
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   used_as_callable_object.js:35:8
-   35| add as C; // error object incompatible with class instance
-              ^ [2]
+   used_as_callable_object.js:22:15
+   22| declare class C {
+                     ^ [2]
 
 
 Error ---------------------------------------------------------------------------------- used_as_callable_object.js:36:1
@@ -369,9 +381,9 @@ References:
    used_as_callable_object.js:1:1
     1| function add(x: number, y: number) {
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   used_as_callable_object.js:36:8
-   36| add as I; // error prop 'bar' missing
-              ^ [2]
+   used_as_callable_object.js:27:11
+   27| interface I {
+                 ^ [2]
 
 
 Error ---------------------------------------------------------------------------------- used_as_callable_object.js:39:1
@@ -387,9 +399,13 @@ References:
    used_as_callable_object.js:5:1
     5| function addWithBar(x: number, y: number) {
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   used_as_callable_object.js:39:15
-   39| addWithBar as ExactCallableObj; // error inexact obj
-                     ^^^^^^^^^^^^^^^^ [2]
+   used_as_callable_object.js:17:25
+                               v
+   17| type ExactCallableObj = {
+   18|   (a: number, b: number): number,
+   19|   bar: string,
+   20| };
+       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------- used_as_callable_object.js:40:1
@@ -404,8 +420,8 @@ References:
    used_as_callable_object.js:5:1
     5| function addWithBar(x: number, y: number) {
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   used_as_callable_object.js:40:15
-   40| addWithBar as C; // error object incompatible with class instance
+   used_as_callable_object.js:22:15
+   22| declare class C {
                      ^ [2]
 
 

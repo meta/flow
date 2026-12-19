@@ -4,16 +4,16 @@ Cannot assign `new String(...)` to `lengthTest2` because property `length` is re
 `IHasLength` [2]. [incompatible-variance]
 
    builtin.js:10:31
-    10| var lengthTest2: IHasLength = new String('hello');
-                                      ^^^^^^^^^^^^^^^^^^^
+   10| var lengthTest2: IHasLength = new String('hello');
+                                     ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:522:24
-   522|     new (value?: any): String;
-                               ^^^^^^ [1]
-   builtin.js:10:18
-    10| var lengthTest2: IHasLength = new String('hello');
-                         ^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2024.string.js:18:11
+   18| interface String {
+                 ^^^^^^ [1]
+   builtin.js:5:11
+    5| interface IHasLength {
+                 ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- builtin.js:11:31
@@ -27,9 +27,9 @@ You can wrap it in `new Number(...))` to turn it into an object and attempt to u
                                      ^^^ [1]
 
 References:
-   builtin.js:11:18
-   11| var lengthTest3: IHasLength = 123; // number doesn't have length
-                        ^^^^^^^^^^ [2]
+   builtin.js:5:11
+    5| interface IHasLength {
+                 ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- builtin.js:12:31
@@ -43,9 +43,9 @@ You can wrap it in `new Boolean(...))` to turn it into an object and attempt to 
                                      ^^^^ [1]
 
 References:
-   builtin.js:12:18
-   12| var lengthTest4: IHasLength = true; // boolean doesn't have length
-                        ^^^^^^^^^^ [2]
+   builtin.js:5:11
+    5| interface IHasLength {
+                 ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- class.js:22:34
@@ -73,12 +73,15 @@ exists in `IHasYString` [2]. [incompatible-type]
 
    class.js:23:34
    23| var testInstance3: IHasYString = new ClassWithXString(); // Error missing prop
-                                        ^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   class.js:23:20
-   23| var testInstance3: IHasYString = new ClassWithXString(); // Error missing prop
-                          ^^^^^^^^^^^ [2]
+   class.js:5:7
+    5| class ClassWithXString {
+             ^^^^^^^^^^^^^^^^ [1]
+   class.js:17:11
+   17| interface IHasYString {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- obj.js:10:34
@@ -106,9 +109,9 @@ Cannot assign object literal to `propTest3` because property `x` is missing in o
                                     ^^ [1]
 
 References:
-   obj.js:11:16
-   11| var propTest3: IHasXString = {}; // Property not found
-                      ^^^^^^^^^^^ [2]
+   obj.js:5:11
+    5| interface IHasXString {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ obj.js:18:3
@@ -118,7 +121,7 @@ Cannot cast `y` to `IHasXString` because in property `x`: `number` [1] is not ex
 
 The above-mentioned two types must be the same because property `x` is invariantly typed. To fix the error,
 - Either make `{[key: string]: number}` [3] and `{x: string, ...}` [4] exactly the same
-- Or make property `x` in `{x: string, ...}` [5] readonly. See
+- Or make property `x` in `{x: string, ...}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    obj.js:18:3
@@ -138,9 +141,6 @@ References:
    obj.js:5:11
     5| interface IHasXString {
                  ^^^^^^^^^^^ [4]
-   obj.js:18:8
-   18|   y as IHasXString; // error: string != number
-              ^^^^^^^^^^^ [5]
 
 
 Error ------------------------------------------------------------------------------------------------ optional.js:10:26
@@ -153,9 +153,9 @@ Cannot assign object literal to `test2` because property `a` is missing in objec
                                 ^^ [1]
 
 References:
-   optional.js:10:12
-   10| var test2: HasOptional = {}; // Error: missing property a
-                  ^^^^^^^^^^^ [2]
+   optional.js:3:11
+    3| interface HasOptional {
+                 ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ optional.js:12:43

@@ -11,9 +11,9 @@ Cannot cast `'item-0xff'` to `Label` because `"item-0xff"` [1] is incompatible w
        ^^^^^^^^^^^ [1]
 
 References:
-   -:11:16
-   11| 'item-0xff' as Label; // ERROR: the number's value is 255
-                      ^^^^^ [2]
+   -:2:14
+    2| type Label = `${'item'}-${0xff}`;
+                    ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -46,9 +46,9 @@ Cannot cast `'other-name'` to `DataKey` because `"other-name"` [1] is incompatib
       ^^^^^^^^^^^^ [1]
 
 References:
-   -:9:17
-   9| 'other-name' as DataKey; // ERROR: wrong prefix
-                      ^^^^^^^ [2]
+   -:2:16
+   2| type DataKey = `data-${string}`;
+                     ^^^^^^^^^^^^^^^^ [2]
 
 Error --------------------------------------------------------------- -:10:1
 
@@ -60,9 +60,9 @@ Cannot cast `'item-many'` to `NumericId` because `"item-many"` [1] is incompatib
        ^^^^^^^^^^^ [1]
 
 References:
-   -:10:16
-   10| 'item-many' as NumericId; // ERROR: not numeric text
-                      ^^^^^^^^^ [2]
+   -:3:18
+    3| type NumericId = `item-${number}`;
+                        ^^^^^^^^^^^^^^^^ [2]
 
 Error --------------------------------------------------------------- -:11:1
 
@@ -74,9 +74,9 @@ Cannot cast `'item-1.5'` to `IntegerId` because `"item-1.5"` [1] is incompatible
        ^^^^^^^^^^ [1]
 
 References:
-   -:11:15
-   11| 'item-1.5' as IntegerId; // ERROR: not integer text
-                     ^^^^^^^^^ [2]
+   -:4:18
+    4| type IntegerId = `item-${bigint}`;
+                        ^^^^^^^^^^^^^^^^ [2]
 
 Error --------------------------------------------------------------- -:12:1
 
@@ -88,9 +88,9 @@ Cannot cast `'item-42n'` to `IntegerId` because `"item-42n"` [1] is incompatible
        ^^^^^^^^^^ [1]
 
 References:
-   -:12:15
-   12| 'item-42n' as IntegerId; // ERROR: the placeholder does not include n
-                     ^^^^^^^^^ [2]
+   -:4:18
+    4| type IntegerId = `item-${bigint}`;
+                        ^^^^^^^^^^^^^^^^ [2]
 
 
 Found 4 errors
@@ -105,9 +105,9 @@ Cannot cast `'NaN'` to `NumericText` because `"NaN"` [1] is incompatible with `N
       ^^^^^ [1]
 
 References:
-   -:7:10
-   7| 'NaN' as NumericText; // ERROR
-               ^^^^^^^^^^^ [2]
+   -:2:20
+   2| type NumericText = `${number}`;
+                         ^^^^^^^^^^^ [2]
 
 Error ---------------------------------------------------------------- -:8:1
 
@@ -119,9 +119,9 @@ Cannot cast `'Infinity'` to `NumericText` because `"Infinity"` [1] is incompatib
       ^^^^^^^^^^ [1]
 
 References:
-   -:8:15
-   8| 'Infinity' as NumericText; // ERROR
-                    ^^^^^^^^^^^ [2]
+   -:2:20
+   2| type NumericText = `${number}`;
+                         ^^^^^^^^^^^ [2]
 
 Error ---------------------------------------------------------------- -:9:1
 
@@ -132,9 +132,9 @@ Cannot cast `'1_000'` to `NumericText` because `"1_000"` [1] is incompatible wit
       ^^^^^^^ [1]
 
 References:
-   -:9:12
-   9| '1_000' as NumericText; // ERROR
-                 ^^^^^^^^^^^ [2]
+   -:2:20
+   2| type NumericText = `${number}`;
+                         ^^^^^^^^^^^ [2]
 
 
 Found 3 errors
@@ -170,9 +170,9 @@ Cannot cast `'email'` to `DataName<"data-name">` because `"email"` [1] is incomp
       ^^^^^^^ [1]
 
 References:
-   -:5:12
+   -:5:21
    5| 'email' as DataName<'data-name'>; // ERROR
-                 ^^^^^^^^^^^^^^^^^^^^^ [2]
+                          ^^^^^^^^^^^ [2]
 
 Error ---------------------------------------------------------------- -:6:1
 
@@ -183,9 +183,9 @@ Cannot cast `'name'` to `DataName<"name">` because `"name"` [1] is incompatible 
       ^^^^^^ [1]
 
 References:
-   -:6:11
-   6| 'name' as DataName<'name'>; // ERROR: the result is empty
-                ^^^^^^^^^^^^^^^^ [2]
+   -:2:35
+   2| type DataName<S extends string> = S extends `data-${infer Name}` ? Name : empty;
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 2 errors

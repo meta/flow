@@ -72,7 +72,7 @@ fn add_suppression_warnings(
             let msg = ErrorMessage::EUnusedSuppression(loc.dupe());
             let flow_error = error_of_msg(source_file.dupe(), msg);
             let intermediate =
-                make_intermediate_error(Loc::dupe, false, false, &flow_error, FileKey::is_lib_file);
+                make_intermediate_error(Loc::dupe, false, &flow_error, FileKey::is_lib_file);
             let err = to_printable_error(
                 Loc::dupe,
                 |_: &FileKey| -> Option<Arc<Program<Loc, Loc>>> { None },
@@ -118,7 +118,7 @@ where
                 }));
             let flow_error = error_of_msg(duplicate.dupe(), msg);
             let intermediate =
-                make_intermediate_error(Loc::dupe, false, false, &flow_error, FileKey::is_lib_file);
+                make_intermediate_error(Loc::dupe, false, &flow_error, FileKey::is_lib_file);
             let err = to_printable_error(
                 Loc::dupe,
                 |_: &FileKey| -> Option<Arc<Program<Loc, Loc>>> { None },
@@ -138,7 +138,6 @@ pub fn update_local_collated_errors<F, G, H>(
     root: &Path,
     file_options: &flow_common::files::FileOptions,
     node_modules_errors: bool,
-    no_reposition: bool,
     unsuppressable_error_codes: &BTreeSet<FlowSmolStr>,
     suppressions: &ErrorSuppressions,
     errors: &BTreeMap<FileKey, ErrorSet>,
@@ -157,7 +156,6 @@ pub fn update_local_collated_errors<F, G, H>(
             root,
             file_options,
             node_modules_errors,
-            no_reposition,
             unsuppressable_error_codes,
             loc_of_aloc,
             get_ast,
@@ -207,7 +205,6 @@ fn acc_fun<F, G, H, ErrorBase, SuppressedBase>(
         root,
         file_options,
         options.node_modules_errors,
-        options.no_reposition,
         unsuppressable_error_codes,
         loc_of_aloc,
         get_ast,

@@ -1,12 +1,12 @@
-Error ------------------------------------------------------------------------------------------ apply-array-like.js:5:1
+Error ------------------------------------------------------------------------------------------ apply-array-like.js:5:6
 
 Cannot call `test.apply` because `string` [1], a primitive, cannot be used as a subtype of
 `Iterable<string, any, any>` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
 as a subtype of an interface. [incompatible-type]
 
-   apply-array-like.js:5:1
+   apply-array-like.js:5:6
      5| test.apply("", "foo"); // ERROR
-        ^^^^
+             ^^^^^
 
 References:
    apply-array-like.js:5:16
@@ -17,15 +17,15 @@ References:
                   ^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ apply-array-like.js:5:1
+Error ------------------------------------------------------------------------------------------ apply-array-like.js:5:6
 
 Cannot call `test.apply` because in the `this` parameter: `string` [1], a primitive, cannot be used as a subtype of
 `interface {length: number}` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
 as a subtype of an interface. [incompatible-type]
 
-   apply-array-like.js:5:1
+   apply-array-like.js:5:6
    5| test.apply("", "foo"); // ERROR
-      ^^^^
+           ^^^^^
 
 References:
    apply-array-like.js:5:12
@@ -47,9 +47,9 @@ subtype of an interface. [incompatible-type]
                        ^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:330:27
-   330|     apply<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, args?: A): R;
-                                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:286:11
+   286| interface ArrayLike<out T> {}
+                  ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ apply-array-like.js:5:6
@@ -84,13 +84,13 @@ References:
        ^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- apply-array-like.js:14:1
+Error ----------------------------------------------------------------------------------------- apply-array-like.js:14:6
 
 Cannot call `test.apply` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   apply-array-like.js:14:1
+   apply-array-like.js:14:6
    14| test.apply("", y); // ERROR
-       ^^^^
+            ^^^^^
 
 References:
    apply-array-like.js:13:25
@@ -101,13 +101,13 @@ References:
                                                           ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- apply-array-like.js:14:1
+Error ----------------------------------------------------------------------------------------- apply-array-like.js:14:6
 
 Cannot call `test.apply` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   apply-array-like.js:14:1
+   apply-array-like.js:14:6
    14| test.apply("", y); // ERROR
-       ^^^^
+            ^^^^^
 
 References:
    apply-array-like.js:13:25
@@ -118,15 +118,15 @@ References:
                                                                      ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- apply-array-like.js:14:1
+Error ----------------------------------------------------------------------------------------- apply-array-like.js:14:6
 
 Cannot call `test.apply` because in the `this` parameter: `string` [1], a primitive, cannot be used as a subtype of
 `interface {length: number}` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
 as a subtype of an interface. [incompatible-type]
 
-   apply-array-like.js:14:1
+   apply-array-like.js:14:6
    14| test.apply("", y); // ERROR
-       ^^^^
+            ^^^^^
 
 References:
    apply-array-like.js:14:12
@@ -166,27 +166,9 @@ References:
    <BUILTINS>/misc.js:216:11
    216| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:330:27
-   330|     apply<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, args?: A): R;
-                                  ^^^^^^^^^^^^^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------- apply-array-like.js:21:16
-
-Cannot call `test.apply` because in type argument `A`: property `length` is missing in
-`Generator<string, undefined, unknown>` [1] but exists in `ArrayLike<unknown>` [2]. [incompatible-type]
-
-   apply-array-like.js:21:16
-    21| test.apply([], gen()); // error: iterable ~> array-like
-                       ^^^^^
-
-References:
-   apply-array-like.js:16:17
-    16| function * gen() {
-                        ^ [1]
-   <BUILTINS>/lib.es5.js:330:27
-   330|     apply<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, args?: A): R;
-                                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:286:11
+   286| interface ArrayLike<out T> {}
+                  ^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- apply-array-like.js:21:6
@@ -210,13 +192,13 @@ Error --------------------------------------------------------------------------
 Cannot get `this.length` because property `length` is missing in `Number` [1]. [prop-missing]
 
    apply.js:2:15
-   2|   return this.length; // expect []/"" this
-                    ^^^^^^
+    2|   return this.length; // expect []/"" this
+                     ^^^^^^
 
 References:
-   apply.js:1:21
-   1| function test(this: number | string, a: string, b: number): number {
-                          ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- apply.js:6:25
@@ -281,14 +263,14 @@ References:
        ^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- apply.js:15:1
+Error ---------------------------------------------------------------------------------------------------- apply.js:15:6
 
 Cannot call `test.apply` because `(this: number | string, a: string, b: number) => number` [1] requires another argument
 from call of method `apply` [2]. [incompatible-type]
 
-   apply.js:15:1
+   apply.js:15:6
     15| test.apply("", [""]); // error: void ~> number
-        ^^^^
+             ^^^^^
 
 References:
    apply.js:1:1
@@ -315,14 +297,14 @@ References:
        ^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- apply.js:18:1
+Error ---------------------------------------------------------------------------------------------------- apply.js:18:6
 
 Cannot call `test.apply` because in the second argument: `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   apply.js:18:1
+   apply.js:18:6
    18| test.apply("", ["", ""]); // error: string ~> number (2nd arg)
-       ^^^^
+            ^^^^^
 
 References:
    apply.js:18:21
@@ -349,14 +331,14 @@ References:
        ^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- apply.js:19:1
+Error ---------------------------------------------------------------------------------------------------- apply.js:19:6
 
 Cannot call `test.apply` because in the first argument: `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   apply.js:19:1
+   apply.js:19:6
    19| test.apply("", [0, 0]); // error: number ~> string (1st arg)
-       ^^^^
+            ^^^^^
 
 References:
    apply.js:19:17
@@ -383,13 +365,13 @@ References:
        ^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- apply.js:22:1
+Error ---------------------------------------------------------------------------------------------------- apply.js:22:6
 
 Cannot call `test.apply` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   apply.js:22:1
+   apply.js:22:6
     22| test.apply("", "not array"); // error: string ~> object
-        ^^^^
+             ^^^^^
 
 References:
    <BUILTINS>/lib.es2015.iterable.js:270:41
@@ -400,15 +382,15 @@ References:
                                                            ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- apply.js:22:1
+Error ---------------------------------------------------------------------------------------------------- apply.js:22:6
 
 Cannot call `test.apply` because `string` [1], a primitive, cannot be used as a subtype of
 `Iterable<string, any, any>` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
 as a subtype of an interface. [incompatible-type]
 
-   apply.js:22:1
+   apply.js:22:6
     22| test.apply("", "not array"); // error: string ~> object
-        ^^^^
+             ^^^^^
 
 References:
    apply.js:22:16
@@ -430,9 +412,9 @@ subtype of an interface. [incompatible-type]
                        ^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:330:27
-   330|     apply<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, args?: A): R;
-                                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:286:11
+   286| interface ArrayLike<out T> {}
+                  ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- apply.js:22:6
@@ -584,13 +566,13 @@ Error --------------------------------------------------------------------------
 Cannot get `this.length` because property `length` is missing in `Number` [1]. [prop-missing]
 
    call.js:2:15
-   2|   return this.length; // expect []/"" this
-                    ^^^^^^
+    2|   return this.length; // expect []/"" this
+                     ^^^^^^
 
 References:
-   call.js:1:21
-   1| function test(this: number | string, a: string, b: number): number {
-                          ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ call.js:6:6
@@ -625,14 +607,14 @@ References:
       ^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- call.js:12:1
+Error ----------------------------------------------------------------------------------------------------- call.js:12:6
 
 Cannot call `test.call` because `(this: number | string, a: string, b: number) => number` [1] requires another argument
 from call of method `call` [2]. [incompatible-type]
 
-   call.js:12:1
+   call.js:12:6
     12| test.call("", ""); // error: void ~> number
-        ^^^^
+             ^^^^
 
 References:
    call.js:1:1
@@ -659,14 +641,14 @@ References:
        ^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- call.js:15:1
+Error ----------------------------------------------------------------------------------------------------- call.js:15:6
 
 Cannot call `test.call` because in the second argument: `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   call.js:15:1
+   call.js:15:6
    15| test.call("", "", ""); // error: string ~> number (2nd arg)
-       ^^^^
+            ^^^^
 
 References:
    call.js:15:19
@@ -693,14 +675,14 @@ References:
        ^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- call.js:16:1
+Error ----------------------------------------------------------------------------------------------------- call.js:16:6
 
 Cannot call `test.call` because in the first argument: `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   call.js:16:1
+   call.js:16:6
    16| test.call("", 0, 0); // error: number ~> string (1st arg)
-       ^^^^
+            ^^^^
 
 References:
    call.js:16:15
@@ -727,14 +709,14 @@ References:
        ^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- call.js:19:46
+Error ---------------------------------------------------------------------------------------------------- call.js:19:51
 
 Cannot call `test.call` because in the first argument: `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   call.js:19:46
+   call.js:19:51
    19| function f(args: Array<(number | string)>) { test.call("", args[0], args[1]) } // error: args[0], args[1] mismatch
-                                                    ^^^^
+                                                         ^^^^
 
 References:
    call.js:19:25
@@ -745,14 +727,14 @@ References:
                                                ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- call.js:19:46
+Error ---------------------------------------------------------------------------------------------------- call.js:19:51
 
 Cannot call `test.call` because in the second argument: `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   call.js:19:46
+   call.js:19:51
    19| function f(args: Array<(number | string)>) { test.call("", args[0], args[1]) } // error: args[0], args[1] mismatch
-                                                    ^^^^
+                                                         ^^^^
 
 References:
    call.js:19:34
@@ -1032,9 +1014,9 @@ Cannot call `xs.pop` because property `pop` is missing in `unknown` [1]. [incomp
                    ^^^
 
 References:
-   rest.js:35:39
+   rest.js:35:29
    35| function bad_unbound_rest_t<T>(...xs: T): T {
-                                             ^ [1]
+                                   ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- rest.js:38:62
@@ -1097,9 +1079,9 @@ Cannot return function because in the return value: `Array<unknown>` [1] is inco
                 ^^^^^^^^^^^^^^^^^
 
 References:
-   rest.js:57:14
-   57| ): (...args: Args) => number {
-                    ^^^^ [1]
+   rest.js:55:41
+   55| function return_rest_param<Args extends Array<unknown>>(
+                                               ^^^^^^^^^^^^^^ [1]
    rest.js:57:23
    57| ): (...args: Args) => number {
                              ^^^^^^ [2]
@@ -1284,4 +1266,4 @@ References:
 
 
 
-Found 80 errors
+Found 79 errors

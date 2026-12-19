@@ -12,9 +12,9 @@ Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `
                                 ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:17
    11| export const s: string = widget.mid.leaf;
                        ^^^^^^ [2]
@@ -30,9 +30,9 @@ Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatib
                                   ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:13:19
    13| export const lib: string = getLibThing().mid.leaf;
                          ^^^^^^ [2]
@@ -51,9 +51,9 @@ Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `
                                 ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:17
    11| export const s: string = widget.mid.leaf;
                        ^^^^^^ [2]
@@ -69,9 +69,9 @@ Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatib
                                   ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:13:19
    13| export const lib: string = getLibThing().mid.leaf;
                          ^^^^^^ [2]
@@ -88,9 +88,9 @@ Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `
                                 ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:17
    11| export const s: string = widget.mid.leaf;
                        ^^^^^^ [2]
@@ -106,9 +106,9 @@ Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatib
                                   ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:13:19
    13| export const lib: string = getLibThing().mid.leaf;
                          ^^^^^^ [2]
@@ -123,16 +123,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `number` [2]. [incompatible-type]
 
    consumer.ts:2:26
-    2| export const s: number = widget.mid.leaf;
-                                ^^^^^^^^^^^^^^^
+   2| export const s: number = widget.mid.leaf;
+                               ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:8:20
+   8| export type Leaf = string;
+                         ^^^^^^ [1]
    consumer.ts:2:17
-    2| export const s: number = widget.mid.leaf;
-                       ^^^^^^ [2]
+   2| export const s: number = widget.mid.leaf;
+                      ^^^^^^ [2]
 
 
 
@@ -142,16 +142,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `number` [2]. [incompatible-type]
 
    consumer.ts:2:26
-    2| export const s: number = widget.mid.leaf;
-                                ^^^^^^^^^^^^^^^
+   2| export const s: number = widget.mid.leaf;
+                               ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:8:20
+   8| export type Leaf = string;
+                         ^^^^^^ [1]
    consumer.ts:2:17
-    2| export const s: number = widget.mid.leaf;
-                       ^^^^^^ [2]
+   2| export const s: number = widget.mid.leaf;
+                      ^^^^^^ [2]
 
 
 
@@ -167,9 +167,8 @@ Cannot get `widget.mid.leaf` because property `leaf` is missing in `Number` [1].
                                            ^^^^
 
 References:
-   target.d.ts:5:8
-    5|   mid: number;
-              ^^^^^^ [1]
+   <BUILTINS>/prelude.js
+   ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 
@@ -183,9 +182,9 @@ Cannot assign `widget.size` to `sz` because `Size` [1] is incompatible with `num
                                  ^^^^^^^^^^^
 
 References:
-   target.d.ts:11:9
-   11|   size: Size;
-               ^^^^ [1]
+   tdep.ts:1:20
+    1| export type Size = string;
+                          ^^^^^^ [1]
    consumer.ts:12:18
    12| export const sz: number = widget.size;
                         ^^^^^^ [2]
@@ -205,9 +204,9 @@ Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `
                                 ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:17
    11| export const s: string = widget.mid.leaf;
                        ^^^^^^ [2]
@@ -223,9 +222,9 @@ Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatib
                                   ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:13:19
    13| export const lib: string = getLibThing().mid.leaf;
                          ^^^^^^ [2]
@@ -242,9 +241,9 @@ Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `
                                 ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:17
    11| export const s: string = widget.mid.leaf;
                        ^^^^^^ [2]
@@ -259,9 +258,9 @@ Cannot assign `widget.size` to `sz` because `Size` [1] is incompatible with `num
                                  ^^^^^^^^^^^
 
 References:
-   target.d.ts:11:9
-   11|   size: Size;
-               ^^^^ [1]
+   tdep.ts:1:20
+    1| export type Size = string;
+                          ^^^^^^ [1]
    consumer.ts:12:18
    12| export const sz: number = widget.size;
                         ^^^^^^ [2]
@@ -277,9 +276,9 @@ Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatib
                                   ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:13:19
    13| export const lib: string = getLibThing().mid.leaf;
                          ^^^^^^ [2]
@@ -299,9 +298,9 @@ Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `
                                 ^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:11:17
    11| export const s: string = widget.mid.leaf;
                        ^^^^^^ [2]
@@ -317,9 +316,9 @@ Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatib
                                   ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   dep.ts:10:26
-   10| export type Mid = {leaf: Leaf};
-                                ^^^^ [1]
+   trans.ts:1:20
+    1| export type Leaf = number;
+                          ^^^^^^ [1]
    consumer.ts:13:19
    13| export const lib: string = getLibThing().mid.leaf;
                          ^^^^^^ [2]

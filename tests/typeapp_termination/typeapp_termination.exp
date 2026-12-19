@@ -31,9 +31,9 @@ Cannot cast object literal to `Omitted` because: [incompatible-type]
         ^^^^^^ [1]
 
 References:
-   sibling_expansions.js:12:51
-   12| type DistributiveOmit<T, K> = T extends unknown ? Omit2<T, K> : empty;
-                                                         ^^^^^^^^^^^ [2]
+   sibling_expansions.js:1:36
+    1| type Pick2<T, K extends keyof T> = {[P in K]: T[P]};
+                                          ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- sibling_expansions.js:31:3
@@ -45,9 +45,16 @@ Cannot get `s.a` because property `a` is missing in `{b: O["b"]}` [1]. [prop-mis
          ^
 
 References:
-   sibling_expansions.js:29:18
-   29| declare const s: Spread5;
-                        ^^^^^^^ [1]
+   sibling_expansions.js:22:16
+                      v
+   22| type Spread5 = {
+   23|   ...Omit2<O, 'a'>,
+   24|   ...Omit2<O, 'a'>,
+   25|   ...Omit2<O, 'a'>,
+   26|   ...Omit2<O, 'a'>,
+   27|   ...Omit2<O, 'a'>,
+   28| };
+       ^ [1]
 
 
 Error --------------------------------------------------------------------------------------- sibling_expansions.js:36:3
@@ -131,24 +138,21 @@ exactly the same as those of `{next: G<{v: number}>, v: number}` [2]. [incompati
 
 The above-mentioned two types must be the same because properties `next` and `v` are invariantly typed. To fix the
 error,
-- Either make `{next: H<{v: string}>, v: string}` [3] and `{next: G<{v: number}>, v: number}` [4] exactly the same
+- Either make `{next: H<{v: string}>, v: string}` [1] and `{next: G<{v: number}>, v: number}` [2] exactly the same
 - Or make properties `next` and `v` in `{next: G<{v: number}>, v: number}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    type_arg_growth.js:6:1
    6| g as H<number>; // error
-      ^ [1]
+      ^
 
 References:
-   type_arg_growth.js:6:6
-   6| g as H<number>; // error
-           ^^^^^^^^^ [2]
    type_arg_growth.js:1:13
    1| type G<T> = {v: T, next: H<{v: T}>};
-                  ^^^^^^^^^^^^^^^^^^^^^^^ [3]
+                  ^^^^^^^^^^^^^^^^^^^^^^^ [1]
    type_arg_growth.js:2:13
    2| type H<T> = {v: T, next: G<{v: T}>};
-                  ^^^^^^^^^^^^^^^^^^^^^^^ [4]
+                  ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ union_expansion.js:1:13
@@ -185,9 +189,9 @@ Cannot return object literal because object literal [1] is incompatible with `Re
                ^^^^^^ [1]
 
 References:
-   union_expansion.js:7:59
-   7| function f<T extends D<number>>(y: Readonly<T>): Readonly<T> {
-                                                                ^ [2]
+   union_expansion.js:6:31
+   6| type D<X> = Id<D<Array<X>>> | {a: 1};
+                                    ^^^^^^ [2]
 
 
 

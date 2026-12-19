@@ -246,9 +246,9 @@ Cannot cast `withCtor` to `empty` because `WithConstructor` [1] is incompatible 
        ^^^^^^^^
 
 References:
-   use_declare_methods.js:26:18
-   26| const withCtor = new WithConstructor("hello");
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   declare_constructors.d.ts:1:14
+    1| export class WithConstructor {
+                    ^^^^^^^^^^^^^^^ [1]
    use_declare_methods.js:47:13
    47| withCtor as empty; // ERROR: WithConstructor ~> empty
                    ^^^^^ [2]
@@ -264,9 +264,9 @@ Cannot cast `overCtorNum` to `empty` because `WithOverloadedConstructor` [1] is 
        ^^^^^^^^^^^
 
 References:
-   use_declare_methods.js:31:21
-   31| const overCtorNum = new WithOverloadedConstructor(42);
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   declare_constructors.d.ts:5:14
+    5| export class WithOverloadedConstructor {
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    use_declare_methods.js:48:16
    48| overCtorNum as empty; // ERROR: WithOverloadedConstructor ~> empty
                       ^^^^^ [2]
@@ -341,9 +341,9 @@ Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatib
       ^ [1]
 
 References:
-   use_export_namespace.js:8:6
-   8| 1 as ExportedNS.T; // error: number ~> string
-           ^^^^^^^^^^^^ [2]
+   export_namespace.js.flow:6:12
+   6|   type T = string;
+                 ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ use_flow_typed.js:11:22
@@ -356,9 +356,9 @@ Cannot assign `testModule.getFoo()` to `badX` because `string` [1] is incompatib
                             ^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/lib.js:9:37
-    9|   declare export function getFoo(): typeof foo;
-                                           ^^^^^^^^^^ [1]
+   flow-typed/lib.js:4:14
+    4|   const foo: string;
+                    ^^^^^^ [1]
    use_flow_typed.js:11:13
    11| const badX: number = testModule.getFoo(); // Error: string is not compatible with number
                    ^^^^^^ [2]
@@ -374,9 +374,9 @@ Cannot assign `testModule.getBar()` to `badY` because `number` [1] is incompatib
                             ^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/lib.js:10:37
-   10|   declare export function getBar(): typeof bar;
-                                           ^^^^^^^^^^ [1]
+   flow-typed/lib.js:5:12
+    5|   let bar: number;
+                  ^^^^^^ [1]
    use_flow_typed.js:12:13
    12| const badY: string = testModule.getBar(); // Error: number is not compatible with string
                    ^^^^^^ [2]
@@ -392,9 +392,9 @@ Cannot assign `testModule.getBaz()` to `badZ` because `boolean` [1] is incompati
                             ^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/lib.js:11:37
-   11|   declare export function getBaz(): typeof baz;
-                                           ^^^^^^^^^^ [1]
+   flow-typed/lib.js:6:12
+    6|   var baz: boolean;
+                  ^^^^^^^ [1]
    use_flow_typed.js:13:13
    13| const badZ: number = testModule.getBaz(); // Error: boolean is not compatible with number
                    ^^^^^^ [2]

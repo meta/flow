@@ -20,19 +20,19 @@
         {
           "message":[
             {
-              "context":"declare const x: E;",
+              "context":"enum E {A, B}",
               "descr":"[1]",
-              "end":18,
-              "endline":7,
-              "line":7,
+              "end":6,
+              "endline":4,
+              "line":4,
               "loc":{
-                "end":{"column":18,"line":7,"offset":260},
+                "end":{"column":6,"line":4,"offset":171},
                 "source":"test.js",
-                "start":{"column":18,"line":7,"offset":259},
+                "start":{"column":6,"line":4,"offset":170},
                 "type":"SourceFile"
               },
               "path":"test.js",
-              "start":18,
+              "start":6,
               "type":"Blame"
             }
           ]
@@ -100,19 +100,19 @@
         {
           "message":[
             {
-              "context":"declare const x: E;",
+              "context":"enum E {A, B}",
               "descr":"[1]",
-              "end":18,
-              "endline":7,
-              "line":7,
+              "end":6,
+              "endline":4,
+              "line":4,
               "loc":{
-                "end":{"column":18,"line":7,"offset":260},
+                "end":{"column":6,"line":4,"offset":171},
                 "source":"test.js",
-                "start":{"column":18,"line":7,"offset":259},
+                "start":{"column":6,"line":4,"offset":170},
                 "type":"SourceFile"
               },
               "path":"test.js",
-              "start":18,
+              "start":6,
               "type":"Blame"
             }
           ]

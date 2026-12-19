@@ -1,6 +1,6 @@
 Error ------------------------------------------------------------------------------------------------------ test.js:6:7
 
-Cannot extend `Class<string>` [1] with `B` [2] because `string` [1] is not inheritable. [incompatible-use]
+Cannot extend `Class<string>` [1] with `B` [2] because `string` [3] is not inheritable. [incompatible-use]
 
    test.js:6:7
    6| class B extends C {}
@@ -13,11 +13,14 @@ References:
    test.js:6:1
    6| class B extends C {}
       ^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:5:24
+   5| declare const C: Class<string>;
+                             ^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:30:7
 
-Cannot extend `{}` [1] with `D` [2] because `{}` [1] is not inheritable. [incompatible-use]
+Cannot extend `{}` [1] with `D` [2] because `{}` [3] is not inheritable. [incompatible-use]
 
    test.js:30:7
    30| class D extends obj {}
@@ -27,6 +30,9 @@ References:
    test.js:30:17
    30| class D extends obj {}
                        ^^^ [1]
+   test.js:29:20
+   29| declare const obj: {};
+                          ^^ [3]
 
 
 

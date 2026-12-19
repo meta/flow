@@ -50,9 +50,14 @@ missing in `TabRecord` [1]. [prop-missing]
                                       ^^^
 
 References:
-   generic_key.js:44:21
-   44|   state: RecordLike<TabRecord>,
-                           ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- generic_key.js:48:32
@@ -64,9 +69,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                                       ^^^
 
 References:
-   generic_key.js:44:21
-   44|   state: RecordLike<TabRecord>,
-                           ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:26
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                 ^^^^^^^^^^ [2]
@@ -81,9 +91,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                                       ^^^
 
 References:
-   generic_key.js:44:21
-   44|   state: RecordLike<TabRecord>,
-                           ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:38
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                             ^^^^^^^^^^^ [2]
@@ -98,9 +113,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                                       ^^^
 
 References:
-   generic_key.js:44:21
-   44|   state: RecordLike<TabRecord>,
-                           ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:51
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                                          ^^^^^^^^^^^^^^^^^ [2]
@@ -116,9 +136,14 @@ missing in `TabRecord` [1]. [prop-missing]
                      ^^^
 
 References:
-   generic_key.js:44:21
-   44|   state: RecordLike<TabRecord>,
-                           ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- generic_key.js:49:15
@@ -130,9 +155,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                      ^^^
 
 References:
-   generic_key.js:44:21
-   44|   state: RecordLike<TabRecord>,
-                           ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:26
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                 ^^^^^^^^^^ [2]
@@ -147,9 +177,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                      ^^^
 
 References:
-   generic_key.js:44:21
-   44|   state: RecordLike<TabRecord>,
-                           ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:38
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                             ^^^^^^^^^^^ [2]
@@ -164,9 +199,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                      ^^^
 
 References:
-   generic_key.js:44:21
-   44|   state: RecordLike<TabRecord>,
-                           ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:51
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                                          ^^^^^^^^^^^^^^^^^ [2]
@@ -182,9 +222,14 @@ is missing in `TabRecord` [1]. [prop-missing]
                                    ^^^
 
 References:
-   generic_key.js:38:50
-   38| declare function readWithTwoKeys<K extends keyof TabRecord>(
-                                                        ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- generic_key.js:50:29
@@ -196,9 +241,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                                    ^^^
 
 References:
-   generic_key.js:41:4
-   41| ): TabRecord[K];
-          ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:26
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                 ^^^^^^^^^^ [2]
@@ -213,9 +263,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                                    ^^^
 
 References:
-   generic_key.js:41:4
-   41| ): TabRecord[K];
-          ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:38
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                             ^^^^^^^^^^^ [2]
@@ -230,9 +285,14 @@ Cannot access `TabRecord` [1] with computed property using `string` [2]. [invali
                                    ^^^
 
 References:
-   generic_key.js:41:4
-   41| ): TabRecord[K];
-          ^^^^^^^^^ [1]
+   generic_key.js:27:18
+                        v
+   27| type TabRecord = {
+   28|   trackTab: {a: number},
+   29|   effectTab: {b: string},
+   30|   aiPlaygroundTab: {c: boolean},
+   31| };
+       ^ [1]
    exported_keys.js:1:51
     1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
                                                          ^^^^^^^^^^^^^^^^^ [2]
@@ -670,7 +730,7 @@ References:
                   ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test7.js:5:19
+Error ---------------------------------------------------------------------------------------------------- test7.js:5:23
 
 Cannot call `arr[0]` because in array element: `(this: Array<() => number>) => number` [1] is not exactly the same as
 `() => number` [2]. [incompatible-type]
@@ -680,9 +740,9 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<() => number>` [4] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   test7.js:5:19
+   test7.js:5:23
    5| const y: string = arr[0](); // errors: recursive function incompatibility and number ~> string
-                        ^^^
+                            ^
 
 References:
    test7.js:4:14
@@ -775,9 +835,13 @@ Cannot return object literal because indexed object literal [1] is incompatible 
                 ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:10:4
-   10| ): Params => {
-          ^^^^^^ [2]
+   union_key.js:1:24
+                              v
+    1| type Params = Readonly<{
+    2|   'a': boolean,
+    3|   'b': boolean,
+    4| }>;
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- union_key.js:17:10
@@ -790,9 +854,13 @@ Cannot return object literal because indexed object literal [1] is incompatible 
                 ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:16:4
-   16| ): Params => {
-          ^^^^^^ [2]
+   union_key.js:1:24
+                              v
+    1| type Params = Readonly<{
+    2|   'a': boolean,
+    3|   'b': boolean,
+    4| }>;
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- union_key.js:23:10
@@ -805,9 +873,13 @@ Cannot return object literal because indexed object literal [1] is incompatible 
                 ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:22:4
-   22| ): Params => {
-          ^^^^^^ [2]
+   union_key.js:1:24
+                              v
+    1| type Params = Readonly<{
+    2|   'a': boolean,
+    3|   'b': boolean,
+    4| }>;
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- union_key.js:40:22
@@ -820,9 +892,9 @@ Cannot assign object literal to `bad_val` because properties `bar` and `foo` of 
                             ^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:40:18
-   40|   const bad_val: O = {...obj, [key]: 123}; // error: 123 ~> string
-                        ^ [2]
+   union_key.js:34:12
+   34|   type O = {foo: string, bar: string};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- union_key.js:42:22
@@ -835,9 +907,9 @@ Exact objects do not accept extra props. [incompatible-type]
                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:42:18
-   42|   const bad_key: O = {...obj, [key_extra]: ''}; // error: extra prop baz
-                        ^ [2]
+   union_key.js:34:12
+   34|   type O = {foo: string, bar: string};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- union_key.js:43:25
@@ -850,9 +922,9 @@ with `O` [2]. [incompatible-type]
                                ^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:43:21
-   43|   const incomplete: O = {[key]: ''}; // error: undefined ~> string
-                           ^ [2]
+   union_key.js:34:12
+   34|   type O = {foo: string, bar: string};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- union_key.js:52:36
@@ -1255,9 +1327,14 @@ Cannot assign object literal to `badBig` because properties `p01`, `p02`, `p03`,
                                 ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:249:19
-   249|     const badBig: Big = {...big, [bk]: big[bk]}; // single grouped error
-                          ^^^ [2]
+   union_key.js:242:16
+                       v
+   242|     type Big = {
+   243|       p01: 'v01', p02: 'v02', p03: 'v03', p04: 'v04',
+   244|       p05: 'v05', p06: 'v06', p07: 'v07', p08: 'v08',
+   245|       p09: 'v09', p10: 'v10', p11: 'v11', p12: 'v12',
+   246|     };
+            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- union_key.js:250:33
@@ -1270,9 +1347,14 @@ Cannot assign object literal to `badBigNoSpread` because properties `p01`, `p02`
                                         ^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:250:27
-   250|     const badBigNoSpread: Big = {[bk]: 'x'}; // single grouped error (shared key_loc)
-                                  ^^^ [2]
+   union_key.js:242:16
+                       v
+   242|     type Big = {
+   243|       p01: 'v01', p02: 'v02', p03: 'v03', p04: 'v04',
+   244|       p05: 'v05', p06: 'v06', p07: 'v07', p08: 'v08',
+   245|       p09: 'v09', p10: 'v10', p11: 'v11', p12: 'v12',
+   246|     };
+            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- union_key.js:259:31
@@ -1285,9 +1367,14 @@ Cannot assign object literal to `badBigHet` because properties `p01`, `p02`, `p0
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   union_key.js:259:22
-   259|     const badBigHet: BigHet = {...bigHet, [hk]: bigHet[hk]}; // single grouped error
-                             ^^^^^^ [2]
+   union_key.js:252:19
+                          v
+   252|     type BigHet = {
+   253|       p01: boolean, p02: boolean, p03: number, p04: number,
+   254|       p05: string, p06: string, p07: Array<string>, p08: Array<number>,
+   255|       p09: ?string, p10: ?number, p11: () => void, p12: {x: number},
+   256|     };
+            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- union_key.js:267:55

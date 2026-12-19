@@ -487,8 +487,8 @@ Cannot cast `second` to `string` because `Shared` [1] is incompatible with `stri
         ^^^^^^
 
 References:
-   libs/wildcards2.js:2:32
-     2|   declare export const second: Shared;
+   libs/wildcards.js:54:32
+    54|   declare export type Shared = number;
                                        ^^^^^^ [1]
    test.js:118:11
    118| second as string; // ERROR
@@ -576,9 +576,9 @@ Cannot cast `tk` to `number` because `"css"` [1] is incompatible with `number` [
         ^^
 
 References:
-   test.js:139:19
-   139| declare const tk: typeofKind;
-                          ^^^^^^^^^^ [1]
+   libs/wildcards.js:4:33
+     4|   declare export const cssKind: 'css';
+                                        ^^^^^ [1]
    test.js:141:7
    141| tk as number; // ERROR
               ^^^^^^ [2]

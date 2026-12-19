@@ -845,7 +845,7 @@ At unions.js:16:3
 unions.js:16:1,16:3
 
 At unions.js:28:3
-{readonly f: string, ...} | {readonly f: number, ...}
+{readonly f: number, ...} | {readonly f: string, ...}
 unions.js:28:1,28:3
 
 At unions.js:48:4

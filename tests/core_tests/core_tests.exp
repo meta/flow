@@ -4,13 +4,13 @@ Cannot use `new` on `JSON` [1]. Only classes and interfaces with a construct sig
 [invalid-constructor]
 
    json.js:2:5
-      2| new JSON(); // ERROR
-             ^^^^
+     2| new JSON(); // ERROR
+            ^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1167:19
-   1167| declare var JSON: JSON;
-                           ^^^^ [1]
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:151:11
+   151| interface JSON {
+                  ^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ json.js:9:6
@@ -42,9 +42,9 @@ References:
    map.js:28:21
     28|     let x = new Map(['foo', 123]); // error
                             ^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:181:27
-   181|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:77:26
     77|     [Symbol.iterator](): ArrayIterator<T>;
                                  ^^^^^^^^^^^^^^^^ [3]
@@ -362,19 +362,19 @@ Cannot call `Proxy` with object literal bound to `handler` because: [incompatibl
     - in property `has` > the return value: `"yes"` [3] is incompatible with `boolean` [4]
 
    proxy.js:28:31
-    28| new Proxy(target, {has: () => 'yes'}); // ERROR: the trap must return a boolean
-                                      ^^^^^ [3]
+   28| new Proxy(target, {has: () => 'yes'}); // ERROR: the trap must return a boolean
+                                     ^^^^^ [3]
 
 References:
    proxy.js:28:19
-    28| new Proxy(target, {has: () => 'yes'}); // ERROR: the trap must return a boolean
-                          ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.proxy.js:125:48
-   125|     new <T extends object>(target: T, handler: ProxyHandler<T>): T;
-                                                       ^^^^^^^^^^^^^^^ [2]
+   28| new Proxy(target, {has: () => 'yes'}); // ERROR: the trap must return a boolean
+                         ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.proxy.js:18:11
+   18| interface ProxyHandler<T extends object> {
+                 ^^^^^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.proxy.js:73:42
-    73|     has?(target: T, p: string | symbol): boolean;
-                                                 ^^^^^^^ [4]
+   73|     has?(target: T, p: string | symbol): boolean;
+                                                ^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------------------- reflect.js:5:1
@@ -536,9 +536,9 @@ Cannot cast `Reflect.construct<...>(...)` to `string` because `Constructed` [1] 
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   reflect.js:34:29
-   34| Reflect.construct<[number], Constructed>(Constructed, [1]) as string; // ERROR
-                                   ^^^^^^^^^^^ [1]
+   reflect.js:27:7
+   27| class Constructed {
+             ^^^^^^^^^^^ [1]
    reflect.js:34:63
    34| Reflect.construct<[number], Constructed>(Constructed, [1]) as string; // ERROR
                                                                      ^^^^^^ [2]
@@ -709,12 +709,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                        ^^^^^^^
 
 References:
-   weakset.js:24:22
-     24| function* numbers(): Iterable<number> {
-                              ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:156:48
-    156|     new <T extends WeakKey = WeakKey>(values?: readonly T[] | null): WeakSet<T>;
-                                                        ^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:238:11
+    238| interface Iterable<out T, out TReturn, in TNext> {}
+                   ^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [2]
    weakset.js:24:31
      24| function* numbers(): Iterable<number> {
                                        ^^^^^^ [3]

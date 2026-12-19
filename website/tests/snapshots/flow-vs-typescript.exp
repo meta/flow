@@ -23,9 +23,13 @@ References:
    10|   theme: "dark",
    11| };
        ^ [1]
-   -:12:17
-   12| const settings: Settings = raw; // ERROR
-                       ^^^^^^^^ [2]
+   -:3:17
+                       v
+    3| type Settings = {
+    4|   volume: number,
+    5|   brightness: number,
+    6| };
+       ^ [2]
 
 
 Found 1 error
@@ -44,9 +48,13 @@ Cannot assign `e` to `baseExact` because property `timestamp` is extra in `LogEn
                                        ^
 
 References:
-   -:12:18
-   12| declare const e: LogEntry;
-                        ^^^^^^^^ [1]
+   -:3:17
+                       v
+    3| type LogEntry = {
+    4|   id: string,
+    5|   timestamp: string,
+    6| };
+       ^ [1]
    -:15:18
    15| const baseExact: {id: string} = e; // ERROR
                         ^^^^^^^^^^^^ [2]
@@ -64,9 +72,13 @@ References:
    -:18:20
    18| const baseInexact: {id: string, ...} = e;     // OK
                           ^^^^^^^^^^^^^^^^^ [1]
-   -:19:16
-   19| const widened: WithUnixTime = baseInexact;    // ERROR
-                      ^^^^^^^^^^^^ [2]
+   -:7:21
+                           v
+    7| type WithUnixTime = {
+    8|   id: string,
+    9|   timestamp?: number,
+   10| };
+       ^ [2]
 
 Error ------------------------------------------------------------------------ -:19:31
 
@@ -74,7 +86,7 @@ Cannot assign `baseInexact` to `widened` because property `timestamp` is missing
 in `WithUnixTime` [2]. [incompatible-type]
 
 This optional property of `WithUnixTime` [2] is invariantly typed. To fix,
-- Either make `{id: string, ...}` [1] and `WithUnixTime` [3] exactly the same
+- Either make `{id: string, ...}` [1] and `WithUnixTime` [2] exactly the same
 - Or make `WithUnixTime` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
@@ -86,16 +98,13 @@ References:
    -:18:20
    18| const baseInexact: {id: string, ...} = e;     // OK
                           ^^^^^^^^^^^^^^^^^ [1]
-   -:19:16
-   19| const widened: WithUnixTime = baseInexact;    // ERROR
-                      ^^^^^^^^^^^^ [2]
    -:7:21
                            v
     7| type WithUnixTime = {
     8|   id: string,
     9|   timestamp?: number,
    10| };
-       ^ [3]
+       ^ [2]
 
 
 Found 3 errors
@@ -108,12 +117,15 @@ are not subtypes of object types; consider rewriting `Obj` [2] as an interface. 
 
    -:20:12
    20| acceptsObj(new Foo());       // ERROR
-                  ^^^^^^^^^ [1]
+                  ^^^^^^^^^
 
 References:
-   -:13:6
-   13|   x: Obj,
-            ^^^ [2]
+   -:3:7
+    3| class Foo {
+             ^^^ [1]
+   -:7:12
+    7| type Obj = {a: number, ...};
+                  ^^^^^^^^^^^^^^^^ [2]
 
 Error ------------------------------------------------------------------------ -:21:12
 
@@ -125,12 +137,12 @@ not subtypes of object types; consider rewriting `Obj` [2] as an interface. [cla
                   ^^^^^
 
 References:
-   -:15:22
-   15| declare const someI: I;
-                            ^ [1]
-   -:13:6
-   13|   x: Obj,
-            ^^^ [2]
+   -:6:11
+    6| interface I { a: number }
+                 ^ [1]
+   -:7:12
+    7| type Obj = {a: number, ...};
+                  ^^^^^^^^^^^^^^^^ [2]
 
 
 Found 2 errors
@@ -145,7 +157,7 @@ Cannot implement `ObjType` [1] because it is not an interface. [cannot-implement
 
 Error ------------------------------------------------------------------------- -:8:11
 
-Cannot extend `ObjType` [1] with `I` [2] because `ObjType` [1] is not inheritable. [incompatible-use]
+Cannot extend `ObjType` [1] with `I` [2] because `ObjType` [3] is not inheritable. [incompatible-use]
 
    -:8:11
     8| interface I extends ObjType { // ERROR: [incompatible-use]
@@ -161,6 +173,9 @@ References:
     9|   c: boolean;
    10| }
        ^ [2]
+   -:3:16
+    3| type ObjType = {a: number, b: string};
+                      ^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Found 2 errors
@@ -173,16 +188,16 @@ Cannot call `logAll` with `msgs` bound to `items` because `"foo"` [1], a primiti
 as a subtype of an interface. [incompatible-type]
 
    -:9:8
-   9| logAll(msgs); // ERROR: `string` is not a subtype of `Iterable<string>`
-             ^^^^
+     9| logAll(msgs); // ERROR: `string` is not a subtype of `Iterable<string>`
+               ^^^^
 
 References:
    -:8:14
-   8| const msgs = "foo";
-                   ^^^^^ [1]
-   -:4:10
-   4|   items: Iterable<string>,
-               ^^^^^^^^^^^^^^^^ [2]
+     8| const msgs = "foo";
+                     ^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
 
 
 Found 1 error
@@ -202,9 +217,9 @@ because interfaces do not track the own-ness of their properties. Try using an o
                 ^^^^^^ [1]
 
 References:
-   -:7:18
-   7| declare const c: Counter;
-                       ^^^^^^^ [2]
+   -:3:11
+   3| interface Counter {
+                ^^^^^^^ [2]
 
 
 Found 1 error
@@ -423,12 +438,21 @@ Cannot call `callCompare` with `stringComparator` bound to `c` because: [incompa
                    ^^^^^^^^^^^^^^^^
 
 References:
-   -:14:25
-   14| const stringComparator: StringComparator = {
-                               ^^^^^^^^^^^^^^^^ [1]
-   -:13:25
-   13| function callCompare(c: Comparator) {}
-                               ^^^^^^^^^^ [2]
+   -:3:25
+                               v
+    3| type StringComparator = {
+    4|   compare(a: string, b: string): number,
+    5| };
+       ^ [1]
+   -:6:19
+                         v
+    6| type Comparator = {
+    7|   compare(
+    8|     a: string | number,
+    9|     b: string | number,
+   10|   ): number,
+   11| };
+       ^ [2]
    -:4:14
     4|   compare(a: string, b: string): number,
                     ^^^^^^ [3]
@@ -447,12 +471,21 @@ Cannot call `callCompare` with `stringComparator` bound to `c` because: [incompa
                    ^^^^^^^^^^^^^^^^
 
 References:
-   -:14:25
-   14| const stringComparator: StringComparator = {
-                               ^^^^^^^^^^^^^^^^ [1]
-   -:13:25
-   13| function callCompare(c: Comparator) {}
-                               ^^^^^^^^^^ [2]
+   -:3:25
+                               v
+    3| type StringComparator = {
+    4|   compare(a: string, b: string): number,
+    5| };
+       ^ [1]
+   -:6:19
+                         v
+    6| type Comparator = {
+    7|   compare(
+    8|     a: string | number,
+    9|     b: string | number,
+   10|   ): number,
+   11| };
+       ^ [2]
    -:4:25
     4|   compare(a: string, b: string): number,
                                ^^^^^^ [3]
@@ -528,7 +561,7 @@ Cannot return `((typeof x) === "object") && (x !== null)` because indexed `{read
 incompatible with exact `User` [2]. [incompatible-indexer]
 
 The type of `x` [3] at the return expression `((typeof x) === "object") && (x !== null)` [4] needs to be compatible with
-the guard type `User` [2]. See 1. in
+the guard type `User` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    -:5:10
@@ -539,12 +572,15 @@ References:
    -:4:20
    4| function isUser(x: unknown): x is User {
                          ^^^^^^^ [1]
-   -:4:35
-   4| function isUser(x: unknown): x is User {
-                                        ^^^^ [2]
+   -:3:13
+   3| type User = {id: string, name: string};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    -:4:17
    4| function isUser(x: unknown): x is User {
                       ^ [3]
+   -:4:35
+   4| function isUser(x: unknown): x is User {
+                                        ^^^^ [5]
 
 Error ------------------------------------------------------------------------- -:5:10
 
@@ -553,7 +589,7 @@ Cannot return `((typeof x) === "object") && (x !== null)` because property `id` 
 `{readonly [string]: unknown}` [1] but writable in `User` [2]. [incompatible-variance]
 
 The type of `x` [3] at the return expression `((typeof x) === "object") && (x !== null)` [4] needs to be compatible with
-the guard type `User` [2]. See 1. in
+the guard type `User` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    -:5:10
@@ -564,12 +600,15 @@ References:
    -:4:20
    4| function isUser(x: unknown): x is User {
                          ^^^^^^^ [1]
-   -:4:35
-   4| function isUser(x: unknown): x is User {
-                                        ^^^^ [2]
+   -:3:13
+   3| type User = {id: string, name: string};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    -:4:17
    4| function isUser(x: unknown): x is User {
                       ^ [3]
+   -:4:35
+   4| function isUser(x: unknown): x is User {
+                                        ^^^^ [5]
 
 Error ------------------------------------------------------------------------- -:5:10
 
@@ -785,9 +824,12 @@ Cannot create `Layout` element because in property `header`: React element [1] d
 
    -:37:29
    37| const bad = <Layout header={<footer />} />; // ERROR: `<footer />` does not satisfy `renders Header`
-                                   ^^^^^^^^^^ [1]
+                                   ^^^^^^^^^^
 
 References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    -:22:11
    22|   header: renders Header,
                  ^^^^^^^^^^^^^^ [2]
@@ -810,9 +852,9 @@ Error ------------------------------------------------------------------------ -
                                    ^^^^^
 
 References:
-   -:9:23
-    9| declare const action: Action;
-                             ^^^^^^ [1]
+   -:7:5
+    7|   | {type: 'filter', mode: 'all' | 'active' | 'done'};
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Found 1 error
@@ -830,9 +872,9 @@ Cannot assign `42` to `forged` because `42` [1] is incompatible with `UserId` [2
                               ^^ [1]
 
 References:
-   -:13:15
-   13| const forged: UserId = 42;    // ERROR: number is not a UserId
-                     ^^^^^^ [2]
+   -:3:21
+    3| declare opaque type UserId;
+                           ^^^^^^ [2]
 
 Error ------------------------------------------------------------------------ -:14:19
 
@@ -843,9 +885,9 @@ Cannot assign `id` to `n` because `UserId` [1] is incompatible with `number` [2]
                          ^^
 
 References:
-   -:11:11
-   11| const id: UserId = makeUserId(42);
-                 ^^^^^^ [1]
+   -:3:21
+    3| declare opaque type UserId;
+                           ^^^^^^ [1]
    -:14:10
    14| const n: number = id;         // ERROR: UserId is not a number
                 ^^^^^^ [2]
@@ -864,9 +906,9 @@ Incomplete exhaustive check: the member `Off` of enum `Status` [1] has not been 
                ^^
 
 References:
-   -:9:19
-    9| declare const st: Status;
-                         ^^^^^^ [1]
+   -:3:6
+    3| enum Status {
+            ^^^^^^ [1]
 
 
 Found 1 error

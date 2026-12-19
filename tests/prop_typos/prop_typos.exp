@@ -106,9 +106,9 @@ Cannot get `a.fooo` because property `fooo` (did you mean `foo`?) is missing in 
          ^^^^
 
 References:
-   test.js:28:9
-   28| let a = new A;
-               ^^^^^ [1]
+   test.js:12:7
+   12| class A {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:33:3
@@ -120,9 +120,9 @@ Cannot get `a.barr` because property `barr` is missing in `A` [1]. [prop-missing
          ^^^^
 
 References:
-   test.js:28:9
-   28| let a = new A;
-               ^^^^^ [1]
+   test.js:12:7
+   12| class A {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:34:3
@@ -134,9 +134,9 @@ Cannot call `a.funk` because property `funk` (did you mean `func`?) is missing i
          ^^^^
 
 References:
-   test.js:28:9
-   28| let a = new A;
-               ^^^^^ [1]
+   test.js:12:7
+   12| class A {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:35:3
@@ -177,9 +177,9 @@ Cannot get `b.fooo` because property `fooo` (did you mean `foo`?) is missing in 
          ^^^^
 
 References:
-   test.js:29:9
-   29| let b = new B;
-               ^^^^^ [1]
+   test.js:18:7
+   18| class B extends A {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:39:3
@@ -191,9 +191,9 @@ Cannot get `b.barr` because property `barr` (did you mean `bar`?) is missing in 
          ^^^^
 
 References:
-   test.js:29:9
-   29| let b = new B;
-               ^^^^^ [1]
+   test.js:18:7
+   18| class B extends A {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:40:3
@@ -205,9 +205,9 @@ Cannot call `b.funk` because property `funk` (did you mean `func`?) is missing i
          ^^^^
 
 References:
-   test.js:29:9
-   29| let b = new B;
-               ^^^^^ [1]
+   test.js:18:7
+   18| class B extends A {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:41:3
@@ -249,9 +249,9 @@ Cannot get `c.fooo` because property `fooo` (did you mean `foo`?) is missing in 
          ^^^^
 
 References:
-   test.js:30:9
-   30| let c = new C;
-               ^^^^^ [1]
+   test.js:23:7
+   23| class C extends B {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:45:3
@@ -263,9 +263,9 @@ Cannot get `c.barr` because property `barr` (did you mean `bar`?) is missing in 
          ^^^^
 
 References:
-   test.js:30:9
-   30| let c = new C;
-               ^^^^^ [1]
+   test.js:23:7
+   23| class C extends B {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:46:3
@@ -277,9 +277,9 @@ Cannot get `c.bazz` because property `bazz` (did you mean `baz`?) is missing in 
          ^^^^
 
 References:
-   test.js:30:9
-   30| let c = new C;
-               ^^^^^ [1]
+   test.js:23:7
+   23| class C extends B {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:47:3
@@ -291,9 +291,9 @@ Cannot call `c.funk` because property `funk` (did you mean `func`?) is missing i
          ^^^^
 
 References:
-   test.js:30:9
-   30| let c = new C;
-               ^^^^^ [1]
+   test.js:23:7
+   23| class C extends B {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:48:3
@@ -364,9 +364,9 @@ Cannot get `b.fooo` because property `fooo` (did you mean `foo`?) is missing in 
              ^^^^
 
 References:
-   test.js:29:9
-   29| let b = new B;
-               ^^^^^ [1]
+   test.js:18:7
+   18| class B extends A {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:55:7

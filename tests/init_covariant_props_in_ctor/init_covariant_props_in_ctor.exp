@@ -85,9 +85,9 @@ References:
    77|   }
    78| }
        ^ [2]
-   a.js:62:17
-   62| class F extends A {
-                       ^ [4]
+   a.js:1:7
+    1| class A {
+             ^ [4]
 
 
 

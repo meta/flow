@@ -109,9 +109,9 @@ Cannot get `f.nope` because property `nope` is missing in `F` [1]. [prop-missing
          ^^^^
 
 References:
-   cross_file_extends_use.js:5:18
-    5| declare const f: F;
-                        ^ [1]
+   cross_file_extends_def.js:8:15
+    8| declare class F {
+                     ^ [1]
 
 
 Error ----------------------------------------------------------------------------------- cross_file_extends_use.js:15:1

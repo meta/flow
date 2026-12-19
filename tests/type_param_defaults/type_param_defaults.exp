@@ -199,9 +199,12 @@ Error --------------------------------------------------------------------------
 
    classes.js:39:46
    39| class E<S extends string, T extends number = S> {} // Error: string ~> number
-                                                    ^ [1]
+                                                    ^
 
 References:
+   classes.js:39:19
+   39| class E<S extends string, T extends number = S> {} // Error: string ~> number
+                         ^^^^^^ [1]
    classes.js:39:37
    39| class E<S extends string, T extends number = S> {} // Error: string ~> number
                                            ^^^^^^ [2]

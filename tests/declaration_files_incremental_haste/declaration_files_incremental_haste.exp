@@ -9,9 +9,9 @@ Cannot cast `min.fun()` to `boolean` because `Implementation` [1] is incompatibl
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js:2:26
-   2| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   external/_d3/min.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -27,9 +27,9 @@ Cannot cast `corge.fun()` to `boolean` because `Implementation` [1] is incompati
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js:2:26
-   2| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -45,9 +45,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Implementation` [1] is incomp
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js:6:26
-   6| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js:5:7
+   5| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]
@@ -64,9 +64,9 @@ Cannot cast `min.fun()` to `boolean` because `Declaration` [1] is incompatible w
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   external/_d3/min.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -81,9 +81,9 @@ Cannot cast `corge.fun()` to `boolean` because `Declaration` [1] is incompatible
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -99,9 +99,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Declaration` [1] is incompati
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]
@@ -119,9 +119,9 @@ Cannot cast `min.fun()` to `boolean` because `Implementation` [1] is incompatibl
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js:2:26
-   2| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   external/_d3/min.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -137,9 +137,9 @@ Cannot cast `corge.fun()` to `boolean` because `Implementation` [1] is incompati
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js:2:26
-   2| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -155,9 +155,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Implementation` [1] is incomp
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js:6:26
-   6| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js:5:7
+   5| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]
@@ -177,9 +177,9 @@ Cannot cast `min.fun()` to `boolean` because `Declaration` [1] is incompatible w
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   external/_d3/min.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -194,9 +194,9 @@ Cannot cast `corge.fun()` to `boolean` because `Declaration` [1] is incompatible
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -212,9 +212,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Declaration` [1] is incompati
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]
@@ -232,9 +232,9 @@ Cannot cast `min.fun()` to `boolean` because `Implementation` [1] is incompatibl
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js:2:26
-   2| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   external/_d3/min.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -250,9 +250,9 @@ Cannot cast `corge.fun()` to `boolean` because `Implementation` [1] is incompati
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js:2:26
-   2| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js:1:7
+   1| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -268,9 +268,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Implementation` [1] is incomp
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js:6:26
-   6| module.exports.fun = (): Implementation => new Implementation;
-                               ^^^^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js:5:7
+   5| class Implementation {}
+            ^^^^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]
@@ -287,9 +287,9 @@ Cannot cast `min.fun()` to `boolean` because `Declaration` [1] is incompatible w
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   external/_d3/min.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -304,9 +304,9 @@ Cannot cast `corge.fun()` to `boolean` because `Declaration` [1] is incompatible
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -322,9 +322,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Declaration` [1] is incompati
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]
@@ -344,9 +344,9 @@ Cannot cast `min.fun()` to `boolean` because `Declaration` [1] is incompatible w
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   external/_d3/min.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -361,9 +361,9 @@ Cannot cast `corge.fun()` to `boolean` because `Declaration` [1] is incompatible
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -379,9 +379,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Declaration` [1] is incompati
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]
@@ -398,9 +398,9 @@ Cannot cast `min.fun()` to `boolean` because `Declaration` [1] is incompatible w
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   external/_d3/min.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -415,9 +415,9 @@ Cannot cast `corge.fun()` to `boolean` because `Declaration` [1] is incompatible
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -433,9 +433,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Declaration` [1] is incompati
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]
@@ -452,9 +452,9 @@ Cannot cast `min.fun()` to `boolean` because `Declaration` [1] is incompatible w
       ^^^^^^^^^
 
 References:
-   external/_d3/min.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   external/_d3/min.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:6:14
    6| min.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                    ^^^^^^^ [2]
@@ -469,9 +469,9 @@ Cannot cast `corge.fun()` to `boolean` because `Declaration` [1] is incompatible
       ^^^^^^^^^^^
 
 References:
-   node_modules/qux/corge/lib/index.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   node_modules/qux/corge/lib/index.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    foo/bar/nested_test.js:7:16
    7| corge.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                      ^^^^^^^ [2]
@@ -487,9 +487,9 @@ Cannot cast `Implicit.fun()` to `boolean` because `Declaration` [1] is incompati
       ^^^^^^^^^^^^^^
 
 References:
-   ImplicitProvidesModule.js.flow:2:32
-   2| declare export function fun(): Declaration;
-                                     ^^^^^^^^^^^ [1]
+   ImplicitProvidesModule.js.flow:1:15
+   1| declare class Declaration {}
+                    ^^^^^^^^^^^ [1]
    test.js:4:19
    4| Implicit.fun() as boolean; // Error: Either Implementation ~> boolean or Declaration ~> boolean
                         ^^^^^^^ [2]

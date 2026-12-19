@@ -106,16 +106,16 @@ Cannot call `gen.return` with `0` bound to `value` because: [incompatible-type]
    `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
 
    return.js:5:12
-    5| gen.return(0).then(result => { // ERROR: number is not the generator's return type
-                  ^ [1]
+     5| gen.return(0).then(result => { // ERROR: number is not the generator's return type
+                   ^ [1]
 
 References:
    return.js:1:40
-    1| declare const gen: AsyncGenerator<void,string,void>;
-                                              ^^^^^^ [2]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:23:29
-   23|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
-                                   ^^^^^^^^^^^^^^^^^^^^ [3]
+     1| declare const gen: AsyncGenerator<void,string,void>;
+                                               ^^^^^^ [2]
+   <BUILTINS>/misc.js:391:11
+   391| interface PromiseLike<out T> {}
+                  ^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- return.js:6:3
@@ -143,16 +143,16 @@ Cannot call `refuse_return().return` with `"string"` bound to `value` because: [
    `new String(...))` to turn it into an object and attempt to use it as a subtype of an interface.
 
    return.js:18:24
-   18| refuse_return().return("string").then(result => { // ERROR: string is not the generator's return type
-                              ^^^^^^^^ [1]
+    18| refuse_return().return("string").then(result => { // ERROR: string is not the generator's return type
+                               ^^^^^^^^ [1]
 
 References:
    return.js:15:12
-   15|     return 0;
-                  ^ [2]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:23:29
-   23|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
-                                   ^^^^^^^^^^^^^^^^^^^^ [3]
+    15|     return 0;
+                   ^ [2]
+   <BUILTINS>/misc.js:391:11
+   391| interface PromiseLike<out T> {}
+                  ^^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- return.js:20:5
@@ -244,19 +244,19 @@ Cannot call `typed.return` because: [incompatible-type]
  - Or `undefined` [1] is incompatible with `PromiseLike<string>` [3].
 
    typescript_generator.js:28:7
-   28| typed.return(); // ERROR
-             ^^^^^^
+    28| typed.return(); // ERROR
+              ^^^^^^
 
 References:
    typescript_generator.js:28:1
-   28| typed.return(); // ERROR
-       ^^^^^^^^^^^^^^ [1]
+    28| typed.return(); // ERROR
+        ^^^^^^^^^^^^^^ [1]
    typescript_generator.js:24:45
-   24| declare const typed: AsyncGenerator<number, string, boolean>;
-                                                   ^^^^^^ [2]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:23:29
-   23|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
-                                   ^^^^^^^^^^^^^^^^^^^^ [3]
+    24| declare const typed: AsyncGenerator<number, string, boolean>;
+                                                    ^^^^^^ [2]
+   <BUILTINS>/misc.js:391:11
+   391| interface PromiseLike<out T> {}
+                  ^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------ typescript_generator.js:29:14
@@ -267,16 +267,16 @@ Cannot call `typed.return` with `1` bound to `value` because: [incompatible-type
    `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
 
    typescript_generator.js:29:14
-   29| typed.return(1); // ERROR
-                    ^ [1]
+    29| typed.return(1); // ERROR
+                     ^ [1]
 
 References:
    typescript_generator.js:24:45
-   24| declare const typed: AsyncGenerator<number, string, boolean>;
-                                                   ^^^^^^ [2]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:23:29
-   23|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
-                                   ^^^^^^^^^^^^^^^^^^^^ [3]
+    24| declare const typed: AsyncGenerator<number, string, boolean>;
+                                                    ^^^^^^ [2]
+   <BUILTINS>/misc.js:391:11
+   391| interface PromiseLike<out T> {}
+                  ^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- typescript_iterator.js:5:10
@@ -336,16 +336,16 @@ Cannot cast `iterator` to `AsyncIterable<number, string, boolean>` because prope
 [incompatible-type]
 
    typescript_iterator.js:8:1
-   8| iterator as AsyncIterable<number, string, boolean>; // ERROR: missing async iterator method
-      ^^^^^^^^
+     8| iterator as AsyncIterable<number, string, boolean>; // ERROR: missing async iterator method
+        ^^^^^^^^
 
 References:
-   typescript_iterator.js:2:17
-   2| const iterator: AsyncIterator<number, string, boolean> = {next};
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   typescript_iterator.js:8:13
-   8| iterator as AsyncIterable<number, string, boolean>; // ERROR: missing async iterator method
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:208:11
+   208| interface AsyncIterator<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:210:11
+   210| interface AsyncIterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- typescript_iterator.js:15:16
@@ -356,16 +356,16 @@ Cannot call `returnMethod` with `1` bound to `value` because: [incompatible-type
    `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
 
    typescript_iterator.js:15:16
-   15|   returnMethod(1); // ERROR
-                      ^ [1]
+    15|   returnMethod(1); // ERROR
+                       ^ [1]
 
 References:
    typescript_iterator.js:2:39
-    2| const iterator: AsyncIterator<number, string, boolean> = {next};
-                                             ^^^^^^ [2]
-   <BUILTINS>/lib.es2018.asynciterable.js:32:31
-   32|     return?(value?: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
-                                     ^^^^^^^^^^^^^^^^^^^^ [3]
+     2| const iterator: AsyncIterator<number, string, boolean> = {next};
+                                              ^^^^^^ [2]
+   <BUILTINS>/misc.js:391:11
+   391| interface PromiseLike<out T> {}
+                  ^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- typescript_iterator.js:36:5

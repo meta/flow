@@ -775,7 +775,6 @@ mod fix_errors_command {
                         flow_typing_errors::intermediate_error::make_intermediate_error(
                             |aloc: &flow_aloc::ALoc| loc_of_aloc(aloc),
                             false,
-                            cx.no_reposition(),
                             &error,
                             |file| cx.is_global_libdef(file),
                         )

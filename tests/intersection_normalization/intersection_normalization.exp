@@ -306,9 +306,9 @@ Cannot cast `'other'` to `StringLiteral` because `"other"` [1] is incompatible w
         ^^^^^^^ [1]
 
 References:
-   test.js:156:12
-   156| 'other' as StringLiteral; // ERROR: string singleton is preserved
-                   ^^^^^^^^^^^^^ [2]
+   test.js:154:31
+   154| type StringLiteral = string & 'literal';
+                                      ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:160:1
@@ -320,9 +320,9 @@ Cannot cast `41` to `NumberLiteral` because `41` [1] is incompatible with `42` [
         ^^ [1]
 
 References:
-   test.js:160:7
-   160| 41 as NumberLiteral; // ERROR: number singleton is preserved
-              ^^^^^^^^^^^^^ [2]
+   test.js:158:31
+   158| type NumberLiteral = number & 42;
+                                      ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:164:1
@@ -334,9 +334,9 @@ Cannot cast `41n` to `BigIntLiteral` because `41n` [1] is incompatible with `42n
         ^^^ [1]
 
 References:
-   test.js:164:8
-   164| 41n as BigIntLiteral; // ERROR: bigint singleton is preserved
-               ^^^^^^^^^^^^^ [2]
+   test.js:162:31
+   162| type BigIntLiteral = bigint & 42n;
+                                      ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:168:1
@@ -348,9 +348,9 @@ Cannot cast `false` to `BooleanLiteral` because `false` [1] is incompatible with
         ^^^^^ [1]
 
 References:
-   test.js:168:10
-   168| false as BooleanLiteral; // ERROR: boolean singleton is preserved
-                 ^^^^^^^^^^^^^^ [2]
+   test.js:166:33
+   166| type BooleanLiteral = boolean & true;
+                                        ^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:202:33

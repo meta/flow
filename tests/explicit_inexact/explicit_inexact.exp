@@ -7,9 +7,9 @@ Cannot cast `x` to `{}` because inexact `U` [1] is incompatible with exact `{}` 
       ^
 
 References:
-   test.js:5:18
-   5| declare const x: U;
-                       ^ [1]
+   test.js:3:10
+   3| type U = {foo: number, ...};
+               ^^^^^^^^^^^^^^^^^^ [1]
    test.js:8:6
    8| x as {}; // Error, inexact vs. exact
            ^^ [2]
@@ -25,9 +25,9 @@ extra props. [incompatible-type]
       ^
 
 References:
-   test.js:5:18
-   5| declare const x: U;
-                       ^ [1]
+   test.js:3:10
+   3| type U = {foo: number, ...};
+               ^^^^^^^^^^^^^^^^^^ [1]
    test.js:8:6
    8| x as {}; // Error, inexact vs. exact
            ^^ [2]

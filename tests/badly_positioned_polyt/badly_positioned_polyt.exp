@@ -5,12 +5,15 @@ Cannot instantiate `SyntheticKeyboardEvent` because in type argument `T`: `C1` [
 
    concretize.js:7:47
    7| function _onKeyDown(e: SyntheticKeyboardEvent<C1>): void {}; // error: C1 is not an event target
-                                                    ^^ [1]
+                                                    ^^
 
 References:
-   flow-typed/libdefs.js:2:52
-   2| declare class SyntheticKeyboardEvent<out T extends B = B> {}
-                                                         ^ [2]
+   concretize.js:6:7
+   6| class C1 extends React.Component<Props> {};
+            ^^ [1]
+   flow-typed/libdefs.js:1:21
+   1| declare opaque type B;
+                          ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- concretize.js:8:16
@@ -26,12 +29,12 @@ References:
    flow-typed/libdefs.js:2:42
    2| declare class SyntheticKeyboardEvent<out T extends B = B> {}
                                                ^ [1]
-   concretize.js:7:47
-   7| function _onKeyDown(e: SyntheticKeyboardEvent<C1>): void {}; // error: C1 is not an event target
-                                                    ^^ [2]
-   flow-typed/libdefs.js:2:56
-   2| declare class SyntheticKeyboardEvent<out T extends B = B> {}
-                                                             ^ [3]
+   concretize.js:6:7
+   6| class C1 extends React.Component<Props> {};
+            ^^ [2]
+   flow-typed/libdefs.js:1:21
+   1| declare opaque type B;
+                          ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:21:2
@@ -77,9 +80,12 @@ Cannot instantiate `Y` because in type argument `Context`: property `context` is
 
    test.js:30:5
    30|   Y<Context, Props> // error: Context is not known to have a `context` property
-           ^^^^^^^ [1]
+           ^^^^^^^
 
 References:
+   test.js:28:19
+   28|   Context extends {},
+                         ^^ [1]
    test.js:23:24
    23| type Y<Context extends {readonly context: unknown, ...}, Props> = {
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]

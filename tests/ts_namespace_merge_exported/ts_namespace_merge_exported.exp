@@ -24,9 +24,9 @@ Cannot cast empty string to `Size` because `""` [1] is incompatible with `number
        ^^ [1]
 
 References:
-   test.js:13:7
-   13| '' as Size; // ERROR
-             ^^^^ [2]
+   lib/modules.d.ts:13:17
+   13|     const size: number;
+                       ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:17:1
@@ -56,9 +56,9 @@ Cannot cast empty string to `LocalSize` because `""` [1] is incompatible with `n
        ^^ [1]
 
 References:
-   test.js:19:7
-   19| '' as LocalSize; // ERROR
-             ^^^^^^^^^ [2]
+   exporter.ts:12:15
+   12|   const size: number;
+                     ^^^^^^ [2]
 
 
 

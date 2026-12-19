@@ -15,6 +15,23 @@ References:
 
 Error ---------------------------------------------------------------------------------- chained_eval_walk_depth.js:41:1
 
+Cannot cast `ref` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   chained_eval_walk_depth.js:41:1
+    41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
+        ^^^
+
+References:
+   <BUILTINS>/react.js:108:23
+   108|     | ((instance: T | null) => void | (() => void))
+                              ^^^^ [1]
+   chained_eval_walk_depth.js:41:8
+    41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
+               ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- chained_eval_walk_depth.js:41:1
+
 Cannot cast `ref` to `empty` because `Handler` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    chained_eval_walk_depth.js:41:1
@@ -22,26 +39,9 @@ Cannot cast `ref` to `empty` because `Handler` [1] is incompatible with `empty` 
        ^^^
 
 References:
-   chained_eval_walk_depth.js:36:20
-   36| declare const ref: React.ElementRef<typeof Container>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   chained_eval_walk_depth.js:41:8
-   41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
-              ^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------- chained_eval_walk_depth.js:41:1
-
-Cannot cast `ref` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   chained_eval_walk_depth.js:41:1
-   41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
-       ^^^
-
-References:
-   chained_eval_walk_depth.js:36:20
-   36| declare const ref: React.ElementRef<typeof Container>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   chained_eval_walk_depth.js:30:7
+   30| class Handler extends React.Component<Readonly<{isVisible: boolean, relay: unknown}>> {
+             ^^^^^^^ [1]
    chained_eval_walk_depth.js:41:8
    41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
               ^^^^^ [2]
@@ -274,9 +274,9 @@ References:
    contextual_ctor.js:11:29
    11|   class SearchableEntry<out TAuxiliaryData = unknown> {
                                    ^^^^^^^^^^^^^^ [2]
-   contextual_ctor.js:44:51
-   44|   const bad: AbstractSearchSource<SearchableEntry<TemplateEntry>, void> =
-                                                         ^^^^^^^^^^^^^ [4]
+   contextual_ctor.js:27:24
+   27|   type TemplateEntry = {uid: string, text: string};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------ contextual_ctor.js:64:5
@@ -503,9 +503,9 @@ Cannot cast `3` to `ConditionalNoInferToplevel<string>` because `3` [1] is incom
        ^ [1]
 
 References:
-   no_infer.js:19:6
+   no_infer.js:19:33
    19| 3 as ConditionalNoInferToplevel<string>; // error: number ~> string
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                                       ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- no_infer.js:23:1
@@ -518,9 +518,9 @@ Cannot cast `3` to `ConditionalNoInferNested<string>` because `3` [1] is incompa
        ^ [1]
 
 References:
-   no_infer.js:23:6
+   no_infer.js:23:31
    23| 3 as ConditionalNoInferNested<string>; // error: number ~> string
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                                     ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- no_infer.js:30:7
@@ -547,9 +547,9 @@ Cannot call `f6` with object literal bound to `v2` because in property `a`: `3` 
                        ^ [1]
 
 References:
-   no_infer.js:34:32
-   34|   v2: NoInfer<{[K in keyof T]: T[K]}>
-                                      ^^^^ [2]
+   no_infer.js:37:8
+   37| f6({a: ''}, {a: 3}); // error: number ~> string
+              ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ no_infer.js:44:16
@@ -995,9 +995,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 
    upper_non_t.js:30:52
     30| declare function ElementRef<T>(x: React.ElementRef<T>): T; // error: T is not known to be an element type
-                                                           ^ [1]
+                                                           ^
 
 References:
+   upper_non_t.js:30:29
+    30| declare function ElementRef<T>(x: React.ElementRef<T>): T; // error: T is not known to be an element type
+                                    ^ [1]
    <BUILTINS>/react.js:132:64
    132|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
                                                                        ^^^^^^^^^^^^^^^^^^^ [2]
@@ -1295,13 +1298,13 @@ Error --------------------------------------------------------------------------
 Cannot get `r1.bad` because property `bad` is missing in `Array<string>` [1]. [prop-missing]
 
    upper_non_t.js:99:6
-   99|   r1.bad; // error
-            ^^^
+     99|   r1.bad; // error
+              ^^^
 
 References:
-   upper_non_t.js:95:32
-   95|   const r1 = ArrRest(...([] as Array<string>)); // ok
-                                      ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- upper_non_t.js:103:3

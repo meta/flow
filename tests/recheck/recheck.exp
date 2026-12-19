@@ -194,12 +194,12 @@ Cannot assign `x` to `y` because `B` [1] is incompatible with `A` [2]. [incompat
                         ^
 
 References:
-   d1.js:5:15
-   5| export var x: B = new B;
-                    ^ [1]
-   d2.js:4:15
-   4| export var y: A = x;
-                    ^ [2]
+   d1.js:4:14
+   4| export class B {}
+                   ^ [1]
+   d1.js:3:14
+   3| export class A {}
+                   ^ [2]
 
 
 
@@ -368,9 +368,9 @@ Cannot get `x.p` because property `p` is missing in `LibK` [1]. [prop-missing]
         ^
 
 References:
-   k.js:3:18
-   3| declare const x: LibK;
-                       ^^^^ [1]
+   lib/libk1.js:1:13
+   1| type LibK = {...}
+                  ^^^^^ [1]
 
 
 
@@ -401,9 +401,9 @@ Cannot get `x.p` because property `p` is missing in `LibK` [1]. [prop-missing]
         ^
 
 References:
-   k.js:3:18
-   3| declare const x: LibK;
-                       ^^^^ [1]
+   lib/libk1.js:1:13
+   1| type LibK = {...}
+                  ^^^^^ [1]
 
 
 

@@ -153,9 +153,9 @@ Cannot get `x[0]` because property `0` is missing in `Number` [1]. [prop-missing
                ^
 
 References:
-   undefined2.js:14:15
-   14|   function(x: number) {
-                     ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- undefined2.js:27:5

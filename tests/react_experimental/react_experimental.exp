@@ -51,16 +51,16 @@ Cannot cast `startTransition` to `boolean` because `React.TransitionStartFunctio
 `boolean` [2]. [incompatible-type]
 
    useTransition_hook.js:13:1
-     13| startTransition as boolean; // Error: function type is incompatible with boolean
-         ^^^^^^^^^^^^^^^
+    13| startTransition as boolean; // Error: function type is incompatible with boolean
+        ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1820:45
-   1820|     declare hook useTransition(): [boolean, TransitionStartFunction];
-                                                     ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:483:34
+   483|   type TransitionStartFunction = (callback: TransitionFunction) => void;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    useTransition_hook.js:13:20
-     13| startTransition as boolean; // Error: function type is incompatible with boolean
-                            ^^^^^^^ [2]
+    13| startTransition as boolean; // Error: function type is incompatible with boolean
+                           ^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- useTransition_hook.js:16:1

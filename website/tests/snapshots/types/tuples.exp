@@ -167,13 +167,13 @@ Error --------------------------------------------------------------------------
 Cannot call `tuple.push` because property `push` is missing in `ReadonlyArray<number>` [1]. [prop-missing]
 
    -:5:7
-   5| tuple.push(3); // Error!
-            ^^^^
+      5| tuple.push(3); // Error!
+               ^^^^
 
 References:
-   -:2:14
-   2| const tuple: [number, number] = [1, 2];
-                   ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Found 1 error
@@ -260,9 +260,9 @@ Cannot cast array literal to `Required<AllOptional>` because `Readonly<[]>` [1] 
       ^^ [1]
 
 References:
-   -:6:16
-   6| [] as Required<AllOptional>; // ERROR: like `[a: number, b: string]` now
-                     ^^^^^^^^^^^ [2]
+   -:5:20
+   5| type AllOptional = [a?: number, b?: string];
+                         ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error

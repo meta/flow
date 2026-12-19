@@ -12,9 +12,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
        ^^^^^^^^ [1]
 
 References:
-   recursive.js:2:63
-   2| export type Value = void | null | boolean | number | string | Aggregate;
-                                                                    ^^^^^^^^^ [2]
+   recursive.js:4:25
+                              v
+   4| export type Aggregate = {
+   5|   readonly [key: string]: Value,
+   6| };
+      ^ [2]
    recursive.js:2:35
    2| export type Value = void | null | boolean | number | string | Aggregate;
                                         ^^^^^^^ [3]

@@ -189,16 +189,16 @@ exists in `interface {readonly length: number; [iterator](): IteratorObject<stri
 [incompatible-type]
 
    array_lib.js:80:3
-   80|   arrayLike as $ArrayLike<string>; // ERROR
-         ^^^^^^^^^
+    80|   arrayLike as $ArrayLike<string>; // ERROR
+          ^^^^^^^^^
 
 References:
-   array_lib.js:75:20
-   75|   const arrayLike: ArrayLike<string> = {0: 'hello', length: 1};
-                          ^^^^^^^^^^^^^^^^^ [1]
-   array_lib.js:80:16
-   80|   arrayLike as $ArrayLike<string>; // ERROR
-                      ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:286:11
+   286| interface ArrayLike<out T> {}
+                  ^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:292:22
+   292| type $ArrayLike<T> = interface {readonly [indexer: number]: T; [Symbol.iterator](): IteratorObject<T>; readonly length: number;};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- array_lib.js:96:57
@@ -313,9 +313,9 @@ References:
    array_lib.js:166:27
    166|   declare const readonly: ReadonlyArray<number>;
                                   ^^^^^^^^^^^^^^^^^^^^^ [1]
-   array_lib.js:185:15
-   185|   readonly as MutableNumericIndexer; // ERROR
-                      ^^^^^^^^^^^^^^^^^^^^^ [2]
+   array_lib.js:181:13
+   181|   interface MutableNumericIndexer {
+                    ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------------- at.js:6:5
@@ -484,16 +484,16 @@ Cannot assign `arr1.flat()` to `result1_3` because in array element: `number` [1
 [incompatible-type]
 
    flat.js:5:42
-    5| const result1_3: ReadonlyArray<string> = arr1.flat(); // Error
-                                                ^^^^^^^^^^^
+   5| const result1_3: ReadonlyArray<string> = arr1.flat(); // Error
+                                               ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:77:8
-   77|     ): FlatArray<A, D>[];
-              ^^^^^^^^^^^^^^^ [1]
+   flat.js:1:15
+   1| const arr1 = [1];
+                    ^ [1]
    flat.js:5:32
-    5| const result1_3: ReadonlyArray<string> = arr1.flat(); // Error
-                                      ^^^^^^ [2]
+   5| const result1_3: ReadonlyArray<string> = arr1.flat(); // Error
+                                     ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- flat.js:9:34
@@ -708,26 +708,26 @@ Cannot cast `identity` to `string` because `Receiver` [1] is incompatible with `
       ^^^^^^^^
 
 References:
-   generic_receiver.js:1:29
-   1| export const localReceiver: Receiver = receiver;
-                                  ^^^^^^^^ [1]
+   receiver_lib.js:1:11
+   1| interface Receiver {
+                ^^^^^^^^ [1]
    generic_receiver.js:5:13
    5| identity as string; // ERROR
                   ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ generic_receiver.js:7:1
+Error ----------------------------------------------------------------------------------------- generic_receiver.js:7:15
 
 Cannot call `localReceiver.requiresString` because `Receiver` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   generic_receiver.js:7:1
+   generic_receiver.js:7:15
    7| localReceiver.requiresString(); // ERROR
-      ^^^^^^^^^^^^^
+                    ^^^^^^^^^^^^^^
 
 References:
-   generic_receiver.js:1:29
-   1| export const localReceiver: Receiver = receiver;
-                                  ^^^^^^^^ [1]
+   receiver_lib.js:1:11
+   1| interface Receiver {
+                ^^^^^^^^ [1]
    receiver_lib.js:6:24
    6|   requiresString(this: string): number;
                              ^^^^^^ [2]
@@ -794,26 +794,26 @@ Cannot cast `identity` to `string` because `Receiver` [1] is incompatible with `
       ^^^^^^^^
 
 References:
-   generic_receiver.js:1:29
-   1| export const localReceiver: Receiver = receiver;
-                                  ^^^^^^^^ [1]
+   receiver_lib.js:1:11
+   1| interface Receiver {
+                ^^^^^^^^ [1]
    generic_receiver_import.js:5:13
    5| identity as string; // ERROR
                   ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------- generic_receiver_import.js:7:1
+Error ---------------------------------------------------------------------------------- generic_receiver_import.js:7:15
 
 Cannot call `localReceiver.requiresString` because `Receiver` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   generic_receiver_import.js:7:1
+   generic_receiver_import.js:7:15
    7| localReceiver.requiresString(); // ERROR
-      ^^^^^^^^^^^^^
+                    ^^^^^^^^^^^^^^
 
 References:
-   generic_receiver.js:1:29
-   1| export const localReceiver: Receiver = receiver;
-                                  ^^^^^^^^ [1]
+   receiver_lib.js:1:11
+   1| interface Receiver {
+                ^^^^^^^^ [1]
    receiver_lib.js:6:24
    6|   requiresString(this: string): number;
                              ^^^^^^ [2]
@@ -975,9 +975,9 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^^^^^^^
 
 References:
-   stored_flatmap.js:13:55
+   stored_flatmap.js:13:19
    13| const filtered = [1, 2].flatMap(value => value > 1 ? [value] : []);
-                                                             ^^^^^ [1]
+                         ^ [1]
    stored_flatmap.js:15:13
    15| filtered as string[]; // ERROR
                    ^^^^^^ [2]
@@ -1004,9 +1004,9 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^^^^
 
 References:
-   stored_flatmap.js:17:15
+   stored_flatmap.js:17:16
    17| const mixed = [1, 2].flatMap(value => value > 1 ? [value] : value);
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                      ^ [1]
    stored_flatmap.js:19:10
    19| mixed as string[]; // ERROR
                 ^^^^^^ [2]
@@ -1052,13 +1052,13 @@ Error --------------------------------------------------------------------------
 Cannot call `flat.push` because in array element: `"wrong"` [1] is incompatible with `number` [2]. [incompatible-type]
 
    typescript_flat.js:6:11
-    6| flat.push('wrong'); // ERROR
-                 ^^^^^^^ [1]
+   6| flat.push('wrong'); // ERROR
+                ^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2019.array.js:77:8
-   77|     ): FlatArray<A, D>[];
-              ^^^^^^^^^^^^^^^ [2]
+   typescript_flat.js:1:23
+   1| declare const nested: number[][];
+                            ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ typescript_flat.js:10:1

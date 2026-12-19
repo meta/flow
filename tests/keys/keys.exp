@@ -62,20 +62,20 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- errors.js:9:1
 
-Cannot cast `k` to `"c"` because in at least one member of `K` [1]: `"a"` [2] is incompatible with `"c"` [3].
+Cannot cast `k` to `"c"` because in at least one member of `K` [1]: `"a"` [1] is incompatible with `"c"` [2].
 [incompatible-type]
 
    errors.js:9:1
    9| k as 'c';
-      ^ [2]
+      ^
 
 References:
-   errors.js:8:18
-   8| declare const k: K;
-                       ^ [1]
+   errors.js:7:10
+   7| type K = keyof typeof O;
+               ^^^^^^^^^^^^^^ [1]
    errors.js:9:6
    9| k as 'c';
-           ^^^ [3]
+           ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- errors.js:10:1
@@ -87,9 +87,9 @@ Cannot cast `'c'` to `K` because property `c` is missing in object literal [1]. 
        ^^^
 
 References:
-   errors.js:10:8
-   10| 'c' as K;
-              ^ [1]
+   errors.js:6:11
+    6| const O = {a: 1, b: 2};
+                 ^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- instance.js:21:1
@@ -101,9 +101,9 @@ Cannot cast `'missing'` to `T` because property `missing` is missing in `B` [1].
        ^^^^^^^^^
 
 References:
-   instance.js:21:14
-   21| 'missing' as T; // Error
-                    ^ [1]
+   instance.js:8:7
+    8| class B extends A {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- instance.js:23:1
@@ -115,9 +115,9 @@ Cannot cast `'bMethod'` to `T` because property `bMethod` is missing in `B` [1].
        ^^^^^^^^^
 
 References:
-   instance.js:23:14
-   23| 'bMethod' as T; // Error: methods are on proto
-                    ^ [1]
+   instance.js:8:7
+    8| class B extends A {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- instance.js:25:1
@@ -129,9 +129,9 @@ Cannot cast `'aOne'` to `T` because property `aOne` (did you mean `bOne`?) is mi
        ^^^^^^
 
 References:
-   instance.js:25:11
-   25| 'aOne' as T; // Error: non-own field
-                 ^ [1]
+   instance.js:8:7
+    8| class B extends A {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- instance.js:26:1
@@ -143,9 +143,9 @@ Cannot cast `'aMethod'` to `T` because property `aMethod` is missing in `B` [1].
        ^^^^^^^^^
 
 References:
-   instance.js:26:14
-   26| 'aMethod' as T; // Error: non-own field
-                    ^ [1]
+   instance.js:8:7
+    8| class B extends A {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ interface.js:19:1
@@ -171,9 +171,9 @@ Cannot cast `'xxx'` to `keyof WithProps` because property `xxx` is missing in `W
        ^^^^^
 
 References:
-   interface.js:22:16
-   22| 'xxx' as keyof WithProps; // ERROR
-                      ^^^^^^^^^ [1]
+   interface.js:5:11
+    5| interface WithProps {
+                 ^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ interface.js:26:1
@@ -209,12 +209,12 @@ References:
 
 Error --------------------------------------------------------------------------------------------- intersection.js:12:1
 
-Cannot cast `k` to `"b"` because in at least one member of `"a" | "b"` [1]: `"a"` [2] is incompatible with `"b"` [3].
+Cannot cast `k` to `"b"` because in at least one member of `"a" | "b"` [1]: `"a"` [1] is incompatible with `"b"` [2].
 [incompatible-type]
 
    intersection.js:12:1
    12| k as 'b'; // error: 'a' is a key too
-       ^ [2]
+       ^
 
 References:
    intersection.js:9:18
@@ -222,7 +222,7 @@ References:
                         ^^^^^^^^^^^^^ [1]
    intersection.js:12:6
    12| k as 'b'; // error: 'a' is a key too
-            ^^^ [3]
+            ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:16:1
@@ -234,9 +234,9 @@ Cannot cast `'a'` to `Without<keyof (A & B), "a">` because `"a"` [1] is incompat
        ^^^ [1]
 
 References:
-   intersection.js:16:8
+   intersection.js:16:16
    16| 'a' as Without<keyof (A & B), 'a'>; // error
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                      ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:20:3
@@ -255,12 +255,12 @@ References:
 
 Error -------------------------------------------------------------------------------------------- intersection.js:29:10
 
-Cannot return `key` because in at least one member of `"d" | "c"` [1]: `"d"` [2] is incompatible with `"c"` [3].
+Cannot return `key` because in at least one member of `"d" | "c"` [1]: `"d"` [1] is incompatible with `"c"` [2].
 [incompatible-type]
 
    intersection.js:29:10
    29|   return key; // error: 'd' is a key too
-                ^^^ [2]
+                ^^^
 
 References:
    intersection.js:28:46
@@ -268,17 +268,17 @@ References:
                                                     ^^^^^^^^^^^^^^^^^^^^^^^ [1]
    intersection.js:28:72
    28| function bounded<T extends {d: number}>(key: keyof (T & {c: number})): 'c' {
-                                                                              ^^^ [3]
+                                                                              ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:36:1
 
-Cannot cast `opt` to `"c"` because in at least one member of `"d" | "c"` [1]: `"d"` [2] is incompatible with `"c"` [3].
+Cannot cast `opt` to `"c"` because in at least one member of `"d" | "c"` [1]: `"d"` [1] is incompatible with `"c"` [2].
 [incompatible-type]
 
    intersection.js:36:1
    36| opt as 'c'; // error: 'd' is a key too
-       ^^^ [2]
+       ^^^
 
 References:
    intersection.js:35:20
@@ -286,7 +286,7 @@ References:
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    intersection.js:36:8
    36| opt as 'c'; // error: 'd' is a key too
-              ^^^ [3]
+              ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:41:1
@@ -343,9 +343,12 @@ Cannot cast `str` to `keyof SymDict` because `string` [1] is incompatible with `
 
    keys.js:43:3
    43|   str as keyof SymDict; // Error: Strings are not allowed
-         ^^^ [1]
+         ^^^
 
 References:
+   keys.js:42:33
+   42| function testKeysOfSymDict(str: string, sym: symbol) {
+                                       ^^^^^^ [1]
    keys.js:41:23
    41| type SymDict = {[key: symbol]: unknown};
                              ^^^^^^ [2]
@@ -357,9 +360,12 @@ Cannot cast `str` to `keyof SymDict` because `string` [1] is incompatible with `
 
    keys.js:45:5
    45|     str as keyof SymDict; // Error: Truthy strings are not allowed
-           ^^^ [1]
+           ^^^
 
 References:
+   keys.js:42:33
+   42| function testKeysOfSymDict(str: string, sym: symbol) {
+                                       ^^^^^^ [1]
    keys.js:41:23
    41| type SymDict = {[key: symbol]: unknown};
                              ^^^^^^ [2]
@@ -403,9 +409,9 @@ Cannot cast `str` to `keyof ObjLit` because an index signature declaring the exp
          ^^^
 
 References:
-   keys.js:55:16
-   55|   str as keyof ObjLit; // Error: string -> keys of ObjLit
-                      ^^^^^^ [1]
+   keys.js:53:15
+   53| type ObjLit = {hi: unknown};
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:57:5
@@ -418,9 +424,9 @@ Cannot cast `str` to `keyof ObjLit` because an index signature declaring the exp
            ^^^
 
 References:
-   keys.js:57:18
-   57|     str as keyof ObjLit; // Error: truthy string -> keys of ObjLit
-                        ^^^^^^ [1]
+   keys.js:53:15
+   53| type ObjLit = {hi: unknown};
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:61:3
@@ -432,9 +438,9 @@ Cannot cast `123` to `keyof ObjLit` because `123` [1] is incompatible with `keyo
          ^^^ [1]
 
 References:
-   keys.js:61:10
-   61|   123 as keyof ObjLit; // Error: number -> keys of ObjLit
-                ^^^^^^^^^^^^ [2]
+   keys.js:53:15
+   53| type ObjLit = {hi: unknown};
+                     ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- keys.js:69:10
@@ -488,52 +494,52 @@ References:
                                                             ^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- keys.js:79:12
+Error ---------------------------------------------------------------------------------------------------- keys.js:79:10
 
 Cannot get `o[k]` because `number` [1] is incompatible with `keyof T` [2]. [incompatible-type]
 
-   keys.js:79:12
+   keys.js:79:10
    79|   return o[k]; // Error
-                  ^
+                ^^^^
 
 References:
-   keys.js:78:96
+   keys.js:78:49
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
-                                                                                                      ^ [1]
+                                                       ^ [1]
    keys.js:78:75
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
                                                                                  ^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- keys.js:79:12
+Error ---------------------------------------------------------------------------------------------------- keys.js:79:10
 
 Cannot get `o[k]` because `string` [1] is incompatible with `keyof T` [2]. [incompatible-type]
 
-   keys.js:79:12
+   keys.js:79:10
    79|   return o[k]; // Error
-                  ^
+                ^^^^
 
 References:
-   keys.js:78:96
+   keys.js:78:49
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
-                                                                                                      ^ [1]
+                                                       ^ [1]
    keys.js:78:75
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
                                                                                  ^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- keys.js:79:12
+Error ---------------------------------------------------------------------------------------------------- keys.js:79:10
 
 Cannot get `o[k]` because `symbol` [1] is incompatible with `keyof T` [2]. [incompatible-type]
 
-   keys.js:79:12
+   keys.js:79:10
    79|   return o[k]; // Error
-                  ^
+                ^^^^
 
 References:
-   keys.js:78:96
+   keys.js:78:49
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
-                                                                                                      ^ [1]
+                                                       ^ [1]
    keys.js:78:75
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
                                                                                  ^^^^^^^ [2]
@@ -548,9 +554,9 @@ Cannot cast `'b'` to `keyof RecursiveUnion<string>` because property `b` is miss
        ^^^
 
 References:
-   recursive.js:15:14
-   15| 'b' as keyof RecursiveUnion<string>; // ERROR
-                    ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   recursive.js:10:50
+   10| type RecursiveUnion<X> = Id<RecursiveUnion<X>> | {a: 1};
+                                                        ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- recursive.js:25:35
@@ -572,9 +578,9 @@ Cannot cast `s` to `keyof ObjLit` because an index signature declaring the expec
        ^
 
 References:
-   suppressions.js:29:12
-   29| s as keyof ObjLit; // Error: prop-missing
-                  ^^^^^^ [1]
+   suppressions.js:7:15
+    7| type ObjLit = {foo: string};
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- suppressions.js:30:1
@@ -587,9 +593,9 @@ Cannot cast `s` to `keyof Cls` because an index signature declaring the expected
        ^
 
 References:
-   suppressions.js:30:12
-   30| s as keyof Cls; // Error: prop-missing
-                  ^^^ [1]
+   suppressions.js:8:15
+    8| declare class Cls {
+                     ^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:11:1
@@ -618,9 +624,9 @@ Cannot cast `'a'` to `keyof (A | B)` because property `a` is missing in `B` [1].
        ^^^
 
 References:
-   union.js:12:19
-   12| 'a' as keyof (A | B); // error: 'a' is not a key of B
-                         ^ [1]
+   union.js:7:10
+    7| type B = {type: 'b', b: number, x: string};
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:16:1
@@ -633,9 +639,9 @@ Cannot cast `'a'` to `Without<keyof (A | B), "x">` because `"a"` [1] is incompat
        ^^^ [1]
 
 References:
-   union.js:16:8
+   union.js:16:16
    16| 'a' as Without<keyof (A | B), 'x'>; // error
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                      ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:21:3
@@ -647,9 +653,9 @@ Cannot get `p.a` because property `a` is missing in `{type: A["type"]}` [1]. [pr
          ^
 
 References:
-   union.js:19:18
-   19| declare const p: Select<A | B, Without<keyof (A | B), 'x'>>; // ok
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   union.js:18:37
+   18| type Select<T, K extends keyof T> = {[P in K]: T[P]};
+                                           ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:26:1

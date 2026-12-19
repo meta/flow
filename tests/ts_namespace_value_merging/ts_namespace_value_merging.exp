@@ -89,9 +89,9 @@ Cannot cast `path.posix.parse(...)` to `number` because `path.ParsedPath` [1] is
       ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   lib/modules.d.ts:7:39
-   7|         function parse(path: string): ParsedPath;
-                                            ^^^^^^^^^^ [1]
+   lib/modules.d.ts:4:19
+   4|         interface ParsedPath {
+                        ^^^^^^^^^^ [1]
    test.js:8:25
    8| path.posix.parse('') as number; // ERROR
                               ^^^^^^ [2]

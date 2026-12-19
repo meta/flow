@@ -689,27 +689,30 @@ References:
                                                      ^ [1]
 
 
-Error --------------------------------------------------------------------------------------------- consistency.js:99:23
+Error --------------------------------------------------------------------------------------------- consistency.js:99:10
 
 Cannot return `x instanceof A` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of `x` [3] at the return expression `x instanceof A` [4] needs to be compatible with the guard type `B` [2].
+The type of `x` [3] at the return expression `x instanceof A` [4] needs to be compatible with the guard type `B` [5].
 See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
-   consistency.js:99:23
-   99|   return x instanceof A; // error A ~> B
-                             ^ [1]
-
-References:
-   consistency.js:98:47
-   98| function instanceof_error_2(x: unknown): x is B {
-                                                     ^ [2]
-   consistency.js:98:29
-   98| function instanceof_error_2(x: unknown): x is B {
-                                   ^ [3]
    consistency.js:99:10
    99|   return x instanceof A; // error A ~> B
                 ^^^^^^^^^^^^^^ [4]
+
+References:
+   consistency.js:3:7
+    3| class A {}
+             ^ [1]
+   consistency.js:4:7
+    4| class B extends A {}
+             ^ [2]
+   consistency.js:98:29
+   98| function instanceof_error_2(x: unknown): x is B {
+                                   ^ [3]
+   consistency.js:98:47
+   98| function instanceof_error_2(x: unknown): x is B {
+                                                     ^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- consistency.js:125:10
@@ -841,27 +844,30 @@ References:
                                                    ^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- consistency.js:176:25
+Error -------------------------------------------------------------------------------------------- consistency.js:176:12
 
 Cannot return `x instanceof A` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of `x` [3] at the return expression `x instanceof A` [4] needs to be compatible with the guard type `B` [2].
+The type of `x` [3] at the return expression `x instanceof A` [4] needs to be compatible with the guard type `B` [5].
 See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
-   consistency.js:176:25
-   176|     return x instanceof A; // error A ~> B
-                                ^ [1]
-
-References:
-   consistency.js:174:58
-   174| function multi_return_one_branch_error(x: unknown): x is B {
-                                                                 ^ [2]
-   consistency.js:174:40
-   174| function multi_return_one_branch_error(x: unknown): x is B {
-                                               ^ [3]
    consistency.js:176:12
    176|     return x instanceof A; // error A ~> B
                    ^^^^^^^^^^^^^^ [4]
+
+References:
+   consistency.js:3:7
+     3| class A {}
+              ^ [1]
+   consistency.js:4:7
+     4| class B extends A {}
+              ^ [2]
+   consistency.js:174:40
+   174| function multi_return_one_branch_error(x: unknown): x is B {
+                                               ^ [3]
+   consistency.js:174:58
+   174| function multi_return_one_branch_error(x: unknown): x is B {
+                                                                 ^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- consistency.js:185:35
@@ -913,9 +919,9 @@ Cannot call `remote.#prop` because property `#prop` is missing in `Private_prope
                           ^^^^^
 
 References:
-   consistency.js:225:32
-   225|   test(value: unknown, remote: Private_property_1): implies value is string { // error number ~> string on predicate
-                                       ^^^^^^^^^^^^^^^^^^ [1]
+   consistency.js:209:7
+   209| class Private_property_1 {
+              ^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- consistency.js:226:12
@@ -950,12 +956,12 @@ Cannot cast `x` to `B` because property `b` is missing in `A` [1] but exists in 
            ^
 
 References:
-   disjoint_properties.js:6:24
-    6| function interfaces(x: A | B) {
-                              ^ [1]
-   disjoint_properties.js:10:10
-   10|     x as B; // error A ~> B
-                ^ [2]
+   disjoint_properties.js:3:19
+    3| declare interface A { type: 'A'; a: number }
+                         ^ [1]
+   disjoint_properties.js:4:19
+    4| declare interface B { type: 'B'; b: string }
+                         ^ [2]
 
 
 Error -------------------------------------------------------------------------------------- disjoint_properties.js:10:5
@@ -1013,12 +1019,12 @@ Cannot cast `x` to `C` because `HasKindD` [1] is incompatible with `C` [2]. [inc
            ^
 
 References:
-   disjoint_properties.js:25:24
-   25|   declare const x: C | HasKindD;
-                              ^^^^^^^^ [1]
-   disjoint_properties.js:29:10
-   29|     x as C; // error HasKindD ~> C
-                ^ [2]
+   disjoint_properties.js:24:21
+   24|   declare interface HasKindD { kind: 'd' }
+                           ^^^^^^^^ [1]
+   disjoint_properties.js:23:9
+   23|   class C { kind: 'c' = 'c'; }
+               ^ [2]
 
 
 Error -------------------------------------------------------------------------------------- disjoint_properties.js:36:5
@@ -1080,12 +1086,12 @@ Cannot cast `x` to `First` because `{bar: string}` [1] is incompatible with `Fir
            ^
 
 References:
-   generic_unions.js:8:25
-    8| >(x: First | SubFirst | Second, isFirst: (value: First | Second) => value is First) {
-                               ^^^^^^ [1]
-   generic_unions.js:13:10
-   13|     x as First; // error Second ~> First
-                ^^^^^ [2]
+   generic_unions.js:6:18
+    6|   Second extends {bar: string},
+                        ^^^^^^^^^^^^^ [1]
+   generic_unions.js:5:3
+    5|   First extends {foo: string},
+         ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- generic_unions.js:22:5
@@ -1100,9 +1106,9 @@ References:
    generic_unions.js:17:40
    17| function guard_is_type_param<T>(x: T | number, isT: (x: unknown) => x is T) {
                                               ^^^^^^ [1]
-   generic_unions.js:22:10
-   22|     x as T; // error number ~> T
-                ^ [2]
+   generic_unions.js:17:30
+   17| function guard_is_type_param<T>(x: T | number, isT: (x: unknown) => x is T) {
+                                    ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- generic_unions.js:30:5
@@ -1420,9 +1426,9 @@ Cannot cast `u1` to `4` because `number` [1] is incompatible with `4` [2]. [inco
           ^^
 
 References:
-   inferred.js:112:45
-   112|   const [t1, u1] = takesOverloadedPolyGuard(value, x => x === 4); // picks the first overload
-                                                    ^^^^^ [1]
+   inferred.js:111:24
+   111|   declare const value: number;
+                               ^^^^^^ [1]
    inferred.js:114:9
    114|   u1 as 4; // error number ~> 4: U is generalized, as in TypeScript
                 ^ [2]
@@ -1437,9 +1443,9 @@ Cannot cast `u1` to `3` because `number` [1] is incompatible with `3` [2]. [inco
           ^^
 
 References:
-   inferred.js:112:45
-   112|   const [t1, u1] = takesOverloadedPolyGuard(value, x => x === 4); // picks the first overload
-                                                    ^^^^^ [1]
+   inferred.js:111:24
+   111|   declare const value: number;
+                               ^^^^^^ [1]
    inferred.js:115:9
    115|   u1 as 3; // error 4 ~> 3
                 ^ [2]
@@ -1661,15 +1667,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
             ^^
 
 References:
-   intersect.js:71:45
-    71|   declare opaque type FbtResult: FbtClass & MixedEl;
-                                                    ^^^^^^^ [1]
+   intersect.js:70:23
+    70|   declare opaque type MixedEl: {...};
+                              ^^^^^^^ [1]
    intersect.js:100:11
    100|     el as empty; // error: FbtResult ~> empty
                   ^^^^^ [2]
-   intersect.js:71:34
-    71|   declare opaque type FbtResult: FbtClass & MixedEl;
-                                         ^^^^^^^^ [3]
+   intersect.js:67:17
+    67|   declare class FbtClass {
+                        ^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- intersect.js:106:5
@@ -1686,15 +1692,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
             ^
 
 References:
-   intersect.js:71:45
-    71|   declare opaque type FbtResult: FbtClass & MixedEl;
-                                                    ^^^^^^^ [1]
+   intersect.js:70:23
+    70|   declare opaque type MixedEl: {...};
+                              ^^^^^^^ [1]
    intersect.js:106:10
    106|     d as empty; // error: FbtResult ~> empty
                  ^^^^^ [2]
-   intersect.js:71:34
-    71|   declare opaque type FbtResult: FbtClass & MixedEl;
-                                         ^^^^^^^^ [3]
+   intersect.js:67:17
+    67|   declare class FbtClass {
+                        ^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- intersect.js:114:5
@@ -1853,15 +1859,15 @@ Cannot cast `baseMixin` to `empty` because: [incompatible-type]
             ^^^^^^^^^
 
 References:
-   intersect.js:161:44
-   161|   declare function isSub(x: unknown): x is Sub;
-                                                   ^^^ [1]
+   intersect.js:158:17
+   158|   declare class Sub extends Base { b: string }
+                        ^^^ [1]
    intersect.js:165:18
    165|     baseMixin as empty; // error: Sub & Base & {x: number, ...} is inhabited
                          ^^^^^ [2]
-   intersect.js:163:28
-   163|   declare const baseMixin: Base & {x: number, ...};
-                                   ^^^^ [3]
+   intersect.js:157:17
+   157|   declare class Base { a: number }
+                        ^^^^ [3]
    intersect.js:163:35
    163|   declare const baseMixin: Base & {x: number, ...};
                                           ^^^^^^^^^^^^^^^^ [4]
@@ -1878,9 +1884,9 @@ Cannot cast `callable` to `empty` because: [incompatible-type]
             ^^^^^^^^
 
 References:
-   intersect.js:167:28
-   167|   declare const callable: (CallableSub & (() => void)) | number;
-                                   ^^^^^^^^^^^ [1]
+   intersect.js:159:17
+   159|   declare class CallableSub extends Base { (): void }
+                        ^^^^^^^^^^^ [1]
    intersect.js:170:17
    170|     callable as empty; // error
                         ^^^^^ [2]
@@ -1902,18 +1908,18 @@ Cannot cast `callableOnly` to `empty` because: [incompatible-type]
             ^^^^^^^^^^^^
 
 References:
-   intersect.js:174:20
-   174|   type BaseExtra = Base & {extra: string, ...};
-                           ^^^^ [1]
+   intersect.js:157:17
+   157|   declare class Base { a: number }
+                        ^^^^ [1]
    intersect.js:178:21
    178|     callableOnly as empty; // error: inhabited by CallableSub with `extra`
                             ^^^^^ [2]
    intersect.js:174:27
    174|   type BaseExtra = Base & {extra: string, ...};
                                   ^^^^^^^^^^^^^^^^^^^^ [3]
-   intersect.js:176:31
-   176|   declare const callableOnly: CallableSub & (() => void);
-                                      ^^^^^^^^^^^ [4]
+   intersect.js:159:17
+   159|   declare class CallableSub extends Base { (): void }
+                        ^^^^^^^^^^^ [4]
    intersect.js:176:46
    176|   declare const callableOnly: CallableSub & (() => void);
                                                      ^^^^^^^^^^ [5]
@@ -1931,15 +1937,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
               ^
 
 References:
-   intersect.js:160:45
-   160|   declare function isBase(x: unknown): x is Base;
-                                                    ^^^^ [1]
+   intersect.js:157:17
+   157|   declare class Base { a: number }
+                        ^^^^ [1]
    intersect.js:190:12
    190|       x as empty; // error: T could be Base
                    ^^^^^ [2]
-   intersect.js:183:8
-   183|     x: T & {a: number, ...},
-               ^ [3]
+   intersect.js:182:25
+   182|   function genericMixin<T>(
+                                ^ [3]
    intersect.js:183:12
    183|     x: T & {a: number, ...},
                    ^^^^^^^^^^^^^^^^ [4]
@@ -1963,9 +1969,9 @@ References:
    intersect.js:193:12
    193|       x as empty; // error: T could be () => void
                    ^^^^^ [2]
-   intersect.js:183:8
-   183|     x: T & {a: number, ...},
-               ^ [3]
+   intersect.js:182:25
+   182|   function genericMixin<T>(
+                                ^ [3]
    intersect.js:183:12
    183|     x: T & {a: number, ...},
                    ^^^^^^^^^^^^^^^^ [4]
@@ -1985,9 +1991,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
               ^
 
 References:
-   intersect.js:184:8
-   184|     y: T & {__brand: 'Id'},
-               ^ [1]
+   intersect.js:182:25
+   182|   function genericMixin<T>(
+                                ^ [1]
    intersect.js:196:12
    196|       y as empty; // error: T could be string
                    ^^^^^ [2]
@@ -2010,9 +2016,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
               ^
 
 References:
-   intersect.js:185:8
-   185|     z: T & ?{a: number, ...},
-               ^ [1]
+   intersect.js:182:25
+   182|   function genericMixin<T>(
+                                ^ [1]
    intersect.js:199:12
    199|       z as empty; // error: ?{a: number, ...} allows null
                    ^^^^^ [2]
@@ -2401,12 +2407,12 @@ Cannot cast `m` to `OtherMessage` because `TextMessage` [1] is incompatible with
             ^
 
 References:
-   optional_calls.js:104:37
-   104| function nullableReceiverGuard(m: ?(TextMessage | OtherMessage)) {
-                                            ^^^^^^^^^^^ [1]
-   optional_calls.js:108:10
-   108|     m as OtherMessage; // ERROR: the call might not run
-                 ^^^^^^^^^^^^ [2]
+   optional_calls.js:18:15
+    18| declare class TextMessage extends Message {
+                      ^^^^^^^^^^^ [1]
+   optional_calls.js:21:15
+    21| declare class OtherMessage extends Message {
+                      ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ optional_calls.js:114:5
@@ -2806,24 +2812,21 @@ Cannot cast `x` to `B` because properties `foo` and `tag` of `A` [1] are not exa
 
 The above-mentioned two types must be the same because properties `foo` and `tag` are invariantly typed. To fix the
 error,
-- Either make `A` [3] and `B` [4] exactly the same
+- Either make `A` [1] and `B` [2] exactly the same
 - Or make properties `foo` and `tag` in `B` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    refinement.js:61:7
    61|       x as B; // error A ~> B
-             ^ [1]
+             ^
 
 References:
-   refinement.js:61:12
-   61|       x as B; // error A ~> B
-                  ^ [2]
    refinement.js:53:12
    53|   type A = { tag: 'A', foo: number };
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refinement.js:54:12
    54|   type B = { tag: 'B', foo: string };
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:72:7
@@ -2849,9 +2852,9 @@ References:
    refinement.js:70:59
    70|   declare function invalid_sentinel_key(x: unknown): x is {tag_: 'A', ...};
                                                                  ^^^^^^^^^^^^^^^^ [3]
-   refinement.js:72:12
-   72|       x as A; // error B & {tag_: 'A',...} ~> A
-                  ^ [4]
+   refinement.js:53:12
+   53|   type A = { tag: 'A', foo: number };
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:73:7
@@ -2877,9 +2880,9 @@ References:
    refinement.js:70:59
    70|   declare function invalid_sentinel_key(x: unknown): x is {tag_: 'A', ...};
                                                                  ^^^^^^^^^^^^^^^^ [3]
-   refinement.js:73:12
-   73|       x as B; // error A & {tag_: 'A',...} ~> B
-                  ^ [4]
+   refinement.js:54:12
+   54|   type B = { tag: 'B', foo: string };
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:86:7
@@ -2892,12 +2895,12 @@ incompatible with `{readonly foo: string, readonly tag: "B"}` [2]. [incompatible
              ^
 
 References:
-   refinement.js:81:20
-   81|   declare const x: A | B;
-                          ^ [1]
-   refinement.js:86:12
-   86|       x as B; // error A ~> B
-                  ^ [2]
+   refinement.js:78:21
+   78|   type A = Readonly<{ tag: 'A', foo: number }>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   refinement.js:79:21
+   79|   type B = Readonly<{ tag: 'B', foo: string }>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:97:7
@@ -2924,9 +2927,9 @@ References:
    refinement.js:95:68
    95|   declare function invalid_sentinel_key(x: unknown): x is Readonly<{tag_: 'A', ...}>;
                                                                           ^^^^^^^^^^^^^^^^ [3]
-   refinement.js:97:12
-   97|       x as A; // error B & {+tag_: 'A',...} ~> A
-                  ^ [4]
+   refinement.js:78:21
+   78|   type A = Readonly<{ tag: 'A', foo: number }>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:98:7
@@ -2953,9 +2956,9 @@ References:
    refinement.js:95:68
    95|   declare function invalid_sentinel_key(x: unknown): x is Readonly<{tag_: 'A', ...}>;
                                                                           ^^^^^^^^^^^^^^^^ [3]
-   refinement.js:98:12
-   98|       x as B; // error A & {+tag_: 'A',...} ~> B
-                  ^ [4]
+   refinement.js:79:21
+   79|   type B = Readonly<{ tag: 'B', foo: string }>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:110:7
@@ -2982,9 +2985,9 @@ References:
    refinement.js:108:64
    108|   declare function unknown_sentinel(x: unknown): x is Readonly<{tag: 'C', ...}>;
                                                                        ^^^^^^^^^^^^^^^ [3]
-   refinement.js:110:12
-   110|       x as A; // error B & {+tag: 'C', ...} ~> A
-                   ^ [4]
+   refinement.js:103:21
+   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:111:7
@@ -3011,9 +3014,9 @@ References:
    refinement.js:108:64
    108|   declare function unknown_sentinel(x: unknown): x is Readonly<{tag: 'C', ...}>;
                                                                        ^^^^^^^^^^^^^^^ [3]
-   refinement.js:111:12
-   111|       x as B; // error A & {+tag: 'C', ...} ~> B
-                   ^ [4]
+   refinement.js:104:21
+   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:117:7
@@ -3027,12 +3030,12 @@ Cannot cast `x` to `B` because properties `foo` and `tag1` of
               ^
 
 References:
-   refinement.js:106:20
-   106|   declare const x: A | B;
-                           ^ [1]
-   refinement.js:117:12
-   117|       x as B; // error A ~> B
-                   ^ [2]
+   refinement.js:103:21
+   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   refinement.js:104:21
+   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:122:7
@@ -3046,12 +3049,12 @@ Cannot cast `x` to `A` because properties `foo` and `tag1` of
               ^
 
 References:
-   refinement.js:106:24
-   106|   declare const x: A | B;
-                               ^ [1]
-   refinement.js:122:12
-   122|       x as A; // error B ~> A
-                   ^ [2]
+   refinement.js:104:21
+   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   refinement.js:103:21
+   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:123:7
@@ -3065,12 +3068,12 @@ Cannot cast `x` to `B` because properties `foo` and `tag1` of
               ^
 
 References:
-   refinement.js:106:20
-   106|   declare const x: A | B;
-                           ^ [1]
-   refinement.js:123:12
-   123|       x as B; // error A ~> B
-                   ^ [2]
+   refinement.js:103:21
+   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   refinement.js:104:21
+   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:136:5
@@ -3218,9 +3221,9 @@ Cannot cast `x` to `empty` because `$FbtResultBase` [1] is incompatible with `em
             ^
 
 References:
-   refinement.js:198:32
-   198|   declare const x: undefined | Fbt;
-                                       ^^^ [1]
+   refinement.js:192:17
+   192|   declare class $FbtResultBase {}
+                        ^^^^^^^^^^^^^^ [1]
    refinement.js:202:10
    202|     x as empty; // error Fbt ~> empty
                  ^^^^^ [2]
@@ -3235,9 +3238,26 @@ Cannot cast `x` to `empty` because `string` [1] is incompatible with `empty` [2]
             ^
 
 References:
-   refinement.js:198:32
-   198|   declare const x: undefined | Fbt;
-                                       ^^^ [1]
+   refinement.js:193:34
+   193|   declare opaque type FbtString: string;
+                                         ^^^^^^ [1]
+   refinement.js:202:10
+   202|     x as empty; // error Fbt ~> empty
+                 ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- refinement.js:202:5
+
+Cannot cast `x` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   refinement.js:202:5
+   202|     x as empty; // error Fbt ~> empty
+            ^
+
+References:
+   refinement.js:196:22
+   196|   declare type Fbt = string | FbtWithoutString;
+                             ^^^^^^ [1]
    refinement.js:202:10
    202|     x as empty; // error Fbt ~> empty
                  ^^^^^ [2]
@@ -3664,12 +3684,12 @@ Cannot assign `funA(...)` to `x2` because `A` [1] is incompatible with `B` [2]. 
                      ^^^^^^^^^
 
 References:
-   subst.js:4:40
-    4| declare function isA(x: unknown): x is A;
-                                              ^ [1]
-   subst.js:10:11
-   10| const x2: B = funA(isA); // error A ~> B
-                 ^ [2]
+   subst.js:1:7
+    1| class A {}
+             ^ [1]
+   subst.js:2:7
+    2| class B {}
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- subst.js:15:3
@@ -3681,12 +3701,12 @@ Cannot cast `input` to `B` because `A` [1] is incompatible with `B` [2]. [incomp
          ^^^^^
 
 References:
-   subst.js:4:40
-    4| declare function isA(x: unknown): x is A;
-                                              ^ [1]
-   subst.js:15:12
-   15|   input as B; // error A ~> B
-                  ^ [2]
+   subst.js:1:7
+    1| class A {}
+             ^ [1]
+   subst.js:2:7
+    2| class B {}
+             ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:6:10
@@ -3734,12 +3754,12 @@ Cannot return `f` because in the type predicate: `A` [1] is incompatible with `B
                 ^
 
 References:
-   subtyping.js:19:63
-   19| function type_guard_subtyping_error_1(f: (x: unknown) => x is A): (x: unknown) => x is B {
-                                                                     ^ [1]
-   subtyping.js:19:88
-   19| function type_guard_subtyping_error_1(f: (x: unknown) => x is A): (x: unknown) => x is B {
-                                                                                              ^ [2]
+   subtyping.js:1:7
+    1| class A {}
+             ^ [1]
+   subtyping.js:2:7
+    2| class B {}
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:24:10
@@ -3751,12 +3771,12 @@ Cannot return `f` because in the type predicate: `A` [1] is incompatible with `C
                 ^
 
 References:
-   subtyping.js:23:63
-   23| function type_guard_subtyping_error_2(f: (x: unknown) => x is A): (x: unknown) => x is C {
-                                                                     ^ [1]
-   subtyping.js:23:88
-   23| function type_guard_subtyping_error_2(f: (x: unknown) => x is A): (x: unknown) => x is C {
-                                                                                              ^ [2]
+   subtyping.js:1:7
+    1| class A {}
+             ^ [1]
+   subtyping.js:3:7
+    3| class C extends A {}
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:28:10
@@ -3786,12 +3806,12 @@ Cannot return `f` because in the type predicate: `A` [1] is incompatible with `C
                 ^
 
 References:
-   subtyping.js:31:88
-   31| function type_guard_subtyping_error_4(f: (x: unknown) => x is C): (x: unknown) => x is A {
-                                                                                              ^ [1]
-   subtyping.js:31:63
-   31| function type_guard_subtyping_error_4(f: (x: unknown) => x is C): (x: unknown) => x is A {
-                                                                     ^ [2]
+   subtyping.js:1:7
+    1| class A {}
+             ^ [1]
+   subtyping.js:3:7
+    3| class C extends A {}
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:36:10
@@ -3983,12 +4003,12 @@ References:
    29|     isBImplies(): implies this is C; // okay type guard is in covariant position
    30|   }
          ^ [2]
-   this.js:15:20
-   15|     isB(): this is B; // okay
-                          ^ [3]
-   this.js:28:20
-   28|     isB(): this is C; // error type guard is in invariant position
-                          ^ [4]
+   this.js:23:17
+   23|   declare class B extends A {}
+                       ^ [3]
+   this.js:24:17
+   24|   declare class C extends B {}
+                       ^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- this.js:41:5
@@ -4000,12 +4020,12 @@ Cannot cast `a` to `B` because `A` [1] is incompatible with `B` [2]. [incompatib
            ^
 
 References:
-   this.js:36:20
-   36|   declare const a: A;
-                          ^ [1]
-   this.js:41:10
-   41|     a as B; // error
-                ^ [2]
+   this.js:14:17
+   14|   declare class A {
+                       ^ [1]
+   this.js:23:17
+   23|   declare class B extends A {}
+                       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- this.js:59:5
@@ -4017,9 +4037,9 @@ Cannot cast `b` to `empty` because `B` [1] is incompatible with `empty` [2]. [in
            ^
 
 References:
-   this.js:47:20
-   47|   declare const b: B;
-                          ^ [1]
+   this.js:23:17
+   23|   declare class B extends A {}
+                       ^ [1]
    this.js:59:10
    59|     b as empty; // error - not refining else branch
                 ^^^^^ [2]
@@ -4034,17 +4054,17 @@ Cannot cast `b` to `D` because `B` [1] is incompatible with `D` [2]. [incompatib
            ^
 
 References:
-   this.js:47:20
-   47|   declare const b: B;
-                          ^ [1]
-   this.js:65:10
-   65|     b as D; // error
-                ^ [2]
+   this.js:23:17
+   23|   declare class B extends A {}
+                       ^ [1]
+   this.js:25:17
+   25|   declare class D {}
+                       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- this.js:68:5
 
-Cannot cast `B` to `B` because class `B` [1] is incompatible with `B` [2]. [incompatible-type]
+Cannot cast `B` to `B` because class `B` [1] is incompatible with `B` [1]. [incompatible-type]
 
    this.js:68:5
    68|     B as B; // error class B ~> B
@@ -4054,9 +4074,6 @@ References:
    this.js:23:17
    23|   declare class B extends A {}
                        ^ [1]
-   this.js:68:10
-   68|     B as B; // error class B ~> B
-                ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- this.js:86:5
@@ -4068,12 +4085,12 @@ Cannot cast `i` to `B` because `I` [1] is incompatible with `B` [2]. [incompatib
            ^
 
 References:
-   this.js:82:20
-   82|   declare const i: I;
-                          ^ [1]
-   this.js:86:10
-   86|     i as B; // error
-                ^ [2]
+   this.js:32:13
+   32|   interface I {
+                   ^ [1]
+   this.js:23:17
+   23|   declare class B extends A {}
+                       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- this.js:91:5
@@ -4153,12 +4170,16 @@ Cannot cast `x` to `C` because `T4` [1] is incompatible with `C` [2]. [incompati
             ^
 
 References:
-   this.js:109:20
-   109|   declare const x: T4;
-                           ^^ [1]
-   this.js:111:10
-   111|     x as C; // error should not refine
-                 ^ [2]
+   this.js:104:13
+                    v
+   104|   type T4 = {
+   105|     m(): this is C; // error only on declare classes/interfaces
+   106|     f: () => this is C; // error only on declare classes/interfaces
+   107|   };
+          ^ [1]
+   this.js:96:9
+    96|   class C {}
+                ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- this.js:115:27
@@ -4322,12 +4343,12 @@ References:
    187|     isBImplies(): implies this is CImported; // okay type guard is in covariant position
    188|   }
           ^ [2]
-   this_exports.js:2:18
-     2|   isB(): this is B;
-                         ^ [3]
-   this.js:186:20
-   186|     isB(): this is CImported; // error type guard is in invariant position
-                           ^^^^^^^^^ [4]
+   this_exports.js:9:22
+     9| declare export class B extends A {}
+                             ^ [3]
+   this_exports.js:10:22
+    10| declare export class C extends B {}
+                             ^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- this.js:195:5
@@ -4339,12 +4360,12 @@ Cannot cast `a` to `BImported` because `AImported` [1] is incompatible with `BIm
             ^
 
 References:
-   this.js:190:20
-   190|   declare const a: AImported;
-                           ^^^^^^^^^ [1]
-   this.js:195:10
-   195|     a as BImported; // error
-                 ^^^^^^^^^ [2]
+   this_exports.js:1:22
+     1| declare export class A {
+                             ^ [1]
+   this_exports.js:9:22
+     9| declare export class B extends A {}
+                             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- this.js:213:5
@@ -4356,9 +4377,9 @@ Cannot cast `b` to `empty` because `BImported` [1] is incompatible with `empty` 
             ^
 
 References:
-   this.js:201:20
-   201|   declare const b: BImported;
-                           ^^^^^^^^^ [1]
+   this_exports.js:9:22
+     9| declare export class B extends A {}
+                             ^ [1]
    this.js:213:10
    213|     b as empty; // error - not refining else branch
                  ^^^^^ [2]
@@ -4373,17 +4394,17 @@ Cannot cast `b` to `DImported` because `BImported` [1] is incompatible with `DIm
             ^
 
 References:
-   this.js:201:20
-   201|   declare const b: BImported;
-                           ^^^^^^^^^ [1]
-   this.js:219:10
-   219|     b as DImported; // error
-                 ^^^^^^^^^ [2]
+   this_exports.js:9:22
+     9| declare export class B extends A {}
+                             ^ [1]
+   this_exports.js:11:22
+    11| declare export class D {}
+                             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- this.js:222:5
 
-Cannot cast `BImported` to `BImported` because class `B` [1] is incompatible with `BImported` [2]. [incompatible-type]
+Cannot cast `BImported` to `BImported` because class `B` [1] is incompatible with `BImported` [1]. [incompatible-type]
 
    this.js:222:5
    222|     BImported as BImported; // error class B ~> B
@@ -4393,9 +4414,6 @@ References:
    this_exports.js:9:22
      9| declare export class B extends A {}
                              ^ [1]
-   this.js:222:18
-   222|     BImported as BImported; // error class B ~> B
-                         ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- this.js:238:5
@@ -4422,12 +4440,12 @@ Cannot cast `e` to `FImported` because `EImported` [1] is incompatible with `FIm
             ^
 
 References:
-   this.js:241:20
-   241|   declare const e: EImported;
-                           ^^^^^^^^^ [1]
-   this.js:246:10
-   246|     e as FImported; // error
-                 ^^^^^^^^^ [2]
+   this_exports.js:13:14
+    13| export class E {
+                     ^ [1]
+   this_exports.js:23:14
+    23| export class F extends E {}
+                     ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- this.js:253:5
@@ -4439,12 +4457,12 @@ Cannot cast `i` to `BImported` because `IImported` [1] is incompatible with `BIm
             ^
 
 References:
-   this.js:249:20
-   249|   declare const i: IImported;
-                           ^^^^^^^^^ [1]
-   this.js:253:10
-   253|     i as BImported; // error
-                 ^^^^^^^^^ [2]
+   this_exports.js:25:18
+    25| export interface I {
+                         ^ [1]
+   this_exports.js:9:22
+     9| declare export class B extends A {}
+                             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- this.js:274:5
@@ -4456,19 +4474,19 @@ Cannot cast `x` to `B` because `A` [1] is incompatible with `B` [2]. [incompatib
             ^
 
 References:
-   this.js:270:20
-   270|   declare const x: A;
-                           ^ [1]
-   this.js:274:10
-   274|     x as B; // TODO okay (relax this limitation)
-                 ^ [2]
+   this.js:265:17
+   265|   declare class A {
+                        ^ [1]
+   this.js:268:17
+   268|   declare class B extends A {}
+                        ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- this.js:298:14
 
 Cannot return `true` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [2]. See 1. in
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this.js:298:14
@@ -4479,12 +4497,15 @@ References:
    this.js:292:9
    292|   class A {
                 ^ [1]
-   this.js:297:29
-   297|     isBUnchecked(): this is B {
-                                    ^ [2]
+   this.js:327:9
+   327|   class B extends A {}
+                ^ [2]
    this.js:297:21
    297|     isBUnchecked(): this is B {
                             ^^^^ [3]
+   this.js:297:29
+   297|     isBUnchecked(): this is B {
+                                    ^ [5]
 
 
 Error --------------------------------------------------------------------------------------------------- this.js:311:14
@@ -4529,12 +4550,12 @@ Cannot cast `a` to `B` because `A` [1] is incompatible with `B` [2]. [incompatib
             ^
 
 References:
-   this.js:329:20
-   329|   declare const a: A;
-                           ^ [1]
-   this.js:333:10
-   333|     a as B; // error
-                 ^ [2]
+   this.js:292:9
+   292|   class A {
+                ^ [1]
+   this.js:327:9
+   327|   class B extends A {}
+                ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- this.js:338:10
@@ -4559,7 +4580,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `true` because `Base` [1] is incompatible with `Derived` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `Derived` [2]. See
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `Derived` [5]. See
 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_class_exports.js:15:12
@@ -4570,19 +4591,22 @@ References:
    this_class_exports.js:5:14
     5| export class Base {
                     ^^^^ [1]
-   this_class_exports.js:14:33
-   14|   isDerivedUnchecked(): this is Derived {
-                                       ^^^^^^^ [2]
+   this_class_exports.js:19:14
+   19| export class Derived extends Base {}
+                    ^^^^^^^ [2]
    this_class_exports.js:14:25
    14|   isDerivedUnchecked(): this is Derived {
                                ^^^^ [3]
+   this_class_exports.js:14:33
+   14|   isDerivedUnchecked(): this is Derived {
+                                       ^^^^^^^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- this_classes.js:17:14
 
 Cannot return `true` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [2]. See 1. in
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_classes.js:17:14
@@ -4593,12 +4617,15 @@ References:
    this_classes.js:11:9
    11|   class A {
                ^ [1]
-   this_classes.js:16:29
-   16|     isBUnchecked(): this is B {
-                                   ^ [2]
+   this_classes.js:44:9
+   44|   class B extends A {}
+               ^ [2]
    this_classes.js:16:21
    16|     isBUnchecked(): this is B {
                            ^^^^ [3]
+   this_classes.js:16:29
+   16|     isBUnchecked(): this is B {
+                                   ^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- this_classes.js:32:14
@@ -4624,7 +4651,7 @@ References:
                       ^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- this_classes.js:40:30
+Error -------------------------------------------------------------------------------------------- this_classes.js:40:14
 
 Cannot return `this instanceof B` because `B` [1] is incompatible with `Unrelated` [2]. [incompatible-type-guard]
 
@@ -4632,23 +4659,20 @@ The type of this [3] at the return expression `this instanceof B` [4] needs to b
 `B & Unrelated` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
-   this_classes.js:40:30
+   this_classes.js:40:14
    40|       return this instanceof B; // error A & B ~> Unrelated
-                                    ^
+                    ^^^^^^^^^^^^^^^^^ [4]
 
 References:
    this_classes.js:44:9
    44|   class B extends A {}
                ^ [1]
-   this_classes.js:39:35
-   39|     isIntersection(): this is B & Unrelated {
-                                         ^^^^^^^^^ [2]
+   this_classes.js:46:9
+   46|   class Unrelated {}
+               ^^^^^^^^^ [2]
    this_classes.js:39:23
    39|     isIntersection(): this is B & Unrelated {
                              ^^^^ [3]
-   this_classes.js:40:14
-   40|       return this instanceof B; // error A & B ~> Unrelated
-                    ^^^^^^^^^^^^^^^^^ [4]
    this_classes.js:39:31
    39|     isIntersection(): this is B & Unrelated {
                                      ^^^^^^^^^^^^^ [5]
@@ -4663,22 +4687,25 @@ Cannot cast `a` to `B` because `A` [1] is incompatible with `B` [2]. [incompatib
            ^
 
 References:
-   this_classes.js:48:20
-   48|   declare const a: A;
-                          ^ [1]
-   this_classes.js:53:10
-   53|     a as B; // error
-                ^ [2]
+   this_classes.js:11:9
+   11|   class A {
+               ^ [1]
+   this_classes.js:44:9
+   44|   class B extends A {}
+               ^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- this_classes.js:89:20
+Error --------------------------------------------------------------------------------------------- this_classes.js:89:5
 
 Cannot extend `A` [1] with `Bad` [2] because in property `isB` > the type predicate: `C` [3] is incompatible with
 `B` [4]. [incompatible-type]
 
-   this_classes.js:89:20
+   this_classes.js:89:5
+           v--------------------------------------------------------------
    89|     isB(): this is C { // error type guard is in invariant position
-                          ^ [3]
+   90|       return this instanceof C;
+   91|     }
+           ^
 
 References:
    this_classes.js:88:21
@@ -4692,9 +4719,44 @@ References:
    91|     }
    92|   }
          ^ [2]
-   this_classes.js:80:20
-   80|     isB(): this is B {
-                          ^ [4]
+   this_classes.js:85:9
+   85|   class C extends A {}
+               ^ [3]
+   this_classes.js:84:9
+   84|   class B extends A {}
+               ^ [4]
+
+
+Error --------------------------------------------------------------------------------------------- this_classes.js:96:5
+
+Cannot extend `A` [1] with `BadImplies` [2] because in property `isB` > the type predicate: `C` [3] is incompatible with
+`B` [4]. [incompatible-type]
+
+   this_classes.js:96:5
+           v--------------------------------------------------------------------------------
+   96|     isB(): implies this is C { // error twice: one-sided vs default guard, and C ~> B
+   97|       return this instanceof C;
+   98|     }
+           ^
+
+References:
+   this_classes.js:95:28
+   95|   class BadImplies extends A {
+                                  ^ [1]
+   this_classes.js:95:3
+         v---------------------------
+   95|   class BadImplies extends A {
+   96|     isB(): implies this is C { // error twice: one-sided vs default guard, and C ~> B
+   97|       return this instanceof C;
+   98|     }
+   99|   }
+         ^ [2]
+   this_classes.js:85:9
+   85|   class C extends A {}
+               ^ [3]
+   this_classes.js:84:9
+   84|   class B extends A {}
+               ^ [4]
 
 
 Error -------------------------------------------------------------------------------------------- this_classes.js:96:12
@@ -4721,32 +4783,6 @@ References:
    this_classes.js:80:12
    80|     isB(): this is B {
                   ^^^^^^^^^ [4]
-
-
-Error -------------------------------------------------------------------------------------------- this_classes.js:96:28
-
-Cannot extend `A` [1] with `BadImplies` [2] because in property `isB` > the type predicate: `C` [3] is incompatible with
-`B` [4]. [incompatible-type]
-
-   this_classes.js:96:28
-   96|     isB(): implies this is C { // error twice: one-sided vs default guard, and C ~> B
-                                  ^ [3]
-
-References:
-   this_classes.js:95:28
-   95|   class BadImplies extends A {
-                                  ^ [1]
-   this_classes.js:95:3
-         v---------------------------
-   95|   class BadImplies extends A {
-   96|     isB(): implies this is C { // error twice: one-sided vs default guard, and C ~> B
-   97|       return this instanceof C;
-   98|     }
-   99|   }
-         ^ [2]
-   this_classes.js:80:20
-   80|     isB(): this is B {
-                          ^ [4]
 
 
 Error -------------------------------------------------------------------------------------------- this_classes.js:103:5
@@ -4785,7 +4821,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `!this.isB()` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `!this.isB()` [4] needs to be compatible with the guard type `B` [2]. See
+The type of this [3] at the return expression `!this.isB()` [4] needs to be compatible with the guard type `B` [5]. See
 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_classes.js:133:14
@@ -4796,12 +4832,15 @@ References:
    this_classes.js:117:9
    117|   class A {
                 ^ [1]
-   this_classes.js:132:32
-   132|     viaGuardNegated(): this is B {
-                                       ^ [2]
+   this_classes.js:162:9
+   162|   class B extends A {
+                ^ [2]
    this_classes.js:132:24
    132|     viaGuardNegated(): this is B {
                                ^^^^ [3]
+   this_classes.js:132:32
+   132|     viaGuardNegated(): this is B {
+                                       ^ [5]
 
 
 Error ------------------------------------------------------------------------------------------- this_classes.js:133:14
@@ -4841,7 +4880,7 @@ Error --------------------------------------------------------------------------
 Cannot return `this.isB() || this.extra()` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
 The type of this [3] at the return expression `this.isB() || this.extra()` [4] needs to be compatible with the guard
-type `B` [2]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
+type `B` [5]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_classes.js:146:14
    146|       return this.isB() || this.extra(); // error the `extra` branch is not refined
@@ -4851,19 +4890,22 @@ References:
    this_classes.js:117:9
    117|   class A {
                 ^ [1]
-   this_classes.js:145:27
-   145|     viaGuardOr(): this is B {
-                                  ^ [2]
+   this_classes.js:162:9
+   162|   class B extends A {
+                ^ [2]
    this_classes.js:145:19
    145|     viaGuardOr(): this is B {
                           ^^^^ [3]
+   this_classes.js:145:27
+   145|     viaGuardOr(): this is B {
+                                  ^ [5]
 
 
 Error ------------------------------------------------------------------------------------------- this_classes.js:154:14
 
 Cannot return `r` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `r` [4] needs to be compatible with the guard type `B` [2]. See 1. in
+The type of this [3] at the return expression `r` [4] needs to be compatible with the guard type `B` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_classes.js:154:14
@@ -4874,12 +4916,15 @@ References:
    this_classes.js:117:9
    117|   class A {
                 ^ [1]
-   this_classes.js:152:25
-   152|     viaConst(): this is B {
-                                ^ [2]
+   this_classes.js:162:9
+   162|   class B extends A {
+                ^ [2]
    this_classes.js:152:17
    152|     viaConst(): this is B {
                         ^^^^ [3]
+   this_classes.js:152:25
+   152|     viaConst(): this is B {
+                                ^ [5]
 
 
 Error ------------------------------------------------------------------------------------------- this_classes.js:154:14
@@ -4935,7 +4980,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `true` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [2]. See 1. in
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_classes.js:220:14
@@ -4946,12 +4991,15 @@ References:
    this_classes.js:217:9
    217|   class A {
                 ^ [1]
-   this_classes.js:219:27
-   219|     alwaysTrue(): this is B {
-                                  ^ [2]
+   this_classes.js:249:9
+   249|   class B extends A {}
+                ^ [2]
    this_classes.js:219:19
    219|     alwaysTrue(): this is B {
                           ^^^^ [3]
+   this_classes.js:219:27
+   219|     alwaysTrue(): this is B {
+                                  ^ [5]
 
 
 Error ------------------------------------------------------------------------------------------- this_classes.js:224:14
@@ -4974,7 +5022,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `true` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [2]. See 1. in
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_classes.js:236:14
@@ -4985,19 +5033,22 @@ References:
    this_classes.js:217:9
    217|   class A {
                 ^ [1]
-   this_classes.js:232:42
-   232|     multipleReturns(x: boolean): this is B {
-                                                 ^ [2]
+   this_classes.js:249:9
+   249|   class B extends A {}
+                ^ [2]
    this_classes.js:232:34
    232|     multipleReturns(x: boolean): this is B {
                                          ^^^^ [3]
+   this_classes.js:232:42
+   232|     multipleReturns(x: boolean): this is B {
+                                                 ^ [5]
 
 
 Error ------------------------------------------------------------------------------------------- this_classes.js:246:14
 
 Cannot return `[...].every(...)` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `[...].every(...)` [4] needs to be compatible with the guard type `B` [2].
+The type of this [3] at the return expression `[...].every(...)` [4] needs to be compatible with the guard type `B` [5].
 See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_classes.js:246:14
@@ -5008,12 +5059,15 @@ References:
    this_classes.js:217:9
    217|   class A {
                 ^ [1]
-   this_classes.js:245:28
-   245|     insideArrow(): this is B {
-                                   ^ [2]
+   this_classes.js:249:9
+   249|   class B extends A {}
+                ^ [2]
    this_classes.js:245:20
    245|     insideArrow(): this is B {
                            ^^^^ [3]
+   this_classes.js:245:28
+   245|     insideArrow(): this is B {
+                                   ^ [5]
 
 
 Error ------------------------------------------------------------------------------------------- this_classes.js:246:14
@@ -5036,7 +5090,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `true` because `Wid` [1] is incompatible with `LidImpl` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `Lid` [2]. See 1. in
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `Lid` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_classes.js:261:14
@@ -5047,12 +5101,15 @@ References:
    this_classes.js:255:9
    255|   class Wid {
                 ^^^ [1]
-   this_classes.js:260:31
-   260|     isLidUnchecked(): this is Lid {
-                                      ^^^ [2]
+   this_classes.js:264:9
+   264|   class LidImpl extends Wid {}
+                ^^^^^^^ [2]
    this_classes.js:260:23
    260|     isLidUnchecked(): this is Lid {
                               ^^^^ [3]
+   this_classes.js:260:31
+   260|     isLidUnchecked(): this is Lid {
+                                      ^^^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- this_classes.js:291:8
@@ -5306,9 +5363,9 @@ incompatible with `A` [2]. [incompatible-type-guard]
                                                   ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   this_classes.js:366:34
-   366|   declare function paramGuard(x: A): x is {a: number, ...}; // error class instances are not subtypes of object types
-                                         ^ [2]
+   this_classes.js:323:9
+   323|   class A {
+                ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- this_classes.js:372:20
@@ -5339,12 +5396,12 @@ Cannot cast `b` to `DerivedImported` because `BaseImported` [1] is incompatible 
             ^
 
 References:
-   this_classes.js:387:20
-   387|   declare const b: BaseImported;
-                           ^^^^^^^^^^^^ [1]
-   this_classes.js:391:10
-   391|     b as DerivedImported; // error
-                 ^^^^^^^^^^^^^^^ [2]
+   this_class_exports.js:5:14
+     5| export class Base {
+                     ^^^^ [1]
+   this_class_exports.js:19:14
+    19| export class Derived extends Base {}
+                     ^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- this_exports.js:6:24
@@ -5360,7 +5417,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `true` because `E` [1] is incompatible with `F` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `F` [2]. See 1. in
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `F` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_exports.js:15:12
@@ -5371,19 +5428,22 @@ References:
    this_exports.js:13:14
    13| export class E {
                     ^ [1]
-   this_exports.js:14:18
-   14|   isF(): this is F { // error due to consistency check, but type guard recorded
-                        ^ [2]
+   this_exports.js:23:14
+   23| export class F extends E {}
+                    ^ [2]
    this_exports.js:14:10
    14|   isF(): this is F { // error due to consistency check, but type guard recorded
                 ^^^^ [3]
+   this_exports.js:14:18
+   14|   isF(): this is F { // error due to consistency check, but type guard recorded
+                        ^ [5]
 
 
 Error ------------------------------------------------------------------------------------------- this_generics.js:18:14
 
 Cannot return `true` because `C<X>` [1] is incompatible with `D<X>` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `D<X>` [2]. See 1.
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `D<X>` [5]. See 1.
 in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_generics.js:18:14
@@ -5394,12 +5454,15 @@ References:
    this_generics.js:11:9
    11|   class C<X> {
                ^ [1]
-   this_generics.js:17:29
-   17|     isDUnchecked(): this is D<X> {
-                                   ^^^^ [2]
+   this_generics.js:33:9
+   33|   class D<X> extends C<X> {}
+               ^ [2]
    this_generics.js:17:21
    17|     isDUnchecked(): this is D<X> {
                            ^^^^ [3]
+   this_generics.js:17:29
+   17|     isDUnchecked(): this is D<X> {
+                                   ^^^^ [5]
 
 
 Error ------------------------------------------------------------------------------------------- this_generics.js:23:14
@@ -5409,7 +5472,7 @@ Cannot return `this.isDNumber()` because: [incompatible-type-guard]
  - Or `C<X>` [4] is incompatible with `D<string>` [5].
 
 The type of this [6] at the return expression `this.isDNumber()` [7] needs to be compatible with the guard type
-`D<string>` [5]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
+`D<string>` [8]. See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -5431,12 +5494,15 @@ References:
    this_generics.js:11:9
    11|   class C<X> {
                ^ [4]
-   this_generics.js:22:26
-   22|     isDString(): this is D<string> {
-                                ^^^^^^^^^ [5]
+   this_generics.js:33:9
+   33|   class D<X> extends C<X> {}
+               ^ [5]
    this_generics.js:22:18
    22|     isDString(): this is D<string> {
                         ^^^^ [6]
+   this_generics.js:22:26
+   22|     isDString(): this is D<string> {
+                                ^^^^^^^^^ [8]
 
 
 Error ------------------------------------------------------------------------------------------- this_generics.js:23:14
@@ -5485,12 +5551,12 @@ Cannot cast `c` to `D<number>` because `C<number>` [1] is incompatible with `D<n
            ^
 
 References:
-   this_generics.js:35:20
-   35|   declare const c: C<number>;
-                          ^^^^^^^^^ [1]
-   this_generics.js:41:10
-   41|     c as D<number>; // error
-                ^^^^^^^^^ [2]
+   this_generics.js:11:9
+   11|   class C<X> {
+               ^ [1]
+   this_generics.js:33:9
+   33|   class D<X> extends C<X> {}
+               ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- this_generics.js:57:14
@@ -5539,12 +5605,12 @@ References:
    this_generics.js:66:12
    66|     c as D<number>; // error string ~> number
                   ^^^^^^ [3]
-   this_generics.js:63:20
-   63|   declare const c: C<number>;
-                          ^^^^^^^^^ [4]
-   this_generics.js:66:10
-   66|     c as D<number>; // error string ~> number
-                ^^^^^^^^^ [5]
+   this_generics.js:46:9
+   46|   class C<X> {
+               ^ [4]
+   this_generics.js:61:9
+   61|   class D<X> extends C<X> {}
+               ^ [5]
 
 
 Error -------------------------------------------------------------------------------------------- this_generics.js:85:5
@@ -5571,12 +5637,12 @@ References:
    87|     }
    88|   }
          ^ [2]
-   this_generics.js:77:20
-   77|     isD(): this is D<X> {
-                          ^^^^ [3]
-   this_generics.js:85:20
-   85|     isD(): this is E<X> { // error type guard is in invariant position
-                          ^^^^ [4]
+   this_generics.js:81:9
+   81|   class D<out X> extends C<X> {}
+               ^ [3]
+   this_generics.js:82:9
+   82|   class E<out X> extends D<X> {}
+               ^ [4]
 
 
 Error -------------------------------------------------------------------------------------------- this_generics.js:91:5
@@ -5603,12 +5669,12 @@ References:
    93|     }
    94|   }
          ^ [2]
-   this_generics.js:77:20
-   77|     isD(): this is D<X> {
-                          ^^^^ [3]
-   this_generics.js:91:28
-   91|     isD(): implies this is E<X> { // error twice: one-sided vs default guard, and D ~> E
-                                  ^^^^ [4]
+   this_generics.js:81:9
+   81|   class D<out X> extends C<X> {}
+               ^ [3]
+   this_generics.js:82:9
+   82|   class E<out X> extends D<X> {}
+               ^ [4]
 
 
 Error ------------------------------------------------------------------------------------------- this_generics.js:91:12
@@ -5662,7 +5728,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `true` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [2]. See 1. in
+The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `B` [5]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_params.js:19:14
@@ -5670,15 +5736,18 @@ https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard
                     ^^^^ [4]
 
 References:
-   this_params.js:18:24
-   18|     isBUnchecked(this: A): this is B {
-                              ^ [1]
-   this_params.js:18:36
-   18|     isBUnchecked(this: A): this is B {
-                                          ^ [2]
+   this_params.js:13:9
+   13|   class A {
+               ^ [1]
+   this_params.js:38:9
+   38|   class B extends A {}
+               ^ [2]
    this_params.js:18:18
    18|     isBUnchecked(this: A): this is B {
                         ^^^^^^^ [3]
+   this_params.js:18:36
+   18|     isBUnchecked(this: A): this is B {
+                                          ^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------- this_params.js:24:5
@@ -5693,9 +5762,9 @@ References:
    this_params.js:13:9
    13|   class A {
                ^ [2]
-   this_params.js:24:23
-   24|     isBNarrowed(this: B): this is B { // error A ~> B on the `this` param
-                             ^ [3]
+   this_params.js:38:9
+   38|   class B extends A {}
+               ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------- this_params.js:44:5
@@ -5707,12 +5776,12 @@ Cannot cast `a` to `B` because `A` [1] is incompatible with `B` [2]. [incompatib
            ^
 
 References:
-   this_params.js:40:20
-   40|   declare const a: A;
-                          ^ [1]
-   this_params.js:44:10
-   44|     a as B; // error
-                ^ [2]
+   this_params.js:13:9
+   13|   class A {
+               ^ [1]
+   this_params.js:38:9
+   38|   class B extends A {}
+               ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- this_params.js:55:25
@@ -5746,7 +5815,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `x instanceof B` because `A` [1] is incompatible with `B` [2]. [incompatible-type-guard]
 
-The type of this [3] at the return expression `x instanceof B` [4] needs to be compatible with the guard type `B` [2].
+The type of this [3] at the return expression `x instanceof B` [4] needs to be compatible with the guard type `B` [5].
 See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
 
    this_params.js:79:14
@@ -5754,15 +5823,18 @@ See 1. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-
                     ^^^^^^^^^^^^^^ [4]
 
 References:
-   this_params.js:78:15
-   78|     bad(this: A, x: unknown): this is B {
-                     ^ [1]
-   this_params.js:78:39
-   78|     bad(this: A, x: unknown): this is B {
-                                             ^ [2]
+   this_params.js:71:9
+   71|   class A {
+               ^ [1]
+   this_params.js:82:9
+   82|   class B extends A {}
+               ^ [2]
    this_params.js:78:9
    78|     bad(this: A, x: unknown): this is B {
                ^^^^^^^ [3]
+   this_params.js:78:39
+   78|     bad(this: A, x: unknown): this is B {
+                                             ^ [5]
 
 
 Error --------------------------------------------------------------------------------------------- this_params.js:79:14
@@ -5791,12 +5863,12 @@ Cannot cast `w` to `SubImported` because `WithThisParamImported` [1] is incompat
            ^
 
 References:
-   this_params.js:92:20
-   92|   declare const w: WithThisParamImported;
-                          ^^^^^^^^^^^^^^^^^^^^^ [1]
-   this_params.js:96:10
-   96|     w as SubImported; // error
-                ^^^^^^^^^^^ [2]
+   this_class_exports.js:29:14
+   29| export class WithThisParam {
+                    ^^^^^^^^^^^^^ [1]
+   this_class_exports.js:35:14
+   35| export class Sub extends WithThisParam {}
+                    ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- tuple_refinement.js:11:7
@@ -6013,7 +6085,7 @@ References:
 
 Error -------------------------------------------------------------------------------- type_guard_compatibility.js:15:30
 
-The type predicate `B` [1] needs to be compatible with parameter `x`'s type: `B` [1] is incompatible with `A` [2].
+The type predicate `B` [1] needs to be compatible with parameter `x`'s type: `B` [2] is incompatible with `A` [3].
 [incompatible-type-guard]
 
    type_guard_compatibility.js:15:30
@@ -6021,9 +6093,12 @@ The type predicate `B` [1] needs to be compatible with parameter `x`'s type: `B`
                                     ^ [1]
 
 References:
-   type_guard_compatibility.js:15:21
-   15| function error_1(x: A): x is B { // error B ~> A
-                           ^ [2]
+   type_guard_compatibility.js:2:7
+    2| class B {}
+             ^ [2]
+   type_guard_compatibility.js:1:7
+    1| class A {}
+             ^ [3]
 
 
 Error -------------------------------------------------------------------------------- type_guard_compatibility.js:19:59
@@ -6054,7 +6129,7 @@ References:
 
 Error -------------------------------------------------------------------------------- type_guard_compatibility.js:27:33
 
-The type predicate `B` [1] needs to be compatible with parameter `x`'s type: `B` [1] is incompatible with `A` [2].
+The type predicate `B` [1] needs to be compatible with parameter `x`'s type: `B` [2] is incompatible with `A` [3].
 [incompatible-type-guard]
 
    type_guard_compatibility.js:27:33
@@ -6062,9 +6137,12 @@ The type predicate `B` [1] needs to be compatible with parameter `x`'s type: `B`
                                        ^ [1]
 
 References:
-   type_guard_compatibility.js:27:22
-   27| type F_error_1 = (x: A) => x is B; // error B ~> A
-                            ^ [2]
+   type_guard_compatibility.js:2:7
+    2| class B {}
+             ^ [2]
+   type_guard_compatibility.js:1:7
+    1| class A {}
+             ^ [3]
 
 
 Error -------------------------------------------------------------------------------- type_guard_compatibility.js:29:54
@@ -6247,12 +6325,12 @@ Cannot cast `x` to `B` because `A` [1] is incompatible with `B` [2]. [incompatib
            ^
 
 References:
-   unrelated_classes.js:10:26
-   10| function union_member(x: A | B) {
-                                ^ [1]
-   unrelated_classes.js:13:10
-   13|     x as B; // error A ~> B
-                ^ [2]
+   unrelated_classes.js:3:7
+    3| class A { a: number = 1; }
+             ^ [1]
+   unrelated_classes.js:4:7
+    4| class B { b: string = ''; }
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:42:5
@@ -6266,15 +6344,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
            ^
 
 References:
-   unrelated_classes.js:39:42
-   39|   declare function isD(x: unknown): x is D;
-                                                ^ [1]
+   unrelated_classes.js:6:7
+    6| class D {}
+             ^ [1]
    unrelated_classes.js:42:10
    42|     x as empty; // error (D & A) | (D & B) ~> empty
                 ^^^^^ [2]
-   unrelated_classes.js:38:27
-   38| function all_unrelated(x: A | B) {
-                                 ^ [3]
+   unrelated_classes.js:3:7
+    3| class A { a: number = 1; }
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:42:5
@@ -6288,15 +6366,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
            ^
 
 References:
-   unrelated_classes.js:39:42
-   39|   declare function isD(x: unknown): x is D;
-                                                ^ [1]
+   unrelated_classes.js:6:7
+    6| class D {}
+             ^ [1]
    unrelated_classes.js:42:10
    42|     x as empty; // error (D & A) | (D & B) ~> empty
                 ^^^^^ [2]
-   unrelated_classes.js:38:31
-   38| function all_unrelated(x: A | B) {
-                                     ^ [3]
+   unrelated_classes.js:4:7
+    4| class B { b: string = ''; }
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:58:5
@@ -6310,15 +6388,15 @@ Cannot cast `x` to `A` because: [incompatible-type]
            ^
 
 References:
-   unrelated_classes.js:56:45
-   56|   declare function isHasA(x: unknown): x is HasA;
-                                                   ^^^^ [1]
-   unrelated_classes.js:58:10
-   58|     x as A; // error HasA & B ~> A, an instance of B may have `a`
-                ^ [2]
-   unrelated_classes.js:54:33
-   54| function interface_guard(x: A | B) {
-                                       ^ [3]
+   unrelated_classes.js:55:21
+   55|   declare interface HasA { a: number }
+                           ^^^^ [1]
+   unrelated_classes.js:3:7
+    3| class A { a: number = 1; }
+             ^ [2]
+   unrelated_classes.js:4:7
+    4| class B { b: string = ''; }
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:70:5
@@ -6330,12 +6408,12 @@ Cannot cast `x` to `Right` because `Left` [1] is incompatible with `Right` [2]. 
            ^
 
 References:
-   unrelated_classes.js:66:20
-   66|   declare const x: Left | Right;
-                          ^^^^ [1]
-   unrelated_classes.js:70:10
-   70|     x as Right; // error Left ~> Right
-                ^^^^^ [2]
+   unrelated_classes.js:64:17
+   64|   declare class Left extends Base {}
+                       ^^^^ [1]
+   unrelated_classes.js:65:17
+   65|   declare class Right extends Base {}
+                       ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:78:5
@@ -6347,12 +6425,12 @@ Cannot cast `x` to `B` because `A` [1] is incompatible with `B` [2]. [incompatib
            ^
 
 References:
-   unrelated_classes.js:74:42
-   74| function union_guard_partly_unrelated(x: A | B) {
-                                                ^ [1]
-   unrelated_classes.js:78:10
-   78|     x as B; // error A ~> B
-                ^ [2]
+   unrelated_classes.js:3:7
+    3| class A { a: number = 1; }
+             ^ [1]
+   unrelated_classes.js:4:7
+    4| class B { b: string = ''; }
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:96:5
@@ -6366,15 +6444,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
            ^
 
 References:
-   unrelated_classes.js:93:45
-   93|   declare function isDorE(x: unknown): x is D | E;
-                                                   ^ [1]
+   unrelated_classes.js:6:7
+    6| class D {}
+             ^ [1]
    unrelated_classes.js:96:10
    96|     x as empty; // error (D & A) | (E & A) | (D & B) | (E & B) ~> empty
                 ^^^^^ [2]
-   unrelated_classes.js:91:39
-   91| function union_guard_all_unrelated(x: A | B) {
-                                             ^ [3]
+   unrelated_classes.js:3:7
+    3| class A { a: number = 1; }
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:96:5
@@ -6388,15 +6466,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
            ^
 
 References:
-   unrelated_classes.js:93:49
-   93|   declare function isDorE(x: unknown): x is D | E;
-                                                       ^ [1]
+   unrelated_classes.js:92:17
+   92|   declare class E {}
+                       ^ [1]
    unrelated_classes.js:96:10
    96|     x as empty; // error (D & A) | (E & A) | (D & B) | (E & B) ~> empty
                 ^^^^^ [2]
-   unrelated_classes.js:91:39
-   91| function union_guard_all_unrelated(x: A | B) {
-                                             ^ [3]
+   unrelated_classes.js:3:7
+    3| class A { a: number = 1; }
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:96:5
@@ -6410,15 +6488,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
            ^
 
 References:
-   unrelated_classes.js:93:45
-   93|   declare function isDorE(x: unknown): x is D | E;
-                                                   ^ [1]
+   unrelated_classes.js:6:7
+    6| class D {}
+             ^ [1]
    unrelated_classes.js:96:10
    96|     x as empty; // error (D & A) | (E & A) | (D & B) | (E & B) ~> empty
                 ^^^^^ [2]
-   unrelated_classes.js:91:43
-   91| function union_guard_all_unrelated(x: A | B) {
-                                                 ^ [3]
+   unrelated_classes.js:4:7
+    4| class B { b: string = ''; }
+             ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- unrelated_classes.js:96:5
@@ -6432,15 +6510,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
            ^
 
 References:
-   unrelated_classes.js:93:49
-   93|   declare function isDorE(x: unknown): x is D | E;
-                                                       ^ [1]
+   unrelated_classes.js:92:17
+   92|   declare class E {}
+                       ^ [1]
    unrelated_classes.js:96:10
    96|     x as empty; // error (D & A) | (E & A) | (D & B) | (E & B) ~> empty
                 ^^^^^ [2]
-   unrelated_classes.js:91:43
-   91| function union_guard_all_unrelated(x: A | B) {
-                                                 ^ [3]
+   unrelated_classes.js:4:7
+    4| class B { b: string = ''; }
+             ^ [3]
 
 
 Error --------------------------------------------------------------------------------------- unrelated_classes.js:109:5
@@ -6452,9 +6530,9 @@ Cannot cast `x` to `empty` because `A` [1] is incompatible with `empty` [2]. [in
             ^
 
 References:
-   unrelated_classes.js:100:37
-   100| function interface_extends_class(x: A | B) {
-                                            ^ [1]
+   unrelated_classes.js:3:7
+     3| class A { a: number = 1; }
+              ^ [1]
    unrelated_classes.js:109:10
    109|     x as empty; // error A ~> empty, I & B ~> empty
                  ^^^^^ [2]
@@ -6471,15 +6549,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
             ^
 
 References:
-   unrelated_classes.js:106:42
-   106|   declare function isI(x: unknown): x is I;
-                                                 ^ [1]
+   unrelated_classes.js:101:21
+   101|   declare interface I extends A {}
+                            ^ [1]
    unrelated_classes.js:109:10
    109|     x as empty; // error A ~> empty, I & B ~> empty
                  ^^^^^ [2]
-   unrelated_classes.js:100:41
-   100| function interface_extends_class(x: A | B) {
-                                                ^ [3]
+   unrelated_classes.js:4:7
+     4| class B { b: string = ''; }
+              ^ [3]
 
 
 Error --------------------------------------------------------------------------------------- unrelated_classes.js:118:5
@@ -6491,13 +6569,13 @@ Cannot cast `x` to `empty` because `B` [1] is incompatible with `empty` [2]. [in
             ^
 
 References:
-   unrelated_classes.js:115:24
-   115|   declare const x: E | B;
-                               ^ [1]
+   unrelated_classes.js:4:7
+     4| class B { b: string = ''; }
+              ^ [1]
    unrelated_classes.js:118:10
    118|     x as empty; // error B ~> empty
                  ^^^^^ [2]
 
 
 
-Found 350 errors
+Found 351 errors

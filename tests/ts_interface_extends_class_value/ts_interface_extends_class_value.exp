@@ -47,9 +47,9 @@ References:
    lib.ts:6:22
     6| export declare class Concrete {
                             ^^^^^^^^ [1]
-   consumer.js:25:28
-   25| instance(ConcreteValue) as Base<number>; // ERROR
-                                  ^^^^^^^^^^^^ [2]
+   lib.ts:1:31
+    1| export declare abstract class Base<T> {
+                                     ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.js:29:1

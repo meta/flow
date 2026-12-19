@@ -12,9 +12,9 @@ References:
    flow_consumer.ts:16:25
    16| declare const tsString: string;
                                ^^^^^^ [1]
-   flow_consumer.ts:17:20
-   17| tsString satisfies FlowHasLength; // ERROR: TypeScript value to Flow interface
-                          ^^^^^^^^^^^^^ [2]
+   flow_lib.js:3:18
+    3| export interface FlowHasLength {
+                        ^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- primitive_to_interface.ts:35:1
@@ -27,12 +27,12 @@ missing in `String` [1] but exists in `HasFoo` [2]. [incompatible-type]
        ^
 
 References:
-   primitive_to_interface.ts:16:18
-   16| declare const s: string;
-                        ^^^^^^ [1]
-   primitive_to_interface.ts:35:13
-   35| s satisfies HasFoo; // ERROR: `foo` missing on String wrapper
-                   ^^^^^^ [2]
+   <BUILTINS>/lib.es2024.string.js:18:11
+   18| interface String {
+                 ^^^^^^ [1]
+   primitive_to_interface.ts:12:11
+   12| interface HasFoo {
+                 ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- primitive_to_interface.ts:36:1
@@ -41,16 +41,16 @@ Cannot cast `bi` to `HasFoo` because `BigInt` [1] is incompatible with `HasFoo` 
 missing in `BigInt` [1] but exists in `HasFoo` [2]. [incompatible-type]
 
    primitive_to_interface.ts:36:1
-   36| bi satisfies HasFoo; // ERROR: `foo` missing on BigInt wrapper
-       ^^
+    36| bi satisfies HasFoo; // ERROR: `foo` missing on BigInt wrapper
+        ^^
 
 References:
-   primitive_to_interface.ts:19:19
-   19| declare const bi: bigint;
-                         ^^^^^^ [1]
-   primitive_to_interface.ts:36:14
-   36| bi satisfies HasFoo; // ERROR: `foo` missing on BigInt wrapper
-                    ^^^^^^ [2]
+   <BUILTINS>/lib.es2020.bigint.js:106:11
+   106| interface BigInt {
+                  ^^^^^^ [1]
+   primitive_to_interface.ts:12:11
+    12| interface HasFoo {
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- primitive_to_interface.ts:37:1
@@ -63,12 +63,12 @@ missing in `Symbol` [1] but exists in `HasFoo` [2]. [incompatible-type]
        ^^^
 
 References:
-   primitive_to_interface.ts:20:20
-   20| declare const sym: symbol;
-                          ^^^^^^ [1]
-   primitive_to_interface.ts:37:15
-   37| sym satisfies HasFoo; // ERROR: `foo` missing on Symbol wrapper
-                     ^^^^^^ [2]
+   <BUILTINS>/lib.es2019.symbol.js:18:11
+   18| interface Symbol {
+                 ^^^^^^ [1]
+   primitive_to_interface.ts:12:11
+   12| interface HasFoo {
+                 ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- primitive_to_object.ts:28:1
@@ -81,9 +81,9 @@ Cannot cast `s` to `{foo: number}` because property `foo` is missing in `String`
        ^
 
 References:
-   primitive_to_object.ts:9:18
-    9| declare const s: string;
-                        ^^^^^^ [1]
+   <BUILTINS>/lib.es2024.string.js:18:11
+   18| interface String {
+                 ^^^^^^ [1]
    primitive_to_object.ts:28:13
    28| s satisfies {foo: number}; // ERROR: `foo` missing on String wrapper
                    ^^^^^^^^^^^^^ [2]
@@ -95,16 +95,16 @@ Cannot cast `bi` to `{foo: number}` because property `foo` is missing in `BigInt
 [incompatible-type]
 
    primitive_to_object.ts:29:1
-   29| bi satisfies {foo: number}; // ERROR: `foo` missing on BigInt wrapper
-       ^^
+    29| bi satisfies {foo: number}; // ERROR: `foo` missing on BigInt wrapper
+        ^^
 
 References:
-   primitive_to_object.ts:12:19
-   12| declare const bi: bigint;
-                         ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.bigint.js:106:11
+   106| interface BigInt {
+                  ^^^^^^ [1]
    primitive_to_object.ts:29:14
-   29| bi satisfies {foo: number}; // ERROR: `foo` missing on BigInt wrapper
-                    ^^^^^^^^^^^^^ [2]
+    29| bi satisfies {foo: number}; // ERROR: `foo` missing on BigInt wrapper
+                     ^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- primitive_to_object.ts:30:1
@@ -117,9 +117,9 @@ Cannot cast `sym` to `{foo: number}` because property `foo` is missing in `Symbo
        ^^^
 
 References:
-   primitive_to_object.ts:13:20
-   13| declare const sym: symbol;
-                          ^^^^^^ [1]
+   <BUILTINS>/lib.es2019.symbol.js:18:11
+   18| interface Symbol {
+                 ^^^^^^ [1]
    primitive_to_object.ts:30:15
    30| sym satisfies {foo: number}; // ERROR: `foo` missing on Symbol wrapper
                      ^^^^^^^^^^^^^ [2]

@@ -676,9 +676,13 @@ Cannot cast `'3'` to `keyof {"1": boolean, "2": boolean}` because property `3` i
          ^^^
 
 References:
-   test.js:25:16
-   25|   '3' as keyof typeof o; // ERROR
-                      ^^^^^^^^ [1]
+   test.js:2:13
+                   v
+    2|   const o = {
+    3|     '1': true,
+    4|     '2': false,
+    5|   };
+         ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:26:29
@@ -691,9 +695,13 @@ Cannot assign `1` to `x` because `1` [1] is incompatible with `keyof {"1": boole
                                    ^ [1]
 
 References:
-   test.js:26:12
-   26|   const x: keyof typeof o = 1; // ERROR
-                  ^^^^^^^^^^^^^^ [2]
+   test.js:2:13
+                   v
+    2|   const o = {
+    3|     '1': true,
+    4|     '2': false,
+    5|   };
+         ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:28:3
@@ -771,9 +779,9 @@ Cannot cast `x` to `number` because in at least one member of `"1" | "2"` [1]: `
            ^
 
 References:
-   test.js:61:22
-   61|     declare const x: GetKeys<{'1': boolean, '2': string}>;
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:60:55
+   60|     type GetKeys<T> = T extends {readonly [key: infer K]: unknown} ? K : empty;
+                                                             ^ [1]
    test.js:62:10
    62|     x as number; // ERROR
                 ^^^^^^ [2]

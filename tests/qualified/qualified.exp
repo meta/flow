@@ -7,9 +7,9 @@ Cannot assign `0` to `x` because `0` [1] is incompatible with `C` [2]. [incompat
                   ^ [1]
 
 References:
-   qualified.js:4:7
-   4| var x:M.C = 0;
-            ^^^ [2]
+   qualified.js:1:7
+   1| class C { }
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- qualified.js:12:14
@@ -21,9 +21,9 @@ Cannot assign `'asdf'` to `b` because `"asdf"` [1] is incompatible with `number`
                     ^^^^^^ [1]
 
 References:
-   qualified.js:12:8
-   12| var b: bar = 'asdf'; // Error: string ~> number
-              ^^^ [2]
+   qualified.js:6:18
+    6| type foo = {bar: number};
+                        ^^^^^^ [2]
 
 
 

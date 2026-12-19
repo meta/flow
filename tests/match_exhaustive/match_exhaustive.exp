@@ -162,13 +162,13 @@ Error --------------------------------------------------------------------------
 Property `0` is missing in `Array<boolean>` [1]. [prop-missing]
 
    arrays.js:92:6
-   92|     {0: true, ...} => {} // ERROR: cannot access property 0
-            ^
+     92|     {0: true, ...} => {} // ERROR: cannot access property 0
+              ^
 
 References:
-   arrays.js:81:20
-   81|   declare const x: Array<boolean>;
-                          ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- arrays.js:93:5
@@ -185,13 +185,13 @@ Error --------------------------------------------------------------------------
 Property `1` is missing in `Array<boolean>` [1]. [prop-missing]
 
    arrays.js:93:6
-   93|     {1: 'xxx', ...} => {} // ERROR: unused, cannot access property 1
-            ^
+     93|     {1: 'xxx', ...} => {} // ERROR: unused, cannot access property 1
+              ^
 
 References:
-   arrays.js:81:20
-   81|   declare const x: Array<boolean>;
-                          ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:12:3
@@ -419,9 +419,9 @@ Error --------------------------------------------------------------------------
           ^^^^^
 
 References:
-   basic.js:262:10
-   262|   match (x) { // ERROR: missing `'foo'`
-                 ^ [1]
+   basic.js:255:20
+   255|   declare const x: keyof typeof obj;
+                           ^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:277:3
@@ -529,25 +529,28 @@ Error --------------------------------------------------------------------------
             ^^^^^
 
 References:
-   basic.js:354:20
+   basic.js:354:14
    354|   function f<T>(x: T) {
-                           ^ [1]
+                     ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:364:5
 
 `match` hasn't checked all possible cases of the input type. To fix, add the missing patterns:
 - `'bar'` to match `"bar"` [1]
-- `'foo'` to match `"foo"` [1] [match-not-exhaustive]
+- `'foo'` to match `"foo"` [2] [match-not-exhaustive]
 
    basic.js:364:5
    364|     match (x) {} // ERROR
             ^^^^^
 
 References:
-   basic.js:363:42
+   basic.js:363:32
    363|   function g<T extends 'foo' | 'bar'>(x: T) {
-                                                 ^ [1]
+                                       ^^^^^ [1]
+   basic.js:363:24
+   363|   function g<T extends 'foo' | 'bar'>(x: T) {
+                               ^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:377:3
@@ -644,9 +647,9 @@ members of enum `E` (specified using `...`) [1]. [match-not-exhaustive]
          ^^^^^
 
 References:
-   enums.js:32:20
-   32|   declare const x: E;
-                          ^ [1]
+   enums.js:26:8
+   26|   enum E {
+              ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- enums.js:58:3
@@ -769,9 +772,9 @@ Invalid enum member check at match pattern. The format must be dot-access of a m
             ^
 
 References:
-   enums.js:125:20
-   125|   declare const x: E;
-                           ^ [1]
+   enums.js:120:8
+   120|   enum E {
+               ^ [1]
 
 
 Error ---------------------------------------------------------------------------------- exhaustive-error-message.js:7:3
@@ -1509,9 +1512,9 @@ An index signature declaring the expected key / value type is missing in `unknow
                               ^^^^^
 
 References:
-   inexhaustible.js:178:10
-   178|   match (x) { // ERROR: missing `_`
-                 ^ [1]
+   inexhaustible.js:176:20
+   176|   declare const x: unknown;
+                           ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ inexhaustible.js:179:30
@@ -1523,9 +1526,9 @@ An index signature declaring the expected key / value type is missing in `unknow
                                      ^^^^^^^^^^^^^^^
 
 References:
-   inexhaustible.js:178:10
-   178|   match (x) { // ERROR: missing `_`
-                 ^ [1]
+   inexhaustible.js:176:20
+   176|   declare const x: unknown;
+                           ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ inexhaustible.js:183:23
@@ -1537,9 +1540,9 @@ An index signature declaring the expected key / value type is missing in `unknow
                               ^^^^^
 
 References:
-   inexhaustible.js:182:10
-   182|   match (x) { // OK
-                 ^ [1]
+   inexhaustible.js:176:20
+   176|   declare const x: unknown;
+                           ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ inexhaustible.js:183:30
@@ -1551,9 +1554,9 @@ An index signature declaring the expected key / value type is missing in `unknow
                                      ^^^^^^^^^^^^^^^
 
 References:
-   inexhaustible.js:182:10
-   182|   match (x) { // OK
-                 ^ [1]
+   inexhaustible.js:176:20
+   176|   declare const x: unknown;
+                           ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- instance.js:15:1
@@ -1566,9 +1569,9 @@ match `C` [1]. [match-not-exhaustive]
        ^^^^^
 
 References:
-   instance.js:5:18
-    5| declare const x: C;
-                        ^ [1]
+   instance.js:1:15
+    1| declare class C {
+                     ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------- nan.js:5:3
@@ -1975,9 +1978,9 @@ Error --------------------------------------------------------------------------
           ^^^^^
 
 References:
-   objects.js:276:20
-   276|   declare const x: C;
-                           ^ [1]
+   objects.js:272:9
+   272|   class C {
+                ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- objects.js:332:3
@@ -1990,9 +1993,9 @@ Error --------------------------------------------------------------------------
           ^^^^^
 
 References:
-   objects.js:323:20
-   323|   declare const x: C;
-                           ^ [1]
+   objects.js:320:9
+   320|   class C extends A {
+                ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ objects.js:344:15
@@ -2297,9 +2300,9 @@ Error --------------------------------------------------------------------------
       ^^^^^
 
 References:
-   recursive.js:2:18
-   2| declare const x: Rec;
-                       ^^^ [1]
+   recursive.js:1:30
+   1| type Rec = ['val', number] | ['rec', Rec];
+                                   ^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- recursive.js:8:1
@@ -2312,9 +2315,9 @@ match `["rec", Rec]` [1]. [match-not-exhaustive]
       ^^^^^
 
 References:
-   recursive.js:2:18
-   2| declare const x: Rec;
-                       ^^^ [1]
+   recursive.js:1:30
+   1| type Rec = ['val', number] | ['rec', Rec];
+                                   ^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- tuples.js:12:3

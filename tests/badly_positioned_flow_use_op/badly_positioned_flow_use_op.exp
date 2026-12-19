@@ -32,9 +32,9 @@ References:
    b.js:18:14
    18|   var data = { z: 0 };
                     ^^^^^^^^ [1]
-   b.js:5:28
-    5| declare function foo(data: Data): void;
-                                  ^^^^ [2]
+   b.js:3:13
+    3| type Data = { x: number }
+                   ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------- b.js:19:12
@@ -50,9 +50,9 @@ References:
    b.js:18:14
    18|   var data = { z: 0 };
                     ^^^^^^^^ [1]
-   b.js:5:28
-    5| declare function foo(data: Data): void;
-                                  ^^^^ [2]
+   b.js:3:13
+    3| type Data = { x: number }
+                   ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test2.js:4:16
@@ -64,9 +64,9 @@ Cannot assign `5` to `t` because `5` [1] is incompatible with `string` [2]. [inc
                      ^ [1]
 
 References:
-   test2.js:4:10
-   4| const t: arg = 5;
-               ^^^ [2]
+   test2.js:2:17
+   2| type fn = (arg: string) => number;
+                      ^^^^^^ [2]
 
 
 

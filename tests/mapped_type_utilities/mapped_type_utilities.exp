@@ -4,20 +4,20 @@ Cannot cast `action(...)` to `(x: {b: string}) => string` because in the first p
 `{b: string}` [1] but missing in `{}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
    imported_omit_inference.js:3:1
-      v------
-   3| action(
-   4|   {a: 1},
-   5|   ({a, b}) => b,
-   6| ) as (x: {b: string}) => string; // ERROR
-      ^
+         v------
+      3| action(
+      4|   {a: 1},
+      5|   ({a, b}) => b,
+      6| ) as (x: {b: string}) => string; // ERROR
+         ^
 
 References:
    imported_omit_inference.js:6:10
-   6| ) as (x: {b: string}) => string; // ERROR
-               ^^^^^^^^^^^ [1]
-   action_helper.js:8:11
-   8| ): (args: Omit<TArgs, keyof TDefaults>) => TResult {
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+      6| ) as (x: {b: string}) => string; // ERROR
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- imported_omit_inference.js:5:15
@@ -58,20 +58,20 @@ Cannot cast `actionNamespace.tools.action(...)` to `(x: {b: string}) => string` 
 `b` is extra in `{b: string}` [1] but missing in `{}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
    namespace_omit_inference.js:3:1
-      v----------------------------
-   3| actionNamespace.tools.action(
-   4|   {a: 1},
-   5|   ({a, b}) => b,
-   6| ) as (x: {b: string}) => string; // ERROR
-      ^
+         v----------------------------
+      3| actionNamespace.tools.action(
+      4|   {a: 1},
+      5|   ({a, b}) => b,
+      6| ) as (x: {b: string}) => string; // ERROR
+         ^
 
 References:
    namespace_omit_inference.js:6:10
-   6| ) as (x: {b: string}) => string; // ERROR
-               ^^^^^^^^^^^ [1]
-   action_helper.js:8:11
-   8| ): (args: Omit<TArgs, keyof TDefaults>) => TResult {
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+      6| ) as (x: {b: string}) => string; // ERROR
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- namespace_omit_inference.js:5:15
@@ -111,13 +111,13 @@ Error --------------------------------------------------------------------------
 Cannot get `noFoo.foo` because property `foo` is missing in `{bar: O["bar"], baz: O["baz"]}` [1]. [prop-missing]
 
    omit.js:7:7
-   7| noFoo.foo; // ERROR
-            ^^^
+      7| noFoo.foo; // ERROR
+               ^^^
 
 References:
-   omit.js:6:22
-   6| declare const noFoo: OmitFoo;
-                           ^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- omit.js:12:12
@@ -125,13 +125,13 @@ Error --------------------------------------------------------------------------
 Cannot get `noFooOrBar.foo` because property `foo` is missing in `{baz: O["baz"]}` [1]. [prop-missing]
 
    omit.js:12:12
-   12| noFooOrBar.foo; // ERROR
-                  ^^^
+     12| noFooOrBar.foo; // ERROR
+                    ^^^
 
 References:
-   omit.js:11:27
-   11| declare const noFooOrBar: OmitFooAndBar;
-                                 ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- omit.js:13:12
@@ -140,13 +140,13 @@ Cannot get `noFooOrBar.bar` because property `bar` (did you mean `baz`?) is miss
 [prop-missing]
 
    omit.js:13:12
-   13| noFooOrBar.bar; // ERROR
-                  ^^^
+     13| noFooOrBar.bar; // ERROR
+                    ^^^
 
 References:
-   omit.js:11:27
-   11| declare const noFooOrBar: OmitFooAndBar;
-                                 ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:30:9
@@ -155,13 +155,13 @@ Cannot get `noFoo.foo` because property `foo` is missing in `interface {bar: I["
 [prop-missing]
 
    omit.js:30:9
-   30|   noFoo.foo; // ERROR: omitted
-               ^^^
+     30|   noFoo.foo; // ERROR: omitted
+                 ^^^
 
 References:
-   omit.js:28:24
-   28|   declare const noFoo: OmitInterface;
-                              ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:31:3
@@ -171,16 +171,16 @@ subtype of `{bar: number, baz: number, ...}` [2]. Class instances are not subtyp
 `{bar: number, baz: number, ...}` [2] as an interface. [class-object-subtyping]
 
    omit.js:31:3
-   31|   noFoo as {bar: number; baz: number, ...}; // ERROR: interface not object
-         ^^^^^
+     31|   noFoo as {bar: number; baz: number, ...}; // ERROR: interface not object
+           ^^^^^
 
 References:
-   omit.js:28:24
-   28|   declare const noFoo: OmitInterface;
-                              ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
    omit.js:31:12
-   31|   noFoo as {bar: number; baz: number, ...}; // ERROR: interface not object
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     31|   noFoo as {bar: number; baz: number, ...}; // ERROR: interface not object
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:46:9
@@ -189,13 +189,13 @@ Cannot get `noFoo.foo` because property `foo` is missing in `interface {bar: C["
 [prop-missing]
 
    omit.js:46:9
-   46|   noFoo.foo; // ERROR: omitted
-               ^^^
+     46|   noFoo.foo; // ERROR: omitted
+                 ^^^
 
 References:
-   omit.js:44:24
-   44|   declare const noFoo: OmitInstance;
-                              ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:47:3
@@ -205,16 +205,16 @@ subtype of `{bar: number, baz: number, ...}` [2]. Class instances are not subtyp
 `{bar: number, baz: number, ...}` [2] as an interface. [class-object-subtyping]
 
    omit.js:47:3
-   47|   noFoo as {bar: number; baz: number, ...}; // ERROR: interface not object
-         ^^^^^
+     47|   noFoo as {bar: number; baz: number, ...}; // ERROR: interface not object
+           ^^^^^
 
 References:
-   omit.js:44:24
-   44|   declare const noFoo: OmitInstance;
-                              ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
    omit.js:47:12
-   47|   noFoo as {bar: number; baz: number, ...}; // ERROR: interface not object
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     47|   noFoo as {bar: number; baz: number, ...}; // ERROR: interface not object
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:54:3
@@ -223,16 +223,16 @@ Cannot cast `x` to `{foo: 1}` because property `foo` is read-only in
 `{readonly foo: {bar: 2, readonly foo: 1}["foo"]}` [1] but writable in `{foo: 1}` [2]. [incompatible-variance]
 
    omit.js:54:3
-   54|   x as {foo: 1}; // ERROR
-         ^
+     54|   x as {foo: 1}; // ERROR
+           ^
 
 References:
-   omit.js:52:20
-   52|   declare const x: Omit<{readonly foo: 1, bar: 2}, 'bar'>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
    omit.js:54:8
-   54|   x as {foo: 1}; // ERROR
-              ^^^^^^^^ [2]
+     54|   x as {foo: 1}; // ERROR
+                ^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- omit_alias_return_fn.js:11:8
@@ -242,17 +242,17 @@ spread because interfaces do not track the own-ness of their properties. Try usi
 [cannot-spread-interface]
 
    omit_alias_return_fn.js:11:8
-              v
-   11|       ({
-   12|         ...defaults,
-   13|         ...args,
-   14|       } as any), // ERROR
-             ^ [1]
+                v
+     11|       ({
+     12|         ...defaults,
+     13|         ...args,
+     14|       } as any), // ERROR
+               ^ [1]
 
 References:
-   omit_alias_return_fn.js:8:11
-    8| ): (args: Omit<TArgs, keyof TDefaults>) => TResult {
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- omit_alias_return_fn.js:19:3
@@ -307,20 +307,20 @@ Cannot cast `actionWithDefaults(...)` to `(x: {b: string}) => string` because in
 extra in `{b: string}` [1] but missing in `{}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
    omit_inference.js:18:1
-       v------------------
-   18| actionWithDefaults(
-   19|   {a: 1},
-   20|   ({a, b}) => b,
-   21| ) as (x: {b: string}) => string; // ERROR
-       ^
+         v------------------
+     18| actionWithDefaults(
+     19|   {a: 1},
+     20|   ({a, b}) => b,
+     21| ) as (x: {b: string}) => string; // ERROR
+         ^
 
 References:
    omit_inference.js:21:10
-   21| ) as (x: {b: string}) => string; // ERROR
-                ^^^^^^^^^^^ [1]
-   omit_inference.js:14:11
-   14| ): (args: Omit<TArgs, keyof TDefaults>) => TResult {
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     21| ) as (x: {b: string}) => string; // ERROR
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ omit_inference.js:20:15
@@ -410,13 +410,13 @@ Error --------------------------------------------------------------------------
 Cannot get `picked.bar` because property `bar` is missing in `interface {foo: I["foo"]}` [1]. [prop-missing]
 
    pick.js:24:10
-   24|   picked.bar; // ERROR: wasn't picked
-                ^^^
+     24|   picked.bar; // ERROR: wasn't picked
+                  ^^^
 
 References:
-   pick.js:22:25
-   22|   declare const picked: PickInterface;
-                               ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- pick.js:36:10
@@ -424,13 +424,13 @@ Error --------------------------------------------------------------------------
 Cannot get `picked.bar` because property `bar` is missing in `interface {foo: C["foo"]}` [1]. [prop-missing]
 
    pick.js:36:10
-   36|   picked.bar; // ERROR: wasn't picked
-                ^^^
+     36|   picked.bar; // ERROR: wasn't picked
+                  ^^^
 
 References:
-   pick.js:34:25
-   34|   declare const picked: PickInstance;
-                               ^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- record.js:5:1
@@ -439,16 +439,16 @@ Cannot cast `exact` to `{foo: number}` because property `bar` is extra in `{bar:
 in `{foo: number}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
    record.js:5:1
-   5| exact as {foo: number}; // ERROR, mising bar
-      ^^^^^
+      5| exact as {foo: number}; // ERROR, mising bar
+         ^^^^^
 
 References:
-   record.js:3:22
-   3| declare const exact: Exact;
-                           ^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [1]
    record.js:5:10
-   5| exact as {foo: number}; // ERROR, mising bar
-               ^^^^^^^^^^^^^ [2]
+      5| exact as {foo: number}; // ERROR, mising bar
+                  ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- record.js:10:1
@@ -457,16 +457,16 @@ Cannot cast `indexed` to `{foo: number}` because indexed `{[string]: number, foo
 exact `{foo: number}` [2]. [incompatible-indexer]
 
    record.js:10:1
-   10| indexed as {foo: number}; // ERROR, missing indexer
-       ^^^^^^^
+     10| indexed as {foo: number}; // ERROR, missing indexer
+         ^^^^^^^
 
 References:
-   record.js:8:24
-    8| declare const indexed: Indexed;
-                              ^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [1]
    record.js:10:12
-   10| indexed as {foo: number}; // ERROR, missing indexer
-                  ^^^^^^^^^^^^^ [2]
+     10| indexed as {foo: number}; // ERROR, missing indexer
+                    ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- record.js:16:1
@@ -475,16 +475,16 @@ Cannot cast `numIndexed` to `{"1": string}` because indexed `{[number]: string}`
 `{"1": string}` [2]. [incompatible-indexer]
 
    record.js:16:1
-   16| numIndexed as {1: string}; // ERROR, missing indexer
-       ^^^^^^^^^^
+     16| numIndexed as {1: string}; // ERROR, missing indexer
+         ^^^^^^^^^^
 
 References:
-   record.js:14:27
-   14| declare const numIndexed: NumIndexed;
-                                 ^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [1]
    record.js:16:15
-   16| numIndexed as {1: string}; // ERROR, missing indexer
-                     ^^^^^^^^^^^ [2]
+     16| numIndexed as {1: string}; // ERROR, missing indexer
+                       ^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- record.js:22:1
@@ -493,16 +493,16 @@ Cannot cast `symIndexed` to `{foo: boolean}` because indexed `{[symbol]: boolean
 `{foo: boolean}` [2]. [incompatible-indexer]
 
    record.js:22:1
-   22| symIndexed as {foo: boolean}; // ERROR, missing indexer
-       ^^^^^^^^^^
+     22| symIndexed as {foo: boolean}; // ERROR, missing indexer
+         ^^^^^^^^^^
 
 References:
-   record.js:20:27
-   20| declare const symIndexed: SymIndexed;
-                                 ^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [1]
    record.js:22:15
-   22| symIndexed as {foo: boolean}; // ERROR, missing indexer
-                     ^^^^^^^^^^^^^^ [2]
+     22| symIndexed as {foo: boolean}; // ERROR, missing indexer
+                       ^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- record.js:22:1

@@ -38,9 +38,9 @@ Cannot cast object literal to `O1` because property `p` is missing in object lit
         ^^ [1]
 
 References:
-   type.js:14:8
-   14| ({} as O1); // error
-              ^^ [2]
+   type.js:10:11
+   10| type O1 = {...{p:T, ...}, ...};
+                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:16:5
@@ -52,12 +52,12 @@ Cannot cast object literal to `O1` because in property `p`: `U` [1] is incompati
            ^
 
 References:
-   type.js:5:18
-    5| declare const y: U;
-                        ^ [1]
-   type.js:10:18
-   10| type O1 = {...{p:T, ...}, ...};
-                        ^ [2]
+   type.js:4:15
+    4| declare class U {}
+                     ^ [1]
+   type.js:1:15
+    1| declare class T {}
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:23:1
@@ -98,12 +98,12 @@ Cannot cast object literal to `O2` because in property `p`: `U` [1] is incompati
            ^
 
 References:
-   type.js:5:18
-    5| declare const y: U;
-                        ^ [1]
-   type.js:20:19
-   20| type O2 = {...{p?:T, ...}, ...};
-                         ^ [2]
+   type.js:4:15
+    4| declare class U {}
+                     ^ [1]
+   type.js:1:15
+    1| declare class T {}
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:36:1
@@ -116,9 +116,9 @@ Cannot cast `o4` to `{p: T}` because inexact `{p: T, ...}` [1] is incompatible w
        ^^
 
 References:
-   type.js:34:19
-   34| declare const o4: O4;
-                         ^^ [1]
+   type.js:33:11
+   33| type O4 = {...{p:T}, ...};
+                 ^^^^^^^^^^^^^^^ [1]
    type.js:36:7
    36| o4 as {p:T}; // error: not exact
              ^^^^^ [2]
@@ -134,9 +134,9 @@ Cannot cast `{...}` to `O4` because property `p` is missing in `{...}` [1] but e
               ^^^^^ [1]
 
 References:
-   type.js:37:18
-   37| ({} as {...}) as O4; // error: property `p` not found
-                        ^^ [2]
+   type.js:33:11
+   33| type O4 = {...{p:T}, ...};
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:39:5
@@ -148,12 +148,12 @@ Cannot cast object literal to `O4` because in property `p`: `U` [1] is incompati
            ^
 
 References:
-   type.js:5:18
-    5| declare const y: U;
-                        ^ [1]
-   type.js:33:18
-   33| type O4 = {...{p:T}, ...};
-                        ^ [2]
+   type.js:4:15
+    4| declare class U {}
+                     ^ [1]
+   type.js:1:15
+    1| declare class T {}
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:47:1
@@ -168,9 +168,9 @@ References:
    type.js:7:20
     7| declare const nil: {};
                           ^^ [1]
-   type.js:47:8
-   47| nil as O5; // error: property `p` not found
-              ^^ [2]
+   type.js:43:11
+   43| type O5 = {...{p:T}};
+                 ^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:49:5
@@ -182,12 +182,12 @@ Cannot cast object literal to `O5` because in property `p`: `U` [1] is incompati
            ^
 
 References:
-   type.js:5:18
-    5| declare const y: U;
-                        ^ [1]
-   type.js:43:18
-   43| type O5 = {...{p:T}};
-                        ^ [2]
+   type.js:4:15
+    4| declare class U {}
+                     ^ [1]
+   type.js:1:15
+    1| declare class T {}
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:50:2
@@ -200,9 +200,9 @@ Exact objects do not accept extra props. [incompatible-type]
         ^^^^^^^^^ [1]
 
 References:
-   type.js:50:15
-   50| ({p:x,q:y} as O5); // error: additional property `q` found
-                     ^^ [2]
+   type.js:43:11
+   43| type O5 = {...{p:T}};
+                 ^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:56:8
@@ -215,9 +215,9 @@ Cannot cast `{...}` to `O6` because property `p` is missing in `{...}` [1] but e
               ^^^^^ [1]
 
 References:
-   type.js:56:18
-   56| ({} as {...}) as O6; // error: property `p` not found
-                        ^^ [2]
+   type.js:53:11
+   53| type O6 = {...{p:T, ...},...{p:U}, ...};
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:57:5
@@ -229,12 +229,12 @@ Cannot cast object literal to `O6` because in property `p`: `T` [1] is incompati
            ^
 
 References:
-   type.js:2:18
-    2| declare const x: T;
-                        ^ [1]
-   type.js:53:32
-   53| type O6 = {...{p:T, ...},...{p:U}, ...};
-                                      ^ [2]
+   type.js:1:15
+    1| declare class T {}
+                     ^ [1]
+   type.js:4:15
+    4| declare class U {}
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:68:1
@@ -246,12 +246,12 @@ Cannot cast `o8.p` to `T` because `U` [1] is incompatible with `T` [2]. [incompa
        ^^^^
 
 References:
-   type.js:65:27
-   65| type O8 = {...{p:T},...{p:U, ...}, ...};
-                                 ^ [1]
-   type.js:68:9
-   68| o8.p as T; // error: U ~> T
-               ^ [2]
+   type.js:4:15
+    4| declare class U {}
+                     ^ [1]
+   type.js:1:15
+    1| declare class T {}
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- type.js:74:1
@@ -292,12 +292,12 @@ Cannot cast object literal to `O14` because in property `p`: `U` [1] is incompat
             ^
 
 References:
-   type.js:5:18
-     5| declare const y: U;
-                         ^ [1]
-   type.js:99:23
-    99| type O14 = {...{...{p:T}, ...}, ...};
-                              ^ [2]
+   type.js:4:15
+     4| declare class U {}
+                      ^ [1]
+   type.js:1:15
+     1| declare class T {}
+                      ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- type.js:106:2
@@ -310,9 +310,9 @@ Cannot cast object literal to `O14` because property `p` is missing in object li
          ^^ [1]
 
 References:
-   type.js:106:8
-   106| ({} as O14); // error
-               ^^^ [2]
+   type.js:99:12
+    99| type O14 = {...{...{p:T}, ...}, ...};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- type_contra.js:6:1
@@ -356,9 +356,9 @@ References:
    type_contra.js:3:15
    3| type O1 = {...{writeonly p:T, ...}, ...};
                     ^^^^^^^^^^^^^^^^^^^^ [1]
-   type_contra.js:7:9
-   7| o1.p as T; // errors: undefined ~> T, unknown ~> T
-              ^ [2]
+   type_contra.js:1:15
+   1| declare class T {};
+                    ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- type_contra.js:12:1
@@ -402,9 +402,9 @@ References:
    type_contra.js:9:15
     9| type O2 = {...{writeonly [key: string]:T}, ...};
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   type_contra.js:13:9
-   13| o2.p as T; // errors: unknown ~> T
-               ^ [2]
+   type_contra.js:1:15
+    1| declare class T {};
+                     ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- type_contra.js:18:1
@@ -445,9 +445,9 @@ References:
    type_contra.js:15:11
    15| type O3 = {...{}, writeonly p: T, ...};
                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   type_contra.js:19:9
-   19| o3.p as T; // errors: unknown ~> T
-               ^ [2]
+   type_contra.js:1:15
+    1| declare class T {};
+                     ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- type_dict.js:5:1
@@ -488,9 +488,9 @@ Cannot cast `42` to `O` because `42` [1] is incompatible with `empty` [2]. [inco
       ^^ [1]
 
 References:
-   type_empty.js:3:7
-   3| 42 as O; // Error: number ~> empty
-            ^ [2]
+   type_empty.js:1:10
+   1| type O = {...empty, ...};
+               ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_empty.js:7:3
@@ -558,9 +558,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
       ^^
 
 References:
-   type_instance.js:4:15
-   4| type O1 = {...B, ...};
-                    ^ [1]
+   type_instance.js:2:7
+   2| class B extends A {p: number}
+            ^ [1]
    type_instance.js:6:11
    6| o1 as {p?:number, ...}; // Error
                 ^^^^^^ [2]
@@ -578,12 +578,15 @@ Cannot cast object literal to `O2` because in property `p`: `A` [1] is incompati
 
    type_intersection.js:15:6
    15| ({p: new A} as O2); // error: A ~> B
-            ^^^^^ [1]
+            ^^^^^
 
 References:
-   type_intersection.js:11:29
-   11| type O2 = {...{p:A, ...}&{p:B, ...}, ...};
-                                   ^ [2]
+   type_intersection.js:4:15
+    4| declare class A {}
+                     ^ [1]
+   type_intersection.js:5:15
+    5| declare class B extends A {}
+                     ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_mixed.js:3:4
@@ -595,9 +598,9 @@ Cannot get `o1.someProp` because property `someProp` is missing in `{...}` [1]. 
          ^^^^^^^^
 
 References:
-   type_mixed.js:2:19
-   2| declare const o1: O1;
-                        ^^ [1]
+   type_mixed.js:1:11
+   1| type O1 = {...unknown, ...};
+                ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ type_mixed.js:7:1
@@ -623,9 +626,9 @@ Cannot get `o2.someProp` because property `someProp` is missing in `{}` [1]. [pr
          ^^^^^^^^
 
 References:
-   type_mixed.js:6:19
-   6| declare const o2: O2;
-                        ^^ [1]
+   type_mixed.js:5:11
+   5| type O2 = {...unknown};
+                ^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_mixed.js:11:1
@@ -688,9 +691,9 @@ Cannot get `o3.c` because property `c` is missing in `{a: number, b?: number, ..
           ^
 
 References:
-   type_mixed.js:10:19
-   10| declare const o3: O3;
-                         ^^ [1]
+   type_mixed.js:9:11
+    9| type O3 = {...unknown, ...{a: number, b?: number}, ...};
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- type_mixed.js:16:7
@@ -726,9 +729,9 @@ Flow cannot determine a type for the spread [1]. `{[number]: string}` [2] cannot
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   type_union.js:14:34
-   14| declare const x1: {...Union1, ...Union2, ...}; // Error, indexer on right
-                                        ^^^^^^ [2]
+   type_union.js:12:31
+   12| type Union2 = {bar: number} | {[key: number]: string};
+                                     ^^^^^^^^^^^^^^^^^^^^^^^ [2]
    type_union.js:12:38
    12| type Union2 = {bar: number} | {[key: number]: string};
                                             ^^^^^^ [3]
@@ -743,27 +746,30 @@ Cannot assign object literal to `y` because object literal [1] is incompatible w
            ^^ [1]
 
 References:
-   type_union.js:5:16
-    5| declare let y: U;
-                      ^ [2]
+   type_union.js:4:15
+    4| declare class U {}
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- type_union.js:56:5
 
-Cannot cast `merged.strength` to `number` because in at least one member of `Strength` [1]: `"strong"` [1] is
-incompatible with `number` [2]. [incompatible-type]
+Cannot cast `merged.strength` to `number` because in at least one member of `Strength` [1]: `"strong"` [2] is
+incompatible with `number` [3]. [incompatible-type]
 
    type_union.js:56:5
    56|     merged.strength as number; // Error: Strength ~> number
            ^^^^^^^^^^^^^^^
 
 References:
-   type_union.js:48:23
-   48| type Row = {strength: Strength, reason: string};
-                             ^^^^^^^^ [1]
+   type_union.js:47:17
+   47| type Strength = 'strong' | 'partial' | 'weak';
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   type_union.js:47:17
+   47| type Strength = 'strong' | 'partial' | 'weak';
+                       ^^^^^^^^ [2]
    type_union.js:56:24
    56|     merged.strength as number; // Error: Strength ~> number
-                              ^^^^^^ [2]
+                              ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------ type_void.js:10:1
@@ -775,9 +781,9 @@ Cannot cast `o1` to `{}` because inexact `{...}` [1] is incompatible with exact 
        ^^
 
 References:
-   type_void.js:8:19
-    8| declare const o1: O1;
-                         ^^ [1]
+   type_void.js:7:11
+    7| type O1 = {...void, ...};
+                 ^^^^^^^^^^^^^^ [1]
    type_void.js:10:7
    10| o1 as {}; // error
              ^^ [2]
@@ -793,9 +799,9 @@ Cannot cast `o1` to `{p: T, ...}` because property `p` is missing in `{...}` [1]
        ^^
 
 References:
-   type_void.js:8:19
-    8| declare const o1: O1;
-                         ^^ [1]
+   type_void.js:7:11
+    7| type O1 = {...void, ...};
+                 ^^^^^^^^^^^^^^ [1]
    type_void.js:11:7
    11| o1 as {p:T, ...}; // error
              ^^^^^^^^^^ [2]
@@ -811,9 +817,9 @@ Cannot cast `o2` to `{p: T, ...}` because property `p` is missing in `{}` [1] bu
        ^^
 
 References:
-   type_void.js:16:19
-   16| declare const o2: O2;
-                         ^^ [1]
+   type_void.js:15:11
+   15| type O2 = {...void};
+                 ^^^^^^^^^ [1]
    type_void.js:19:7
    19| o2 as {p:T, ...}; // error
              ^^^^^^^^^^ [2]
@@ -829,9 +835,9 @@ objects do not accept extra props. [incompatible-type]
         ^^^^^ [1]
 
 References:
-   type_void.js:21:11
-   21| ({p:x} as O2); // error
-                 ^^ [2]
+   type_void.js:15:11
+   15| type O2 = {...void};
+                 ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_void.js:26:1
@@ -843,9 +849,9 @@ Cannot cast `o3` to `{}` because inexact `{...}` [1] is incompatible with exact 
        ^^
 
 References:
-   type_void.js:24:19
-   24| declare const o3: O3;
-                         ^^ [1]
+   type_void.js:23:11
+   23| type O3 = {...null, ...};
+                 ^^^^^^^^^^^^^^ [1]
    type_void.js:26:7
    26| o3 as {}; // error
              ^^ [2]
@@ -861,9 +867,9 @@ Cannot cast `o3` to `{p: T, ...}` because property `p` is missing in `{...}` [1]
        ^^
 
 References:
-   type_void.js:24:19
-   24| declare const o3: O3;
-                         ^^ [1]
+   type_void.js:23:11
+   23| type O3 = {...null, ...};
+                 ^^^^^^^^^^^^^^ [1]
    type_void.js:27:7
    27| o3 as {p:T, ...}; // error
              ^^^^^^^^^^ [2]
@@ -879,9 +885,9 @@ Cannot cast `o4` to `{p: T, ...}` because property `p` is missing in `{}` [1] bu
        ^^
 
 References:
-   type_void.js:32:19
-   32| declare const o4: O4;
-                         ^^ [1]
+   type_void.js:31:11
+   31| type O4 = {...null};
+                 ^^^^^^^^^ [1]
    type_void.js:35:7
    35| o4 as {p:T, ...}; // error
              ^^^^^^^^^^ [2]
@@ -897,9 +903,9 @@ objects do not accept extra props. [incompatible-type]
         ^^^^^ [1]
 
 References:
-   type_void.js:37:11
-   37| ({p:x} as O4); // error
-                 ^^ [2]
+   type_void.js:31:11
+   31| type O4 = {...null};
+                 ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_void.js:43:2
@@ -912,9 +918,9 @@ Cannot cast object literal to `O5` because property `p` is missing in object lit
         ^^ [1]
 
 References:
-   type_void.js:43:8
-   43| ({} as O5); // error
-              ^^ [2]
+   type_void.js:39:11
+   39| type O5 = {...void, ...{p:T, ...}, ...};
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_void.js:45:5
@@ -926,12 +932,12 @@ Cannot cast object literal to `O5` because in property `p`: `U` [1] is incompati
            ^
 
 References:
-   type_void.js:5:18
-    5| declare const y: U;
-                        ^ [1]
-   type_void.js:39:27
-   39| type O5 = {...void, ...{p:T, ...}, ...};
-                                 ^ [2]
+   type_void.js:4:15
+    4| declare class U {}
+                     ^ [1]
+   type_void.js:1:15
+    1| declare class T {}
+                     ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_void.js:50:1
@@ -973,9 +979,9 @@ Cannot cast object literal to `O6` because property `p` is missing in object lit
         ^^ [1]
 
 References:
-   type_void.js:52:8
-   52| ({} as O6); // error
-              ^^ [2]
+   type_void.js:48:11
+   48| type O6 = {...{p:T, ...}, ...void, ...};
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_void.js:54:5
@@ -987,12 +993,12 @@ Cannot cast object literal to `O6` because in property `p`: `U` [1] is incompati
            ^
 
 References:
-   type_void.js:5:18
-    5| declare const y: U;
-                        ^ [1]
-   type_void.js:48:18
-   48| type O6 = {...{p:T, ...}, ...void, ...};
-                        ^ [2]
+   type_void.js:4:15
+    4| declare class U {}
+                     ^ [1]
+   type_void.js:1:15
+    1| declare class T {}
+                     ^ [2]
 
 
 

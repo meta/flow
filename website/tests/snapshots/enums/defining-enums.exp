@@ -135,9 +135,9 @@ requires the use of a `default` case to cover those members. [invalid-exhaustive
                ^^^^^^
 
 References:
-   -:8:15
-    8| const status: Status = Status.Active;
-                     ^^^^^^ [1]
+   -:2:6
+    2| enum Status {
+            ^^^^^^ [1]
 
 Error ----------------------------------------------------------------------- -:16:1
 
@@ -149,9 +149,9 @@ members of enum `Status` (specified using `...`) [1]. [match-not-exhaustive]
        ^^^^^
 
 References:
-   -:8:15
-    8| const status: Status = Status.Active;
-                     ^^^^^^ [1]
+   -:2:6
+    2| enum Status {
+            ^^^^^^ [1]
 
 
 Found 2 errors

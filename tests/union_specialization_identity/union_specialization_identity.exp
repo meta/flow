@@ -9,12 +9,12 @@ Cannot assign `d` to `e` because properties `a`, `r`, and `v` of
                            ^
 
 References:
-   test.js:3:18
-   3| declare const d: D<string>;
-                       ^^^^^^^^^ [1]
-   test.js:4:10
-   4| const e: E<number> = d; // error
-               ^^^^^^^^^ [2]
+   test.js:1:13
+   1| type D<T> = {readonly a: D<ReadonlyArray<T>>, readonly r: D<T | void>, readonly v: T};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:2:13
+   2| type E<T> = {readonly a: E<ReadonlyArray<T>>, readonly r: E<T | void>, readonly v: T};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 

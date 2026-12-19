@@ -109,9 +109,9 @@ Cannot cast `tsReactMarker` to `string` because `number` [1] is incompatible wit
        ^^^^^^^^^^^^^
 
 References:
-   node_modules/at-types-react-consumer/index.d.ts:9:37
-    9| export declare const tsReactMarker: typeof at_types_react_marker;
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   node_modules/@types/react/index.d.ts:1:45
+    1| export declare const at_types_react_marker: number;
+                                                   ^^^^^^ [1]
    at_types.js:46:18
    46| tsReactMarker as string; // ERROR — number not string
                         ^^^^^^ [2]

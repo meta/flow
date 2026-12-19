@@ -5,13 +5,15 @@ Error --------------------------------------------------------------------------
 Cannot assign `new Object()` to `a` because `Object` [1] is incompatible with `string` [2]. [incompatible-type]
 
    test.js:1:19
-   1| const a: string = new Object()
-                        ^^^^^^^^^^^^ [1]
+    1| const a: string = new Object()
+                         ^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/prelude.js
+   ^^^^^^^^^^^^^^^^^^^^^ [1]
    test.js:1:10
-   1| const a: string = new Object()
-               ^^^^^^ [2]
+    1| const a: string = new Object()
+                ^^^^^^ [2]
 
 
 

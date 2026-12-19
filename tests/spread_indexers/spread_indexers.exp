@@ -31,9 +31,9 @@ have a property key that conflicts with `string` [3] or a property value that co
                  ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   inexact_right.js:9:22
-    9| declare const child: Child;
-                            ^^^^^ [2]
+   inexact_right.js:6:15
+    6| declare class Child extends Base {
+                     ^^^^^ [2]
    inexact_right.js:1:17
     1| const s: {[key: string]: number} = {};
                        ^^^^^^ [3]
@@ -53,9 +53,9 @@ properties with explicit keys in a way that Flow cannot track. Try spreading `I`
                 ^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   named_operands.js:2:28
-   2| type T1 = {foo: number, ...I}; // Error
-                                 ^ [2]
+   named_operands.js:1:11
+   1| interface I {[key: string]: number}
+                ^ [2]
    named_operands.js:1:20
    1| interface I {[key: string]: number}
                          ^^^^^^ [3]
@@ -72,9 +72,9 @@ the indexer `string` [3] may overwrite properties with explicit keys in a way th
                 ^^^^^^^^^^^^ [1]
 
 References:
-   named_operands.js:5:18
-   5| declare const c: C;
-                       ^ [2]
+   named_operands.js:4:15
+   4| declare class C {[key: string]: number}
+                    ^ [2]
    named_operands.js:4:24
    4| declare class C {[key: string]: number}
                              ^^^^^^ [3]

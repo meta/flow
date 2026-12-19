@@ -7,9 +7,9 @@ Cannot cast `x` to `empty` because `{a: 1, b: void}` [1] is incompatible with `e
           ^
 
 References:
-   refinement.js:5:20
-   5|   declare const x: T0;
-                         ^^ [1]
+   refinement.js:1:20
+   1| type T0 = {a: 0} | {a: 1, b: void};
+                         ^^^^^^^^^^^^^^^ [1]
    refinement.js:7:10
    7|     x as empty; // ERROR
                ^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `x` to `empty` because `{a: 0}` [1] is incompatible with `empty` [2]
            ^
 
 References:
-   refinement.js:5:20
-    5|   declare const x: T0;
-                          ^^ [1]
+   refinement.js:1:11
+    1| type T0 = {a: 0} | {a: 1, b: void};
+                 ^^^^^^ [1]
    refinement.js:10:10
    10|     x as empty; // ERROR
                 ^^^^^ [2]
@@ -41,9 +41,9 @@ Cannot cast `x` to `empty` because `{a: 0}` [1] is incompatible with `empty` [2]
            ^
 
 References:
-   refinement.js:16:20
-   16|   declare const x: T0;
-                          ^^ [1]
+   refinement.js:1:11
+    1| type T0 = {a: 0} | {a: 1, b: void};
+                 ^^^^^^ [1]
    refinement.js:18:10
    18|     x as empty; // ERROR
                 ^^^^^ [2]
@@ -58,9 +58,9 @@ Cannot cast `x` to `empty` because `{a: 1, b: void}` [1] is incompatible with `e
            ^
 
 References:
-   refinement.js:16:20
-   16|   declare const x: T0;
-                          ^^ [1]
+   refinement.js:1:20
+    1| type T0 = {a: 0} | {a: 1, b: void};
+                          ^^^^^^^^^^^^^^^ [1]
    refinement.js:18:10
    18|     x as empty; // ERROR
                 ^^^^^ [2]
@@ -75,9 +75,9 @@ Cannot cast `x` to `empty` because `{a: 0}` [1] is incompatible with `empty` [2]
            ^
 
 References:
-   refinement.js:27:20
-   27|   declare const x: T0 | {__proto__: null, a: 2};
-                          ^^ [1]
+   refinement.js:1:11
+    1| type T0 = {a: 0} | {a: 1, b: void};
+                 ^^^^^^ [1]
    refinement.js:29:10
    29|     x as empty; // ERROR
                 ^^^^^ [2]
@@ -92,9 +92,9 @@ Cannot cast `x` to `empty` because `{a: 1, b: void}` [1] is incompatible with `e
            ^
 
 References:
-   refinement.js:27:20
-   27|   declare const x: T0 | {__proto__: null, a: 2};
-                          ^^ [1]
+   refinement.js:1:20
+    1| type T0 = {a: 0} | {a: 1, b: void};
+                          ^^^^^^^^^^^^^^^ [1]
    refinement.js:29:10
    29|     x as empty; // ERROR
                 ^^^^^ [2]
@@ -413,9 +413,9 @@ Cannot cast `x` to `empty` because `A` [1] is incompatible with `empty` [2]. [in
             ^
 
 References:
-   refinement.js:144:20
-   144|   declare const x: A;
-                           ^ [1]
+   refinement.js:143:9
+   143|   class A extends B {}
+                ^ [1]
    refinement.js:146:10
    146|     x as empty; // ERROR
                  ^^^^^ [2]

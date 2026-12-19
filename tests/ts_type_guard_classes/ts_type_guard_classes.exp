@@ -9,15 +9,15 @@ Cannot cast `x` to `B` because: [incompatible-type]
            ^
 
 References:
-   test.ts:23:40
-   23| declare function isL(x: unknown): x is L;
-                                              ^ [1]
-   test.ts:28:10
-   28|     x as B; // error L & C ~> B, `new C2()` reaches here
-                ^ [2]
-   test.ts:25:19
-   25| function f(x: B | C) {
-                         ^ [3]
+   test.ts:16:7
+   16| class L {
+             ^ [1]
+   test.ts:3:7
+    3| class B {
+             ^ [2]
+   test.ts:7:7
+    7| class C {
+             ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:35:5
@@ -31,15 +31,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
            ^
 
 References:
-   test.ts:23:40
-   23| declare function isL(x: unknown): x is L;
-                                              ^ [1]
+   test.ts:16:7
+   16| class L {
+             ^ [1]
    test.ts:35:10
    35|     x as never; // error L & C ~> never, L & D ~> never
                 ^^^^^ [2]
-   test.ts:33:15
-   33| function g(x: C | D) {
-                     ^ [3]
+   test.ts:7:7
+    7| class C {
+             ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:35:5
@@ -53,15 +53,15 @@ Cannot cast `x` to `empty` because: [incompatible-type]
            ^
 
 References:
-   test.ts:23:40
-   23| declare function isL(x: unknown): x is L;
-                                              ^ [1]
+   test.ts:16:7
+   16| class L {
+             ^ [1]
    test.ts:35:10
    35|     x as never; // error L & C ~> never, L & D ~> never
                 ^^^^^ [2]
-   test.ts:33:19
-   33| function g(x: C | D) {
-                         ^ [3]
+   test.ts:13:7
+   13| class D {
+             ^ [3]
 
 
 

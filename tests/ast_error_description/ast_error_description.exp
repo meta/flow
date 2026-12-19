@@ -240,7 +240,7 @@ Cannot cast `a >>>= 42` to `empty` because `number` [1] is incompatible with `em
 
    expression.js:22:4
    22| (((a >>>= 42) as empty) as T).p as empty;
-          ^
+          ^^^^^^^^^
 
 References:
    expression.js:21:8
@@ -790,13 +790,16 @@ Cannot cast `import('./expression')` to `empty` because `Promise<{readonly defau
 `empty` [2]. [incompatible-type]
 
    expression.js:38:3
-   38| ((import('./expression') as empty) as T).p as empty;
-         ^^^^^^^^^^^^^^^^^^^^^^ [1]
+    38| ((import('./expression') as empty) as T).p as empty;
+          ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
    expression.js:38:29
-   38| ((import('./expression') as empty) as T).p as empty;
-                                   ^^^^^ [2]
+    38| ((import('./expression') as empty) as T).p as empty;
+                                    ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- expression.js:39:1
@@ -822,9 +825,12 @@ Cannot cast `<MyComponent />` to `empty` because React element [1] is incompatib
 
    expression.js:39:3
    39| ((<MyComponent /> as empty) as T).p as empty;
-         ^^^^^^^^^^^^^^^ [1]
+         ^^^^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    expression.js:39:22
    39| ((<MyComponent /> as empty) as T).p as empty;
                             ^^^^^ [2]
@@ -853,9 +859,12 @@ Cannot cast `<>...</>` to `empty` because React element [1] is incompatible with
 
    expression.js:40:3
    40| ((<>foo</> as empty) as T).p as empty;
-         ^^^^^^^^ [1]
+         ^^^^^^^^
 
 References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    expression.js:40:15
    40| ((<>foo</> as empty) as T).p as empty;
                      ^^^^^ [2]

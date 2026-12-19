@@ -11,12 +11,15 @@ Cannot assign `new Bar()` to `test` because `Bar` [1] is incompatible with `Foo`
 
    -:4:17
    4| let test: Foo = new Bar(); // Error!
-                      ^^^^^^^^^ [1]
+                      ^^^^^^^^^
 
 References:
-   -:4:11
-   4| let test: Foo = new Bar(); // Error!
-                ^^^ [2]
+   -:3:7
+   3| class Bar { method(input: string) { /* ... */ } }
+            ^^^ [1]
+   -:2:7
+   2| class Foo { method(input: string) { /* ... */ } }
+            ^^^ [2]
 
 
 Found 1 error
@@ -37,9 +40,9 @@ Cannot assign `"hi"` to `y` because `"hi"` [1] is incompatible with `MyOpaqueTyp
                               ^^^^ [1]
 
 References:
-   -:7:10
-   7| const y: MyOpaqueType = "hi"; // Error! `MyOpaqueType` is not interchangeable with `string`
-               ^^^^^^^^^^^^ [2]
+   -:4:21
+   4| declare opaque type MyOpaqueType;
+                          ^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -57,9 +60,9 @@ References:
    -:5:6
    5| enum B {
            ^ [1]
-   -:9:10
-   9| const a: A = B.X; // Error!
-               ^ [2]
+   -:2:6
+   2| enum A {
+           ^ [2]
 
 
 Found 1 error

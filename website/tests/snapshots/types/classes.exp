@@ -8,12 +8,15 @@ Cannot assign `new A()` to `foo` because `A` [1] is incompatible with `B` [2]. [
 
    -:8:16
    8| const foo: B = new A(); // Error!
-                     ^^^^^^^ [1]
+                     ^^^^^^^
 
 References:
-   -:8:12
-   8| const foo: B = new A(); // Error!
-                 ^ [2]
+   -:2:7
+   2| class A {
+            ^ [1]
+   -:5:7
+   5| class B {
+            ^ [2]
 
 Error ------------------------------------------------------------------------------ -:9:16
 
@@ -21,12 +24,15 @@ Cannot assign `new B()` to `bar` because `B` [1] is incompatible with `A` [2]. [
 
    -:9:16
    9| const bar: A = new B(); // Error!
-                     ^^^^^^^ [1]
+                     ^^^^^^^
 
 References:
-   -:9:12
-   9| const bar: A = new B(); // Error!
-                 ^ [2]
+   -:5:7
+   5| class B {
+            ^ [1]
+   -:2:7
+   2| class A {
+            ^ [2]
 
 
 Found 2 errors
@@ -39,9 +45,12 @@ are not subtypes of object types; consider rewriting `{x: number, ...}` [2] as a
 
    -:5:31
    5| const foo: {x: number, ...} = new MyClass(); // Error!
-                                    ^^^^^^^^^^^^^ [1]
+                                    ^^^^^^^^^^^^^
 
 References:
+   -:2:7
+   2| class MyClass {
+            ^^^^^^^ [1]
    -:5:12
    5| const foo: {x: number, ...} = new MyClass(); // Error!
                  ^^^^^^^^^^^^^^^^ [2]
@@ -185,7 +194,7 @@ No errors!
 Error ------------------------------------------------------------------------------- -:6:7
 
 Cannot implement `WithXNum` [1] with `MyClass` because property `x` is missing in `MyClass` [2] but exists in
-`WithXNum` [1]. [incompatible-type]
+`WithXNum` [3]. [incompatible-type]
 
    -:6:7
    6| class MyClass implements WithXNum { // Error!
@@ -195,6 +204,9 @@ References:
    -:6:26
    6| class MyClass implements WithXNum { // Error!
                                ^^^^^^^^ [1]
+   -:2:11
+   2| interface WithXNum {
+                ^^^^^^^^ [3]
 
 
 Found 1 error
@@ -404,7 +416,7 @@ No errors!
 === block 35 ===
 Error ------------------------------------------------------------------------------ -:5:20
 
-Cannot assign `MyClass` to `a` because class `MyClass` [1] is incompatible with `MyClass` [2]. [incompatible-type]
+Cannot assign `MyClass` to `a` because class `MyClass` [1] is incompatible with `MyClass` [1]. [incompatible-type]
 
    -:5:20
    5| const a: MyClass = MyClass; // Error!
@@ -414,9 +426,6 @@ References:
    -:2:7
    2| class MyClass {}
             ^^^^^^^ [1]
-   -:5:10
-   5| const a: MyClass = MyClass; // Error!
-               ^^^^^^^ [2]
 
 
 Found 1 error

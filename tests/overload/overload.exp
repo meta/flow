@@ -9,9 +9,9 @@ Cannot call `f` because: [incompatible-type]
       ^
 
 References:
-   annot.js:5:18
-   5| declare const x: T;
-                       ^ [1]
+   annot.js:4:10
+   4| type T = null;
+               ^^^^ [1]
    annot.js:1:23
    1| declare function f(x: string): void;
                             ^^^^^^ [2]
@@ -41,9 +41,9 @@ References:
    <BUILTINS>/lib.es5.js:443:19
    443|     match(regexp: string | RegExp): RegExpMatchArray | null;
                           ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:443:28
-   443|     match(regexp: string | RegExp): RegExpMatchArray | null;
-                                   ^^^^^^ [3]
+   <BUILTINS>/lib.es2024.regexp.js:18:11
+    18| interface RegExp {
+                  ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------- overload.js:8:18

@@ -70,9 +70,9 @@ Cannot cast `0` to `ImportedClass` because `0` [1] is incompatible with `MyClass
       ^ [1]
 
 References:
-   test.js:9:6
-   9| 0 as ImportedClass; // ERROR: number ~> MyClass
-           ^^^^^^^^^^^^^ [2]
+   exports.js:1:14
+   1| export class MyClass {
+                   ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:2
@@ -85,9 +85,13 @@ Cannot cast object literal to `ImportedType` because property `count` is missing
         ^^^^^^^^^^^^^^ [1]
 
 References:
-   test.js:14:21
-   14| ({name: "test"}) as ImportedType; // ERROR: missing count
-                           ^^^^^^^^^^^^ [2]
+   exports.js:9:22
+                            v
+    9| export type MyType = {
+   10|   name: string,
+   11|   count: number,
+   12| };
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -99,9 +103,9 @@ Cannot cast `0` to `Inner` because `0` [1] is incompatible with `MyClass` [2]. [
        ^ [1]
 
 References:
-   test.js:19:6
-   19| 0 as Inner; // ERROR: number ~> Inner
-            ^^^^^ [2]
+   exports.js:1:14
+    1| export class MyClass {
+                    ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:24:1
@@ -113,9 +117,9 @@ Cannot cast `0` to `T` because `0` [1] is incompatible with `T` [2]. [incompatib
        ^ [1]
 
 References:
-   test.js:24:6
-   24| 0 as T; // ERROR: number ~> boolean
-            ^ [2]
+   export_type_only.js:1:17
+    1| export type T = boolean;
+                       ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:29:1
@@ -127,9 +131,9 @@ Cannot cast `0` to `Sig.ImportedClass` because `0` [1] is incompatible with `MyC
        ^ [1]
 
 References:
-   test.js:29:6
-   29| 0 as Sig.ImportedClass; // ERROR: number ~> MyClass
-            ^^^^^^^^^^^^^^^^^ [2]
+   exports.js:1:14
+    1| export class MyClass {
+                    ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:30:2
@@ -142,9 +146,13 @@ Cannot cast object literal to `Sig.ImportedType` because property `count` is mis
         ^^^^^^^^^^^^^^ [1]
 
 References:
-   test.js:30:21
-   30| ({name: "test"}) as Sig.ImportedType; // ERROR: missing count
-                           ^^^^^^^^^^^^^^^^ [2]
+   exports.js:9:22
+                            v
+    9| export type MyType = {
+   10|   name: string,
+   11|   count: number,
+   12| };
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:32:1
@@ -156,9 +164,9 @@ Cannot cast `0` to `Sig.Inner` because `0` [1] is incompatible with `MyClass` [2
        ^ [1]
 
 References:
-   test.js:32:6
-   32| 0 as Sig.Inner; // ERROR: number ~> Inner
-            ^^^^^^^^^ [2]
+   exports.js:1:14
+    1| export class MyClass {
+                    ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:33:1
@@ -170,9 +178,9 @@ Cannot cast `0` to `Sig.T` because `0` [1] is incompatible with `T` [2]. [incomp
        ^ [1]
 
 References:
-   test.js:33:6
-   33| 0 as Sig.T; // ERROR: number ~> boolean
-            ^^^^^ [2]
+   export_type_only.js:1:17
+    1| export type T = boolean;
+                       ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:35:2

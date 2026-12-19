@@ -110,9 +110,9 @@ Cannot cast `piped.value` to `string` because `{value: string}` [1] is incompati
        ^^^^^^^^^^^
 
 References:
-   poly_value_rounds.js:18:33
-   18| declare function wrap<T>(x: T): Box<T>;
-                                       ^^^^^^ [1]
+   poly_value_rounds.js:4:15
+    4| type Box<T> = {value: T};
+                     ^^^^^^^^^^ [1]
    poly_value_rounds.js:21:16
    21| piped.value as string; // ERROR
                       ^^^^^^ [2]
@@ -186,19 +186,16 @@ References:
                            ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- poly_value_rounds.js:57:1
+Error --------------------------------------------------------------------------------------- poly_value_rounds.js:57:18
 
 Cannot cast `makeStore(...).value` to `string` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   poly_value_rounds.js:57:1
-   57| makeStore(Store, 1).value as string; // ERROR
-       ^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    poly_value_rounds.js:57:18
    57| makeStore(Store, 1).value as string; // ERROR
                         ^ [1]
+
+References:
    poly_value_rounds.js:57:30
    57| makeStore(Store, 1).value as string; // ERROR
                                     ^^^^^^ [2]
@@ -287,9 +284,9 @@ References:
    poly_value_rounds.js:92:19
    92| declare var notN: {s: string};
                          ^^^^^^^^^^^ [1]
-   poly_value_rounds.js:91:35
-   91| declare function needsN<T extends N>(x: T): T;
-                                         ^ [2]
+   poly_value_rounds.js:90:10
+   90| type N = {n: number};
+                ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- poly_value_rounds.js:93:7
@@ -305,9 +302,9 @@ References:
    poly_value_rounds.js:92:19
    92| declare var notN: {s: string};
                          ^^^^^^^^^^^ [1]
-   poly_value_rounds.js:91:35
-   91| declare function needsN<T extends N>(x: T): T;
-                                         ^ [2]
+   poly_value_rounds.js:90:10
+   90| type N = {n: number};
+                ^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- poly_value_rounds.js:97:42
@@ -317,12 +314,15 @@ Cannot instantiate `NeedsN` because in type argument `T`: `unknown` [1] is incom
 
    poly_value_rounds.js:97:42
    97| declare function make<S>(c: Class<NeedsN<S>>, x: S): NeedsN<S>; // error x2: S is not known to be an N
-                                                ^ [1]
+                                                ^
 
 References:
-   poly_value_rounds.js:94:32
-   94| declare class NeedsN<T extends N> {
-                                      ^ [2]
+   poly_value_rounds.js:97:23
+   97| declare function make<S>(c: Class<NeedsN<S>>, x: S): NeedsN<S>; // error x2: S is not known to be an N
+                             ^ [1]
+   poly_value_rounds.js:90:10
+   90| type N = {n: number};
+                ^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- poly_value_rounds.js:97:61
@@ -332,12 +332,15 @@ Cannot instantiate `NeedsN` because in type argument `T`: `unknown` [1] is incom
 
    poly_value_rounds.js:97:61
    97| declare function make<S>(c: Class<NeedsN<S>>, x: S): NeedsN<S>; // error x2: S is not known to be an N
-                                                                   ^ [1]
+                                                                   ^
 
 References:
-   poly_value_rounds.js:94:32
-   94| declare class NeedsN<T extends N> {
-                                      ^ [2]
+   poly_value_rounds.js:97:23
+   97| declare function make<S>(c: Class<NeedsN<S>>, x: S): NeedsN<S>; // error x2: S is not known to be an N
+                             ^ [1]
+   poly_value_rounds.js:90:10
+   90| type N = {n: number};
+                ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- poly_value_rounds.js:98:6
@@ -353,9 +356,9 @@ References:
    poly_value_rounds.js:92:19
    92| declare var notN: {s: string};
                          ^^^^^^^^^^^ [1]
-   poly_value_rounds.js:94:32
-   94| declare class NeedsN<T extends N> {
-                                      ^ [2]
+   poly_value_rounds.js:90:10
+   90| type N = {n: number};
+                ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- poly_value_rounds.js:98:6
@@ -371,24 +374,21 @@ References:
    poly_value_rounds.js:92:19
    92| declare var notN: {s: string};
                          ^^^^^^^^^^^ [1]
-   poly_value_rounds.js:94:32
-   94| declare class NeedsN<T extends N> {
-                                      ^ [2]
+   poly_value_rounds.js:90:10
+   90| type N = {n: number};
+                ^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- poly_value_rounds.js:104:1
+Error -------------------------------------------------------------------------------------- poly_value_rounds.js:104:17
 
 Cannot cast `wrap.call(...).value` to `number` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   poly_value_rounds.js:104:1
-   104| wrap.call(null, 'a').value as number; // ERROR
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    poly_value_rounds.js:104:17
    104| wrap.call(null, 'a').value as number; // ERROR
                         ^^^ [1]
+
+References:
    poly_value_rounds.js:104:31
    104| wrap.call(null, 'a').value as number; // ERROR
                                       ^^^^^^ [2]
@@ -475,9 +475,9 @@ Cannot cast `listed` to `number` because `Array<unknown>` [1] is incompatible wi
         ^^^^^^
 
 References:
-   poly_value_rounds.js:124:23
-   124| declare const listed: Listed;
-                              ^^^^^^ [1]
+   poly_value_rounds.js:122:29
+   122| declare function list<T>(): Array<T>;
+                                    ^^^^^^^^ [1]
    poly_value_rounds.js:126:11
    126| listed as number; // ERROR
                   ^^^^^^ [2]
@@ -485,7 +485,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ repos_use.js:20:1
 
-Cannot cast `err1` to `StringPrefix<"FOO_">` because `string` [1] is incompatible with `` `${"FOO_"}${string}` `` [2].
+Cannot cast `err1` to `StringPrefix<"FOO_">` because `string` [1] is incompatible with `` `${"FOO_"}${string}` `` [1].
 [incompatible-type]
 
    repos_use.js:20:1
@@ -493,17 +493,14 @@ Cannot cast `err1` to `StringPrefix<"FOO_">` because `string` [1] is incompatibl
        ^^^^
 
 References:
-   repos_use.js:3:38
-    3| type MyEnum = StringPrefix<'FOO_'> | StringPrefix<'BAR_'>;
-                                            ^^^^^^^^^^^^^^^^^^^^ [1]
-   repos_use.js:20:9
-   20| err1 as StringPrefix<'FOO_'>; // ERR
-               ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- repos_use.js:21:37
 
-Cannot assign `getKeys1(...)` to `err1_` because `string` [1] is incompatible with `` `${"FOO_"}${string}` `` [2].
+Cannot assign `getKeys1(...)` to `err1_` because `string` [1] is incompatible with `` `${"FOO_"}${string}` `` [1].
 [incompatible-type]
 
    repos_use.js:21:37
@@ -511,17 +508,14 @@ Cannot assign `getKeys1(...)` to `err1_` because `string` [1] is incompatible wi
                                            ^^^^^^^^^^^^^^
 
 References:
-   repos_use.js:3:38
-    3| type MyEnum = StringPrefix<'FOO_'> | StringPrefix<'BAR_'>;
-                                            ^^^^^^^^^^^^^^^^^^^^ [1]
-   repos_use.js:21:14
-   21| const err1_: StringPrefix<'FOO_'> = getKeys1(dict); // ERR
-                    ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ repos_use.js:24:1
 
-Cannot cast `err2` to `StringPrefix<"FOO_">` because `string` [1] is incompatible with `` `${"FOO_"}${string}` `` [2].
+Cannot cast `err2` to `StringPrefix<"FOO_">` because `string` [1] is incompatible with `` `${"FOO_"}${string}` `` [1].
 [incompatible-type]
 
    repos_use.js:24:1
@@ -529,17 +523,14 @@ Cannot cast `err2` to `StringPrefix<"FOO_">` because `string` [1] is incompatibl
        ^^^^
 
 References:
-   repos_use.js:3:38
-    3| type MyEnum = StringPrefix<'FOO_'> | StringPrefix<'BAR_'>;
-                                            ^^^^^^^^^^^^^^^^^^^^ [1]
-   repos_use.js:24:9
-   24| err2 as StringPrefix<'FOO_'>; // ERR
-               ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- repos_use.js:25:37
 
-Cannot assign `getKeys2(...)` to `err2_` because `string` [1] is incompatible with `` `${"FOO_"}${string}` `` [2].
+Cannot assign `getKeys2(...)` to `err2_` because `string` [1] is incompatible with `` `${"FOO_"}${string}` `` [1].
 [incompatible-type]
 
    repos_use.js:25:37
@@ -547,12 +538,9 @@ Cannot assign `getKeys2(...)` to `err2_` because `string` [1] is incompatible wi
                                            ^^^^^^^^^^^^^^
 
 References:
-   repos_use.js:3:38
-    3| type MyEnum = StringPrefix<'FOO_'> | StringPrefix<'BAR_'>;
-                                            ^^^^^^^^^^^^^^^^^^^^ [1]
-   repos_use.js:25:14
-   25| const err2_: StringPrefix<'FOO_'> = getKeys2(dict); // ERR
-                    ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- resolved_eval_input.js:8:1

@@ -70,16 +70,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `x` to `empty` because `EnumValue<string>` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    abstract-enum-value.js:22:3
-   22|   x as empty; // ERROR
-         ^
+    22|   x as empty; // ERROR
+          ^
 
 References:
-   abstract-enum-value.js:17:20
-   17|   declare const x: EnumValue<string>;
-                          ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    abstract-enum-value.js:22:8
-   22|   x as empty; // ERROR
-              ^^^^^ [2]
+    22|   x as empty; // ERROR
+               ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- abstract-enum-value.js:23:3
@@ -87,16 +87,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `x` to `E` because `EnumValue<string>` [1] is incompatible with `E` [2]. [incompatible-type]
 
    abstract-enum-value.js:23:3
-   23|   x as E; // ERROR
-         ^
+    23|   x as E; // ERROR
+          ^
 
 References:
-   abstract-enum-value.js:17:20
-   17|   declare const x: EnumValue<string>;
-                          ^^^^^^^^^^^^^^^^^ [1]
-   abstract-enum-value.js:23:8
-   23|   x as E; // ERROR
-              ^ [2]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   abstract-enum-value.js:1:6
+     1| enum E {A, B}
+             ^ [2]
 
 
 Error -------------------------------------------------------------------------------------- abstract-enum-value.js:24:3
@@ -104,16 +104,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `x` to `number` because `EnumValue<string>` [1] is incompatible with `number` [2]. [incompatible-type]
 
    abstract-enum-value.js:24:3
-   24|   x as number; // ERROR
-         ^
+    24|   x as number; // ERROR
+          ^
 
 References:
-   abstract-enum-value.js:17:20
-   17|   declare const x: EnumValue<string>;
-                          ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    abstract-enum-value.js:24:8
-   24|   x as number; // ERROR
-              ^^^^^^ [2]
+    24|   x as number; // ERROR
+               ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- abstract-enum-value.js:34:3
@@ -121,34 +121,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `x` to `boolean` because `EnumValue<T>` [1] is incompatible with `boolean` [2]. [incompatible-type]
 
    abstract-enum-value.js:34:3
-   34|   x as boolean; // ERROR
-         ^
-
-References:
-   abstract-enum-value.js:31:42
-   31| function g<T extends string | number>(x: EnumValue<T>): T {
-                                                ^^^^^^^^^^^^ [1]
-   abstract-enum-value.js:34:8
-   34|   x as boolean; // ERROR
-              ^^^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------- abstract-enum-value.js:35:3
-
-Cannot cast `x` to `EnumValue<boolean>` because in the enum's representation type: `number` [1] is incompatible with
-`boolean` [2]. [incompatible-type]
-
-   abstract-enum-value.js:35:3
-    35|   x as EnumValue<boolean>; // ERROR
+    34|   x as boolean; // ERROR
           ^
 
 References:
-   <BUILTINS>/misc.js:115:16
+   <BUILTINS>/misc.js:115:5
    115| > = $EnumValue<TRepresentationType>;
-                       ^^^^^^^^^^^^^^^^^^^ [1]
-   abstract-enum-value.js:35:18
-    35|   x as EnumValue<boolean>; // ERROR
-                         ^^^^^^^ [2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   abstract-enum-value.js:34:8
+    34|   x as boolean; // ERROR
+               ^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- abstract-enum-value.js:35:3
@@ -157,16 +139,34 @@ Cannot cast `x` to `EnumValue<boolean>` because in the enum's representation typ
 `boolean` [2]. [incompatible-type]
 
    abstract-enum-value.js:35:3
-    35|   x as EnumValue<boolean>; // ERROR
-          ^
+   35|   x as EnumValue<boolean>; // ERROR
+         ^
 
 References:
-   <BUILTINS>/misc.js:115:16
-   115| > = $EnumValue<TRepresentationType>;
-                       ^^^^^^^^^^^^^^^^^^^ [1]
+   abstract-enum-value.js:31:22
+   31| function g<T extends string | number>(x: EnumValue<T>): T {
+                            ^^^^^^ [1]
    abstract-enum-value.js:35:18
-    35|   x as EnumValue<boolean>; // ERROR
-                         ^^^^^^^ [2]
+   35|   x as EnumValue<boolean>; // ERROR
+                        ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- abstract-enum-value.js:35:3
+
+Cannot cast `x` to `EnumValue<boolean>` because in the enum's representation type: `number` [1] is incompatible with
+`boolean` [2]. [incompatible-type]
+
+   abstract-enum-value.js:35:3
+   35|   x as EnumValue<boolean>; // ERROR
+         ^
+
+References:
+   abstract-enum-value.js:31:31
+   31| function g<T extends string | number>(x: EnumValue<T>): T {
+                                     ^^^^^^ [1]
+   abstract-enum-value.js:35:18
+   35|   x as EnumValue<boolean>; // ERROR
+                        ^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- abstract-enum-value.js:44:3
@@ -175,16 +175,16 @@ Cannot cast `x` to `EnumValue<string>` because `void` [1] is incompatible with `
 [incompatible-type]
 
    abstract-enum-value.js:44:3
-   44|   x as EnumValue<string>; // ERROR
-         ^
+    44|   x as EnumValue<string>; // ERROR
+          ^
 
 References:
    abstract-enum-value.js:42:40
-   42|   declare const x: EnumValue<string> | void;
-                                              ^^^^ [1]
-   abstract-enum-value.js:44:8
-   44|   x as EnumValue<string>; // ERROR
-              ^^^^^^^^^^^^^^^^^ [2]
+    42|   declare const x: EnumValue<string> | void;
+                                               ^^^^ [1]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- abstract-enum-value.js:51:23
@@ -194,16 +194,16 @@ Cannot assign `x` to `s` because `EnumValue<string>` [1] is incompatible with `s
 You can explicitly cast your enum value to its representation type using `<expr>.valueOf()`.
 
    abstract-enum-value.js:51:23
-   51|     const s: string = x; // ERROR
-                             ^
+    51|     const s: string = x; // ERROR
+                              ^
 
 References:
-   abstract-enum-value.js:42:20
-   42|   declare const x: EnumValue<string> | void;
-                          ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    abstract-enum-value.js:51:14
-   51|     const s: string = x; // ERROR
-                    ^^^^^^ [2]
+    51|     const s: string = x; // ERROR
+                     ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- abstract-enum-value.js:79:21
@@ -213,16 +213,16 @@ Cannot assign `x` to `c` because `EnumValue<string>` [1] is incompatible with `s
 You can explicitly cast your enum value to its representation type using `<expr>.valueOf()`.
 
    abstract-enum-value.js:79:21
-   79|   const c: string = x; // ERROR
-                           ^
+    79|   const c: string = x; // ERROR
+                            ^
 
 References:
-   abstract-enum-value.js:76:20
-   76|   declare const x: EnumValue<string>;
-                          ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    abstract-enum-value.js:79:12
-   79|   const c: string = x; // ERROR
-                  ^^^^^^ [2]
+    79|   const c: string = x; // ERROR
+                   ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- abstract-enum.js:10:15
@@ -235,9 +235,9 @@ Cannot instantiate `Enum` because in type argument `TEnumValue`: `boolean` [1] i
                       ^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:132:34
-   132| type Enum<out TEnumValue extends EnumValue<> = EnumValue<>> = $Enum<TEnumValue>;
-                                         ^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- abstract-enum.js:11:1
@@ -252,9 +252,9 @@ References:
    abstract-enum.js:1:6
     1| enum E {A, B}
             ^ [1]
-   abstract-enum.js:11:6
-   11| E as T; // ERROR
-            ^ [2]
+   abstract-enum.js:10:15
+   10| type T = Enum<boolean>; // ERROR
+                     ^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- abstract-enum.js:19:3
@@ -294,12 +294,12 @@ References:
    <BUILTINS>/misc.js:132:15
    132| type Enum<out TEnumValue extends EnumValue<> = EnumValue<>> = $Enum<TEnumValue>;
                       ^^^^^^^^^^ [1]
-   abstract-enum.js:15:25
-    15|   declare const x: Enum<EnumValue<string>>;
-                                ^^^^^^^^^^^^^^^^^ [2]
-   abstract-enum.js:20:13
-    20|   x as Enum<E>; // ERROR
-                    ^ [3]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   abstract-enum.js:1:6
+     1| enum E {A, B}
+             ^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- abstract-enum.js:36:5
@@ -307,13 +307,13 @@ Error --------------------------------------------------------------------------
 Cannot get `e.A` because property `A` is missing in `Enum<TEnumValue>` [1]. [incompatible-use]
 
    abstract-enum.js:36:5
-   36|   e.A; // ERROR
-           ^
+    36|   e.A; // ERROR
+            ^
 
 References:
-   abstract-enum.js:27:6
-   27| >(e: Enum<TEnumValue>) {
-            ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- abstract-enum.js:37:11
@@ -322,13 +322,13 @@ Cannot exhaustively check `val` because `EnumValue` [1] is an abstract enum valu
 [invalid-exhaustive-check]
 
    abstract-enum.js:37:11
-   37|   switch (val) {} // ERROR
-                 ^^^
+    37|   switch (val) {} // ERROR
+                  ^^^
 
 References:
-   abstract-enum.js:29:22
-   29|   declare const val: TEnumValue;
-                            ^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- abstract-enum.js:42:3
@@ -337,13 +337,13 @@ Cannot call `f` with `true` bound to `e` because `true` [1] is incompatible with
 `Enum<EnumValue<EnumRepresentationTypes>>` [2]. [incompatible-type]
 
    abstract-enum.js:42:3
-   42| f(true); // ERROR
-         ^^^^ [1]
+    42| f(true); // ERROR
+          ^^^^ [1]
 
 References:
-   abstract-enum.js:27:6
-   27| >(e: Enum<TEnumValue>) {
-            ^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- cast.js:36:1
@@ -505,32 +505,6 @@ References:
 Error ----------------------------------------------------------------------------------------------------- cast.js:68:1
 
 Cannot cast `sb` to `string | boolean` because: [incompatible-type]
- - Either `S` [1] is incompatible with `string` [2].
-    - You can explicitly cast your enum value to a string using `<expr> as string`.
- - Or `S` [1] is incompatible with `boolean` [3].
-
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
-
-   cast.js:68:1
-   68| sb as string | boolean; // Error
-       ^^
-
-References:
-   cast.js:67:19
-   67| declare const sb: S | B;
-                         ^ [1]
-   cast.js:68:7
-   68| sb as string | boolean; // Error
-             ^^^^^^ [2]
-   cast.js:68:16
-   68| sb as string | boolean; // Error
-                      ^^^^^^^ [3]
-
-
-Error ----------------------------------------------------------------------------------------------------- cast.js:68:1
-
-Cannot cast `sb` to `string | boolean` because: [incompatible-type]
  - Either `B` [1] is incompatible with `boolean` [2].
     - You can explicitly cast your enum value to a boolean using `<expr> as boolean`.
  - Or `B` [1] is incompatible with `string` [3].
@@ -543,15 +517,41 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
        ^^
 
 References:
-   cast.js:67:23
-   67| declare const sb: S | B;
-                             ^ [1]
+   cast.js:3:6
+    3| enum B of boolean {
+            ^ [1]
    cast.js:68:16
    68| sb as string | boolean; // Error
                       ^^^^^^^ [2]
    cast.js:68:7
    68| sb as string | boolean; // Error
              ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------------- cast.js:68:1
+
+Cannot cast `sb` to `string | boolean` because: [incompatible-type]
+ - Either `S` [1] is incompatible with `string` [2].
+    - You can explicitly cast your enum value to a string using `<expr> as string`.
+ - Or `S` [1] is incompatible with `boolean` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   cast.js:68:1
+   68| sb as string | boolean; // Error
+       ^^
+
+References:
+   cast.js:13:6
+   13| enum S of string {
+            ^ [1]
+   cast.js:68:7
+   68| sb as string | boolean; // Error
+             ^^^^^^ [2]
+   cast.js:68:16
+   68| sb as string | boolean; // Error
+                      ^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- cast.js:70:1
@@ -599,9 +599,9 @@ You can explicitly cast your enum value to a string using `<expr> as string`.
          ^
 
 References:
-   cast.js:82:20
-   82|   declare const u: U;
-                          ^ [1]
+   cast.js:13:6
+   13| enum S of string {
+            ^ [1]
    cast.js:85:9
    85|   u as ?string; // Error
                ^^^^^^ [2]
@@ -698,13 +698,13 @@ References:
             ^ [3]
 
 
-Error --------------------------------------------------------------------------------------- computed-property.js:23:30
+Error --------------------------------------------------------------------------------------- computed-property.js:23:22
 
 Cannot spread object literal because `string` [1] is incompatible with `E` [2]. [incompatible-type]
 
-   computed-property.js:23:30
+   computed-property.js:23:22
    23| const err_spread_2 = {...o, [s]: 1}; // ERROR
-                                    ^
+                            ^^^^^^^^^^^^^^
 
 References:
    computed-property.js:22:18
@@ -728,9 +728,9 @@ References:
    computed-property.js:26:11
    26| const k = Object.keys(o);
                  ^^^^^^^^^^^^^^ [1]
-   computed-property.js:28:20
-   28| k as ReadonlyArray<E>; // ERROR
-                          ^ [2]
+   computed-property.js:1:6
+    1| enum E {
+            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- computed-property.js:37:3
@@ -746,9 +746,9 @@ References:
    export.js:3:13
     3| export enum E {
                    ^ [1]
-   computed-property.js:32:33
+   computed-property.js:32:39
    32| declare function emit<K extends keyof {A: [number]}>(
-                                       ^^^^^^^^^^^^^^^^^^^ [2]
+                                             ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- computed-property.js:37:3
@@ -774,12 +774,15 @@ Cannot access `{A: number}` [1] with computed property using `ImportedE` [2]. [i
 
    computed-property.js:41:31
    41| type BadIndexed = {A: number}[ImportedE]; // ERROR: invalid-computed-prop anchored on ImportedE
-                                     ^^^^^^^^^ [2]
+                                     ^^^^^^^^^
 
 References:
    computed-property.js:41:19
    41| type BadIndexed = {A: number}[ImportedE]; // ERROR: invalid-computed-prop anchored on ImportedE
                          ^^^^^^^^^^^ [1]
+   export.js:3:13
+    3| export enum E {
+                   ^ [2]
 
 
 Error --------------------------------------------------------------------------------------- computed-property.js:42:36
@@ -788,12 +791,15 @@ Cannot access `{A: number}` [1] with computed property using `ImportedE` [2]. [i
 
    computed-property.js:42:36
    42| type BadOptIndexed = {A: number}?.[ImportedE]; // ERROR: invalid-computed-prop anchored on ImportedE
-                                          ^^^^^^^^^ [2]
+                                          ^^^^^^^^^
 
 References:
    computed-property.js:42:22
    42| type BadOptIndexed = {A: number}?.[ImportedE]; // ERROR: invalid-computed-prop anchored on ImportedE
                             ^^^^^^^^^^^ [1]
+   export.js:3:13
+    3| export enum E {
+                   ^ [2]
 
 
 Error --------------------------------------------------------------------------------------- computed-property.js:48:28
@@ -923,12 +929,12 @@ Cannot cast `x` to enum `E` because `void` [1] is incompatible with enum `E` [2]
          ^
 
 References:
-   enum-object.js:24:10
-   24| const x: VoidableEO = E;
-                ^^^^^^^^^^ [1]
-   enum-object.js:28:8
-   28|   x as EO; // Error
-              ^^ [2]
+   enum-object.js:22:19
+   22| type VoidableEO = void | EO;
+                         ^^^^ [1]
+   enum-object.js:3:6
+    3| enum E {
+            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- enum-object.js:32:3
@@ -940,9 +946,9 @@ Cannot cast `x` to `void` because enum `E` [1] is incompatible with `void` [2]. 
          ^
 
 References:
-   enum-object.js:24:10
-   24| const x: VoidableEO = E;
-                ^^^^^^^^^^ [1]
+   enum-object.js:3:6
+    3| enum E {
+            ^ [1]
    enum-object.js:32:8
    32|   x as void; // Error
               ^^^^ [2]
@@ -957,9 +963,9 @@ Cannot cast `x` to `void` because enum `E` [1] is incompatible with `void` [2]. 
          ^
 
 References:
-   enum-object.js:24:10
-   24| const x: VoidableEO = E;
-                ^^^^^^^^^^ [1]
+   enum-object.js:3:6
+    3| enum E {
+            ^ [1]
    enum-object.js:37:8
    37|   x as void; // Error
               ^^^^ [2]
@@ -974,12 +980,12 @@ Cannot cast `x` to enum `E` because `void` [1] is incompatible with enum `E` [2]
          ^
 
 References:
-   enum-object.js:24:10
-   24| const x: VoidableEO = E;
-                ^^^^^^^^^^ [1]
-   enum-object.js:43:8
-   43|   x as EO; // Error
-              ^^ [2]
+   enum-object.js:22:19
+   22| type VoidableEO = void | EO;
+                         ^^^^ [1]
+   enum-object.js:3:6
+    3| enum E {
+            ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- enum-object.js:47:3
@@ -991,9 +997,9 @@ Cannot cast `x` to `void` because enum `E` [1] is incompatible with `void` [2]. 
          ^
 
 References:
-   enum-object.js:24:10
-   24| const x: VoidableEO = E;
-                ^^^^^^^^^^ [1]
+   enum-object.js:3:6
+    3| enum E {
+            ^ [1]
    enum-object.js:47:8
    47|   x as void; // Error
               ^^^^ [2]
@@ -1008,12 +1014,12 @@ Cannot cast `x` to enum `E` because `void` [1] is incompatible with enum `E` [2]
          ^
 
 References:
-   enum-object.js:24:10
-   24| const x: VoidableEO = E;
-                ^^^^^^^^^^ [1]
-   enum-object.js:53:8
-   53|   x as EO; // Error
-              ^^ [2]
+   enum-object.js:22:19
+   22| type VoidableEO = void | EO;
+                         ^^^^ [1]
+   enum-object.js:3:6
+    3| enum E {
+            ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- enum-object.js:57:17
@@ -1187,7 +1193,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- equality.js:28:1
 
-Cannot compare `E` [1] to `E` [2] with a non-strict equality check. Make sure the arguments are valid, or try using
+Cannot compare `E` [1] to `E` [1] with a non-strict equality check. Make sure the arguments are valid, or try using
 strict equality (`===` or `!==`) instead. [invalid-compare]
 
    equality.js:28:1
@@ -1195,12 +1201,9 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
        ^^
 
 References:
-   equality.js:16:11
-   16| const ef: E | F = E.A;
-                 ^ [1]
    equality.js:3:6
     3| enum E {
-            ^ [2]
+            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- equality.js:28:1
@@ -1213,9 +1216,9 @@ strict equality (`===` or `!==`) instead. [invalid-compare]
        ^^
 
 References:
-   equality.js:16:15
-   16| const ef: E | F = E.A;
-                     ^ [1]
+   equality.js:8:6
+    8| enum F {
+            ^ [1]
    equality.js:3:6
     3| enum E {
             ^ [2]
@@ -1249,9 +1252,9 @@ using strict equality (`===` or `!==`) instead. [invalid-compare]
        ^^
 
 References:
-   equality.js:14:11
-   14| const eo: typeof E = E;
-                 ^^^^^^^^ [1]
+   equality.js:3:6
+    3| enum E {
+            ^ [1]
    equality.js:18:10
    18| const s: string = "hi";
                 ^^^^^^ [2]
@@ -1515,9 +1518,9 @@ Cannot assign `'B'` to `b` because `"B"` [1] is incompatible with `E` [2]. [inco
                     ^^^ [1]
 
 References:
-   error-coercion.js:10:10
-   10| const b: E = 'B'; // Error: cannot implicitly coerce into enum type
-                ^ [2]
+   error-coercion.js:3:6
+    3| enum E {
+            ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ error-coercion.js:12:19
@@ -1651,9 +1654,12 @@ Cannot call `test` because in type argument `T`: `E` [1] is incompatible with `s
 
    error-coercion.js:34:6
    34| test<E>(); // Error, no suggestion (cast syntax invalid in type arg position)
-            ^ [1]
+            ^
 
 References:
+   error-coercion.js:3:6
+    3| enum E {
+            ^ [1]
    error-coercion.js:33:25
    33| function test<T extends string>() {}
                                ^^^^^^ [2]
@@ -2274,9 +2280,9 @@ Incomplete exhaustive check: the member `B` of enum `E` [1] has not been conside
                   ^
 
 References:
-   exhaustive-check-implicit-return.js:160:15
-   160| function q(x: E): number { // Error: switch isn't exhaustive
-                      ^ [1]
+   exhaustive-check-implicit-return.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------- exhaustive-check-implicit-return.js:167:19
@@ -2307,9 +2313,9 @@ Incomplete exhaustive check: the member `B` of enum `E` [1] has not been conside
                     ^
 
 References:
-   exhaustive-check-implicit-return.js:178:15
-   178| function s(x: E): number { // Error: second switch isn't exhaustive
-                      ^ [1]
+   exhaustive-check-implicit-return.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------- exhaustive-check-implicit-return.js:194:21
@@ -2349,9 +2355,9 @@ Incomplete exhaustive check: the member `B` of enum `E` [1] has not been conside
                   ^
 
 References:
-   exhaustive-check-implicit-return.js:201:16
-   201| function* u(x: E): Generator<void, number, void> { // Error: switch isn't exhaustive
-                       ^ [1]
+   exhaustive-check-implicit-return.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------- exhaustive-check-implicit-return.js:208:25
@@ -2382,9 +2388,9 @@ Incomplete exhaustive check: the member `B` of enum `E` [1] has not been conside
                   ^
 
 References:
-   exhaustive-check-implicit-return.js:208:21
-   208| async function v(x: E): Promise<number> { // Error: switch isn't exhaustive
-                            ^ [1]
+   exhaustive-check-implicit-return.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error ----------------------------------------------------------------------- exhaustive-check-implicit-return.js:215:19
@@ -2421,9 +2427,9 @@ not been considered in check of `five`. [invalid-exhaustive-check]
                ^^^^
 
 References:
-   exhaustive-check.js:50:21
-   50| declare const five: Five;
-                           ^^^^ [1]
+   exhaustive-check.js:43:6
+   43| enum Five {
+            ^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- exhaustive-check.js:62:9
@@ -2436,9 +2442,9 @@ been considered in check of `six`. [invalid-exhaustive-check]
                ^^^
 
 References:
-   exhaustive-check.js:61:20
-   61| declare const six: Six;
-                          ^^^ [1]
+   exhaustive-check.js:53:6
+   53| enum Six {
+            ^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- exhaustive-check.js:63:9
@@ -2451,9 +2457,9 @@ been considered in check of `six`. [invalid-exhaustive-check]
                ^^^
 
 References:
-   exhaustive-check.js:61:20
-   61| declare const six: Six;
-                          ^^^ [1]
+   exhaustive-check.js:53:6
+   53| enum Six {
+            ^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- exhaustive-check.js:69:8
@@ -2481,9 +2487,9 @@ Invalid enum member check at case. The format must be dot-access of a member of 
                 ^
 
 References:
-   exhaustive-check.js:73:15
-   73| function g(g: G) {
-                     ^ [1]
+   exhaustive-check.js:72:6
+   72| enum G {}
+            ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- exhaustive-check.js:80:3
@@ -2826,9 +2832,9 @@ Incomplete exhaustive check: the member `B` of enum `E` [1] has not been conside
                   ^
 
 References:
-   exhaustive-check.js:134:17
-   134| function f3(x: ?E) {
-                        ^ [1]
+   exhaustive-check.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error --------------------------------------------------------------------------------------- exhaustive-check.js:136:10
@@ -2883,9 +2889,9 @@ Incomplete exhaustive check: the members `A` and `B` of enum `F` [1] have not be
                   ^
 
 References:
-   exhaustive-check.js:140:20
-   140| function f4(x: E | F) {
-                           ^ [1]
+   exhaustive-check.js:8:6
+     8| enum F {
+             ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------- exhaustive-check.js:154:9
@@ -2938,43 +2944,24 @@ Incomplete exhaustive check: the member `B` of enum `E` [1] has not been conside
                   ^
 
 References:
-   exhaustive-check.js:159:16
-   159| function f6(x: E | E) {
-                       ^ [1]
-
-
-Error --------------------------------------------------------------------------------------- exhaustive-check.js:165:11
-
-Incomplete exhaustive check: the member `B` of enum `E` [1] has not been considered in check of `x`.
-[invalid-exhaustive-check]
-
-   exhaustive-check.js:165:11
-   165|   switch (x) { // Error
-                  ^
-
-References:
-   exhaustive-check.js:159:20
-   159| function f6(x: E | E) {
-                           ^ [1]
+   exhaustive-check.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error --------------------------------------------------------------------------------------- exhaustive-check.js:176:11
 
-All branches are incompatible: [incompatible-use]
- - Either incomplete exhaustive check: the member `B` of enum `E` [1] has not been considered in check of `x`.
- - Or incomplete exhaustive check: the member `B` of enum `E` [2] has not been considered in check of `x`.
+Incomplete exhaustive check: the member `B` of enum `E` [1] has not been considered in check of `x`.
+[invalid-exhaustive-check]
 
    exhaustive-check.js:176:11
    176|   switch (x) { // Error
                   ^
 
 References:
-   exhaustive-check.js:170:16
-   170| function f7(x: E & E) {
-                       ^ [1]
-   exhaustive-check.js:170:20
-   170| function f7(x: E & E) {
-                           ^ [2]
+   exhaustive-check.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error --------------------------------------------------------------------------------------- exhaustive-check.js:188:11
@@ -2987,9 +2974,9 @@ Incomplete exhaustive check: the member `A` of enum `M` [1] has not been conside
                   ^
 
 References:
-   exhaustive-check.js:187:16
-   187| function f8(x: M | N, X: typeof M | typeof N) {
-                       ^ [1]
+   exhaustive-check.js:181:6
+   181| enum M {
+             ^ [1]
 
 
 Error --------------------------------------------------------------------------------------- exhaustive-check.js:188:11
@@ -3002,9 +2989,9 @@ Incomplete exhaustive check: the member `A` of enum `N` [1] has not been conside
                   ^
 
 References:
-   exhaustive-check.js:187:20
-   187| function f8(x: M | N, X: typeof M | typeof N) {
-                           ^ [1]
+   exhaustive-check.js:184:6
+   184| enum N {
+             ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------- exhaustive-check.js:203:5
@@ -3051,9 +3038,9 @@ Incomplete exhaustive check: the members `A` and `B` of enum `E` [1] have not be
                   ^
 
 References:
-   exhaustive-check.js:208:17
-   208| function f11(x: E, X: empty) {
-                        ^ [1]
+   exhaustive-check.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------- exhaustive-check.js:210:5
@@ -3097,9 +3084,9 @@ Invalid enum member check at case. The format must be dot-access of a member of 
                  ^
 
 References:
-   exhaustive-check.js:222:30
-   222| function f12<T extends E>(x: T) {
-                                     ^ [1]
+   exhaustive-check.js:3:6
+     3| enum E {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- import-declared.js:6:1
@@ -3145,11 +3132,11 @@ Cannot cast `b` to `C` because `B` [1] is incompatible with `C` [2]. [incompatib
       ^
 
 References:
-   import-type.js:8:18
-   8| declare const b: B;
-                       ^ [1]
-   import-type.js:9:6
-   9| b as C; // Error
+   export-commonjs.js:3:6
+   3| enum B {
+           ^ [1]
+   export-commonjs-default.js:3:6
+   3| enum C {
            ^ [2]
 
 
@@ -3306,13 +3293,13 @@ References:
                          ^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- methods.js:50:1
+Error -------------------------------------------------------------------------------------------------- methods.js:50:3
 
 Cannot call `o.cast` because object literal [1] is incompatible with enum `E` [2]. [incompatible-type]
 
-   methods.js:50:1
+   methods.js:50:3
    50| o.cast('x'); // Error
-       ^
+         ^^^^
 
 References:
    methods.js:47:11
@@ -3353,9 +3340,9 @@ enabled. [require-explicit-enum-switch-cases]
                ^
 
 References:
-   not-fully-exhaustive.js:9:18
-    9| declare const e: E;
-                        ^ [1]
+   not-fully-exhaustive.js:3:6
+    3| enum E {
+            ^ [1]
    not-fully-exhaustive.js:21:3
    21|   default: break;
          ^^^^^^^^^^^^^^^ [2]
@@ -3372,9 +3359,9 @@ enabled. [require-explicit-enum-switch-cases]
                ^
 
 References:
-   not-fully-exhaustive.js:31:18
-   31| declare const u: U;
-                        ^ [1]
+   not-fully-exhaustive.js:24:6
+   24| enum U {
+            ^ [1]
    not-fully-exhaustive.js:44:3
    44|   default: break;
          ^^^^^^^^^^^^^^^ [2]
@@ -3392,9 +3379,9 @@ References:
    refinement.js:11:26
    11| declare const bVoidable: void | B;
                                 ^^^^ [1]
-   refinement.js:15:16
-   15|   bVoidable as B; // Error
-                      ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:19:3
@@ -3406,9 +3393,9 @@ Cannot cast `bVoidable` to `void` because `B` [1] is incompatible with `void` [2
          ^^^^^^^^^
 
 References:
-   refinement.js:11:33
-   11| declare const bVoidable: void | B;
-                                       ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:19:16
    19|   bVoidable as void; // Error
                       ^^^^ [2]
@@ -3423,9 +3410,9 @@ Cannot cast `bVoidable` to `void` because `B` [1] is incompatible with `void` [2
          ^^^^^^^^^
 
 References:
-   refinement.js:11:33
-   11| declare const bVoidable: void | B;
-                                       ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:24:16
    24|   bVoidable as void; // Error
                       ^^^^ [2]
@@ -3443,9 +3430,9 @@ References:
    refinement.js:11:26
    11| declare const bVoidable: void | B;
                                 ^^^^ [1]
-   refinement.js:30:16
-   30|   bVoidable as B; // Error
-                      ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:35:3
@@ -3460,9 +3447,9 @@ References:
    refinement.js:11:26
    11| declare const bVoidable: void | B;
                                 ^^^^ [1]
-   refinement.js:35:16
-   35|   bVoidable as B; // Error
-                      ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:39:3
@@ -3474,9 +3461,9 @@ Cannot cast `bVoidable` to `void` because `B` [1] is incompatible with `void` [2
          ^^^^^^^^^
 
 References:
-   refinement.js:11:33
-   11| declare const bVoidable: void | B;
-                                       ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:39:16
    39|   bVoidable as void; // Error
                       ^^^^ [2]
@@ -3494,9 +3481,9 @@ References:
    refinement.js:43:23
    43| declare const bMaybe: ?B;
                              ^^ [1]
-   refinement.js:47:13
-   47|   bMaybe as B; // Error
-                   ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:47:3
@@ -3511,9 +3498,9 @@ References:
    refinement.js:43:23
    43| declare const bMaybe: ?B;
                              ^^ [1]
-   refinement.js:47:13
-   47|   bMaybe as B; // Error
-                   ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:51:3
@@ -3525,9 +3512,9 @@ Cannot cast `bMaybe` to `null` because `B` [1] is incompatible with `null` [2]. 
          ^^^^^^
 
 References:
-   refinement.js:43:24
-   43| declare const bMaybe: ?B;
-                              ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:51:13
    51|   bMaybe as null; // Error
                    ^^^^ [2]
@@ -3542,9 +3529,9 @@ Cannot cast `bMaybe` to `void` because `B` [1] is incompatible with `void` [2]. 
          ^^^^^^
 
 References:
-   refinement.js:43:24
-   43| declare const bMaybe: ?B;
-                              ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:52:13
    52|   bMaybe as void; // Error
                    ^^^^ [2]
@@ -3562,9 +3549,9 @@ References:
    refinement.js:43:23
    43| declare const bMaybe: ?B;
                              ^^ [1]
-   refinement.js:58:13
-   58|   bMaybe as B; // Error
-                   ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:58:3
@@ -3579,9 +3566,9 @@ References:
    refinement.js:43:23
    43| declare const bMaybe: ?B;
                              ^^ [1]
-   refinement.js:58:13
-   58|   bMaybe as B; // Error
-                   ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:62:3
@@ -3593,9 +3580,9 @@ Cannot cast `bMaybe` to `null` because `B` [1] is incompatible with `null` [2]. 
          ^^^^^^
 
 References:
-   refinement.js:43:24
-   43| declare const bMaybe: ?B;
-                              ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:62:13
    62|   bMaybe as null; // Error
                    ^^^^ [2]
@@ -3610,9 +3597,9 @@ Cannot cast `bMaybe` to `void` because `B` [1] is incompatible with `void` [2]. 
          ^^^^^^
 
 References:
-   refinement.js:43:24
-   43| declare const bMaybe: ?B;
-                              ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:63:13
    63|   bMaybe as void; // Error
                    ^^^^ [2]
@@ -3627,9 +3614,9 @@ Cannot cast `bBoolVoid` to `void` because `B` [1] is incompatible with `void` [2
          ^^^^^^^^^
 
 References:
-   refinement.js:67:26
-   67| declare const bBoolVoid: B | boolean | void;
-                                ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:70:16
    70|   bBoolVoid as void; // Error
                       ^^^^ [2]
@@ -3664,9 +3651,9 @@ References:
    refinement.js:67:30
    67| declare const bBoolVoid: B | boolean | void;
                                     ^^^^^^^ [1]
-   refinement.js:72:16
-   72|   bBoolVoid as B; // Error
-                      ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:78:3
@@ -3698,9 +3685,9 @@ References:
    refinement.js:67:40
    67| declare const bBoolVoid: B | boolean | void;
                                               ^^^^ [1]
-   refinement.js:79:16
-   79|   bBoolVoid as B; // Error
-                      ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:80:3
@@ -3717,9 +3704,9 @@ References:
    refinement.js:67:40
    67| declare const bBoolVoid: B | boolean | void;
                                               ^^^^ [1]
-   refinement.js:80:16
-   80|   bBoolVoid as B | boolean; // Error
-                      ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
    refinement.js:80:20
    80|   bBoolVoid as B | boolean; // Error
                           ^^^^^^^ [3]
@@ -3734,9 +3721,9 @@ Cannot cast `bVoidable` to `void` because `B` [1] is incompatible with `void` [2
          ^^^^^^^^^
 
 References:
-   refinement.js:11:33
-   11| declare const bVoidable: void | B;
-                                       ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:84:16
    84|   bVoidable as void; // Error
                       ^^^^ [2]
@@ -3754,9 +3741,9 @@ References:
    refinement.js:11:26
    11| declare const bVoidable: void | B;
                                 ^^^^ [1]
-   refinement.js:90:16
-   90|   bVoidable as B; // Error
-                      ^ [2]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:91:3
@@ -3768,9 +3755,9 @@ Cannot cast `bVoidable` to `void` because `B` [1] is incompatible with `void` [2
          ^^^^^^^^^
 
 References:
-   refinement.js:11:33
-   11| declare const bVoidable: void | B;
-                                       ^ [1]
+   refinement.js:6:6
+    6| enum B of boolean {
+            ^ [1]
    refinement.js:91:16
    91|   bVoidable as void; // Error
                       ^^^^ [2]
@@ -3785,9 +3772,9 @@ Cannot cast `bEmpty` to `void` because `BEmpty` [1] is incompatible with `void` 
          ^^^^^^
 
 References:
-   refinement.js:95:23
-   95| declare const bEmpty: BEmpty | void;
-                             ^^^^^^ [1]
+   refinement.js:94:6
+   94| enum BEmpty {}
+            ^^^^^^ [1]
    refinement.js:98:13
    98|   bEmpty as void; // Error
                    ^^^^ [2]
@@ -3805,9 +3792,9 @@ References:
    refinement.js:95:32
     95| declare const bEmpty: BEmpty | void;
                                        ^^^^ [1]
-   refinement.js:104:13
-   104|   bEmpty as BEmpty; // Error
-                    ^^^^^^ [2]
+   refinement.js:94:6
+    94| enum BEmpty {}
+             ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:113:3
@@ -3819,9 +3806,9 @@ Cannot cast `bTrue` to `void` because `BTrue` [1] is incompatible with `void` [2
           ^^^^^
 
 References:
-   refinement.js:110:22
-   110| declare const bTrue: BTrue | void;
-                             ^^^^^ [1]
+   refinement.js:107:6
+   107| enum BTrue {
+             ^^^^^ [1]
    refinement.js:113:12
    113|   bTrue as void; // Error
                    ^^^^ [2]
@@ -3839,9 +3826,9 @@ References:
    refinement.js:110:30
    110| declare const bTrue: BTrue | void;
                                      ^^^^ [1]
-   refinement.js:119:12
-   119|   bTrue as BTrue; // Error
-                   ^^^^^ [2]
+   refinement.js:107:6
+   107| enum BTrue {
+             ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:129:3
@@ -3856,9 +3843,9 @@ References:
    refinement.js:125:32
    125| declare const bFalse: BFalse | true;
                                        ^^^^ [1]
-   refinement.js:129:13
-   129|   bFalse as BFalse; // Error
-                    ^^^^^^ [2]
+   refinement.js:122:6
+   122| enum BFalse {
+             ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:133:3
@@ -3870,9 +3857,9 @@ Cannot cast `bFalse` to `true` because `BFalse` [1] is incompatible with `true` 
           ^^^^^^
 
 References:
-   refinement.js:125:23
-   125| declare const bFalse: BFalse | true;
-                              ^^^^^^ [1]
+   refinement.js:122:6
+   122| enum BFalse {
+             ^^^^^^ [1]
    refinement.js:133:13
    133|   bFalse as true; // Error
                     ^^^^ [2]
@@ -3890,9 +3877,9 @@ References:
    refinement.js:145:26
    145| declare const nVoidable: void | N;
                                  ^^^^ [1]
-   refinement.js:149:16
-   149|   nVoidable as N; // Error
-                       ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:153:3
@@ -3904,9 +3891,9 @@ Cannot cast `nVoidable` to `void` because `N` [1] is incompatible with `void` [2
           ^^^^^^^^^
 
 References:
-   refinement.js:145:33
-   145| declare const nVoidable: void | N;
-                                        ^ [1]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [1]
    refinement.js:153:16
    153|   nVoidable as void; // Error
                        ^^^^ [2]
@@ -3921,9 +3908,9 @@ Cannot cast `nVoidable` to `void` because `N` [1] is incompatible with `void` [2
           ^^^^^^^^^
 
 References:
-   refinement.js:145:33
-   145| declare const nVoidable: void | N;
-                                        ^ [1]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [1]
    refinement.js:158:16
    158|   nVoidable as void; // Error
                        ^^^^ [2]
@@ -3941,9 +3928,9 @@ References:
    refinement.js:145:26
    145| declare const nVoidable: void | N;
                                  ^^^^ [1]
-   refinement.js:164:16
-   164|   nVoidable as N; // Error
-                       ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:171:3
@@ -3958,9 +3945,9 @@ References:
    refinement.js:167:23
    167| declare const nMaybe: ?N;
                               ^^ [1]
-   refinement.js:171:13
-   171|   nMaybe as N; // Error
-                    ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:171:3
@@ -3975,9 +3962,9 @@ References:
    refinement.js:167:23
    167| declare const nMaybe: ?N;
                               ^^ [1]
-   refinement.js:171:13
-   171|   nMaybe as N; // Error
-                    ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:175:3
@@ -3989,9 +3976,9 @@ Cannot cast `nMaybe` to `null` because `N` [1] is incompatible with `null` [2]. 
           ^^^^^^
 
 References:
-   refinement.js:167:24
-   167| declare const nMaybe: ?N;
-                               ^ [1]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [1]
    refinement.js:175:13
    175|   nMaybe as null; // Error
                     ^^^^ [2]
@@ -4006,9 +3993,9 @@ Cannot cast `nMaybe` to `void` because `N` [1] is incompatible with `void` [2]. 
           ^^^^^^
 
 References:
-   refinement.js:167:24
-   167| declare const nMaybe: ?N;
-                               ^ [1]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [1]
    refinement.js:176:13
    176|   nMaybe as void; // Error
                     ^^^^ [2]
@@ -4023,9 +4010,9 @@ Cannot cast `nNumVoid` to `void` because `N` [1] is incompatible with `void` [2]
           ^^^^^^^^
 
 References:
-   refinement.js:180:25
-   180| declare const nNumVoid: N | number | void;
-                                ^ [1]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [1]
    refinement.js:183:15
    183|   nNumVoid as void; // Error
                       ^^^^ [2]
@@ -4060,9 +4047,9 @@ References:
    refinement.js:180:29
    180| declare const nNumVoid: N | number | void;
                                     ^^^^^^ [1]
-   refinement.js:185:15
-   185|   nNumVoid as N; // Error
-                      ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:191:3
@@ -4094,9 +4081,9 @@ References:
    refinement.js:180:38
    180| declare const nNumVoid: N | number | void;
                                              ^^^^ [1]
-   refinement.js:192:15
-   192|   nNumVoid as N; // Error
-                      ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:193:3
@@ -4113,9 +4100,9 @@ References:
    refinement.js:180:38
    180| declare const nNumVoid: N | number | void;
                                              ^^^^ [1]
-   refinement.js:193:15
-   193|   nNumVoid as N | number; // Error
-                      ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
    refinement.js:193:19
    193|   nNumVoid as N | number; // Error
                           ^^^^^^ [3]
@@ -4130,9 +4117,9 @@ Cannot cast `nVoidable` to `void` because `N` [1] is incompatible with `void` [2
           ^^^^^^^^^
 
 References:
-   refinement.js:145:33
-   145| declare const nVoidable: void | N;
-                                        ^ [1]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [1]
    refinement.js:197:16
    197|   nVoidable as void; // Error
                        ^^^^ [2]
@@ -4150,9 +4137,9 @@ References:
    refinement.js:145:26
    145| declare const nVoidable: void | N;
                                  ^^^^ [1]
-   refinement.js:203:16
-   203|   nVoidable as N; // Error
-                       ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:204:3
@@ -4164,9 +4151,9 @@ Cannot cast `nVoidable` to `void` because `N` [1] is incompatible with `void` [2
           ^^^^^^^^^
 
 References:
-   refinement.js:145:33
-   145| declare const nVoidable: void | N;
-                                        ^ [1]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [1]
    refinement.js:204:16
    204|   nVoidable as void; // Error
                        ^^^^ [2]
@@ -4181,9 +4168,9 @@ Cannot cast `nTruthy` to `void` because `NTruthy` [1] is incompatible with `void
           ^^^^^^^
 
 References:
-   refinement.js:211:24
-   211| declare const nTruthy: NTruthy | void;
-                               ^^^^^^^ [1]
+   refinement.js:207:6
+   207| enum NTruthy {
+             ^^^^^^^ [1]
    refinement.js:214:14
    214|   nTruthy as void; // Error
                      ^^^^ [2]
@@ -4201,9 +4188,9 @@ References:
    refinement.js:211:34
    211| declare const nTruthy: NTruthy | void;
                                          ^^^^ [1]
-   refinement.js:220:14
-   220|   nTruthy as NTruthy; // Error
-                     ^^^^^^^ [2]
+   refinement.js:207:6
+   207| enum NTruthy {
+             ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:235:3
@@ -4218,9 +4205,9 @@ References:
    refinement.js:231:26
    231| declare const sVoidable: void | S;
                                  ^^^^ [1]
-   refinement.js:235:16
-   235|   sVoidable as S; // Error
-                       ^ [2]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:239:3
@@ -4232,9 +4219,9 @@ Cannot cast `sVoidable` to `void` because `S` [1] is incompatible with `void` [2
           ^^^^^^^^^
 
 References:
-   refinement.js:231:33
-   231| declare const sVoidable: void | S;
-                                        ^ [1]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [1]
    refinement.js:239:16
    239|   sVoidable as void; // Error
                        ^^^^ [2]
@@ -4249,9 +4236,9 @@ Cannot cast `sVoidable` to `void` because `S` [1] is incompatible with `void` [2
           ^^^^^^^^^
 
 References:
-   refinement.js:231:33
-   231| declare const sVoidable: void | S;
-                                        ^ [1]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [1]
    refinement.js:244:16
    244|   sVoidable as void; // Error
                        ^^^^ [2]
@@ -4269,9 +4256,9 @@ References:
    refinement.js:231:26
    231| declare const sVoidable: void | S;
                                  ^^^^ [1]
-   refinement.js:250:16
-   250|   sVoidable as S; // Error
-                       ^ [2]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:257:3
@@ -4286,9 +4273,9 @@ References:
    refinement.js:253:23
    253| declare const sMaybe: ?S;
                               ^^ [1]
-   refinement.js:257:13
-   257|   sMaybe as S; // Error
-                    ^ [2]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:257:3
@@ -4303,9 +4290,9 @@ References:
    refinement.js:253:23
    253| declare const sMaybe: ?S;
                               ^^ [1]
-   refinement.js:257:13
-   257|   sMaybe as S; // Error
-                    ^ [2]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:261:3
@@ -4317,9 +4304,9 @@ Cannot cast `sMaybe` to `null` because `S` [1] is incompatible with `null` [2]. 
           ^^^^^^
 
 References:
-   refinement.js:253:24
-   253| declare const sMaybe: ?S;
-                               ^ [1]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [1]
    refinement.js:261:13
    261|   sMaybe as null; // Error
                     ^^^^ [2]
@@ -4334,9 +4321,9 @@ Cannot cast `sMaybe` to `void` because `S` [1] is incompatible with `void` [2]. 
           ^^^^^^
 
 References:
-   refinement.js:253:24
-   253| declare const sMaybe: ?S;
-                               ^ [1]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [1]
    refinement.js:262:13
    262|   sMaybe as void; // Error
                     ^^^^ [2]
@@ -4351,9 +4338,9 @@ Cannot cast `sStrVoid` to `void` because `S` [1] is incompatible with `void` [2]
           ^^^^^^^^
 
 References:
-   refinement.js:266:25
-   266| declare const sStrVoid: S | string | void;
-                                ^ [1]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [1]
    refinement.js:269:15
    269|   sStrVoid as void; // Error
                       ^^^^ [2]
@@ -4388,9 +4375,9 @@ References:
    refinement.js:266:29
    266| declare const sStrVoid: S | string | void;
                                     ^^^^^^ [1]
-   refinement.js:271:15
-   271|   sStrVoid as S; // Error
-                      ^ [2]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:277:3
@@ -4422,9 +4409,9 @@ References:
    refinement.js:266:38
    266| declare const sStrVoid: S | string | void;
                                              ^^^^ [1]
-   refinement.js:278:15
-   278|   sStrVoid as S; // Error
-                      ^ [2]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:279:3
@@ -4441,9 +4428,9 @@ References:
    refinement.js:266:38
    266| declare const sStrVoid: S | string | void;
                                              ^^^^ [1]
-   refinement.js:279:15
-   279|   sStrVoid as S | string; // Error
-                      ^ [2]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [2]
    refinement.js:279:19
    279|   sStrVoid as S | string; // Error
                           ^^^^^^ [3]
@@ -4458,9 +4445,9 @@ Cannot cast `sVoidable` to `void` because `S` [1] is incompatible with `void` [2
           ^^^^^^^^^
 
 References:
-   refinement.js:231:33
-   231| declare const sVoidable: void | S;
-                                        ^ [1]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [1]
    refinement.js:283:16
    283|   sVoidable as void; // Error
                        ^^^^ [2]
@@ -4478,9 +4465,9 @@ References:
    refinement.js:231:26
    231| declare const sVoidable: void | S;
                                  ^^^^ [1]
-   refinement.js:289:16
-   289|   sVoidable as S; // Error
-                       ^ [2]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:290:3
@@ -4492,9 +4479,9 @@ Cannot cast `sVoidable` to `void` because `S` [1] is incompatible with `void` [2
           ^^^^^^^^^
 
 References:
-   refinement.js:231:33
-   231| declare const sVoidable: void | S;
-                                        ^ [1]
+   refinement.js:226:6
+   226| enum S of string {
+             ^ [1]
    refinement.js:290:16
    290|   sVoidable as void; // Error
                        ^^^^ [2]
@@ -4509,9 +4496,9 @@ Cannot cast `sTruthy` to `void` because `STruthy` [1] is incompatible with `void
           ^^^^^^^
 
 References:
-   refinement.js:297:24
-   297| declare const sTruthy: STruthy | void;
-                               ^^^^^^^ [1]
+   refinement.js:293:6
+   293| enum STruthy {
+             ^^^^^^^ [1]
    refinement.js:300:14
    300|   sTruthy as void; // Error
                      ^^^^ [2]
@@ -4529,9 +4516,9 @@ References:
    refinement.js:297:34
    297| declare const sTruthy: STruthy | void;
                                          ^^^^ [1]
-   refinement.js:306:14
-   306|   sTruthy as STruthy; // Error
-                     ^^^^^^^ [2]
+   refinement.js:293:6
+   293| enum STruthy {
+             ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:316:3
@@ -4543,12 +4530,12 @@ Cannot cast `bn` to `N` because `B` [1] is incompatible with `N` [2]. [incompati
           ^^
 
 References:
-   refinement.js:312:19
-   312| declare const bn: B | N;
-                          ^ [1]
-   refinement.js:316:9
-   316|   bn as N; // Error
-                ^ [2]
+   refinement.js:6:6
+     6| enum B of boolean {
+             ^ [1]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:320:3
@@ -4560,12 +4547,12 @@ Cannot cast `bn` to `B` because `N` [1] is incompatible with `B` [2]. [incompati
           ^^
 
 References:
-   refinement.js:312:23
-   312| declare const bn: B | N;
-                              ^ [1]
-   refinement.js:320:9
-   320|   bn as B; // Error
-                ^ [2]
+   refinement.js:140:6
+   140| enum N of number {
+             ^ [1]
+   refinement.js:6:6
+     6| enum B of boolean {
+             ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:329:5
@@ -4688,9 +4675,9 @@ References:
    refinement.js:357:28
    357| declare const bigVoidable: void | Big;
                                    ^^^^ [1]
-   refinement.js:361:18
-   361|   bigVoidable as Big; // Error
-                         ^^^ [2]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:365:3
@@ -4702,9 +4689,9 @@ Cannot cast `bigVoidable` to `void` because `Big` [1] is incompatible with `void
           ^^^^^^^^^^^
 
 References:
-   refinement.js:357:35
-   357| declare const bigVoidable: void | Big;
-                                          ^^^ [1]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [1]
    refinement.js:365:18
    365|   bigVoidable as void; // Error
                          ^^^^ [2]
@@ -4719,9 +4706,9 @@ Cannot cast `bigVoidable` to `void` because `Big` [1] is incompatible with `void
           ^^^^^^^^^^^
 
 References:
-   refinement.js:357:35
-   357| declare const bigVoidable: void | Big;
-                                          ^^^ [1]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [1]
    refinement.js:370:18
    370|   bigVoidable as void; // Error
                          ^^^^ [2]
@@ -4739,9 +4726,9 @@ References:
    refinement.js:357:28
    357| declare const bigVoidable: void | Big;
                                    ^^^^ [1]
-   refinement.js:376:18
-   376|   bigVoidable as Big; // Error
-                         ^^^ [2]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:383:3
@@ -4756,9 +4743,9 @@ References:
    refinement.js:379:25
    379| declare const bigMaybe: ?Big;
                                 ^^^^ [1]
-   refinement.js:383:15
-   383|   bigMaybe as Big; // Error
-                      ^^^ [2]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:383:3
@@ -4773,9 +4760,9 @@ References:
    refinement.js:379:25
    379| declare const bigMaybe: ?Big;
                                 ^^^^ [1]
-   refinement.js:383:15
-   383|   bigMaybe as Big; // Error
-                      ^^^ [2]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:387:3
@@ -4787,9 +4774,9 @@ Cannot cast `bigMaybe` to `null` because `Big` [1] is incompatible with `null` [
           ^^^^^^^^
 
 References:
-   refinement.js:379:26
-   379| declare const bigMaybe: ?Big;
-                                 ^^^ [1]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [1]
    refinement.js:387:15
    387|   bigMaybe as null; // Error
                       ^^^^ [2]
@@ -4804,9 +4791,9 @@ Cannot cast `bigMaybe` to `void` because `Big` [1] is incompatible with `void` [
           ^^^^^^^^
 
 References:
-   refinement.js:379:26
-   379| declare const bigMaybe: ?Big;
-                                 ^^^ [1]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [1]
    refinement.js:388:15
    388|   bigMaybe as void; // Error
                       ^^^^ [2]
@@ -4821,9 +4808,9 @@ Cannot cast `bigBigintVoid` to `void` because `Big` [1] is incompatible with `vo
           ^^^^^^^^^^^^^
 
 References:
-   refinement.js:392:30
-   392| declare const bigBigintVoid: Big | bigint | void;
-                                     ^^^ [1]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [1]
    refinement.js:395:20
    395|   bigBigintVoid as void; // Error
                            ^^^^ [2]
@@ -4858,9 +4845,9 @@ References:
    refinement.js:392:36
    392| declare const bigBigintVoid: Big | bigint | void;
                                            ^^^^^^ [1]
-   refinement.js:397:20
-   397|   bigBigintVoid as Big; // Error
-                           ^^^ [2]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:403:3
@@ -4892,9 +4879,9 @@ References:
    refinement.js:392:45
    392| declare const bigBigintVoid: Big | bigint | void;
                                                     ^^^^ [1]
-   refinement.js:404:20
-   404|   bigBigintVoid as Big; // Error
-                           ^^^ [2]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:405:3
@@ -4911,9 +4898,9 @@ References:
    refinement.js:392:45
    392| declare const bigBigintVoid: Big | bigint | void;
                                                     ^^^^ [1]
-   refinement.js:405:20
-   405|   bigBigintVoid as Big | bigint; // Error
-                           ^^^ [2]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [2]
    refinement.js:405:26
    405|   bigBigintVoid as Big | bigint; // Error
                                  ^^^^^^ [3]
@@ -4928,9 +4915,9 @@ Cannot cast `bigVoidable` to `void` because `Big` [1] is incompatible with `void
           ^^^^^^^^^^^
 
 References:
-   refinement.js:357:35
-   357| declare const bigVoidable: void | Big;
-                                          ^^^ [1]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [1]
    refinement.js:409:18
    409|   bigVoidable as void; // Error
                          ^^^^ [2]
@@ -4948,9 +4935,9 @@ References:
    refinement.js:357:28
    357| declare const bigVoidable: void | Big;
                                    ^^^^ [1]
-   refinement.js:415:18
-   415|   bigVoidable as Big; // Error
-                         ^^^ [2]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:416:3
@@ -4962,9 +4949,9 @@ Cannot cast `bigVoidable` to `void` because `Big` [1] is incompatible with `void
           ^^^^^^^^^^^
 
 References:
-   refinement.js:357:35
-   357| declare const bigVoidable: void | Big;
-                                          ^^^ [1]
+   refinement.js:352:6
+   352| enum Big of bigint {
+             ^^^ [1]
    refinement.js:416:18
    416|   bigVoidable as void; // Error
                          ^^^^ [2]
@@ -4979,9 +4966,9 @@ Cannot cast `bigTruthy` to `void` because `BigTruthy` [1] is incompatible with `
           ^^^^^^^^^
 
 References:
-   refinement.js:423:26
-   423| declare const bigTruthy: BigTruthy | void;
-                                 ^^^^^^^^^ [1]
+   refinement.js:419:6
+   419| enum BigTruthy {
+             ^^^^^^^^^ [1]
    refinement.js:426:16
    426|   bigTruthy as void; // Error
                        ^^^^ [2]
@@ -4999,9 +4986,9 @@ References:
    refinement.js:423:38
    423| declare const bigTruthy: BigTruthy | void;
                                              ^^^^ [1]
-   refinement.js:432:16
-   432|   bigTruthy as BigTruthy; // Error
-                       ^^^^^^^^^ [2]
+   refinement.js:419:6
+   419| enum BigTruthy {
+             ^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- spread.js:8:15
@@ -5028,9 +5015,9 @@ Incomplete exhaustive check: the member `B` of enum `E` [1] has not been conside
                ^
 
 References:
-   unknown-members.js:9:10
-    9| const x: E = E.A;
-                ^ [1]
+   unknown-members.js:3:6
+    3| enum E {
+            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ unknown-members.js:35:9
@@ -5043,9 +5030,9 @@ the use of a `default` case to cover those members. [invalid-exhaustive-check]
                ^
 
 References:
-   unknown-members.js:9:10
-    9| const x: E = E.A;
-                ^ [1]
+   unknown-members.js:3:6
+    3| enum E {
+            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ unknown-members.js:38:8
@@ -5058,9 +5045,9 @@ Invalid exhaustive check: case checks for enum member `A` of `E` [1], but member
               ^^^
 
 References:
-   unknown-members.js:9:10
-    9| const x: E = E.A;
-                ^ [1]
+   unknown-members.js:3:6
+    3| enum E {
+            ^ [1]
    unknown-members.js:36:8
    36|   case E.A: break;
               ^^^ [2]
@@ -5076,9 +5063,9 @@ the use of a `default` case to cover those members. [invalid-exhaustive-check]
                ^
 
 References:
-   unknown-members.js:9:10
-    9| const x: E = E.A;
-                ^ [1]
+   unknown-members.js:3:6
+    3| enum E {
+            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- utility-types.js:12:12
@@ -5090,9 +5077,9 @@ Cannot access `X` because `X` is not a member of enum `E` [1]. [invalid-enum-acc
                   ^^^^^^^^^^^^^^^
 
 References:
-   utility-types.js:12:13
-   12| trigger as (typeof E)['X']; // Error: `X` is not a member of enum `E`
-                   ^^^^^^^^ [1]
+   utility-types.js:3:6
+    3| enum E {
+            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- utility-types.js:13:23
@@ -5104,17 +5091,23 @@ Cannot access string on enum `E` [1] because computed access is not allowed on e
                              ^^^^^^
 
 References:
-   utility-types.js:13:13
-   13| trigger as (typeof E)[string]; // Error: computed access is not allowed on enums
-                   ^^^^^^^^ [1]
+   utility-types.js:3:6
+    3| enum E {
+            ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------- utility-types.js:16:21
+Error ------------------------------------------------------------------------------------------- utility-types.js:16:12
 
 Cannot make this type read-only because enum `E` [1] is not an object, array, or tuple. [not-an-object]
 
+   utility-types.js:16:12
    16| trigger as Readonly<typeof E>; // Error: enum `E` is not an object
-                           ^^^^^^^^ [1]
+                  ^^^^^^^^^^^^^^^^^^
+
+References:
+   utility-types.js:3:6
+    3| enum E {
+            ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- utility-types.js:19:1
@@ -5126,9 +5119,9 @@ Cannot cast `'A'` to `keyof typeof E` because property `A` is missing in enum `E
        ^^^
 
 References:
-   utility-types.js:19:14
-   19| 'A' as keyof typeof E; // Error: TODO: improve error
-                    ^^^^^^^^ [1]
+   utility-types.js:3:6
+    3| enum E {
+            ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- utility-types.js:19:8
@@ -5140,9 +5133,9 @@ enum `E` [1] is not an object. [not-an-object]
               ^^^^^^^^^^^^^^
 
 References:
-   utility-types.js:19:14
-   19| 'A' as keyof typeof E; // Error: TODO: improve error
-                    ^^^^^^^^ [1]
+   utility-types.js:3:6
+    3| enum E {
+            ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- utility-types.js:22:12
@@ -5155,9 +5148,9 @@ members. [not-an-object]
                   ^^^^^^^^^^^^^^^^
 
 References:
-   utility-types.js:22:19
-   22| trigger as Values<typeof E>; // Error
-                         ^^^^^^^^ [1]
+   utility-types.js:3:6
+    3| enum E {
+            ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- utility-types.js:25:6
@@ -5169,23 +5162,23 @@ Cannot create exact type from enum `E` [1]. [invalid-exact]
             ^^^^^^^^^^^^^^^^
 
 References:
-   utility-types.js:25:13
-   25| E as $Exact<typeof E>; // Error: TODO: improve error
-                   ^^^^^^^^ [1]
+   utility-types.js:3:6
+    3| enum E {
+            ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------- utility-types.js:28:25
+Error ------------------------------------------------------------------------------------------- utility-types.js:28:12
 
 Cannot instantiate `{[K in keyof typeof E]: E[K]}` [1] because enum `E` [2] is not an object. [not-an-object]
 
-   utility-types.js:28:25
-   28| trigger as {[K in keyof typeof E]: E[K]}; // Error: enum `E` is not an object
-                               ^^^^^^^^ [2]
-
-References:
    utility-types.js:28:12
    28| trigger as {[K in keyof typeof E]: E[K]}; // Error: enum `E` is not an object
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   utility-types.js:3:6
+    3| enum E {
+            ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- value-of.js:6:3
@@ -5240,4 +5233,4 @@ References:
 
 
 
-Found 307 errors
+Found 306 errors

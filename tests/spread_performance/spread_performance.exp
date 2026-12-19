@@ -40,9 +40,9 @@ References:
    7|   ...m,
    8| };
       ^ [1]
-   cross_file_def.js:3:25
-   3| export declare const u: A;
-                              ^ [2]
+   cross_file_def.js:2:17
+   2| export type A = {a: number} | {b: number};
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    cross_file_def.js:4:25
    4| export declare const m: ?{c: number};
                               ^^^^^^^^^^^^ [3]
@@ -50,14 +50,14 @@ References:
 
 Error ------------------------------------------------------------------------------------------- cross_file_use.js:10:6
 
-Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [3]
+Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [2]
 are both unions, and spreading multiple unions produces one result for every combination of their members. Please use at
 most one union type per spread to simplify reasoning about the spread result. You may be able to get rid of a union by
 specifying a more general type that captures all of the branches of the union. [exponential-spread]
 
    cross_file_use.js:10:6
    10|   ...A,
-            ^ [2]
+            ^
 
 References:
    cross_file_use.js:9:18
@@ -68,15 +68,15 @@ References:
    12|   ...{},
    13| };
        ^ [1]
-   cross_file_use.js:11:6
-   11|   ...A,
-            ^ [3]
+   cross_file_def.js:2:17
+    2| export type A = {a: number} | {b: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ cross_file_use.js:14:11
 
 Cannot call `Poly` because computing the spread [1] may lead to an exponentially large number of cases to reason about
-because `A` [2] and `A` [3] are both unions, and spreading multiple unions produces one result for every combination of
+because `A` [2] and `A` [2] are both unions, and spreading multiple unions produces one result for every combination of
 their members. Please use at most one union type per spread to simplify reasoning about the spread result. You may be
 able to get rid of a union by specifying a more general type that captures all of the branches of the union.
 [exponential-spread]
@@ -89,18 +89,15 @@ References:
    cross_file_def.js:5:39
     5| export declare function Poly<T, U>(): {...T, ...U, ...{baz: number}};
                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   cross_file_use.js:14:16
-   14| const p = Poly<A, A>();
-                      ^ [2]
-   cross_file_use.js:14:19
-   14| const p = Poly<A, A>();
-                         ^ [3]
+   cross_file_def.js:2:17
+    2| export type A = {a: number} | {b: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ cross_file_use.js:15:18
 
 Cannot instantiate `Spread2` because computing the spread [1] may lead to an exponentially large number of cases to
-reason about because `A` [2] and `A` [3] are both unions, and spreading multiple unions produces one result for every
+reason about because `A` [2] and `A` [2] are both unions, and spreading multiple unions produces one result for every
 combination of their members. Please use at most one union type per spread to simplify reasoning about the spread
 result. You may be able to get rid of a union by specifying a more general type that captures all of the branches of the
 union. [exponential-spread]
@@ -113,12 +110,9 @@ References:
    cross_file_def.js:6:29
     6| export type Spread2<T, U> = {...T, ...U, ...{}};
                                    ^^^^^^^^^^^^^^^^^^^ [1]
-   cross_file_use.js:15:26
-   15| declare const s: Spread2<A, A>;
-                                ^ [2]
-   cross_file_use.js:15:29
-   15| declare const s: Spread2<A, A>;
-                                   ^ [3]
+   cross_file_def.js:2:17
+    2| export type A = {a: number} | {b: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ cross_file_use.js:17:30
@@ -137,14 +131,14 @@ References:
    cross_file_def.js:7:43
     7| export declare const polyFn: <T>(x: T) => {...T, ...T, ...{}};
                                                  ^^^^^^^^^^^^^^^^^^^ [1]
-   cross_file_use.js:17:16
-   17| const fn1: (x: A) => empty = polyFn;
-                      ^ [2]
+   cross_file_def.js:2:17
+    2| export type A = {a: number} | {b: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ cross_file_use.js:18:16
 
-Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [3]
+Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [2]
 are both unions, and spreading multiple unions produces one result for every combination of their members. Please use at
 most one union type per spread to simplify reasoning about the spread result. You may be able to get rid of a union by
 specifying a more general type that captures all of the branches of the union. [exponential-spread]
@@ -157,32 +151,60 @@ References:
    cross_file_def.js:8:57
     8| export type PolyDefaultFn = <T = A, U = A>(x: T) => {p: {...T, ...U, ...{c: number}}};
                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   cross_file_def.js:8:34
-    8| export type PolyDefaultFn = <T = A, U = A>(x: T) => {p: {...T, ...U, ...{c: number}}};
-                                        ^ [2]
-   cross_file_def.js:8:41
-    8| export type PolyDefaultFn = <T = A, U = A>(x: T) => {p: {...T, ...U, ...{c: number}}};
-                                               ^ [3]
+   cross_file_def.js:2:17
+    2| export type A = {a: number} | {b: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- large_type_spread.js:1007:22
 
-Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [3]
+Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [2]
 are both unions, and spreading multiple unions produces one result for every combination of their members. Please use at
 most one union type per spread to simplify reasoning about the spread result. You may be able to get rid of a union by
 specifying a more general type that captures all of the branches of the union. [exponential-spread]
 
    large_type_spread.js:1007:22
    1007| declare const a: {...A, ...A, ...{}};
-                              ^ [2]
+                              ^
 
 References:
    large_type_spread.js:1007:18
    1007| declare const a: {...A, ...A, ...{}};
                           ^^^^^^^^^^^^^^^^^^^ [1]
-   large_type_spread.js:1007:28
-   1007| declare const a: {...A, ...A, ...{}};
-                                    ^ [3]
+   large_type_spread.js:506:3
+           v---
+    506|   | A1
+    507|   | A2
+    508|   | A3
+    509|   | A4
+    510|   | A5
+    511|   | A6
+    512|   | A7
+    513|   | A8
+    514|   | A9
+    515|   | A10
+    516|   | A11
+    517|   | A12
+    518|   | A13
+    519|   | A14
+    520|   | A15
+       :
+    991|   | A486
+    992|   | A487
+    993|   | A488
+    994|   | A489
+    995|   | A490
+    996|   | A491
+    997|   | A492
+    998|   | A493
+    999|   | A494
+   1000|   | A495
+   1001|   | A496
+   1002|   | A497
+   1003|   | A498
+   1004|   | A499
+   1005|   | A500;
+           -----^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- maybe_operand.js:7:6
@@ -211,22 +233,22 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- type_spread.js:9:22
 
-Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [3]
+Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [2]
 are both unions, and spreading multiple unions produces one result for every combination of their members. Please use at
 most one union type per spread to simplify reasoning about the spread result. You may be able to get rid of a union by
 specifying a more general type that captures all of the branches of the union. [exponential-spread]
 
    type_spread.js:9:22
    9| declare const a: {...A, ...A, ...{baz: number}}; // Error
-                           ^ [2]
+                           ^
 
 References:
    type_spread.js:9:18
    9| declare const a: {...A, ...A, ...{baz: number}}; // Error
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   type_spread.js:9:28
-   9| declare const a: {...A, ...A, ...{baz: number}}; // Error
-                                 ^ [3]
+   type_spread.js:2:10
+   2| type A = {foo: number} | {bar: number};
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- type_spread.js:16:18
@@ -285,7 +307,7 @@ References:
 Error ---------------------------------------------------------------------------------------------- type_spread.js:32:9
 
 Cannot call `Poly` because computing the spread [1] may lead to an exponentially large number of cases to reason about
-because `A` [2] and `A` [3] are both unions, and spreading multiple unions produces one result for every combination of
+because `A` [2] and `A` [2] are both unions, and spreading multiple unions produces one result for every combination of
 their members. Please use at most one union type per spread to simplify reasoning about the spread result. You may be
 able to get rid of a union by specifying a more general type that captures all of the branches of the union.
 [exponential-spread]
@@ -298,24 +320,21 @@ References:
    type_spread.js:30:32
    30| declare function Poly<T, U>(): {...T, ...U, ...{baz: number}};
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   type_spread.js:32:14
-   32| var c = Poly<A, A>();
-                    ^ [2]
-   type_spread.js:32:17
-   32| var c = Poly<A, A>();
-                       ^ [3]
+   type_spread.js:2:10
+    2| type A = {foo: number} | {bar: number};
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- type_spread.js:45:6
 
-Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [3]
+Computing the spread [1] may lead to an exponentially large number of cases to reason about because `A` [2] and `A` [2]
 are both unions, and spreading multiple unions produces one result for every combination of their members. Please use at
 most one union type per spread to simplify reasoning about the spread result. You may be able to get rid of a union by
 specifying a more general type that captures all of the branches of the union. [exponential-spread]
 
    type_spread.js:45:6
    45|   ...A,
-            ^ [2]
+            ^
 
 References:
    type_spread.js:44:18
@@ -330,9 +349,9 @@ References:
    51|   qux: number,
    52| }; // Error
        ^ [1]
-   type_spread.js:48:6
-   48|   ...A,
-            ^ [3]
+   type_spread.js:2:10
+    2| type A = {foo: number} | {bar: number};
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- type_spread.js:56:6
@@ -384,42 +403,42 @@ References:
 
 Error --------------------------------------------------------------------------------------------- type_spread.js:68:22
 
-Computing the spread [1] may lead to an exponentially large number of cases to reason about because `U` [2] and `U` [3]
+Computing the spread [1] may lead to an exponentially large number of cases to reason about because `U` [2] and `U` [2]
 are both unions, and spreading multiple unions produces one result for every combination of their members. Please use at
 most one union type per spread to simplify reasoning about the spread result. You may be able to get rid of a union by
 specifying a more general type that captures all of the branches of the union. [exponential-spread]
 
    type_spread.js:68:22
    68| declare const j: {...U, ...U, ...U};
-                            ^ [2]
+                            ^
 
 References:
    type_spread.js:68:18
    68| declare const j: {...U, ...U, ...U};
                         ^^^^^^^^^^^^^^^^^^ [1]
-   type_spread.js:68:28
-   68| declare const j: {...U, ...U, ...U};
-                                  ^ [3]
+   type_spread.js:67:10
+   67| type U = {foo: 3} | {bar: 3};
+                ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- type_spread.js:71:46
 
-Computing the spread [1] may lead to an exponentially large number of cases to reason about because `U` [2] and `U` [3]
+Computing the spread [1] may lead to an exponentially large number of cases to reason about because `U` [2] and `U` [2]
 are both unions, and spreading multiple unions produces one result for every combination of their members. Please use at
 most one union type per spread to simplify reasoning about the spread result. You may be able to get rid of a union by
 specifying a more general type that captures all of the branches of the union. [exponential-spread]
 
    type_spread.js:71:46
    71| declare const k: {...U, ...U, ...U, ...U, ...U, ...U, ...U};
-                                                    ^ [2]
+                                                    ^
 
 References:
    type_spread.js:71:18
    71| declare const k: {...U, ...U, ...U, ...U, ...U, ...U, ...U};
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   type_spread.js:71:52
-   71| declare const k: {...U, ...U, ...U, ...U, ...U, ...U, ...U};
-                                                          ^ [3]
+   type_spread.js:67:10
+   67| type U = {foo: 3} | {bar: 3};
+                ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- type_spread.js:76:11
@@ -441,9 +460,9 @@ References:
    type_spread.js:74:24
    74| declare function poly2<T, U>(x: T, y: U, z: T): {...T, ...U, ...U};
                               ^ [2]
-   type_spread.js:76:39
-   76| const l = poly2({foo: 3}, {foo: 3} as U, {bar: 3}); // Error two unions
-                                             ^ [3]
+   type_spread.js:67:10
+   67| type U = {foo: 3} | {bar: 3};
+                ^^^^^^^^^^^^^^^^^^^ [3]
 
 
 

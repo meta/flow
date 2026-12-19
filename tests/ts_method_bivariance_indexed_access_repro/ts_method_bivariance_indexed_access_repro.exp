@@ -26,12 +26,12 @@ property `value` is missing in `Ev` [1] but exists in `InputEv` [2]. [incompatib
                          ^^^^^^^^^^^^^^^^^^
 
 References:
-   node_modules/repro/index.d.ts:12:10
-   12|   f: (x: Ev) => void;
-                ^^ [1]
-   test.js:14:23
-   14| const f: J['f'] = (x: InputEv) => {}; // ERROR
-                             ^^^^^^^ [2]
+   node_modules/repro/index.d.ts:1:22
+    1| export declare class Ev {
+                            ^^ [1]
+   node_modules/repro/index.d.ts:4:22
+    4| export declare class InputEv extends Ev {
+                            ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:21:22
@@ -44,12 +44,12 @@ example, property `value` is missing in `Ev` [1] but exists in `InputEv` [2]. [i
                             ^^^^^^^^^
 
 References:
-   node_modules/repro/index.d.ts:17:31
-   17| export type EvCtor = {new (x: Ev): Ev};
-                                     ^^ [1]
-   test.js:17:18
-   17|   constructor(x: InputEv) {
-                        ^^^^^^^ [2]
+   node_modules/repro/index.d.ts:1:22
+    1| export declare class Ev {
+                            ^^ [1]
+   node_modules/repro/index.d.ts:4:22
+    4| export declare class InputEv extends Ev {
+                            ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:26:27
@@ -62,12 +62,12 @@ example, property `value` is missing in `Ev` [1] but exists in `InputEv` [2]. [i
                                  ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:24:8
-   24|   m(x: Ev): void;
-              ^^ [1]
-   test.js:26:31
-   26| const flowM: FlowI['m'] = (x: InputEv) => {}; // ERROR
-                                     ^^^^^^^ [2]
+   node_modules/repro/index.d.ts:1:22
+    1| export declare class Ev {
+                            ^^ [1]
+   node_modules/repro/index.d.ts:4:22
+    4| export declare class InputEv extends Ev {
+                            ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:28:28
@@ -80,12 +80,12 @@ example, property `value` is missing in `Ev` [1] but exists in `InputEv` [2]. [i
                                   ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:27:20
-   27| type FlowO = {m(x: Ev): void};
-                          ^^ [1]
-   test.js:28:32
-   28| const flowOM: FlowO['m'] = (x: InputEv) => {}; // ERROR
-                                      ^^^^^^^ [2]
+   node_modules/repro/index.d.ts:1:22
+    1| export declare class Ev {
+                            ^^ [1]
+   node_modules/repro/index.d.ts:4:22
+    4| export declare class InputEv extends Ev {
+                            ^^^^^^^ [2]
 
 
 

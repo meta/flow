@@ -7,9 +7,9 @@ Cannot cast empty string to `App1<number>` because `""` [1] is incompatible with
        ^^ [1]
 
 References:
-   eval_call.js:16:7
+   eval_call.js:16:12
    16| '' as App1<number>; // Expected error: string incomp. with number
-             ^^^^^^^^^^^^ [2]
+                  ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ eval_call.js:17:1
@@ -21,9 +21,9 @@ Cannot cast `1` to `App2<string>` because `1` [1] is incompatible with `string` 
        ^ [1]
 
 References:
-   eval_call.js:17:6
+   eval_call.js:17:11
    17| 1 as App2<string>; // Expected error: number incomp. with string
-            ^^^^^^^^^^^^ [2]
+                 ^^^^^^ [2]
 
 
 

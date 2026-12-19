@@ -499,12 +499,15 @@ Cannot cast `new C` to `B` because `C` [1] is incompatible with `B` [2]. [incomp
 
    declared.js:63:3
    63|   new C as B; // error: should read the first C
-         ^^^^^ [1]
+         ^^^^^
 
 References:
-   declared.js:63:12
-   63|   new C as B; // error: should read the first C
-                  ^ [2]
+   declared.js:60:17
+   60|   declare class C extends A {}
+                       ^ [1]
+   declared.js:59:17
+   59|   declare class B {}
+                       ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- declared.js:69:9
@@ -527,12 +530,15 @@ Cannot cast `new C` to `B` because `C` [1] is incompatible with `B` [2]. [incomp
 
    declared.js:71:3
    71|   new C as B; // error: should read the first C
-         ^^^^^ [1]
+         ^^^^^
 
 References:
-   declared.js:71:12
-   71|   new C as B; // error: should read the first C
-                  ^ [2]
+   declared.js:68:17
+   68|   declare class C extends A {}
+                       ^ [1]
+   declared.js:67:17
+   67|   declare class B {}
+                       ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ declared.js:77:17
@@ -555,12 +561,15 @@ Cannot cast `new C` to `B` because `C` [1] is incompatible with `B` [2]. [incomp
 
    declared.js:79:3
    79|   new C as B; // error: should read the first C
-         ^^^^^ [1]
+         ^^^^^
 
 References:
-   declared.js:79:12
-   79|   new C as B; // error: should read the first C
-                  ^ [2]
+   declared.js:76:9
+   76|   class C extends A {}
+               ^ [1]
+   declared.js:75:17
+   75|   declare class B {}
+                       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- declared.js:104:17
@@ -642,9 +651,9 @@ Cannot call `bar3.m` because property `m` is missing in `Bar3` [1]. [prop-missin
             ^
 
 References:
-   duplicate.js:25:14
-   25| const bar3 = new Bar3();
-                    ^^^^^^^^^^ [1]
+   duplicate.js:5:7
+    5| class Bar3 {}
+             ^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ duplicate.js:28:7
@@ -1840,9 +1849,9 @@ Cannot cast `a` to `string` because `number` [1] is incompatible with `string` [
             ^
 
 References:
-   scope.js:116:51
+   scope.js:116:17
    116|   function f(x: number, y: boolean, z: string, a: typeof x, b: typeof y, c: typeof z) {
-                                                          ^^^^^^^^ [1]
+                        ^^^^^^ [1]
    scope.js:118:10
    118|     a as string; // error a ~> number
                  ^^^^^^ [2]
@@ -1857,9 +1866,9 @@ Cannot cast `b` to `number` because `boolean` [1] is incompatible with `number` 
             ^
 
 References:
-   scope.js:116:64
+   scope.js:116:28
    116|   function f(x: number, y: boolean, z: string, a: typeof x, b: typeof y, c: typeof z) {
-                                                                       ^^^^^^^^ [1]
+                                   ^^^^^^^ [1]
    scope.js:119:10
    119|     b as number; // error boolean ~> number
                  ^^^^^^ [2]
@@ -1874,9 +1883,9 @@ Cannot cast `c` to `boolean` because `string` [1] is incompatible with `boolean`
             ^
 
 References:
-   scope.js:116:77
+   scope.js:116:40
    116|   function f(x: number, y: boolean, z: string, a: typeof x, b: typeof y, c: typeof z) {
-                                                                                    ^^^^^^^^ [1]
+                                               ^^^^^^ [1]
    scope.js:120:10
    120|     c as boolean; // error string ~> boolean
                  ^^^^^^^ [2]
@@ -1907,9 +1916,9 @@ Cannot cast `y` to `string` because `number` [1] is incompatible with `string` [
             ^
 
 References:
-   scope.js:134:8
-   134|     y: typeof x,
-               ^^^^^^^^ [1]
+   scope.js:133:8
+   133|     x: number,
+               ^^^^^^ [1]
    scope.js:137:10
    137|     y as string; // error number ~> string
                  ^^^^^^ [2]

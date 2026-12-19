@@ -59,9 +59,9 @@ Cannot call `box.value.trim` because property `trim` is missing in `String` [1].
                                ^^^^
 
 References:
-   arg_order.js:20:46
-   20| function callAfterPropertyRead(box: {value: ?string}): void {
-                                                    ^^^^^^ [1]
+   <BUILTINS>/prelude.js:22:15
+   22| declare class String {}
+                     ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- arg_order.js:29:17
@@ -73,9 +73,9 @@ Cannot call `x.toFixed` because property `toFixed` is missing in `Number` [1]. [
                        ^^^^^^^
 
 References:
-   arg_order.js:27:11
-   27|   let x: ?number = value;
-                 ^^^^^^ [1]
+   <BUILTINS>/prelude.js:20:15
+   20| declare class Number {}
+                     ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- arg_order.js:35:14

@@ -223,25 +223,25 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    builtin_intrinsic.js:25:4
-   25|   {{a: 1, b: 2, c: 3}}
-          ^^^^^^^^^^^^^^^^^^ [1]
+    25|   {{a: 1, b: 2, c: 3}}
+           ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------ component.js:15:2
 
 Cannot create `MyComponent` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Node, readonly ref?: React.RefSetter<MyComponent>, ...}` [2]. [incompatible-type]
+`{readonly children: Node, readonly ref?: React.RefSetter<MyComponent>, ...}` [1]. [incompatible-type]
 
    component.js:15:2
    15| <MyComponent />; // Error: `children` is required.
@@ -251,15 +251,12 @@ References:
    component.js:15:1
    15| <MyComponent />; // Error: `children` is required.
        ^^^^^^^^^^^^^^^ [1]
-   component.js:6:7
-    6| class MyComponent extends React.Component<{children: Node, ...}, void> {
-             ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ component.js:16:2
 
 Cannot create `MyComponent` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Node, readonly ref?: React.RefSetter<MyComponent>, ...}` [2]. [incompatible-type]
+`{readonly children: Node, readonly ref?: React.RefSetter<MyComponent>, ...}` [1]. [incompatible-type]
 
    component.js:16:2
    16| <MyComponent></MyComponent>; // Error: `children` is required.
@@ -269,15 +266,12 @@ References:
    component.js:16:1
    16| <MyComponent></MyComponent>; // Error: `children` is required.
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   component.js:6:7
-    6| class MyComponent extends React.Component<{children: Node, ...}, void> {
-             ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ component.js:18:2
 
 Cannot create `MyComponent` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Node, readonly ref?: React.RefSetter<MyComponent>, ...}` [2]. [incompatible-type]
+`{readonly children: Node, readonly ref?: React.RefSetter<MyComponent>, ...}` [1]. [incompatible-type]
 
    component.js:18:2
    18| <MyComponent>{}</MyComponent>; // Error: `children` is required.
@@ -287,9 +281,6 @@ References:
    component.js:18:1
    18| <MyComponent>{}</MyComponent>; // Error: `children` is required.
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   component.js:6:7
-    6| class MyComponent extends React.Component<{children: Node, ...}, void> {
-             ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ component.js:41:4
@@ -304,25 +295,25 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    component.js:41:4
-   41|   {{a: 1, b: 2, c: 3}}
-          ^^^^^^^^^^^^^^^^^^ [1]
+    41|   {{a: 1, b: 2, c: 3}}
+           ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:21:5
-   21|   | ExactReactElement_DEPRECATED<any>
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:22:5
-   22|   | React$Portal
-           ^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:23:5
-   23|   | Iterable<?React$Node>;
-           ^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:87:21
+    87| declare opaque type React$Portal;
+                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:23:2
 
 Cannot create `Fun` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Fn, readonly ref?: React.RefSetter<Fun>, ...}` [2]. [incompatible-type]
+`{readonly children: Fn, readonly ref?: React.RefSetter<Fun>, ...}` [1]. [incompatible-type]
 
    fun.js:23:2
    23| <Fun />; // Error: `children` is required.
@@ -332,9 +323,6 @@ References:
    fun.js:23:1
    23| <Fun />; // Error: `children` is required.
        ^^^^^^^ [1]
-   fun.js:16:7
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-             ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:27:6
@@ -351,9 +339,9 @@ Cannot create `Fun` element because in property `children`: `Array<() => 42>` [1
        ^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:32:6
@@ -366,9 +354,9 @@ Cannot create `Fun` element because in property `children`: `Array<(() => 42) | 
             ^^^^^^^^^^^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:33:6
@@ -381,9 +369,9 @@ Cannot create `Fun` element because in property `children`: `Array<" " | (() => 
             ^^^^^^^^^^^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- fun.js:43:12
@@ -427,15 +415,19 @@ Cannot get `data.nope` because property `nope` is missing in `Data` [1]. [prop-m
                 ^^^^
 
 References:
-   fun.js:14:18
-   14| type Fn = (data: Data) => number;
-                        ^^^^ [1]
+   fun.js:9:13
+                   v
+    9| type Data = {
+   10|   foo: number,
+   11|   bar: number,
+   12|  ...};
+        ---^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:47:2
 
 Cannot create `Fun` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Fn, readonly ref?: React.RefSetter<Fun>, ...}` [2]. [incompatible-type]
+`{readonly children: Fn, readonly ref?: React.RefSetter<Fun>, ...}` [1]. [incompatible-type]
 
    fun.js:47:2
    47| <Fun>{}</Fun>; // Error: `void` is not allowed.
@@ -445,15 +437,12 @@ References:
    fun.js:47:1
    47| <Fun>{}</Fun>; // Error: `void` is not allowed.
        ^^^^^^^^^^^^^ [1]
-   fun.js:16:7
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-             ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:48:2
 
 Cannot create `Fun` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Fn, readonly ref?: React.RefSetter<Fun>, ...}` [2]. [incompatible-type]
+`{readonly children: Fn, readonly ref?: React.RefSetter<Fun>, ...}` [1]. [incompatible-type]
 
    fun.js:48:2
    48| <Fun>{/* Hello, world! */}</Fun>; // Error: comments are not allowed.
@@ -463,9 +452,6 @@ References:
    fun.js:48:1
    48| <Fun>{/* Hello, world! */}</Fun>; // Error: comments are not allowed.
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   fun.js:16:7
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-             ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:49:7
@@ -478,9 +464,9 @@ Cannot create `Fun` element because in property `children`: `undefined` [1] is i
              ^^^^^^^^^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:50:7
@@ -493,9 +479,9 @@ Cannot create `Fun` element because in property `children`: `null` [1] is incomp
              ^^^^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:51:7
@@ -508,9 +494,9 @@ Cannot create `Fun` element because in property `children`: `true` [1] is incomp
              ^^^^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:52:7
@@ -523,9 +509,9 @@ Cannot create `Fun` element because in property `children`: `false` [1] is incom
              ^^^^^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:53:7
@@ -537,9 +523,9 @@ Cannot create `Fun` element because in property `children`: `0` [1] is incompati
              ^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:54:7
@@ -551,9 +537,9 @@ Cannot create `Fun` element because in property `children`: `42` [1] is incompat
              ^^ [1]
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:56:3
@@ -563,18 +549,21 @@ Cannot create `Fun` element because in property `children`: React element [1] is
 
    fun.js:56:3
    56|   <intrinsic />
-         ^^^^^^^^^^^^^ [1]
+         ^^^^^^^^^^^^^
 
 References:
-   fun.js:16:46
-   16| class Fun extends React.Component<{children: Fn, ...}, void> {}
-                                                    ^^ [2]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:59:2
 
 Cannot create `Obj` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Data, readonly ref?: React.RefSetter<Obj>, ...}` [2]. [incompatible-type]
+`{readonly children: Data, readonly ref?: React.RefSetter<Obj>, ...}` [1]. [incompatible-type]
 
    fun.js:59:2
    59| <Obj />; // Error: `children` is required.
@@ -584,9 +573,6 @@ References:
    fun.js:59:1
    59| <Obj />; // Error: `children` is required.
        ^^^^^^^ [1]
-   fun.js:18:7
-   18| class Obj extends React.Component<{children: Data, ...}, void> {}
-             ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- fun.js:63:13
@@ -633,9 +619,13 @@ Cannot create `Obj` element because in property `children`: `Array<{bar: 2, foo:
        ^ [1]
 
 References:
-   fun.js:18:46
-   18| class Obj extends React.Component<{children: Data, ...}, void> {}
-                                                    ^^^^ [2]
+   fun.js:9:13
+                   v
+    9| type Data = {
+   10|   foo: number,
+   11|   bar: number,
+   12|  ...};
+        ---^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:69:6
@@ -648,9 +638,13 @@ Cannot create `Obj` element because in property `children`: `Array<{bar: 2, foo:
             ^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   fun.js:18:46
-   18| class Obj extends React.Component<{children: Data, ...}, void> {}
-                                                    ^^^^ [2]
+   fun.js:9:13
+                   v
+    9| type Data = {
+   10|   foo: number,
+   11|   bar: number,
+   12|  ...};
+        ---^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:70:6
@@ -663,9 +657,13 @@ Cannot create `Obj` element because in property `children`: `Array<" " | {bar: 2
             ^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   fun.js:18:46
-   18| class Obj extends React.Component<{children: Data, ...}, void> {}
-                                                    ^^^^ [2]
+   fun.js:9:13
+                   v
+    9| type Data = {
+   10|   foo: number,
+   11|   bar: number,
+   12|  ...};
+        ---^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- fun.js:75:16
@@ -693,9 +691,9 @@ with `Fn` [2]. [incompatible-type]
           ^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   fun.js:20:61
-   20| class FunArrayOnly extends React.Component<{children: Array<Fn>, ...}, void> {}
-                                                                   ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:86:4
@@ -708,9 +706,9 @@ with `Fn` [2]. [incompatible-type]
           ^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   fun.js:20:61
-   20| class FunArrayOnly extends React.Component<{children: Array<Fn>, ...}, void> {}
-                                                                   ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ fun.js:91:4
@@ -723,9 +721,9 @@ with `Fn` [2]. [incompatible-type]
           ^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   fun.js:20:61
-   20| class FunArrayOnly extends React.Component<{children: Array<Fn>, ...}, void> {}
-                                                                   ^^ [2]
+   fun.js:14:11
+   14| type Fn = (data: Data) => number;
+                 ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- fun.js:96:16
@@ -747,7 +745,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `FunArray` element because in property `children`: [incompatible-type]
  - Either in array element: array literal [1] is incompatible with `Fn` [2].
- - Or `Array<Array<() => number>>` [3] is incompatible with `Fn` [4].
+ - Or `Array<Array<() => number>>` [3] is incompatible with `Fn` [2].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -764,19 +762,16 @@ References:
    fun.js:117:4
    117|   {[() => 42, () => 42]}
            ^^^^^^^^^^^^^^^^^^^^ [1]
-   fun.js:21:62
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                                     ^^ [2]
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [4]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- fun.js:122:11
 
 Cannot create `FunArray` element because in property `children`: [incompatible-type]
  - Either in array element: array literal [1] is incompatible with `Fn` [2].
- - Or `Array<Array<() => number> | (() => 42)>` [3] is incompatible with `Fn` [4].
+ - Or `Array<Array<() => number> | (() => 42)>` [3] is incompatible with `Fn` [2].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -793,18 +788,15 @@ References:
    fun.js:123:4
    123|   {[() => 42, () => 42]}
            ^^^^^^^^^^^^^^^^^^^^ [1]
-   fun.js:21:62
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                                     ^^ [2]
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [4]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- fun.js:140:2
 
 Cannot create `FunArray` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Fn | Array<Fn>, readonly ref?: React.RefSetter<FunArray>, ...}` [2]. [incompatible-type]
+`{readonly children: Fn | Array<Fn>, readonly ref?: React.RefSetter<FunArray>, ...}` [1]. [incompatible-type]
 
    fun.js:140:2
    140| <FunArray>{}</FunArray>; // Error: `void` is not allowed.
@@ -814,15 +806,12 @@ References:
    fun.js:140:1
    140| <FunArray>{}</FunArray>; // Error: `void` is not allowed.
         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   fun.js:21:7
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-              ^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- fun.js:141:2
 
 Cannot create `FunArray` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: Fn | Array<Fn>, readonly ref?: React.RefSetter<FunArray>, ...}` [2]. [incompatible-type]
+`{readonly children: Fn | Array<Fn>, readonly ref?: React.RefSetter<FunArray>, ...}` [1]. [incompatible-type]
 
    fun.js:141:2
    141| <FunArray>{/* Hello, world! */}</FunArray>; // Error: comments are not allowed.
@@ -832,9 +821,6 @@ References:
    fun.js:141:1
    141| <FunArray>{/* Hello, world! */}</FunArray>; // Error: comments are not allowed.
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   fun.js:21:7
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-              ^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- fun.js:142:12
@@ -848,9 +834,9 @@ Cannot create `FunArray` element because in property `children`: [incompatible-t
                    ^^^^^^^^^ [1]
 
 References:
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [2]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
    fun.js:21:56
     21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
                                                                ^^^^^^^^^ [3]
@@ -867,9 +853,9 @@ Cannot create `FunArray` element because in property `children`: [incompatible-t
                    ^^^^ [1]
 
 References:
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [2]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
    fun.js:21:56
     21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
                                                                ^^^^^^^^^ [3]
@@ -886,9 +872,9 @@ Cannot create `FunArray` element because in property `children`: [incompatible-t
                    ^^^^ [1]
 
 References:
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [2]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
    fun.js:21:56
     21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
                                                                ^^^^^^^^^ [3]
@@ -905,9 +891,9 @@ Cannot create `FunArray` element because in property `children`: [incompatible-t
                    ^^^^^ [1]
 
 References:
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [2]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
    fun.js:21:56
     21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
                                                                ^^^^^^^^^ [3]
@@ -924,9 +910,9 @@ Cannot create `FunArray` element because in property `children`: [incompatible-t
                    ^ [1]
 
 References:
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [2]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
    fun.js:21:56
     21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
                                                                ^^^^^^^^^ [3]
@@ -943,9 +929,9 @@ Cannot create `FunArray` element because in property `children`: [incompatible-t
                    ^^ [1]
 
 References:
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [2]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
    fun.js:21:56
     21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
                                                                ^^^^^^^^^ [3]
@@ -962,12 +948,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 
    fun.js:149:3
    149|   <intrinsic />
-          ^^^^^^^^^^^^^ [1]
+          ^^^^^^^^^^^^^
 
 References:
-   fun.js:21:51
-    21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
-                                                          ^^ [2]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   fun.js:14:11
+    14| type Fn = (data: Data) => number;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
    fun.js:21:56
     21| class FunArray extends React.Component<{children: Fn | Array<Fn>, ...}, void> {}
                                                                ^^^^^^^^^ [3]
@@ -984,7 +973,7 @@ A spread argument is unsupported here. [unsupported-syntax]
 Error ------------------------------------------------------------------------------------------------------ text.js:9:2
 
 Cannot create `Text` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: string, readonly ref?: React.RefSetter<Text>, ...}` [2]. [incompatible-type]
+`{readonly children: string, readonly ref?: React.RefSetter<Text>, ...}` [1]. [incompatible-type]
 
    text.js:9:2
    9| <Text />; // Error: `children` is required.
@@ -994,15 +983,12 @@ References:
    text.js:9:1
    9| <Text />; // Error: `children` is required.
       ^^^^^^^^ [1]
-   text.js:5:7
-   5| class Text extends React.Component<{children: string, ...}, void> {}
-            ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- text.js:11:2
 
 Cannot create `TextLiteral` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: "foo" | "bar", readonly ref?: React.RefSetter<TextLiteral>, ...}` [2]. [incompatible-type]
+`{readonly children: "foo" | "bar", readonly ref?: React.RefSetter<TextLiteral>, ...}` [1]. [incompatible-type]
 
    text.js:11:2
    11| <TextLiteral />; // Error: `children` is required.
@@ -1012,15 +998,12 @@ References:
    text.js:11:1
    11| <TextLiteral />; // Error: `children` is required.
        ^^^^^^^^^^^^^^^ [1]
-   text.js:7:7
-    7| class TextLiteral extends React.Component<{children: 'foo' | 'bar', ...}, void> {}
-             ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- text.js:15:2
 
 Cannot create `Text` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: string, readonly ref?: React.RefSetter<Text>, ...}` [2]. [incompatible-type]
+`{readonly children: string, readonly ref?: React.RefSetter<Text>, ...}` [1]. [incompatible-type]
 
    text.js:15:2
    15| <Text></Text>; // Error: `children` does not exist.
@@ -1030,15 +1013,12 @@ References:
    text.js:15:1
    15| <Text></Text>; // Error: `children` does not exist.
        ^^^^^^^^^^^^^ [1]
-   text.js:5:7
-    5| class Text extends React.Component<{children: string, ...}, void> {}
-             ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- text.js:18:2
 
 Cannot create `Text` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: string, readonly ref?: React.RefSetter<Text>, ...}` [2]. [incompatible-type]
+`{readonly children: string, readonly ref?: React.RefSetter<Text>, ...}` [1]. [incompatible-type]
 
    text.js:18:2
    18| <Text>{}</Text>; // Error: `children` is required.
@@ -1048,15 +1028,12 @@ References:
    text.js:18:1
    18| <Text>{}</Text>; // Error: `children` is required.
        ^^^^^^^^^^^^^^^ [1]
-   text.js:5:7
-    5| class Text extends React.Component<{children: string, ...}, void> {}
-             ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- text.js:19:2
 
 Cannot create `Text` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: string, readonly ref?: React.RefSetter<Text>, ...}` [2]. [incompatible-type]
+`{readonly children: string, readonly ref?: React.RefSetter<Text>, ...}` [1]. [incompatible-type]
 
    text.js:19:2
    19| <Text>{/* Hello, world! */}</Text>; // Error: `children` is required.
@@ -1066,9 +1043,6 @@ References:
    text.js:19:1
    19| <Text>{/* Hello, world! */}</Text>; // Error: `children` is required.
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   text.js:5:7
-    5| class Text extends React.Component<{children: string, ...}, void> {}
-             ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- text.js:20:8
@@ -1168,9 +1142,12 @@ Cannot create `Text` element because in property `children`: React element [1] i
 
    text.js:26:7
    26| <Text><intrinsic/></Text>; // Error: elements are not allowed.
-             ^^^^^^^^^^^^ [1]
+             ^^^^^^^^^^^^
 
 References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    text.js:5:47
     5| class Text extends React.Component<{children: string, ...}, void> {}
                                                      ^^^^^^ [2]
@@ -1329,7 +1306,7 @@ References:
 Error ----------------------------------------------------------------------------------------------------- tuple.js:9:2
 
 Cannot create `Tuple` element because property `children` is missing in `{}` [1] but exists in
-`{readonly children: [boolean, string, number], readonly ref?: React.RefSetter<Tuple>, ...}` [2]. [incompatible-type]
+`{readonly children: [boolean, string, number], readonly ref?: React.RefSetter<Tuple>, ...}` [1]. [incompatible-type]
 
    tuple.js:9:2
    9| <Tuple />; // Error: `children` is required.
@@ -1339,9 +1316,6 @@ References:
    tuple.js:9:1
    9| <Tuple />; // Error: `children` is required.
       ^^^^^^^^^ [1]
-   tuple.js:5:7
-   5| class Tuple
-            ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- tuple.js:12:8
@@ -1448,9 +1422,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
           ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   view.js:9:5
-    9|   | React.JSX.Element
-           ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [3]
@@ -1473,9 +1447,9 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   view.js:9:5
-    9|   | React.JSX.Element
-           ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- view.js:36:8
@@ -1495,9 +1469,9 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   view.js:9:5
-    9|   | React.JSX.Element
-           ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- view.js:37:8
@@ -1517,9 +1491,9 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   view.js:9:5
-    9|   | React.JSX.Element
-           ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- view.js:38:7
@@ -1542,9 +1516,9 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   view.js:9:5
-    9|   | React.JSX.Element
-           ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- view.js:39:8
@@ -1567,9 +1541,9 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   view.js:9:5
-    9|   | React.JSX.Element
-           ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- view.js:40:8
@@ -1592,9 +1566,9 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   view.js:9:5
-    9|   | React.JSX.Element
-           ^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 

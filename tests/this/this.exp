@@ -3,13 +3,13 @@ Error --------------------------------------------------------------------------
 Cannot get `this.x` because property `x` is missing in `Object` [1]. [prop-missing]
 
    This.js:7:15
-   7|   return this.x // error: x not in Object, string not compatible with number
-                    ^
+     7|   return this.x // error: x not in Object, string not compatible with number
+                      ^
 
 References:
-   This.js:6:19
-   6| function f1(this: typeof Object.prototype | {x: number} | {x: string}) : number {
-                        ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- This.js:7:10
@@ -99,13 +99,13 @@ Error --------------------------------------------------------------------------
 Cannot get `this.x` because property `x` is missing in `Object` [1]. [prop-missing]
 
    This.js:18:15
-   18|   return this.x
-                     ^
+    18|   return this.x
+                      ^
 
 References:
-   This.js:18:10
-   18|   return this.x
-                ^^^^ [1]
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- This.js:25:34
@@ -113,13 +113,13 @@ Error --------------------------------------------------------------------------
 Cannot get `this.x` because property `x` is missing in `Object` [1]. [prop-missing]
 
    This.js:25:34
-   25|     var a2 = () => { return this.x }; // error: x not in Object
-                                        ^
+    25|     var a2 = () => { return this.x }; // error: x not in Object
+                                         ^
 
 References:
-   This.js:24:19
-   24| function f2(this: typeof Object.prototype | {x: number} | {x: string}) : number {
-                         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- This.js:26:12
@@ -209,13 +209,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `this` to `void` because `Object` [1] is incompatible with `void` [2]. [incompatible-type]
 
    This.js:35:1
-   35| this as void;
-       ^^^^ [1]
+    35| this as void;
+        ^^^^
 
 References:
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    This.js:35:9
-   35| this as void;
-               ^^^^ [2]
+    35| this as void;
+                ^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- arrows.js:16:1
@@ -227,12 +230,12 @@ Cannot cast `j` to `D` because `C` [1] is incompatible with `D` [2]. [incompatib
        ^
 
 References:
-   arrows.js:2:16
-    2|   foo(): () => C {
-                      ^ [1]
-   arrows.js:16:6
-   16| j as D; // error, since return type of bar is C, not the type of `this`
-            ^ [2]
+   arrows.js:1:7
+    1| class C {
+             ^ [1]
+   arrows.js:12:7
+   12| class D extends C { }
+             ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- arrows.js:24:17

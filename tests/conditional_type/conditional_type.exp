@@ -7,9 +7,9 @@ Cannot cast `1` to `Bar` because `1` [1] is incompatible with `string` [2]. [inc
       ^ [1]
 
 References:
-   allow_underconstrained.js:7:6
-   7| 1 as Bar; // error: Bar = string
-           ^^^ [2]
+   allow_underconstrained.js:5:53
+   5| type Helper2<T> = T extends null | [infer X extends string] ? X : number;
+                                                          ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:3:35
@@ -21,9 +21,9 @@ Cannot assign `0` to `num` because `0` [1] is incompatible with `string` [2]. [i
                                         ^ [1]
 
 References:
-   basic.js:3:12
-   3| const num: BasicConditionalType = 0;  // error: number ~> string
-                 ^^^^^^^^^^^^^^^^^^^^ [2]
+   basic.js:1:49
+   1| type BasicConditionalType = 1 extends infer T ? string : number;  // evals to string
+                                                      ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- basic.js:5:1
@@ -35,9 +35,9 @@ Cannot cast `str` to `number` because `string` [1] is incompatible with `number`
       ^^^
 
 References:
-   basic.js:2:12
-   2| const str: BasicConditionalType = "";  // ok
-                 ^^^^^^^^^^^^^^^^^^^^ [1]
+   basic.js:1:49
+   1| type BasicConditionalType = 1 extends infer T ? string : number;  // evals to string
+                                                      ^^^^^^ [1]
    basic.js:5:8
    5| str as number; // error: string ~> number
              ^^^^^^ [2]
@@ -58,18 +58,15 @@ References:
                                ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- basic.js:7:6
+Error ---------------------------------------------------------------------------------------------------- basic.js:7:26
 
 Cannot cast `0` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   basic.js:7:6
-   7| 0 as 1 extends infer T ? string : number as number; // error: number ~> string, string ~> number
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    basic.js:7:26
    7| 0 as 1 extends infer T ? string : number as number; // error: number ~> string, string ~> number
                                ^^^^^^ [1]
+
+References:
    basic.js:7:45
    7| 0 as 1 extends infer T ? string : number as number; // error: number ~> string, string ~> number
                                                   ^^^^^^ [2]
@@ -206,9 +203,9 @@ Cannot return `x` because: [incompatible-type]
                   ^
 
 References:
-   deferred_infer_constraint.js:74:8
-   74|     x: NonDistCov<S>,
-              ^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:66:29
+   66|     [S] extends [Box2<infer I>] ? I : empty;
+                                   ^ [1]
    deferred_infer_constraint.js:75:6
    75|   ): string | number {
             ^^^^^^ [2]
@@ -227,9 +224,9 @@ Cannot return `'hi'` because `"hi"` [1] is incompatible with `T extends {a: infe
                   ^^^^ [1]
 
 References:
-   deferred_infer_constraint.js:84:73
-   84|   function upperInfer<T extends {a: string, ...} | {a: number, ...}>(): WithInfer<T> {
-                                                                               ^^^^^^^^^^^^ [2]
+   deferred_infer_constraint.js:83:23
+   83|   type WithInfer<T> = T extends {a: infer I, ...} ? I : empty;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:92:12
@@ -263,9 +260,9 @@ Cannot return `x` because `"yes"` [1] is incompatible with `"no"` [2]. [incompat
                   ^
 
 References:
-   deferred_infer_constraint.js:96:65
-   96|   function forConstraintOverlap<T extends {a?: string, ...}>(x: HasA<T>): 'no' {
-                                                                       ^^^^^^^ [1]
+   deferred_infer_constraint.js:95:49
+   95|   type HasA<T> = T extends {a: infer _I, ...} ? 'yes' : 'no';
+                                                       ^^^^^ [1]
    deferred_infer_constraint.js:96:75
    96|   function forConstraintOverlap<T extends {a?: string, ...}>(x: HasA<T>): 'no' {
                                                                                  ^^^^ [2]
@@ -370,9 +367,9 @@ Cannot return `x` because `string` [1] is incompatible with `boolean` [2]. [inco
                    ^
 
 References:
-   deferred_infer_constraint.js:215:50
-   215|   function recCutoffNotAny<T extends RecNode>(x: RecReal<T>): boolean {
-                                                         ^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:214:7
+   214|     : string;
+              ^^^^^^ [1]
    deferred_infer_constraint.js:215:63
    215|   function recCutoffNotAny<T extends RecNode>(x: RecReal<T>): boolean {
                                                                       ^^^^^^^ [2]
@@ -391,9 +388,9 @@ References:
    deferred_infer_constraint.js:221:58
    221|   function distPairUnsound<T extends string | number>(x: [T, T]): DistPair<T> {
                                                                  ^^^^^^ [1]
-   deferred_infer_constraint.js:221:67
-   221|   function distPairUnsound<T extends string | number>(x: [T, T]): DistPair<T> {
-                                                                          ^^^^^^^^^^^ [2]
+   deferred_infer_constraint.js:220:22
+   220|   type DistPair<T> = T extends infer U ? [U, U] : empty;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:232:12
@@ -406,17 +403,17 @@ Cannot return `x` because `(x: unknown) => void` [1] is incompatible with
                    ^
 
 References:
-   deferred_infer_constraint.js:231:66
-   231|   function noCrossCondDist<U, T extends U | {b: number, ...}>(x: Id<HasAFn<T>>): HasAFn<U> {
-                                                                         ^^^^^^^^^^^^^ [1]
-   deferred_infer_constraint.js:231:82
-   231|   function noCrossCondDist<U, T extends U | {b: number, ...}>(x: Id<HasAFn<T>>): HasAFn<U> {
-                                                                                         ^^^^^^^^^ [2]
+   deferred_infer_constraint.js:229:50
+   229|   type HasAFn<T> = T extends {a: infer I, ...} ? (x: I) => void : empty;
+                                                         ^^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:229:20
+   229|   type HasAFn<T> = T extends {a: infer I, ...} ? (x: I) => void : empty;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:238:12
 
-Cannot return `x` because in at least one member of `"yes" | "no"` [1]: `"yes"` [1] is incompatible with `"no"` [2].
+Cannot return `x` because in at least one member of `"yes" | "no"` [1]: `"yes"` [2] is incompatible with `"no"` [3].
 [incompatible-type]
 
    deferred_infer_constraint.js:238:12
@@ -424,12 +421,15 @@ Cannot return `x` because in at least one member of `"yes" | "no"` [1]: `"yes"` 
                    ^
 
 References:
-   deferred_infer_constraint.js:237:69
-   237|   function restOverlap<T extends ReadonlyArray<string> | number>(x: RestCheck<T>): 'no' {
-                                                                            ^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:236:23
+   236|   type RestCheck<T> = T extends Readonly<[string, ...infer Tail]> ? 'yes' : 'no';
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:236:69
+   236|   type RestCheck<T> = T extends Readonly<[string, ...infer Tail]> ? 'yes' : 'no';
+                                                                            ^^^^^ [2]
    deferred_infer_constraint.js:237:84
    237|   function restOverlap<T extends ReadonlyArray<string> | number>(x: RestCheck<T>): 'no' {
-                                                                                           ^^^^ [2]
+                                                                                           ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:248:12
@@ -441,9 +441,9 @@ Cannot return `x` because `"no" | "yes"` [1] is incompatible with `"no"` [2]. [i
                    ^
 
 References:
-   deferred_infer_constraint.js:247:8
-   247|   >(x: HasDepPair<T>): 'no' {
-               ^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:244:24
+   244|   type HasDepPair<T> = T extends DepPair<infer A, infer B> ? 'yes' : 'no';
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    deferred_infer_constraint.js:247:24
    247|   >(x: HasDepPair<T>): 'no' {
                                ^^^^ [2]
@@ -500,15 +500,18 @@ Cannot cast `new B()` to `A_or_C` because: [incompatible-type]
 
    distributive.js:20:3
    20|   new B() as A_or_C; // error: B ~> A|C
-         ^^^^^^^ [1]
+         ^^^^^^^
 
 References:
-   distributive.js:18:25
-   18|   type A_or_C = Exclude<A|B|C, B>;
-                               ^ [2]
-   distributive.js:18:29
-   18|   type A_or_C = Exclude<A|B|C, B>;
-                                   ^ [3]
+   distributive.js:15:17
+   15|   declare class B {};
+                       ^ [1]
+   distributive.js:14:17
+   14|   declare class A {};
+                       ^ [2]
+   distributive.js:16:17
+   16|   declare class C {};
+                       ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- distributive.js:22:3
@@ -519,15 +522,18 @@ Cannot cast `new D()` to `A_or_C` because: [incompatible-type]
 
    distributive.js:22:3
    22|   new D() as A_or_C; // error: D ~> A|C
-         ^^^^^^^ [1]
+         ^^^^^^^
 
 References:
-   distributive.js:18:25
-   18|   type A_or_C = Exclude<A|B|C, B>;
-                               ^ [2]
-   distributive.js:18:29
-   18|   type A_or_C = Exclude<A|B|C, B>;
-                                   ^ [3]
+   distributive.js:17:17
+   17|   declare class D {};
+                       ^ [1]
+   distributive.js:14:17
+   14|   declare class A {};
+                       ^ [2]
+   distributive.js:16:17
+   16|   declare class C {};
+                       ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- distributive.js:26:3
@@ -539,9 +545,9 @@ Cannot cast `2` to `one_or_three` because `2` [1] is incompatible with `empty` [
          ^ [1]
 
 References:
-   distributive.js:26:8
-   26|   2 as one_or_three; // error: 2 ~> 1|3
-              ^^^^^^^^^^^^ [2]
+   distributive.js:24:23
+   24|   type one_or_three = Exclude<1|2|3,2>;
+                             ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- distributive.js:28:3
@@ -553,9 +559,9 @@ Cannot cast `4` to `one_or_three` because `4` [1] is incompatible with `empty` [
          ^ [1]
 
 References:
-   distributive.js:28:8
-   28|   4 as one_or_three; // error: 4 ~> 1|3
-              ^^^^^^^^^^^^ [2]
+   distributive.js:24:23
+   24|   type one_or_three = Exclude<1|2|3,2>;
+                             ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- distributive_bound.js:7:3
@@ -568,9 +574,9 @@ Cannot cast `props` to `{a: string, ...}` because property `a` is missing in `{b
         ^^^^^
 
 References:
-   distributive_bound.js:5:40
-   5| function f<C extends Defs['f']>(props: Props<C>) {
-                                             ^^^^^^^^ [1]
+   distributive_bound.js:4:59
+   4| type Defs = {f: ((props: {a: string}) => void) | ((props: {b: number}) => void)};
+                                                                ^^^^^^^^^^^ [1]
    distributive_bound.js:7:12
    7|   props as {a: string, ...}; // error: {b: number} ~> {a: string, ...}
                  ^^^^^^^^^^^^^^^^ [2]
@@ -588,9 +594,9 @@ References:
    distributive_infer_capture.js:5:43
     5|     A extends Readonly<[unknown, ...infer Tail]> ? [A, Tail] : [];
                                                  ^^^^ [1]
-   distributive_infer_capture.js:10:13
-   10|     r[1] as Tail; // error: ReadonlyArray<unknown> ~> Tail
-                   ^^^^ [2]
+   distributive_infer_capture.js:7:14
+    7|   function f<Tail extends Readonly<[string, number]>>(t: Tail): void {
+                    ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- distributive_infer_capture.js:16:5
@@ -605,9 +611,9 @@ References:
    distributive_infer_capture.js:5:43
     5|     A extends Readonly<[unknown, ...infer Tail]> ? [A, Tail] : [];
                                                  ^^^^ [1]
-   distributive_infer_capture.js:16:13
-   16|     r[1] as T; // error: ReadonlyArray<unknown> ~> T
-                   ^ [2]
+   distributive_infer_capture.js:13:14
+   13|   function g<T extends Readonly<[string, number]>>(t: T): void {
+                    ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ duplicate_infer.js:1:89
@@ -633,9 +639,9 @@ Cannot cast `1` to `DuplicatInfer1` because `1` [1] is incompatible with `empty`
       ^ [1]
 
 References:
-   duplicate_infer.js:7:6
-   7| 1 as DuplicatInfer1; // error: number ~> empty
-           ^^^^^^^^^^^^^^ [2]
+   duplicate_infer.js:1:23
+   1| type DuplicatInfer1 = [string, number] extends [infer Y extends string, infer Y extends number] ? Y : empty; // error: string = number
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- duplicate_infer.js:8:1
@@ -647,9 +653,9 @@ Cannot cast `1` to `DuplicatInfer2` because `1` [1] is incompatible with `empty`
       ^ [1]
 
 References:
-   duplicate_infer.js:8:6
-   8| 1 as DuplicatInfer2; // error: number ~> empty
-           ^^^^^^^^^^^^^^ [2]
+   duplicate_infer.js:2:23
+   2| type DuplicatInfer2 = [string, number] extends [infer Y extends string, infer Y extends string] ? Y : empty;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- duplicate_infer.js:9:1
@@ -661,9 +667,9 @@ Cannot cast `1` to `DuplicatInfer3` because `1` [1] is incompatible with `string
       ^ [1]
 
 References:
-   duplicate_infer.js:9:6
-   9| 1 as DuplicatInfer3; // error: number ~> string
-           ^^^^^^^^^^^^^^ [2]
+   duplicate_infer.js:3:24
+   3| type DuplicatInfer3 = [string, string] extends [infer Y extends string, infer Y extends string] ? Y : empty;
+                             ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ duplicate_infer.js:10:1
@@ -675,9 +681,9 @@ Cannot cast `1` to `DuplicatInfer4` because `1` [1] is incompatible with `empty`
        ^ [1]
 
 References:
-   duplicate_infer.js:10:6
-   10| 1 as DuplicatInfer4; // error: number ~> empty
-            ^^^^^^^^^^^^^^ [2]
+   duplicate_infer.js:4:23
+    4| type DuplicatInfer4 = [string, number] extends [infer Y, infer Y] ? Y : empty;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ duplicate_infer.js:11:1
@@ -689,9 +695,9 @@ Cannot cast `1` to `DuplicatInfer5` because `1` [1] is incompatible with `string
        ^ [1]
 
 References:
-   duplicate_infer.js:11:6
-   11| 1 as DuplicatInfer5; // error: number ~> string
-            ^^^^^^^^^^^^^^ [2]
+   duplicate_infer.js:5:24
+    5| type DuplicatInfer5 = [string, string] extends [infer Y, infer Y] ? Y : empty;
+                              ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- empty_propagation.js:3:1
@@ -703,9 +709,9 @@ Cannot cast `x` to `empty` because `number` [1] is incompatible with `empty` [2]
       ^
 
 References:
-   empty_propagation.js:2:18
+   empty_propagation.js:2:28
    2| declare const x: F<empty | number>;
-                       ^^^^^^^^^^^^^^^^^ [1]
+                                 ^^^^^^ [1]
    empty_propagation.js:3:6
    3| x as empty; // error: number ~> empty;
            ^^^^^ [2]
@@ -720,9 +726,9 @@ Cannot cast `0` to `Extract<Array<string>>` because `0` [1] is incompatible with
         ^ [1]
 
 References:
-   extraction.js:4:8
+   extraction.js:4:22
    4|   0 as Extract<Array<string>>; // error: number ~> string
-             ^^^^^^^^^^^^^^^^^^^^^^ [2]
+                           ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ extraction.js:5:3
@@ -734,9 +740,9 @@ Cannot cast `true` to `Extract<3>` because `true` [1] is incompatible with `fals
         ^^^^ [1]
 
 References:
-   extraction.js:5:11
-   5|   true as Extract<3>; // error: true ~> false
-                ^^^^^^^^^^ [2]
+   extraction.js:2:52
+   2|   type Extract<T> = T extends Array<infer X> ? X : false;
+                                                         ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:11:3
@@ -748,9 +754,9 @@ Cannot cast `'0'` to `Extract<Array<number>>` because `"0"` [1] is incompatible 
          ^^^ [1]
 
 References:
-   extraction.js:11:10
+   extraction.js:11:24
    11|   '0' as Extract<Array<number>>; // error: string ~> number
-                ^^^^^^^^^^^^^^^^^^^^^^ [2]
+                              ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:12:3
@@ -762,9 +768,9 @@ Cannot cast `0` to `Extract<Array<string>>` because `0` [1] is incompatible with
          ^ [1]
 
 References:
-   extraction.js:12:8
-   12|   0 as Extract<Array<string>>; // error: number ~> boolean
-              ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   extraction.js:9:67
+    9|   type Extract<T> = T extends Array<infer X extends number> ? X : boolean;
+                                                                         ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:17:3
@@ -776,9 +782,9 @@ Cannot cast `3` to `ReturnType<() => string>` because `3` [1] is incompatible wi
          ^ [1]
 
 References:
-   extraction.js:17:8
+   extraction.js:17:25
    17|   3 as ReturnType<() => string>; // error: number ~> string
-              ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                               ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:19:3
@@ -791,9 +797,9 @@ Cannot cast `3` to `ReturnType<(x: number) => string>` because `3` [1] is incomp
          ^ [1]
 
 References:
-   extraction.js:19:8
+   extraction.js:19:34
    19|   3 as ReturnType<(x: number) => string>; // error: number ~> string
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                                        ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:21:3
@@ -806,9 +812,9 @@ Cannot cast `3` to `ReturnType<(a: number, b: string, ...rest: any) => string>` 
          ^ [1]
 
 References:
-   extraction.js:21:8
+   extraction.js:21:59
    21|   3 as ReturnType<(a: number, b: string, ...rest: any) => string>; // error: number ~> string
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                                                                 ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- extraction.js:25:33
@@ -821,9 +827,9 @@ bounds. [invalid-tuple-index]
                                        ^
 
 References:
-   extraction.js:25:8
+   extraction.js:25:25
    25|   3 as Parameters<() => number>[0]; // error: invalid-tuple-index
-              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                               ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:27:3
@@ -866,26 +872,23 @@ Cannot cast empty string to `ThisParameterType<(this: number, x: string) => void
          ^^ [1]
 
 References:
-   extraction.js:34:9
+   extraction.js:34:34
    34|   '' as ThisParameterType<(this: number, x: string) => void>; // error: string ~> number
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+                                        ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:37:3
 
-Cannot cast `implicitThis` to `number` because `unknown` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot cast `implicitThis` to `number` because `unknown` is incompatible with `number` [1]. [incompatible-type]
 
    extraction.js:37:3
    37|   implicitThis as number; // error: unknown ~> number
          ^^^^^^^^^^^^
 
 References:
-   extraction.js:36:31
-   36|   declare const implicitThis: ThisParameterType<(a: string, b: number) => string>;
-                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    extraction.js:37:19
    37|   implicitThis as number; // error: unknown ~> number
-                         ^^^^^^ [2]
+                         ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:54:3
@@ -897,9 +900,9 @@ Cannot cast `awaited_null` to `empty` because `null` [1] is incompatible with `e
          ^^^^^^^^^^^^
 
 References:
-   extraction.js:50:31
+   extraction.js:50:39
    50|   declare const awaited_null: Awaited<null>;
-                                     ^^^^^^^^^^^^^ [1]
+                                             ^^^^ [1]
    extraction.js:54:19
    54|   awaited_null as empty; // error: null ~> empty
                          ^^^^^ [2]
@@ -914,9 +917,9 @@ Cannot cast `awaited_n1` to `empty` because `number` [1] is incompatible with `e
          ^^^^^^^^^^
 
 References:
-   extraction.js:51:29
+   extraction.js:51:37
    51|   declare const awaited_n1: Awaited<number>;
-                                   ^^^^^^^^^^^^^^^ [1]
+                                           ^^^^^^ [1]
    extraction.js:55:17
    55|   awaited_n1 as empty; // error: number ~> empty
                        ^^^^^ [2]
@@ -931,9 +934,9 @@ Cannot cast `awaited_n2` to `empty` because `number` [1] is incompatible with `e
          ^^^^^^^^^^
 
 References:
-   extraction.js:52:29
+   extraction.js:52:45
    52|   declare const awaited_n2: Awaited<Promise<number>>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                   ^^^^^^ [1]
    extraction.js:56:17
    56|   awaited_n2 as empty; // error: number ~> empty
                        ^^^^^ [2]
@@ -948,9 +951,9 @@ Cannot cast `awaited_n3` to `empty` because `number` [1] is incompatible with `e
          ^^^^^^^^^^
 
 References:
-   extraction.js:53:29
+   extraction.js:53:69
    53|   declare const awaited_n3: Awaited<Promise<Promise<Promise<Promise<number>>>>>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                                           ^^^^^^ [1]
    extraction.js:57:17
    57|   awaited_n3 as empty; // error: number ~> empty
                        ^^^^^ [2]
@@ -1253,9 +1256,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   generic.js:75:54
-   75|   declare function getConditionalWithInfer<T>(v: T): ConditionalWithInfer<T>;
-                                                            ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   generic.js:71:22
+   71|     T extends [infer X]
+                            ^ [1]
    generic.js:76:13
    76|   <T>(t:T): T[0] | 'other' => getConditionalWithInfer(t); // error
                    ^^^^ [2]
@@ -1264,63 +1267,60 @@ References:
                           ^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------------- generic.js:82:67
+Error ------------------------------------------------------------------------------------------------- generic.js:82:57
 
 Cannot instantiate `Uppercase` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   generic.js:82:67
-   82| type UpperOfFalseBranch<T> = T extends string ? empty : Uppercase<T>; // error
-                                                                         ^ [1]
-
-References:
    generic.js:82:57
    82| type UpperOfFalseBranch<T> = T extends string ? empty : Uppercase<T>; // error
                                                                ^^^^^^^^^^^^ [2]
 
+References:
+   generic.js:82:25
+   82| type UpperOfFalseBranch<T> = T extends string ? empty : Uppercase<T>; // error
+                               ^ [1]
 
-Error ------------------------------------------------------------------------------------------------- generic.js:83:48
+
+Error ------------------------------------------------------------------------------------------------- generic.js:83:38
 
 Cannot instantiate `Uppercase` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   generic.js:83:48
-   83| type UpperOfAny<T> = T extends any ? Uppercase<T> : empty; // error
-                                                      ^ [1]
-
-References:
    generic.js:83:38
    83| type UpperOfAny<T> = T extends any ? Uppercase<T> : empty; // error
                                             ^^^^^^^^^^^^ [2]
 
+References:
+   generic.js:83:17
+   83| type UpperOfAny<T> = T extends any ? Uppercase<T> : empty; // error
+                       ^ [1]
 
-Error ------------------------------------------------------------------------------------------------- generic.js:84:68
+
+Error ------------------------------------------------------------------------------------------------- generic.js:84:58
 
 Cannot instantiate `Uppercase` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   generic.js:84:68
-   84| type UpperOfOptional<T> = [a?: T] extends [b?: string] ? Uppercase<T> : empty; // error
-                                                                          ^ [1]
-
-References:
    generic.js:84:58
    84| type UpperOfOptional<T> = [a?: T] extends [b?: string] ? Uppercase<T> : empty; // error
                                                                 ^^^^^^^^^^^^ [2]
 
+References:
+   generic.js:84:22
+   84| type UpperOfOptional<T> = [a?: T] extends [b?: string] ? Uppercase<T> : empty; // error
+                            ^ [1]
 
-Error ------------------------------------------------------------------------------------------------- generic.js:88:51
+
+Error ------------------------------------------------------------------------------------------------- generic.js:88:41
 
 Cannot instantiate `Uppercase` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   generic.js:88:51
-   88| type UpperOfDistributedFalseBranch<T> = Uppercase<T extends string ? 'a' : T>; // error
-                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   generic.js:88:76
-   88| type UpperOfDistributedFalseBranch<T> = Uppercase<T extends string ? 'a' : T>; // error
-                                                                                  ^ [1]
    generic.js:88:41
    88| type UpperOfDistributedFalseBranch<T> = Uppercase<T extends string ? 'a' : T>; // error
                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+References:
+   generic.js:88:36
+   88| type UpperOfDistributedFalseBranch<T> = Uppercase<T extends string ? 'a' : T>; // error
+                                          ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- generic.js:96:10
@@ -1332,9 +1332,9 @@ Cannot return `x` because `unknown` [1] is incompatible with `string` [2]. [inco
                 ^
 
 References:
-   generic.js:95:38
+   generic.js:95:32
    95| function decidedByAnAliasOfAny<T>(x: OfUntyped<T>): string {
-                                            ^^^^^^^^^^^^ [1]
+                                      ^ [1]
    generic.js:95:53
    95| function decidedByAnAliasOfAny<T>(x: OfUntyped<T>): string {
                                                            ^^^^^^ [2]
@@ -1349,9 +1349,9 @@ Cannot return `v` because `unknown` [1] is incompatible with `string` [2]. [inco
                  ^
 
 References:
-   generic.js:107:40
+   generic.js:107:34
    107| function narrowsOnlyTheCheckType<T>(v: IfString<T, T>): string {
-                                               ^^^^^^^^^^^^^^ [1]
+                                         ^ [1]
    generic.js:107:57
    107| function narrowsOnlyTheCheckType<T>(v: IfString<T, T>): string {
                                                                 ^^^^^^ [2]
@@ -1371,15 +1371,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                  ^
 
 References:
-   generic.js:110:73
+   generic.js:110:41
    110| function narrowsOnlyTheCheckTypeInArray<T>(v: IfString<T, ReadonlyArray<T>>): ReadonlyArray<string> | string {
-                                                                                ^ [1]
+                                                ^ [1]
    generic.js:110:93
    110| function narrowsOnlyTheCheckTypeInArray<T>(v: IfString<T, ReadonlyArray<T>>): ReadonlyArray<string> | string {
                                                                                                     ^^^^^^ [2]
-   generic.js:110:47
+   generic.js:110:59
    110| function narrowsOnlyTheCheckTypeInArray<T>(v: IfString<T, ReadonlyArray<T>>): ReadonlyArray<string> | string {
-                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+                                                                  ^^^^^^^^^^^^^^^^ [3]
    generic.js:110:103
    110| function narrowsOnlyTheCheckTypeInArray<T>(v: IfString<T, ReadonlyArray<T>>): ReadonlyArray<string> | string {
                                                                                                               ^^^^^^ [4]
@@ -1399,9 +1399,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                    ^^^^^^
 
 References:
-   generic.js:114:15
-   114|   m<U>(u: U): IfString<U, T>;
-                      ^^^^^^^^^^^^^^ [1]
+   generic.js:116:47
+   116| function narrowsOnlyTheCheckTypeOfTheSameName<T>(b: StringIfString<T>) {
+                                                      ^ [1]
    generic.js:117:28
    117|   function inner<T>(x: T): T | string {
                                    ^ [2]
@@ -1426,15 +1426,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                  ^
 
 References:
-   generic.js:123:57
+   generic.js:123:26
    123| function narrowedInArray<T>(x: ArrayOfString<T>): Array<T> | null {
-                                                                ^ [1]
-   generic.js:122:50
+                                 ^ [1]
+   generic.js:122:35
    122| type ArrayOfString<X> = X extends string ? Array<X> : null;
-                                                         ^ [2]
-   generic.js:123:32
-   123| function narrowedInArray<T>(x: ArrayOfString<T>): Array<T> | null {
-                                       ^^^^^^^^^^^^^^^^ [3]
+                                          ^^^^^^ [2]
+   generic.js:122:44
+   122| type ArrayOfString<X> = X extends string ? Array<X> : null;
+                                                   ^^^^^^^^ [3]
    generic.js:123:62
    123| function narrowedInArray<T>(x: ArrayOfString<T>): Array<T> | null {
                                                                      ^^^^ [4]
@@ -1456,12 +1456,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                  ^^^^^^^^^^^^^^^^
 
 References:
-   generic.js:127:50
+   generic.js:127:34
    127| function narrowedInReturnedArray<T>(t: T): Array<T> | null {
-                                                         ^ [1]
-   generic.js:126:67
+                                         ^ [1]
+   generic.js:126:52
    126| declare function arrayOfString<X>(x: X): X extends string ? Array<X> : null;
-                                                                          ^ [2]
+                                                           ^^^^^^ [2]
    generic.js:126:61
    126| declare function arrayOfString<X>(x: X): X extends string ? Array<X> : null;
                                                                     ^^^^^^^^ [3]
@@ -1480,9 +1480,9 @@ but missing in `{b: {a: number, b: string}["b"]}` [2]. Exact objects do not acce
          ^^^^^^^^^^^^^ [1]
 
 References:
-   generic.js:137:20
-   137| ({a: 1, b: ''}) as TSOmit<{a: number, b: string}, 'a'>; // error: a is extra
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   generic.js:134:34
+   134| type Pck<T, K extends keyof T> = {[P in K]: T[P]};
+                                         ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ generic.js:145:10
@@ -1599,20 +1599,20 @@ References:
 
 Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:26:1
 
-Cannot cast `keys` to `"foo"` because in at least one member of `"bar" | "foo"` [1]: `"bar"` [2] is incompatible with
-`"foo"` [3]. [incompatible-type]
+Cannot cast `keys` to `"foo"` because in at least one member of `"bar" | "foo"` [1]: `"bar"` [1] is incompatible with
+`"foo"` [2]. [incompatible-type]
 
    indexed_access_narrowing.js:26:1
    26| keys as 'foo'; // error: 'bar' is also a key
-       ^^^^ [2]
+       ^^^^
 
 References:
-   indexed_access_narrowing.js:24:21
-   24| declare const keys: ParsedOptionKeys<MyCfg>;
-                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing_defs.js:31:40
+   31|   T['options'] extends OptionsConfig ? keyof NeedsOptions<T['options']> : empty;
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    indexed_access_narrowing.js:26:9
    26| keys as 'foo'; // error: 'bar' is also a key
-               ^^^^^ [3]
+               ^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:27:1
@@ -1626,27 +1626,31 @@ Cannot cast `'baz'` to `ParsedOptionKeys<MyCfg>` because property `baz` (did you
        ^^^^^
 
 References:
-   indexed_access_narrowing.js:27:10
-   27| 'baz' as ParsedOptionKeys<MyCfg>; // error: 'baz' is not a key
-                ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing.js:17:21
+                           v
+   17|   readonly options: {
+   18|     readonly foo: {readonly type: 'string'},
+   19|     readonly bar: {readonly type: 'boolean', readonly default: false},
+   20|   },
+         ^ [1]
 
 
 Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:31:1
 
-Cannot cast `tupleKeys` to `"foo"` because in at least one member of `"bar" | "foo"` [1]: `"bar"` [2] is incompatible
-with `"foo"` [3]. [incompatible-type]
+Cannot cast `tupleKeys` to `"foo"` because in at least one member of `"bar" | "foo"` [1]: `"bar"` [1] is incompatible
+with `"foo"` [2]. [incompatible-type]
 
    indexed_access_narrowing.js:31:1
    31| tupleKeys as 'foo'; // error: 'bar' is also a key
-       ^^^^^^^^^ [2]
+       ^^^^^^^^^
 
 References:
-   indexed_access_narrowing.js:29:26
-   29| declare const tupleKeys: TupleWrapped<MyCfg>;
-                                ^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing_defs.js:44:7
+   44|     ? keyof NeedsOptions<T['options']>
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    indexed_access_narrowing.js:31:14
    31| tupleKeys as 'foo'; // error: 'bar' is also a key
-                    ^^^^^ [3]
+                    ^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:32:1
@@ -1660,9 +1664,13 @@ Cannot cast `'baz'` to `TupleWrapped<MyCfg>` because property `baz` (did you mea
        ^^^^^
 
 References:
-   indexed_access_narrowing.js:32:10
-   32| 'baz' as TupleWrapped<MyCfg>; // error: 'baz' is not a key
-                ^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing.js:17:21
+                           v
+   17|   readonly options: {
+   18|     readonly foo: {readonly type: 'string'},
+   19|     readonly bar: {readonly type: 'boolean', readonly default: false},
+   20|   },
+         ^ [1]
 
 
 Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:36:1
@@ -1692,9 +1700,9 @@ Cannot cast `elem` to `"bye"` because `"hi"` [1] is incompatible with `"bye"` [2
        ^^^^
 
 References:
-   indexed_access_narrowing.js:41:21
+   indexed_access_narrowing.js:41:36
    41| declare const elem: ElemNarrow<{a: 'hi', b: 1}, 'a'>;
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                          ^^^^ [1]
    indexed_access_narrowing.js:43:9
    43| elem as 'bye'; // error
                ^^^^^ [2]
@@ -1709,9 +1717,9 @@ Cannot cast `nested` to `"world"` because `"hello"` [1] is incompatible with `"w
        ^^^^^^
 
 References:
-   indexed_access_narrowing.js:45:23
+   indexed_access_narrowing.js:45:56
    45| declare const nested: Nested<{readonly a: {readonly b: 'hello'}}>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                              ^^^^^^^ [1]
    indexed_access_narrowing.js:47:11
    47| nested as 'world'; // error
                  ^^^^^^^ [2]
@@ -1812,23 +1820,6 @@ References:
 
 Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:77:1
 
-Cannot cast `contra` to `"hello"` because `number` [1] is incompatible with `"hello"` [2]. [incompatible-type]
-
-   indexed_access_narrowing.js:77:1
-   77| contra as 'hello'; // error
-       ^^^^^^
-
-References:
-   indexed_access_narrowing.js:76:23
-   76| declare const contra: ContraTuple<{readonly k: string | number}>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   indexed_access_narrowing.js:77:11
-   77| contra as 'hello'; // error
-                 ^^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:77:1
-
 Cannot cast `contra` to `"hello"` because `string` [1] is incompatible with `"hello"` [2]. [incompatible-type]
 
    indexed_access_narrowing.js:77:1
@@ -1836,9 +1827,26 @@ Cannot cast `contra` to `"hello"` because `string` [1] is incompatible with `"he
        ^^^^^^
 
 References:
-   indexed_access_narrowing.js:76:23
+   indexed_access_narrowing.js:76:48
    76| declare const contra: ContraTuple<{readonly k: string | number}>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                      ^^^^^^ [1]
+   indexed_access_narrowing.js:77:11
+   77| contra as 'hello'; // error
+                 ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:77:1
+
+Cannot cast `contra` to `"hello"` because `number` [1] is incompatible with `"hello"` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:77:1
+   77| contra as 'hello'; // error
+       ^^^^^^
+
+References:
+   indexed_access_narrowing.js:76:57
+   76| declare const contra: ContraTuple<{readonly k: string | number}>;
+                                                               ^^^^^^ [1]
    indexed_access_narrowing.js:77:11
    77| contra as 'hello'; // error
                  ^^^^^^^ [2]
@@ -1851,15 +1859,18 @@ Cannot instantiate `NeedsOptions` because in type argument `O`: `undefined` [1] 
 
    indexed_access_narrowing_defs.js:179:58
    179|   T['options'] extends OptionsConfig ? {} : NeedsOptions<T['options']>; // error
-                                                                 ^
+                                                                 ^^^^^^^^^^^^
 
 References:
    indexed_access_narrowing_defs.js:10:22
     10|   readonly options?: OptionsConfig | void,
                              ^^^^^^^^^^^^^^^^^^^^ [1]
-   indexed_access_narrowing_defs.js:13:29
-    13| type NeedsOptions<O extends OptionsConfig> = O;
-                                    ^^^^^^^^^^^^^ [2]
+   indexed_access_narrowing_defs.js:6:29
+                                    v
+     6| export type OptionsConfig = {
+     7|   readonly [longOption: string]: OptionDesc,
+     8| };
+        ^ [2]
 
 
 Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:179:58
@@ -1869,15 +1880,18 @@ Cannot instantiate `NeedsOptions` because in type argument `O`: `void` [1] is in
 
    indexed_access_narrowing_defs.js:179:58
    179|   T['options'] extends OptionsConfig ? {} : NeedsOptions<T['options']>; // error
-                                                                 ^
+                                                                 ^^^^^^^^^^^^
 
 References:
    indexed_access_narrowing_defs.js:10:38
     10|   readonly options?: OptionsConfig | void,
                                              ^^^^ [1]
-   indexed_access_narrowing_defs.js:13:29
-    13| type NeedsOptions<O extends OptionsConfig> = O;
-                                    ^^^^^^^^^^^^^ [2]
+   indexed_access_narrowing_defs.js:6:29
+                                    v
+     6| export type OptionsConfig = {
+     7|   readonly [longOption: string]: OptionDesc,
+     8| };
+        ^ [2]
 
 
 Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:182:45
@@ -2021,9 +2035,9 @@ Cannot instantiate `NeedsBool` because in type argument `B`: [incompatible-type]
                                            ^^^^^^
 
 References:
-   indexed_access_narrowing_defs.js:215:18
-   215|   T['k'] extends MyArr ? NeedsBool<T['k']> : 'FALSE'; // error
-                         ^^^^^ [1]
+   indexed_access_narrowing_defs.js:211:7
+   211| class MyArr extends Array<number> {
+              ^^^^^ [1]
    indexed_access_narrowing_defs.js:210:26
    210| type NeedsBool<B extends boolean> = B;
                                  ^^^^^^^ [2]
@@ -2042,9 +2056,9 @@ Cannot instantiate `NeedsBool` because in type argument `B`: `MyArr` [1] is inco
                                                    ^^^^^^
 
 References:
-   indexed_access_narrowing_defs.js:216:47
-   216| export type MyArrToArr<T extends {readonly k: MyArr | string}> =
-                                                      ^^^^^ [1]
+   indexed_access_narrowing_defs.js:211:7
+   211| class MyArr extends Array<number> {
+              ^^^^^ [1]
    indexed_access_narrowing_defs.js:210:26
    210| type NeedsBool<B extends boolean> = B;
                                  ^^^^^^^ [2]
@@ -2064,9 +2078,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                                     ^^^^^^
 
 References:
-   <BUILTINS>/react.js:732:38
-   732|   declare export type MixedElement = React.MixedElement;
-                                             ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:58:21
+    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    indexed_access_narrowing_defs.js:259:27
    259| type NeedsNever<X extends empty> = X;
                                   ^^^^^ [2]
@@ -2084,9 +2098,9 @@ Cannot return `x` because `unknown` [1] is incompatible with `ReadonlyArray<unkn
                 ^
 
 References:
-   infer_rest_bound.js:21:31
-   21| function boundedElement<T>(x: BoundedElement<T>): ReadonlyArray<unknown> {
-                                     ^^^^^^^^^^^^^^^^^ [1]
+   infer_rest_bound.js:7:53
+    7| type BoundedElement<T> = T extends [infer R extends unknown, ...infer R] ? R : empty;
+                                                           ^^^^^^^ [1]
    infer_rest_bound.js:21:51
    21| function boundedElement<T>(x: BoundedElement<T>): ReadonlyArray<unknown> {
                                                          ^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -2101,9 +2115,9 @@ Cannot assign `0` to `a2` because `0` [1] is incompatible with `1` [2]. [incompa
                                                          ^ [1]
 
 References:
-   intersection_check_type.js:5:11
-   5| const a2: C<{a: string, ...} & {c: number, ...}> = 0; // error
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   intersection_check_type.js:1:42
+   1| type C<T> = T extends {c: number, ...} ? 1 : 0;
+                                               ^ [2]
 
 
 Error ---------------------------------------------------------------------------------- intersection_check_type.js:7:52
@@ -2115,9 +2129,9 @@ Cannot assign `0` to `a4` because `0` [1] is incompatible with `1` [2]. [incompa
                                                          ^ [1]
 
 References:
-   intersection_check_type.js:7:11
-   7| const a4: C<{c: number, ...} & {a: string, ...}> = 0; // error
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   intersection_check_type.js:1:42
+   1| type C<T> = T extends {c: number, ...} ? 1 : 0;
+                                               ^ [2]
 
 
 Error --------------------------------------------------------------------------------- intersection_check_type.js:11:52
@@ -2129,9 +2143,9 @@ Cannot assign `1` to `b2` because `1` [1] is incompatible with `0` [2]. [incompa
                                                           ^ [1]
 
 References:
-   intersection_check_type.js:11:11
-   11| const b2: C<{a: string, ...} & {b: string, ...}> = 1; // error
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   intersection_check_type.js:1:46
+    1| type C<T> = T extends {c: number, ...} ? 1 : 0;
+                                                    ^ [2]
 
 
 Error --------------------------------------------------------------------------------- intersection_check_type.js:16:28
@@ -2143,9 +2157,9 @@ Cannot assign `0` to `e2` because `0` [1] is incompatible with `1` [2]. [incompa
                                   ^ [1]
 
 References:
-   intersection_check_type.js:16:11
-   16| const e2: E<{a: string}> = 0; // error
-                 ^^^^^^^^^^^^^^ [2]
+   intersection_check_type.js:1:42
+    1| type C<T> = T extends {c: number, ...} ? 1 : 0;
+                                                ^ [2]
 
 
 Error --------------------------------------------------------------------------------- intersection_check_type.js:21:17
@@ -2157,9 +2171,9 @@ Cannot assign `x` to `x2` because `1 | 0` [1] is incompatible with `1` [2]. [inc
                        ^
 
 References:
-   intersection_check_type.js:19:18
-   19| function f<T>(x: C<{a: string} & T>, y: C<T & {c: number}>) {
-                        ^^^^^^^^^^^^^^^^^^ [1]
+   intersection_check_type.js:1:13
+    1| type C<T> = T extends {c: number, ...} ? 1 : 0;
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    intersection_check_type.js:21:13
    21|   const x2: 1 = x; // error
                    ^ [2]
@@ -2174,9 +2188,9 @@ Cannot assign `y` to `y2` because `1` [1] is incompatible with `0` [2]. [incompa
                        ^
 
 References:
-   intersection_check_type.js:19:41
-   19| function f<T>(x: C<{a: string} & T>, y: C<T & {c: number}>) {
-                                               ^^^^^^^^^^^^^^^^^^ [1]
+   intersection_check_type.js:1:42
+    1| type C<T> = T extends {c: number, ...} ? 1 : 0;
+                                                ^ [1]
    intersection_check_type.js:23:13
    23|   const y2: 0 = y; // error
                    ^ [2]
@@ -2191,9 +2205,9 @@ Cannot assign `x` to `x2` because `1` [1] is incompatible with `0` [2]. [incompa
                        ^
 
 References:
-   intersection_check_type.js:26:38
-   26| function g<T extends {c: number}>(x: C<{a: string} & T>) {
-                                            ^^^^^^^^^^^^^^^^^^ [1]
+   intersection_check_type.js:1:42
+    1| type C<T> = T extends {c: number, ...} ? 1 : 0;
+                                                ^ [1]
    intersection_check_type.js:28:13
    28|   const x2: 0 = x; // error
                    ^ [2]
@@ -2208,9 +2222,9 @@ Cannot assign `1` to `r2` because `1` [1] is incompatible with `string` [2]. [in
                                  ^ [1]
 
 References:
-   intersection_check_type.js:43:11
-   43| const r2: RT<typeof ov> = 1; // error
-                 ^^^^^^^^^^^^^ [2]
+   intersection_check_type.js:41:31
+   41| declare function ov<T extends string>(x: T, y: number): T;
+                                     ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- invalid_infer.js:2:10
@@ -2379,9 +2393,9 @@ Cannot call `unwrapModule` because property `default` is missing in `{...}` [1].
           ^^^^^^^^^^^^
 
 References:
-   nested_instantiation.js:127:21
-   127|     TModule extends Modulish<AnyFunction>,
-                            ^^^^^^^^^^^^^^^^^^^^^ [1]
+   nested_instantiation.js:123:22
+   123|   type AnyFunction = (x: {...}) => void;
+                             ^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------ nested_instantiation.js:142:3
@@ -2427,9 +2441,9 @@ Cannot cast `exec(...)` to `number` because `"utf8"` [1] is incompatible with `n
           ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   nested_instantiation.js:158:6
-   158|   ): Encoding<O>;
-             ^^^^^^^^^^^ [1]
+   nested_instantiation.js:160:19
+   160|   exec({encoding: 'utf8'}) as number; // error: 'utf8' ~> number
+                          ^^^^^^ [1]
    nested_instantiation.js:160:31
    160|   exec({encoding: 'utf8'}) as number; // error: 'utf8' ~> number
                                       ^^^^^^ [2]
@@ -2469,9 +2483,9 @@ Cannot cast `v` to `string` because `number` [1] is incompatible with `string` [
          ^
 
 References:
-   non_distributive.js:21:20
-   21|   declare const v: Mapped<{foo: string | number}>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_distributive.js:19:7
+   19|     : number
+             ^^^^^^ [1]
    non_distributive.js:23:8
    23|   v as string; // error: number ~> string
               ^^^^^^ [2]
@@ -2487,9 +2501,9 @@ Cannot cast `true` to `MaybeStringExtendsString` because `true` [1] is incompati
       ^^^^ [1]
 
 References:
-   non_generic_maybe_nullable_tests.js:2:9
-   2| true as MaybeStringExtendsString; // error
-              ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_generic_maybe_nullable_tests.js:1:67
+   1| type MaybeStringExtendsString = (?string) extends string ? true : false;
+                                                                        ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------- non_generic_maybe_nullable_tests.js:7:3
@@ -2502,9 +2516,9 @@ Cannot cast `true` to `OptionalStringExtendsString` because `true` [1] is incomp
         ^^^^ [1]
 
 References:
-   non_generic_maybe_nullable_tests.js:7:11
-   7|   true as OptionalStringExtendsString; // error
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_generic_maybe_nullable_tests.js:6:73
+   6|   type OptionalStringExtendsString = (typeof x) extends string ? true : false;
+                                                                              ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------- non_generic_maybe_nullable_tests.js:13:1
@@ -2517,9 +2531,9 @@ Cannot cast `false` to `StringExtendsMaybeString` because `false` [1] is incompa
        ^^^^^ [1]
 
 References:
-   non_generic_maybe_nullable_tests.js:13:10
-   13| false as StringExtendsMaybeString; // error
-                ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_generic_maybe_nullable_tests.js:11:60
+   11| type StringExtendsMaybeString = string extends (?string) ? true : false;
+                                                                  ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------- non_generic_maybe_nullable_tests.js:16:1
@@ -2532,9 +2546,9 @@ Cannot cast `true` to `StringOrNullOrVoidExtendsString` because `true` [1] is in
        ^^^^ [1]
 
 References:
-   non_generic_maybe_nullable_tests.js:16:9
-   16| true as StringOrNullOrVoidExtendsString; // error
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_generic_maybe_nullable_tests.js:15:87
+   15| type StringOrNullOrVoidExtendsString = (string | null | void) extends string ? true : false;
+                                                                                             ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------- non_generic_maybe_nullable_tests.js:21:1
@@ -2547,9 +2561,9 @@ Cannot cast `false` to `StringExtendsStringOrNullOrVoid` because `false` [1] is 
        ^^^^^ [1]
 
 References:
-   non_generic_maybe_nullable_tests.js:21:10
-   21| false as StringExtendsStringOrNullOrVoid; // error
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_generic_maybe_nullable_tests.js:19:80
+   19| type StringExtendsStringOrNullOrVoid = string extends (string | null | void) ? true : false;
+                                                                                      ^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- poly_t_input.js:5:1
@@ -2792,9 +2806,9 @@ Cannot cast `tailKind` to `"tail"` because `"none"` [1] is incompatible with `"t
        ^^^^^^^^
 
 References:
-   rest_args.js:54:25
-   54| declare const tailKind: TailKind<[number, string, boolean]>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   rest_args.js:53:7
+   53|     : 'none';
+             ^^^^^^ [1]
    rest_args.js:55:13
    55| tailKind as 'tail'; // ERROR: tuple elements are invariant, so `number` is not `unknown`
                    ^^^^^^ [2]
@@ -2809,9 +2823,9 @@ Cannot cast `tailKind` to `"bad"` because `"none"` [1] is incompatible with `"ba
        ^^^^^^^^
 
 References:
-   rest_args.js:54:25
-   54| declare const tailKind: TailKind<[number, string, boolean]>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   rest_args.js:53:7
+   53|     : 'none';
+             ^^^^^^ [1]
    rest_args.js:56:13
    56| tailKind as 'bad'; // ERROR
                    ^^^^^ [2]
@@ -2826,9 +2840,9 @@ Cannot cast `a` to `empty` because `string` [1] is incompatible with `empty` [2]
        ^
 
 References:
-   rest_param_infer.js:13:18
+   rest_param_infer.js:13:34
    13| declare const a: NoRest<Thenable<string>>;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                        ^^^^^^ [1]
    rest_param_infer.js:15:6
    15| a as empty; // error: string ~> empty
             ^^^^^ [2]
@@ -2843,9 +2857,9 @@ Cannot cast `b` to `empty` because `string` [1] is incompatible with `empty` [2]
        ^
 
 References:
-   rest_param_infer.js:20:18
+   rest_param_infer.js:20:40
    20| declare const b: RestInMethod<Thenable<string>>;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                              ^^^^^^ [1]
    rest_param_infer.js:22:6
    22| b as empty; // error: string ~> empty
             ^^^^^ [2]
@@ -2860,9 +2874,9 @@ Cannot cast `c` to `empty` because `string` [1] is incompatible with `empty` [2]
        ^
 
 References:
-   rest_param_infer.js:27:18
+   rest_param_infer.js:27:36
    27| declare const c: RestInFn<Thenable<string>>;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                          ^^^^^^ [1]
    rest_param_infer.js:29:6
    29| c as empty; // error: string ~> empty
             ^^^^^ [2]
@@ -2878,9 +2892,9 @@ element. [invalid-tuple-arity]
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   reversed_rest_params.js:8:37
-    8| declare const no_rest_after_second: AfterSecond<typeof no_rest>;
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   reversed_rest_params.js:7:38
+    7| declare function no_rest(a: string): void;
+                                            ^^^^ [1]
    reversed_rest_params.js:10:25
    10| no_rest_after_second as [number]; // error: arity
                                ^^^^^^^^ [2]
@@ -2896,9 +2910,9 @@ Cannot cast `after_first` to `[number]` because `[number, boolean]` [1] has 2 el
        ^^^^^^^^^^^
 
 References:
-   reversed_rest_params.js:16:28
-   16| declare const after_first: AfterFirst<typeof tuple_rest>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   reversed_rest_params.js:15:69
+   15| declare function tuple_rest(a: string, ...rest: [number, boolean]): void;
+                                                                           ^^^^ [1]
    reversed_rest_params.js:18:16
    18| after_first as [number]; // error: arity
                       ^^^^^^^^ [2]
@@ -2932,9 +2946,9 @@ Cannot cast `array_after_first` to `[number]` because `[b: number, ...Array<bool
        ^^^^^^^^^^^^^^^^^
 
 References:
-   reversed_rest_params.js:24:34
-   24| declare const array_after_first: AfterFirst<typeof array_rest>;
-                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   reversed_rest_params.js:23:77
+   23| declare function array_rest(a: string, b: number, ...rest: Array<boolean>): void;
+                                                                                   ^^^^ [1]
    reversed_rest_params.js:26:22
    26| array_after_first as [number]; // error: arity
                             ^^^^^^^^ [2]
@@ -2965,9 +2979,9 @@ Cannot cast array literal to `Params<(a?: string, b: number) => void>` because a
        ^^^ [1]
 
 References:
-   reversed_rest_params.js:52:8
-   52| [1] as Params<typeof non_trailing_optional>; // error: arity
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   reversed_rest_params.js:50:64
+   50| declare function non_trailing_optional(a?: string, b: number): void;
+                                                                      ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ reversed_rest_params.js:67:31
@@ -3008,20 +3022,23 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- stuck_bound.js:7:10
 
-Cannot return `x` because in at least one member of `"a" | "b"` [1]: `"a"` [1] is incompatible with
-`Z extends 1 ? Y extends 2 ? "a" : "b" : empty` [2]. [incompatible-type]
+Cannot return `x` because in at least one member of `"a" | "b"` [1]: `"a"` [2] is incompatible with
+`Z extends 1 ? Y extends 2 ? "a" : "b" : empty` [3]. [incompatible-type]
 
    stuck_bound.js:7:10
    7|   return x; // error: `In<Y, Z>` is not `In<Z, Y>`
                ^
 
 References:
-   stuck_bound.js:6:39
-   6| function f2<X, Y, Z>(x: X extends 0 ? In<Y, Z> : empty): In<Z, Y> {
-                                            ^^^^^^^^ [1]
-   stuck_bound.js:6:58
-   6| function f2<X, Y, Z>(x: X extends 0 ? In<Y, Z> : empty): In<Z, Y> {
-                                                               ^^^^^^^^ [2]
+   stuck_bound.js:2:32
+   2| type In<Y, Z> = Y extends 1 ? (Z extends 2 ? 'a' : 'b') : empty;
+                                     ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   stuck_bound.js:2:46
+   2| type In<Y, Z> = Y extends 1 ? (Z extends 2 ? 'a' : 'b') : empty;
+                                                   ^^^ [2]
+   stuck_bound.js:2:17
+   2| type In<Y, Z> = Y extends 1 ? (Z extends 2 ? 'a' : 'b') : empty;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- stuck_bound.js:10:10
@@ -3037,9 +3054,9 @@ References:
    stuck_bound.js:9:50
     9| function f3<X, Y, Z>(x: X extends 0 ? In<Y, Z> : 'c'): In<Y, Z> {
                                                         ^^^ [1]
-   stuck_bound.js:9:56
-    9| function f3<X, Y, Z>(x: X extends 0 ? In<Y, Z> : 'c'): In<Y, Z> {
-                                                              ^^^^^^^^ [2]
+   stuck_bound.js:2:17
+    2| type In<Y, Z> = Y extends 1 ? (Z extends 2 ? 'a' : 'b') : empty;
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- stuck_bound.js:18:10
@@ -3054,9 +3071,9 @@ References:
    stuck_bound.js:2:12
     2| type In<Y, Z> = Y extends 1 ? (Z extends 2 ? 'a' : 'b') : empty;
                   ^ [1]
-   stuck_bound.js:17:31
+   stuck_bound.js:17:16
    17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
-                                     ^ [2]
+                      ^ [2]
    stuck_bound.js:17:42
    17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
                                                 ^ [3]
@@ -3074,9 +3091,9 @@ References:
    stuck_bound.js:2:12
     2| type In<Y, Z> = Y extends 1 ? (Z extends 2 ? 'a' : 'b') : empty;
                   ^ [1]
-   stuck_bound.js:17:42
+   stuck_bound.js:17:19
    17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
-                                                ^ [2]
+                         ^ [2]
    stuck_bound.js:17:31
    17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
                                      ^ [3]
@@ -3091,9 +3108,9 @@ Cannot cast `num` to `empty` because `number` [1] is incompatible with `empty` [
         ^^^
 
 References:
-   subst.js:3:20
-   3|   const num = 1 as InferTypeOverlapGenerics<string>; // ok
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   subst.js:2:52
+   2|   type InferTypeOverlapGenerics<T> = {foo: T, bar: number} extends {foo: T, bar: infer T} ? T : boolean;
+                                                         ^^^^^^ [1]
    subst.js:4:10
    4|   num as empty; // error: number ~> empty
                ^^^^^ [2]
@@ -3126,9 +3143,9 @@ Cannot cast `1` to `BasicConditionalType` because `1` [1] is incompatible with `
        ^ [1]
 
 References:
-   type_sig_uses.js:14:6
-   14| 1 as BasicConditionalType; // error: number ~> string
-            ^^^^^^^^^^^^^^^^^^^^ [2]
+   type_sig_defs.js:1:56
+    1| export type BasicConditionalType = 1 extends infer T ? string : number;
+                                                              ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- type_sig_uses.js:16:1
@@ -3140,9 +3157,9 @@ Cannot cast empty string to `InferTypeOverlap` because `""` [1] is incompatible 
        ^^ [1]
 
 References:
-   type_sig_uses.js:16:7
-   16| "" as InferTypeOverlap; // error: string ~> number
-             ^^^^^^^^^^^^^^^^ [2]
+   type_sig_defs.js:2:51
+    2| export type InferTypeOverlap = {foo: String, bar: number} extends {foo: String, bar: infer String} ? String : boolean;
+                                                         ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- type_sig_uses.js:18:1
@@ -3155,9 +3172,9 @@ Cannot cast empty string to `InferTypeOverlapGenerics<string>` because `""` [1] 
        ^^ [1]
 
 References:
-   type_sig_uses.js:18:7
-   18| "" as InferTypeOverlapGenerics<string>; // error: string ~> number
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   type_sig_defs.js:3:57
+    3| export type InferTypeOverlapGenerics<T> = {foo: T, bar: number} extends {foo: T, bar: infer T} ? T : boolean;
+                                                               ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- type_sig_uses.js:27:1
@@ -3168,15 +3185,18 @@ Cannot cast `new B()` to `A_or_C` because: [incompatible-type]
 
    type_sig_uses.js:27:1
    27| new B() as A_or_C; // error: B ~> A|C
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   type_sig_uses.js:25:23
-   25| type A_or_C = Exclude<A|B|C, B>;
-                             ^ [2]
-   type_sig_uses.js:25:27
-   25| type A_or_C = Exclude<A|B|C, B>;
-                                 ^ [3]
+   type_sig_uses.js:22:15
+   22| declare class B {};
+                     ^ [1]
+   type_sig_uses.js:21:15
+   21| declare class A {};
+                     ^ [2]
+   type_sig_uses.js:23:15
+   23| declare class C {};
+                     ^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- type_sig_uses.js:29:1
@@ -3187,15 +3207,18 @@ Cannot cast `new D()` to `A_or_C` because: [incompatible-type]
 
    type_sig_uses.js:29:1
    29| new D() as A_or_C; // error: D ~> A|C
-       ^^^^^^^ [1]
+       ^^^^^^^
 
 References:
-   type_sig_uses.js:25:23
-   25| type A_or_C = Exclude<A|B|C, B>;
-                             ^ [2]
-   type_sig_uses.js:25:27
-   25| type A_or_C = Exclude<A|B|C, B>;
-                                 ^ [3]
+   type_sig_uses.js:24:15
+   24| declare class D {};
+                     ^ [1]
+   type_sig_uses.js:21:15
+   21| declare class A {};
+                     ^ [2]
+   type_sig_uses.js:23:15
+   23| declare class C {};
+                     ^ [3]
 
 
 

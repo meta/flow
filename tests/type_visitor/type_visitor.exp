@@ -39,9 +39,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 
    testPolyTOfEvalT.js:4:33
     4| declare function f<T>(): Config<T>; // error: T is not known to be an element type
-                                       ^ [1]
+                                       ^
 
 References:
+   testPolyTOfEvalT.js:4:20
+    4| declare function f<T>(): Config<T>; // error: T is not known to be an element type
+                          ^ [1]
    <BUILTINS>/react.js:44:5
    44|   | component(...empty);
            ^^^^^^^^^^^^^^^^^^^ [2]

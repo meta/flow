@@ -46,19 +46,22 @@ References:
        ^^^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------------- rejected.js:8:1
+Error -------------------------------------------------------------------------------------------------- rejected.js:8:5
 
 Cannot call `o.m.call` because in the `this` parameter: property `x` is missing in `O` [1] but exists in
 `{x: number, ...}` [2]. [incompatible-type]
 
-   rejected.js:8:1
+   rejected.js:8:5
    8| o.m.call(other, 1); // error: receiver mismatch
-      ^^^
+          ^^^^
 
 References:
-   rejected.js:6:22
-   6| declare const other: O;
-                           ^ [1]
+   rejected.js:1:10
+               v
+   1| type O = {
+   2|   m: (this: {x: number, ...}, y: number) => void,
+   3| };
+      ^ [1]
    rejected.js:2:13
    2|   m: (this: {x: number, ...}, y: number) => void,
                   ^^^^^^^^^^^^^^^^ [2]
@@ -80,19 +83,22 @@ References:
       ^ [1]
 
 
-Error -------------------------------------------------------------------------------------------------- rejected.js:9:1
+Error -------------------------------------------------------------------------------------------------- rejected.js:9:5
 
 Cannot call `o.m.apply` because in the `this` parameter: property `x` is missing in `O` [1] but exists in
 `{x: number, ...}` [2]. [incompatible-type]
 
-   rejected.js:9:1
+   rejected.js:9:5
    9| o.m.apply(other, [1]); // error: receiver mismatch
-      ^^^
+          ^^^^^
 
 References:
-   rejected.js:6:22
-   6| declare const other: O;
-                           ^ [1]
+   rejected.js:1:10
+               v
+   1| type O = {
+   2|   m: (this: {x: number, ...}, y: number) => void,
+   3| };
+      ^ [1]
    rejected.js:2:13
    2|   m: (this: {x: number, ...}, y: number) => void,
                   ^^^^^^^^^^^^^^^^ [2]
@@ -118,25 +124,25 @@ Error --------------------------------------------------------------------------
 
 Cannot call `o.m.bind` because: [incompatible-type]
  - Either property `x` is missing in `O` [1] but exists in `{x: number, ...}` [2].
- - Or in the `this` parameter: property `x` is missing in `O` [1] but exists in `{x: number, ...}` [3].
+ - Or in the `this` parameter: property `x` is missing in `O` [1] but exists in `{x: number, ...}` [2].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    rejected.js:10:5
-    10| o.m.bind(other); // error: receiver mismatch
-            ^^^^
+   10| o.m.bind(other); // error: receiver mismatch
+           ^^^^
 
 References:
-   rejected.js:6:22
-     6| declare const other: O;
-                             ^ [1]
-   <BUILTINS>/lib.es5.js:344:31
-   344|     bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
-                                      ^^^^^^^^^^^^^^^^^^^^ [2]
+   rejected.js:1:10
+                v
+    1| type O = {
+    2|   m: (this: {x: number, ...}, y: number) => void,
+    3| };
+       ^ [1]
    rejected.js:2:13
-     2|   m: (this: {x: number, ...}, y: number) => void,
-                    ^^^^^^^^^^^^^^^^ [3]
+    2|   m: (this: {x: number, ...}, y: number) => void,
+                   ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- rejected.js:10:5
@@ -155,14 +161,14 @@ References:
        ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- rejected.js:12:1
+Error ------------------------------------------------------------------------------------------------- rejected.js:12:5
 
 Cannot call `o.m.call` because `(this: {x: number, ...}, y: number) => void` [1] requires another argument from call of
 method `call` [2]. [incompatible-type]
 
-   rejected.js:12:1
+   rejected.js:12:5
     12| o.m.call(); // error: no first argument
-        ^^^
+            ^^^^
 
 References:
    rejected.js:2:6
@@ -173,14 +179,14 @@ References:
                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- rejected.js:12:1
+Error ------------------------------------------------------------------------------------------------- rejected.js:12:5
 
 Cannot call `o.m.call` because in the `this` parameter: `{x: number, ...}` [1] is incompatible with `undefined` [2].
 [incompatible-type]
 
-   rejected.js:12:1
+   rejected.js:12:5
    12| o.m.call(); // error: no first argument
-       ^^^
+           ^^^^
 
 References:
    rejected.js:2:13
@@ -249,13 +255,13 @@ References:
        ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- rejected.js:16:1
+Error ------------------------------------------------------------------------------------------------- rejected.js:16:5
 
 Cannot call `o.m.call` because `unknown` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   rejected.js:16:1
+   rejected.js:16:5
    16| o.m.call(...args); // error: spread first argument
-       ^^^
+           ^^^^
 
 References:
    rejected.js:15:27
@@ -266,14 +272,14 @@ References:
                                         ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- rejected.js:16:1
+Error ------------------------------------------------------------------------------------------------- rejected.js:16:5
 
 Cannot call `o.m.call` because in the `this` parameter: `{x: number, ...}` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
-   rejected.js:16:1
+   rejected.js:16:5
    16| o.m.call(...args); // error: spread first argument
-       ^^^
+           ^^^^
 
 References:
    rejected.js:2:13
@@ -316,19 +322,22 @@ References:
        ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- rejected.js:23:1
+Error ------------------------------------------------------------------------------------------------- rejected.js:23:3
 
 Cannot call `f.call` because in the `this` parameter: property `x` is missing in `O` [1] but exists in
 `{x: number, ...}` [2]. [incompatible-type]
 
-   rejected.js:23:1
+   rejected.js:23:3
    23| f.call(o, 1); // error: `f` is not a member access
-       ^
+         ^^^^
 
 References:
-   rejected.js:5:18
-    5| declare const o: O;
-                        ^ [1]
+   rejected.js:1:10
+                v
+    1| type O = {
+    2|   m: (this: {x: number, ...}, y: number) => void,
+    3| };
+       ^ [1]
    rejected.js:21:26
    21| declare function f(this: {x: number, ...}, y: number): void;
                                 ^^^^^^^^^^^^^^^^ [2]
@@ -350,19 +359,22 @@ References:
        ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- rejected.js:24:1
+Error ------------------------------------------------------------------------------------------------- rejected.js:24:3
 
 Cannot call `f.apply` because in the `this` parameter: property `x` is missing in `O` [1] but exists in
 `{x: number, ...}` [2]. [incompatible-type]
 
-   rejected.js:24:1
+   rejected.js:24:3
    24| f.apply(o, [1]); // error: `f` is not a member access
-       ^
+         ^^^^^
 
 References:
-   rejected.js:5:18
-    5| declare const o: O;
-                        ^ [1]
+   rejected.js:1:10
+                v
+    1| type O = {
+    2|   m: (this: {x: number, ...}, y: number) => void,
+    3| };
+       ^ [1]
    rejected.js:21:26
    21| declare function f(this: {x: number, ...}, y: number): void;
                                 ^^^^^^^^^^^^^^^^ [2]
@@ -388,25 +400,25 @@ Error --------------------------------------------------------------------------
 
 Cannot call `f.bind` because: [incompatible-type]
  - Either property `x` is missing in `O` [1] but exists in `{x: number, ...}` [2].
- - Or in the `this` parameter: property `x` is missing in `O` [1] but exists in `{x: number, ...}` [3].
+ - Or in the `this` parameter: property `x` is missing in `O` [1] but exists in `{x: number, ...}` [2].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    rejected.js:25:3
-    25| f.bind(o); // error: `f` is not a member access
-          ^^^^
+   25| f.bind(o); // error: `f` is not a member access
+         ^^^^
 
 References:
-   rejected.js:5:18
-     5| declare const o: O;
-                         ^ [1]
-   <BUILTINS>/lib.es5.js:344:31
-   344|     bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
-                                      ^^^^^^^^^^^^^^^^^^^^ [2]
+   rejected.js:1:10
+                v
+    1| type O = {
+    2|   m: (this: {x: number, ...}, y: number) => void,
+    3| };
+       ^ [1]
    rejected.js:21:26
-    21| declare function f(this: {x: number, ...}, y: number): void;
-                                 ^^^^^^^^^^^^^^^^ [3]
+   21| declare function f(this: {x: number, ...}, y: number): void;
+                                ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- rejected.js:25:3
@@ -425,16 +437,16 @@ References:
        ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- rejected.js:26:1
+Error ------------------------------------------------------------------------------------------------- rejected.js:26:3
 
 Cannot call `f.call` because in the `this` parameter: `{x: number, ...}` [1] is incompatible with
 `(this: {x: number, ...}, y: number) => void` [2]. [incompatible-type]
 
 Functions without statics are not compatible with objects.
 
-   rejected.js:26:1
+   rejected.js:26:3
    26| f.call(f, 1); // error: `f` is not a member access
-       ^
+         ^^^^
 
 References:
    rejected.js:21:26
@@ -461,19 +473,22 @@ References:
        ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- rejected.js:29:1
+Error ------------------------------------------------------------------------------------------------ rejected.js:29:11
 
 Cannot call `holder.fn.call` because in the `this` parameter: property `x` is missing in `O` [1] but exists in
 `{x: number, ...}` [2]. [incompatible-type]
 
-   rejected.js:29:1
+   rejected.js:29:11
    29| holder.fn.call(o, 1); // error: receiver mismatch, must be `holder`
-       ^^^^^^^^^
+                 ^^^^
 
 References:
-   rejected.js:5:18
-    5| declare const o: O;
-                        ^ [1]
+   rejected.js:1:10
+                v
+    1| type O = {
+    2|   m: (this: {x: number, ...}, y: number) => void,
+    3| };
+       ^ [1]
    rejected.js:28:27
    28| const holder: {fn: (this: {x: number, ...}, y: number) => void} = {fn: f};
                                  ^^^^^^^^^^^^^^^^ [2]

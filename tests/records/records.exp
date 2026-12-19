@@ -23,9 +23,9 @@ Cannot get `x.xxx` because property `xxx` is missing in `R` [1]. [prop-missing]
           ^^^
 
 References:
-   declaration.js:5:20
-   5|   declare const x: R;
-                         ^ [1]
+   declaration.js:3:10
+   3|   record R {}
+               ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- declaration.js:20:3
@@ -54,9 +54,9 @@ Cannot get `x.xxx` because property `xxx` is missing in `R` [1]. [prop-missing]
            ^^^
 
 References:
-   declaration.js:31:20
-   31|   declare const x: R;
-                          ^ [1]
+   declaration.js:25:10
+   25|   record R {
+                ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- declaration.js:47:5
@@ -117,9 +117,9 @@ References:
    declaration.js:171:13
    171|   if (x === 1) {} // ERROR
                     ^ [2]
-   declaration.js:168:20
-   168|   declare const x: R;
-                           ^ [3]
+   declaration.js:164:10
+   164|   record R {
+                 ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- declaration.js:201:3
@@ -131,12 +131,12 @@ Cannot cast `x` to `E` because property `xxx` is missing in `R` [1] but exists i
           ^
 
 References:
-   declaration.js:189:20
-   189|   declare const x: R;
-                           ^ [1]
-   declaration.js:201:8
-   201|   x as E; // ERROR
-               ^ [2]
+   declaration.js:181:10
+   181|   record R {
+                 ^ [1]
+   declaration.js:198:13
+   198|   interface E {
+                    ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- declaration.js:212:3
@@ -149,9 +149,9 @@ not subtypes of object types; consider rewriting `{readonly a: number}` [2] as a
           ^
 
 References:
-   declaration.js:210:20
-   210|   declare const x: R;
-                           ^ [1]
+   declaration.js:206:10
+   206|   record R {
+                 ^ [1]
    declaration.js:212:8
    212|   x as {readonly a: number}; // ERROR
                ^^^^^^^^^^^^^^^^^^^^ [2]
@@ -168,9 +168,9 @@ Records are not subtypes of object types; consider rewriting `{readonly a: numbe
           ^
 
 References:
-   declaration.js:210:20
-   210|   declare const x: R;
-                           ^ [1]
+   declaration.js:206:10
+   206|   record R {
+                 ^ [1]
    declaration.js:213:8
    213|   x as {readonly a: number, ...}; // ERROR
                ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -211,7 +211,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------- declaration.js:396:9
 
-Cannot extend `R` [1] with `C` [2] because `R` [1] is not inheritable. [incompatible-use]
+Cannot extend `R` [1] with `C` [2] because `R` [3] is not inheritable. [incompatible-use]
 
    declaration.js:396:9
    396|   class C extends R { // ERROR
@@ -226,6 +226,9 @@ References:
    396|   class C extends R { // ERROR
    397|   }
           ^ [2]
+   declaration.js:392:10
+   392|   record R {
+                 ^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- declaration.js:399:22
@@ -246,27 +249,39 @@ Operation `Readonly` [1] is not allowed on record `R` [2]. To fix, turn the reco
                            ^^^^^^^^^^^ [1]
 
 References:
-   declaration.js:411:29
-   411|   type ReadonlyR = Readonly<R>; // ERROR
-                                    ^ [2]
+   declaration.js:405:10
+   405|   record R {
+                 ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- declaration.js:412:27
 
-Operation `Partial` [1] is not allowed on record `R` [1]. To fix, turn the record type into an object type first using
+Operation `Partial` [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
 `{...MyRecord}`, for example: `TypeUtil<{...MyRecord}>`. [record-banned-type-util]
 
+   declaration.js:412:27
    412|   type PartialR = Partial<R>; // ERROR
                                   ^ [1]
+
+References:
+   declaration.js:405:10
+   405|   record R {
+                 ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- declaration.js:413:29
 
-Operation `Required` [1] is not allowed on record `R` [1]. To fix, turn the record type into an object type first using
+Operation `Required` [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
 `{...MyRecord}`, for example: `TypeUtil<{...MyRecord}>`. [record-banned-type-util]
 
+   declaration.js:413:29
    413|   type RequiredR = Required<R>; // ERROR
                                     ^ [1]
+
+References:
+   declaration.js:405:10
+   405|   record R {
+                 ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- declaration.js:414:16
@@ -279,9 +294,9 @@ Operation mapped type [1] is not allowed on record `R` [2]. To fix, turn the rec
                        ^^^^^^^^^^^^ [1]
 
 References:
-   declaration.js:414:21
-   414|   type PickR = Pick<R, 'a'>; // ERROR
-                            ^ [2]
+   declaration.js:405:10
+   405|   record R {
+                 ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- declaration.js:416:16
@@ -294,9 +309,9 @@ Operation mapped type [1] is not allowed on record `R` [2]. To fix, turn the rec
                        ^^^^^^^^^^^^ [1]
 
 References:
-   declaration.js:416:21
-   416|   type OmitR = Omit<R, 'a'>; // ERROR
-                            ^ [2]
+   declaration.js:405:10
+   405|   record R {
+                 ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- declaration.js:418:17
@@ -309,9 +324,9 @@ Operation `$Exact` [1] is not allowed on record `R` [2]. To fix, turn the record
                         ^^^^^^^^^ [1]
 
 References:
-   declaration.js:418:24
-   418|   type ExactR = $Exact<R>; // ERROR
-                               ^ [2]
+   declaration.js:405:10
+   405|   record R {
+                 ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- declaration.js:421:3
@@ -338,13 +353,13 @@ Cannot cast object literal to `OmitObjR` because property `a` is extra in object
 `{b: {a: number, b: string}["b"]}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
    declaration.js:435:4
-   435|   ({a: 1, b: 's'}) as OmitObjR; // ERROR: property `a` is extra
-           ^^^^^^^^^^^^^^ [1]
+    435|   ({a: 1, b: 's'}) as OmitObjR; // ERROR: property `a` is extra
+            ^^^^^^^^^^^^^^ [1]
 
 References:
-   declaration.js:435:23
-   435|   ({a: 1, b: 's'}) as OmitObjR; // ERROR: property `a` is extra
-                              ^^^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- declaration.js:467:9
@@ -467,9 +482,9 @@ Operation `Readonly` [1] is not allowed on record `R` [2]. To fix, turn the reco
                               ^^^^^^^^^^^ [1]
 
 References:
-   exported.js:5:34
-   5| export type ReadonlyR = Readonly<R>; // ERROR
-                                       ^ [2]
+   exported.js:1:8
+   1| record R {
+             ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ expression.js:7:5
@@ -716,9 +731,9 @@ Cannot call `R` with `o` bound to the first parameter because property `extra` i
                 ^
 
 References:
-   expression.js:151:20
-   151|   declare const o: O;
-                           ^ [1]
+   expression.js:150:26
+   150|   declare opaque type O: {a: number, extra: number};
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    expression.js:135:10
    135|   record R {
                  ^ [2]
@@ -748,9 +763,9 @@ Cannot cast `x` to `empty` because `RNamed` [1] is incompatible with `empty` [2]
          ^
 
 References:
-   imported.js:11:13
-   11|   const x = RNamed {a: 1}; // OK
-                   ^^^^^^ [1]
+   exported.js:7:15
+    7| export record RNamed {
+                     ^^^^^^ [1]
    imported.js:13:8
    13|   x as empty; // ERROR
               ^^^^^ [2]
@@ -810,9 +825,9 @@ Cannot cast `x` to `empty` because `RDefault` [1] is incompatible with `empty` [
          ^
 
 References:
-   imported.js:23:13
-   23|   const x = RDefault {a: 1}; // OK
-                   ^^^^^^^^ [1]
+   exported-default.js:1:23
+    1| export default record RDefault {
+                             ^^^^^^^^ [1]
    imported.js:25:8
    25|   x as empty; // ERROR
               ^^^^^ [2]
@@ -907,9 +922,9 @@ References:
    imported.js:41:13
    41|   const o = {a: 1};
                    ^^^^^^ [1]
-   imported.js:42:8
-   42|   o as RNamed; // ERROR
-              ^^^^^^ [2]
+   exported.js:7:15
+    7| export record RNamed {
+                     ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- invalid-declaration-syntax.js:4:14
@@ -1066,9 +1081,9 @@ Fix by adding the record name `R` before the object literal [1], e.g. `R {...}`.
                      ^^^^^^ [1]
 
 References:
-   invalid-usage.js:7:12
-   7|   const x: R = {a: 1}; // ERROR: should suggest `R {...}`
-                 ^ [2]
+   invalid-usage.js:3:10
+   3|   record R {
+               ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- invalid-usage.js:9:3
@@ -1085,9 +1100,9 @@ References:
    invalid-usage.js:8:13
    8|   const o = {a: 1};
                   ^^^^^^ [1]
-   invalid-usage.js:9:8
-   9|   o as R; // ERROR: should suggest `R {...}`
-             ^ [2]
+   invalid-usage.js:3:10
+   3|   record R {
+               ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- invalid-usage.js:18:3

@@ -7,9 +7,9 @@ Cannot cast `t` to `empty` because `RenamedT` [1] is incompatible with `empty` [
        ^
 
 References:
-   import.js:9:18
-    9| declare const t: T;
-                        ^ [1]
+   test.js:1:10
+    1| type T = string;
+                ^^^^^^ [1]
    import.js:11:6
    11| t as empty; // ERROR
             ^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `s` to `empty` because `S` [1] is incompatible with `empty` [2]. [in
        ^
 
 References:
-   import.js:13:18
-   13| declare const s: S;
-                        ^ [1]
+   exports.js:1:17
+    1| export type S = number;
+                       ^^^^^^ [1]
    import.js:15:6
    15| s as empty; // ERROR
             ^^^^^ [2]
@@ -41,9 +41,9 @@ Cannot cast `r` to `empty` because `R` [1] is incompatible with `empty` [2]. [in
        ^
 
 References:
-   import.js:17:18
-   17| declare const r: R;
-                        ^ [1]
+   test.js:3:10
+    3| type R = boolean;
+                ^^^^^^^ [1]
    import.js:19:6
    19| r as empty; // ERROR
             ^^^^^ [2]
@@ -58,9 +58,9 @@ Cannot cast `rt` to `empty` because `RenamedT` [1] is incompatible with `empty` 
        ^^
 
 References:
-   import.js:21:19
-   21| declare const rt: RenamedT;
-                         ^^^^^^^^ [1]
+   test.js:1:10
+    1| type T = string;
+                ^^^^^^ [1]
    import.js:23:7
    23| rt as empty; // ERROR
              ^^^^^ [2]

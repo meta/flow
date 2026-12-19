@@ -83,9 +83,9 @@ Cannot call `text.toFixed` because property `toFixed` (did you mean `fixed`?) is
                          ^^^^^^^
 
 References:
-   contextual_typing.js:73:47
-   73|   ((text) => text.toFixed()) satisfies (text: string) => string; // ERROR
-                                                     ^^^^^^ [1]
+   <BUILTINS>/lib.es2024.string.js:18:11
+   18| interface String {
+                 ^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- contextual_typing.js:74:14

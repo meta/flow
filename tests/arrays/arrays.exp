@@ -40,9 +40,9 @@ Cannot assign `array` to `problem` because `ReadonlyArray<unknown>` [1] is incom
                                     ^^^^^
 
 References:
-   isarray.js:1:25
+   isarray.js:1:15
    1| function hmm1<Z>(array: Z) {
-                              ^ [1]
+                    ^ [1]
    isarray.js:3:20
    3|     const problem: Array<Z> = array; // error
                          ^^^^^^^^ [2]
@@ -58,9 +58,9 @@ Cannot assign `array` to `problem` because `ReadonlyArray<unknown>` [1] is incom
                                      ^^^^^
 
 References:
-   isarray.js:8:26
+   isarray.js:8:16
     8|   function hmm<Z>(array: Z): Z {
-                                ^ [1]
+                      ^ [1]
    isarray.js:10:20
    10|     const problem: Array<Z> = array; // error
                           ^^^^^^^^ [2]
@@ -111,13 +111,13 @@ Error --------------------------------------------------------------------------
 Cannot assign `0` to `arr[day]` because `Date` [1] is not an array index. [incompatible-use]
 
    numeric_elem.js:6:1
-     6| arr[day] = 0;
-        ^^^^^^^^
+    6| arr[day] = 0;
+       ^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:908:13
-   908|     new (): Date;
-                    ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- numeric_elem.js:7:1
@@ -125,13 +125,13 @@ Error --------------------------------------------------------------------------
 Cannot get `arr[day]` because `Date` [1] is not an array index. [incompatible-use]
 
    numeric_elem.js:7:1
-     7| arr[day] as string; // error: number ~> string
-        ^^^^^^^^
+    7| arr[day] as string; // error: number ~> string
+       ^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:908:13
-   908|     new (): Date;
-                    ^^^^ [1]
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- spread.js:67:1

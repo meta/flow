@@ -69,16 +69,16 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `clear` 
 `ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   collection_to_string_tag.js:2:22
-    2| declare const roMap: ReadonlyMap<string, number>;
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   collection_to_string_tag.js:14:19
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-                         ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -87,16 +87,16 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `delete`
 `ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   collection_to_string_tag.js:2:22
-    2| declare const roMap: ReadonlyMap<string, number>;
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   collection_to_string_tag.js:14:19
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-                         ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -105,16 +105,16 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `getOrIn
 `ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   collection_to_string_tag.js:2:22
-    2| declare const roMap: ReadonlyMap<string, number>;
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   collection_to_string_tag.js:14:19
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-                         ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -123,16 +123,16 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `getOrIn
 `ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   collection_to_string_tag.js:2:22
-    2| declare const roMap: ReadonlyMap<string, number>;
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   collection_to_string_tag.js:14:19
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-                         ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -141,16 +141,16 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `set` (d
 `ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   collection_to_string_tag.js:2:22
-    2| declare const roMap: ReadonlyMap<string, number>;
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   collection_to_string_tag.js:14:19
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-                         ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -160,16 +160,16 @@ parameter: property `clear` is missing in `ReadonlyMap<string, number>` [1] but 
 [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:57:67
-   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:30:67
-   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -179,16 +179,16 @@ parameter: property `delete` is missing in `ReadonlyMap<string, number>` [1] but
 [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:57:67
-   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:30:67
-   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -198,16 +198,16 @@ parameter: property `getOrInsert` is missing in `ReadonlyMap<string, number>` [1
 `Map<string, number>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:57:67
-   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:30:67
-   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -217,16 +217,16 @@ parameter: property `getOrInsertComputed` is missing in `ReadonlyMap<string, num
 `Map<string, number>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:57:67
-   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:30:67
-   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
@@ -236,16 +236,16 @@ parameter: property `set` (did you mean `get`?) is missing in `ReadonlyMap<strin
 `Map<string, number>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
-   14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
-       ^^^^^
+    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:57:67
-   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:30:67
-   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
-                                                                         ^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:220:11
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
@@ -254,16 +254,16 @@ Cannot cast `roSet` to `Readonly<Set<string>>` because property `add` is missing
 in `Readonly<Set<string>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:15:1
-   15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
-       ^^^^^
+    15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   collection_to_string_tag.js:4:22
-    4| declare const roSet: ReadonlySet<string>;
-                            ^^^^^^^^^^^^^^^^^^^ [1]
-   collection_to_string_tag.js:15:19
-   15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
-                         ^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:191:11
+   191| interface ReadonlySet<out T> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
@@ -272,16 +272,16 @@ Cannot cast `roSet` to `Readonly<Set<string>>` because property `clear` is missi
 exists in `Readonly<Set<string>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:15:1
-   15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
-       ^^^^^
+    15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   collection_to_string_tag.js:4:22
-    4| declare const roSet: ReadonlySet<string>;
-                            ^^^^^^^^^^^^^^^^^^^ [1]
-   collection_to_string_tag.js:15:19
-   15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
-                         ^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:191:11
+   191| interface ReadonlySet<out T> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
@@ -290,16 +290,16 @@ Cannot cast `roSet` to `Readonly<Set<string>>` because property `delete` is miss
 exists in `Readonly<Set<string>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:15:1
-   15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
-       ^^^^^
+    15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
+        ^^^^^
 
 References:
-   collection_to_string_tag.js:4:22
-    4| declare const roSet: ReadonlySet<string>;
-                            ^^^^^^^^^^^^^^^^^^^ [1]
-   collection_to_string_tag.js:15:19
-   15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
-                         ^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:191:11
+   191| interface ReadonlySet<out T> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
@@ -312,12 +312,12 @@ parameter: property `add` is missing in `ReadonlySet<string>` [1] but exists in 
         ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:128:70
-   128|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
-                                                                             ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:107:70
-   107|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
-                                                                             ^^^^^^ [2]
+   <BUILTINS>/misc.js:191:11
+   191| interface ReadonlySet<out T> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
@@ -330,12 +330,12 @@ parameter: property `clear` is missing in `ReadonlySet<string>` [1] but exists i
         ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:128:70
-   128|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
-                                                                             ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:107:70
-   107|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
-                                                                             ^^^^^^ [2]
+   <BUILTINS>/misc.js:191:11
+   191| interface ReadonlySet<out T> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
@@ -349,12 +349,12 @@ parameter: property `delete` is missing in `ReadonlySet<string>` [1] but exists 
         ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:128:70
-   128|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
-                                                                             ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:107:70
-   107|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
-                                                                             ^^^^^^ [2]
+   <BUILTINS>/misc.js:191:11
+   191| interface ReadonlySet<out T> {
+                  ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:226:11
+   226| interface Set<T> extends ReadonlySet<T> {}
+                  ^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:18:1
@@ -421,9 +421,9 @@ Cannot use `new` on `SymbolConstructor` [1]. Only classes and interfaces with a 
            ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:45:21
-   45| declare var Symbol: SymbolConstructor;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.disposable.js:22:11
+   22| interface SymbolConstructor {
+                 ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- constructor.js:3:32
@@ -436,9 +436,9 @@ missing in `SymbolConstructor` [1] but exists in `Class<Symbol>` [2]. [incompati
                                       ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:45:21
-   45| declare var Symbol: SymbolConstructor;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.disposable.js:22:11
+   22| interface SymbolConstructor {
+                 ^^^^^^^^^^^^^^^^^ [1]
    constructor.js:3:16
     3| const asClass: Class<Symbol> = Symbol; // Error: no construct signature
                       ^^^^^^^^^^^^^ [2]
@@ -449,16 +449,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `x` to `string` because `Symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
    constructor.js:8:3
-   8|   x as string; // Error: narrowed to `Symbol`, not `empty`
-        ^
+    8|   x as string; // Error: narrowed to `Symbol`, not `empty`
+         ^
 
 References:
-   constructor.js:6:18
-   6| declare const x: Symbol | string;
-                       ^^^^^^ [1]
+   <BUILTINS>/lib.es2019.symbol.js:18:11
+   18| interface Symbol {
+                 ^^^^^^ [1]
    constructor.js:8:8
-   8|   x as string; // Error: narrowed to `Symbol`, not `empty`
-             ^^^^^^ [2]
+    8|   x as string; // Error: narrowed to `Symbol`, not `empty`
+              ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- constructor.js:19:5
@@ -481,16 +481,16 @@ Cannot cast `foo[Symbol.iterator]` to `boolean` because `Iterator<number, any, a
 `boolean` [2]. [incompatible-type]
 
    iterator.js:6:1
-   6| foo[Symbol.iterator] as boolean; // Error
-      ^^^^^^^^^^^^^^^^^^^^
+     6| foo[Symbol.iterator] as boolean; // Error
+        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   iterator.js:2:22
-   2|   [Symbol.iterator]: Iterator<number>,
-                           ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:236:11
+   236| interface Iterator<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
    iterator.js:6:25
-   6| foo[Symbol.iterator] as boolean; // Error
-                              ^^^^^^^ [2]
+     6| foo[Symbol.iterator] as boolean; // Error
+                                ^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- symbol.js:8:17
@@ -554,9 +554,9 @@ References:
    <BUILTINS>/lib.es2015.symbol.wellknown.js:67:27
    67|     readonly toPrimitive: unique symbol;
                                  ^^^^^^^^^^^^^ [1]
-   symbol.js:46:12
-   46|   const y: typeof Symbol.match = Symbol.toPrimitive; // Error
-                  ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:37:21
+   37|     readonly match: unique symbol;
+                           ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- symbol.js:67:3
@@ -665,13 +665,16 @@ Cannot cast `new DStaticIterable()` to `Iterable<number>` because property `[ite
 `DStaticIterable` [1] but exists in `Iterable<number, any, any>` [2]. [incompatible-type]
 
    type_well_known_symbol.js:31:1
-   31| new DStaticIterable() as Iterable<number>; // ERROR: no instance @@iterator
-       ^^^^^^^^^^^^^^^^^^^^^ [1]
+    31| new DStaticIterable() as Iterable<number>; // ERROR: no instance @@iterator
+        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   type_well_known_symbol.js:31:26
-   31| new DStaticIterable() as Iterable<number>; // ERROR: no instance @@iterator
-                                ^^^^^^^^^^^^^^^^ [2]
+   type_well_known_symbol.js:29:15
+    29| declare class DStaticIterable { static [Symbol.iterator](): Iterator<number> }
+                      ^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- type_well_known_symbol.js:37:21
@@ -691,9 +694,9 @@ Cannot get `Symbol.xxx` because property `xxx` is missing in `SymbolConstructor`
                                    ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:45:21
-   45| declare var Symbol: SymbolConstructor;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.disposable.js:22:11
+   22| interface SymbolConstructor {
+                 ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------- type_well_known_symbol.js:38:21
@@ -713,9 +716,9 @@ Cannot get `Symbol.xxx` because property `xxx` is missing in `SymbolConstructor`
                                    ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:45:21
-   45| declare var Symbol: SymbolConstructor;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.disposable.js:22:11
+   22| interface SymbolConstructor {
+                 ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------- type_well_known_symbol.js:40:24
@@ -735,9 +738,9 @@ Cannot get `Symbol.xxx` because property `xxx` is missing in `SymbolConstructor`
                                       ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:45:21
-   45| declare var Symbol: SymbolConstructor;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.disposable.js:22:11
+   22| interface SymbolConstructor {
+                 ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------- type_well_known_symbol.js:41:28
@@ -757,9 +760,9 @@ Cannot get `Symbol.xxx` because property `xxx` is missing in `SymbolConstructor`
                                           ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:45:21
-   45| declare var Symbol: SymbolConstructor;
-                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.disposable.js:22:11
+   22| interface SymbolConstructor {
+                 ^^^^^^^^^^^^^^^^^ [1]
 
 
 

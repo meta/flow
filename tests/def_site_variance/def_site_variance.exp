@@ -41,12 +41,12 @@ References:
    test.js:1:20
     1| class Variance<out Out, in In> {
                           ^^^ [1]
-   test.js:10:16
-   10|   v1: Variance<A,B>,
-                      ^ [2]
-   test.js:13:18
-   13|   v1 as Variance<B,A>; // error on both targs (A ~/~> B)
-                        ^ [3]
+   test.js:6:7
+    6| class A { }
+             ^ [2]
+   test.js:7:7
+    7| class B extends A { }
+             ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:13:3
@@ -62,12 +62,12 @@ References:
    test.js:1:28
     1| class Variance<out Out, in In> {
                                   ^^ [1]
-   test.js:10:18
-   10|   v1: Variance<A,B>,
-                        ^ [2]
-   test.js:13:20
-   13|   v1 as Variance<B,A>; // error on both targs (A ~/~> B)
-                          ^ [3]
+   test.js:7:7
+    7| class B extends A { }
+             ^ [2]
+   test.js:6:7
+    6| class A { }
+             ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:18:9
@@ -233,12 +233,12 @@ References:
    test_keyword.js:1:20
     1| class Variance<out Out, in In> {
                           ^^^ [1]
-   test_keyword.js:10:16
-   10|   v1: Variance<A,B>,
-                      ^ [2]
-   test_keyword.js:13:18
-   13|   v1 as Variance<B,A>; // error on both targs (A ~/~> B)
-                        ^ [3]
+   test_keyword.js:6:7
+    6| class A { }
+             ^ [2]
+   test_keyword.js:7:7
+    7| class B extends A { }
+             ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:13:3
@@ -254,12 +254,12 @@ References:
    test_keyword.js:1:28
     1| class Variance<out Out, in In> {
                                   ^^ [1]
-   test_keyword.js:10:18
-   10|   v1: Variance<A,B>,
-                        ^ [2]
-   test_keyword.js:13:20
-   13|   v1 as Variance<B,A>; // error on both targs (A ~/~> B)
-                          ^ [3]
+   test_keyword.js:7:7
+    7| class B extends A { }
+             ^ [2]
+   test_keyword.js:6:7
+    6| class A { }
+             ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- test_keyword.js:18:9

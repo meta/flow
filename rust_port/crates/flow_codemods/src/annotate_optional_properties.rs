@@ -602,7 +602,6 @@ impl<'a, 'cx> AnnotateOptionalPropertiesMapper<'a, 'cx> {
                     root,
                     None,  // file_options
                     false, // node_modules_errors
-                    self.mapper.cctx.options.no_reposition,
                     &unsuppressable_error_codes,
                     loc_of_aloc,
                     get_ast,

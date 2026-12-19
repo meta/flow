@@ -11,9 +11,13 @@ Cannot assign object literal to `x` because property `.baz` is missing in object
       ^ [1]
 
 References:
-   foo.js:6:10
-   6| const x: Foo = {
-               ^^^ [2]
+   foo.js:1:12
+                 v
+   1| type Foo = {
+   2|   bar: string,
+   3|   '.baz': number,
+   4| }
+      ^ [2]
 
 
 

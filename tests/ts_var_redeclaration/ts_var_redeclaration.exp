@@ -65,9 +65,9 @@ References:
    b_globals.d.ts:22:27
    22| declare var importedDiff: string;
                                  ^^^^^^ [2]
-   aug.d.ts:28:21
-   28|   var importedDiff: ImportedNum; // ERROR
-                           ^^^^^^^^^^^ [3]
+   dep.ts:8:27
+    8| export type ImportedNum = number;
+                                 ^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- aug.d.ts:33:7

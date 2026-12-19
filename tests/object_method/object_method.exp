@@ -58,14 +58,14 @@ Cannot assign function to `z.m` because property `m` is not writable. [cannot-wr
          ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test2.js:17:1
+Error ---------------------------------------------------------------------------------------------------- test2.js:17:3
 
 Cannot call `b.f` because property `p` is missing in object literal [1] but exists in `{readonly p: unknown, ...}` [2].
 [incompatible-type]
 
-   test2.js:17:1
+   test2.js:17:3
    17| b.f(); // error, property `p` not found
-       ^
+         ^
 
 References:
    test2.js:12:9

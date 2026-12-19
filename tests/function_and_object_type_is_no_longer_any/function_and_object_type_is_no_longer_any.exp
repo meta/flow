@@ -7,9 +7,9 @@ Cannot cast `globalFunction` to `number` because `Function` [1] is incompatible 
        ^^^^^^^^^^^^^^
 
 References:
-   test.js:9:31
-    9| declare const globalFunction: Function;
-                                     ^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [1]
    test.js:10:19
    10| globalFunction as number; // error: `Function` resolves to the global class
                          ^^^^^^ [2]
@@ -20,16 +20,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `globalObject` to `number` because `Object` [1] is incompatible with `number` [2]. [incompatible-type]
 
    test.js:13:1
-   13| globalObject as number; // error: `Object` resolves to the global class
-       ^^^^^^^^^^^^
+    13| globalObject as number; // error: `Object` resolves to the global class
+        ^^^^^^^^^^^^
 
 References:
-   test.js:12:29
-   12| declare const globalObject: Object;
-                                   ^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    test.js:13:17
-   13| globalObject as number; // error: `Object` resolves to the global class
-                       ^^^^^^ [2]
+    13| globalObject as number; // error: `Object` resolves to the global class
+                        ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:15:1
@@ -42,9 +42,9 @@ Cannot cast `signatureGlobalFunction` to `number` because `Function` [1] is inco
        ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   globals.js:3:38
-    3| declare export const globalFunction: Function;
-                                            ^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [1]
    test.js:15:28
    15| signatureGlobalFunction as number; // error: type signatures preserve global `Function`
                                   ^^^^^^ [2]
@@ -56,16 +56,16 @@ Cannot cast `signatureGlobalObject` to `number` because `Object` [1] is incompat
 [incompatible-type]
 
    test.js:16:1
-   16| signatureGlobalObject as number; // error: type signatures preserve global `Object`
-       ^^^^^^^^^^^^^^^^^^^^^
+    16| signatureGlobalObject as number; // error: type signatures preserve global `Object`
+        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   globals.js:4:36
-    4| declare export const globalObject: Object;
-                                          ^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
    test.js:16:26
-   16| signatureGlobalObject as number; // error: type signatures preserve global `Object`
-                                ^^^^^^ [2]
+    16| signatureGlobalObject as number; // error: type signatures preserve global `Object`
+                                 ^^^^^^ [2]
 
 
 

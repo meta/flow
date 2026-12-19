@@ -11,9 +11,9 @@ Cannot assign `'world'` to `num3` because `"world"` [1] is incompatible with `nu
                               ^^^^^^^ [1]
 
 References:
-   -:4:11
-   4| let num3: typeof num1 = 'world';  // Error!
-                ^^^^^^^^^^^ [2]
+   -:2:12
+   2| let num1 = 42;
+                 ^^ [2]
 
 Error ------------------------------------------------------------------------------- -:8:27
 
@@ -24,9 +24,9 @@ Cannot assign `42` to `bool3` because `42` [1] is incompatible with `boolean` [2
                                 ^^ [1]
 
 References:
-   -:8:12
-   8| let bool3: typeof bool1 = 42;     // Error!
-                 ^^^^^^^^^^^^ [2]
+   -:6:13
+   6| let bool1 = true;
+                  ^^^^ [2]
 
 Error ------------------------------------------------------------------------------ -:12:25
 
@@ -37,9 +37,9 @@ Cannot assign `false` to `str3` because `false` [1] is incompatible with `string
                                ^^^^^ [1]
 
 References:
-   -:12:11
-   12| let str3: typeof str1 = false;   // Error!
-                 ^^^^^^^^^^^ [2]
+   -:10:12
+   10| let str1 = 'hello';
+                  ^^^^^^^ [2]
 
 
 Found 3 errors
@@ -68,9 +68,9 @@ Cannot assign `3.14` to `num2` because `3.14` [1] is incompatible with `42` [2].
                               ^^^^ [1]
 
 References:
-   -:3:11
-   3| let num2: typeof num1 = 3.14;    // Error!
-                ^^^^^^^^^^^ [2]
+   -:2:11
+   2| let num1: 42 = 42;
+                ^^ [2]
 
 Error ------------------------------------------------------------------------------- -:6:27
 
@@ -81,9 +81,9 @@ Cannot assign `false` to `bool2` because `false` [1] is incompatible with `true`
                                 ^^^^^ [1]
 
 References:
-   -:6:12
-   6| let bool2: typeof bool1 = false; // Error!
-                 ^^^^^^^^^^^^ [2]
+   -:5:12
+   5| let bool1: true = true;
+                 ^^^^ [2]
 
 Error ------------------------------------------------------------------------------- -:9:25
 
@@ -94,9 +94,9 @@ Cannot assign `'world'` to `str2` because `"world"` [1] is incompatible with `"h
                               ^^^^^^^ [1]
 
 References:
-   -:9:11
-   9| let str2: typeof str1 = 'world'; // Error!
-                ^^^^^^^^^^^ [2]
+   -:8:11
+   8| let str1: 'hello' = 'hello';
+                ^^^^^^^ [2]
 
 
 Found 3 errors

@@ -23,9 +23,9 @@ Cannot cast `alias` to `string` because `W` [1] is incompatible with `string` [2
        ^^^^^
 
 References:
-   test.js:13:22
-   13| declare const alias: L;
-                            ^ [1]
+   alias_a.d.ts:2:17
+    2| export type W = number;
+                       ^^^^^^ [1]
    test.js:15:10
    15| alias as string; // ERROR
                 ^^^^^^ [2]
@@ -40,9 +40,9 @@ Cannot cast `reexportedAlias` to `string` because `W` [1] is incompatible with `
        ^^^^^^^^^^^^^^^
 
 References:
-   test.js:18:32
-   18| declare const reexportedAlias: ReexportedL;
-                                      ^^^^^^^^^^^ [1]
+   alias_a.d.ts:2:17
+    2| export type W = number;
+                       ^^^^^^ [1]
    test.js:20:20
    20| reexportedAlias as string; // ERROR
                           ^^^^^^ [2]
@@ -197,9 +197,9 @@ Cannot cast `et` to `"a"` because `"b"` [1] is incompatible with `"a"` [2]. [inc
        ^^
 
 References:
-   mode_exports.js:8:25
-    8| declare export const t: Mode;
-                               ^^^^ [1]
+   mode.d.ts:9:26
+    9| export type Mode = 'a' | 'b';
+                                ^^^ [1]
    test.js:74:7
    74| et as 'a'; // ERROR
              ^^^ [2]

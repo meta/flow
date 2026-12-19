@@ -71,9 +71,9 @@ Cannot cast `stream` to `empty` because `Stream` [1] is incompatible with `empty
       ^^^^^^
 
 References:
-   normalizer_consumer.js:3:23
-   3| declare const stream: GlobalSymbols.Stream;
-                            ^^^^^^^^^^^^^^^^^^^^ [1]
+   normalizer.d.ts:5:15
+   5|     interface Stream {}
+                    ^^^^^^ [1]
    normalizer_consumer.js:4:11
    4| stream as empty; // ERROR
                 ^^^^^ [2]
@@ -88,9 +88,9 @@ Cannot cast `imported` to `empty` because `Imported` [1] is incompatible with `e
       ^^^^^^^^
 
 References:
-   normalizer_consumer.js:6:25
-   6| declare const imported: Imported;
-                              ^^^^^^^^ [1]
+   normalizer.d.ts:1:18
+   1| export interface Imported {}
+                       ^^^^^^^^ [1]
    normalizer_consumer.js:7:13
    7| imported as empty; // ERROR
                   ^^^^^ [2]

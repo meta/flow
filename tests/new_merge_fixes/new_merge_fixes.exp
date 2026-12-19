@@ -8,9 +8,9 @@ literal [2]. [incompatible-type]
                      ^^ [1]
 
 References:
-   main.js:2:11
-   2| const o1: T1 = {}; // error
-                ^^ [2]
+   spread.js:2:11
+   2| const y = { ...x };
+                ^^^^^^^^ [2]
 
 
 

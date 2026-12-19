@@ -4,13 +4,13 @@ Cannot cast `'bar(--color)'` to `CSSVarInter` because `"bar(--color)"` [1] is in
 `` `${"var(--"}${string}` `` [2]. [incompatible-type]
 
    combo.js:3:1
-   3| 'bar(--color)' as CSSVarInter; // ERROR
-      ^^^^^^^^^^^^^^ [1]
+    3| 'bar(--color)' as CSSVarInter; // ERROR
+       ^^^^^^^^^^^^^^ [1]
 
 References:
-   combo.js:1:20
-   1| type CSSVarInter = StringPrefix<'var(--'> & StringSuffix<')'>;
-                         ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- combo.js:4:1
@@ -19,13 +19,13 @@ Cannot cast `'var(--color'` to `CSSVarInter` because `"var(--color"` [1] is inco
 `` `${string}${")"}` `` [2]. [incompatible-type]
 
    combo.js:4:1
-   4| 'var(--color' as CSSVarInter; // ERROR
-      ^^^^^^^^^^^^^ [1]
+    4| 'var(--color' as CSSVarInter; // ERROR
+       ^^^^^^^^^^^^^ [1]
 
 References:
-   combo.js:1:45
-   1| type CSSVarInter = StringPrefix<'var(--'> & StringSuffix<')'>;
-                                                  ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- combo.js:8:1
@@ -34,13 +34,13 @@ Cannot cast `'bar(--color)'` to `CSSVarRemainder` because `"bar(--color)"` [1] i
 `` `${"var(--"}${StringSuffix<")">}` `` [2]. [incompatible-type]
 
    combo.js:8:1
-   8| 'bar(--color)' as CSSVarRemainder; // ERROR
-      ^^^^^^^^^^^^^^ [1]
+    8| 'bar(--color)' as CSSVarRemainder; // ERROR
+       ^^^^^^^^^^^^^^ [1]
 
 References:
-   combo.js:8:19
-   8| 'bar(--color)' as CSSVarRemainder; // ERROR
-                        ^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- combo.js:9:1
@@ -49,13 +49,13 @@ Cannot cast `'var(--color'` to `CSSVarRemainder` because `"color"` [1] is incomp
 [incompatible-type]
 
    combo.js:9:1
-   9| 'var(--color' as CSSVarRemainder; // ERROR
-      ^^^^^^^^^^^^^ [1]
+    9| 'var(--color' as CSSVarRemainder; // ERROR
+       ^^^^^^^^^^^^^ [1]
 
 References:
-   combo.js:6:47
-   6| type CSSVarRemainder = StringPrefix<'var(--', StringSuffix<')'>>;
-                                                    ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- computed.js:10:7
@@ -144,9 +144,9 @@ Cannot cast `data` to `"data-"` because `string` [1] is incompatible with `"data
        ^^^^
 
 References:
-   prefix.js:74:28
-   74| declare export const data: DataProp;
-                                  ^^^^^^^^ [1]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
    import-prefix.js:6:9
     6| data as 'data-'; // ERROR
                ^^^^^^^ [2]
@@ -161,9 +161,9 @@ Cannot cast `percent` to `empty` because `string` [1] is incompatible with `empt
        ^^^^^^^
 
 References:
-   suffix.js:59:31
-   59| declare export const percent: Percent;
-                                     ^^^^^^^ [1]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [1]
    import-suffix.js:6:12
     6| percent as empty; // ERROR
                   ^^^^^ [2]
@@ -175,13 +175,13 @@ Cannot cast `'data'` to `DataProp` because `"data"` [1] is incompatible with `` 
 [incompatible-type]
 
    prefix.js:6:1
-   6| 'data' as DataProp; // ERROR
-      ^^^^^^ [1]
+    6| 'data' as DataProp; // ERROR
+       ^^^^^^ [1]
 
 References:
-   prefix.js:6:11
-   6| 'data' as DataProp; // ERROR
-                ^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- prefix.js:7:1
@@ -190,13 +190,13 @@ Cannot cast `'x-data-x'` to `DataProp` because `"x-data-x"` [1] is incompatible 
 [incompatible-type]
 
    prefix.js:7:1
-   7| 'x-data-x' as DataProp; // ERROR
-      ^^^^^^^^^^ [1]
+    7| 'x-data-x' as DataProp; // ERROR
+       ^^^^^^^^^^ [1]
 
 References:
-   prefix.js:7:15
-   7| 'x-data-x' as DataProp; // ERROR
-                    ^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:12:3
@@ -212,9 +212,9 @@ References:
    prefix.js:11:20
    11|   declare const x: string;
                           ^^^^^^ [1]
-   prefix.js:12:8
-   12|   x as DataProp; // ERROR
-              ^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:20:3
@@ -226,9 +226,9 @@ Cannot cast `x` to `"data-"` because `string` [1] is incompatible with `"data-"`
          ^
 
 References:
-   prefix.js:18:20
-   18|   declare const x: DataProp;
-                          ^^^^^^^^ [1]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
    prefix.js:20:8
    20|   x as 'data-'; // ERROR
               ^^^^^^^ [2]
@@ -243,27 +243,24 @@ Cannot get `d[123]` because property `123` is missing in `Dict` [1]. [prop-missi
            ^^^
 
 References:
-   prefix.js:30:18
-   30|   const d = o as Dict; // OK
-                        ^^^^ [1]
+   prefix.js:24:13
+   24| type Dict = {readonly [key: DataProp]: unknown};
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:36:3
 
 Cannot cast `x` to `keyof {[key: StringPrefix<"xxx-">]: unknown}` because `string` [1] is incompatible with
-`` `${"xxx-"}${string}` `` [2]. [incompatible-type]
+`` `${"xxx-"}${string}` `` [1]. [incompatible-type]
 
    prefix.js:36:3
    36|   x as keyof {[key: StringPrefix<'xxx-'>]: unknown}; // ERROR
          ^
 
 References:
-   prefix.js:34:20
-   34|   declare const x: DataProp;
-                          ^^^^^^^^ [1]
-   prefix.js:36:21
-   36|   x as keyof {[key: StringPrefix<'xxx-'>]: unknown}; // ERROR
-                           ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:57:5
@@ -275,9 +272,9 @@ Cannot cast `x` to `empty` because `string` [1] is incompatible with `empty` [2]
            ^
 
 References:
-   prefix.js:54:20
-   54|   declare const x: DataProp | number;
-                          ^^^^^^^^ [1]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
    prefix.js:57:10
    57|     x as empty; // ERROR
                 ^^^^^ [2]
@@ -285,7 +282,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:70:3
 
-Cannot cast `dataProp` to `DataFooProp` because `string` [1] is incompatible with `` `${"data-foo-"}${string}` `` [2].
+Cannot cast `dataProp` to `DataFooProp` because `string` [1] is incompatible with `` `${"data-foo-"}${string}` `` [1].
 [incompatible-type]
 
    prefix.js:70:3
@@ -293,12 +290,9 @@ Cannot cast `dataProp` to `DataFooProp` because `string` [1] is incompatible wit
          ^^^^^^^^
 
 References:
-   prefix.js:66:27
-   66|   declare const dataProp: DataProp;
-                                 ^^^^^^^^ [1]
-   prefix.js:70:15
-   70|   dataProp as DataFooProp; // ERROR
-                     ^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- prefix.js:77:15
@@ -352,9 +346,9 @@ Cannot cast `'$'` to `Price` because `"$"` [1] is incompatible with `` `${"$"}${
        ^^^ [1]
 
 References:
-   prefix.js:84:8
-   84| '$' as Price; // ERROR
-              ^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:85:1
@@ -366,14 +360,14 @@ Cannot cast `'1'` to `Price` because `"1"` [1] is incompatible with `` `${"$"}${
        ^^^ [1]
 
 References:
-   prefix.js:85:8
-   85| '1' as Price; // ERROR
-              ^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:98:3
 
-Cannot cast `x` to `StringPrefix<"foo", "xxx">` because `string` [1] is incompatible with `` `${"foo"}${"xxx"}` `` [2].
+Cannot cast `x` to `StringPrefix<"foo", "xxx">` because `string` [1] is incompatible with `` `${"foo"}${"xxx"}` `` [1].
 [incompatible-type]
 
    prefix.js:98:3
@@ -381,35 +375,29 @@ Cannot cast `x` to `StringPrefix<"foo", "xxx">` because `string` [1] is incompat
          ^
 
 References:
-   prefix.js:96:20
-   96|   declare const x: StringPrefix<'foo'>;
-                          ^^^^^^^^^^^^^^^^^^^ [1]
-   prefix.js:98:8
-   98|   x as StringPrefix<'foo', 'xxx'>; // ERROR
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- prefix.js:106:3
 
 Cannot cast `x` to `StringPrefix<"foo", "xxx">` because `"foobar"` [1] is incompatible with
-`` `${"foo"}${"xxx"}` `` [2]. [incompatible-type]
+`` `${"foo"}${"xxx"}` `` [1]. [incompatible-type]
 
    prefix.js:106:3
    106|   x as StringPrefix<'foo', 'xxx'>; // ERROR
           ^
 
 References:
-   prefix.js:101:20
-   101|   declare const x: StringPrefix<'foo', 'bar'>;
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   prefix.js:106:8
-   106|   x as StringPrefix<'foo', 'xxx'>; // ERROR
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+    86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                 ^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- prefix.js:109:3
 
-Cannot cast `x` to `StringPrefix<"f", "bar">` because `"foobar"` [1] is incompatible with `` `${"f"}${"bar"}` `` [2].
+Cannot cast `x` to `StringPrefix<"f", "bar">` because `"foobar"` [1] is incompatible with `` `${"f"}${"bar"}` `` [1].
 [incompatible-type]
 
    prefix.js:109:3
@@ -417,12 +405,9 @@ Cannot cast `x` to `StringPrefix<"f", "bar">` because `"foobar"` [1] is incompat
           ^
 
 References:
-   prefix.js:101:20
-   101|   declare const x: StringPrefix<'foo', 'bar'>;
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   prefix.js:109:8
-   109|   x as StringPrefix<'f', 'bar'>; // ERROR
-               ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+    86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                 ^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- prefix.js:111:45
@@ -470,9 +455,9 @@ References:
    prefix.js:129:26
    129|   const noCopyReadWrite: {[key: SpreadOverOptionalProperies]: number, bar?: number} =
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   prefix.js:121:21
-   121|   const obj: {[key: SpreadOverOptionalProperies]: number} = {foo: 1};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+    86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                 ^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- prefix.js:134:7
@@ -499,13 +484,13 @@ Cannot cast empty string to `Percent` because `""` [1] is incompatible with `` `
 [incompatible-type]
 
    suffix.js:6:1
-   6| '' as Percent; // ERROR
-      ^^ [1]
+    6| '' as Percent; // ERROR
+       ^^ [1]
 
 References:
-   suffix.js:6:7
-   6| '' as Percent; // ERROR
-            ^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- suffix.js:7:1
@@ -513,13 +498,13 @@ Error --------------------------------------------------------------------------
 Cannot cast `'%6'` to `Percent` because `"%6"` [1] is incompatible with `` `${string}${"%"}` `` [2]. [incompatible-type]
 
    suffix.js:7:1
-   7| '%6' as Percent; // ERROR
-      ^^^^ [1]
+    7| '%6' as Percent; // ERROR
+       ^^^^ [1]
 
 References:
-   suffix.js:7:9
-   7| '%6' as Percent; // ERROR
-              ^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- suffix.js:12:3
@@ -534,9 +519,9 @@ References:
    suffix.js:11:20
    11|   declare const x: string;
                           ^^^^^^ [1]
-   suffix.js:12:8
-   12|   x as Percent; // ERROR
-              ^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- suffix.js:20:3
@@ -548,9 +533,9 @@ Cannot cast `x` to `"%"` because `string` [1] is incompatible with `"%"` [2]. [i
          ^
 
 References:
-   suffix.js:18:20
-   18|   declare const x: Percent;
-                          ^^^^^^^ [1]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [1]
    suffix.js:20:8
    20|   x as '%'; // ERROR
               ^^^ [2]
@@ -565,9 +550,9 @@ Cannot cast `x` to `empty` because `string` [1] is incompatible with `empty` [2]
            ^
 
 References:
-   suffix.js:38:20
-   38|   declare const x: Percent | number;
-                          ^^^^^^^ [1]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [1]
    suffix.js:41:10
    41|     x as empty; // ERROR
                 ^^^^^ [2]
@@ -575,7 +560,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- suffix.js:55:3
 
-Cannot cast `bar` to `FooBar` because `string` [1] is incompatible with `` `${string}${"foobar"}` `` [2].
+Cannot cast `bar` to `FooBar` because `string` [1] is incompatible with `` `${string}${"foobar"}` `` [1].
 [incompatible-type]
 
    suffix.js:55:3
@@ -583,12 +568,9 @@ Cannot cast `bar` to `FooBar` because `string` [1] is incompatible with `` `${st
          ^^^
 
 References:
-   suffix.js:52:22
-   52|   declare const bar: Bar;
-                            ^^^ [1]
-   suffix.js:55:10
-   55|   bar as FooBar; // ERROR
-                ^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- suffix.js:62:15
@@ -643,9 +625,9 @@ Cannot cast `'!'` to `Exclamation` because `"!"` [1] is incompatible with `` `${
        ^^^ [1]
 
 References:
-   suffix.js:69:8
-   69| '!' as Exclamation; // ERROR
-              ^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- suffix.js:70:1
@@ -658,14 +640,14 @@ Cannot cast `'yay'` to `Exclamation` because `"yay"` [1] is incompatible with ``
        ^^^^^ [1]
 
 References:
-   suffix.js:70:10
-   70| 'yay' as Exclamation; // ERROR
-                ^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- suffix.js:83:3
 
-Cannot cast `x` to `StringSuffix<"!", "xxx">` because `string` [1] is incompatible with `` `${"xxx"}${"!"}` `` [2].
+Cannot cast `x` to `StringSuffix<"!", "xxx">` because `string` [1] is incompatible with `` `${"xxx"}${"!"}` `` [1].
 [incompatible-type]
 
    suffix.js:83:3
@@ -673,35 +655,29 @@ Cannot cast `x` to `StringSuffix<"!", "xxx">` because `string` [1] is incompatib
          ^
 
 References:
-   suffix.js:81:20
-   81|   declare const x: StringSuffix<'!'>;
-                          ^^^^^^^^^^^^^^^^^ [1]
-   suffix.js:83:8
-   83|   x as StringSuffix<'!', 'xxx'>; // ERROR
-              ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- suffix.js:91:3
 
 Cannot cast `x` to `StringSuffix<"foo", "xxx">` because `"barfoo"` [1] is incompatible with
-`` `${"xxx"}${"foo"}` `` [2]. [incompatible-type]
+`` `${"xxx"}${"foo"}` `` [1]. [incompatible-type]
 
    suffix.js:91:3
    91|   x as StringSuffix<'foo', 'xxx'>; // ERROR
          ^
 
 References:
-   suffix.js:86:20
-   86|   declare const x: StringSuffix<'foo', 'bar'>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   suffix.js:91:8
-   91|   x as StringSuffix<'foo', 'xxx'>; // ERROR
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- suffix.js:94:3
 
-Cannot cast `x` to `StringSuffix<"o", "bar">` because `"barfoo"` [1] is incompatible with `` `${"bar"}${"o"}` `` [2].
+Cannot cast `x` to `StringSuffix<"o", "bar">` because `"barfoo"` [1] is incompatible with `` `${"bar"}${"o"}` `` [1].
 [incompatible-type]
 
    suffix.js:94:3
@@ -709,12 +685,9 @@ Cannot cast `x` to `StringSuffix<"o", "bar">` because `"barfoo"` [1] is incompat
          ^
 
 References:
-   suffix.js:86:20
-   86|   declare const x: StringSuffix<'foo', 'bar'>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   suffix.js:94:8
-   94|   x as StringSuffix<'o', 'bar'>; // ERROR
-              ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- suffix.js:96:45
@@ -759,9 +732,9 @@ Cannot assign `` `...` `` to `x` because `string` [1] is incompatible with `` `$
                                        ^^^^^^^^ [1]
 
 References:
-   template.js:32:12
-   32|   const x: StringSuffix<'px'> = `${n}dp`; // ERROR
-                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ template.js:37:34
@@ -774,9 +747,9 @@ Cannot assign `` `...` `` to `x` because `string` [1] is incompatible with `` `$
                                         ^^^^^^^^^ [1]
 
 References:
-   template.js:37:12
-   37|   const x: StringPrefix<'foo'> = `bar${n}`; // ERROR
-                  ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ template.js:42:33
@@ -789,9 +762,9 @@ Cannot assign `` `...` `` to `x` because `string` [1] is incompatible with `` `$
                                        ^^^^^^ [1]
 
 References:
-   template.js:42:12
-   42|   const x: StringSuffix<'dp'> = `${n}`; // ERROR
-                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ template.js:43:34
@@ -804,9 +777,9 @@ Cannot assign `` `...` `` to `y` because `string` [1] is incompatible with `` `$
                                         ^^^^^^ [1]
 
 References:
-   template.js:43:12
-   43|   const y: StringPrefix<'abc'> = `${n}`; // ERROR
-                  ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- template.js:59:4
@@ -876,9 +849,9 @@ References:
    template.js:88:26
    88|   const value = identity(`${n}dp`);
                                 ^^^^^^^^ [1]
-   template.js:90:12
-   90|   value as StringSuffix<'dp'>; // ERROR - T generalizes to string
-                  ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ template.js:100:3
@@ -894,9 +867,9 @@ References:
    template.js:98:24
     98|   const wrapped = wrap(`${n}dp`);
                                ^^^^^^^^ [1]
-   template.js:100:20
-   100|   wrapped.value as StringSuffix<'dp'>; // ERROR - T generalizes to string
-                           ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+    95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                 ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ template.js:108:3
@@ -930,9 +903,9 @@ References:
    template.js:106:26
    106|   const value = identity(`pre-${n}-suf`);
                                  ^^^^^^^^^^^^^^ [1]
-   template.js:109:12
-   109|   value as StringPrefix<'pre-'>; // ERROR
-                   ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:86:74
+    86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                 ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ template.js:110:3
@@ -948,9 +921,9 @@ References:
    template.js:106:26
    106|   const value = identity(`pre-${n}-suf`);
                                  ^^^^^^^^^^^^^^ [1]
-   template.js:110:12
-   110|   value as StringSuffix<'-suf'>; // ERROR
-                   ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+    95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                 ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ template.js:111:3
@@ -1019,9 +992,9 @@ References:
    template.js:142:48
    142|   const invalid: StringSuffix<'px'> = identity(`${n}dp`); // ERROR
                                                        ^^^^^^^^ [1]
-   template.js:142:18
-   142|   const invalid: StringSuffix<'px'> = identity(`${n}dp`); // ERROR
-                         ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+    95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                 ^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ template.js:166:3
@@ -1069,9 +1042,9 @@ Cannot cast `` `...` `` to `StringSuffix<"dp">` because `string` [1] is incompat
           ^^^^^^^^ [1]
 
 References:
-   template.js:233:15
-   233|   `${n}px` as StringSuffix<'dp'>; // ERROR
-                      ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:95:74
+    95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                                                 ^^^^^^^^^^ [2]
 
 
 

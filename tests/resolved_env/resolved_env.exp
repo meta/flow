@@ -7,9 +7,9 @@ Cannot assign `"hello world"` to `x` because `"hello world"` [1] is incompatible
                    ^^^^^^^^^^^^^ [1]
 
 References:
-   aliases.js:3:10
-   3| const x: T = "hello world"; // err
-               ^ [2]
+   aliases.js:5:10
+   5| type S = number;
+               ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- aliases.js:7:14
@@ -21,9 +21,9 @@ Cannot assign `"hello world"` to `y` because `"hello world"` [1] is incompatible
                    ^^^^^^^^^^^^^ [1]
 
 References:
-   aliases.js:7:10
-   7| const y: A = "hello world"; // err
-               ^ [2]
+   aliases.js:5:10
+   5| type S = number;
+               ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- async.js:4:27
@@ -218,9 +218,9 @@ Cannot cast `a` to `empty` because `Annotated` [1] is incompatible with `empty` 
        ^
 
 References:
-   class.js:12:11
-   12| const a = new Annotated();
-                 ^^^^^^^^^^^^^^^ [1]
+   class.js:3:7
+    3| class Annotated {
+             ^^^^^^^^^ [1]
    class.js:13:6
    13| a as empty;
             ^^^^^ [2]
@@ -294,9 +294,9 @@ Cannot cast `a1` to `empty` because `Unannotated` [1] is incompatible with `empt
        ^^
 
 References:
-   class.js:28:12
-   28| const a1 = new Unannotated();
-                  ^^^^^^^^^^^^^^^^^ [1]
+   class.js:19:7
+   19| class Unannotated {
+             ^^^^^^^^^^^ [1]
    class.js:29:7
    29| a1 as empty; // error
              ^^^^^ [2]
@@ -357,9 +357,9 @@ Cannot assign `10` to `y` because `10` [1] is incompatible with `W` [2]. [incomp
                  ^^ [1]
 
 References:
-   enum.js:7:8
-   7| var y: W = 10; // err
-             ^ [2]
+   enum.js:2:6
+   2| enum W {
+           ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ enum.js:8:8
@@ -506,9 +506,9 @@ Cannot cast `y` to `empty` because `C` [1] is incompatible with `empty` [2]. [in
            ^
 
 References:
-   heap_refis.js:16:20
-   16|   if (y instanceof B.C) {
-                          ^^^ [1]
+   heap_refis.js:9:7
+    9| class C {}
+             ^ [1]
    heap_refis.js:17:10
    17|     y as empty; // err C
                 ^^^^^ [2]
@@ -538,9 +538,9 @@ Cannot cast `y` to `empty` because `C` [1] is incompatible with `empty` [2]. [in
          ^
 
 References:
-   heap_refis.js:23:18
-   23| if (y instanceof B?.C) {
-                        ^^^^ [1]
+   heap_refis.js:9:7
+    9| class C {}
+             ^ [1]
    heap_refis.js:25:8
    25|   y as empty; // err C
               ^^^^^ [2]
@@ -563,9 +563,9 @@ Cannot assign `'a'` to `w` because `"a"` [1] is incompatible with `T` [2]. [inco
                  ^^^ [1]
 
 References:
-   import.js:8:8
-   8| var w: T = 'a'; // err
-             ^ [2]
+   export.js:3:17
+   3| export type T = number;
+                      ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- import.js:9:1
@@ -801,9 +801,9 @@ Cannot cast `a` to `empty` because `unknown` [1] is incompatible with `empty` [2
         ^
 
 References:
-   tparams.js:3:23
+   tparams.js:3:17
    3| function remove<A>(a: A, x): A {
-                            ^ [1]
+                      ^ [1]
    tparams.js:4:8
    4|   a as empty;
              ^^^^^ [2]
@@ -818,9 +818,9 @@ Cannot cast `42` to `A` because `42` [1] is incompatible with `A` [2]. [incompat
         ^^ [1]
 
 References:
-   tparams.js:5:9
-   5|   42 as A;
-              ^ [2]
+   tparams.js:3:17
+   3| function remove<A>(a: A, x): A {
+                      ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- tparams.js:9:18
@@ -866,9 +866,9 @@ Cannot cast `a` to `empty` because `unknown` [1] is incompatible with `empty` [2
          ^
 
 References:
-   tparams.js:12:28
+   tparams.js:12:22
    12| function remove_anno<A>(a: A): A {
-                                  ^ [1]
+                            ^ [1]
    tparams.js:13:8
    13|   a as empty;
               ^^^^^ [2]
@@ -883,9 +883,9 @@ Cannot cast `42` to `A` because `42` [1] is incompatible with `A` [2]. [incompat
          ^^ [1]
 
 References:
-   tparams.js:14:9
-   14|   42 as A;
-               ^ [2]
+   tparams.js:12:22
+   12| function remove_anno<A>(a: A): A {
+                            ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- tparams.js:18:18
@@ -927,16 +927,16 @@ Error --------------------------------------------------------------------------
 Cannot return array literal because in index `0`: `{...}` [1] is incompatible with `{}` [2]. [incompatible-type]
 
    tparams.js:23:11
-   23|   return [o, p];
-                 ^
+     23|   return [o, p];
+                   ^
 
 References:
    tparams.js:22:16
-   22|   const {p, ...o} = a;
-                      ^ [1]
-   tparams.js:21:67
-   21| function removex<A extends {readonly p: unknown, ...}, B>(a: A): [Omit<A, 'p'>, B] {
-                                                                         ^^^^^^^^^^^^ [2]
+     22|   const {p, ...o} = a;
+                        ^ [1]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- tparams.js:23:14
@@ -973,9 +973,9 @@ Cannot cast `42` to `X` because `42` [1] is incompatible with `X` [2]. [incompat
                                               ^^ [1]
 
 References:
-   tparams.js:48:46
+   tparams.js:48:30
    48|   function tparam_in_default<X>(x: X = 42 as X) {} // Error: cannot cast 42 to X
-                                                    ^ [2]
+                                    ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- updates.js:5:1

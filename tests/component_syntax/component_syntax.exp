@@ -569,16 +569,16 @@ Error --------------------------------------------------------------------------
 Cannot assign `Foo` to `x` because component Foo [1] is incompatible with `Foo` element [2]. [incompatible-type]
 
    component_in_type_position.js:5:16
-   5| const x: Foo = Foo; // ERROR
-                     ^^^
+    5| const x: Foo = Foo; // ERROR
+                      ^^^
 
 References:
    component_in_type_position.js:3:8
-   3| export component Foo() { return null }
-             ^^^^^^^^^^^^^^^ [1]
-   component_in_type_position.js:5:10
-   5| const x: Foo = Foo; // ERROR
-               ^^^ [2]
+    3| export component Foo() { return null }
+              ^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:73:21
+   73| declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
+                           ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- component_in_type_position.js:6:22
@@ -587,13 +587,16 @@ Cannot assign `<Foo />` to `fooElem` because React element [1] is incompatible w
 [incompatible-type]
 
    component_in_type_position.js:6:22
-   6| const fooElem: Foo = <Foo />; // ERROR
-                           ^^^^^^^ [1]
+    6| const fooElem: Foo = <Foo />; // ERROR
+                            ^^^^^^^
 
 References:
-   component_in_type_position.js:6:16
-   6| const fooElem: Foo = <Foo />; // ERROR
-                     ^^^ [2]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:73:21
+   73| declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
+                           ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ component_in_type_position.js:11:20
@@ -771,9 +774,9 @@ Cannot assign `3` to `c` because `3` [1] is incompatible with `Bar` [2]. [incomp
                         ^ [1]
 
 References:
-   component_type_checking.js:49:12
-   49|   const c: Bar = 3; // error
-                  ^^^ [2]
+   component_type_checking.js:47:14
+   47|   type Bar = string;
+                    ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- config.js:4:1
@@ -786,9 +789,9 @@ writable in `{n: number | string}` [2]. [incompatible-variance]
       ^^^^^^
 
 References:
-   config.js:3:28
-   3| declare export var config: React.ComponentProps<typeof Foo>;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   config.js:1:1
+   1| declare component Foo(n: number);
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    config.js:4:11
    4| config as {n: number | string}; // error: n is not read-only in {n: number | string}
                 ^^^^^^^^^^^^^^^^^^^^ [2]
@@ -804,9 +807,9 @@ writable in `{n: number | string}` [2]. [incompatible-variance]
       ^^^^^^
 
 References:
-   config.js:3:28
-   3| declare export var config: React.ComponentProps<typeof Foo>;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   config.js:1:22
+   1| declare component Foo(n: number);
+                           ^^^^^^^^^^^ [1]
    config_imported.js:3:11
    3| config as {n: number | string}; // error: n is not read-only in {n: number | string}
                 ^^^^^^^^^^^^^^^^^^^^ [2]
@@ -821,12 +824,12 @@ Cannot cast `Bar` to component Baz because component Foo [1] is incompatible wit
        ^^^
 
 References:
-   cycle2.js:4:19
-    4| export const Bar: typeof Foo = Foo;
-                         ^^^^^^^^^^ [1]
-   cycle1.js:15:8
-   15| Bar as typeof Baz; // ERROR
-              ^^^^^^^^^^ [2]
+   cycle1.js:5:8
+    5| export component Foo() {
+              ^^^^^^^^^^^^^^^ [1]
+   cycle1.js:12:1
+   12| component Baz() {
+       ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- cycle1.js:16:1
@@ -841,9 +844,9 @@ References:
    cycle1.js:5:8
     5| export component Foo() {
               ^^^^^^^^^^^^^^^ [1]
-   cycle1.js:16:8
-   16| Foo as typeof Baz; // ERROR
-              ^^^^^^^^^^ [2]
+   cycle1.js:12:1
+   12| component Baz() {
+       ^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- cycle1.js:17:1
@@ -858,9 +861,9 @@ References:
    cycle1.js:12:1
    12| component Baz() {
        ^^^^^^^^^^^^^^^ [1]
-   cycle1.js:17:8
-   17| Baz as typeof Bar; // ERROR
-              ^^^^^^^^^^ [2]
+   cycle1.js:5:8
+    5| export component Foo() {
+              ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- declared.js:5:2
@@ -1782,12 +1785,15 @@ element [2]. [incompatible-type]
 
    import_component_in_type_position.js:14:2
    14| (<Bar />) as Foo; // ERROR
-        ^^^^^^^ [1]
+        ^^^^^^^
 
 References:
-   import_component_in_type_position.js:14:14
-   14| (<Bar />) as Foo; // ERROR
-                    ^^^ [2]
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:73:21
+   73| declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
+                           ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------- import_component_in_type_position.js:18:45
@@ -2076,9 +2082,9 @@ References:
    nominal.js:9:1
     9| component Bar() {
        ^^^^^^^^^^^^^^^ [1]
-   nominal.js:13:8
-   13| Bar as typeof Foo; // ERROR
-              ^^^^^^^^^^ [2]
+   nominal.js:5:1
+    5| component Foo() {
+       ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- nominal.js:14:1
@@ -2093,9 +2099,9 @@ References:
    nominal.js:5:1
     5| component Foo() {
        ^^^^^^^^^^^^^^^ [1]
-   nominal.js:14:8
-   14| Foo as typeof Bar; // ERROR
-              ^^^^^^^^^^ [2]
+   nominal.js:9:1
+    9| component Bar() {
+       ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- nominal.js:17:1
@@ -2304,43 +2310,25 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
 
-Cannot cast `intrinsicProp.children` to `empty` because
-`ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
 Cannot cast `intrinsicProp.children` to `empty` because `Iterable<?React.Node, any, any>` [1] is incompatible with
 `empty` [2]. [incompatible-type]
 
    propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
+    14| intrinsicProp.children as empty; // children is ?React.Node
+        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:238:11
+   238| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
    propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
+    14| intrinsicProp.children as empty; // children is ?React.Node
+                                  ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
 
-Cannot cast `intrinsicProp.children` to `empty` because `React.Portal` [1] is incompatible with `empty` [2].
+Cannot cast `intrinsicProp.children` to `empty` because `undefined` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
    propsof.js:14:1
@@ -2348,9 +2336,26 @@ Cannot cast `intrinsicProp.children` to `empty` because `React.Portal` [1] is in
        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:16:5
+   16|   | undefined
+           ^^^^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:17:5
+   17|   | null
+           ^^^^ [1]
    propsof.js:14:27
    14| intrinsicProp.children as empty; // children is ?React.Node
                                  ^^^^^ [2]
@@ -2366,26 +2371,9 @@ Cannot cast `intrinsicProp.children` to `empty` because `boolean` [1] is incompa
        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
-Cannot cast `intrinsicProp.children` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:18:5
+   18|   | boolean
+           ^^^^^^^ [1]
    propsof.js:14:27
    14| intrinsicProp.children as empty; // children is ?React.Node
                                  ^^^^^ [2]
@@ -2401,9 +2389,9 @@ Cannot cast `intrinsicProp.children` to `empty` because `number` [1] is incompat
        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:19:5
+   19|   | number
+           ^^^^^^ [1]
    propsof.js:14:27
    14| intrinsicProp.children as empty; // children is ?React.Node
                                  ^^^^^ [2]
@@ -2419,9 +2407,45 @@ Cannot cast `intrinsicProp.children` to `empty` because `string` [1] is incompat
        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:20:5
+   20|   | string
+           ^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because
+`ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:58:21
+   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because `React.Portal` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:87:21
+   87| declare opaque type React$Portal;
+                           ^^^^^^^^^^^^ [1]
    propsof.js:14:27
    14| intrinsicProp.children as empty; // children is ?React.Node
                                  ^^^^^ [2]
@@ -2454,9 +2478,9 @@ Cannot assign `42` to `s` because `42` [1] is incompatible with `string` [2]. [i
                       ^^ [1]
 
 References:
-   propsof.js:17:10
-   17| const s: Str = 42; // Str is string
-                ^^^ [2]
+   propsof.js:3:18
+    3| component A(foo: string, bar: number, ref: React.RefSetter<AInstance>) {
+                        ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- propsof.js:28:22
@@ -2473,12 +2497,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                              ^^^
 
 References:
-   flow-typed/jsx.js:14:27
-    14|     ref?: React.RefSetter<MetaInstance>,
-                                  ^^^^^^^^^^^^ [1]
-   propsof.js:3:60
-     3| component A(foo: string, bar: number, ref: React.RefSetter<AInstance>) {
-                                                                   ^^^^^^^^^ [2]
+   flow-typed/jsx.js:1:21
+     1| declare opaque type CommonInstance;
+                            ^^^^^^^^^^^^^^ [1]
+   flow-typed/jsx.js:2:21
+     2| declare opaque type AInstance: CommonInstance;
+                            ^^^^^^^^^ [2]
    <BUILTINS>/react.js:108:23
    108|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [3]
@@ -2498,12 +2522,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                              ^^^
 
 References:
-   flow-typed/jsx.js:14:27
-    14|     ref?: React.RefSetter<MetaInstance>,
-                                  ^^^^^^^^^^^^ [1]
-   propsof.js:3:60
-     3| component A(foo: string, bar: number, ref: React.RefSetter<AInstance>) {
-                                                                   ^^^^^^^^^ [2]
+   flow-typed/jsx.js:1:21
+     1| declare opaque type CommonInstance;
+                            ^^^^^^^^^^^^^^ [1]
+   flow-typed/jsx.js:2:21
+     2| declare opaque type AInstance: CommonInstance;
+                            ^^^^^^^^^ [2]
    <BUILTINS>/react.js:108:23
    108|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [3]
@@ -2566,9 +2590,9 @@ References:
    <BUILTINS>/react.js:107:32
    107|     | { writeonly current: T | null, ... }
                                        ^^^^ [1]
-   refs.js:3:30
-     3| component Foo(ref: {current: typeof Reffed}) { return null };
-                                     ^^^^^^^^^^^^^ [2]
+   refs.js:1:1
+     1| component Reffed() { return null }
+        ^^^^^^^^^^^^^^^^^^ [2]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
                            ^^^^^^^^^^^^^^^^^^^^^^^^ [3]
@@ -2583,16 +2607,16 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<string>)` because in proper
 with `{current: typeof Reffed}` [2]. [incompatible-type]
 
    refs.js:12:1
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-       ^^^
+    12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
+        ^^^
 
 References:
-   refs.js:12:23
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-                             ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:109:7
+   109|     | null
+              ^^^^ [1]
    refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- refs.js:12:1
@@ -2601,35 +2625,16 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<string>)` because in proper
 incompatible with `{current: typeof Reffed}` [2]. [incompatible-type]
 
    refs.js:12:1
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-       ^^^
+    12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
+        ^^^
 
 References:
-   refs.js:12:23
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-                             ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:110:7
+   110|     | undefined;
+              ^^^^^^^^^ [1]
    refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------------- refs.js:12:1
-
-Cannot cast `Foo` to `component(ref: React.RefSetter<string>)` because in property `ref`: inexact
-`(instance: string | null) => void | (() => void)` [1] is incompatible with exact `{current: typeof Reffed}` [2].
-[incompatible-exact]
-
-   refs.js:12:1
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-       ^^^
-
-References:
-   refs.js:12:23
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-                             ^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- refs.js:12:1
@@ -2639,16 +2644,35 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<string>)` because in proper
 [incompatible-exact]
 
    refs.js:12:1
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-       ^^^
+    12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
+        ^^^
 
 References:
-   refs.js:12:23
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-                             ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:107:7
+   107|     | { writeonly current: T | null, ... }
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- refs.js:12:1
+
+Cannot cast `Foo` to `component(ref: React.RefSetter<string>)` because in property `ref`: inexact
+`(instance: string | null) => void | (() => void)` [1] is incompatible with exact `{current: typeof Reffed}` [2].
+[incompatible-exact]
+
+   refs.js:12:1
+    12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
+        ^^^
+
+References:
+   <BUILTINS>/react.js:108:8
+   108|     | ((instance: T | null) => void | (() => void))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   refs.js:3:20
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- refs.js:12:1
@@ -2658,16 +2682,16 @@ write-only in `{writeonly current: string | null, ...}` [1] but readable in `{cu
 [incompatible-variance]
 
    refs.js:12:1
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-       ^^^
+    12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
+        ^^^
 
 References:
-   refs.js:12:23
-   12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
-                             ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:107:7
+   107|     | { writeonly current: T | null, ... }
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- refs.js:12:1
@@ -2684,9 +2708,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^^^
 
 References:
-   refs.js:3:30
-     3| component Foo(ref: {current: typeof Reffed}) { return null };
-                                     ^^^^^^^^^^^^^ [1]
+   refs.js:1:1
+     1| component Reffed() { return null }
+        ^^^^^^^^^^^^^^^^^^ [1]
    refs.js:12:39
     12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
                                               ^^^^^^ [2]
@@ -2701,16 +2725,16 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<typeof Reffed>)` because in
 incompatible with `{current: typeof Reffed}` [2]. [incompatible-type]
 
    refs.js:13:1
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-       ^^^
+    13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
+        ^^^
 
 References:
-   refs.js:13:23
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:109:7
+   109|     | null
+              ^^^^ [1]
    refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- refs.js:13:1
@@ -2719,35 +2743,16 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<typeof Reffed>)` because in
 incompatible with `{current: typeof Reffed}` [2]. [incompatible-type]
 
    refs.js:13:1
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-       ^^^
+    13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
+        ^^^
 
 References:
-   refs.js:13:23
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:110:7
+   110|     | undefined;
+              ^^^^^^^^^ [1]
    refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------------- refs.js:13:1
-
-Cannot cast `Foo` to `component(ref: React.RefSetter<typeof Reffed>)` because in property `ref`: inexact
-`(instance: typeof Reffed | null) => void | (() => void)` [1] is incompatible with exact `{current: typeof Reffed}` [2].
-[incompatible-exact]
-
-   refs.js:13:1
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-       ^^^
-
-References:
-   refs.js:13:23
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- refs.js:13:1
@@ -2757,16 +2762,35 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<typeof Reffed>)` because in
 [incompatible-exact]
 
    refs.js:13:1
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-       ^^^
+    13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
+        ^^^
 
 References:
-   refs.js:13:23
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:107:7
+   107|     | { writeonly current: T | null, ... }
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- refs.js:13:1
+
+Cannot cast `Foo` to `component(ref: React.RefSetter<typeof Reffed>)` because in property `ref`: inexact
+`(instance: typeof Reffed | null) => void | (() => void)` [1] is incompatible with exact `{current: typeof Reffed}` [2].
+[incompatible-exact]
+
+   refs.js:13:1
+    13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
+        ^^^
+
+References:
+   <BUILTINS>/react.js:108:8
+   108|     | ((instance: T | null) => void | (() => void))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   refs.js:3:20
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- refs.js:13:1
@@ -2776,16 +2800,16 @@ write-only in `{writeonly current: typeof Reffed | null, ...}` [1] but readable 
 [incompatible-variance]
 
    refs.js:13:1
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-       ^^^
+    13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
+        ^^^
 
 References:
-   refs.js:13:23
-   13| Foo as component(ref: React.RefSetter<typeof Reffed>); //err
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:107:7
+   107|     | { writeonly current: T | null, ... }
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
-    3| component Foo(ref: {current: typeof Reffed}) { return null };
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| component Foo(ref: {current: typeof Reffed}) { return null };
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- refs.js:15:1
@@ -2803,9 +2827,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
        ^^^
 
 References:
-   refs.js:5:32
-    5| component Bar(ref: ((instance: typeof Reffed | null) => void)) { return null };
-                                      ^^^^^^^^^^^^^ [1]
+   refs.js:1:1
+    1| component Reffed() { return null }
+       ^^^^^^^^^^^^^^^^^^ [1]
    refs.js:15:35
    15| Bar as component(ref: ((instance: string | null) => void)); // err
                                          ^^^^^^ [2]
@@ -2830,9 +2854,9 @@ References:
    refs.js:17:39
     17| Baz as component(ref: React.RefSetter<string>); // err
                                               ^^^^^^ [2]
-   refs.js:8:36
-     8| component Baz(ref: React.RefSetter<typeof Reffed>) { return null };
-                                           ^^^^^^^^^^^^^ [3]
+   refs.js:1:1
+     1| component Reffed() { return null }
+        ^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- refs.js:64:53
@@ -2850,15 +2874,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                                             ^^^
 
 References:
-   refs.js:56:66
-    56|     component MyNestedInput(other: string, ref: React.RefSetter<?CommonInstance>) {
-                                                                         ^^^^^^^^^^^^^^ [1]
-   refs.js:60:60
-    60|     component MyInput(label: string, ref: React.RefSetter<?InputInstance>, ...otherProps: { other: string}) {
-                                                                   ^^^^^^^^^^^^^ [2]
-   refs.js:60:43
-    60|     component MyInput(label: string, ref: React.RefSetter<?InputInstance>, ...otherProps: { other: string}) {
-                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   flow-typed/jsx.js:1:21
+     1| declare opaque type CommonInstance;
+                            ^^^^^^^^^^^^^^ [1]
+   flow-typed/jsx.js:4:21
+     4| declare opaque type InputInstance: CommonInstance;
+                            ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:107:7
+   107|     | { writeonly current: T | null, ... }
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    <BUILTINS>/react.js:108:8
    108|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
@@ -2880,15 +2904,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                                             ^^^
 
 References:
-   refs.js:60:60
-    60|     component MyInput(label: string, ref: React.RefSetter<?InputInstance>, ...otherProps: { other: string}) {
-                                                                   ^^^^^^^^^^^^^ [1]
-   refs.js:56:66
-    56|     component MyNestedInput(other: string, ref: React.RefSetter<?CommonInstance>) {
-                                                                         ^^^^^^^^^^^^^^ [2]
-   refs.js:60:43
-    60|     component MyInput(label: string, ref: React.RefSetter<?InputInstance>, ...otherProps: { other: string}) {
-                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   flow-typed/jsx.js:4:21
+     4| declare opaque type InputInstance: CommonInstance;
+                            ^^^^^^^^^^^^^ [1]
+   flow-typed/jsx.js:1:21
+     1| declare opaque type CommonInstance;
+                            ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:108:8
+   108|     | ((instance: T | null) => void | (() => void))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    <BUILTINS>/react.js:107:7
    107|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
@@ -3501,4 +3525,4 @@ Strict mode function may not have duplicate parameter names [ParseError]
 
 
 
-Found 228 errors
+Found 229 errors

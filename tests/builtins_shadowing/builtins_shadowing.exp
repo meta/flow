@@ -7,9 +7,9 @@ Cannot cast `v1` to `empty` because `Array` [1] is incompatible with `empty` [2]
       ^^
 
 References:
-   test.js:2:11
-   2| const v1: Array = "";
-                ^^^^^ [1]
+   array-exports.js:1:21
+   1| export type Array = string;
+                          ^^^^^^ [1]
    test.js:3:7
    3| v1 as empty; // error: string ~> empty
             ^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `v2` to `empty` because `$Call` [1] is incompatible with `empty` [2]
       ^^
 
 References:
-   test.js:6:11
-   6| const v2: $Call = 3;
-                ^^^^^ [1]
+   test.js:5:14
+   5| type $Call = number;
+                   ^^^^^^ [1]
    test.js:7:7
    7| v2 as empty; // error: number ~> empty
             ^^^^^ [2]

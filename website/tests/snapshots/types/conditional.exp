@@ -47,9 +47,9 @@ Cannot cast `'name'` to `DataName<"name">` because `"name"` [1] is incompatible 
       ^^^^^^ [1]
 
 References:
-   -:5:11
-   5| 'name' as DataName<'name'>; // ERROR: no match, so the result is empty
-                ^^^^^^^^^^^^^^^^ [2]
+   -:2:35
+   2| type DataName<S extends string> = S extends `data-${infer Name}` ? Name : empty;
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -64,9 +64,9 @@ Cannot cast `1` to `B` because `1` [1] is incompatible with `false` [2]. [incomp
       ^ [1]
 
 References:
-   -:7:6
-   7| 1 as B; // ERROR: number is not false
-           ^ [2]
+   -:2:74
+   2| type ElementIfNumeric<T> = T extends Array<infer X extends number> ? X : false;
+                                                                               ^^^^^ [2]
 
 
 Found 1 error
@@ -81,9 +81,9 @@ Cannot cast `1` to `R2` because `1` [1] is incompatible with `string` [2]. [inco
        ^ [1]
 
 References:
-   -:11:6
-   11| 1 as R2; // ERROR: number is not string
-            ^^ [2]
+   -:8:53
+    8| type Bounded<T> = T extends null | [infer X extends string] ? X : number;
+                                                           ^^^^^^ [2]
 
 
 Found 1 error

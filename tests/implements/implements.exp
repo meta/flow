@@ -1,6 +1,6 @@
 Error ------------------------------------------------------------------------------------------------------ test.js:7:7
 
-Cannot implement `IFoo` [1] with `C1` because property `foo` is missing in `C1` [2] but exists in `IFoo` [1].
+Cannot implement `IFoo` [1] with `C1` because property `foo` is missing in `C1` [2] but exists in `IFoo` [3].
 [incompatible-type]
 
    test.js:7:7
@@ -11,6 +11,9 @@ References:
    test.js:7:21
    7| class C1 implements IFoo {} // error: property `foo` not found
                           ^^^^ [1]
+   test.js:3:11
+   3| interface IFoo {
+                ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:8
@@ -33,7 +36,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:21:7
 
-Cannot implement `IFoo` [1] with `C4` because property `foo` is missing in `C4` [2] but exists in `IFoo` [1].
+Cannot implement `IFoo` [1] with `C4` because property `foo` is missing in `C4` [2] but exists in `IFoo` [3].
 [incompatible-type]
 
    test.js:21:7
@@ -44,11 +47,14 @@ References:
    test.js:21:21
    21| class C4 implements IFoo, IBar {} // error: properties `foo`, `bar` not found
                            ^^^^ [1]
+   test.js:3:11
+    3| interface IFoo {
+                 ^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:21:7
 
-Cannot implement `IBar` [1] with `C4` because property `bar` is missing in `C4` [2] but exists in `IBar` [1].
+Cannot implement `IBar` [1] with `C4` because property `bar` is missing in `C4` [2] but exists in `IBar` [3].
 [incompatible-type]
 
    test.js:21:7
@@ -59,11 +65,14 @@ References:
    test.js:21:27
    21| class C4 implements IFoo, IBar {} // error: properties `foo`, `bar` not found
                                  ^^^^ [1]
+   test.js:17:11
+   17| interface IBar {
+                 ^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:28:7
 
-Cannot implement `IFooBar` [1] with `C5` because property `bar` is missing in `C5` [2] but exists in `IFooBar` [1].
+Cannot implement `IFooBar` [1] with `C5` because property `bar` is missing in `C5` [2] but exists in `IFooBar` [3].
 [incompatible-type]
 
    test.js:28:7
@@ -74,11 +83,14 @@ References:
    test.js:28:21
    28| class C5 implements IFooBar {} // error: properties `foo`, `bar` not found
                            ^^^^^^^ [1]
+   test.js:24:11
+   24| interface IFooBar extends IFoo {
+                 ^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:28:7
 
-Cannot implement `IFooBar` [1] with `C5` because property `foo` is missing in `C5` [2] but exists in `IFoo` [1].
+Cannot implement `IFooBar` [1] with `C5` because property `foo` is missing in `C5` [2] but exists in `IFoo` [3].
 [incompatible-type]
 
    test.js:28:7
@@ -89,6 +101,9 @@ References:
    test.js:28:21
    28| class C5 implements IFooBar {} // error: properties `foo`, `bar` not found
                            ^^^^^^^ [1]
+   test.js:3:11
+    3| interface IFoo {
+                 ^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:31:1
@@ -98,12 +113,15 @@ Cannot cast `new C5()` to `IBar` because property `bar` is missing in `C5` [1] b
 
    test.js:31:1
    31| new C5() as IBar; // error: property `bar` not found (despite IBar < IFooBar)
-       ^^^^^^^^ [1]
+       ^^^^^^^^
 
 References:
-   test.js:31:13
-   31| new C5() as IBar; // error: property `bar` not found (despite IBar < IFooBar)
-                   ^^^^ [2]
+   test.js:28:7
+   28| class C5 implements IFooBar {} // error: properties `foo`, `bar` not found
+             ^^ [1]
+   test.js:17:11
+   17| interface IBar {
+                 ^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:36:21
@@ -116,7 +134,7 @@ Cannot implement `C1` [1] because it is not an interface. [cannot-implement]
 
 Error ----------------------------------------------------------------------------------------------------- test.js:52:7
 
-Cannot implement `ICycleA` [1] with `C9` because property `b` is missing in `C9` [2] but exists in `ICycleB` [1].
+Cannot implement `ICycleA` [1] with `C9` because property `b` is missing in `C9` [2] but exists in `ICycleB` [3].
 [incompatible-type]
 
    test.js:52:7
@@ -127,6 +145,9 @@ References:
    test.js:52:21
    52| class C9 implements ICycleA {
                            ^^^^^^^ [1]
+   test.js:49:11
+   49| interface ICycleB extends ICycleA {
+                 ^^^^^^^ [3]
 
 
 

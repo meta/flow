@@ -231,9 +231,9 @@ Cannot cast `1` to `-1` because `1` [1] is incompatible with `-1` [2]. [incompat
        ^ [1]
 
 References:
-   downstream.js:41:6
-   41| 1 as typeof frozenNegativeNumber.foo; // error 1 ~> -1
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   object_freeze.js:16:57
+   16| export const frozenNegativeNumber = Object.freeze({foo: -1});
+                                                               ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- object_freeze.js:13:29
@@ -489,9 +489,9 @@ Cannot cast `1` to `-1` because `1` [1] is incompatible with `-1` [2]. [incompat
        ^ [1]
 
 References:
-   object_freeze.js:47:6
-   47| 1 as typeof frozenNegativeNumber.foo; // error 1 ~> -1
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   object_freeze.js:16:57
+   16| export const frozenNegativeNumber = Object.freeze({foo: -1});
+                                                               ^^ [2]
 
 
 

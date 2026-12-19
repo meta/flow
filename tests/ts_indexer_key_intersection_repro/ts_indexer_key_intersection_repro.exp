@@ -27,9 +27,9 @@ example, `"onFocus"` [3] is incompatible with `` `data-${string}` `` [4]. [incom
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   test.js:7:62
-      7| ({onFocus: (e: string) => {}, onBlur: (e: string) => {}}) as DerivedProps; // tsc: ok
-                                                                      ^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [2]
    <BUILTINS>/lib.es5.js:1589:15
    1589|     [P in K]: T[P];
                        ^^^^ [3]

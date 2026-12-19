@@ -74,9 +74,9 @@ Cannot cast `withThis` to `() => void` because in the `this` parameter: `C` [1] 
        ^^^^^^^^
 
 References:
-   annotation_this.js:39:25
-   39| function withThis(this: C): void {}
-                               ^ [1]
+   annotation_this.js:6:7
+    6| class C {
+             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ receiver_checks.js:13:5

@@ -38,9 +38,9 @@ Cannot get `a.constructor.bar` because property `bar` is missing in `{name: stri
                                 ^^^
 
 References:
-   class.js:7:9
-   7| var a = new A();
-              ^^^^^^^ [1]
+   class.js:1:7
+   1| class A {}
+            ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- class.js:10:21

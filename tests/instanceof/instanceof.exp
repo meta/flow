@@ -7,9 +7,9 @@ Cannot cast `a` to `empty` because `A` [1] is incompatible with `empty` [2]. [in
            ^
 
 References:
-   any.js:9:18
-    9| if (a instanceof A) {
-                        ^ [1]
+   any.js:1:7
+    1| class A {}
+             ^ [1]
    any.js:10:10
    10|     a as empty; // error A ~> empty
                 ^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `a` to `empty` because `P<any>` [1] is incompatible with `empty` [2]
            ^
 
 References:
-   any.js:12:18
-   12| if (a instanceof P) {
-                        ^ [1]
+   any.js:2:7
+    2| class P<X> {
+             ^ [1]
    any.js:13:10
    13|     a as empty; // error P ~> empty
                 ^^^^^ [2]
@@ -75,9 +75,9 @@ Cannot cast `self` to `empty` because `Self` [1] is incompatible with `empty` [2
          ^^^^
 
 References:
-   cyclic_super.js:12:21
-   12| declare const self: Self;
-                           ^^^^ [1]
+   cyclic_super.js:4:7
+    4| class Self extends SelfRecord {
+             ^^^^ [1]
    cyclic_super.js:19:11
    19|   self as empty; // error: Self ~> empty
                  ^^^^^ [2]
@@ -92,9 +92,9 @@ Cannot cast `self` to `empty` because `Self` [1] is incompatible with `empty` [2
          ^^^^
 
 References:
-   cyclic_super.js:12:21
-   12| declare const self: Self;
-                           ^^^^ [1]
+   cyclic_super.js:4:7
+    4| class Self extends SelfRecord {
+             ^^^^ [1]
    cyclic_super.js:23:11
    23|   self as empty; // error: Self ~> empty
                  ^^^^^ [2]
@@ -109,9 +109,9 @@ Cannot cast `self` to `empty` because `Self` [1] is incompatible with `empty` [2
          ^^^^
 
 References:
-   cyclic_super.js:12:21
-   12| declare const self: Self;
-                           ^^^^ [1]
+   cyclic_super.js:4:7
+    4| class Self extends SelfRecord {
+             ^^^^ [1]
    cyclic_super.js:28:11
    28|   self as empty; // error: Self ~> empty
                  ^^^^^ [2]
@@ -146,23 +146,6 @@ References:
    cyclic_super.js:4:7
     4| class Self extends SelfRecord {
              ^^^^ [1]
-   cyclic_super.js:47:13
-   47|   either as empty; // error: Self ~> empty
-                   ^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------- cyclic_super.js:47:3
-
-Cannot cast `either` to `empty` because `Self` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   cyclic_super.js:47:3
-   47|   either as empty; // error: Self ~> empty
-         ^^^^^^
-
-References:
-   cyclic_super.js:44:31
-   44| declare const either: LoopA | Self;
-                                     ^^^^ [1]
    cyclic_super.js:47:13
    47|   either as empty; // error: Self ~> empty
                    ^^^^^ [2]
@@ -278,9 +261,9 @@ Cannot cast `x` to `empty` because `B` [1] is incompatible with `empty` [2]. [in
             ^
 
 References:
-   instanceof.js:131:20
-   131|   if (x instanceof A.B) {
-                           ^^^ [1]
+   instanceof.js:127:9
+   127|   class B {}
+                ^ [1]
    instanceof.js:132:10
    132|     x as empty; //error
                  ^^^^^ [2]
@@ -413,9 +396,9 @@ Cannot cast `childOfSecondParent` to `empty` because `ChildOfSecondParent` [1] i
           ^^^^^^^^^^^^^^^^^^^
 
 References:
-   instanceof.js:219:36
-   219| declare const childOfSecondParent: ChildOfSecondParent;
-                                           ^^^^^^^^^^^^^^^^^^^ [1]
+   instanceof.js:215:11
+   215| interface ChildOfSecondParent extends FirstParent, SecondParent {
+                  ^^^^^^^^^^^^^^^^^^^ [1]
    instanceof.js:223:26
    223|   childOfSecondParent as empty; // error
                                  ^^^^^ [2]
@@ -432,15 +415,15 @@ Cannot cast `memberExtends` to `empty` because: [incompatible-type]
          ^^^^^^^^^^^^^
 
 References:
-   intersection.js:13:30
-   13| declare const memberExtends: Target & TextArea;
-                                    ^^^^^^ [1]
+   intersection.js:1:7
+    1| class Target {
+             ^^^^^^ [1]
    intersection.js:18:20
    18|   memberExtends as empty; // error
                           ^^^^^ [2]
-   intersection.js:13:39
-   13| declare const memberExtends: Target & TextArea;
-                                             ^^^^^^^^ [3]
+   intersection.js:5:7
+    5| class TextArea extends Target {
+             ^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:28:3
@@ -454,15 +437,15 @@ Cannot cast `interfaceMember` to `empty` because: [incompatible-type]
          ^^^^^^^^^^^^^^^
 
 References:
-   intersection.js:23:32
-   23| declare const interfaceMember: Labeled & TextArea;
-                                      ^^^^^^^ [1]
+   intersection.js:9:11
+    9| interface Labeled {
+                 ^^^^^^^ [1]
    intersection.js:28:22
    28|   interfaceMember as empty; // error
                             ^^^^^ [2]
-   intersection.js:23:42
-   23| declare const interfaceMember: Labeled & TextArea;
-                                                ^^^^^^^^ [3]
+   intersection.js:5:7
+    5| class TextArea extends Target {
+             ^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:37:3
@@ -493,15 +476,15 @@ Cannot cast `noMemberExtends` to `empty` because: [incompatible-type]
          ^^^^^^^^^^^^^^^
 
 References:
-   intersection.js:33:32
-   33| declare const noMemberExtends: Target & Labeled;
-                                      ^^^^^^ [1]
+   intersection.js:1:7
+    1| class Target {
+             ^^^^^^ [1]
    intersection.js:41:22
    41|   noMemberExtends as empty; // error
                             ^^^^^ [2]
-   intersection.js:33:41
-   33| declare const noMemberExtends: Target & Labeled;
-                                               ^^^^^^^ [3]
+   intersection.js:9:11
+    9| interface Labeled {
+                 ^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- mixed.js:4:5
@@ -513,9 +496,9 @@ Cannot cast `x` to `number` because `C` [1] is incompatible with `number` [2]. [
           ^
 
 References:
-   mixed.js:3:20
-   3|   if (x instanceof C) {
-                         ^ [1]
+   mixed.js:1:7
+   1| class C { }
+            ^ [1]
    mixed.js:4:10
    4|     x as number;
                ^^^^^^ [2]
@@ -526,13 +509,13 @@ Error --------------------------------------------------------------------------
 Cannot get `x.p` because property `p` is missing in `Object` [1]. [prop-missing]
 
    mixed.js:38:7
-   38|     x.p;
-             ^
+    38|     x.p;
+              ^
 
 References:
-   mixed.js:37:20
-   37|   if (x instanceof Object) {
-                          ^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- mixed.js:44:5
@@ -545,9 +528,9 @@ Cannot call `x` because a call signature declaring the expected parameter / retu
            ^
 
 References:
-   mixed.js:43:20
-   43|   if (x instanceof Function) {
-                          ^^^^^^^^ [1]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- objproto.js:4:3
@@ -568,4 +551,4 @@ References:
 
 
 
-Found 35 errors
+Found 34 errors

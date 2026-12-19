@@ -106,9 +106,9 @@ References:
    <BUILTINS>/lib.es2015.symbol.wellknown.js:188:56
    188|     [Symbol.match](string: string): RegExpMatchArray | null;
                                                                ^^^^ [1]
-   regexp.js:6:42
-     6| regExp[Symbol.match] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp` and it returns `RegExpMatchArray | null`
-                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/misc.js:236:11
+   236| interface Iterator<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- regexp.js:6:1
@@ -122,12 +122,12 @@ property `next` is missing in `RegExpMatchArray` [1] but exists in `Iterator<Reg
         ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:188:37
-   188|     [Symbol.match](string: string): RegExpMatchArray | null;
-                                            ^^^^^^^^^^^^^^^^ [1]
-   regexp.js:6:42
-     6| regExp[Symbol.match] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp` and it returns `RegExpMatchArray | null`
-                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2022.regexp.js:18:11
+    18| interface RegExpMatchArray {
+                  ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:236:11
+   236| interface Iterator<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- regexp.js:17:16
@@ -141,9 +141,9 @@ interface. [incompatible-type]
                       ^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2020.string.js:28:22
-   28|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
-                            ^^^^^^ [2]
+   <BUILTINS>/lib.es2024.regexp.js:18:11
+   18| interface RegExp {
+                 ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- regexp.js:19:16
@@ -160,9 +160,9 @@ References:
    regexp.js:18:24
    18| declare const pattern: string | RegExp;
                               ^^^^^^ [1]
-   <BUILTINS>/lib.es2020.string.js:28:22
-   28|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
-                            ^^^^^^ [2]
+   <BUILTINS>/lib.es2024.regexp.js:18:11
+   18| interface RegExp {
+                 ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- regexp.js:20:16
@@ -176,9 +176,9 @@ interface. [incompatible-type]
                       ^ [1]
 
 References:
-   <BUILTINS>/lib.es2020.string.js:28:22
-   28|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
-                            ^^^^^^ [2]
+   <BUILTINS>/lib.es2024.regexp.js:18:11
+   18| interface RegExp {
+                 ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- regexp.js:28:5
@@ -199,9 +199,9 @@ References:
    regexp.js:28:23
     28| "a".toLocaleLowerCase(1); // error
                               ^ [1]
-   <BUILTINS>/lib.es2020.intl.js:97:59
-    97|     type LocalesArgument = UnicodeBCP47LocaleIdentifier | Locale | readonly (UnicodeBCP47LocaleIdentifier | Locale)[] | undefined;
-                                                                  ^^^^^^ [2]
+   <BUILTINS>/lib.esnext.intl.js:30:15
+    30|     interface Locale {
+                      ^^^^^^ [2]
    <BUILTINS>/lib.es5.js:492:33
    492|     toLocaleLowerCase(locales?: string | string[]): string;
                                         ^^^^^^ [3]

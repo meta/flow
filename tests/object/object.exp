@@ -153,19 +153,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    obj.js:27:8
-    27| Object.freeze<{readonly c: number, ...}>({a: 42, b: 42}); // c does not exist
-               ^^^^^^
+   27| Object.freeze<{readonly c: number, ...}>({a: 42, b: 42}); // c does not exist
+              ^^^^^^
 
 References:
    obj.js:27:42
-    27| Object.freeze<{readonly c: number, ...}>({a: 42, b: 42}); // c does not exist
-                                                 ^^^^^^^^^^^^^^ [1]
+   27| Object.freeze<{readonly c: number, ...}>({a: 42, b: 42}); // c does not exist
+                                                ^^^^^^^^^^^^^^ [1]
    obj.js:27:15
-    27| Object.freeze<{readonly c: number, ...}>({a: 42, b: 42}); // c does not exist
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:221:22
-   221|     freeze<T extends Function>(f: T): T;
-                             ^^^^^^^^ [3]
+   27| Object.freeze<{readonly c: number, ...}>({a: 42, b: 42}); // c does not exist
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.esnext.decorators.js:25:11
+   25| interface Function {
+                 ^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------------ obj.js:28:1

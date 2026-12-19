@@ -11,9 +11,9 @@ References:
    forwardRef.js:11:12
    11| const _a = <FancyButton />; // Error, missing foo
                   ^^^^^^^^^^^^^^^ [1]
-   forwardRef.js:5:38
-    5| const FancyButton = React.forwardRef<Props, ButtonInstance>((props, ref) => (
-                                            ^^^^^ [2]
+   forwardRef.js:4:14
+    4| type Props = {readonly foo: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- forwardRef.js:13:13
@@ -30,9 +30,9 @@ References:
    forwardRef.js:13:12
    13| const _c = <FancyButton foo={3} bar={3} />; // Error bar, not allowed in exact props
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   forwardRef.js:5:38
-    5| const FancyButton = React.forwardRef<Props, ButtonInstance>((props, ref) => (
-                                            ^^^^^ [2]
+   forwardRef.js:4:14
+    4| type Props = {readonly foo: number};
+                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- forwardRef.js:19:38
@@ -49,12 +49,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                               ^^^^^^
 
 References:
-   forwardRef.js:5:45
-      5| const FancyButton = React.forwardRef<Props, ButtonInstance>((props, ref) => (
-                                                     ^^^^^^^^^^^^^^ [1]
-   forwardRef.js:18:32
-     18| const badRef = React.createRef<DivInstance>();
-                                        ^^^^^^^^^^^ [2]
+   flow-typed/jsx.js:1:21
+      1| declare opaque type CommonInstance;
+                             ^^^^^^^^^^^^^^ [1]
+   flow-typed/jsx.js:2:21
+      2| declare opaque type DivInstance: CommonInstance;
+                             ^^^^^^^^^^^ [2]
    <BUILTINS>/react.js:1445:28
    1445|     ): React$RefObject<T | null>;
                                     ^^^^ [3]
@@ -74,12 +74,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   forwardRef.js:5:45
-    5| const FancyButton = React.forwardRef<Props, ButtonInstance>((props, ref) => (
-                                                   ^^^^^^^^^^^^^^ [1]
-   forwardRef.js:22:49
-   22| const _g = <FancyButton foo={3} ref={(x: null | DivInstance) => { x }} />; // Incorrect ref type
-                                                       ^^^^^^^^^^^ [2]
+   flow-typed/jsx.js:1:21
+    1| declare opaque type CommonInstance;
+                           ^^^^^^^^^^^^^^ [1]
+   flow-typed/jsx.js:2:21
+    2| declare opaque type DivInstance: CommonInstance;
+                           ^^^^^^^^^^^ [2]
    forwardRef.js:22:42
    22| const _g = <FancyButton foo={3} ref={(x: null | DivInstance) => { x }} />; // Incorrect ref type
                                                 ^^^^ [3]
@@ -99,15 +99,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                          ^^^^^^^^^^^
 
 References:
-   forwardRef.js:28:20
-   28|   ButtonInstance | AInstance,
-                          ^^^^^^^^^ [1]
-   forwardRef.js:41:37
-   41| const badUnionRef = React.createRef<ButtonInstance | DivInstance>();
-                                           ^^^^^^^^^^^^^^ [2]
-   forwardRef.js:41:54
-   41| const badUnionRef = React.createRef<ButtonInstance | DivInstance>();
-                                                            ^^^^^^^^^^^ [3]
+   flow-typed/jsx.js:1:21
+    1| declare opaque type CommonInstance;
+                           ^^^^^^^^^^^^^^ [1]
+   flow-typed/jsx.js:3:21
+    3| declare opaque type ButtonInstance: CommonInstance;
+                           ^^^^^^^^^^^^^^ [2]
+   flow-typed/jsx.js:2:21
+    2| declare opaque type DivInstance: CommonInstance;
+                           ^^^^^^^^^^^ [3]
 
 
 

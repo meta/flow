@@ -1,11 +1,11 @@
-Error -------------------------------------------------------------------------------- union_enum_representative.js:21:3
+Error ------------------------------------------------------------------------------- union_enum_representative.js:20:24
 
 Cannot call `createObjectFrom` because in type argument `TKey` > at least one member of
 `38 | 40 | 37 | 39 | 36 | 35` [1]: `38` [2] is incompatible with `string` [3]. [incompatible-type]
 
-   union_enum_representative.js:21:3
-   21|   Keys.UP,
-         ^^^^^^^
+   union_enum_representative.js:20:24
+   20| const navigationKeys = createObjectFrom([
+                              ^^^^^^^^^^^^^^^^
 
 References:
    union_enum_representative.js:13:35
@@ -19,14 +19,14 @@ References:
                                                       ^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------- union_enum_representative.js:30:38
+Error ------------------------------------------------------------------------------- union_enum_representative.js:30:20
 
 Cannot call `createObjectFrom` because in type argument `TKey` > at least one member of `36 | 35` [1]: `36` [2] is
 incompatible with `string` [3]. [incompatible-type]
 
-   union_enum_representative.js:30:38
+   union_enum_representative.js:30:20
    30| const deleteKeys = createObjectFrom([Keys.HOME, Keys.END]);
-                                            ^^^^^^^^^
+                          ^^^^^^^^^^^^^^^^
 
 References:
    union_enum_representative.js:13:35
@@ -156,20 +156,23 @@ References:
 
 Error ------------------------------------------------------------------------------- union_enum_representative.js:57:13
 
-Cannot call `needsNumber` with `combined` bound to `x` because in at least one member of `A` [1]: `"a1"` [1] is
-incompatible with `number` [2]. [incompatible-type]
+Cannot call `needsNumber` with `combined` bound to `x` because in at least one member of `A` [1]: `"a1"` [2] is
+incompatible with `number` [3]. [incompatible-type]
 
    union_enum_representative.js:57:13
    57| needsNumber(combined);
                    ^^^^^^^^
 
 References:
-   union_enum_representative.js:56:25
-   56| declare const combined: A | B;
-                               ^ [1]
+   union_enum_representative.js:53:10
+   53| type A = 'a1' | 'a2' | 'a3';
+                ^^^^^^^^^^^^^^^^^^ [1]
+   union_enum_representative.js:53:10
+   53| type A = 'a1' | 'a2' | 'a3';
+                ^^^^ [2]
    union_enum_representative.js:55:33
    55| declare function needsNumber(x: number): void;
-                                       ^^^^^^ [2]
+                                       ^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------- union_enum_representative.js:63:1

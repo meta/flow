@@ -69,9 +69,9 @@ Cannot assign `'x'` to `badItem` because `"x"` [1] is incompatible with `Local` 
                                  ^^^ [1]
 
 References:
-   consumer.ts:25:16
-   25| const badItem: API.Item = 'x'; // ERROR
-                      ^^^^^^^^ [2]
+   standalone.d.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:26:39
@@ -83,9 +83,9 @@ Cannot assign `'x'` to `badInlineItem` because `"x"` [1] is incompatible with `L
                                              ^^^ [1]
 
 References:
-   consumer.ts:26:22
-   26| const badInlineItem: API.InlineItem = 'x'; // ERROR
-                            ^^^^^^^^^^^^^^ [2]
+   standalone.d.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:27:37
@@ -97,9 +97,9 @@ Cannot assign `'x'` to `badPlainItem` because `"x"` [1] is incompatible with `Lo
                                            ^^^ [1]
 
 References:
-   consumer.ts:27:21
-   27| const badPlainItem: API.PlainItem = 'x'; // ERROR
-                           ^^^^^^^^^^^^^ [2]
+   standalone.d.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.ts:28:5
@@ -205,9 +205,9 @@ Cannot assign `1` to `badTypeItem` because `1` [1] is incompatible with `Local` 
                                        ^ [1]
 
 References:
-   consumer.ts:49:20
-   49| const badTypeItem: Types.Item = 1; // ERROR
-                          ^^^^^^^^^^ [2]
+   standalone.d.ts:28:16
+   28|   type Local = string;
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:50:45
@@ -219,9 +219,9 @@ Cannot assign `1` to `badTypeInlineItem` because `1` [1] is incompatible with `L
                                                    ^ [1]
 
 References:
-   consumer.ts:50:26
-   50| const badTypeInlineItem: Types.InlineItem = 1; // ERROR
-                                ^^^^^^^^^^^^^^^^ [2]
+   standalone.d.ts:28:16
+   28|   type Local = string;
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.ts:51:1
@@ -261,9 +261,9 @@ Cannot assign `1` to `badShadowItem` because `1` [1] is incompatible with `Local
                                           ^ [1]
 
 References:
-   consumer.ts:56:22
-   56| const badShadowItem: Shadow.Item = 1; // ERROR
-                            ^^^^^^^^^^^ [2]
+   standalone.d.ts:36:16
+   36|   type Local = string;
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:58:44
@@ -275,9 +275,9 @@ Cannot assign `'x'` to `badForwardItem` because `"x"` [1] is incompatible with `
                                                   ^^^ [1]
 
 References:
-   consumer.ts:58:23
-   58| const badForwardItem: Shadow.ForwardItem = 'x'; // ERROR
-                             ^^^^^^^^^^^^^^^^^^ [2]
+   standalone.d.ts:39:16
+   39|   type Later = boolean;
+                      ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:60:60
@@ -289,9 +289,9 @@ Cannot assign `'x'` to `badImplicitForwardItem` because `"x"` [1] is incompatibl
                                                                   ^^^ [1]
 
 References:
-   consumer.ts:60:31
-   60| const badImplicitForwardItem: Shadow.ImplicitForwardItem = 'x'; // ERROR
-                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   standalone.d.ts:39:16
+   39|   type Later = boolean;
+                      ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:62:20
@@ -348,9 +348,9 @@ Cannot assign `'x'` to `badFunctionItem` because `"x"` [1] is incompatible with 
                                                  ^^^ [1]
 
 References:
-   consumer.ts:70:24
-   70| const badFunctionItem: FunctionAPI.Item = 'x'; // ERROR
-                              ^^^^^^^^^^^^^^^^ [2]
+   merged.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.ts:78:17
@@ -408,24 +408,21 @@ Cannot assign `'x'` to `badClassItem` because `"x"` [1] is incompatible with `Lo
                                            ^^^ [1]
 
 References:
-   consumer.ts:88:21
-   88| const badClassItem: ClassAPI.Item = 'x'; // ERROR
-                           ^^^^^^^^^^^^^ [2]
+   merged.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- consumer.ts:92:1
+Error ------------------------------------------------------------------------------------------------ consumer.ts:92:16
 
 Cannot cast `(new RuntimeAPI(...)).field` to `number` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   consumer.ts:92:1
-   92| new RuntimeAPI('x').field satisfies number; // ERROR
-       ^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    consumer.ts:92:16
    92| new RuntimeAPI('x').field satisfies number; // ERROR
                       ^^^ [1]
+
+References:
    consumer.ts:92:37
    92| new RuntimeAPI('x').field satisfies number; // ERROR
                                            ^^^^^^ [2]
@@ -577,9 +574,9 @@ Cannot assign `'x'` to `badItem` because `"x"` [1] is incompatible with `Local` 
                                  ^^^ [1]
 
 References:
-   local.ts:29:16
-   29| const badItem: API.Item = 'x'; // ERROR
-                      ^^^^^^^^ [2]
+   local.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.ts:30:5
@@ -676,9 +673,9 @@ Cannot assign `1` to `badTypeItem` because `1` [1] is incompatible with `Local` 
                                           ^ [1]
 
 References:
-   local.ts:55:20
-   55| const badTypeItem: TypeOnly.Item = 1; // ERROR
-                          ^^^^^^^^^^^^^ [2]
+   local.ts:51:16
+   51|   type Local = string;
+                      ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.ts:56:1
@@ -764,9 +761,9 @@ Cannot assign `'x'` to `badItem` because `"x"` [1] is incompatible with `Local` 
                                  ^^^ [1]
 
 References:
-   merged.ts:33:16
-   33| const badItem: API.Item = 'x'; // ERROR
-                      ^^^^^^^^ [2]
+   merged.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- merged.ts:34:39
@@ -778,9 +775,9 @@ Cannot assign `'x'` to `badInlineItem` because `"x"` [1] is incompatible with `L
                                              ^^^ [1]
 
 References:
-   merged.ts:34:22
-   34| const badInlineItem: API.InlineItem = 'x'; // ERROR
-                            ^^^^^^^^^^^^^^ [2]
+   merged.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- merged.ts:35:5
@@ -794,9 +791,9 @@ Cannot get `API.Item` because property `Item` is missing in
            ^^^^
 
 References:
-   merged.ts:13:21
+   merged.ts:13:1
    13| declare function API(s: string): number;
-                           ^^^^^^^^^^^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- merged.ts:39:1
@@ -825,9 +822,9 @@ Cannot assign `'x'` to `badBeforeItem` because `"x"` [1] is incompatible with `L
                                           ^^^ [1]
 
 References:
-   merged.ts:51:22
-   51| const badBeforeItem: Before.Item = 'x'; // ERROR
-                            ^^^^^^^^^^^ [2]
+   merged.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- merged.ts:58:17
@@ -854,9 +851,9 @@ Cannot assign `'x'` to `badClassItem` because `"x"` [1] is incompatible with `Lo
                                            ^^^ [1]
 
 References:
-   merged.ts:70:21
-   70| const badClassItem: ClassAPI.Item = 'x'; // ERROR
-                           ^^^^^^^^^^^^^ [2]
+   merged.ts:9:14
+    9| type Local = number;
+                    ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- merged.ts:71:10
@@ -924,19 +921,16 @@ References:
                                 ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- merged.ts:93:1
+Error -------------------------------------------------------------------------------------------------- merged.ts:93:16
 
 Cannot cast `(new RuntimeAPI(...)).field` to `number` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   merged.ts:93:1
-   93| new RuntimeAPI('x').field satisfies number; // ERROR
-       ^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
    merged.ts:93:16
    93| new RuntimeAPI('x').field satisfies number; // ERROR
                       ^^^ [1]
+
+References:
    merged.ts:93:37
    93| new RuntimeAPI('x').field satisfies number; // ERROR
                                            ^^^^^^ [2]

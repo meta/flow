@@ -132,9 +132,9 @@ Cannot cast `umd` to `string` because `T` [1] is incompatible with `string` [2].
       ^^^
 
 References:
-   umd_consumer.js:1:20
-   1| declare const umd: UmdGlobal.T;
-                         ^^^^^^^^^^^ [1]
+   umd.d.ts:1:25
+   1| export declare type T = number;
+                              ^^^^^^ [1]
    umd_consumer.js:2:8
    2| umd as string; // ERROR
              ^^^^^^ [2]
@@ -218,9 +218,9 @@ Cannot cast `umd` to `string` because `T` [1] is incompatible with `string` [2].
       ^^^
 
 References:
-   umd_consumer.js:1:20
-   1| declare const umd: UmdGlobal.T;
-                         ^^^^^^^^^^^ [1]
+   umd_z.d.ts:1:25
+   1| export declare type T = number;
+                              ^^^^^^ [1]
    umd_consumer.js:2:8
    2| umd as string; // ERROR
              ^^^^^^ [2]
@@ -240,9 +240,9 @@ Cannot cast `umd` to `number` because `T` [1] is incompatible with `number` [2].
       ^^^
 
 References:
-   umd_consumer.js:1:20
-   1| declare const umd: UmdGlobal.T;
-                         ^^^^^^^^^^^ [1]
+   umd.d.ts:1:25
+   1| export declare type T = string;
+                              ^^^^^^ [1]
    umd_consumer.js:2:8
    2| umd as number; // ERROR
              ^^^^^^ [2]

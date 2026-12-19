@@ -7,9 +7,9 @@ Cannot cast `elements[index]` to `number` because `Element` [1] is incompatible 
        ^^^^^^^^^^^^^^^
 
 References:
-   test.js:8:44
-    8| const elements = document.querySelectorAll<Element>('*');
-                                                  ^^^^^^^ [1]
+   <BUILTINS>/react.global.d.ts:56:11
+   56| interface Element {}
+                 ^^^^^^^ [1]
    test.js:15:20
    15| elements[index] as number; // ERROR
                           ^^^^^^ [2]
@@ -25,9 +25,9 @@ Cannot cast `htmlElements[index]` to `number` because `HTMLElement` [1] is incom
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:9:48
-    9| const htmlElements = document.querySelectorAll<HTMLElement>('*');
-                                                      ^^^^^^^^^^^ [1]
+   <BUILTINS>/react.global.d.ts:59:11
+   59| interface HTMLElement extends Element {}
+                 ^^^^^^^^^^^ [1]
    test.js:16:24
    16| htmlElements[index] as number; // ERROR
                               ^^^^^^ [2]
@@ -63,9 +63,9 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   test.js:6:24
-     6| const promise: Promise<HTMLDivElement> = Promise.resolve(element);
-                               ^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.global.d.ts:72:11
+    72| interface HTMLDivElement extends HTMLElement {}
+                  ^^^^^^^^^^^^^^ [2]
    test.js:32:20
     32| promise as Promise<string>; // ERROR
                            ^^^^^^ [3]
@@ -76,16 +76,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `form[0]` to `number` because `Element` [1] is incompatible with `number` [2]. [incompatible-type]
 
    test.js:37:1
-      37| form[0] as number; // ERROR
-          ^^^^^^^
+   37| form[0] as number; // ERROR
+       ^^^^^^^
 
 References:
-   <BUILTINS>/lib.dom.d.ts:18210:22
-   18210|     [index: number]: Element;
-                               ^^^^^^^ [1]
+   <BUILTINS>/react.global.d.ts:56:11
+   56| interface Element {}
+                 ^^^^^^^ [1]
    test.js:37:12
-      37| form[0] as number; // ERROR
-                     ^^^^^^ [2]
+   37| form[0] as number; // ERROR
+                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:42:1

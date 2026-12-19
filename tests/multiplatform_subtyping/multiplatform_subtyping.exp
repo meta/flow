@@ -1,4 +1,4 @@
-Error --------------------------------------------------------------------------------------------- classes.ios.js:47:65
+Error --------------------------------------------------------------------------------------------- classes.ios.js:43:15
 
 Cannot conform to common interface module because in property `SameShapeDifferentNominalHierarchy`:
 `SameShapeDifferentNominalHierarchy22` [1] is incompatible with `SameShapeDifferentNominalHierarchy2` [2].
@@ -6,14 +6,37 @@ Cannot conform to common interface module because in property `SameShapeDifferen
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   classes.ios.js:47:65
-   47| declare export class SameShapeDifferentNominalHierarchy extends SameShapeDifferentNominalHierarchy22 { // error
-                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   classes.ios.js:43:15
+   43| declare class SameShapeDifferentNominalHierarchy22 extends SameShapeDifferentNominalHierarchy11 {
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   classes.js.flow:44:65
-   44| declare export class SameShapeDifferentNominalHierarchy extends SameShapeDifferentNominalHierarchy2 {
-                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   classes.js.flow:40:15
+   40| declare class SameShapeDifferentNominalHierarchy2 extends SameShapeDifferentNominalHierarchy1 {
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- classes.ios.js:52:22
+
+Cannot conform to common interface module because in property `generic1` > type argument `T1` [1]: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
+
+   classes.ios.js:52:22
+   52| declare export class Generic<T1> {
+                            ^^^^^^^
+
+References:
+   classes.ios.js:52:30
+   52| declare export class Generic<T1> {
+                                    ^^ [1]
+   classes.ios.js:73:40
+   73| declare export const generic1: Generic<string>; // error
+                                              ^^^^^^ [2]
+   classes.js.flow:70:40
+   70| declare export const generic1: Generic<number>;
+                                              ^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- classes.ios.js:65:22
@@ -21,6 +44,24 @@ Error --------------------------------------------------------------------------
 Cannot conform to common interface module because in property `GenericDifferentSizedTypeParametersError1`:
 `GenericDifferentSizedTypeParametersError1<unknown, unknown>` [1] is incompatible with
 `GenericDifferentSizedTypeParametersError1<T2>` [2]. [incompatible-type]
+
+Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
+
+   classes.ios.js:65:22
+   65| declare export class GenericDifferentSizedTypeParametersError1<T1, T2> { // error
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   classes.js.flow:62:22
+   62| declare export class GenericDifferentSizedTypeParametersError1<T2> {
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- classes.ios.js:65:22
+
+Cannot conform to common interface module because in property `generic2`:
+`GenericDifferentSizedTypeParametersError1<string, string>` [1] is incompatible with
+`GenericDifferentSizedTypeParametersError1<number>` [2]. [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
@@ -52,45 +93,7 @@ References:
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- classes.ios.js:73:40
-
-Cannot conform to common interface module because in property `generic1` > type argument `T1` [1]: `string` [2] is
-incompatible with `number` [3]. [incompatible-type]
-
-Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
-
-   classes.ios.js:73:40
-   73| declare export const generic1: Generic<string>; // error
-                                              ^^^^^^ [2]
-
-References:
-   classes.ios.js:52:30
-   52| declare export class Generic<T1> {
-                                    ^^ [1]
-   classes.js.flow:70:40
-   70| declare export const generic1: Generic<number>;
-                                              ^^^^^^ [3]
-
-
-Error --------------------------------------------------------------------------------------------- classes.ios.js:74:32
-
-Cannot conform to common interface module because in property `generic2`:
-`GenericDifferentSizedTypeParametersError1<string, string>` [1] is incompatible with
-`GenericDifferentSizedTypeParametersError1<number>` [2]. [incompatible-type]
-
-Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
-
-   classes.ios.js:74:32
-   74| declare export const generic2: GenericDifferentSizedTypeParametersError1<string, string>; // error
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-References:
-   classes.js.flow:71:32
-   71| declare export const generic2: GenericDifferentSizedTypeParametersError1<number>;
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------- classes.ios.js:75:32
+Error --------------------------------------------------------------------------------------------- classes.ios.js:69:22
 
 Cannot conform to common interface module because in property `generic3`:
 `GenericDifferentSizedTypeParametersError2<string>` [1] is incompatible with
@@ -98,14 +101,14 @@ Cannot conform to common interface module because in property `generic3`:
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   classes.ios.js:75:32
-   75| declare export const generic3: GenericDifferentSizedTypeParametersError2<string>; // error
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   classes.ios.js:69:22
+   69| declare export class GenericDifferentSizedTypeParametersError2<T1> { // error
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   classes.js.flow:72:32
-   72| declare export const generic3: GenericDifferentSizedTypeParametersError2<number, number>;
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   classes.js.flow:66:22
+   66| declare export class GenericDifferentSizedTypeParametersError2<T1, T2> {
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- classes.ios.js:3:22
@@ -212,19 +215,19 @@ References:
                 ^^^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------------------- classes.ios.js:30:41
+Error --------------------------------------------------------------------------------------------- classes.ios.js:26:15
 
 Cannot implement `BadDeepHierarchy1` [1] with `BadDeepHierarchy1` because in property `foo`: `number` [2] is
 incompatible with `boolean` [3]. [incompatible-type]
 
-   classes.ios.js:30:41
-   30| declare class BadDeepHierarchy2 extends BadDeepHierarchy1 { // error
-                                               ^^^^^^^^^^^^^^^^^
+   classes.ios.js:26:15
+   26| declare class BadDeepHierarchy1 {
+                     ^^^^^^^^^^^^^^^^^
 
 References:
-   classes.js.flow:27:41
-   27| declare class BadDeepHierarchy2 extends BadDeepHierarchy1 {
-                                               ^^^^^^^^^^^^^^^^^ [1]
+   classes.js.flow:23:15
+   23| declare class BadDeepHierarchy1 {
+                     ^^^^^^^^^^^^^^^^^ [1]
    classes.ios.js:27:10
    27|   foo(): number; /* boolean in interface file */
                 ^^^^^^ [2]
@@ -233,25 +236,67 @@ References:
                 ^^^^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------------------- classes.ios.js:30:41
+Error --------------------------------------------------------------------------------------------- classes.ios.js:26:15
 
 Cannot implement `BadDeepHierarchy1` [1] with `BadDeepHierarchy1` because in property `s1` > the return value:
 `number` [2] is incompatible with `boolean` [3]. [incompatible-type]
 
-   classes.ios.js:30:41
-   30| declare class BadDeepHierarchy2 extends BadDeepHierarchy1 { // error
-                                               ^^^^^^^^^^^^^^^^^
+   classes.ios.js:26:15
+   26| declare class BadDeepHierarchy1 {
+                     ^^^^^^^^^^^^^^^^^
 
 References:
-   classes.js.flow:27:41
-   27| declare class BadDeepHierarchy2 extends BadDeepHierarchy1 {
-                                               ^^^^^^^^^^^^^^^^^ [1]
+   classes.js.flow:23:15
+   23| declare class BadDeepHierarchy1 {
+                     ^^^^^^^^^^^^^^^^^ [1]
    classes.ios.js:28:16
    28|   static s1(): number; /* boolean in interface file */
                       ^^^^^^ [2]
    classes.js.flow:25:16
    25|   static s1(): boolean;
                       ^^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- classes.ios.js:30:15
+
+Cannot implement `BadDeepHierarchy2` [1] with `BadDeepHierarchy2` because in property `bar`: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+   classes.ios.js:30:15
+   30| declare class BadDeepHierarchy2 extends BadDeepHierarchy1 { // error
+                     ^^^^^^^^^^^^^^^^^
+
+References:
+   classes.js.flow:27:15
+   27| declare class BadDeepHierarchy2 extends BadDeepHierarchy1 {
+                     ^^^^^^^^^^^^^^^^^ [1]
+   classes.ios.js:31:10
+   31|   bar(): string; /* number in interface file */
+                ^^^^^^ [2]
+   classes.js.flow:28:10
+   28|   bar(): number;
+                ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- classes.ios.js:30:15
+
+Cannot implement `BadDeepHierarchy2` [1] with `BadDeepHierarchy2` because in property `s2` > the return value:
+`string` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   classes.ios.js:30:15
+   30| declare class BadDeepHierarchy2 extends BadDeepHierarchy1 { // error
+                     ^^^^^^^^^^^^^^^^^
+
+References:
+   classes.js.flow:27:15
+   27| declare class BadDeepHierarchy2 extends BadDeepHierarchy1 {
+                     ^^^^^^^^^^^^^^^^^ [1]
+   classes.ios.js:32:16
+   32|   static s2(): string; /* number in interface file */
+                      ^^^^^^ [2]
+   classes.js.flow:29:16
+   29|   static s2(): number;
+                      ^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- classes.ios.js:34:22
@@ -296,46 +341,25 @@ References:
                       ^^^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------------------- classes.ios.js:34:47
+Error --------------------------------------------------------------------------------------------- classes.ios.js:52:22
 
-Cannot implement `BadDeepHierarchy2` [1] with `BadDeepHierarchy2` because in property `bar`: `string` [2] is
-incompatible with `number` [3]. [incompatible-type]
+Cannot implement `Generic<number>` [1] with `Generic` because in property `foo`: `string` [2] is incompatible with
+`number` [3]. [incompatible-type]
 
-   classes.ios.js:34:47
-   34| declare export class BadDeepHierarchy extends BadDeepHierarchy2 { // error
-                                                     ^^^^^^^^^^^^^^^^^
-
-References:
-   classes.js.flow:31:47
-   31| declare export class BadDeepHierarchy extends BadDeepHierarchy2 {
-                                                     ^^^^^^^^^^^^^^^^^ [1]
-   classes.ios.js:31:10
-   31|   bar(): string; /* number in interface file */
-                ^^^^^^ [2]
-   classes.js.flow:28:10
-   28|   bar(): number;
-                ^^^^^^ [3]
-
-
-Error --------------------------------------------------------------------------------------------- classes.ios.js:34:47
-
-Cannot implement `BadDeepHierarchy2` [1] with `BadDeepHierarchy2` because in property `s2` > the return value:
-`string` [2] is incompatible with `number` [3]. [incompatible-type]
-
-   classes.ios.js:34:47
-   34| declare export class BadDeepHierarchy extends BadDeepHierarchy2 { // error
-                                                     ^^^^^^^^^^^^^^^^^
+   classes.ios.js:52:22
+   52| declare export class Generic<T1> {
+                            ^^^^^^^
 
 References:
-   classes.js.flow:31:47
-   31| declare export class BadDeepHierarchy extends BadDeepHierarchy2 {
-                                                     ^^^^^^^^^^^^^^^^^ [1]
-   classes.ios.js:32:16
-   32|   static s2(): string; /* number in interface file */
-                      ^^^^^^ [2]
-   classes.js.flow:29:16
-   29|   static s2(): number;
-                      ^^^^^^ [3]
+   classes.js.flow:49:22
+   49| declare export class Generic<T2> {
+                            ^^^^^^^ [1]
+   classes.ios.js:73:40
+   73| declare export const generic1: Generic<string>; // error
+                                              ^^^^^^ [2]
+   classes.js.flow:70:40
+   70| declare export const generic1: Generic<number>;
+                                              ^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- classes.ios.js:56:22
@@ -351,9 +375,9 @@ References:
    classes.js.flow:53:22
    53| declare export class GenericVsNonGeneric<T1> {
                             ^^^^^^^^^^^^^^^^^^^ [1]
-   classes.ios.js:57:10
-   57|   foo(): T1;
-                ^^ [2]
+   classes.ios.js:56:42
+   56| declare export class GenericVsNonGeneric<T1> { // error
+                                                ^^ [2]
    classes.js.flow:54:10
    54|   foo(): number;
                 ^^^^^^ [3]
@@ -396,9 +420,9 @@ References:
    classes.js.flow:57:22
    57| declare export class GenericSwitchedTparams<T1, T2> {
                             ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   classes.ios.js:62:10
-   62|   bar(): T2;
-                ^^ [2]
+   classes.ios.js:60:49
+   60| declare export class GenericSwitchedTparams<T1, T2> { // error
+                                                       ^^ [2]
    classes.js.flow:59:10
    59|   bar(): T1;
                 ^^ [3]
@@ -420,9 +444,9 @@ References:
    classes.js.flow:57:22
    57| declare export class GenericSwitchedTparams<T1, T2> {
                             ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   classes.js.flow:59:10
-   59|   bar(): T1;
-                ^^ [2]
+   classes.ios.js:60:45
+   60| declare export class GenericSwitchedTparams<T1, T2> { // error
+                                                   ^^ [2]
    classes.ios.js:62:10
    62|   bar(): T2;
                 ^^ [3]
@@ -441,9 +465,9 @@ References:
    classes.js.flow:57:22
    57| declare export class GenericSwitchedTparams<T1, T2> {
                             ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   classes.ios.js:61:10
-   61|   foo(): T1;
-                ^^ [2]
+   classes.ios.js:60:45
+   60| declare export class GenericSwitchedTparams<T1, T2> { // error
+                                                   ^^ [2]
    classes.js.flow:58:10
    58|   foo(): T2;
                 ^^ [3]
@@ -465,30 +489,12 @@ References:
    classes.js.flow:57:22
    57| declare export class GenericSwitchedTparams<T1, T2> {
                             ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   classes.js.flow:58:10
-   58|   foo(): T2;
-                ^^ [2]
+   classes.ios.js:60:49
+   60| declare export class GenericSwitchedTparams<T1, T2> { // error
+                                                       ^^ [2]
    classes.ios.js:61:10
    61|   foo(): T1;
                 ^^ [3]
-
-
-Error --------------------------------------------------------------------------------------------- classes.ios.js:73:40
-
-Cannot implement `Generic<number>` [1] with `Generic` because in property `foo`: `string` [2] is incompatible with
-`number` [3]. [incompatible-type]
-
-   classes.ios.js:73:40
-   73| declare export const generic1: Generic<string>; // error
-                                              ^^^^^^ [2]
-
-References:
-   classes.js.flow:70:32
-   70| declare export const generic1: Generic<number>;
-                                      ^^^^^^^^^^^^^^^ [1]
-   classes.js.flow:70:40
-   70| declare export const generic1: Generic<number>;
-                                              ^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- component.ios.js:1:26
@@ -545,6 +551,23 @@ References:
                            ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------- enums.ios.js:11:21
+
+Cannot conform to common interface module because in property `fooBar`: `FooBad` [1] is incompatible with `FooBad` [2].
+[incompatible-type]
+
+Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
+
+   enums.ios.js:11:21
+   11| declare export enum FooBad { // error
+                           ^^^^^^ [1]
+
+References:
+   enums.js.flow:11:21
+   11| declare export enum FooBad {
+                           ^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------------------------------- enums.ios.js:16:13
 
 Cannot conform to common interface module because in property `BarBad1` > the enum's representation type: `number` [1]
@@ -579,214 +602,209 @@ References:
                    ^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- enums.ios.js:32:30
-
-Cannot conform to common interface module because in property `fooBar`: `FooBad` [1] is incompatible with `FooBad` [2].
-[incompatible-type]
-
-Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
-
-   enums.ios.js:32:30
-   32| declare export const fooBar: FooBad; // error
-                                    ^^^^^^ [1]
-
-References:
-   enums.js.flow:32:30
-   32| declare export const fooBar: FooBad;
-                                    ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------- enums.ios.js:35:31
+Error ----------------------------------------------------------------------------------------------- enums.ios.js:21:13
 
 Cannot conform to common interface module because in property `barBad2`: `BarBad2` [1] is incompatible with
 `BarBad2` [2]. [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   enums.ios.js:35:31
-   35| declare export const barBad2: BarBad2; // error
-                                     ^^^^^^^ [1]
+   enums.ios.js:21:13
+   21| export enum BarBad2 { // error
+                   ^^^^^^^ [1]
 
 References:
-   enums.js.flow:35:31
-   35| declare export const barBad2: BarBad2;
-                                     ^^^^^^^ [2]
+   enums.js.flow:21:13
+   21| export enum BarBad2 {
+                   ^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- enums.ios.js:36:30
+Error ------------------------------------------------------------------------------------------------ enums.ios.js:26:6
 
 Cannot conform to common interface module because in property `bazBad`: `BazBadNotExported` [1] is incompatible with
 `BazBadNotExported` [2]. [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   enums.ios.js:36:30
-   36| declare export const bazBad: BazBadNotExported; // error
-                                    ^^^^^^^^^^^^^^^^^ [1]
+   enums.ios.js:26:6
+   26| enum BazBadNotExported {
+            ^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   enums.js.flow:36:30
-   36| declare export const bazBad: BazBadNotExported;
-                                    ^^^^^^^^^^^^^^^^^ [2]
+   enums.js.flow:26:6
+   26| enum BazBadNotExported {
+            ^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ opaque_type.ios.js:9:26
+Error ------------------------------------------------------------------------------------------ opaque_type.ios.js:3:41
 
 Cannot conform to common interface module because in property `o3` > : `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   opaque_type.ios.js:9:26
-   9| declare export const o3: OpaqueType3; // error: string ~> number
-                               ^^^^^^^^^^^ [1]
+   opaque_type.ios.js:3:41
+   3| declare export opaque type OpaqueType3: string;
+                                              ^^^^^^ [1]
 
 References:
-   opaque_type.js.flow:9:26
-   9| declare export const o3: OpaqueType3;
-                               ^^^^^^^^^^^ [2]
+   opaque_type.js.flow:3:41
+   3| declare export opaque type OpaqueType3: number;
+                                              ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:10:26
+Error ------------------------------------------------------------------------------------------ opaque_type.ios.js:4:41
 
 Cannot conform to common interface module because in property `o4` > : `unknown` [1] is incompatible with `string` [2].
 [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   opaque_type.ios.js:10:26
-   10| declare export const o4: OpaqueType4; // error: mixed ~> string (invariant subtyping)
-                                ^^^^^^^^^^^ [2]
+   opaque_type.ios.js:4:41
+   4| declare export opaque type OpaqueType4: string;
+                                              ^^^^^^ [2]
 
 References:
-   opaque_type.js.flow:10:26
-   10| declare export const o4: OpaqueType4;
-                                ^^^^^^^^^^^ [1]
+   opaque_type.js.flow:4:28
+   4| declare export opaque type OpaqueType4;
+                                 ^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:11:26
+Error ------------------------------------------------------------------------------------------ opaque_type.ios.js:5:28
 
 Cannot conform to common interface module because in property `o5` > : `unknown` [1] is incompatible with `number` [2].
 [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   opaque_type.ios.js:11:26
-   11| declare export const o5: OpaqueType5; // error: mixed ~> number
-                                ^^^^^^^^^^^ [1]
+   opaque_type.ios.js:5:28
+   5| declare export opaque type OpaqueType5;
+                                 ^^^^^^^^^^^ [1]
 
 References:
-   opaque_type.js.flow:11:26
-   11| declare export const o5: OpaqueType5;
-                                ^^^^^^^^^^^ [2]
+   opaque_type.js.flow:5:41
+   5| declare export opaque type OpaqueType5: number;
+                                              ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:22:27
+Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:15:28
 
 Cannot conform to common interface module because in property `go3`: `GenericOpaqueType3<string, string>` [1] is
 incompatible with `GenericOpaqueType3<string>` [2]. [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   opaque_type.ios.js:22:27
-   22| declare export const go3: GenericOpaqueType3<string, string>; // error
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   opaque_type.ios.js:15:28
+   15| declare export opaque type GenericOpaqueType3<T1, T2>; // should error, but misplaced in opaque_type.js.flow
+                                  ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   opaque_type.js.flow:22:27
-   22| declare export const go3: GenericOpaqueType3<string>;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   opaque_type.js.flow:15:28
+   15| declare export opaque type GenericOpaqueType3<T1>; // error: misplaced, should be in opaque_type.ios.js
+                                  ^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:23:27
+Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:16:28
 
 Cannot conform to common interface module because in property `go4`: `GenericOpaqueType4<string>` [1] is incompatible
 with `GenericOpaqueType4<string, string>` [2]. [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   opaque_type.ios.js:23:27
-   23| declare export const go4: GenericOpaqueType4<string>; // error
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   opaque_type.ios.js:16:28
+   16| declare export opaque type GenericOpaqueType4<T1>; // should error, but misplaced in opaque_type.js.flow
+                                  ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   opaque_type.js.flow:23:27
-   23| declare export const go4: GenericOpaqueType4<string, string>;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   opaque_type.js.flow:16:28
+   16| declare export opaque type GenericOpaqueType4<T1, T2>;
+                                  ^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:25:46
-
-Cannot conform to common interface module because in property `go6` > : `number` [1] is incompatible with `string` [2].
-[incompatible-type]
-
-Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
-
-   opaque_type.ios.js:25:46
-   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
-                                                    ^^^^^^ [1]
-
-References:
-   opaque_type.js.flow:25:46
-   25| declare export const go6: GenericOpaqueType5<string, number>;
-                                                    ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:25:46
+Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:17:28
 
 Cannot conform to common interface module because in property `go6` > type argument `T1` [1]: `number` [2] is
 incompatible with `string` [3]. [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   opaque_type.ios.js:25:46
-   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
-                                                    ^^^^^^ [2]
+   opaque_type.ios.js:17:28
+   17| declare export opaque type GenericOpaqueType5<T1, T2>: [T1, T2];
+                                  ^^^^^^^^^^^^^^^^^^
 
 References:
    opaque_type.ios.js:17:47
    17| declare export opaque type GenericOpaqueType5<T1, T2>: [T1, T2];
                                                      ^^ [1]
+   opaque_type.ios.js:25:46
+   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
+                                                    ^^^^^^ [2]
    opaque_type.js.flow:25:46
    25| declare export const go6: GenericOpaqueType5<string, number>;
                                                     ^^^^^^ [3]
 
 
-Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:25:54
-
-Cannot conform to common interface module because in property `go6` > : `string` [1] is incompatible with `number` [2].
-[incompatible-type]
-
-Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
-
-   opaque_type.ios.js:25:54
-   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
-                                                            ^^^^^^ [1]
-
-References:
-   opaque_type.js.flow:25:54
-   25| declare export const go6: GenericOpaqueType5<string, number>;
-                                                            ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:25:54
+Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:17:28
 
 Cannot conform to common interface module because in property `go6` > type argument `T2` [1]: `string` [2] is
 incompatible with `number` [3]. [incompatible-type]
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   opaque_type.ios.js:25:54
-   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
-                                                            ^^^^^^ [2]
+   opaque_type.ios.js:17:28
+   17| declare export opaque type GenericOpaqueType5<T1, T2>: [T1, T2];
+                                  ^^^^^^^^^^^^^^^^^^
 
 References:
    opaque_type.ios.js:17:51
    17| declare export opaque type GenericOpaqueType5<T1, T2>: [T1, T2];
                                                          ^^ [1]
+   opaque_type.ios.js:25:54
+   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
+                                                            ^^^^^^ [2]
    opaque_type.js.flow:25:54
    25| declare export const go6: GenericOpaqueType5<string, number>;
                                                             ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:17:56
+
+Cannot conform to common interface module because in property `go6` > : `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
+
+   opaque_type.ios.js:17:56
+   17| declare export opaque type GenericOpaqueType5<T1, T2>: [T1, T2];
+                                                              ^^^^^^^^
+
+References:
+   opaque_type.ios.js:25:46
+   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
+                                                    ^^^^^^ [1]
+   opaque_type.js.flow:25:46
+   25| declare export const go6: GenericOpaqueType5<string, number>;
+                                                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:17:56
+
+Cannot conform to common interface module because in property `go6` > : `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
+
+   opaque_type.ios.js:17:56
+   17| declare export opaque type GenericOpaqueType5<T1, T2>: [T1, T2];
+                                                              ^^^^^^^^
+
+References:
+   opaque_type.ios.js:25:54
+   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
+                                                            ^^^^^^ [1]
+   opaque_type.js.flow:25:54
+   25| declare export const go6: GenericOpaqueType5<string, number>;
+                                                            ^^^^^^ [2]
 
 
 

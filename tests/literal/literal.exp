@@ -8,9 +8,13 @@ Cannot call `foo` with `"LOCATION"` bound to `x` because property `LOCATION` is 
           ^^^^^^^^^^
 
 References:
-   enum_client.js:4:23
-   4| function foo(x: keyof typeof APIKeys) { }
-                            ^^^^^^^^^^^^^^ [1]
+   enum.js:1:17
+                      v
+   1| const APIKeys = {
+   2|     AGE: 'age',
+   3|     NAME: 'name',
+   4| } as const;
+      ^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- enum_client.js:10:5

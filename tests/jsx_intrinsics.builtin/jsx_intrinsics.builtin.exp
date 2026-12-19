@@ -7,9 +7,9 @@ Cannot create `bad` element because property `bad` is missing in `JSX.IntrinsicE
           ^^^
 
 References:
-   <BUILTINS>/react.js:2278:43
-   2278| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
-                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react-dom.d.ts:2131:19
+   2131|         interface IntrinsicElements {
+                           ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- strings.js:13:2
@@ -36,9 +36,9 @@ Cannot create `string` element because an index signature declaring the expected
           ^^^
 
 References:
-   <BUILTINS>/react.js:2278:43
-   2278| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
-                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react-dom.d.ts:2131:19
+   2131|         interface IntrinsicElements {
+                           ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- strings.js:16:2
@@ -50,9 +50,9 @@ Cannot create `bad` element because property `bad` is missing in `JSX.IntrinsicE
           ^^^
 
 References:
-   <BUILTINS>/react.js:2278:43
-   2278| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
-                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react-dom.d.ts:2131:19
+   2131|         interface IntrinsicElements {
+                           ^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- strings.js:19:10
@@ -162,12 +162,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                            ^^^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   strings.js:24:28
-    24| <textarea onClick={(event: number) => {}} />; // ERROR
-                                   ^^^^^^ [1]
-   <BUILTINS>/react-dom.d.ts:260:56
-   260|     type MouseEventHandler<T = Element> = EventHandler<MouseEvent<T>>;
-                                                               ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2020.number.js:20:11
+    20| interface Number {
+                  ^^^^^^ [1]
+   <BUILTINS>/react-dom.d.ts:166:15
+   166|     interface MouseEvent<T = Element, E = globalThis.MouseEvent> extends UIEvent<T, E> {
+                      ^^^^^^^^^^ [2]
    <BUILTINS>/react-dom.d.ts:392:42
    392|         onClick?: MouseEventHandler<T> | undefined;
                                                  ^^^^^^^^^ [4]
@@ -294,9 +294,9 @@ Cannot cast object literal to `JSX.IntrinsicElements["svg"]` because object lite
           ^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react-dom.d.ts:278:24
-    278|     type SVGProps<T> = SVGAttributes<T> & ClassAttributes<T>;
-                                ^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react-dom.d.ts:1602:15
+   1602|     interface SVGAttributes<T> extends AriaAttributes, DOMAttributes<T> {
+                       ^^^^^^^^^^^^^ [2]
    strings.js:38:12
      38| ({viewBox: 42}) as React.JSX.IntrinsicElements['svg']; // ERROR
                     ^^ [3]
@@ -316,9 +316,9 @@ with `React.ButtonHTMLAttributes<HTMLButtonElement>` [2]. For example, `"invalid
           ^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   strings.js:40:24
-     40| ({type: 'invalid'}) as React.ButtonHTMLAttributes<HTMLButtonElement>; // ERROR
-                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react-dom.d.ts:1060:15
+   1060|     interface ButtonHTMLAttributes<T> extends HTMLAttributes<T> {
+                       ^^^^^^^^^^^^^^^^^^^^ [2]
    strings.js:40:9
      40| ({type: 'invalid'}) as React.ButtonHTMLAttributes<HTMLButtonElement>; // ERROR
                  ^^^^^^^^^ [3]
@@ -392,12 +392,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                    ^^^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   strings.js:43:20
-    43| ({onClick: (event: number) => {}}) as Readonly<React.ComponentProps<'button'>>; // ERROR
-                           ^^^^^^ [1]
-   <BUILTINS>/react-dom.d.ts:260:56
-   260|     type MouseEventHandler<T = Element> = EventHandler<MouseEvent<T>>;
-                                                               ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2020.number.js:20:11
+    20| interface Number {
+                  ^^^^^^ [1]
+   <BUILTINS>/react-dom.d.ts:166:15
+   166|     interface MouseEvent<T = Element, E = globalThis.MouseEvent> extends UIEvent<T, E> {
+                      ^^^^^^^^^^ [2]
    <BUILTINS>/react-dom.d.ts:392:42
    392|         onClick?: MouseEventHandler<T> | undefined;
                                                  ^^^^^^^^^ [4]
@@ -413,19 +413,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    strings.js:47:11
-     47| <div ref={(node: number | null) => {}} />; // ERROR
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   47| <div ref={(node: number | null) => {}} />; // ERROR
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react-dom.d.ts:2163:80
-   2163|             div: React.DetailedHTMLProps<React.HTMLAttributes<HTMLDivElement>, HTMLDivElement>;
-                                                                                        ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.global.d.ts:72:11
+   72| interface HTMLDivElement extends HTMLElement {}
+                 ^^^^^^^^^^^^^^ [1]
    strings.js:47:18
-     47| <div ref={(node: number | null) => {}} />; // ERROR
-                          ^^^^^^ [2]
+   47| <div ref={(node: number | null) => {}} />; // ERROR
+                        ^^^^^^ [2]
    strings.js:47:27
-     47| <div ref={(node: number | null) => {}} />; // ERROR
-                                   ^^^^ [3]
+   47| <div ref={(node: number | null) => {}} />; // ERROR
+                                 ^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------------- strings.js:51:1
@@ -437,9 +437,9 @@ Cannot cast `instance` to `number` because `HTMLDivElement` [1] is incompatible 
        ^^^^^^^^
 
 References:
-   strings.js:49:25
-   49| declare const instance: React.ElementRef<'div'>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.global.d.ts:72:11
+   72| interface HTMLDivElement extends HTMLElement {}
+                 ^^^^^^^^^^^^^^ [1]
    strings.js:51:13
    51| instance as number; // ERROR
                    ^^^^^^ [2]
@@ -460,12 +460,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                          ^^^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   strings.js:57:26
-    57| <button onClick={(event: number) => {}} />; // ERROR
-                                 ^^^^^^ [1]
-   <BUILTINS>/react-dom.d.ts:260:56
-   260|     type MouseEventHandler<T = Element> = EventHandler<MouseEvent<T>>;
-                                                               ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2020.number.js:20:11
+    20| interface Number {
+                  ^^^^^^ [1]
+   <BUILTINS>/react-dom.d.ts:166:15
+   166|     interface MouseEvent<T = Element, E = globalThis.MouseEvent> extends UIEvent<T, E> {
+                      ^^^^^^^^^^ [2]
    <BUILTINS>/react-dom.d.ts:392:42
    392|         onClick?: MouseEventHandler<T> | undefined;
                                                  ^^^^^^^^^ [4]
@@ -507,20 +507,23 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- strings.js:60:1
 
-Cannot cast `style.opacity` to `empty` because in at least one member of `React$CSS.Globals` [1]: `"-moz-initial"` [1]
-is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `style.opacity` to `empty` because in at least one member of `React$CSS.Globals` [1]: `"-moz-initial"` [2]
+is incompatible with `empty` [3]. [incompatible-type]
 
    strings.js:60:1
-     60| style.opacity as empty; // ERROR
-         ^^^^^^^^^^^^^
+      60| style.opacity as empty; // ERROR
+          ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/csstype.d.ts:3604:13
-   3604|   opacity?: Property.Opacity | undefined;
-                     ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/csstype.d.ts:20194:23
+   20194| export type Globals = "-moz-initial" | "inherit" | "initial" | "revert" | "revert-layer" | "unset";
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/csstype.d.ts:20194:23
+   20194| export type Globals = "-moz-initial" | "inherit" | "initial" | "revert" | "revert-layer" | "unset";
+                                ^^^^^^^^^^^^^^ [2]
    strings.js:60:18
-     60| style.opacity as empty; // ERROR
-                          ^^^^^ [2]
+      60| style.opacity as empty; // ERROR
+                           ^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------------- strings.js:60:1

@@ -7,9 +7,9 @@ Cannot cast `'foo'` to `C1` because `"foo"` [1] is incompatible with `C1` [2]. [
       ^^^^^ [1]
 
 References:
-   capitalize.js:5:10
-   5| 'foo' as C1; // ERROR
-               ^^ [2]
+   capitalize.js:3:11
+   3| type C1 = Capitalize<'foo'>;
+                ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ capitalize.js:6:1
@@ -21,9 +21,9 @@ Cannot cast `'FOO'` to `C1` because `"FOO"` [1] is incompatible with `C1` [2]. [
       ^^^^^ [1]
 
 References:
-   capitalize.js:6:10
-   6| 'FOO' as C1; // ERROR
-               ^^ [2]
+   capitalize.js:3:11
+   3| type C1 = Capitalize<'foo'>;
+                ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- capitalize.js:22:1
@@ -35,9 +35,9 @@ Cannot cast `'A'` to `C4` because `"A"` [1] is incompatible with `C4` [2]. [inco
        ^^^ [1]
 
 References:
-   capitalize.js:22:8
-   22| 'A' as C4; // ERROR
-              ^^ [2]
+   capitalize.js:20:11
+   20| type C4 = Capitalize<''>;
+                 ^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- capitalize.js:34:1
@@ -65,9 +65,9 @@ The string literal must already be in `Capitalize` canonical form to be a member
        ^^^^^^^^^^ [1]
 
 References:
-   capitalize.js:41:15
-   41| 'anything' as C7; // ERROR (first char is lowercase)
-                     ^^ [2]
+   capitalize.js:39:11
+   39| type C7 = Capitalize<string>;
+                 ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- capitalize.js:48:1
@@ -79,9 +79,9 @@ Cannot cast `'abcxyz'` to `C8` because `"abcxyz"` [1] is incompatible with `C8` 
        ^^^^^^^^ [1]
 
 References:
-   capitalize.js:48:13
-   48| 'abcxyz' as C8; // ERROR (first char must be capital)
-                   ^^ [2]
+   capitalize.js:46:11
+   46| type C8 = Capitalize<`abc${string}`>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- capitalize.js:56:1
@@ -163,9 +163,9 @@ Cannot cast `'foo'` to `IA1` because `"foo"` [1] is incompatible with `"FOO"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:13:10
-   13| 'foo' as IA1; // ERROR
-                ^^^ [2]
+   concretization.js:11:12
+   11| type IA1 = Uppercase<['foo'][0]>;
+                  ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:14:1
@@ -177,9 +177,9 @@ Cannot cast `'BAR'` to `IA1` because `"BAR"` [1] is incompatible with `"FOO"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:14:10
-   14| 'BAR' as IA1; // ERROR (concretized arg is 'foo', so result is 'FOO')
-                ^^^ [2]
+   concretization.js:11:12
+   11| type IA1 = Uppercase<['foo'][0]>;
+                  ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:20:1
@@ -191,9 +191,9 @@ Cannot cast `'BAR'` to `PA1` because `"BAR"` [1] is incompatible with `"FOO"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:20:10
-   20| 'BAR' as PA1; // ERROR
-                ^^^ [2]
+   concretization.js:18:12
+   18| type PA1 = Uppercase<{f: 'foo'}['f']>;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:27:1
@@ -205,9 +205,9 @@ Cannot cast `'BAZ'` to `IA2` because `"BAZ"` [1] is incompatible with `"FOO" | "
        ^^^^^ [1]
 
 References:
-   concretization.js:27:10
-   27| 'BAZ' as IA2; // ERROR
-                ^^^ [2]
+   concretization.js:24:12
+   24| type IA2 = Uppercase<['foo' | 'bar'][0]>;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:33:1
@@ -219,9 +219,9 @@ Cannot cast `'FOO'` to `PA2` because `"FOO"` [1] is incompatible with `"foo"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:33:10
-   33| 'FOO' as PA2; // ERROR
-                ^^^ [2]
+   concretization.js:31:12
+   31| type PA2 = Lowercase<{f: 'FOO'}['f']>;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:39:1
@@ -233,9 +233,9 @@ Cannot cast `'foo'` to `IA3` because `"foo"` [1] is incompatible with `"Foo"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:39:10
-   39| 'foo' as IA3; // ERROR
-                ^^^ [2]
+   concretization.js:37:12
+   37| type IA3 = Capitalize<['foo'][0]>;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:45:1
@@ -247,9 +247,9 @@ Cannot cast `'FOO'` to `PA3` because `"FOO"` [1] is incompatible with `"fOO"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:45:10
-   45| 'FOO' as PA3; // ERROR
-                ^^^ [2]
+   concretization.js:43:12
+   43| type PA3 = Uncapitalize<{f: 'FOO'}['f']>;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:51:1
@@ -261,9 +261,9 @@ Cannot cast `'abc'` to `IA4` because `"abc"` [1] is incompatible with `"ABC"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:51:10
-   51| 'abc' as IA4; // ERROR
-                ^^^ [2]
+   concretization.js:49:12
+   49| type IA4 = Uppercase<[`a${'b'}c`][0]>;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:65:1
@@ -275,9 +275,9 @@ Cannot cast `'foo'` to `AI1` because `"foo"` [1] is incompatible with `"FOO"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:65:10
-   65| 'foo' as AI1; // ERROR
-                ^^^ [2]
+   concretization.js:62:28
+   62| type M<T extends string> = Uppercase<T>;
+                                  ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:66:1
@@ -289,9 +289,9 @@ Cannot cast `'BAR'` to `AI1` because `"BAR"` [1] is incompatible with `"FOO"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:66:10
-   66| 'BAR' as AI1; // ERROR
-                ^^^ [2]
+   concretization.js:62:28
+   62| type M<T extends string> = Uppercase<T>;
+                                  ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:71:1
@@ -303,9 +303,9 @@ Cannot cast `'FOO'` to `AI2` because `"FOO"` [1] is incompatible with `"foo"` [2
        ^^^^^ [1]
 
 References:
-   concretization.js:71:10
-   71| 'FOO' as AI2; // ERROR
-                ^^^ [2]
+   concretization.js:68:31
+   68| type Mlow<T extends string> = Lowercase<T>;
+                                     ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:83:1
@@ -373,9 +373,9 @@ Cannot cast `'foo'` to `X` because `"foo"` [1] is incompatible with `"FOO"` [2].
       ^^^^^ [1]
 
 References:
-   cross_file_b.js:4:10
-   4| 'foo' as X; // ERROR
-               ^ [2]
+   cross_file_a.js:5:17
+   5| export type X = Uppercase<['foo'][0]>;
+                      ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- cross_file_b.js:5:1
@@ -387,9 +387,9 @@ Cannot cast `'BAR'` to `X` because `"BAR"` [1] is incompatible with `"FOO"` [2].
       ^^^^^ [1]
 
 References:
-   cross_file_b.js:5:10
-   5| 'BAR' as X; // ERROR
-               ^ [2]
+   cross_file_a.js:5:17
+   5| export type X = Uppercase<['foo'][0]>;
+                      ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- cross_file_b.js:8:1
@@ -401,9 +401,9 @@ Cannot cast `'FOO'` to `Y` because `"FOO"` [1] is incompatible with `"foo"` [2].
       ^^^^^ [1]
 
 References:
-   cross_file_b.js:8:10
-   8| 'FOO' as Y; // ERROR
-               ^ [2]
+   cross_file_a.js:6:17
+   6| export type Y = Lowercase<{f: 'FOO'}['f']>;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- lowercase.js:5:1
@@ -415,9 +415,9 @@ Cannot cast `'FOO'` to `L1` because `"FOO"` [1] is incompatible with `L1` [2]. [
       ^^^^^ [1]
 
 References:
-   lowercase.js:5:10
-   5| 'FOO' as L1; // ERROR
-               ^^ [2]
+   lowercase.js:3:11
+   3| type L1 = Lowercase<'FOO'>;
+                ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ lowercase.js:16:1
@@ -429,9 +429,9 @@ Cannot cast `'FooBar'` to `L3` because `"FooBar"` [1] is incompatible with `L3` 
        ^^^^^^^^ [1]
 
 References:
-   lowercase.js:16:13
-   16| 'FooBar' as L3; // ERROR
-                   ^^ [2]
+   lowercase.js:14:11
+   14| type L3 = Lowercase<'FooBar'>;
+                 ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ lowercase.js:28:1
@@ -459,9 +459,9 @@ The string literal must already be in `Lowercase` canonical form to be a member 
        ^^^^^^^^^^ [1]
 
 References:
-   lowercase.js:34:15
-   34| 'ANYTHING' as L6; // ERROR (not lowercase)
-                     ^^ [2]
+   lowercase.js:32:11
+   32| type L6 = Lowercase<string>;
+                 ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ lowercase.js:45:1
@@ -473,9 +473,9 @@ Cannot cast `'abcXYZ'` to `L7` because `"abcXYZ"` [1] is incompatible with `L7` 
        ^^^^^^^^ [1]
 
 References:
-   lowercase.js:45:13
-   45| 'abcXYZ' as L7; // ERROR (inner not lowercase)
-                   ^^ [2]
+   lowercase.js:42:11
+   42| type L7 = Lowercase<`ABC${string}`>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ lowercase.js:46:1
@@ -487,9 +487,9 @@ Cannot cast `'ABCxyz'` to `L7` because `"ABCxyz"` [1] is incompatible with `L7` 
        ^^^^^^^^ [1]
 
 References:
-   lowercase.js:46:13
-   46| 'ABCxyz' as L7; // ERROR (prefix wrong case)
-                   ^^ [2]
+   lowercase.js:42:11
+   42| type L7 = Lowercase<`ABC${string}`>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ lowercase.js:63:1
@@ -501,9 +501,9 @@ Cannot cast `'FOO'` to `Y<"FOO">` because `"FOO"` [1] is incompatible with `"foo
        ^^^^^ [1]
 
 References:
-   lowercase.js:63:10
-   63| 'FOO' as Y<'FOO'>; // ERROR
-                ^^^^^^^^ [2]
+   lowercase.js:61:35
+   61| type Y<T extends 'FOO' | 'BAR'> = Lowercase<T>;
+                                         ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ lowercase.js:64:1
@@ -515,9 +515,9 @@ Cannot cast `'anything'` to `Y<"FOO">` because `"anything"` [1] is incompatible 
        ^^^^^^^^^^ [1]
 
 References:
-   lowercase.js:64:15
-   64| 'anything' as Y<'FOO'>; // ERROR
-                     ^^^^^^^^ [2]
+   lowercase.js:61:35
+   61| type Y<T extends 'FOO' | 'BAR'> = Lowercase<T>;
+                                         ^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- lowercase.js:68:13
@@ -567,9 +567,9 @@ Cannot cast `'Foo'` to `U1` because `"Foo"` [1] is incompatible with `U1` [2]. [
       ^^^^^ [1]
 
 References:
-   uncapitalize.js:5:10
-   5| 'Foo' as U1; // ERROR (still capital)
-               ^^ [2]
+   uncapitalize.js:3:11
+   3| type U1 = Uncapitalize<'Foo'>;
+                ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- uncapitalize.js:6:1
@@ -581,9 +581,9 @@ Cannot cast `'fOO'` to `U1` because `"fOO"` [1] is incompatible with `U1` [2]. [
       ^^^^^ [1]
 
 References:
-   uncapitalize.js:6:10
-   6| 'fOO' as U1; // ERROR
-               ^^ [2]
+   uncapitalize.js:3:11
+   3| type U1 = Uncapitalize<'Foo'>;
+                ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- uncapitalize.js:12:1
@@ -595,9 +595,9 @@ Cannot cast `'foo'` to `U1b` because `"foo"` [1] is incompatible with `U1b` [2].
        ^^^^^ [1]
 
 References:
-   uncapitalize.js:12:10
-   12| 'foo' as U1b; // ERROR (Uncapitalize does not lower the tail)
-                ^^^ [2]
+   uncapitalize.js:10:12
+   10| type U1b = Uncapitalize<'FOO'>;
+                  ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- uncapitalize.js:13:1
@@ -609,9 +609,9 @@ Cannot cast `'FOO'` to `U1b` because `"FOO"` [1] is incompatible with `U1b` [2].
        ^^^^^ [1]
 
 References:
-   uncapitalize.js:13:10
-   13| 'FOO' as U1b; // ERROR (first char must be lowercased)
-                ^^^ [2]
+   uncapitalize.js:10:12
+   10| type U1b = Uncapitalize<'FOO'>;
+                  ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- uncapitalize.js:40:1
@@ -639,9 +639,9 @@ The string literal must already be in `Uncapitalize` canonical form to be a memb
        ^^^^^^^^^^ [1]
 
 References:
-   uncapitalize.js:47:15
-   47| 'Anything' as U7; // ERROR (first char is uppercase)
-                     ^^ [2]
+   uncapitalize.js:45:11
+   45| type U7 = Uncapitalize<string>;
+                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- uncapitalize.js:55:1
@@ -653,9 +653,9 @@ Cannot cast `'ABCxyz'` to `U8` because `"ABCxyz"` [1] is incompatible with `U8` 
        ^^^^^^^^ [1]
 
 References:
-   uncapitalize.js:55:13
-   55| 'ABCxyz' as U8; // ERROR (first char must be lowercase)
-                   ^^ [2]
+   uncapitalize.js:51:11
+   51| type U8 = Uncapitalize<`ABC${string}`>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- uncapitalize.js:64:1
@@ -737,9 +737,9 @@ Cannot cast `'foo'` to `U1` because `"foo"` [1] is incompatible with `U1` [2]. [
       ^^^^^ [1]
 
 References:
-   uppercase.js:5:10
-   5| 'foo' as U1; // ERROR
-               ^^ [2]
+   uppercase.js:3:11
+   3| type U1 = Uppercase<'foo'>;
+                ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:16:1
@@ -751,9 +751,9 @@ Cannot cast `'fooBar'` to `U3` because `"fooBar"` [1] is incompatible with `U3` 
        ^^^^^^^^ [1]
 
 References:
-   uppercase.js:16:13
-   16| 'fooBar' as U3; // ERROR
-                   ^^ [2]
+   uppercase.js:14:11
+   14| type U3 = Uppercase<'fooBar'>;
+                 ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:22:1
@@ -765,9 +765,9 @@ Cannot cast `'A'` to `U4` because `"A"` [1] is incompatible with `U4` [2]. [inco
        ^^^ [1]
 
 References:
-   uppercase.js:22:8
-   22| 'A' as U4; // ERROR
-              ^^ [2]
+   uppercase.js:20:11
+   20| type U4 = Uppercase<''>;
+                 ^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:29:1
@@ -808,9 +808,9 @@ Cannot cast `x` to `Lowercase<string>` because `U7` [1] is incompatible with `Lo
          ^
 
 References:
-   uppercase.js:38:20
-   38|   declare const x: U7;
-                          ^^ [1]
+   uppercase.js:36:11
+   36| type U7 = Uppercase<string>;
+                 ^^^^^^^^^^^^^^^^^ [1]
    uppercase.js:41:8
    41|   x as Lowercase<string>; // ERROR (a different mapping)
               ^^^^^^^^^^^^^^^^^ [2]
@@ -827,9 +827,9 @@ The string literal must already be in `Uppercase` canonical form to be a member 
        ^^^^^^^^^^ [1]
 
 References:
-   uppercase.js:46:15
-   46| 'anything' as U7; // ERROR (not in canonical uppercase form)
-                     ^^ [2]
+   uppercase.js:36:11
+   36| type U7 = Uppercase<string>;
+                 ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:55:1
@@ -841,9 +841,9 @@ Cannot cast `'ABCxyz'` to `U9` because `"ABCxyz"` [1] is incompatible with `U9` 
        ^^^^^^^^ [1]
 
 References:
-   uppercase.js:55:13
-   55| 'ABCxyz' as U9; // ERROR (inner is not uppercase)
-                   ^^ [2]
+   uppercase.js:52:11
+   52| type U9 = Uppercase<`abc${string}`>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:56:1
@@ -855,9 +855,9 @@ Cannot cast `'abcXYZ'` to `U9` because `"abcXYZ"` [1] is incompatible with `U9` 
        ^^^^^^^^ [1]
 
 References:
-   uppercase.js:56:13
-   56| 'abcXYZ' as U9; // ERROR (prefix has wrong case)
-                   ^^ [2]
+   uppercase.js:52:11
+   52| type U9 = Uppercase<`abc${string}`>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:63:1
@@ -869,9 +869,9 @@ Cannot cast `'foo'` to `X<"foo">` because `"foo"` [1] is incompatible with `"FOO
        ^^^^^ [1]
 
 References:
-   uppercase.js:63:10
-   63| 'foo' as X<'foo'>; // ERROR
-                ^^^^^^^^ [2]
+   uppercase.js:61:35
+   61| type X<T extends 'foo' | 'bar'> = Uppercase<T>;
+                                         ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:64:1
@@ -883,9 +883,9 @@ Cannot cast `'anything'` to `X<"foo">` because `"anything"` [1] is incompatible 
        ^^^^^^^^^^ [1]
 
 References:
-   uppercase.js:64:15
-   64| 'anything' as X<'foo'>; // ERROR
-                     ^^^^^^^^ [2]
+   uppercase.js:61:35
+   61| type X<T extends 'foo' | 'bar'> = Uppercase<T>;
+                                         ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:89:1

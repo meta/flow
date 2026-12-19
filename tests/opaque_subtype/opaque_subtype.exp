@@ -7,9 +7,9 @@ Cannot cast `'baz'` to `Kind` because `"baz"` [1] is incompatible with `"foo" | 
       ^^^^^ [1]
 
 References:
-   both_bounds.js:6:10
-   6| 'baz' as Kind; // error
-               ^^^^ [2]
+   both_bounds.js:1:32
+   1| declare opaque type Kind super 'foo' | 'bar' extends string;
+                                     ^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- both_bounds.js:8:1
@@ -21,9 +21,9 @@ Cannot cast `kind` to `number` because `string` [1] is incompatible with `number
       ^^^^
 
 References:
-   both_bounds.js:3:21
-   3| declare const kind: Kind;
-                          ^^^^ [1]
+   both_bounds.js:1:54
+   1| declare opaque type Kind super 'foo' | 'bar' extends string;
+                                                           ^^^^^^ [1]
    both_bounds.js:8:9
    8| kind as number; // error
               ^^^^^^ [2]
@@ -39,9 +39,9 @@ Cannot cast object literal to `Obj` because property `foo` is missing in object 
         ^^ [1]
 
 References:
-   both_bounds.js:12:9
-   12| ({}) as Obj; // error
-               ^^^ [2]
+   both_bounds.js:10:31
+   10| declare opaque type Obj super {foo: string} extends {...};
+                                     ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- both_bounds.js:13:1
@@ -53,9 +53,9 @@ Cannot cast `1` to `Obj` because `1` [1] is incompatible with `{foo: string}` [2
        ^ [1]
 
 References:
-   both_bounds.js:13:6
-   13| 1 as Obj; // error
-            ^^^ [2]
+   both_bounds.js:10:31
+   10| declare opaque type Obj super {foo: string} extends {...};
+                                     ^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- both_bounds.js:17:41
@@ -109,9 +109,9 @@ Cannot cast `'b'` to `BothBounds` because `"b"` [1] is incompatible with `"a"` [
        ^^^ [1]
 
 References:
-   both_bounds.js:22:8
-   22| 'b' as BothBounds; // error
-              ^^^^^^^^^^ [2]
+   opaque_exports.js:1:37
+    1| export opaque type BothBounds super 'a' extends string = 'a' | 'b';
+                                           ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- bound_lookup.js:4:3
@@ -123,9 +123,9 @@ Cannot get `x.b` because property `b` is missing in `{a: number}` [1]. [prop-mis
         ^
 
 References:
-   bound_lookup.js:3:18
-   3| declare const x: ObjBound;
-                       ^^^^^^^^ [1]
+   bound_lookup_export.js:1:30
+   1| export opaque type ObjBound: {a: number} = {a: number};
+                                   ^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- bound_lookup.js:8:43
@@ -223,9 +223,9 @@ Cannot cast `maybeStr` to `string` because `null` [1] is incompatible with `stri
        ^^^^^^^^
 
 References:
-   distribute.js:13:25
+   distribute.js:13:32
    13| declare const maybeStr: Client<?string>;
-                               ^^^^^^^^^^^^^^^ [1]
+                                      ^^^^^^^ [1]
    distribute.js:15:13
    15| maybeStr as string; // error - ?string not <: string
                    ^^^^^^ [2]
@@ -240,9 +240,9 @@ Cannot cast `maybeStr` to `string` because `undefined` [1] is incompatible with 
        ^^^^^^^^
 
 References:
-   distribute.js:13:25
+   distribute.js:13:32
    13| declare const maybeStr: Client<?string>;
-                               ^^^^^^^^^^^^^^^ [1]
+                                      ^^^^^^^ [1]
    distribute.js:15:13
    15| maybeStr as string; // error - ?string not <: string
                    ^^^^^^ [2]
@@ -257,9 +257,9 @@ Cannot cast `plainMaybe` to `string` because `null` [1] is incompatible with `st
        ^^^^^^^^^^
 
 References:
-   distribute.js:24:27
-   24| declare const plainMaybe: OMaybe;
-                                 ^^^^^^ [1]
+   distribute.js:23:29
+   23| declare opaque type OMaybe: ?string;
+                                   ^^^^^^^ [1]
    distribute.js:26:15
    26| plainMaybe as string; // error - ?string not <: string
                      ^^^^^^ [2]
@@ -274,9 +274,9 @@ Cannot cast `plainMaybe` to `string` because `undefined` [1] is incompatible wit
        ^^^^^^^^^^
 
 References:
-   distribute.js:24:27
-   24| declare const plainMaybe: OMaybe;
-                                 ^^^^^^ [1]
+   distribute.js:23:29
+   23| declare opaque type OMaybe: ?string;
+                                   ^^^^^^^ [1]
    distribute.js:26:15
    26| plainMaybe as string; // error - ?string not <: string
                      ^^^^^^ [2]
@@ -291,12 +291,12 @@ Cannot return `y` because `number` [1] is incompatible with `SuperOpaque` [2]. [
                  ^
 
 References:
-   importtest.js:4:20
-   4| function test1 (y: SuperType) : SuperOpaque { // Error: number ~> SuperOpaque
-                         ^^^^^^^^^ [1]
-   importtest.js:4:33
-   4| function test1 (y: SuperType) : SuperOpaque { // Error: number ~> SuperOpaque
-                                      ^^^^^^^^^^^ [2]
+   super.js:3:31
+   3| export opaque type SuperType: number = number;
+                                    ^^^^^^ [1]
+   test.js:4:20
+   4| export opaque type SuperOpaque: SuperType = SuperType;
+                         ^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:13:12
@@ -311,9 +311,9 @@ References:
    importtest.js:12:20
    12| function test3 (x: number): Counter {// Error: number ~> Counter
                           ^^^^^^ [1]
-   importtest.js:12:29
-   12| function test3 (x: number): Counter {// Error: number ~> Counter
-                                   ^^^^^^^ [2]
+   test.js:2:20
+    2| export opaque type Counter: number = number;
+                          ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:25:12
@@ -325,12 +325,12 @@ Cannot return `x` because `PolyFoo<number>` [1] is incompatible with `PolyBar<nu
                   ^
 
 References:
-   importtest.js:24:19
-   24| function test6(x: PolyGood<number>): PolyBar<number> { // Error: PolyFoo ~> PolyBar
-                         ^^^^^^^^^^^^^^^^ [1]
-   importtest.js:24:38
-   24| function test6(x: PolyGood<number>): PolyBar<number> { // Error: PolyFoo ~> PolyBar
-                                            ^^^^^^^^^^^^^^^ [2]
+   test.js:12:14
+   12| export class PolyFoo<T> {}
+                    ^^^^^^^ [1]
+   test.js:13:14
+   13| export class PolyBar<T> extends PolyFoo<T> {}
+                    ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:29:12
@@ -362,9 +362,9 @@ Cannot assign `number` to `x` because `number` [1] is incompatible with `SuperTy
                   ^^^ [1]
 
 References:
-   importtest.js:36:19
-   36| function test9(x: SuperType): SuperType { // Error number ~> SuperType
-                         ^^^^^^^^^ [2]
+   super.js:3:20
+    3| export opaque type SuperType: number = number;
+                          ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:37:12
@@ -376,9 +376,9 @@ Cannot return `x++` because `number` [1] is incompatible with `SuperType` [2]. [
                   ^^^ [1]
 
 References:
-   importtest.js:36:31
-   36| function test9(x: SuperType): SuperType { // Error number ~> SuperType
-                                     ^^^^^^^^^ [2]
+   super.js:3:20
+    3| export opaque type SuperType: number = number;
+                          ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:50:12
@@ -407,12 +407,12 @@ type is desired.
                    ^
 
 References:
-   importtest.js:68:33
-   68| function test15(x: MaybeObj, y: MaybeObj) {
-                                       ^^^^^^^^ [1]
-   importtest.js:68:20
-   68| function test15(x: MaybeObj, y: MaybeObj) {
-                          ^^^^^^^^ [2]
+   test.js:29:30
+   29| export opaque type MaybeObj: ?{readonly foo: string} = ?{readonly foo: string};
+                                    ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:29:31
+   29| export opaque type MaybeObj: ?{readonly foo: string} = ?{readonly foo: string};
+                                     ^^^^^^^^^^^^^^^^^^^^^^ [2]
    importtest.js:70:13
    70|         let z = x;
                    ^ [3]
@@ -430,12 +430,12 @@ type is desired.
                    ^
 
 References:
-   importtest.js:68:33
-   68| function test15(x: MaybeObj, y: MaybeObj) {
-                                       ^^^^^^^^ [1]
-   importtest.js:68:20
-   68| function test15(x: MaybeObj, y: MaybeObj) {
-                          ^^^^^^^^ [2]
+   test.js:29:30
+   29| export opaque type MaybeObj: ?{readonly foo: string} = ?{readonly foo: string};
+                                    ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:29:31
+   29| export opaque type MaybeObj: ?{readonly foo: string} = ?{readonly foo: string};
+                                     ^^^^^^^^^^^^^^^^^^^^^^ [2]
    importtest.js:70:13
    70|         let z = x;
                    ^ [3]
@@ -453,12 +453,12 @@ type is desired.
                    ^
 
 References:
-   importtest.js:76:45
-   76| function test16(x: PolyMaybeObj<string>, y: PolyMaybeObj<string>) {
-                                                   ^^^^^^^^^^^^^^^^^^^^ [1]
-   importtest.js:76:20
-   76| function test16(x: PolyMaybeObj<string>, y: PolyMaybeObj<string>) {
-                          ^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:31:37
+   31| export opaque type PolyMaybeObj<T>: ?{readonly foo: T} = ?{readonly foo: T};
+                                           ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:31:38
+   31| export opaque type PolyMaybeObj<T>: ?{readonly foo: T} = ?{readonly foo: T};
+                                            ^^^^^^^^^^^^^^^^^ [2]
    importtest.js:78:13
    78|         let z = x;
                    ^ [3]
@@ -476,12 +476,12 @@ type is desired.
                    ^
 
 References:
-   importtest.js:76:45
-   76| function test16(x: PolyMaybeObj<string>, y: PolyMaybeObj<string>) {
-                                                   ^^^^^^^^^^^^^^^^^^^^ [1]
-   importtest.js:76:20
-   76| function test16(x: PolyMaybeObj<string>, y: PolyMaybeObj<string>) {
-                          ^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:31:37
+   31| export opaque type PolyMaybeObj<T>: ?{readonly foo: T} = ?{readonly foo: T};
+                                           ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:31:38
+   31| export opaque type PolyMaybeObj<T>: ?{readonly foo: T} = ?{readonly foo: T};
+                                            ^^^^^^^^^^^^^^^^^ [2]
    importtest.js:78:13
    78|         let z = x;
                    ^ [3]
@@ -496,12 +496,12 @@ Cannot call `arr.push` because in array element: `null` [1] is incompatible with
                         ^
 
 References:
-   importtest.js:84:45
+   lib.js:4:38
+    4| declare opaque type PolyLibMaybe<T>: ?T;
+                                            ^^ [1]
+   importtest.js:84:33
    84| function test17(x: PolyLibMaybe<string>, y: PolyLibMaybe<string>) {
-                                                   ^^^^^^^^^^^^^^^^^^^^ [1]
-   importtest.js:84:20
-   84| function test17(x: PolyLibMaybe<string>, y: PolyLibMaybe<string>) {
-                          ^^^^^^^^^^^^^^^^^^^^ [2]
+                                       ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- importtest.js:87:18
@@ -513,12 +513,12 @@ Cannot call `arr.push` because in array element: `undefined` [1] is incompatible
                         ^
 
 References:
-   importtest.js:84:45
+   lib.js:4:38
+    4| declare opaque type PolyLibMaybe<T>: ?T;
+                                            ^^ [1]
+   importtest.js:84:33
    84| function test17(x: PolyLibMaybe<string>, y: PolyLibMaybe<string>) {
-                                                   ^^^^^^^^^^^^^^^^^^^^ [1]
-   importtest.js:84:20
-   84| function test17(x: PolyLibMaybe<string>, y: PolyLibMaybe<string>) {
-                          ^^^^^^^^^^^^^^^^^^^^ [2]
+                                       ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:5:48
@@ -527,12 +527,15 @@ Error --------------------------------------------------------------------------
 
    test.js:5:48
    5| export opaque type SuperOpaqueBad: SuperType = Counter; // Error: number ~> SuperType
-                                                     ^^^^^^^ [1]
+                                                     ^^^^^^^
 
 References:
-   test.js:5:36
-   5| export opaque type SuperOpaqueBad: SuperType = Counter; // Error: number ~> SuperType
-                                         ^^^^^^^^^ [2]
+   test.js:2:38
+   2| export opaque type Counter: number = number;
+                                           ^^^^^^ [1]
+   super.js:3:20
+   3| export opaque type SuperType: number = number;
+                         ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:10:36
@@ -541,12 +544,15 @@ Error --------------------------------------------------------------------------
 
    test.js:10:36
    10| export opaque type ClassBad: Bar = Foo; // Error: Foo ~> Bar
-                                          ^^^ [1]
+                                          ^^^
 
 References:
-   test.js:10:30
-   10| export opaque type ClassBad: Bar = Foo; // Error: Foo ~> Bar
-                                    ^^^ [2]
+   test.js:7:7
+    7| class Foo {}
+             ^^^ [1]
+   test.js:8:7
+    8| class Bar extends Foo {}
+             ^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:15:45
@@ -555,12 +561,15 @@ Error --------------------------------------------------------------------------
 
    test.js:15:45
    15| export opaque type PolyBad<T>: PolyBar<T> = PolyFoo<T>; // Error: PolyFoo ~> PolyBar
-                                                   ^^^^^^^^^^ [1]
+                                                   ^^^^^^^^^^
 
 References:
-   test.js:15:32
-   15| export opaque type PolyBad<T>: PolyBar<T> = PolyFoo<T>; // Error: PolyFoo ~> PolyBar
-                                      ^^^^^^^^^^ [2]
+   test.js:12:14
+   12| export class PolyFoo<T> {}
+                    ^^^^^^^ [1]
+   test.js:13:14
+   13| export class PolyBar<T> extends PolyFoo<T> {}
+                    ^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:17:27
@@ -583,12 +592,15 @@ Error --------------------------------------------------------------------------
 
    test.js:19:47
    19| export opaque type PolyBad3<T>: PolyBar2<T> = PolyFoo<T>; // Error: PolyFoo ~> PolyBar2
-                                                     ^^^^^^^^^^ [1]
+                                                     ^^^^^^^^^^
 
 References:
-   test.js:19:33
-   19| export opaque type PolyBad3<T>: PolyBar2<T> = PolyFoo<T>; // Error: PolyFoo ~> PolyBar2
-                                       ^^^^^^^^^^^ [2]
+   test.js:12:14
+   12| export class PolyFoo<T> {}
+                    ^^^^^^^ [1]
+   test.js:17:7
+   17| class PolyBar2<T> extends PolyFoo {}
+             ^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:25:57

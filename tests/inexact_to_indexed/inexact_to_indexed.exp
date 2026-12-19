@@ -5,9 +5,12 @@ Cannot cast `x` to `X` because an unknown property that may exist on the inexact
 
    test.js:8:1
    8| x as X; // Error, inexact objects are incompatible with indexed objects
-      ^ [1]
+      ^
 
 References:
+   test.js:6:18
+   6| declare const x: {foo: number, ...};
+                       ^^^^^^^^^^^^^^^^^^ [1]
    test.js:3:18
    3|   [key: string]: number,
                        ^^^^^^ [2]

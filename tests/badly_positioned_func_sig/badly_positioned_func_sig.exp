@@ -8,9 +8,9 @@ Cannot initialize property `foo` with object literal because in property `bar`: 
                                 ^^^^^ [1]
 
 References:
-   test.js:4:14
-   4|   foo: {bar: Bar} = {bar: 'cat'};
-                   ^^^ [2]
+   test.js:1:35
+   1| export type Bar = {readonly blah: number} extends {readonly blah: infer V} ? V : empty;
+                                        ^^^^^^ [2]
 
 
 

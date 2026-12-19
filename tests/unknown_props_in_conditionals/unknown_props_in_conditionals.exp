@@ -110,9 +110,9 @@ Cannot get `unionWithKeys.thisPropDoesNotExist` because property `thisPropDoesNo
                          ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:39:5
-   39| if (unionWithKeys.thisPropDoesNotExist) {} // Error
-           ^^^^^^^^^^^^^ [1]
+   test.js:38:36
+   38| declare const unionWithKeys: 'x' | keyof { a: 1, b: 2 };
+                                          ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:42:27
@@ -155,9 +155,9 @@ Cannot get `instance.thisPropDoesNotExist` because property `thisPropDoesNotExis
                     ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:13:25
-   13| declare const instance: myClass;
-                               ^^^^^^^ [1]
+   test.js:12:7
+   12| class myClass {}
+             ^^^^^^^ [1]
 
 
 

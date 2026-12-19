@@ -1,7 +1,7 @@
 Error ---------------------------------------------------------------------------------- class_implements_object.ts:52:7
 
 Cannot implement `PetShape` [1] with `Bad` because property `age` is missing in `Bad` [2] but exists in
-`{age: Animal["age"], name: Animal["name"]}` [1]. [incompatible-type]
+`{age: Animal["age"], name: Animal["name"]}` [3]. [incompatible-type]
 
    class_implements_object.ts:52:7
    52| class Bad implements PetShape {
@@ -11,6 +11,9 @@ References:
    class_implements_object.ts:52:22
    52| class Bad implements PetShape {
                             ^^^^^^^^ [1]
+   class_implements_object.ts:20:17
+   20| type PetShape = {[K in "name" | "age"]: Animal[K]};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------- class_implements_object.ts:59:10
@@ -49,9 +52,9 @@ in `{missing: boolean, name: string}` [2]. [incompatible-type]
        ^
 
 References:
-   class_to_object.ts:11:18
-   11| declare const a: Animal;
-                        ^^^^^^ [1]
+   class_to_object.ts:6:15
+    6| declare class Animal {
+                     ^^^^^^ [1]
    class_to_object.ts:18:13
    18| a satisfies {name: string; missing: boolean}; // ERROR: `missing` not in Animal
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -85,9 +88,9 @@ is incompatible with `number` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   constructor_field_lib.ts:13:20
-   13|   ['constructor']: Ctor<TextNode>;
-                          ^^^^^^^^^^^^^^ [1]
+   constructor_field_lib.ts:4:23
+    4| export type Ctor<T> = {new (...args: any[]): T};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    constructor_field_lib.ts:43:44
    43| new TextNode('text').constructor satisfies number; // ERROR
                                                   ^^^^^^ [2]
@@ -131,9 +134,9 @@ with `number` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^
 
 References:
-   constructor_field_lib.ts:13:20
-   13|   ['constructor']: Ctor<TextNode>;
-                          ^^^^^^^^^^^^^^ [1]
+   constructor_field_lib.ts:4:23
+    4| export type Ctor<T> = {new (...args: any[]): T};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    constructor_field_usage.js:42:21
    42| text.constructor as number; // ERROR
                            ^^^^^^ [2]
@@ -149,9 +152,9 @@ with `number` [2]. [incompatible-type]
        ^^^^^^^^^^^^^^^^^
 
 References:
-   constructor_field_lib.ts:13:20
-   13|   ['constructor']: Ctor<TextNode>;
-                          ^^^^^^^^^^^^^^ [1]
+   constructor_field_lib.ts:4:23
+    4| export type Ctor<T> = {new (...args: any[]): T};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    constructor_field_usage.js:43:22
    43| emoji.constructor as number; // ERROR: inherited field
                             ^^^^^^ [2]
@@ -182,9 +185,12 @@ Cannot instantiate `Constrained` because in type argument `T`: property `a` is m
 
    exact_constraint.ts:28:27
    28| noA satisfies Constrained<NoA>; // ERROR: `a` missing in NoA
-                                 ^^^ [1]
+                                 ^^^
 
 References:
+   exact_constraint.ts:24:11
+   24| interface NoA {
+                 ^^^ [1]
    exact_constraint.ts:6:28
     6| type Constrained<T extends {a: number}> = T;
                                   ^^^^^^^^^^^ [2]
@@ -233,9 +239,9 @@ References:
    flow_consumer.ts:46:29
    46| declare const tsPointShape: {x: number; y: number};
                                    ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   flow_consumer.ts:47:24
-   47| tsPointShape satisfies FlowPoint; // ERROR: a Flow class remains nominal
-                              ^^^^^^^^^ [2]
+   flow_lib.js:16:22
+   16| export declare class FlowPoint {
+                            ^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- function_to_object.ts:15:1
@@ -338,12 +344,12 @@ Cannot cast `mixedValues` to `UnionKeyed` because `MixedValues` [1] is incompati
        ^^^^^^^^^^^
 
 References:
-   index_signature_relations.ts:41:28
-   41| declare const mixedValues: MixedValues;
-                                  ^^^^^^^^^^^ [1]
-   index_signature_relations.ts:42:23
-   42| mixedValues satisfies UnionKeyed; // ERROR: string ~> number
-                             ^^^^^^^^^^ [2]
+   index_signature_relations.ts:37:11
+   37| interface MixedValues {
+                 ^^^^^^^^^^^ [1]
+   index_signature_relations.ts:34:11
+   34| interface UnionKeyed {
+                 ^^^^^^^^^^ [2]
    index_signature_relations.ts:39:16
    39|   [k: symbol]: string;
                       ^^^^^^ [3]
@@ -362,12 +368,12 @@ example, `string` [3] is incompatible with `` `a${string}` `` [4]. [incompatible
        ^^^^^^^^^^^
 
 References:
-   index_signature_relations.ts:51:28
-   51| declare const narrowIface: NarrowIface;
-                                  ^^^^^^^^^^^ [1]
-   index_signature_relations.ts:58:23
-   58| narrowIface satisfies StringKeyed; // ERROR: no index signature applies to `string`
-                             ^^^^^^^^^^^ [2]
+   index_signature_relations.ts:48:11
+   48| interface NarrowIface {
+                 ^^^^^^^^^^^ [1]
+   index_signature_relations.ts:55:11
+   55| interface StringKeyed {
+                 ^^^^^^^^^^^ [2]
    index_signature_relations.ts:56:7
    56|   [k: string]: number;
              ^^^^^^ [3]
@@ -422,12 +428,12 @@ Cannot cast `numericStringKeyed` to `NumberKeyed` because `NumericStringKeyed` [
        ^^^^^^^^^^^^^^^^^^
 
 References:
-   index_signature_relations.ts:67:35
-   67| declare const numericStringKeyed: NumericStringKeyed;
-                                         ^^^^^^^^^^^^^^^^^^ [1]
-   index_signature_relations.ts:68:30
-   68| numericStringKeyed satisfies NumberKeyed; // ERROR: `number` does not apply to `${number}`
-                                    ^^^^^^^^^^^ [2]
+   index_signature_relations.ts:61:11
+   61| interface NumericStringKeyed {
+                 ^^^^^^^^^^^^^^^^^^ [1]
+   index_signature_relations.ts:64:11
+   64| interface NumberKeyed {
+                 ^^^^^^^^^^^ [2]
    index_signature_relations.ts:65:7
    65|   [k: number]: number;
              ^^^^^^ [3]
@@ -464,12 +470,12 @@ For example, `string` [3] is incompatible with `number` [4]. [incompatible-type]
        ^^^^^^^^^^^
 
 References:
-   index_signature_relations.ts:41:28
-   41| declare const mixedValues: MixedValues;
-                                  ^^^^^^^^^^^ [1]
-   index_signature_relations.ts:78:23
-   78| mixedValues satisfies AliasedUnionKeyed; // ERROR: string ~> number
-                             ^^^^^^^^^^^^^^^^^ [2]
+   index_signature_relations.ts:37:11
+   37| interface MixedValues {
+                 ^^^^^^^^^^^ [1]
+   index_signature_relations.ts:75:11
+   75| interface AliasedUnionKeyed {
+                 ^^^^^^^^^^^^^^^^^ [2]
    index_signature_relations.ts:39:16
    39|   [k: symbol]: string;
                       ^^^^^^ [3]
@@ -510,9 +516,9 @@ example, `1` [3] is incompatible with `undefined` [4]. [incompatible-type]
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   indexer_key_pattern_usage.js:24:37
-   24| ({label: 'x', 'data-testid': 1}) as ButtonProps; // ERROR: number vs string
-                                           ^^^^^^^^^^^ [2]
+   indexer_key_pattern_lib.ts:12:18
+   12| export interface ButtonProps extends BaseProps {
+                        ^^^^^^^^^^^ [2]
    indexer_key_pattern_usage.js:24:30
    24| ({label: 'x', 'data-testid': 1}) as ButtonProps; // ERROR: number vs string
                                     ^ [3]
@@ -623,9 +629,9 @@ example, `1` [3] is incompatible with `undefined` [4]. [incompatible-type]
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   interface_extends_indexed_usage.js:12:37
-   12| ({label: 'x', 'data-testid': 1}) as InputProps; // ERROR: number vs string
-                                           ^^^^^^^^^^ [2]
+   interface_extends_indexed_lib.ts:18:18
+   18| export interface InputProps extends Select<Base, Exclude<keyof Base, "style">> {
+                        ^^^^^^^^^^ [2]
    interface_extends_indexed_usage.js:12:30
    12| ({label: 'x', 'data-testid': 1}) as InputProps; // ERROR: number vs string
                                     ^ [3]
@@ -644,9 +650,9 @@ example, `1` [3] is incompatible with `string` [4]. [incompatible-type]
         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   interface_extends_indexed_usage.js:13:33
-   13| ({label: 'x', className: 1}) as InputProps; // ERROR: number vs string
-                                       ^^^^^^^^^^ [2]
+   interface_extends_indexed_lib.ts:18:18
+   18| export interface InputProps extends Select<Base, Exclude<keyof Base, "style">> {
+                        ^^^^^^^^^^ [2]
    interface_extends_indexed_usage.js:13:26
    13| ({label: 'x', className: 1}) as InputProps; // ERROR: number vs string
                                 ^ [3]
@@ -665,29 +671,32 @@ example, property `label` is missing in object literal [1] but exists in `{label
         ^^ [1]
 
 References:
-   interface_extends_indexed_usage.js:14:9
-   14| ({}) as InputProps; // ERROR: missing `label`
-               ^^^^^^^^^^ [2]
+   interface_extends_indexed_lib.ts:18:18
+   18| export interface InputProps extends Select<Base, Exclude<keyof Base, "style">> {
+                        ^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- interface_extends_jslib.js:8:11
 
-Cannot extend `Omit<Base, "b">` [1] with `JsExt` [2] because `{a: Base["a"]}` [1] is not inheritable. [incompatible-use]
+Cannot extend `Omit<Base, "b">` [1] with `JsExt` [2] because `{a: Base["a"]}` [3] is not inheritable. [incompatible-use]
 
    interface_extends_jslib.js:8:11
-    8| interface JsExt extends Omit<Base, "b"> { // ERROR: not inheritable in .js
-                 ^^^^^
+      8| interface JsExt extends Omit<Base, "b"> { // ERROR: not inheritable in .js
+                   ^^^^^
 
 References:
    interface_extends_jslib.js:8:25
-    8| interface JsExt extends Omit<Base, "b"> { // ERROR: not inheritable in .js
-                               ^^^^^^^^^^^^^^^ [1]
+      8| interface JsExt extends Omit<Base, "b"> { // ERROR: not inheritable in .js
+                                 ^^^^^^^^^^^^^^^ [1]
    interface_extends_jslib.js:8:1
-       v-------------------------------------------------------------------------
-    8| interface JsExt extends Omit<Base, "b"> { // ERROR: not inheritable in .js
-    9|   c: boolean;
-   10| }
-       ^ [2]
+         v-------------------------------------------------------------------------
+      8| interface JsExt extends Omit<Base, "b"> { // ERROR: not inheritable in .js
+      9|   c: boolean;
+     10| }
+         ^ [2]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------- interface_extends_object.ts:80:9
@@ -724,23 +733,26 @@ Cannot resolve name `T`. [cannot-resolve-name]
 
 Error ---------------------------------------------------------------------------------- interface_extends_usage.js:8:11
 
-Cannot extend `Omit<Base, "b">` [1] with `JsExtFromTs` [2] because `{a: Base["a"]}` [1] is not inheritable.
+Cannot extend `Omit<Base, "b">` [1] with `JsExtFromTs` [2] because `{a: Base["a"]}` [3] is not inheritable.
 [incompatible-use]
 
    interface_extends_usage.js:8:11
-    8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
-                 ^^^^^^^^^^^
+      8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
+                   ^^^^^^^^^^^
 
 References:
    interface_extends_usage.js:8:31
-    8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
-                                     ^^^^^^^^^^^^^^^ [1]
+      8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
+                                       ^^^^^^^^^^^^^^^ [1]
    interface_extends_usage.js:8:1
-       v------------------------------------------------------------------------------------
-    8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
-    9|   c: boolean;
-   10| }
-       ^ [2]
+         v------------------------------------------------------------------------------------
+      8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
+      9|   c: boolean;
+     10| }
+         ^ [2]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------ object_slice_consumer.js:27:1
@@ -749,16 +761,16 @@ Cannot cast `superAccumulatedValue` to `FlowWideValue` because property `value` 
 `FlowWideValue` [2]. [incompatible-type]
 
    object_slice_consumer.js:27:1
-   27| superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface omits inherited properties
-       ^^^^^^^^^^^^^^^^^^^^^
+     27| superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface omits inherited properties
+         ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   object_slice_consumer.js:26:38
-   26| declare const superAccumulatedValue: SuperAccumulatedValue;
-                                            ^^^^^^^^^^^^^^^^^^^^^ [1]
-   object_slice_consumer.js:27:26
-   27| superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface omits inherited properties
-                                ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1589:5
+   1589|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
+   object_slice_flow_base.js:8:29
+      8| export type FlowWideValue = {readonly value: FlowAnimal};
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ object_slice_consumer.js:40:1
@@ -772,12 +784,12 @@ Cannot cast `flowTypeSpreadOfFlow` to `FlowWideValue` because property `extra` i
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   object_slice_consumer.js:39:37
-   39| declare const flowTypeSpreadOfFlow: FlowTypeSpreadOfFlow;
-                                           ^^^^^^^^^^^^^^^^^^^^ [1]
-   object_slice_consumer.js:40:25
-   40| flowTypeSpreadOfFlow as FlowWideValue; // ERROR: Flow type-spread target and operand
-                               ^^^^^^^^^^^^^ [2]
+   object_slice_flow_transforms.js:42:36
+   42| export type FlowTypeSpreadOfFlow = {...FlowNarrowValue};
+                                          ^^^^^^^^^^^^^^^^^^^^ [1]
+   object_slice_flow_base.js:8:29
+    8| export type FlowWideValue = {readonly value: FlowAnimal};
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ object_slice_consumer.js:41:1
@@ -793,9 +805,9 @@ References:
    object_slice_flow_transforms.js:43:38
    43| export const flowValueSpreadOfFlow = {...flowNarrowValue};
                                             ^^^^^^^^^^^^^^^^^^^^ [1]
-   object_slice_consumer.js:41:26
-   41| flowValueSpreadOfFlow as FlowWideValue; // ERROR: Flow value-spread target and operand
-                                ^^^^^^^^^^^^^ [2]
+   object_slice_flow_base.js:8:29
+    8| export type FlowWideValue = {readonly value: FlowAnimal};
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- object_slice_ts_interface.js:23:1
@@ -826,9 +838,9 @@ making `TsNarrowInterface` [2] exact. [cannot-spread-inexact]
                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_slice_ts.ts:30:46
-   30| export declare const tsNarrowInterfaceValue: TsNarrowInterface;
-                                                    ^^^^^^^^^^^^^^^^^ [2]
+   object_slice_ts.ts:22:18
+   22| export interface TsNarrowInterface extends TsBaseInterface {
+                        ^^^^^^^^^^^^^^^^^ [2]
    object_slice_ts_interface.js:37:35
    37| declare const indexedHead: {[key: string]: number};
                                          ^^^^^^ [3]
@@ -896,9 +908,9 @@ be spread because interfaces do not track the own-ness of their properties. Try 
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_slice_ts_interface.js:58:42
-   58| declare const flowDerivedInterfaceValue: FlowDerivedInterface;
-                                                ^^^^^^^^^^^^^^^^^^^^ [2]
+   object_slice_ts_interface.js:57:11
+   57| interface FlowDerivedInterface extends TsNarrowInterface {}
+                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ object_to_class.ts:16:2
@@ -911,9 +923,9 @@ Cannot cast object literal to `Point` because object literal [1] is incompatible
         ^^^^^^ [1]
 
 References:
-   object_to_class.ts:16:20
-   16| ({x: 1}) satisfies Point; // ERROR: missing `y`
-                          ^^^^^ [2]
+   object_to_class.ts:6:15
+    6| declare class Point {
+                     ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ object_to_class.ts:19:2
@@ -926,9 +938,9 @@ Cannot cast object literal to `Point` because object literal [1] is incompatible
         ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_to_class.ts:19:30
-   19| ({x: 1, y: "two"}) satisfies Point; // ERROR: string vs number
-                                    ^^^^^ [2]
+   object_to_class.ts:6:15
+    6| declare class Point {
+                     ^^^^^ [2]
    object_to_class.ts:19:12
    19| ({x: 1, y: "two"}) satisfies Point; // ERROR: string vs number
                   ^^^^^ [3]
@@ -948,9 +960,9 @@ property `greet` is missing in object literal [1] but exists in `{greet(this: Gr
         ^^^^^^^^^^^ [1]
 
 References:
-   object_to_class.ts:36:25
-   36| ({name: "x"}) satisfies Greeter; // ERROR: missing `greet`
-                               ^^^^^^^ [2]
+   object_to_class.ts:22:15
+   22| declare class Greeter {
+                     ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ object_to_class.ts:45:2
@@ -963,19 +975,22 @@ property `y` is missing in object literal [1] but exists in `{x: number, y: numb
         ^^^^^^ [1]
 
 References:
-   object_to_class.ts:45:20
-   45| ({x: 1}) satisfies IPoint; // ERROR: missing `y`
-                          ^^^^^^ [2]
+   object_to_class.ts:40:11
+   40| interface IPoint {
+                 ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------- static_method_override_usage.js:23:27
+Error ----------------------------------------------------------------------------- static_method_override_usage.js:23:3
 
 Cannot extend `Node` [1] with `BadNode` [2] because in property `importJSON` > the first parameter: property `type` is
 missing in `Number` [3] but exists in `{type: string}` [4]. [incompatible-type]
 
-   static_method_override_usage.js:23:27
+   static_method_override_usage.js:23:3
+         v-----------------------------------------------------------------------
    23|   static importJSON(json: number): BadNode { // ERROR: unrelated parameter
-                                 ^^^^^^ [3]
+   24|     return new BadNode();
+   25|   }
+         ^
 
 References:
    static_method_override_usage.js:22:23
@@ -989,6 +1004,9 @@ References:
    25|   }
    26| }
        ^ [2]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [3]
    static_method_override_lib.ts:7:27
     7|   static importJSON(json: {type: string}): Node;
                                  ^^^^^^^^^^^^^^ [4]
@@ -1001,7 +1019,7 @@ Cannot extend `FlowNode` [1] with `FlowTextNode` [2] because in property `clone`
 
    static_method_override_usage.js:33:22
    33|   static clone(node: FlowTextNode): FlowTextNode { // ERROR: narrower parameter
-                            ^^^^^^^^^^^^ [3]
+                            ^^^^^^^^^^^^
 
 References:
    static_method_override_usage.js:32:28
@@ -1015,19 +1033,25 @@ References:
    35|   }
    36| }
        ^ [2]
+   static_method_override_usage.js:32:7
+   32| class FlowTextNode extends FlowNode {
+             ^^^^^^^^^^^^ [3]
    static_method_override_usage.js:30:22
    30|   static clone(data: unknown): FlowNode;
                             ^^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------- static_method_override_usage.js:48:27
+Error ----------------------------------------------------------------------------- static_method_override_usage.js:48:3
 
 Cannot extend `WrapperNode` [1] with `BadConfiguredNode` [2] because in property `importJSON` > the first parameter:
 property `type` is missing in `Number` [3] but exists in `{type: string}` [4]. [incompatible-type]
 
-   static_method_override_usage.js:48:27
+   static_method_override_usage.js:48:3
+         v---------------------------------------------------------------------------------
    48|   static importJSON(json: number): BadConfiguredNode { // ERROR: unrelated parameter
-                                 ^^^^^^ [3]
+   49|     return new BadConfiguredNode();
+   50|   }
+         ^
 
 References:
    static_method_override_usage.js:47:33
@@ -1041,6 +1065,9 @@ References:
    50|   }
    51| }
        ^ [2]
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [3]
    static_method_override_lib.ts:7:27
     7|   static importJSON(json: {type: string}): Node;
                                  ^^^^^^^^^^^^^^ [4]
@@ -1053,7 +1080,7 @@ Cannot extend `FlowWrapperNode` [1] with `NarrowerNode` [2] because in property 
 
    static_method_override_usage.js:62:22
    62|   static clone(node: NarrowerNode): NarrowerNode { // ERROR: narrower parameter
-                            ^^^^^^^^^^^^ [3]
+                            ^^^^^^^^^^^^
 
 References:
    static_method_override_usage.js:61:28
@@ -1068,9 +1095,12 @@ References:
    65|   update(node: NarrowerNode): void {} // ERROR: narrower parameter
    66| }
        ^ [2]
-   static_method_override_usage.js:56:22
-   56|   static clone(node: FlowWrapperNode): FlowWrapperNode { // OK
-                            ^^^^^^^^^^^^^^^ [4]
+   static_method_override_usage.js:61:7
+   61| class NarrowerNode extends FlowWrapperNode {
+             ^^^^^^^^^^^^ [3]
+   static_method_override_usage.js:55:7
+   55| class FlowWrapperNode extends ElementNode {
+             ^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------- static_method_override_usage.js:65:16
@@ -1080,7 +1110,7 @@ Cannot extend `FlowWrapperNode` [1] with `NarrowerNode` [2] because in property 
 
    static_method_override_usage.js:65:16
    65|   update(node: NarrowerNode): void {} // ERROR: narrower parameter
-                      ^^^^^^^^^^^^ [3]
+                      ^^^^^^^^^^^^
 
 References:
    static_method_override_usage.js:61:28
@@ -1095,9 +1125,12 @@ References:
    65|   update(node: NarrowerNode): void {} // ERROR: narrower parameter
    66| }
        ^ [2]
-   static_method_override_usage.js:59:16
-   59|   update(node: FlowWrapperNode): void {} // OK
-                      ^^^^^^^^^^^^^^^ [4]
+   static_method_override_usage.js:61:7
+   61| class NarrowerNode extends FlowWrapperNode {
+             ^^^^^^^^^^^^ [3]
+   static_method_override_usage.js:55:7
+   55| class FlowWrapperNode extends ElementNode {
+             ^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------- static_method_override_usage.js:70:22
@@ -1107,7 +1140,7 @@ Cannot extend `TsMiddleNode` [1] with `FlowThroughTsNode` [2] because in propert
 
    static_method_override_usage.js:70:22
    70|   static clone(node: FlowThroughTsNode): FlowThroughTsNode { // ERROR: narrower parameter
-                            ^^^^^^^^^^^^^^^^^ [3]
+                            ^^^^^^^^^^^^^^^^^
 
 References:
    static_method_override_usage.js:69:33
@@ -1122,6 +1155,9 @@ References:
    73|   update(node: FlowThroughTsNode): void {} // ERROR: narrower parameter
    74| }
        ^ [2]
+   static_method_override_usage.js:69:7
+   69| class FlowThroughTsNode extends TsMiddleNode {
+             ^^^^^^^^^^^^^^^^^ [3]
    static_method_override_flow_base.js:4:22
     4|   static clone(data: unknown): FlowBaseNode;
                             ^^^^^^^ [4]
@@ -1134,7 +1170,7 @@ Cannot extend `TsMiddleNode` [1] with `FlowThroughTsNode` [2] because in propert
 
    static_method_override_usage.js:73:16
    73|   update(node: FlowThroughTsNode): void {} // ERROR: narrower parameter
-                      ^^^^^^^^^^^^^^^^^ [3]
+                      ^^^^^^^^^^^^^^^^^
 
 References:
    static_method_override_usage.js:69:33
@@ -1149,9 +1185,12 @@ References:
    73|   update(node: FlowThroughTsNode): void {} // ERROR: narrower parameter
    74| }
        ^ [2]
-   static_method_override_flow_base.js:5:16
-    5|   update(node: FlowBaseNode): void;
-                      ^^^^^^^^^^^^ [4]
+   static_method_override_usage.js:69:7
+   69| class FlowThroughTsNode extends TsMiddleNode {
+             ^^^^^^^^^^^^^^^^^ [3]
+   static_method_override_flow_base.js:3:22
+    3| export declare class FlowBaseNode {
+                            ^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------- static_method_override_usage.js:78:23
@@ -1173,9 +1212,9 @@ References:
     78|   hasOwnProperty(key: number): boolean; // ERROR: `Object` declares it in Flow
     79| }
         ^ [2]
-   <BUILTINS>/lib.es5.js:136:23
-   136|     hasOwnProperty(v: PropertyKey): boolean;
-                              ^^^^^^^^^^^ [4]
+   <BUILTINS>/lib.es5.js:107:28
+   107| declare type PropertyKey = string | number | symbol;
+                                   ^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------- static_method_override_usage.js:78:23
@@ -1197,9 +1236,9 @@ References:
     78|   hasOwnProperty(key: number): boolean; // ERROR: `Object` declares it in Flow
     79| }
         ^ [2]
-   <BUILTINS>/lib.es5.js:136:23
-   136|     hasOwnProperty(v: PropertyKey): boolean;
-                              ^^^^^^^^^^^ [4]
+   <BUILTINS>/lib.es5.js:107:46
+   107| declare type PropertyKey = string | number | symbol;
+                                                     ^^^^^^ [4]
 
 
 

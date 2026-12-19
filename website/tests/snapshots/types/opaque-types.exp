@@ -14,9 +14,9 @@ Cannot assign `"abc"` to `c` because `"abc"` [1] is incompatible with `OpaqueID`
                            ^^^^^ [1]
 
 References:
-   -:11:10
-   11| const c: OpaqueID = "abc"; // Error — outside the defining file, string is not an OpaqueID
-                ^^^^^^^^ [2]
+   -:4:21
+    4| declare opaque type OpaqueID;
+                           ^^^^^^^^ [2]
 
 Error ------------------------------------------------------------------------ -:12:19
 
@@ -27,9 +27,9 @@ Cannot assign `oid` to `d` because `OpaqueID` [1] is incompatible with `string` 
                          ^^^
 
 References:
-   -:10:12
-   10| const oid: OpaqueID = makeOpaqueID("abc"); // Works — the only way to obtain an OpaqueID
-                  ^^^^^^^^ [1]
+   -:4:21
+    4| declare opaque type OpaqueID;
+                           ^^^^^^^^ [1]
    -:12:10
    12| const d: string = oid; // Error — outside the defining file, OpaqueID is not a string
                 ^^^^^^ [2]
@@ -56,9 +56,9 @@ Cannot cast `0` to `NumberAlias` because `0` [1] is incompatible with `NumberAli
       ^ [1]
 
 References:
-   -:5:6
-   5| 0 as NumberAlias; // Error: 0 is not a NumberAlias!
-           ^^^^^^^^^^^ [2]
+   -:3:21
+   3| declare opaque type NumberAlias;
+                          ^^^^^^^^^^^ [2]
 
 Error ------------------------------------------------------------------------- -:8:10
 
@@ -69,8 +69,8 @@ Cannot return `x` because `NumberAlias` [1] is incompatible with `number` [2]. [
                ^
 
 References:
-   -:7:21
-   7| function convert(x: NumberAlias): number {
+   -:3:21
+   3| declare opaque type NumberAlias;
                           ^^^^^^^^^^^ [1]
    -:7:35
    7| function convert(x: NumberAlias): number {
@@ -95,9 +95,9 @@ References:
    -:9:18
     9| function toID(x: string): ID {
                         ^^^^^^ [1]
-   -:9:27
-    9| function toID(x: string): ID {
-                                 ^^ [2]
+   -:3:21
+    3| declare opaque type ID: string;
+                           ^^ [2]
 
 
 Found 1 error

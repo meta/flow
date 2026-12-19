@@ -55,9 +55,9 @@ Cannot cast `d` to `empty` because `2` [1] is incompatible with `empty` [2]. [in
              ^
 
 References:
-   exhaustive.ts:20:21
-   20| function missing(d: Dir): string {
-                           ^^^ [1]
+   exhaustive.ts:5:3
+    5|   Down = 2,
+         ^^^^^^^^ [1]
    exhaustive.ts:25:19
    25|       d satisfies never; // ERROR: Down (2) not handled
                          ^^^^^ [2]
@@ -119,9 +119,9 @@ References:
    exporter.ts:4:3
     4|   Green, // 2
          ^^^^^ [1]
-   importer.ts:18:11
-   18| let mbad: Color.Red = Color.Green; // ERROR
-                 ^^^^^^^^^ [2]
+   exporter.ts:3:3
+    3|   Red = 1,
+         ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- importer_type.ts:15:21
@@ -242,9 +242,9 @@ References:
    member_type.ts:4:3
     4|   Green = 2,
          ^^^^^^^^^ [1]
-   member_type.ts:11:9
-   11| let r2: Color.Red = Color.Green; // ERROR
-               ^^^^^^^^^ [2]
+   member_type.ts:3:3
+    3|   Red = 1,
+         ^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- member_type.ts:22:65
@@ -260,9 +260,9 @@ References:
    member_type.ts:16:3
    16|   string = 2,
          ^^^^^^^^^^ [1]
-   member_type.ts:22:39
-   22| const wrongNumberElement: BaseElement<Keyword.number> = { type: Keyword.string }; // ERROR
-                                             ^^^^^^^^^^^^^^ [2]
+   member_type.ts:15:3
+   15|   number = 1,
+         ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- member_type.ts:26:41
@@ -277,9 +277,9 @@ References:
    member_type.ts:15:3
    15|   number = 1,
          ^^^^^^^^^^ [1]
-   member_type.ts:26:25
-   26| const wrongClassMember: Keyword.class = Keyword.number; // ERROR
-                               ^^^^^^^^^^^^^ [2]
+   member_type.ts:17:3
+   17|   class = 3,
+         ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- numeric.ts:21:18

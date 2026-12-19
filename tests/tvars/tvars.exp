@@ -70,9 +70,9 @@ References:
    reposition_speculation.js:4:27
    4| interface Check<X extends string> {
                                 ^^^^^^ [2]
-   reposition_speculation.js:3:27
-   3| type Prop<N extends {}> = N['missing'];
-                                ^ [3]
+   reposition_speculation.js:9:21
+   9| type Fail<N extends {}> = Check<Prop<N> & number>; // error: incompatible with string
+                          ^^ [3]
 
 
 Error ---------------------------------------------------------------------------------- reposition_speculation.js:16:10
@@ -95,9 +95,9 @@ References:
    reposition_speculation.js:15:63
    15| function failVal<N extends {}>(x: Prop<N> & {a: number}): {a: string} {
                                                                      ^^^^^^ [2]
-   reposition_speculation.js:3:27
-    3| type Prop<N extends {}> = N['missing'];
-                                 ^ [3]
+   reposition_speculation.js:15:28
+   15| function failVal<N extends {}>(x: Prop<N> & {a: number}): {a: string} {
+                                  ^^ [3]
 
 
 

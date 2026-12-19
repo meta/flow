@@ -8,22 +8,22 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    array_intersection.js:30:10
-   30|   return m; // ERROR
-                ^
+     30|   return m; // ERROR
+                  ^
 
 References:
    array_intersection.js:28:23
-   28|   m: {[K in keyof T]: Array<T[K]>},
-                             ^^^^^^^^^^^ [1]
+     28|   m: {[K in keyof T]: Array<T[K]>},
+                               ^^^^^^^^^^^ [1]
    array_intersection.js:29:18
-   29| ): ReadonlyArray<number> {
-                        ^^^^^^ [2]
+     29| ): ReadonlyArray<number> {
+                          ^^^^^^ [2]
    array_intersection.js:28:6
-   28|   m: {[K in keyof T]: Array<T[K]>},
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   array_intersection.js:29:4
-   29| ): ReadonlyArray<number> {
-          ^^^^^^^^^^^^^^^^^^^^^ [4]
+     28|   m: {[K in keyof T]: Array<T[K]>},
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------- deep_types.js:12:3
@@ -35,9 +35,9 @@ Cannot cast `a` to `empty` because `number` [1] is incompatible with `empty` [2]
          ^
 
 References:
-   deep_types.js:10:20
+   deep_types.js:10:37
    10|   declare const a: DeepPartialState<number>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                           ^^^^^^ [1]
    deep_types.js:12:8
    12|   a as empty; // error: number ~> empty
               ^^^^^ [2]
@@ -53,9 +53,9 @@ is incompatible with `{readonly bar?: {readonly baz?: string}}` [2]. [incompatib
          ^
 
 References:
-   deep_types.js:6:23
-    6|       [K in keyof T]: DeepPartialState<Partial<T>[K]>,
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   deep_types.js:14:43
+   14|   declare const b: DeepPartialState<{foo: {bar: {baz: string}}}>;
+                                                 ^^^^^^^^^^^^^^^^^^^^ [1]
    deep_types.js:16:23
    16|   b as {readonly foo: {readonly bar?: {readonly baz?: string}}}; // error: foo not optional
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -71,9 +71,9 @@ Cannot cast `b` to `{readonly foo?: {readonly bar: {readonly baz?: string}}}` be
          ^
 
 References:
-   deep_types.js:6:23
-    6|       [K in keyof T]: DeepPartialState<Partial<T>[K]>,
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   deep_types.js:14:49
+   14|   declare const b: DeepPartialState<{foo: {bar: {baz: string}}}>;
+                                                       ^^^^^^^^^^^^^ [1]
    deep_types.js:17:39
    17|   b as {readonly foo?: {readonly bar: {readonly baz?: string}}}; // error: bar not optional
                                              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -89,9 +89,9 @@ Cannot cast `b` to `{readonly foo?: {readonly bar?: {readonly baz: string}}}` be
          ^
 
 References:
-   deep_types.js:6:23
-    6|       [K in keyof T]: DeepPartialState<Partial<T>[K]>,
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   deep_types.js:14:55
+   14|   declare const b: DeepPartialState<{foo: {bar: {baz: string}}}>;
+                                                             ^^^^^^ [1]
    deep_types.js:18:55
    18|   b as {readonly foo?: {readonly bar?: {readonly baz: string}}}; // error: baz not optional
                                                              ^^^^^^ [2]
@@ -108,18 +108,9 @@ incompatible with `empty` [2]. [incompatible-type]
          ^^^
 
 References:
-   deep_types.js:26:14
-                    v-------------
-   26|   const obj: DeepReadOnly<{
-   27|     arr: Array<{value: string, ...}>,
-   28|     nested: {
-   29|       value: string,
-   30|       doubleNested: {value: string, ...},
-   31|       ...
-   32|     },
-   33|     ...
-   34|   }> = {
-         -^ [1]
+   deep_types.js:23:21
+   23|   T extends {...} ? {readonly [K in keyof T]: DeepReadOnly<T[K]>} : T;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    deep_types.js:44:10
    44|   obj as empty; // error
                 ^^^^^ [2]
@@ -131,13 +122,13 @@ Cannot call `obj.arr.push` because property `push` is missing in
 `ReadonlyArray<DeepReadOnly<{value: string, ...}>>` [1]. [prop-missing]
 
    deep_types.js:46:11
-   46|   obj.arr.push({value: 'updated value'}); // error: Cannot mutate arrays.
-                 ^^^^
+     46|   obj.arr.push({value: 'updated value'}); // error: Cannot mutate arrays.
+                   ^^^^
 
 References:
-   deep_types.js:23:47
-   23|   T extends {...} ? {readonly [K in keyof T]: DeepReadOnly<T[K]>} : T;
-                                                     ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- deep_types.js:47:14
@@ -195,13 +186,13 @@ Error --------------------------------------------------------------------------
 Cannot call `arr.push` because property `push` is missing in `ReadonlyArray<DeepReadOnly<string>>` [1]. [prop-missing]
 
    deep_types.js:55:7
-   55|   arr.push('goodbye'); // error: Cannot mutate arrays.
-             ^^^^
+     55|   arr.push('goodbye'); // error: Cannot mutate arrays.
+               ^^^^
 
 References:
-   deep_types.js:54:14
-   54|   const arr: DeepReadOnly<Array<string>> = ['hello', 'world'];
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- deep_types.js:56:3
@@ -227,15 +218,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^
 
 References:
-   distributivity.js:5:58
-   5|   type Homomorphic<O extends {...}> = {[key in keyof O]: O[key]};
-                                                               ^^^^^^ [1]
+   distributivity.js:6:54
+   6|   declare const o: Homomorphic<{foo: number} | {bar: number}>; // OK
+                                                           ^^^^^^ [1]
    distributivity.js:8:29
    8|   o as {foo: empty} | {bar: empty}; // ERROR x2
                                   ^^^^^ [2]
-   distributivity.js:6:20
-   6|   declare const o: Homomorphic<{foo: number} | {bar: number}>; // OK
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   distributivity.js:5:39
+   5|   type Homomorphic<O extends {...}> = {[key in keyof O]: O[key]};
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    distributivity.js:8:8
    8|   o as {foo: empty} | {bar: empty}; // ERROR x2
              ^^^^^^^^^^^^ [4]
@@ -256,15 +247,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^
 
 References:
-   distributivity.js:5:58
-   5|   type Homomorphic<O extends {...}> = {[key in keyof O]: O[key]};
-                                                               ^^^^^^ [1]
+   distributivity.js:6:38
+   6|   declare const o: Homomorphic<{foo: number} | {bar: number}>; // OK
+                                           ^^^^^^ [1]
    distributivity.js:8:14
    8|   o as {foo: empty} | {bar: empty}; // ERROR x2
                    ^^^^^ [2]
-   distributivity.js:6:20
-   6|   declare const o: Homomorphic<{foo: number} | {bar: number}>; // OK
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   distributivity.js:5:39
+   5|   type Homomorphic<O extends {...}> = {[key in keyof O]: O[key]};
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    distributivity.js:8:23
    8|   o as {foo: empty} | {bar: empty}; // ERROR x2
                             ^^^^^^^^^^^^ [4]
@@ -280,9 +271,9 @@ Cannot cast `o` to `{}` because property `foo` is extra in `{foo: {baz: number, 
          ^
 
 References:
-   distributivity.js:13:20
-   13|   declare const o: SemiHomomorphic<{foo: number, bar: number} | {foo: string, baz: number}, 'foo'>;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   distributivity.js:12:65
+   12|   type SemiHomomorphic<O extends {...}, Keys extends keyof O> = {[key in Keys]: O[key]};
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
    distributivity.js:15:8
    15|   o as {}; // ERROR
               ^^ [2]
@@ -298,9 +289,9 @@ Cannot cast `oExplicit` to `{writeonly foo: number}` because `null` [1] is incom
          ^^^^^^^^^
 
 References:
-   distributivity.js:23:28
+   distributivity.js:23:54
    23|   declare const oExplicit: DistributeNullAndVoid<O | null | void>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                            ^^^^ [1]
    distributivity.js:25:16
    25|   oExplicit as {writeonly foo: number}; // ERROR 2x
                       ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -316,9 +307,9 @@ Cannot cast `oExplicit` to `{writeonly foo: number}` because `void` [1] is incom
          ^^^^^^^^^
 
 References:
-   distributivity.js:23:28
+   distributivity.js:23:61
    23|   declare const oExplicit: DistributeNullAndVoid<O | null | void>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                                   ^^^^ [1]
    distributivity.js:25:16
    25|   oExplicit as {writeonly foo: number}; // ERROR 2x
                       ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -334,9 +325,9 @@ Cannot cast `oMaybe` to `{writeonly foo: number}` because `null` [1] is incompat
          ^^^^^^
 
 References:
-   distributivity.js:27:25
+   distributivity.js:27:47
    27|   declare const oMaybe: DistributeNullAndVoid<?O>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                     ^^ [1]
    distributivity.js:29:13
    29|   oMaybe as {writeonly foo: number}; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -352,9 +343,9 @@ Cannot cast `oMaybe` to `{writeonly foo: number}` because `undefined` [1] is inc
          ^^^^^^
 
 References:
-   distributivity.js:27:25
+   distributivity.js:27:47
    27|   declare const oMaybe: DistributeNullAndVoid<?O>;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                     ^^ [1]
    distributivity.js:29:13
    29|   oMaybe as {writeonly foo: number}; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -378,9 +369,9 @@ Cannot cast object literal to `Foo` because in property `a`: `"asd"` [1] is inco
             ^^^^^ [1]
 
 References:
-   identity.js:3:40
-    3| type IdentityMap<O> = {[K in keyof O]: O[K]};
-                                              ^^^^ [2]
+   identity.js:4:29
+    4| type Foo = IdentityMap<{ a: number, b: number }>;
+                                   ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- identity.js:14:6
@@ -393,9 +384,9 @@ Cannot cast object literal to `Foo` because in property `b`: `"asd"` [1] is inco
             ^^^^^ [1]
 
 References:
-   identity.js:3:40
-    3| type IdentityMap<O> = {[K in keyof O]: O[K]};
-                                              ^^^^ [2]
+   identity.js:4:40
+    4| type Foo = IdentityMap<{ a: number, b: number }>;
+                                              ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ identity.js:17:10
@@ -404,7 +395,7 @@ Cannot cast `any` to `Foo` because properties `a` and `b` of `{a: string, b: str
 those of `{a: {a: number, b: number}["a"], b: {a: number, b: number}["b"]}` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because properties `a` and `b` are invariantly typed. To fix the error,
-- Either make `{a: string, b: string}` [1] and `{a: {a: number, b: number}["a"], b: {a: number, b: number}["b"]}` [3]
+- Either make `{a: string, b: string}` [1] and `{a: {a: number, b: number}["a"], b: {a: number, b: number}["b"]}` [2]
 exactly the same
 - Or make properties `a` and `b` in `{a: {a: number, b: number}["a"], b: {a: number, b: number}["b"]}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
@@ -418,12 +409,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
        ^ [1]
 
 References:
-   identity.js:20:7
-   20| }) as Foo);
-             ^^^ [2]
    identity.js:3:23
     3| type IdentityMap<O> = {[K in keyof O]: O[K]};
-                             ^^^^^^^^^^^^^^^^^^^^^^ [3]
+                             ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- identity.js:22:8
@@ -436,9 +424,9 @@ Cannot cast `{...}` to `Foo` because properties `a` and `b` are missing in `{}` 
               ^^ [1]
 
 References:
-   identity.js:22:14
-   22| ({} as {} as Foo); // Error: `a` and `b` are not defined.
-                    ^^^ [2]
+   identity.js:3:23
+    3| type IdentityMap<O> = {[K in keyof O]: O[K]};
+                             ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- identity.js:24:8
@@ -451,9 +439,9 @@ Cannot cast `any` to `Foo` because properties `a` and `b` are missing in `{}` [1
               ^^ [1]
 
 References:
-   identity.js:24:14
-   24| any as {} as Foo; // Error: `a` and `b` are not defined.
-                    ^^^ [2]
+   identity.js:3:23
+    3| type IdentityMap<O> = {[K in keyof O]: O[K]};
+                             ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- identity.js:31:2
@@ -463,16 +451,19 @@ Cannot cast `foo` to `{a: string, b: string}` because properties `a` and `b` of
 `{a: string, b: string}` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because properties `a` and `b` are invariantly typed. To fix the error,
-- Either make `{a: {a: number, b: number}["a"], b: {a: number, b: number}["b"]}` [3] and `{a: string, b: string}` [2]
+- Either make `{a: {a: number, b: number}["a"], b: {a: number, b: number}["b"]}` [1] and `{a: string, b: string}` [2]
 exactly the same
 - Or make properties `a` and `b` in `{a: string, b: string}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    identity.js:31:2
    31| (foo as {
-        ^^^ [1]
+        ^^^
 
 References:
+   identity.js:3:23
+    3| type IdentityMap<O> = {[K in keyof O]: O[K]};
+                             ^^^^^^^^^^^^^^^^^^^^^^ [1]
    identity.js:31:9
                v
    31| (foo as {
@@ -480,9 +471,6 @@ References:
    33|   b: string, // Error: number ~> string
    34| });
        ^ [2]
-   identity.js:3:23
-    3| type IdentityMap<O> = {[K in keyof O]: O[K]};
-                             ^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------- identity.js:36:1
@@ -494,9 +482,9 @@ Cannot cast `foo.a` to `empty` because `number` [1] is incompatible with `empty`
        ^^^^^
 
 References:
-   identity.js:3:40
-    3| type IdentityMap<O> = {[K in keyof O]: O[K]};
-                                              ^^^^ [1]
+   identity.js:4:29
+    4| type Foo = IdentityMap<{ a: number, b: number }>;
+                                   ^^^^^^ [1]
    identity.js:36:10
    36| foo.a as empty; // Error: number ~> empty
                 ^^^^^ [2]
@@ -525,7 +513,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast object literal to `IdentityMap<{foo: number} | {foo: string}>` because: [incompatible-type]
  - Either in property `foo`: `true` [1] is incompatible with `number` [2].
- - Or in property `foo`: `true` [1] is incompatible with `string` [2].
+ - Or in property `foo`: `true` [1] is incompatible with `string` [3].
 
    identity.js:50:2
         v
@@ -538,9 +526,12 @@ References:
    identity.js:51:8
    51|   foo: true, // Error: boolean ~> number | string
               ^^^^ [1]
-   identity.js:3:40
-    3| type IdentityMap<O> = {[K in keyof O]: O[K]};
-                                              ^^^^ [2]
+   identity.js:52:25
+   52| } as IdentityMap<{ foo: number } | { foo: string }>);
+                               ^^^^^^ [2]
+   identity.js:52:43
+   52| } as IdentityMap<{ foo: number } | { foo: string }>);
+                                                 ^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------- idx_replacement.js:30:10
@@ -614,9 +605,9 @@ Cannot cast `idx(...)` to `?string` because `number` [1] is incompatible with `s
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   idx_replacement.js:24:5
-   24| ): ?UnboxDeepRequired<T2>;
-           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:29:36
+   29|   declare const obj1: {a: ?{b: {c: number}}};
+                                          ^^^^^^ [1]
    idx_replacement.js:34:35
    34|   idx(obj1, obj => obj.a.b.c) as ?string; // error: number ~> string
                                          ^^^^^^ [2]
@@ -666,9 +657,12 @@ Cannot get `obj.notAProp` because property `notAProp` is missing in
                               ^^^^^^^^
 
 References:
-   idx_replacement.js:23:32
-   23|   accessor: (prop: NonNullable<DeepRequired<T1>>) => T2,
-                                      ^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:5:78
+                                                                                    v
+    5| declare opaque type DeepRequiredObject<out T extends interface {}>: Required<{
+    6|   readonly [K in keyof T]: DeepRequired<T[K]>,
+    7| }>;
+       ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- idx_replacement.js:37:24
@@ -790,9 +784,9 @@ Cannot cast `idx(...)` to `empty` because `string` [1] is incompatible with `emp
          ^^^^^^^^^^^^^^^^^
 
 References:
-   idx_replacement.js:24:5
-   24| ): ?UnboxDeepRequired<T2>;
-           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:49:24
+   49|   declare const ab: {a:string}|{b:number};
+                              ^^^^^^ [1]
    idx_replacement.js:50:24
    50|   idx(ab, _ => _.a) as empty; // error
                               ^^^^^ [2]
@@ -807,9 +801,9 @@ Cannot cast `idx(...)` to `empty` because `undefined` [1] is incompatible with `
          ^^^^^^^^^^^^^^^^^
 
 References:
-   idx_replacement.js:24:5
-   24| ): ?UnboxDeepRequired<T2>;
-           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:50:16
+   50|   idx(ab, _ => _.a) as empty; // error
+                      ^^^ [1]
    idx_replacement.js:50:24
    50|   idx(ab, _ => _.a) as empty; // error
                               ^^^^^ [2]
@@ -858,9 +852,9 @@ Cannot cast `idx(...)` to `empty` because `number` [1] is incompatible with `emp
          ^^^^^^^^^^^^^^^^^
 
 References:
-   idx_replacement.js:24:5
-   24| ): ?UnboxDeepRequired<T2>;
-           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:49:35
+   49|   declare const ab: {a:string}|{b:number};
+                                         ^^^^^^ [1]
    idx_replacement.js:51:24
    51|   idx(ab, _ => _.b) as empty; // error
                               ^^^^^ [2]
@@ -875,9 +869,9 @@ Cannot cast `idx(...)` to `empty` because `undefined` [1] is incompatible with `
          ^^^^^^^^^^^^^^^^^
 
 References:
-   idx_replacement.js:24:5
-   24| ): ?UnboxDeepRequired<T2>;
-           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:51:16
+   51|   idx(ab, _ => _.b) as empty; // error
+                      ^^^ [1]
    idx_replacement.js:51:24
    51|   idx(ab, _ => _.b) as empty; // error
                               ^^^^^ [2]
@@ -926,9 +920,9 @@ Cannot cast `idx(...)` to `empty` because `undefined` [1] is incompatible with `
          ^^^^^^^^^^^^^^^^^
 
 References:
-   idx_replacement.js:24:5
-   24| ): ?UnboxDeepRequired<T2>;
-           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:52:16
+   52|   idx(ab, _ => _.c) as empty; // error
+                      ^^^ [1]
    idx_replacement.js:52:24
    52|   idx(ab, _ => _.c) as empty; // error
                               ^^^^^ [2]
@@ -943,9 +937,12 @@ Cannot get `_.c` because property `c` is missing in `{readonly a: DeepRequired<{
                         ^
 
 References:
-   idx_replacement.js:23:32
-   23|   accessor: (prop: NonNullable<DeepRequired<T1>>) => T2,
-                                      ^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:5:78
+                                                                                    v
+    5| declare opaque type DeepRequiredObject<out T extends interface {}>: Required<{
+    6|   readonly [K in keyof T]: DeepRequired<T[K]>,
+    7| }>;
+       ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ idx_replacement.js:59:3
@@ -991,9 +988,9 @@ Cannot cast `idx(...)` to `number` because `null` [1] is incompatible with `numb
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   idx_replacement.js:24:5
-   24| ): ?UnboxDeepRequired<T2>;
-           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:55:29
+   55|   class Foo1 { a: ?Foo1; b: ?number; }
+                                   ^^^^^^^ [1]
    idx_replacement.js:59:34
    59|   idx(new Foo1(), o => o.a.b) as number; // error: result must be MaybeT
                                         ^^^^^^ [2]
@@ -1008,9 +1005,9 @@ Cannot cast `idx(...)` to `number` because `undefined` [1] is incompatible with 
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   idx_replacement.js:24:5
-   24| ): ?UnboxDeepRequired<T2>;
-           ^^^^^^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:55:29
+   55|   class Foo1 { a: ?Foo1; b: ?number; }
+                                   ^^^^^^^ [1]
    idx_replacement.js:59:34
    59|   idx(new Foo1(), o => o.a.b) as number; // error: result must be MaybeT
                                         ^^^^^^ [2]
@@ -1067,9 +1064,9 @@ Cannot get `n.nope` because property `nope` is missing in `number` [1]. [prop-mi
                         ^^^^
 
 References:
-   idx_replacement.js:23:32
-   23|   accessor: (prop: NonNullable<DeepRequired<T1>>) => T2,
-                                      ^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:73:7
+   73|   idx(42, n => n.nope); // error: prop-missing
+             ^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- idx_replacement.js:80:18
@@ -1082,9 +1079,12 @@ Cannot call `obj` because a call signature declaring the expected parameter / re
                         ^^^
 
 References:
-   idx_replacement.js:23:32
-   23|   accessor: (prop: NonNullable<DeepRequired<T1>>) => T2,
-                                      ^^^^^^^^^^^^^^^^ [1]
+   idx_replacement.js:5:78
+                                                                                    v
+    5| declare opaque type DeepRequiredObject<out T extends interface {}>: Required<{
+    6|   readonly [K in keyof T]: DeepRequired<T[K]>,
+    7| }>;
+       ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ idx_replacement.js:89:3
@@ -1129,22 +1129,22 @@ Cannot cast `mapped` to `{bar: empty, readonly baz: empty, foo: empty}` because 
 
 The above-mentioned two types must be the same because properties `bar` and `foo` are invariantly typed. To fix the
 error,
-- Either make `{bar?: O["bar"], readonly baz: O["baz"], foo: O["foo"]}` [3] and
+- Either make `{bar?: O["bar"], readonly baz: O["baz"], foo: O["foo"]}` [1] and
 `{bar: empty, readonly baz: empty, foo: empty}` [2] exactly the same
 - Or make properties `bar` and `foo` in `{bar: empty, readonly baz: empty, foo: empty}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    import.js:18:3
    18|   mapped as {foo: empty, bar: empty, readonly baz: empty}; // ERROR
-         ^^^^^^ [1]
+         ^^^^^^
 
 References:
+   export.js:3:24
+    3| export type MappedO = {[key in keyof O]: O[key]};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    import.js:18:13
    18|   mapped as {foo: empty, bar: empty, readonly baz: empty}; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   export.js:3:24
-    3| export type MappedO = {[key in keyof O]: O[key]};
-                              ^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- import.js:18:3
@@ -1213,22 +1213,22 @@ Cannot cast `mapped` to `{bar: empty, readonly baz: empty, foo: empty}` because 
 
 The above-mentioned two types must be the same because properties `bar` and `foo` are invariantly typed. To fix the
 error,
-- Either make `{bar?: O["bar"], readonly baz: O["baz"], foo: O["foo"]}` [3] and
+- Either make `{bar?: O["bar"], readonly baz: O["baz"], foo: O["foo"]}` [1] and
 `{bar: empty, readonly baz: empty, foo: empty}` [2] exactly the same
 - Or make properties `bar` and `foo` in `{bar: empty, readonly baz: empty, foo: empty}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    import.js:47:3
    47|   mapped as {foo: empty, bar: empty, readonly baz: empty}; // ERROR
-         ^^^^^^ [1]
+         ^^^^^^
 
 References:
+   export.js:7:49
+    7| export type ParameterizedId<O extends {...}> = {[key in keyof O]: O[key]};
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    import.js:47:13
    47|   mapped as {foo: empty, bar: empty, readonly baz: empty}; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   export.js:7:49
-    7| export type ParameterizedId<O extends {...}> = {[key in keyof O]: O[key]};
-                                                       ^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- import.js:47:3
@@ -1330,9 +1330,9 @@ Cannot cast `semi` to `{foo: number}` because property `foo` is read-only in
          ^^^^
 
 References:
-   import.js:76:23
-   76|   declare const semi: SemiHomomorphic<{readonly foo: number, bar: string}, 'foo'>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   export.js:13:71
+   13| export type SemiHomomorphic<O extends {...}, Keys extends keyof O> = {[key in Keys]: O[key]};
+                                                                             ^^^^^^^^^^^^^^^^^^^^^ [1]
    import.js:78:11
    78|   semi as {foo: number}; // ERROR
                  ^^^^^^^^^^^^^ [2]
@@ -1359,9 +1359,9 @@ References:
    import.js:85:33
    85|   semi as {foo: number} | {foo: string}; // ERROR 2x
                                        ^^^^^^ [2]
-   import.js:83:23
-   83|   declare const semi: SemiHomomorphic<{readonly foo: number} | {readonly foo: string}, 'foo'>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   export.js:13:71
+   13| export type SemiHomomorphic<O extends {...}, Keys extends keyof O> = {[key in Keys]: O[key]};
+                                                                             ^^^^^^^^^^^^^^^^^^^^^ [3]
    import.js:85:11
    85|   semi as {foo: number} | {foo: string}; // ERROR 2x
                  ^^^^^^^^^^^^^ [4]
@@ -1388,9 +1388,9 @@ References:
    import.js:85:17
    85|   semi as {foo: number} | {foo: string}; // ERROR 2x
                        ^^^^^^ [2]
-   import.js:83:23
-   83|   declare const semi: SemiHomomorphic<{readonly foo: number} | {readonly foo: string}, 'foo'>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   export.js:13:71
+   13| export type SemiHomomorphic<O extends {...}, Keys extends keyof O> = {[key in Keys]: O[key]};
+                                                                             ^^^^^^^^^^^^^^^^^^^^^ [3]
    import.js:85:27
    85|   semi as {foo: number} | {foo: string}; // ERROR 2x
                                  ^^^^^^^^^^^^^ [4]
@@ -1408,9 +1408,9 @@ Cannot cast `homomorphic` to `{foo: number} | {bar: number}` because: [incompati
          ^^^^^^^^^^^
 
 References:
-   import.js:87:30
-   87|   declare const homomorphic: ParameterizedReadonly<{foo: number} | {bar:number} >;
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   export.js:9:55
+    9| export type ParameterizedReadonly<O extends {...}> = {readonly [key in keyof O]: O[key]};
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    import.js:89:18
    89|   homomorphic as {foo: number} | {bar: number}; // ERROR 2x
                         ^^^^^^^^^^^^^ [2]
@@ -1431,9 +1431,9 @@ Cannot cast `homomorphic` to `{foo: number} | {bar: number}` because: [incompati
          ^^^^^^^^^^^
 
 References:
-   import.js:87:30
-   87|   declare const homomorphic: ParameterizedReadonly<{foo: number} | {bar:number} >;
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   export.js:9:55
+    9| export type ParameterizedReadonly<O extends {...}> = {readonly [key in keyof O]: O[key]};
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    import.js:89:18
    89|   homomorphic as {foo: number} | {bar: number}; // ERROR 2x
                         ^^^^^^^^^^^^^ [2]
@@ -1724,9 +1724,9 @@ Cannot cast `i` to `interface {foo: number}` because property `foo` is read-only
         ^
 
 References:
-   instancet.js:7:20
-   7|   declare const i: MappedInterface;
-                         ^^^^^^^^^^^^^^^ [1]
+   instancet.js:5:24
+   5| type MappedInterface = {readonly [key in keyof I]: I[key]};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    instancet.js:9:8
    9|   i as interface {foo: number}; // ERROR
              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1743,9 +1743,9 @@ Cannot cast `i` to `{readonly foo: number, ...}` because `interface {readonly fo
          ^
 
 References:
-   instancet.js:7:20
-    7|   declare const i: MappedInterface;
-                          ^^^^^^^^^^^^^^^ [1]
+   instancet.js:5:24
+    5| type MappedInterface = {readonly [key in keyof I]: I[key]};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    instancet.js:10:8
    10|   i as {readonly foo: number, ...}; // ERROR (class object subtyping)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1763,9 +1763,9 @@ expected key / value type is read-only in
          ^
 
 References:
-   instancet.js:19:20
-   19|   declare const i: MappedInterfaceWithIndexer;
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   instancet.js:17:35
+   17| type MappedInterfaceWithIndexer = {readonly [key in keyof WithIndexer]: WithIndexer[key]};
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    instancet.js:21:8
    21|   i as interface {readonly foo: number, [key: string]: boolean}; // ERROR
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1781,9 +1781,9 @@ Cannot cast `inst` to `interface {foo: number}` because property `foo` is read-o
          ^^^^
 
 References:
-   instancet.js:31:23
-   31|   declare const inst: MappedInstance;
-                             ^^^^^^^^^^^^^^ [1]
+   instancet.js:29:23
+   29| type MappedInstance = {readonly [key in keyof A]: A[key]};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    instancet.js:33:11
    33|   inst as interface {foo: number}; // ERROR
                  ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1798,9 +1798,9 @@ Cannot get `inst['bar']` because property `bar` is missing in `interface {readon
                ^^^^^
 
 References:
-   instancet.js:31:23
-   31|   declare const inst: MappedInstance;
-                             ^^^^^^^^^^^^^^ [1]
+   instancet.js:29:23
+   29| type MappedInstance = {readonly [key in keyof A]: A[key]};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ instancet.js:41:3
@@ -1814,9 +1814,9 @@ Cannot cast `c` to `interface {bar: number}` because property `bar` is read-only
          ^
 
 References:
-   instancet.js:39:20
-   39|   declare const c: MappedClass;
-                          ^^^^^^^^^^^ [1]
+   instancet.js:37:20
+   37| type MappedClass = {readonly [key in keyof Class<A>]: Class<A>[key]};
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    instancet.js:41:8
    41|   c as interface {bar: number}; // ERROR
               ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1862,9 +1862,9 @@ Cannot cast `o.FOO` to `"BAR"` because `"FOO"` [1] is incompatible with `"BAR"` 
       ^^^^^
 
 References:
-   key_mirror.js:1:55
-   1| declare function keyMirror<O>(o: O): {[K in keyof O]: K};
-                                                            ^ [1]
+   key_mirror.js:4:3
+   4|   FOO: null,
+        ^^^ [1]
    key_mirror.js:9:10
    9| o.FOO as 'BAR'; // error, 'FOO' incompatible with 'BAR'
                ^^^^^ [2]
@@ -1912,9 +1912,9 @@ Cannot cast `map(...)` to `{readonly bar: number}` because in property `bar`: `s
                    ^^^^^^^^
 
 References:
-   lti_implicit_instantiation.js:6:66
-   6|   declare function map<O extends {...}>(o1: O): {[K in keyof O]: O[K] extends F<infer V> ? V : empty};
-                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   lti_implicit_instantiation.js:8:51
+   8|   const foo = Object.freeze({bar: {log: (f: () => string) => {}}})
+                                                        ^^^^^^ [1]
    lti_implicit_instantiation.js:9:41
    9|   const o1 = map(foo) as {readonly bar: number}; // error
                                               ^^^^^^ [2]
@@ -1930,9 +1930,9 @@ Cannot cast object literal to `Required1` because property `bar` is missing in o
        ^^^^^^^^ [1]
 
 References:
-   minus_optional.js:7:15
-   7| ({foo: 1}) as Required1; // ERROR - bar is required
-                    ^^^^^^^^^ [2]
+   minus_optional.js:4:18
+   4| type Required1 = {[K in keyof O]-?: O[K]};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- minus_optional.js:20:2
@@ -1945,9 +1945,9 @@ Cannot cast object literal to `X` because property `b` is missing in object lite
         ^^^^^^^^^^^^^^^ [1]
 
 References:
-   minus_optional.js:20:22
-   20| ({a: 1, c: true}) as X; // ERROR - b is required
-                            ^ [2]
+   minus_optional.js:16:22
+   16| type MyRequired<T> = {[K in keyof T]-?: T[K]};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- minus_optional.js:27:2
@@ -1960,9 +1960,9 @@ Cannot cast array literal to `U` because array literal [1] has 1 element but `[a
         ^^^^ [1]
 
 References:
-   minus_optional.js:27:11
-   27| (['']) as U; // ERROR - elements 1 and 2 are required
-                 ^ [2]
+   minus_optional.js:24:10
+   24| type U = {[K in keyof T]-?: T[K]};
+                ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- minus_optional.js:41:1
@@ -1974,9 +1974,9 @@ Cannot cast `rwv.a` to `string` because `void` [1] is incompatible with `string`
        ^^^^^
 
 References:
-   minus_optional.js:16:41
-   16| type MyRequired<T> = {[K in keyof T]-?: T[K]};
-                                               ^^^^ [1]
+   minus_optional.js:37:33
+   37| type ReqWithVoid = {a: string | void};
+                                       ^^^^ [1]
    minus_optional.js:41:10
    41| rwv.a as string; // ERROR - void survives because source prop was not optional
                 ^^^^^^ [2]
@@ -1991,9 +1991,9 @@ Cannot cast `rtv[0]` to `string` because `void` [1] is incompatible with `string
        ^^^^^^
 
 References:
-   minus_optional.js:45:60
-   45| type ReqTupleWithVoidR = {[K in keyof ReqTupleWithVoid]-?: ReqTupleWithVoid[K]};
-                                                                  ^^^^^^^^^^^^^^^^^^^ [1]
+   minus_optional.js:44:35
+   44| type ReqTupleWithVoid = [string | void];
+                                         ^^^^ [1]
    minus_optional.js:48:11
    48| rtv[0] as string; // ERROR - void survives
                  ^^^^^^ [2]
@@ -2006,7 +2006,7 @@ Cannot cast `a1` to `ArrWithVoidR` because in array element: `string | void` [1]
 
 The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
 - Either make `Array<string | void>` [3] and `Array<string>` [2] exactly the same
-- Or make `Array<string>` [4] a `ReadonlyArray`.
+- Or make `Array<string>` [2] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
    minus_optional.js:57:1
@@ -2023,9 +2023,6 @@ References:
    minus_optional.js:56:19
    56| declare const a1: Array<string | void>;
                          ^^^^^^^^^^^^^^^^^^^^ [3]
-   minus_optional.js:57:7
-   57| a1 as ArrWithVoidR; // ERROR - void no longer accepted
-             ^^^^^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------ no_explicit_exactness.js:7:22
@@ -2114,9 +2111,9 @@ Cannot cast `mapped` to `empty` because `{bar: number, foo: number}` [1] is inco
          ^^^^^^
 
 References:
-   non_homomorphic.js:6:25
-    6|   declare const mapped: Mapped;
-                               ^^^^^^ [1]
+   non_homomorphic.js:4:17
+    4|   type Mapped = {[key in Keys]: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_homomorphic.js:11:13
    11|   mapped as empty; // ERROR!
                    ^^^^^ [2]
@@ -2130,21 +2127,21 @@ Cannot cast `mapped` to `{bar: empty, foo: empty}` because properties `bar` and 
 
 The above-mentioned two types must be the same because properties `bar` and `foo` are invariantly typed. To fix the
 error,
-- Either make `{bar: number, foo: number}` [3] and `{bar: empty, foo: empty}` [2] exactly the same
+- Either make `{bar: number, foo: number}` [1] and `{bar: empty, foo: empty}` [2] exactly the same
 - Or make properties `bar` and `foo` in `{bar: empty, foo: empty}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    non_homomorphic.js:12:3
    12|   mapped as {foo: empty, bar: empty}; // ERROR 2x
-         ^^^^^^ [1]
+         ^^^^^^
 
 References:
+   non_homomorphic.js:4:17
+    4|   type Mapped = {[key in Keys]: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_homomorphic.js:12:13
    12|   mapped as {foo: empty, bar: empty}; // ERROR 2x
                    ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   non_homomorphic.js:4:17
-    4|   type Mapped = {[key in Keys]: number};
-                       ^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------ non_homomorphic.js:21:3
@@ -2229,21 +2226,21 @@ Cannot cast `keyMirroredObject` to `{bar: "baz", baz: "foo", foo: "bar"}` becaus
 
 The above-mentioned two types must be the same because properties `bar`, `baz`, and `foo` are invariantly typed. To fix
 the error,
-- Either make `{bar: "bar", baz: "baz", foo: "foo"}` [3] and `{bar: "baz", baz: "foo", foo: "bar"}` [2] exactly the same
+- Either make `{bar: "bar", baz: "baz", foo: "foo"}` [1] and `{bar: "baz", baz: "foo", foo: "bar"}` [2] exactly the same
 - Or make properties `bar`, `baz`, and `foo` in `{bar: "baz", baz: "foo", foo: "bar"}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    non_homomorphic.js:40:3
    40|   keyMirroredObject as {foo: 'bar', bar: 'baz', baz: 'foo'}; // ERROR x3
-         ^^^^^^^^^^^^^^^^^ [1]
+         ^^^^^^^^^^^^^^^^^
 
 References:
+   non_homomorphic.js:35:64
+   35|   declare function keyMirror<const T>(...x: ReadonlyArray<T>): {[key in T]: key};
+                                                                      ^^^^^^^^^^^^^^^^^ [1]
    non_homomorphic.js:40:24
    40|   keyMirroredObject as {foo: 'bar', bar: 'baz', baz: 'foo'}; // ERROR x3
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   non_homomorphic.js:35:64
-   35|   declare function keyMirror<const T>(...x: ReadonlyArray<T>): {[key in T]: key};
-                                                                      ^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------ non_homomorphic.js:48:3
@@ -2272,21 +2269,21 @@ Cannot cast `noContext` to `{bar: empty, baz: number, foo: empty}` because prope
 
 The above-mentioned two types must be the same because properties `bar` and `foo` are invariantly typed. To fix the
 error,
-- Either make `{bar: number, foo: number}` [3] and `{bar: empty, baz: number, foo: empty}` [2] exactly the same
+- Either make `{bar: number, foo: number}` [1] and `{bar: empty, baz: number, foo: empty}` [2] exactly the same
 - Or make properties `bar` and `foo` in `{bar: empty, baz: number, foo: empty}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    non_homomorphic.js:48:3
    48|   noContext as {foo: empty, bar: empty, baz: number}; // ERROR 3x
-         ^^^^^^^^^ [1]
+         ^^^^^^^^^
 
 References:
+   non_homomorphic.js:45:91
+   45|   declare function ObjWithKeys<const T>(x: {[key in T]: number}, ...y: ReadonlyArray<T>): {[key in T]: number};
+                                                                                                 ^^^^^^^^^^^^^^^^^^^^ [1]
    non_homomorphic.js:48:16
    48|   noContext as {foo: empty, bar: empty, baz: number}; // ERROR 3x
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   non_homomorphic.js:45:91
-   45|   declare function ObjWithKeys<const T>(x: {[key in T]: number}, ...y: ReadonlyArray<T>): {[key in T]: number};
-                                                                                                 ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------- non_homomorphic_resolution.js:10:3
@@ -2298,9 +2295,9 @@ Cannot cast `mappedTypeApp` to `empty` because `{foo: number}` [1] is incompatib
          ^^^^^^^^^^^^^
 
 References:
-   non_homomorphic_resolution.js:9:32
-    9|   declare const mappedTypeApp: MappedTypeApp;
-                                      ^^^^^^^^^^^^^ [1]
+   non_homomorphic_resolution.js:4:18
+    4| type Mapped<T> = {[key in T]: number};
+                        ^^^^^^^^^^^^^^^^^^^^ [1]
    non_homomorphic_resolution.js:10:20
    10|   mappedTypeApp as empty; // ERROR
                           ^^^^^ [2]
@@ -2315,9 +2312,9 @@ Cannot cast `mappedKeys` to `empty` because `{foo: number}` [1] is incompatible 
          ^^^^^^^^^^
 
 References:
-   non_homomorphic_resolution.js:17:29
-   17|   declare const mappedKeys: MappedKeys;
-                                   ^^^^^^^^^^ [1]
+   non_homomorphic_resolution.js:4:18
+    4| type Mapped<T> = {[key in T]: number};
+                        ^^^^^^^^^^^^^^^^^^^^ [1]
    non_homomorphic_resolution.js:18:17
    18|   mappedKeys as empty; // ERROR
                        ^^^^^ [2]
@@ -2332,9 +2329,9 @@ Cannot cast `mappedEval` to `empty` because `{foo: number}` [1] is incompatible 
          ^^^^^^^^^^
 
 References:
-   non_homomorphic_resolution.js:26:29
-   26|   declare const mappedEval: MappedEval;
-                                   ^^^^^^^^^^ [1]
+   non_homomorphic_resolution.js:4:18
+    4| type Mapped<T> = {[key in T]: number};
+                        ^^^^^^^^^^^^^^^^^^^^ [1]
    non_homomorphic_resolution.js:27:17
    27|   mappedEval as empty; // ERROR
                        ^^^^^ [2]
@@ -2348,21 +2345,21 @@ Cannot cast `preserve` to `{bar?: number, foo: string}` because properties `bar`
 
 The above-mentioned two types must be the same because properties `bar` and `foo` are invariantly typed. To fix the
 error,
-- Either make `{bar?: O["bar"], foo: O["foo"]}` [3] and `{bar?: number, foo: string}` [2] exactly the same
+- Either make `{bar?: O["bar"], foo: O["foo"]}` [1] and `{bar?: number, foo: string}` [2] exactly the same
 - Or make properties `bar` and `foo` in `{bar?: number, foo: string}` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    optionality.js:9:3
    9|   preserve as {foo: string, bar?: number}; // Error string ~> number, number ~> string
-        ^^^^^^^^ [1]
+        ^^^^^^^^
 
 References:
+   optionality.js:5:19
+   5|   type Preserve = {[key in keyof O]: O[key]};
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    optionality.js:9:15
    9|   preserve as {foo: string, bar?: number}; // Error string ~> number, number ~> string
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   optionality.js:5:19
-   5|   type Preserve = {[key in keyof O]: O[key]};
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- optionality.js:13:10
@@ -2375,9 +2372,9 @@ Cannot cast object literal to `Preserve` because in property `foo`: `"str"` [1] 
                 ^^^^^ [1]
 
 References:
-   optionality.js:5:38
-    5|   type Preserve = {[key in keyof O]: O[key]};
-                                            ^^^^^^ [2]
+   optionality.js:1:16
+    1| type O = {foo: number, bar?: string};
+                      ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- optionality.js:13:22
@@ -2405,9 +2402,12 @@ Cannot assign `3` to `noFoo.foo` because property `foo` is missing in `{bar: O["
                ^^^
 
 References:
-   pick_and_omit.js:16:24
-   16|   declare const noFoo: Omit<O, 'foo'>;
-                              ^^^^^^^^^^^^^^ [1]
+   pick_and_omit.js:6:54
+                                                            v
+    6|   type Omit<O extends {...}, Keys extends keyof O> = {
+    7|     [key in Exclude<keyof O, Keys>]: O[key],
+    8|   };
+         ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- pick_and_omit.js:23:36
@@ -2420,9 +2420,14 @@ missing in `O` [1]. [prop-missing]
                                           ^^^^^^
 
 References:
-   pick_and_omit.js:23:33
-   23|   declare const noKeysBad: Omit<O, string>; // ERROR! string is not a subtype of keyof O
-                                       ^ [1]
+   pick_and_omit.js:10:12
+                  v
+   10|   type O = {
+   11|     foo: number,
+   12|     bar: number,
+   13|     baz: number,
+   14|   };
+         ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- pick_and_omit.js:49:47
@@ -2435,9 +2440,12 @@ exists in `{bar: {bar: number, foo: number}["bar"]}` [2]. [incompatible-type]
                                                      ^^^^^^^^ [1]
 
 References:
-   pick_and_omit.js:45:8
-   45|     x: Omit<O, Keys>,
-              ^^^^^^^^^^^^^ [2]
+   pick_and_omit.js:6:54
+                                                            v
+    6|   type Omit<O extends {...}, Keys extends keyof O> = {
+    7|     [key in Exclude<keyof O, Keys>]: O[key],
+    8|   };
+         ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- pick_and_omit.js:49:47
@@ -2450,9 +2458,12 @@ missing in `{bar: {bar: number, foo: number}["bar"]}` [2]. Exact objects do not 
                                                      ^^^^^^^^ [1]
 
 References:
-   pick_and_omit.js:45:8
-   45|     x: Omit<O, Keys>,
-              ^^^^^^^^^^^^^ [2]
+   pick_and_omit.js:6:54
+                                                            v
+    6|   type Omit<O extends {...}, Keys extends keyof O> = {
+    7|     [key in Exclude<keyof O, Keys>]: O[key],
+    8|   };
+         ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- pick_and_omit.js:63:11
@@ -2464,9 +2475,9 @@ Cannot get `onlyFoo.bar` because property `bar` is missing in `{foo: P["foo"]}` 
                  ^^^
 
 References:
-   pick_and_omit.js:62:26
-   62|   declare const onlyFoo: Pick<P, 'foo'>;
-                                ^^^^^^^^^^^^^^ [1]
+   pick_and_omit.js:54:54
+   54|   type Pick<O extends {...}, Keys extends keyof O> = {[key in Keys]: O[key]};
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- pick_and_omit.js:83:47
@@ -2479,9 +2490,9 @@ missing in `{foo: {bar: number, foo: number}["foo"]}` [2]. Exact objects do not 
                                                      ^^^^^^^^ [1]
 
 References:
-   pick_and_omit.js:78:8
-   78|     x: Pick<O, Keys>,
-              ^^^^^^^^^^^^^ [2]
+   pick_and_omit.js:54:54
+   54|   type Pick<O extends {...}, Keys extends keyof O> = {[key in Keys]: O[key]};
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- pick_and_omit.js:83:47
@@ -2494,9 +2505,9 @@ exists in `{foo: {bar: number, foo: number}["foo"]}` [2]. [incompatible-type]
                                                      ^^^^^^^^ [1]
 
 References:
-   pick_and_omit.js:78:8
-   78|     x: Pick<O, Keys>,
-              ^^^^^^^^^^^^^ [2]
+   pick_and_omit.js:54:54
+   54|   type Pick<O extends {...}, Keys extends keyof O> = {[key in Keys]: O[key]};
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- promises.js:7:3
@@ -2508,9 +2519,9 @@ Cannot cast `o.foo` to `string` because `number` [1] is incompatible with `strin
         ^^^^^
 
 References:
-   promises.js:1:69
-   1| declare function promiseAllByKey<O>(o: O): Promise<{[K in keyof O]: O[K] extends Promise<infer V> ? V : O[K]}>;
-                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   promises.js:4:24
+   4|   foo: Promise.resolve(0),
+                             ^ [1]
    promises.js:7:12
    7|   o.foo as string; // error, number ~> string
                  ^^^^^^ [2]
@@ -2523,9 +2534,12 @@ incompatible with `"foo"` [2]. [incompatible-type]
 
    reasons.js:10:62
    10|   type MappedFooBarObj = {[key in keyof FooBarObj]: TakesFoo<key>}; // ERROR
-                                                                    ^^^ [1]
+                                                                    ^^^
 
 References:
+   reasons.js:10:28
+   10|   type MappedFooBarObj = {[key in keyof FooBarObj]: TakesFoo<key>}; // ERROR
+                                  ^^^ [1]
    reasons.js:7:27
     7|   type TakesFoo<T extends 'foo'> = T;
                                  ^^^^^ [2]
@@ -2548,9 +2562,9 @@ Cannot instantiate `Semi` because in type argument `Keys`: property `bar` is mis
                                   ^^^^^
 
 References:
-   semi_homomorphic.js:13:25
-   13|   type MappedBad = Semi<O, 'bar'>; // ERROR HERE
-                               ^ [1]
+   semi_homomorphic.js:6:12
+    6|   type O = {readonly foo: number};
+                  ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- semi_homomorphic.js:26:3
@@ -2563,9 +2577,12 @@ with exact `{foo: number}` [2]. [incompatible-indexer]
          ^^^^^^^^^^^
 
 References:
-   semi_homomorphic.js:24:30
-   24|   declare const withIndexer: MappedWithIndexer;
-                                    ^^^^^^^^^^^^^^^^^ [1]
+   semi_homomorphic.js:1:52
+                                                          v
+    1| type Semi<O extends {...}, Keys extends keyof O> = {
+    2|   [key in Keys]: O[key],
+    3| }
+       ^ [1]
    semi_homomorphic.js:26:18
    26|   withIndexer as {foo: number}; // ERROR, missing indexer
                         ^^^^^^^^^^^^^ [2]
@@ -2581,12 +2598,15 @@ Cannot cast `p` to `MappedWithoutIndexer` because indexed `P` [1] is incompatibl
          ^
 
 References:
-   semi_homomorphic.js:33:20
-   33|   declare const p: P;
-                          ^ [1]
-   semi_homomorphic.js:34:8
-   34|   p as MappedWithoutIndexer; // ERROR
-              ^^^^^^^^^^^^^^^^^^^^ [2]
+   semi_homomorphic.js:20:12
+   20|   type P = {foo: number, bar: string, [key: string]: boolean};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   semi_homomorphic.js:1:52
+                                                          v
+    1| type Semi<O extends {...}, Keys extends keyof O> = {
+    2|   [key in Keys]: O[key],
+    3| }
+       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- semi_homomorphic.js:38:29
@@ -2614,9 +2634,9 @@ Cannot instantiate `Semi` because in type argument `Keys`: `number` [1] is incom
                                       ^^^^^^ [1]
 
 References:
-   semi_homomorphic.js:1:41
-    1| type Semi<O extends {...}, Keys extends keyof O> = {
-                                               ^^^^^^^ [2]
+   semi_homomorphic.js:44:28
+   44|   type NoIndexerBad = Semi<{}, number>; // ERROR
+                                  ^^ [2]
 
 
 Error --------------------------------------------------------------------------------- synthetic_generic_capture.js:8:3
@@ -2628,9 +2648,9 @@ Cannot cast `x.a` to `string` because `number` [1] is incompatible with `string`
         ^^^
 
 References:
-   synthetic_generic_capture.js:2:46
-   2| type Pick<T, K extends keyof T> = {[P in K]: T[P]};
-                                                   ^^^^ [1]
+   synthetic_generic_capture.js:4:26
+   4| function f<P extends {a: number, ...}>(p: P) {
+                               ^^^^^^ [1]
    synthetic_generic_capture.js:8:10
    8|   x.a as string; // error
                ^^^^^^ [2]
@@ -2645,9 +2665,12 @@ Cannot cast `a` to `empty` because `Array<Box<Arr[number]>>` [1] is incompatible
          ^
 
 References:
-   test.js:25:20
-   25|   declare const a: Mapped<Arr>;
-                          ^^^^^^^^^^^ [1]
+   test.js:13:57
+                                                               v
+   13| type Mapped<O extends {...} | ReadonlyArray<unknown>> = {
+   14|   [key in keyof O]: Box<O[key]>,
+   15| };
+       ^ [1]
    test.js:31:8
    31|   a as empty; // ERROR
               ^^^^^ [2]
@@ -2663,9 +2686,12 @@ Cannot cast `b` to `empty` because `ReadonlyArray<Box<ROArr[number]>>` [1] is in
          ^
 
 References:
-   test.js:26:20
-   26|   declare const b: Mapped<ROArr>;
-                          ^^^^^^^^^^^^^ [1]
+   test.js:13:57
+                                                               v
+   13| type Mapped<O extends {...} | ReadonlyArray<unknown>> = {
+   14|   [key in keyof O]: Box<O[key]>,
+   15| };
+       ^ [1]
    test.js:32:8
    32|   b as empty; // ERROR
               ^^^^^ [2]
@@ -2681,9 +2707,12 @@ Cannot cast `c` to `empty` because `[a: Box<Tuple[0]>, readonly b?: Box<Tuple[1]
          ^
 
 References:
-   test.js:27:20
-   27|   declare const c: Mapped<Tuple>;
-                          ^^^^^^^^^^^^^ [1]
+   test.js:13:57
+                                                               v
+   13| type Mapped<O extends {...} | ReadonlyArray<unknown>> = {
+   14|   [key in keyof O]: Box<O[key]>,
+   15| };
+       ^ [1]
    test.js:33:8
    33|   c as empty; // ERROR
               ^^^^^ [2]
@@ -2702,9 +2731,12 @@ References:
    test.js:41:25
    41|   declare const badKey: {bar: {contents: number}};
                                ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:42:13
-   42|   badKey as Mapped<O>; // ERROR
-                   ^^^^^^^^^ [2]
+   test.js:13:57
+                                                               v
+   13| type Mapped<O extends {...} | ReadonlyArray<unknown>> = {
+   14|   [key in keyof O]: Box<O[key]>,
+   15| };
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:42:3
@@ -2720,9 +2752,12 @@ References:
    test.js:41:25
    41|   declare const badKey: {bar: {contents: number}};
                                ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:42:13
-   42|   badKey as Mapped<O>; // ERROR
-                   ^^^^^^^^^ [2]
+   test.js:13:57
+                                                               v
+   13| type Mapped<O extends {...} | ReadonlyArray<unknown>> = {
+   14|   [key in keyof O]: Box<O[key]>,
+   15| };
+       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:45:3
@@ -2732,7 +2767,7 @@ Cannot cast `badVal` to `Mapped<O>` because in property `foo`: `{contents: strin
 
 The above-mentioned two types must be the same because property `foo` is invariantly typed. To fix the error,
 - Either make `{foo: {contents: string}}` [3] and `{foo: Box<O["foo"]>}` [4] exactly the same
-- Or make property `foo` in `{foo: Box<O["foo"]>}` [5] readonly. See
+- Or make property `foo` in `{foo: Box<O["foo"]>}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:45:3
@@ -2755,9 +2790,6 @@ References:
    14|   [key in keyof O]: Box<O[key]>,
    15| };
        ^ [4]
-   test.js:45:13
-   45|   badVal as Mapped<O>; // ERROR
-                   ^^^^^^^^^ [5]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:59:3
@@ -2767,7 +2799,7 @@ Cannot cast `badA` to `Mapped<Arr>` because in array element: `{contents: string
 
 The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
 - Either make `Array<{contents: string}>` [3] and `Array<Box<Arr[number]>>` [4] exactly the same
-- Or make `Array<Box<Arr[number]>>` [5] a `ReadonlyArray`.
+- Or make `Array<Box<Arr[number]>>` [4] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
    test.js:59:3
@@ -2790,9 +2822,6 @@ References:
    14|   [key in keyof O]: Box<O[key]>,
    15| };
        ^ [4]
-   test.js:59:11
-   59|   badA as Mapped<Arr>; // ERROR
-                 ^^^^^^^^^^^ [5]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:60:3
@@ -2802,7 +2831,7 @@ same as `ROArr[number]` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because property `contents` is invariantly typed. To fix the error,
 - Either make `{contents: string}` [3] and `{contents: ROArr[number]}` [4] exactly the same
-- Or make property `contents` in `{contents: ROArr[number]}` [5] readonly. See
+- Or make property `contents` in `{contents: ROArr[number]}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:60:3
@@ -2822,9 +2851,6 @@ References:
    test.js:5:15
     5| type Box<T> = {contents: T};
                      ^^^^^^^^^^^^^ [4]
-   test.js:14:21
-   14|   [key in keyof O]: Box<O[key]>,
-                           ^^^^^^^^^^^ [5]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:61:3
@@ -2834,7 +2860,7 @@ Cannot cast `badC` to `Mapped<Tuple>` because in property `1.contents`: `string`
 
 The above-mentioned two types must be the same because property `contents` is invariantly typed. To fix the error,
 - Either make `{contents: string}` [3] and `{contents: Tuple[1]}` [4] exactly the same
-- Or make property `contents` in `{contents: Tuple[1]}` [5] readonly. See
+- Or make property `contents` in `{contents: Tuple[1]}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:61:3
@@ -2854,9 +2880,6 @@ References:
    test.js:5:15
     5| type Box<T> = {contents: T};
                      ^^^^^^^^^^^^^ [4]
-   test.js:14:21
-   14|   [key in keyof O]: Box<O[key]>,
-                           ^^^^^^^^^^^ [5]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:67:5
@@ -2885,9 +2908,9 @@ Cannot cast `mappedIndexer.foo` to `number` because `{contents: WithIndexer["foo
          ^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:14:21
-   14|   [key in keyof O]: Box<O[key]>,
-                           ^^^^^^^^^^^ [1]
+   test.js:5:15
+    5| type Box<T> = {contents: T};
+                     ^^^^^^^^^^^^^ [1]
    test.js:79:24
    79|   mappedIndexer.foo as number; // ERROR
                               ^^^^^^ [2]
@@ -2903,9 +2926,9 @@ Cannot cast `mappedIndexer.bar` to `string` because `{contents: WithIndexer[stri
          ^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:14:21
-   14|   [key in keyof O]: Box<O[key]>,
-                           ^^^^^^^^^^^ [1]
+   test.js:5:15
+    5| type Box<T> = {contents: T};
+                     ^^^^^^^^^^^^^ [1]
    test.js:80:24
    80|   mappedIndexer.bar as string; // ERROR
                               ^^^^^^ [2]
@@ -3028,9 +3051,9 @@ Cannot cast `badKeys` to `empty` because `{[boolean]: number}` [1] is incompatib
           ^^^^^^^
 
 References:
-   test.js:139:26
-   139|   declare const badKeys: BadKeys;
-                                 ^^^^^^^ [1]
+   test.js:137:30
+   137|   type UnconstrainedKey<T> = {[key in T]: number};
+                                     ^^^^^^^^^^^^^^^^^^^^ [1]
    test.js:140:14
    140|   badKeys as empty; // ERROR
                      ^^^^^ [2]
@@ -3096,7 +3119,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast object literal to `U` because: [incompatible-type]
  - Either in property `p`: `false` [1] is incompatible with `string` [2].
- - Or in property `p`: `false` [1] is incompatible with `number` [2].
+ - Or in property `p`: `false` [1] is incompatible with `number` [3].
 
    union.js:9:2
    9| ({p:false} as U); // error
@@ -3106,9 +3129,12 @@ References:
    union.js:9:5
    9| ({p:false} as U); // error
           ^^^^^ [1]
-   union.js:2:40
-   2| type IdentityMap<O> = {[K in keyof O]: O[K]};
-                                             ^^^^ [2]
+   union.js:1:13
+   1| type T = {p:string}|{p:number};
+                  ^^^^^^ [2]
+   union.js:1:24
+   1| type T = {p:string}|{p:number};
+                             ^^^^^^ [3]
 
 
 

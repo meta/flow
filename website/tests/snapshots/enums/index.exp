@@ -21,9 +21,9 @@ Incomplete exhaustive check: the member `Off` of enum `Status` [1] has not been 
               ^^^^^^
 
 References:
-   -:7:15
-   7| const status: Status = Status.Active;
-                    ^^^^^^ [1]
+   -:2:6
+   2| enum Status {
+           ^^^^^^ [1]
 
 
 Found 1 error

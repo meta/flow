@@ -1,7 +1,7 @@
 Error ----------------------------------------------------------------------------------------------------- test.js:16:2
 
 Cannot create `X` element because properties `x` and `y` are missing in `{}` [1] but exist in
-`{readonly ref?: React.RefSetter<X>, readonly x: any, readonly y: any}` [2]. [incompatible-type]
+`{readonly ref?: React.RefSetter<X>, readonly x: any, readonly y: any}` [1]. [incompatible-type]
 
    test.js:16:2
    16| <X />;
@@ -11,9 +11,6 @@ References:
    test.js:16:1
    16| <X />;
        ^^^^^ [1]
-   test.js:15:7
-   15| class X extends React.Component<Props1<unknown>> {}
-             ^ [2]
 
 
 

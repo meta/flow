@@ -22,9 +22,9 @@ Cannot call `this.#getItems(...).filter` because property `filter` is missing in
               ^^^^^^
 
 References:
-   test.js:41:6
-   41|   ): ReadonlyArray<TItems[TKey]> {
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/prelude.js:26:15
+   26| declare class ReadonlyArray<out T> {}
+                     ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:35:15

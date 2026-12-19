@@ -56,12 +56,12 @@ References:
    -:5:21
     5| type NonCovariantOf<X> = {
                            ^ [1]
-   -:11:40
-   11| const nonCovariantNoun: NonCovariantOf<Noun> = nonCovariantCity; // Error!
-                                              ^^^^ [2]
-   -:10:48
-   10| declare const nonCovariantCity: NonCovariantOf<City>;
-                                                      ^^^^ [3]
+   -:2:7
+    2| class Noun {}
+             ^^^^ [2]
+   -:3:7
+    3| class City extends Noun {}
+             ^^^^ [3]
 
 
 Found 1 error
@@ -83,12 +83,12 @@ incompatible with exact `Exact` [2]. [incompatible-exact]
                     ^^^^^^^^^^^^
 
 References:
-   -:6:43
-   6| declare function takesCallback(cb: (item: Inexact) => void): void;
-                                                ^^^^^^^ [1]
-   -:5:37
-   5| declare function acceptsExact(item: Exact): void;
-                                          ^^^^^ [2]
+   -:3:16
+   3| type Inexact = {foo: string, ...};
+                     ^^^^^^^^^^^^^^^^^^ [1]
+   -:2:14
+   2| type Exact = {foo: string};
+                   ^^^^^^^^^^^^^ [2]
 
 
 Found 1 error

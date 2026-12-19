@@ -68,9 +68,9 @@ Cannot get `foo.goodGetterNoAnnotation` because property `goodGetterNoAnnotation
                                            ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   import-class.js:3:11
-   3| var foo = new Foo();
-                ^^^^^^^^^ [1]
+   class.js:7:7
+   7| class Foo {
+            ^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- import-class.js:9:40
@@ -83,9 +83,9 @@ Cannot get `foo.goodGetterNoAnnotation` because property `goodGetterNoAnnotation
                                              ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   import-class.js:3:11
-   3| var foo = new Foo();
-                ^^^^^^^^^ [1]
+   class.js:7:7
+   7| class Foo {
+            ^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- import-class.js:10:36
@@ -116,9 +116,9 @@ Cannot assign `123` to `foo.goodSetterNoAnnotation` because property `goodSetter
            ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   import-class.js:3:11
-    3| var foo = new Foo();
-                 ^^^^^^^^^ [1]
+   class.js:7:7
+    7| class Foo {
+             ^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- import-class.js:17:5
@@ -131,9 +131,9 @@ Cannot assign `"hello"` to `foo.goodSetterNoAnnotation` because property `goodSe
            ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   import-class.js:3:11
-    3| var foo = new Foo();
-                 ^^^^^^^^^ [1]
+   class.js:7:7
+    7| class Foo {
+             ^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- import-class.js:18:32
@@ -357,9 +357,9 @@ Cannot assign `obj.exampleOfOrderOfGetterAndSetterReordered` to `testExampleOrOr
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   object_type.js:29:51
-   29|   get exampleOfOrderOfGetterAndSetterReordered(): A,
-                                                         ^ [1]
+   object_type.js:7:7
+    7| class A {}
+             ^ [1]
    import-object_type.js:27:53
    27|   var testExampleOrOrderOfGetterAndSetterReordered: number =
                                                            ^^^^^^ [2]
@@ -368,7 +368,7 @@ References:
 Error ------------------------------------------------------------------------------------------- import-variance.js:9:2
 
 Cannot extend `Base` [1] with `<<anonymous class>>` [2] because property `x` is read-only in `<<anonymous class>>` [2]
-but writable in `Base` [1]. [incompatible-variance]
+but writable in `Base` [3]. [incompatible-variance]
 
    import-variance.js:9:2
         v-------------------
@@ -382,12 +382,15 @@ References:
    import-variance.js:9:16
     9| (class extends Base {
                       ^^^^ [1]
+   variance.js:11:7
+   11| class Base {
+             ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------ import-variance.js:14:2
 
 Cannot extend `Base` [1] with `<<anonymous class>>` [2] because property `x` is write-only in `<<anonymous class>>` [2]
-but readable in `Base` [1]. [incompatible-variance]
+but readable in `Base` [3]. [incompatible-variance]
 
    import-variance.js:14:2
         v-------------------
@@ -401,12 +404,15 @@ References:
    import-variance.js:14:16
    14| (class extends Base {
                       ^^^^ [1]
+   variance.js:11:7
+   11| class Base {
+             ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------ import-variance.js:25:2
 
 Cannot extend `Base` [1] with `<<anonymous class>>` [2] because property `pos` is write-only in
-`<<anonymous class>>` [2] but read-only in `Base` [1]. [incompatible-variance]
+`<<anonymous class>>` [2] but read-only in `Base` [3]. [incompatible-variance]
 
    import-variance.js:25:2
         v-------------------
@@ -420,12 +426,15 @@ References:
    import-variance.js:25:16
    25| (class extends Base {
                       ^^^^ [1]
+   variance.js:11:7
+   11| class Base {
+             ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------ import-variance.js:35:2
 
 Cannot extend `Base` [1] with `<<anonymous class>>` [2] because property `neg` is read-only in `<<anonymous class>>` [2]
-but write-only in `Base` [1]. [incompatible-variance]
+but write-only in `Base` [3]. [incompatible-variance]
 
    import-variance.js:35:2
         v-------------------
@@ -439,6 +448,9 @@ References:
    import-variance.js:35:16
    35| (class extends Base {
                       ^^^^ [1]
+   variance.js:11:7
+   11| class Base {
+             ^^^^ [3]
 
 
 

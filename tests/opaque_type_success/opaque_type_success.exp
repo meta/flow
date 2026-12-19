@@ -7,9 +7,9 @@ Cannot access `"__type"` on `C` because property `__type` is missing in `C` [1].
                                      ^^^^^^^^
 
 References:
-   testimport.js:58:29
-   58| function t(applicationType: C['__type']): number {
-                                   ^ [1]
+   test2.js:11:20
+   11| export opaque type C = CA | CB;
+                          ^ [1]
 
 
 

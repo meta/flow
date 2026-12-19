@@ -736,9 +736,9 @@ Cannot use operator `+` with operands `unknown` [1] and `unknown` [1] [unsafe-ad
                                        ^^^^^
 
 References:
-   generic.js:3:19
+   generic.js:3:13
    3| function f1<A>(a: A): A { return a + a; } // error
-                        ^ [1]
+                  ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- generic.js:4:41
@@ -750,12 +750,12 @@ Cannot use operator `+` with operands `unknown` [1] and `unknown` [2] [unsafe-ad
                                               ^^^^^
 
 References:
-   generic.js:4:21
+   generic.js:4:13
    4| function f2<A,B>(a: A, b: B): A {return a + b; } // error
-                          ^ [1]
-   generic.js:4:27
+                  ^ [1]
+   generic.js:4:15
    4| function f2<A,B>(a: A, b: B): A {return a + b; } // error
-                                ^ [2]
+                    ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- generic.js:5:41
@@ -767,12 +767,12 @@ Cannot use operator `+` with operands `unknown` [1] and `unknown` [2] [unsafe-ad
                                               ^^^^^
 
 References:
-   generic.js:5:27
+   generic.js:5:15
    5| function f3<A,B>(a: A, b: B): A {return b + a; } // error
-                                ^ [1]
-   generic.js:5:21
+                    ^ [1]
+   generic.js:5:13
    5| function f3<A,B>(a: A, b: B): A {return b + a; } // error
-                          ^ [2]
+                  ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- generic.js:6:41
@@ -784,12 +784,12 @@ Cannot use operator `+` with operands `unknown` [1] and `unknown` [2] [unsafe-ad
                                               ^^^^^
 
 References:
-   generic.js:6:21
+   generic.js:6:13
    6| function f4<A,B>(a: A, b: B): B {return a + b; } // error
-                          ^ [1]
-   generic.js:6:27
+                  ^ [1]
+   generic.js:6:15
    6| function f4<A,B>(a: A, b: B): B {return a + b; } // error
-                                ^ [2]
+                    ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- generic.js:7:41
@@ -801,12 +801,12 @@ Cannot use operator `+` with operands `unknown` [1] and `unknown` [2] [unsafe-ad
                                               ^^^^^
 
 References:
-   generic.js:7:27
+   generic.js:7:15
    7| function f5<A,B>(a: A, b: B): B {return b + a; } // error
-                                ^ [1]
-   generic.js:7:21
+                    ^ [1]
+   generic.js:7:13
    7| function f5<A,B>(a: A, b: B): B {return b + a; } // error
-                          ^ [2]
+                  ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ mult.js:5:5

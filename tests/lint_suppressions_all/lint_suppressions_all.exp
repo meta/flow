@@ -153,9 +153,9 @@ enabled. [require-explicit-enum-switch-cases]
                ^
 
 References:
-   simple_optional_chains.js:64:18
-   64| declare const e: E;
-                        ^ [1]
+   simple_optional_chains.js:63:6
+   63| enum E {A, B}
+            ^ [1]
    simple_optional_chains.js:65:14
    65| switch (e) { default: } /* implicit cases */
                     ^^^^^^^^ [2]

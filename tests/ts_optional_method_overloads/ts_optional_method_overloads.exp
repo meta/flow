@@ -118,8 +118,8 @@ Error --------------------------------------------------------------------------
 All branches are incompatible: [incompatible-use]
  - Either cannot call `proc.send` with `true` bound to `sendHandle` because property `kind` is missing in `Boolean` [1]
    but exists in `SendHandle` [2].
- - Or cannot call `proc.send` with `true` bound to `sendHandle` because property `kind` is missing in `Boolean` [1] but
-   exists in `SendHandle` [3].
+ - Or cannot call `proc.send` with `true` bound to `callback` because `true` [3] is incompatible with
+   `(error: Error | null) => void` [4].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -132,19 +132,22 @@ References:
    <BUILTINS>/lib.es5.js:533:15
    533| declare class Boolean {
                       ^^^^^^^ [1]
-   lib/a_process.d.ts:17:20
-    17|       sendHandle?: SendHandle,
-                           ^^^^^^^^^^ [2]
-   lib/a_process.d.ts:23:19
-    23|       sendHandle: SendHandle,
-                          ^^^^^^^^^^ [3]
+   lib/a_process.d.ts:8:19
+     8| type SendHandle = { kind: 'handle' };
+                          ^^^^^^^^^^^^^^^^^^ [2]
+   test.ts:45:19
+    45| proc.send?.('hi', true); // ERROR: invalid args
+                          ^^^^ [3]
+   lib/a_process.d.ts:26:35
+    26|     send?(message: any, callback: (error: Error | null) => void): boolean;
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:52:3
 
 Cannot call `send` because: [incompatible-type]
  - Either property `kind` is missing in `Boolean` [1] but exists in `SendHandle` [2].
- - Or property `kind` is missing in `Boolean` [1] but exists in `SendHandle` [3].
+ - Or `true` [3] is incompatible with `(error: Error | null) => void` [4].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -157,12 +160,15 @@ References:
    <BUILTINS>/lib.es5.js:533:15
    533| declare class Boolean {
                       ^^^^^^^ [1]
-   lib/a_process.d.ts:17:20
-    17|       sendHandle?: SendHandle,
-                           ^^^^^^^^^^ [2]
-   lib/a_process.d.ts:23:19
-    23|       sendHandle: SendHandle,
-                          ^^^^^^^^^^ [3]
+   lib/a_process.d.ts:8:19
+     8| type SendHandle = { kind: 'handle' };
+                          ^^^^^^^^^^^^^^^^^^ [2]
+   test.ts:52:14
+    52|   send('hi', true); // ERROR: invalid args
+                     ^^^^ [3]
+   lib/a_process.d.ts:26:35
+    26|     send?(message: any, callback: (error: Error | null) => void): boolean;
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.ts:59:14
@@ -639,9 +645,9 @@ Cannot assign `spreadMethods` to `badSpreadPrint` because
                                        ^^^^^^^^^^^^^
 
 References:
-   test.ts:258:30
-   258| declare const spreadMethods: SpreadAB;
-                                     ^^^^^^^^ [1]
+   test.ts:257:17
+   257| type SpreadAB = {...SpreadA, ...SpreadB};
+                        ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    test.ts:259:23
    259| const badSpreadPrint: number = spreadMethods; // ERROR: prints exact object type, not `?`
                               ^^^^^^ [2]
@@ -665,15 +671,15 @@ References:
                              ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:289:1
+Error --------------------------------------------------------------------------------------------------- test.ts:289:10
 
 Cannot call `restTefb.baseMethod` because `{baseMethod(this: TsExtendsFlowBase): number}` [1] is incompatible with
 `TsExtendsFlowBase` [2]. For example, property `tag` is missing in `{baseMethod(this: TsExtendsFlowBase): number}` [1]
 but exists in `{tag: string, ...}` [2]. [incompatible-type]
 
-   test.ts:289:1
+   test.ts:289:10
    289| restTefb.baseMethod(); // ERROR: receiver missing `tag` (original `this` type preserved)
-        ^^^^^^^^
+                 ^^^^^^^^^^
 
 References:
    test.ts:287:26

@@ -20,13 +20,13 @@ Error --------------------------------------------------------------------------
 Cannot call `x.push` because property `push` is missing in `ReadonlyArray<string>` [1]. [prop-missing]
 
    array.js:8:3
-   8| x.push("a"); // ERROR
-        ^^^^
+      8| x.push("a"); // ERROR
+           ^^^^
 
 References:
-   array.js:4:18
-   4| declare const x: T;
-                       ^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- array.js:9:1
@@ -47,9 +47,9 @@ Cannot cast `x` to `Array<string>` because `ReadonlyArray<string>` [1] is incomp
        ^
 
 References:
-   array.js:4:18
-    4| declare const x: T;
-                        ^ [1]
+   array.js:1:26
+    1| export type T = Readonly<Array<string>>;
+                                ^^^^^^^^^^^^^ [1]
    array.js:10:6
    10| x as Array<string>; // ERROR
             ^^^^^^^^^^^^^ [2]
@@ -60,13 +60,13 @@ Error --------------------------------------------------------------------------
 Cannot call `x.push` because property `push` is missing in `ReadonlyArray<string>` [1]. [prop-missing]
 
    array.js:28:5
-   28|   x.push("a"); // ERROR
-           ^^^^
+     28|   x.push("a"); // ERROR
+             ^^^^
 
 References:
-   array.js:25:29
-   25|   declare const x: Readonly<ReadonlyArray<string>>;
-                                   ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- array.js:29:3
@@ -86,9 +86,9 @@ Cannot cast `x` to `Array<U>` because `ReadonlyArray<U>` [1] is incompatible wit
          ^
 
 References:
-   array.js:39:24
-   39| function generic<U>(x: ReadonlyValues<U>, y: ReadonlyArray<U>): void {
-                              ^^^^^^^^^^^^^^^^^ [1]
+   array.js:38:42
+   38| export type ReadonlyValues<U> = Readonly<Array<U>>;
+                                                ^^^^^^^^ [1]
    array.js:42:8
    42|   x as Array<U>; // ERROR
               ^^^^^^^^ [2]
@@ -150,13 +150,13 @@ Error --------------------------------------------------------------------------
 Cannot call `x.push` because property `push` is missing in `ReadonlyArray<Array<string>>` [1]. [prop-missing]
 
    array.js:72:5
-   72|   x.push([]); // ERROR
-           ^^^^
+     72|   x.push([]); // ERROR
+             ^^^^
 
 References:
-   array.js:69:29
-   69|   declare const x: Readonly<Array<Array<string>>>;
-                                   ^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- array_import.js:5:3
@@ -164,13 +164,13 @@ Error --------------------------------------------------------------------------
 Cannot call `x.push` because property `push` is missing in `ReadonlyArray<string>` [1]. [prop-missing]
 
    array_import.js:5:3
-   5| x.push("a"); // ERROR
-        ^^^^
+      5| x.push("a"); // ERROR
+           ^^^^
 
 References:
-   array_import.js:3:18
-   3| declare const x: T;
-                       ^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- array_import.js:6:1
@@ -231,9 +231,9 @@ Cannot get `unionObj.q` because property `q` is missing in `{readonly key: 1, re
                   ^
 
 References:
-   test.js:18:34
-   18| declare const unionObj: Readonly<UnionObj>;
-                                        ^^^^^^^^ [1]
+   test.js:17:17
+   17| type UnionObj = {key: 1, p: number, ...} | {key: 2, p: number, q: number, ...};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:24:12
@@ -278,9 +278,9 @@ Cannot get `spreadUnionObj.q` because property `q` is missing in
                         ^
 
 References:
-   test.js:32:40
-   32| declare const spreadUnionObj: Readonly<SpreadUnionObj>
-                                              ^^^^^^^^^^^^^^ [1]
+   test.js:31:23
+   31| type SpreadUnionObj = {...UnionObj, z: number, ...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:40:18

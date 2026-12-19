@@ -22,9 +22,9 @@ enabled. [require-explicit-enum-switch-cases]
               ^^^
 
 References:
-   dep.js:5:19
-   5| export const foo: E = E.A;
-                        ^ [1]
+   dep.js:3:13
+   3| export enum E {A, B}
+                  ^ [1]
    test.js:6:3
    6|   default:
         ^^^^^^^^ [2]
@@ -41,9 +41,9 @@ enabled. [require-explicit-enum-switch-cases]
                ^^^
 
 References:
-   test.js:9:12
-    9| const bar: E = E.A;
-                  ^ [1]
+   dep.js:3:13
+    3| export enum E {A, B}
+                   ^ [1]
    test.js:11:3
    11|   default:
          ^^^^^^^^ [2]

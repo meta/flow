@@ -607,9 +607,12 @@ Cannot assign object literal to `a` because property `b` is extra in object lite
                             ^^^^^^ [1]
 
 References:
-   deprecated/readonly.js:7:8
-   7| let a: exportedType = {b: 1}; // ERROR
-             ^^^^^^^^^^^^ [2]
+   deprecated/readonly.js:3:37
+                                          v
+   3| export type exportedType = Readonly<{
+   4|   a?: ?number,
+   5| }>;
+      ^ [2]
 
 
 Error --------------------------------------------------------------------------------- deprecated/readonly_type.js:3:10
@@ -638,9 +641,12 @@ Cannot assign object literal to `a` because property `b` is extra in object lite
                             ^^^^^^ [1]
 
 References:
-   deprecated/readonly_type.js:6:8
-   6| let a: exportedType = {b: 1}; // ERROR
-             ^^^^^^^^^^^^ [2]
+   deprecated/readonly.js:3:37
+                                          v
+   3| export type exportedType = Readonly<{
+   4|   a?: ?number,
+   5| }>;
+      ^ [2]
 
 
 Error -------------------------------------------------------------------------------- deprecated/readonly_type.js:10:29
@@ -680,13 +686,13 @@ You can wrap it in `new Number(...))` to turn it into an object and attempt to u
 [incompatible-type]
 
    deprecated/readonlymap.js:2:14
-   2| const x: T = 3; // ERROR
-                   ^ [1]
+     2| const x: T = 3; // ERROR
+                     ^ [1]
 
 References:
-   deprecated/readonlymap.js:2:10
-   2| const x: T = 3; // ERROR
-               ^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- deprecated/readonlyset.js:1:10
@@ -1182,13 +1188,13 @@ Error --------------------------------------------------------------------------
 Cannot call `libReadonlyArray().push` because property `push` is missing in `ReadonlyArray<string>` [1]. [prop-missing]
 
    readonly_type.js:7:20
-   7| libReadonlyArray().push('a'); // ERROR: read-only
-                         ^^^^
+      7| libReadonlyArray().push('a'); // ERROR: read-only
+                            ^^^^
 
 References:
-   libs/readonly.js:1:38
-   1| declare function libReadonlyArray(): readonly string[];
-                                           ^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- readonly_type.js:9:1
@@ -1206,13 +1212,13 @@ You can wrap it in `new Number(...))` to turn it into an object and attempt to u
 [incompatible-type]
 
    readonlymap.js:2:14
-   2| const x: T = 3; // ERROR
-                   ^ [1]
+     2| const x: T = 3; // ERROR
+                     ^ [1]
 
 References:
-   readonlymap.js:2:10
-   2| const x: T = 3; // ERROR
-               ^ [2]
+   <BUILTINS>/misc.js:187:11
+   187| interface ReadonlyMap<K, out V> {
+                  ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ reserved_core_js_type.js:2:19

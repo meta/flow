@@ -7,9 +7,9 @@ Cannot assign `1` to `foo` because `1` [1] is incompatible with `Foo` [2]. [inco
                        ^ [1]
 
 References:
-   root/use-foo.js:1:12
-   1| const foo: Foo = 1;
-                 ^^^ [2]
+   other-root/flow-typed/foo.js:1:12
+   1| type Foo = string;
+                 ^^^^^^ [2]
 
 
 

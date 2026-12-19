@@ -37,9 +37,9 @@ Cannot cast `1` to `SVGMatrix` because `1` [1] is incompatible with `SVGMatrix` 
       ^ [1]
 
 References:
-   test.js:7:6
-   7| 1 as SVGMatrix; // ERROR
-           ^^^^^^^^^ [2]
+   libs/dom.js:1:26
+   1| declare type SVGMatrix = string; // intentional-libdef-override of the bundled lib.dom.d.ts
+                               ^^^^^^ [2]
 
 
 

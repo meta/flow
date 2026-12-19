@@ -7,9 +7,9 @@ Cannot cast `valid` to `string` because `number` [1] is incompatible with `strin
       ^^^^^
 
 References:
-   test.js:1:22
+   test.js:1:32
    1| declare const valid: Flatten<[[number]], 1>;
-                           ^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                     ^^^^^^ [1]
    test.js:3:10
    3| valid as string; // ERROR
                ^^^^^^ [2]
