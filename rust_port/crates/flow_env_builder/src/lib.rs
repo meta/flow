@@ -15,6 +15,7 @@ pub mod invalidation_api;
 pub mod name_def;
 pub mod name_def_types;
 pub mod nonvoid_return;
+pub mod object_this;
 pub mod pattern_helper;
 pub mod provider_api;
 pub mod refinement_key;

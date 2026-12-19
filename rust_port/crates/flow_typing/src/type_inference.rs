@@ -691,6 +691,10 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
         self.0.stylex_shorthand_prop()
     }
 
+    fn object_this(&self) -> bool {
+        self.0.object_this()
+    }
+
     fn augments_module(&mut self, name: &str) -> bool {
         if !self.0.is_ts_module_augmentation() {
             return false;

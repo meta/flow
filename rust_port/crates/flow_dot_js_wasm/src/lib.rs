@@ -194,6 +194,7 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         hook_compatibility: true,
         lint_severities,
         max_header_tokens: 10,
+        object_this: bool_config(config, "experimental.object_this", false),
         oxc_type_feature_parser_rules: bool_config(
             config,
             "experimental.oxc_type_feature_parser_rules",

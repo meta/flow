@@ -219,6 +219,7 @@ pub mod opts {
         pub no_comment_syntax: CommentSyntaxMode,
         pub no_implicit_override: bool,
         pub no_unchecked_indexed_access: bool,
+        pub object_this: bool,
         pub node_modules_errors: bool,
         pub node_main_fields: Vec<String>,
         pub node_package_export_conditions: Vec<String>,
@@ -364,6 +365,7 @@ pub mod opts {
             no_comment_syntax: CommentSyntaxMode::Recognize,
             no_implicit_override: false,
             no_unchecked_indexed_access: false,
+            object_this: false,
             node_modules_errors: false,
             node_main_fields: vec!["main".to_owned()],
             node_package_export_conditions: vec![],
@@ -2183,6 +2185,16 @@ pub mod opts {
             }),
             ("experimental.no_reposition", |values, config| {
                 enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
+            }),
+            ("experimental.object_this", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.object_this = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
             }),
             (
                 "experimental.oxc_type_feature_parser_rules",
