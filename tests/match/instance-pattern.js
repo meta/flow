@@ -324,3 +324,78 @@ declare class ThreeD extends Point {
     Pet {...} => {}
   }
 }
+
+// The class used for coverage must also narrow the binding.
+{
+  const C: typeof Point & typeof Point = Point;
+  interface Named { x: number; }
+  const E: Class<Named & Point> = Point;
+  function wrong(p: Point): string {
+    return match (p) { C {const x, ...} => x }; // ERROR: number, not empty
+  }
+  function instance(p: Point): string {
+    return match (p) { E {const x, ...} => x }; // ERROR: number, not empty
+  }
+
+  declare class Box<T> { value: T; }
+  type Alias = Box<number>;
+  declare const Same: Class<Alias> & Class<Alias>;
+  declare const A: Class<Alias> & Class<Box<number>>;
+  declare const B: Class<Box<number>> & Class<Alias>;
+  function erased(box: Box<number>) {
+    match (box) { Same {...} => {}, _ => {} } // ERROR: projected generic class
+    match (box) { A {...} => {}, _ => {} } // ERROR
+    match (box) { B {...} => {}, _ => {} } // ERROR
+  }
+
+  type Twice<T> = T & T;
+  declare const Duplicate: Twice<Class<Box<number>>>;
+  declare opaque type Opaque: Twice<Class<Box<number>>>;
+  function duplicate<T extends Twice<Class<Box<number>>>>(box: Box<number>, ctor: T, opaque: Opaque) {
+    match (box) { Duplicate {...} => {}, _ => {} } // ERROR: still a projection
+    match (box) { ctor {...} => {}, _ => {} } // ERROR: through a bound
+    match (box) { opaque {...} => {}, _ => {} } // ERROR: through an opaque type
+  }
+  interface Extra { extra: string; }
+  declare const Narrow: Class<Extra & Point>;
+  function notEveryPoint(p: Point) {
+    match (p) {
+      Narrow {...} => {} // ERROR: not all points have extra
+      _ => {}
+    }
+  }
+
+  declare class Base {}
+  declare class Sub<T> extends Base {
+    static tag: string;
+    value: T;
+    consume: (value: T) => string;
+  }
+  declare const Specialized: {readonly tag: string, ...} & Class<Sub<string>>;
+  function downcast(p: Base) {
+    match (p) {
+      Specialized {...} as const box => { // ERROR: erased type arguments
+        box.consume(42);
+        box.value = 42;
+      }
+      _ => {}
+    }
+  }
+  declare const WithTag: {readonly tag: string, ...} & typeof Base;
+  function notEveryBase(p: Base) {
+    match (p) {
+      WithTag {...} => {} // ERROR: Base itself has no static tag
+      _ => {}
+    }
+  }
+
+  declare class Tagged { static tag: string; x: number; }
+  const Redundant: {readonly tag: string, ...} & typeof Tagged = Tagged;
+  const Plain: Class<Tagged> = Tagged;
+  function redundant(t: Tagged): number {
+    return match (t) { Redundant {const x, ...} => x };
+  }
+  function plain(t: Tagged): string {
+    return match (t) { Plain {const x, ...} => x }; // ERROR: number, not empty
+  }
+}

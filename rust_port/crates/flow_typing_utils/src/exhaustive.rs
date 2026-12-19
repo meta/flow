@@ -59,6 +59,7 @@ use flow_typing_loc_env::match_pattern_ir::value_object;
 use flow_typing_loc_env::match_pattern_ir::value_union;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::InstanceKind;
+use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::Type;
@@ -180,50 +181,87 @@ fn get_super_class_ids<'cx>(
     loop_(cx, class_id, FlowOrdSet::default(), super_)
 }
 
-// Like `get_class_info`, but also returns the set of super class ids and the
-// instance type of the constructor. Used when building instance patterns, so
-// we can later recognize patterns whose class is a strict subclass of the
-// value's class.
-fn get_class_info_with_supers<'cx>(
-    cx: &mut Context<'cx>,
-    t: &Type,
-) -> Result<Option<(ALocId, Option<FlowSmolStr>, FlowOrdSet<ALocId>, Type)>, JobError> {
-    let instance_t = match singleton_concrete_type(cx, t)?.deref() {
-        TypeInner::DefT(_, d) => match d.deref() {
-            DefTInner::ClassT(class_t) => singleton_concrete_type(cx, class_t)?,
-            _ => flow_typing_type::type_::empty_t::why(reason_of_t(t).dupe()),
-        },
-        _ => flow_typing_type::type_::empty_t::why(reason_of_t(t).dupe()),
-    };
-    Ok(match instance_t.deref() {
-        TypeInner::DefT(_, d) => match d.deref() {
-            DefTInner::InstanceT(inst_rc) => {
-                let inst = inst_rc.deref();
-                let inst_data = &inst.inst;
-                let super_ = &inst.super_;
-                match &inst_data.inst_kind {
-                    flow_typing_type::type_::InstanceKind::ClassKind
-                    | flow_typing_type::type_::InstanceKind::RecordKind { .. } => Some((
-                        inst_data.class_id.dupe(),
-                        inst_data.class_name.dupe(),
-                        get_super_class_ids(cx, &inst_data.class_id, super_)?,
-                        instance_t.dupe(),
-                    )),
-                    _ => None,
-                }
-            }
-            _ => None,
-        },
-        _ => None,
-    })
+pub(crate) struct PatternClass {
+    pub(crate) constructor: Type,
+    instance: Type,
+    info: InstanceT,
 }
 
-pub fn get_class_info<'cx>(
+// Instance patterns must identify one class, whether its constructor has additional
+// statics or its instance implements additional interfaces.
+pub(crate) fn match_pattern_class<'cx>(
     cx: &mut Context<'cx>,
     t: &Type,
-) -> Result<Option<(ALocId, Option<FlowSmolStr>)>, JobError> {
-    Ok(get_class_info_with_supers(cx, t)?
-        .map(|(class_id, class_name, _, _)| (class_id, class_name)))
+) -> Result<Option<PatternClass>, JobError> {
+    fn concrete(cx: &mut Context<'_>, t: &Type) -> Result<(Type, bool), JobError> {
+        flow_js_utils::flow_js_result_to_job_error(FlowJs::concrete_class_pattern_operand(cx, t))
+    }
+    fn members(t: &Type) -> impl Iterator<Item = &Type> {
+        let intersection = match t.deref() {
+            TypeInner::IntersectionT(_, rep) => Some(rep),
+            _ => None,
+        };
+        intersection
+            .into_iter()
+            .flat_map(|rep| rep.members_iter())
+            .chain(intersection.is_none().then_some(t))
+    }
+    use flow_typing_type::type_::DefT;
+
+    let (constructor, projected_ctor) = concrete(cx, t)?;
+    let mut class: Option<PatternClass> = None;
+    for ctor in members(&constructor) {
+        let TypeInner::DefT(_, deref!(DefTInner::ClassT(class_t))) = ctor.deref() else {
+            continue;
+        };
+        let (instance, projected_instance) = concrete(cx, class_t)?;
+        for member in members(&instance) {
+            let TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst))) = member.deref() else {
+                continue;
+            };
+            if !matches!(
+                inst.inst.inst_kind,
+                InstanceKind::ClassKind | InstanceKind::RecordKind { .. }
+            ) {
+                continue;
+            }
+            // A runtime class test doesn't establish a projection's type arguments.
+            // Using their bounds instead is unsound for writes and method arguments.
+            if !inst.inst.type_args.is_empty() && (projected_ctor || projected_instance) {
+                return Ok(None);
+            }
+            // Extra statics and instance interfaces must not restrict the class to a
+            // subclass. The test would otherwise cover only some instances.
+            if (!ctor.ptr_eq(&constructor)
+                && !FlowJs::speculative_subtyping_succeeds(cx, ctor, &constructor)?)
+                || (!member.ptr_eq(&instance)
+                    && !FlowJs::speculative_subtyping_succeeds(cx, member, &instance)?)
+            {
+                return Ok(None);
+            }
+            if let Some(previous) = &class {
+                if !flow_js_utils::is_same_instance_type(&previous.info, inst) {
+                    return Ok(None);
+                }
+            } else {
+                let operand = if inst.inst.type_args.is_empty() {
+                    Type::new(TypeInner::DefT(
+                        reason_of_t(t).dupe(),
+                        DefT::new(DefTInner::ClassT(member.dupe())),
+                    ))
+                } else {
+                    // Let instanceof instantiate ordinary polymorphic constructors with defaults.
+                    t.dupe()
+                };
+                class = Some(PatternClass {
+                    constructor: operand,
+                    info: inst.as_ref().dupe(),
+                    instance: member.dupe(),
+                });
+            }
+        }
+    }
+    Ok(class)
 }
 
 // Datatype builders
@@ -779,10 +817,13 @@ pub mod pattern_union_builder {
                             }
                         }
                     };
-                match get_class_info_with_supers(cx, constructor_t)? {
-                    Some((class_id, class_name, super_ids, instance_t)) => {
-                        let class_name = constructor_name.or(class_name);
-                        let class_info = Some((class_id, class_name, super_ids, instance_t));
+                match match_pattern_class(cx, constructor_t)? {
+                    Some(class) => {
+                        let class_id = class.info.inst.class_id.dupe();
+                        let class_name =
+                            constructor_name.or_else(|| class.info.inst.class_name.dupe());
+                        let super_ids = get_super_class_ids(cx, &class_id, &class.info.super_)?;
+                        let class_info = Some((class_id, class_name, super_ids, class.instance));
                         let (_, ref properties) = inner.properties;
                         object_pattern(
                             cx,

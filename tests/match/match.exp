@@ -508,6 +508,129 @@ not part of the input type. To fix, either remove this pattern or restructure pr
                               ^^^ [1]
 
 
+Error --------------------------------------------------------------------------------------- instance-pattern.js:334:12
+
+Cannot return `match` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   instance-pattern.js:334:12
+   334|     return match (p) { C {const x, ...} => x }; // ERROR: number, not empty
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   instance-pattern.js:2:6
+     2|   x: number;
+             ^^^^^^ [1]
+   instance-pattern.js:333:29
+   333|   function wrong(p: Point): string {
+                                    ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- instance-pattern.js:337:12
+
+Cannot return `match` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   instance-pattern.js:337:12
+   337|     return match (p) { E {const x, ...} => x }; // ERROR: number, not empty
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   instance-pattern.js:2:6
+     2|   x: number;
+             ^^^^^^ [1]
+   instance-pattern.js:336:32
+   336|   function instance(p: Point): string {
+                                       ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- instance-pattern.js:346:19
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   346|     match (box) { Same {...} => {}, _ => {} } // ERROR: projected generic class
+                          ^^^^
+
+
+Error --------------------------------------------------------------------------------------- instance-pattern.js:347:19
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   347|     match (box) { A {...} => {}, _ => {} } // ERROR
+                          ^
+
+
+Error --------------------------------------------------------------------------------------- instance-pattern.js:348:19
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   348|     match (box) { B {...} => {}, _ => {} } // ERROR
+                          ^
+
+
+Error --------------------------------------------------------------------------------------- instance-pattern.js:355:19
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   355|     match (box) { Duplicate {...} => {}, _ => {} } // ERROR: still a projection
+                          ^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- instance-pattern.js:356:19
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   356|     match (box) { ctor {...} => {}, _ => {} } // ERROR: through a bound
+                          ^^^^
+
+
+Error --------------------------------------------------------------------------------------- instance-pattern.js:357:19
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   357|     match (box) { opaque {...} => {}, _ => {} } // ERROR: through an opaque type
+                          ^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:363:7
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   363|       Narrow {...} => {} // ERROR: not all points have extra
+              ^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:377:7
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   377|       Specialized {...} as const box => { // ERROR: erased type arguments
+              ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:387:7
+
+Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
+
+   387|       WithTag {...} => {} // ERROR: Base itself has no static tag
+              ^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- instance-pattern.js:399:12
+
+Cannot return `match` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   instance-pattern.js:399:12
+   399|     return match (t) { Plain {const x, ...} => x }; // ERROR: number, not empty
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   instance-pattern.js:392:49
+   392|   declare class Tagged { static tag: string; x: number; }
+                                                        ^^^^^^ [1]
+   instance-pattern.js:398:30
+   398|   function plain(t: Tagged): string {
+                                     ^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------- invalid-break-statement.js:17:5
 
 Illegal break statement. `break` statements are not required in `match` statements, as unlike `switch` statements,
@@ -2685,15 +2808,18 @@ References:
                           ^^^ [3]
 
 
-Error ----------------------------------------------------------------------------------------------- refining.js:429:23
+Error ----------------------------------------------------------------------------------------------- refining.js:428:10
 
 Cannot return `match` because: [incompatible-type]
  - Either `"b"` [1] is incompatible with `"a"` [2].
  - Or `string` [3] is incompatible with `"a"` [2].
 
-   refining.js:429:23
+   refining.js:428:10
+                 v----------
+   428|   return match (x) {
    429|     'b' as const y => y, // ERROR: y is 'b' & T, not empty
-                              ^
+   430|   };
+          ^
 
 References:
    refining.js:427:47
@@ -2702,9 +2828,9 @@ References:
    refining.js:427:57
    427| function positiveLiteral<T extends string>(x: 'b' & T): 'a' {
                                                                 ^^^ [2]
-   refining.js:427:53
+   refining.js:427:36
    427| function positiveLiteral<T extends string>(x: 'b' & T): 'a' {
-                                                            ^ [3]
+                                           ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------ refining.js:438:7
@@ -2731,9 +2857,9 @@ References:
    refining.js:433:46
    433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
                                                      ^^^ [4]
-   refining.js:433:59
+   refining.js:433:34
    433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
-                                                                  ^ [5]
+                                         ^^^^^^ [5]
 
 
 Error ------------------------------------------------------------------------------------------------ refining.js:443:7
@@ -2756,9 +2882,9 @@ References:
    refining.js:443:12
    443|       y as 'a'; // ERROR
                    ^^^ [2]
-   refining.js:433:59
+   refining.js:433:34
    433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
-                                                                  ^ [3]
+                                         ^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- render_types.js:16:34
@@ -3160,4 +3286,4 @@ References:
 
 
 
-Found 228 errors
+Found 240 errors

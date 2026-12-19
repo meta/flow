@@ -2015,6 +2015,27 @@ impl FlowJs {
         )
     }
 
+    /// The class-pattern operand and whether obtaining it mapped an intersection.
+    /// The resulting type alone cannot distinguish `T & T` from `T`.
+    pub fn concrete_class_pattern_operand<'cx>(
+        cx: &mut Context<'cx>,
+        t: &Type,
+    ) -> Result<(Type, bool), FlowJsException> {
+        let collector = type_collector::TypeCollector::create();
+        let reason = reason_of_t(t);
+        let u = helpers::concretization_use(
+            None,
+            ConcretizationKind::ConcretizeForOperatorsChecking,
+            reason,
+            &collector,
+        );
+        helpers::flow(cx, &FlowJsEnv::entry(), (t, &u))?;
+        Ok((
+            type_util::union_of_ts(reason.dupe(), collector.collect_to_vec(), None),
+            u.seen.mapped_intersection(),
+        ))
+    }
+
     pub fn singleton_concrete_type_for_operators_checking<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,

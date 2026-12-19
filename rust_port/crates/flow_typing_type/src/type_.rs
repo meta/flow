@@ -10579,6 +10579,14 @@ pub mod concretize_seen {
                 .unwrap_or_default()
         }
 
+        /// Whether this walk mapped an intersection, even if repeated members
+        /// collapsed into a single result.
+        pub fn mapped_intersection(&self) -> bool {
+            self.kept_intersections
+                .get()
+                .is_some_and(|kept| !kept.borrow().by_id.is_empty())
+        }
+
         /// Marks the intersection as being concretized, unless it was reached before.
         pub fn start_kept_intersection(&self, rep: &InterRep) -> KeptIntersection {
             let kept_intersections = &mut self.kept_intersections().borrow_mut().by_id;

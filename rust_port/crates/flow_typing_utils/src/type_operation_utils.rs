@@ -2313,19 +2313,21 @@ pub mod type_assertions {
         ))
     }
 
-    pub(crate) fn assert_match_instance_pattern_constructor<'cx>(
+    pub(crate) fn match_instance_pattern_constructor<'cx>(
         cx: &mut Context<'cx>,
         loc: ALoc,
         t: &Type,
-    ) -> Result<(), JobError> {
-        let env = &FlowJsEnv::entry();
-        match crate::exhaustive::get_class_info(cx, t)? {
-            Some(_) => Ok(()),
-            None => flow_js_utils::flow_js_result_to_job_error(flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EMatchError(MatchErrorKind::MatchInvalidInstancePattern(loc)),
-            )),
+    ) -> Result<Type, JobError> {
+        match crate::exhaustive::match_pattern_class(cx, t)? {
+            Some(class) => Ok(class.constructor),
+            None => {
+                flow_js_utils::flow_js_result_to_job_error(flow_js_utils::add_output_with_env(
+                    cx,
+                    &FlowJsEnv::entry(),
+                    ErrorMessage::EMatchError(MatchErrorKind::MatchInvalidInstancePattern(loc)),
+                ))?;
+                Ok(t.dupe())
+            }
         }
     }
 
