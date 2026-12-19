@@ -2046,13 +2046,7 @@ pub fn array_length(sense: bool, op: &ArrayLengthOp, n: i32, t: Type) -> FilterR
     }
 }
 
-pub fn sentinel_refinement(
-    v: &Type,
-    reason: Reason,
-    l: Type,
-    sense: bool,
-    enum_star: &UnionEnumStar,
-) -> FilterResult {
+pub fn sentinel_refinement_prunes(v: &Type, sense: bool, enum_star: &UnionEnumStar) -> bool {
     fn enum_match(sense: bool, v: &Type, e: &UnionEnum) -> bool {
         match (v.deref(), e) {
             (TypeInner::DefT(_, d), UnionEnum::Str(sentinel)) => match d.deref() {
@@ -2214,9 +2208,5 @@ pub fn sentinel_refinement(
         }
     }
 
-    if filtered_loop(v, sense, enum_star) {
-        changed_result(empty_t::why(reason))
-    } else {
-        unchanged_result(l)
-    }
+    filtered_loop(v, sense, enum_star)
 }

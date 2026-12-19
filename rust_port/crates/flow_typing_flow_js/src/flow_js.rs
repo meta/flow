@@ -1550,8 +1550,17 @@ impl FlowJs {
         env: &FlowJsEnv,
         reason: &Reason,
         t: &Type,
+        seen: Rc<concretize_seen::ConcretizeSeen>,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_sentinel_prop_test(cx, env, None, reason, t)
+        let u = ConcretizeTData {
+            reason: reason.dupe(),
+            kind: ConcretizationKind::ConcretizeForSentinelPropTest,
+            use_op: None,
+            seen,
+            collector: type_collector::TypeCollector::create(),
+        };
+        Self::flow_with_env(cx, env, t, &u)?;
+        Ok(u.collector.collect_to_vec())
     }
 
     fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports_with_env<'cx>(

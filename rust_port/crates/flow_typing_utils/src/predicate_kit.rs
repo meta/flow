@@ -64,6 +64,7 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionEnumStar;
 use flow_typing_type::type_::UseOp;
+use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
 use flow_typing_type::type_::elemt_of_arrtype;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::inter_rep;
@@ -3715,6 +3716,59 @@ fn concretize_and_run_sentinel_prop_test<'cx>(
     input: &Type,
     result_collector: &PredicateResultCollector,
 ) -> Result<(), FlowJsException> {
+    let seen = Rc::new(ConcretizeSeen::new());
+    let ts = FlowJs::possible_concrete_types_for_sentinel_prop_test(
+        cx,
+        env,
+        reason,
+        input,
+        seen.dupe(),
+    )?;
+    let mut unions = SentinelUnions::default();
+    for t in &ts {
+        if sentinel_prop_test_matches(
+            cx,
+            env,
+            reason,
+            sense,
+            sentinel,
+            t,
+            result_collector,
+            &seen,
+            &mut unions,
+        )? {
+            report_unchanged_filtering_result_to_predicate_result(
+                orig_obj.dupe(),
+                result_collector,
+            );
+        } else {
+            report_changes_to_input(result_collector);
+        }
+    }
+    Ok(())
+}
+
+// A recursive union may match until one of its conjuncts rules it out. A negative
+// result is definitive; a positive one can depend on an assumption further up the stack.
+#[derive(Default)]
+struct SentinelUnions {
+    possible: Vec<union_rep::UnionRep>,
+    pruned: Vec<union_rep::UnionRep>,
+}
+
+// A sentinel test keeps or prunes the whole object. Don't report a match on a part of
+// the slot until we know whether the whole slot can match.
+fn sentinel_prop_test_matches<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    sense: bool,
+    sentinel: &UnionEnumStar,
+    t: &Type,
+    result_collector: &PredicateResultCollector,
+    seen: &ConcretizeSeen,
+    unions: &mut SentinelUnions,
+) -> Result<bool, FlowJsException> {
     fn enum_to_def(e: &UnionEnum) -> DefTInner {
         match e {
             UnionEnum::Str(v) => DefTInner::SingletonStrT {
@@ -3738,117 +3792,98 @@ fn concretize_and_run_sentinel_prop_test<'cx>(
         }
     }
 
-    let ts = FlowJs::possible_concrete_types_for_sentinel_prop_test(cx, env, reason, input)?;
-    for t in ts.iter() {
-        match t.deref() {
-            TypeInner::UnionT(r, rep) => {
-                let l = orig_obj;
-                // we have the check l.key === sentinel where l.key is a union
-                if sense {
-                    match sentinel {
-                        UnionEnumStar::One(one_enum) => {
-                            let def = enum_to_def(one_enum);
-                            match union_rep::quick_mem_enum(
+    match t.deref() {
+        TypeInner::IntersectionT(_, rep) => {
+            // The members were concretized together. Any one of them can rule out the test.
+            for member in rep.members_iter() {
+                if !sentinel_prop_test_matches(
+                    cx,
+                    env,
+                    reason,
+                    sense,
+                    sentinel,
+                    member,
+                    result_collector,
+                    seen,
+                    unions,
+                )? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        // A union need not equal the sentinel, even if it contains it.
+        TypeInner::UnionT(..) if !sense => Ok(true),
+        TypeInner::UnionT(r, rep) => {
+            let mut check = |one_enum| {
+                let def = enum_to_def(one_enum);
+                union_rep::quick_mem_enum(
+                    cx,
+                    |_, t1: &Type, t2: &Type| {
+                        type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2)
+                    },
+                    &Type::new(TypeInner::DefT(r.dupe(), DefT::new(def))),
+                    rep,
+                )
+            };
+            let result = match sentinel {
+                UnionEnumStar::One(e) => check(e),
+                UnionEnumStar::Many(enums) => enums.iter().fold(QuickMemResult::No, |acc, e| {
+                    union_rep::join_quick_mem_results((acc, check(e)))
+                }),
+            };
+            match result {
+                QuickMemResult::No => Ok(false),
+                QuickMemResult::Yes => Ok(true),
+                QuickMemResult::Conditional(_) | QuickMemResult::Unknown => {
+                    if unions.pruned.iter().any(|u| u.ptr_eq(rep)) {
+                        return Ok(false);
+                    }
+                    if unions.possible.iter().any(|u| u.ptr_eq(rep)) {
+                        return Ok(true);
+                    }
+                    let start = unions.possible.len();
+                    unions.possible.push(rep.dupe());
+                    let mut matched = false;
+                    for member in rep.members_iter() {
+                        // Each alternative has its own collector but shares the slot's
+                        // concretized intersections, including their member unions.
+                        let ts = FlowJs::possible_concrete_types_for_sentinel_prop_test(
+                            cx,
+                            env,
+                            reason,
+                            member,
+                            Rc::new(seen.for_members()),
+                        )?;
+                        for t in &ts {
+                            if sentinel_prop_test_matches(
                                 cx,
-                                |_, t1: &Type, t2: &Type| {
-                                    type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2)
-                                },
-                                &Type::new(TypeInner::DefT(r.dupe(), DefT::new(def))),
-                                rep,
-                            ) {
-                                // provably unreachable, so prune
-                                QuickMemResult::No => {
-                                    report_changes_to_input(result_collector);
-                                }
-                                QuickMemResult::Yes => {
-                                    report_unchanged_filtering_result_to_predicate_result(
-                                        l.dupe(),
-                                        result_collector,
-                                    );
-                                }
-                                // inconclusive: the union is not concretized
-                                QuickMemResult::Conditional(_) | QuickMemResult::Unknown => {
-                                    for member in rep.members_iter() {
-                                        concretize_and_run_sentinel_prop_test(
-                                            cx,
-                                            env,
-                                            reason,
-                                            orig_obj,
-                                            sense,
-                                            sentinel,
-                                            member,
-                                            result_collector,
-                                        )?;
-                                    }
-                                }
-                            }
-                        }
-                        UnionEnumStar::Many(enums) => {
-                            let acc = enums.iter().fold(QuickMemResult::No, |acc, one_enum| {
-                                let def = enum_to_def(one_enum);
-                                let check_t = Type::new(TypeInner::DefT(r.dupe(), DefT::new(def)));
-                                let qm_result = union_rep::quick_mem_enum(
-                                    cx,
-                                    |_, t1: &Type, t2: &Type| {
-                                        type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2)
-                                    },
-                                    &check_t,
-                                    rep,
-                                );
-                                union_rep::join_quick_mem_results((acc, qm_result))
-                            });
-                            match acc {
-                                // provably unreachable, so prune
-                                QuickMemResult::No => {
-                                    report_changes_to_input(result_collector);
-                                }
-                                QuickMemResult::Yes => {
-                                    report_unchanged_filtering_result_to_predicate_result(
-                                        l.dupe(),
-                                        result_collector,
-                                    );
-                                }
-                                // inconclusive: the union is not concretized
-                                QuickMemResult::Conditional(_) | QuickMemResult::Unknown => {
-                                    for member in rep.members_iter() {
-                                        concretize_and_run_sentinel_prop_test(
-                                            cx,
-                                            env,
-                                            reason,
-                                            orig_obj,
-                                            sense,
-                                            sentinel,
-                                            member,
-                                            result_collector,
-                                        )?;
-                                    }
-                                }
+                                env,
+                                reason,
+                                sense,
+                                sentinel,
+                                t,
+                                result_collector,
+                                seen,
+                                unions,
+                            )? {
+                                matched = true;
+                            } else {
+                                report_changes_to_input(result_collector);
                             }
                         }
                     }
-                } else {
-                    // for l.key !== sentinel where l.key is a union, we can't really prove
-                    // that the check is guaranteed to fail (assuming the union doesn't
-                    // degenerate to a singleton)
-                    report_unchanged_filtering_result_to_predicate_result(
-                        l.dupe(),
-                        result_collector,
-                    );
+                    if !matched {
+                        // Forget matches that could have relied on this union matching.
+                        unions.possible.truncate(start);
+                        unions.pruned.push(rep.dupe());
+                    }
+                    Ok(matched)
                 }
             }
-            _ => {
-                let filter_result = type_filter::sentinel_refinement(
-                    t,
-                    reason.dupe(),
-                    orig_obj.dupe(),
-                    sense,
-                    sentinel,
-                );
-                report_filtering_result_to_predicate_result(filter_result, result_collector);
-            }
         }
+        _ => Ok(!type_filter::sentinel_refinement_prunes(t, sense, sentinel)),
     }
-    Ok(())
 }
 
 fn eq_test<'cx>(

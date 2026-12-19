@@ -33,3 +33,15 @@ const badEl = <Bad />;
   ok={1}
   footer={badEl} // error: anchored on `footer={badEl}`, not `<OuterUnion`
 />;
+
+// The second union may match 'c' only while the first is still being tested.
+type First<T> = {kind: 'a' | (Second<T>['kind'] & 'b')};
+type Second<T> = {kind: 'd' | First<T>['kind']};
+type Tagged<K> = {kind: K} | {kind: 'c', c: 2};
+function recursiveTags<T>(
+  left: Tagged<First<T>['kind'] | Second<T>['kind']>,
+  right: Tagged<Second<T>['kind'] | First<T>['kind']>,
+) {
+  if (left.kind === 'c') left.c as 2;
+  if (right.kind === 'c') right.c as 2;
+}

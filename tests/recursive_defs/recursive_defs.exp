@@ -97,5 +97,13 @@ Error --------------------------------------------------------------------------
                                           ^^^^^^^^^^^^^^^^^^^^^
 
 
+Error ------------------------------------------------------------------------------------- overflow_regression.js:16:33
 
-Found 6 errors
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   16| type Tag<T> = {kind: T & ('a' | Tag<T>['kind'])}; // ERROR: recursive definition
+                                       ^^^^^^^^^^^^^^
+
+
+
+Found 7 errors

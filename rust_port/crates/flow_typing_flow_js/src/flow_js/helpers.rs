@@ -4480,24 +4480,6 @@ pub(super) fn possible_concrete_types_for_predicate<'cx>(
     )
 }
 
-pub(super) fn possible_concrete_types_for_sentinel_prop_test<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForSentinelPropTest,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
 pub(super) fn all_possible_concrete_types<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,

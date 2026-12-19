@@ -9478,6 +9478,7 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::ConcretizeForOptionalChain
                     | ConcretizationKind::ConcretizeForEnumExhaustiveCheck
                     | ConcretizationKind::ConcretizeForOperatorsChecking
+                    | ConcretizationKind::ConcretizeForSentinelPropTest
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
                     | ConcretizationKind::ConcretizeForObjectAssign
                     | ConcretizationKind::ConcretizeForKeys { .. }
