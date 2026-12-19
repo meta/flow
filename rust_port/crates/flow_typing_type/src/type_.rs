@@ -6335,9 +6335,8 @@ pub enum ConcretizationKind {
     /// act on one of these markers stays unevaluated.
     ConcretizeForWalk(Arc<BTreeSet<SubstName>>),
     ConcretizeForClassExtends(Type),
-    /// A maybe filter keeps unions whole, and a type known only through its bound comes back with
-    /// the filter's narrowing of its bound.
-    ConcretizeForNullishFilter(NullishFilter),
+    /// A nullish filter narrows bounds in place and takes a union whole only for a maybe type.
+    ConcretizeForNullishFilter,
     /// For making a type deep read-only, which takes unions apart itself and keeps intersections
     /// whole. A type known only through its bound comes back with its bound made deep read-only.
     ConcretizeForDeepReadOnly,
@@ -12947,14 +12946,8 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForClassExtends(_) => {
             "ConcretizeT ConcretizeForClassExtends".to_string()
         }
-        ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
-            maybe,
-            keep_ts_void,
-        }) => {
-            format!(
-                "ConcretizeT ConcretizeForNullishFilter {{maybe={}, keep_ts_void={}}}",
-                maybe, keep_ts_void
-            )
+        ConcretizationKind::ConcretizeForNullishFilter => {
+            "ConcretizeT ConcretizeForNullishFilter".to_string()
         }
         ConcretizationKind::ConcretizeForDeepReadOnly => {
             "ConcretizeT ConcretizeForDeepReadOnly".to_string()

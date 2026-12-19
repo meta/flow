@@ -509,8 +509,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
         } => false,
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForNullishFilter(NullishFilter { maybe: true, .. })
-                | ConcretizationKind::ConcretizeForHooklike
+                ConcretizationKind::ConcretizeForHooklike
                 | ConcretizationKind::ConcretizeForValueToTypeReference
                 | ConcretizationKind::ConcretizeForSealGeneric
                 | ConcretizationKind::ConcretizeForReposLower
@@ -995,33 +994,6 @@ pub(super) fn handle_bounded_sub_t<'cx>(
     let cont = |cx: &mut Context<'cx>, env: &FlowJsEnv, trace: DepthTrace, t: &Type| {
         rec_flow_t(cx, env, trace, use_op.dupe(), (t, u))
     };
-    let filter_generic = |cx: &mut Context<'cx>,
-                          filter_reason: &Reason,
-                          filter: NullishFilter,
-                          cont: Cont|
-     -> Result<(), FlowJsException> {
-        narrow_bound(
-            cx,
-            env,
-            trace,
-            reason,
-            bound,
-            bounded_id,
-            &|| Narrowing::NullishFilter(filter_reason.dupe(), filter),
-            &|cx, bound_env, repos_bound, narrowed| {
-                filter_nullish(
-                    cx,
-                    bound_env,
-                    Some(DepthTrace::rec_trace(trace)),
-                    filter_reason,
-                    repos_bound,
-                    filter,
-                    narrowed,
-                )
-            },
-            cont,
-        )
-    };
 
     if handle_bounded_head(
         cx,
@@ -1053,8 +1025,13 @@ pub(super) fn handle_bounded_sub_t<'cx>(
             Ok(true)
         }
         _ if let Some(t_out) = type_util::non_maybe_members(u) => {
-            filter_generic(
+            filter_bound(
                 cx,
+                env,
+                trace,
+                reason,
+                bound,
+                bounded_id,
                 type_util::reason_of_t(u),
                 NullishFilter {
                     maybe: true,
@@ -1065,8 +1042,13 @@ pub(super) fn handle_bounded_sub_t<'cx>(
             Ok(true)
         }
         _ if let Some(t_out) = type_util::optional_slot_type(u) => {
-            filter_generic(
+            filter_bound(
                 cx,
+                env,
+                trace,
+                reason,
+                bound,
+                bounded_id,
                 type_util::reason_of_t(u),
                 NullishFilter {
                     maybe: false,
@@ -1127,7 +1109,7 @@ pub(super) fn handle_bounded_sub_t<'cx>(
     }
 }
 
-/// A concretization's action on a generic, nominal type or key set. The last argument resumes the
+/// A concretization's action on a generic, nominal type, key set or union. The last argument resumes the
 /// same traversal, including this action, under the env and trace that produced its input.
 pub(super) type OnBound<'a, 'cx> = dyn Fn(
         &mut Context<'cx>,
@@ -1146,7 +1128,7 @@ pub(super) fn with_bound<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    u: &ConcretizeTData,
+    empty_handled: bool,
     cont: &TypeCont<'cx, '_>,
     f: impl FnOnce(&mut Context<'cx>, &Reason, &Type, &BoundedId) -> Result<bool, FlowJsException>,
 ) -> Result<bool, FlowJsException> {
@@ -1163,7 +1145,7 @@ pub(super) fn with_bound<'cx>(
         reason,
         &bound,
         &id,
-        empty_success(u),
+        empty_handled,
         &|_, _| Ok(false),
         cont,
     )? {
@@ -1180,9 +1162,15 @@ pub(super) fn concretize_bound<'cx>(
     u: &ConcretizeTData,
     cont: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
-    with_bound(cx, env, trace, l, u, cont, |cx, reason, bound, id| {
-        handle_bounded(cx, env, trace, l, reason, bound, id, u)
-    })
+    with_bound(
+        cx,
+        env,
+        trace,
+        l,
+        empty_success(u),
+        cont,
+        |cx, reason, bound, id| handle_bounded(cx, env, trace, l, reason, bound, id, u),
+    )
 }
 
 /// A type `l` that is known only through its bound `bound` and has the identity `bounded_id`,
@@ -1205,33 +1193,6 @@ fn handle_bounded<'cx>(
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
     let cont = |cx: &mut Context<'cx>, env: &FlowJsEnv, trace: DepthTrace, t: &Type| {
         rec_flow(cx, env, trace, (t, u))
-    };
-    let filter_generic = |cx: &mut Context<'cx>,
-                          filter_reason: &Reason,
-                          filter: NullishFilter,
-                          cont: Cont|
-     -> Result<(), FlowJsException> {
-        narrow_bound(
-            cx,
-            env,
-            trace,
-            reason,
-            bound,
-            bounded_id,
-            &|| Narrowing::NullishFilter(filter_reason.dupe(), filter),
-            &|cx, bound_env, repos_bound, narrowed| {
-                filter_nullish(
-                    cx,
-                    bound_env,
-                    Some(DepthTrace::rec_trace(trace)),
-                    filter_reason,
-                    repos_bound,
-                    filter,
-                    narrowed,
-                )
-            },
-            cont,
-        )
     };
 
     match u {
@@ -1311,15 +1272,6 @@ fn handle_bounded<'cx>(
                 },
                 Cont::Collect(collector.dupe()),
             )?;
-            Ok(true)
-        }
-        ConcretizeTData {
-            reason: filter_reason,
-            kind: ConcretizationKind::ConcretizeForNullishFilter(filter),
-            collector,
-            ..
-        } => {
-            filter_generic(cx, filter_reason, *filter, Cont::Collect(collector.dupe()))?;
             Ok(true)
         }
         // A method takes the bounded type as `this`. The call and the object rest operate on
@@ -1595,6 +1547,42 @@ pub(super) fn filter_optional<'cx>(
     Ok(collector)
 }
 
+/// Filter a bound before continuing with its identity, either to check it against the
+/// non-nullish part of an upper type or to collect the result of the filter itself.
+fn filter_bound<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    bound: &Type,
+    bounded_id: &BoundedId,
+    filter_reason: &Reason,
+    filter: NullishFilter,
+    cont: Cont,
+) -> Result<(), FlowJsException> {
+    narrow_bound(
+        cx,
+        env,
+        trace,
+        reason,
+        bound,
+        bounded_id,
+        &|| Narrowing::NullishFilter(filter_reason.dupe(), filter),
+        &|cx, bound_env, bound, narrowed| {
+            filter_nullish(
+                cx,
+                bound_env,
+                Some(DepthTrace::rec_trace(trace)),
+                filter_reason,
+                bound,
+                filter,
+                narrowed,
+            )
+        },
+        cont,
+    )
+}
+
 /// Adds to `tout` the possible types of `t` without the nullish values that `filter` filters out.
 /// A type known only through its bound keeps its identity, with its bound filtered. `trace` is that
 /// of the flow the filter runs in, if any.
@@ -1610,7 +1598,47 @@ pub(super) fn filter_nullish<'cx>(
     if let Some(trace) = trace {
         recursion_check::check(cx, trace)?;
     }
-    for l in possible_concrete_types_for_nullish_filter(cx, env, trace, reason, t, filter)? {
+    let ts = possible_concrete_types_with_bound(
+        None,
+        ConcretizationKind::ConcretizeForNullishFilter,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        &|cx, env, trace, l, u, recur| {
+            if matches!(l.deref(), TypeInner::UnionT(..)) {
+                if filter.maybe {
+                    u.collector.add(l.dupe());
+                }
+                return Ok(filter.maybe);
+            }
+            // An empty bound still carries the type's identity through a maybe filter.
+            with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                !filter.maybe,
+                recur,
+                |cx, bound_reason, bound, id| {
+                    filter_bound(
+                        cx,
+                        env,
+                        trace,
+                        bound_reason,
+                        bound,
+                        id,
+                        reason,
+                        filter,
+                        Cont::Collect(u.collector.dupe()),
+                    )?;
+                    Ok(true)
+                },
+            )
+        },
+    )?;
+    for l in ts {
         match l.deref() {
             // A union comes whole only to a maybe filter. The values of an optional slot:
             // dropping `undefined` leaves the slot's type.
@@ -1722,7 +1750,7 @@ pub(super) fn deep_read_only<'cx>(
                 env,
                 trace,
                 l,
-                u,
+                empty_success(u),
                 recur,
                 |cx, bound_reason, bound, id| {
                     narrow_bound(
@@ -4174,25 +4202,6 @@ pub(super) fn possible_concrete_types_for_class_extends<'cx>(
     possible_concrete_types(
         None,
         ConcretizationKind::ConcretizeForClassExtends(this_t.dupe()),
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_nullish_filter<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-    filter: NullishFilter,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForNullishFilter(filter),
         cx,
         env,
         trace,

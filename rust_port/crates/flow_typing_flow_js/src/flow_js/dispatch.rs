@@ -55,7 +55,6 @@ use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullSource;
-use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReadElemData;
@@ -486,25 +485,33 @@ fn narrow_key<'cx>(
         &FlowOut<'_, 'cx>,
     ) -> Result<(), FlowJsException>,
 ) -> Result<bool, FlowJsException> {
-    with_bound(cx, env, trace, l, u, recur, |cx, reason, bound, id| {
-        narrow_bound(
-            cx,
-            env,
-            trace,
-            reason,
-            bound,
-            id,
-            narrowing,
-            &|cx, bound_env, bound, narrowed| {
-                transform(cx, bound_env, bound, &|_, _, _, _, t| {
-                    narrowed.add_including_empty(t.dupe());
-                    Ok(())
-                })
-            },
-            Cont::Collect(u.collector.dupe()),
-        )?;
-        Ok(true)
-    })
+    with_bound(
+        cx,
+        env,
+        trace,
+        l,
+        empty_success(u),
+        recur,
+        |cx, reason, bound, id| {
+            narrow_bound(
+                cx,
+                env,
+                trace,
+                reason,
+                bound,
+                id,
+                narrowing,
+                &|cx, bound_env, bound, narrowed| {
+                    transform(cx, bound_env, bound, &|_, _, _, _, t| {
+                        narrowed.add_including_empty(t.dupe());
+                        Ok(())
+                    })
+                },
+                Cont::Collect(u.collector.dupe()),
+            )?;
+            Ok(true)
+        },
+    )
 }
 
 /// Sends to `keys`, as into a use with the use op `use_op`, what the index signature key
@@ -8383,20 +8390,16 @@ fn __flow_impl<'cx>(
         ) if type_util::optional_slot_type(l).is_none() => {
             collector.add(l.dupe());
         }
-        // A maybe filter takes a union apart itself.
+        // The filter can take a union whole; otherwise its members flow separately below.
         (
-            UnionT(_, _),
+            UnionT(..),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
-                        maybe: true, ..
-                    }),
-                collector,
+                kind: ConcretizationKind::ConcretizeForNullishFilter,
                 ..
             },
-        ) => {
-            collector.add(l.dupe());
-        }
+        ) if on_bound(cx, env, trace, l, u, &|cx, env, trace, t| {
+            rec_flow(cx, env, trace, (t, u))
+        })? => {}
         // Deep read-only and making a type hook-like take a union apart themselves: an optional
         // slot and a union of literals as they are, and any other union with its members
         // concretized where it stands. Deep read-only keeps each member as one member.
@@ -9361,7 +9364,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForNullishFilter(_),
+                kind: ConcretizationKind::ConcretizeForNullishFilter,
                 collector,
                 ..
             },
