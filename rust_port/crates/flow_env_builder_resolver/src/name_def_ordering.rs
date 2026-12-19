@@ -3886,7 +3886,7 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 EnvMap::empty(),
             )
         }
-        Def::DeclaredNamespace(_, ns) => depends_of_declared_namespace::<Cx, Fl>(
+        Def::DeclaredNamespace(_, ns, _) => depends_of_declared_namespace::<Cx, Fl>(
             cx,
             this_super_dep_loc_map,
             env_values,

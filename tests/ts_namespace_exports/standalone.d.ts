@@ -39,3 +39,38 @@ export declare namespace Shadow {
   type Later = boolean;
   declare const laterValue: (s: string) => number;
 }
+
+export declare namespace ExportEmpty {
+  interface Hidden { x: number; }
+  export interface Shown { h: Hidden; }
+  const hiddenVal: number;
+  export const shownVal: string;
+  export namespace Inner {
+    interface InnerImplicit { y: number; }
+  }
+  namespace PrivateInner {
+    interface Z {}
+  }
+  interface MergedIface { a: number; }
+  export interface MergedIface { b: string; }
+  type PrivType = number;
+  export namespace PrivType {
+    export const v: string;
+  }
+  export {};
+}
+
+export declare namespace NoExportDecl {
+  interface Implicit { a: number; }
+  export interface Explicit { b: string; }
+  import PrivAlias = ExportEmpty.shownVal;
+}
+
+export declare namespace MergedBlocks {
+  interface FromBlock1 { a: number; }
+}
+export declare namespace MergedBlocks {
+  interface PrivateInBlock2 { b: number; }
+  export interface ExportedFromBlock2 { c: number; }
+  export {};
+}

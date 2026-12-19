@@ -1537,12 +1537,47 @@ fn add_namespace_member(
 pub fn collect_declared_namespace_members(
     statements: &[ast::statement::Statement<ALoc, ALoc>],
     env_info: &EnvInfo<ALoc>,
+    auto_export_all: bool,
 ) -> (StaticsMap, NamespaceTypesMap) {
     use ast::pattern::Pattern;
     use ast::statement::StatementInner;
 
     let mut values = BTreeMap::new();
     let mut types = BTreeMap::new();
+
+    fn collect_export_specifiers(
+        export_kind: ast::statement::ExportKind,
+        specifiers: &ast::statement::export_named_declaration::Specifier<ALoc, ALoc>,
+        values: &mut StaticsMap,
+        types: &mut NamespaceTypesMap,
+        env_info: &EnvInfo<ALoc>,
+    ) {
+        if let ast::statement::export_named_declaration::Specifier::ExportSpecifiers(specifiers) =
+            specifiers
+        {
+            for specifier in specifiers {
+                let Some(read) = env_info.env_values.get_ordinary(&specifier.local.loc) else {
+                    continue;
+                };
+                let Some(def_loc) = &read.def_loc else {
+                    continue;
+                };
+                let key = EnvKey::ordinary(def_loc.dupe());
+                if !has_assigning_write(key.dupe(), &env_info.env_entries) {
+                    continue;
+                }
+                let kind = flow_parser::ast_utils::effective_export_kind(
+                    export_kind,
+                    specifier.export_kind,
+                );
+                let type_only = kind == ast::statement::ExportKind::ExportType
+                    || matches!(read.val_kind, ValKind::Type { .. });
+                let exported = specifier.exported.as_ref().unwrap_or(&specifier.local);
+                let members = if type_only { &mut *types } else { &mut *values };
+                members.entry(exported.name.dupe()).or_insert(key);
+            }
+        }
+    }
 
     fn collect_one(
         stmt: &ast::statement::StatementInner<ALoc, ALoc>,
@@ -1616,34 +1651,15 @@ pub fn collect_declared_namespace_members(
                     collect_one(decl.deref(), values, types, env_info);
                 }
                 if inner.source.is_none()
-                    && let Some(
-                        ast::statement::export_named_declaration::Specifier::ExportSpecifiers(
-                            specifiers,
-                        ),
-                    ) = &inner.specifiers
+                    && let Some(specifiers) = &inner.specifiers
                 {
-                    for specifier in specifiers {
-                        let Some(read) = env_info.env_values.get_ordinary(&specifier.local.loc)
-                        else {
-                            continue;
-                        };
-                        let Some(def_loc) = &read.def_loc else {
-                            continue;
-                        };
-                        let key = EnvKey::ordinary(def_loc.dupe());
-                        if !has_assigning_write(key.dupe(), &env_info.env_entries) {
-                            continue;
-                        }
-                        let kind = flow_parser::ast_utils::effective_export_kind(
-                            inner.export_kind,
-                            specifier.export_kind,
-                        );
-                        let type_only = kind == ast::statement::ExportKind::ExportType
-                            || matches!(read.val_kind, ValKind::Type { .. });
-                        let exported = specifier.exported.as_ref().unwrap_or(&specifier.local);
-                        let members = if type_only { &mut *types } else { &mut *values };
-                        members.entry(exported.name.dupe()).or_insert(key);
-                    }
+                    collect_export_specifiers(
+                        inner.export_kind,
+                        specifiers,
+                        values,
+                        types,
+                        env_info,
+                    );
                 }
             }
             StatementInner::DeclareExportDeclaration { inner, .. } => {
@@ -1690,13 +1706,43 @@ pub fn collect_declared_namespace_members(
                     }
                     Some(Declaration::DefaultType { .. }) | None => {}
                 }
+                if inner.source.is_none()
+                    && let Some(specifiers) = &inner.specifiers
+                {
+                    collect_export_specifiers(
+                        ast::statement::ExportKind::ExportValue,
+                        specifiers,
+                        values,
+                        types,
+                        env_info,
+                    );
+                }
+            }
+            StatementInner::ImportEqualsDeclaration { inner, .. } if inner.is_export => {
+                match inner.import_kind {
+                    ast::statement::ImportKind::ImportType => {
+                        add_namespace_member(types, &inner.id.name, &inner.id.loc);
+                    }
+                    _ => {
+                        add_namespace_member(values, &inner.id.name, &inner.id.loc);
+                    }
+                }
             }
             _ => {}
         }
     }
 
     for stmt in statements {
-        collect_one(stmt.deref(), &mut values, &mut types, env_info);
+        if auto_export_all
+            || matches!(
+                stmt.deref(),
+                StatementInner::ExportNamedDeclaration { .. }
+                    | StatementInner::DeclareExportDeclaration { .. }
+                    | StatementInner::ImportEqualsDeclaration { .. }
+            )
+        {
+            collect_one(stmt.deref(), &mut values, &mut types, env_info);
+        }
     }
     // A declaration is a member only if it binds its name. A redeclaration that the name
     // resolver rejected, e.g. `namespace Foo` after `interface Foo`, has no assigning write,
@@ -1742,7 +1788,7 @@ fn definition_reference_kind(def: &Def) -> DefinitionReferenceKind {
         Def::TypeAlias(_, alias) => DefinitionReferenceKind::Name(alias.id.name.dupe()),
         Def::OpaqueType(_, opaque) => DefinitionReferenceKind::Name(opaque.id.name.dupe()),
         Def::TypeParam(data) => DefinitionReferenceKind::Name(data.tparam.1.name.name.dupe()),
-        Def::DeclaredNamespace(_, namespace) => match &namespace.id {
+        Def::DeclaredNamespace(_, namespace, _) => match &namespace.id {
             ast::statement::declare_namespace::Id::Local(id) => {
                 DefinitionReferenceKind::Name(id.name.dupe())
             }
@@ -1778,6 +1824,7 @@ struct DefFinder<'a> {
     react_jsx: bool,
     /// Whether the file's top-level `declare module` blocks are TypeScript module augmentations.
     ts_module_augmentation: bool,
+    in_ambient_context: bool,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     env_info: &'a EnvInfo<ALoc>,
 
@@ -1807,6 +1854,7 @@ impl<'a> DefFinder<'a> {
         autocomplete_hooks: &'a AutocompleteHooks<'a, ALoc>,
         react_jsx: bool,
         ts_module_augmentation: bool,
+        is_ambient_file: bool,
         jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
         assertion_calls: BTreeMap<ALoc, AssertionInfo>,
         env_info: &'a EnvInfo<ALoc>,
@@ -1816,6 +1864,7 @@ impl<'a> DefFinder<'a> {
             autocomplete_hooks,
             react_jsx,
             ts_module_augmentation,
+            in_ambient_context: is_ambient_file,
             assertion_calls,
             env_info,
             env_map: EnvMap::empty(),
@@ -2812,11 +2861,14 @@ impl<'a> DefFinder<'a> {
         namespace: &ast::statement::DeclareNamespace<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         let (body_loc, body_block) = &namespace.body;
-        self.in_scope(self.declare_namespace_scope_kind(), |this| {
+        let prev_ambient = self.in_ambient_context;
+        self.in_ambient_context = prev_ambient || !namespace.implicit_declare;
+        let res = self.in_scope(self.declare_namespace_scope_kind(), |this| {
             ast_visitor::block_default(this, body_loc, body_block)?;
             Ok(())
-        })?;
-        Ok(())
+        });
+        self.in_ambient_context = prev_ambient;
+        res
     }
 
     fn hint_pred_kind(
@@ -6081,10 +6133,18 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                                 has_var_sibling && is_type_only_ns
                             };
                         if should_merge {
+                            let is_ambient = !inner.implicit_declare || self.in_ambient_context;
+                            let auto_export_all =
+                                flow_parser::ast_utils::is_dotted_namespace_wrapper(inner)
+                                    || (is_ambient
+                                        && !flow_parser::ast_utils::namespace_body_has_export_declarations(
+                                            &inner.body.1.body,
+                                        ));
                             let (namespace_values, namespace_types) =
                                 collect_declared_namespace_members(
                                     &inner.body.1.body,
                                     self.env_info,
+                                    auto_export_all,
                                 );
                             if has_fn_or_class_sibling {
                                 // Initialize a fresh function_state if the namespace appears
@@ -7382,11 +7442,14 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         } else {
             ScopeKind::DeclareModule
         };
-        self.in_scope(scope_kind, |this| {
+        let prev_ambient = self.in_ambient_context;
+        self.in_ambient_context = true;
+        let res = self.in_scope(scope_kind, |this| {
             ast_visitor::declare_module_default(this, loc, m)?;
             Ok(())
-        })?;
-        Ok(())
+        });
+        self.in_ambient_context = prev_ambient;
+        res
     }
 
     fn declare_namespace(
@@ -7394,6 +7457,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         loc: &ALoc,
         n: &ast::statement::DeclareNamespace<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
+        let is_ambient = !n.implicit_declare || self.in_ambient_context;
         let id = &n.id;
         match id {
             ast::statement::declare_namespace::Id::Global(_) => {}
@@ -7402,15 +7466,18 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 self.add_ordinary_binding(
                     name_loc.dupe(),
                     mk_reason(None, name_loc),
-                    Def::DeclaredNamespace(loc.dupe(), n.clone()),
+                    Def::DeclaredNamespace(loc.dupe(), n.clone(), is_ambient),
                 );
             }
         }
-        self.in_scope(self.declare_namespace_scope_kind(), |this| {
+        let prev_ambient = self.in_ambient_context;
+        self.in_ambient_context = is_ambient;
+        let res = self.in_scope(self.declare_namespace_scope_kind(), |this| {
             ast_visitor::declare_namespace_default(this, loc, n)?;
             Ok(())
-        })?;
-        Ok(())
+        });
+        self.in_ambient_context = prev_ambient;
+        res
     }
 
     fn enum_declaration(
@@ -8136,6 +8203,7 @@ pub fn find_defs(
     autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
     react_jsx: bool,
     ts_module_augmentation: bool,
+    is_ambient_file: bool,
     jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     env_info: &EnvInfo<ALoc>,
@@ -8146,6 +8214,7 @@ pub fn find_defs(
         autocomplete_hooks,
         react_jsx,
         ts_module_augmentation,
+        is_ambient_file,
         jsdoc_types,
         assertion_calls,
         env_info,

@@ -53,9 +53,15 @@ Before('x') satisfies number;
 
 // A namespace containing only value aliases also merges into a function.
 declare function ValuesOnly(): void;
-declare namespace ValuesOnly { export { implementation as call }; }
+declare namespace ValuesOnly {
+  const hiddenVal: number;
+  type HiddenType = number;
+  export { implementation as call };
+}
 ValuesOnly.call('x') satisfies number;
 ValuesOnly.call(1); // ERROR
+ValuesOnly.hiddenVal; // ERROR
+type BadValuesOnlyHidden = ValuesOnly.HiddenType; // ERROR
 
 // Merged classes expose namespace types alongside their constructor and statics.
 declare class ClassAPI { field: number; }

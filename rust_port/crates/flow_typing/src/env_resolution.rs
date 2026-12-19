@@ -2899,38 +2899,55 @@ fn resolve_declare_namespace<'cx>(
     loc: ALoc,
     ns: &ast::statement::DeclareNamespace<ALoc, ALoc>,
 ) -> Result<Type, JobError> {
-    let merged_namespaces: Vec<(ALoc, ast::statement::DeclareNamespace<ALoc, ALoc>)> = match &ns.id
-    {
-        ast::statement::declare_namespace::Id::Local(id) => {
-            let env = cx.environment();
-            (env.var_info
-                .namespace_merge_conflicts
-                .get(&id.loc)
-                .into_iter()
-                .flatten())
-            .filter_map(|merged_loc| {
-                let key =
-                    env_api::EnvKey::new(env_api::DefLocType::OrdinaryNameLoc, merged_loc.dupe());
-                match env.name_defs.get(&key) {
-                    Some((Def::DeclaredNamespace(loc, ns), ..)) => Some((loc.dupe(), ns.clone())),
-                    _ => None,
-                }
-            })
-            .collect()
-        }
-        ast::statement::declare_namespace::Id::Global(_) => Vec::new(),
-    };
+    let merged_namespaces: Vec<(ALoc, ast::statement::DeclareNamespace<ALoc, ALoc>, bool)> =
+        match &ns.id {
+            ast::statement::declare_namespace::Id::Local(id) => {
+                let env = cx.environment();
+                (env.var_info
+                    .namespace_merge_conflicts
+                    .get(&id.loc)
+                    .into_iter()
+                    .flatten())
+                .filter_map(|merged_loc| {
+                    let key = env_api::EnvKey::new(
+                        env_api::DefLocType::OrdinaryNameLoc,
+                        merged_loc.dupe(),
+                    );
+                    match env.name_defs.get(&key) {
+                        Some((Def::DeclaredNamespace(loc, ns, is_ambient), ..)) => {
+                            Some((loc.dupe(), ns.clone(), *is_ambient))
+                        }
+                        _ => None,
+                    }
+                })
+                .collect()
+            }
+            ast::statement::declare_namespace::Id::Global(_) => Vec::new(),
+        };
     // A namespace merged into this one is checked once, here or at its own declaration,
     // whichever comes first.
-    let mut merged = Vec::new();
-    for (merged_loc, merged_ns) in &merged_namespaces {
+    let mut merged_blocks: Vec<(
+        Vec<ast::statement::Statement<ALoc, (ALoc, Type)>>,
+        bool,
+        bool,
+    )> = Vec::new();
+    for (merged_loc, merged_ns, is_ambient) in &merged_namespaces {
         let (merged_t, merged_ast) =
             statement::declare_namespace(cx, merged_loc.dupe(), merged_ns, &[])?;
-        merged.extend(merged_ast.body.1.body.iter().cloned());
+        merged_blocks.push((
+            merged_ast.body.1.body.iter().cloned().collect(),
+            *is_ambient,
+            flow_parser::ast_utils::is_dotted_namespace_wrapper(merged_ns),
+        ));
         cx.node_cache_mut()
             .set_declared_namespace(merged_loc.dupe(), (merged_t, merged_ast));
     }
-    let (t, ast) = statement::declare_namespace(cx, loc.dupe(), ns, &merged)?;
+    let merged_slices: Vec<(&[ast::statement::Statement<ALoc, (ALoc, Type)>], bool, bool)> =
+        merged_blocks
+            .iter()
+            .map(|(stmts, is_ambient, is_dotted)| (stmts.as_slice(), *is_ambient, *is_dotted))
+            .collect();
+    let (t, ast) = statement::declare_namespace(cx, loc.dupe(), ns, &merged_slices)?;
     cx.node_cache_mut()
         .set_declared_namespace(loc, (t.dupe(), ast));
     Ok(t)
@@ -3370,7 +3387,7 @@ fn resolve<'cx>(
         ),
         Def::TypeParam(_) => resolve_type_param(cx, &id_loc),
         Def::GeneratorNext(gen_info) => resolve_generator_next(cx, def_reason, gen_info)?,
-        Def::DeclaredNamespace(loc, ns) => resolve_declare_namespace(cx, loc.dupe(), ns)?,
+        Def::DeclaredNamespace(loc, ns, _) => resolve_declare_namespace(cx, loc.dupe(), ns)?,
         Def::MissingThisAnnot => any_t::at(AnySource::AnyError(None), id_loc.dupe()),
     };
 

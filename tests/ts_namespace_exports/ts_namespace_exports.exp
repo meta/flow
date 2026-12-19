@@ -234,7 +234,7 @@ Cannot use type `Types` [1] as a value. Types are erased and don't exist at runt
 
 References:
    consumer.ts:8:15
-    8| import { API, Types, Shadow } from './standalone';
+    8| import { API, Types, Shadow, ExportEmpty, NoExportDecl, MergedBlocks } from './standalone';
                      ^^^^^ [1]
 
 
@@ -248,7 +248,7 @@ Cannot use type `Types` [1] as a value. Types are erased and don't exist at runt
 
 References:
    consumer.ts:8:15
-    8| import { API, Types, Shadow } from './standalone';
+    8| import { API, Types, Shadow, ExportEmpty, NoExportDecl, MergedBlocks } from './standalone';
                      ^^^^^ [1]
 
 
@@ -311,8 +311,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- consumer.ts:63:8
 
-Cannot get `Shadow.Local` because property `Local` is missing in
-`{readonly forwardCall: (s: string) => number, readonly laterValue: (s: string) => number}` [1]. [prop-missing]
+Cannot get `Shadow.Local` because property `Local` is missing in `{readonly forwardCall: (s: string) => number}` [1].
+[prop-missing]
 
    consumer.ts:63:8
    63| Shadow.Local; // ERROR
@@ -324,13 +324,177 @@ References:
                                 ^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:68:18
+Error ------------------------------------------------------------------------------------------------- consumer.ts:64:8
+
+Cannot get `Shadow.laterValue` because property `laterValue` is missing in
+`{readonly forwardCall: (s: string) => number}` [1]. [prop-missing]
+
+   consumer.ts:64:8
+   64| Shadow.laterValue; // ERROR: private value not exported
+              ^^^^^^^^^^
+
+References:
+   standalone.d.ts:35:26
+   35| export declare namespace Shadow {
+                                ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:65:30
+
+Cannot get `Shadow.Local` because property `Local` is missing in `{readonly forwardCall: (s: string) => number}` [1].
+[prop-missing]
+
+   consumer.ts:65:30
+   65| type BadShadowLocal = Shadow.Local; // ERROR: private type not exported
+                                    ^^^^^
+
+References:
+   standalone.d.ts:35:26
+   35| export declare namespace Shadow {
+                                ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:66:30
+
+Cannot get `Shadow.Later` because property `Later` is missing in `{readonly forwardCall: (s: string) => number}` [1].
+[prop-missing]
+
+   consumer.ts:66:30
+   66| type BadShadowLater = Shadow.Later; // ERROR: private type not exported
+                                    ^^^^^
+
+References:
+   standalone.d.ts:35:26
+   35| export declare namespace Shadow {
+                                ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:67:28
+
+Cannot get `Types.Local` because property `Local` is missing in `{}` [1]. [prop-missing]
+
+   consumer.ts:67:28
+   67| type BadTypesLocal = Types.Local; // ERROR: private type not exported
+                                  ^^^^^
+
+References:
+   standalone.d.ts:27:19
+   27| declare namespace Types {
+                         ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:75:24
+
+Cannot use `PrivType` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   75| type BadPrivTypeLeak = ExportEmpty.PrivType; // ERROR: unexported type not leaked by export namespace
+                              ^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:76:30
+
+Cannot get `ExportEmpty.Hidden` because property `Hidden` is missing in
+`{readonly PrivType: {readonly v: string}, readonly shownVal: string}` [1]. [prop-missing]
+
+   consumer.ts:76:30
+   76| type BadHidden = ExportEmpty.Hidden; // ERROR
+                                    ^^^^^^
+
+References:
+   standalone.d.ts:43:26
+   43| export declare namespace ExportEmpty {
+                                ^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:77:13
+
+Cannot get `ExportEmpty.hiddenVal` because property `hiddenVal` is missing in
+`{readonly PrivType: {readonly v: string}, readonly shownVal: string}` [1]. [prop-missing]
+
+   consumer.ts:77:13
+   77| ExportEmpty.hiddenVal; // ERROR
+                   ^^^^^^^^^
+
+References:
+   standalone.d.ts:43:26
+   43| export declare namespace ExportEmpty {
+                                ^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:78:33
+
+Cannot get `ExportEmpty.PrivateInner` because property `PrivateInner` is missing in
+`{readonly PrivType: {readonly v: string}, readonly shownVal: string}` [1]. [prop-missing]
+
+   consumer.ts:78:33
+   78| type BadPrivInner = ExportEmpty.PrivateInner.Z; // ERROR
+                                       ^^^^^^^^^^^^
+
+References:
+   standalone.d.ts:43:26
+   43| export declare namespace ExportEmpty {
+                                ^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:78:21
+
+Cannot use `Z` as a type because it is an `any`-typed value. Type `Z` properly, so it is no longer `any`-typed, to use
+it as an annotation. [value-as-type]
+
+   78| type BadPrivInner = ExportEmpty.PrivateInner.Z; // ERROR
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:83:14
+
+Cannot get `NoExportDecl.PrivAlias` because property `PrivAlias` is missing in `{}` [1]. [prop-missing]
+
+   consumer.ts:83:14
+   83| NoExportDecl.PrivAlias; // ERROR: unexported import alias not exported
+                    ^^^^^^^^^
+
+References:
+   standalone.d.ts:63:26
+   63| export declare namespace NoExportDecl {
+                                ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:88:28
+
+Cannot get `MergedBlocks.PrivateInBlock2` because property `PrivateInBlock2` is missing in `{}` [1]. [prop-missing]
+
+   consumer.ts:88:28
+   88| type BadMb2 = MergedBlocks.PrivateInBlock2; // ERROR
+                                  ^^^^^^^^^^^^^^^
+
+References:
+   standalone.d.ts:69:26
+   69| export declare namespace MergedBlocks {
+                                ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:92:40
+
+Cannot get `LibWithExportEmpty.Hidden` because property `Hidden` is missing in `{}` [1]. [prop-missing]
+
+   consumer.ts:92:40
+   92| type BadLibHidden = LibWithExportEmpty.Hidden; // ERROR
+                                              ^^^^^^
+
+References:
+   lib/ns.js:8:19
+    8| declare namespace LibWithExportEmpty {
+                         ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:99:18
 
 Cannot call `FunctionAPI.call` with `1` bound to `s` because `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:68:18
-   68| FunctionAPI.call(1); // ERROR
+   consumer.ts:99:18
+   99| FunctionAPI.call(1); // ERROR
                         ^ [1]
 
 References:
@@ -339,118 +503,118 @@ References:
                                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:70:43
+Error ----------------------------------------------------------------------------------------------- consumer.ts:101:43
 
 Cannot assign `'x'` to `badFunctionItem` because `"x"` [1] is incompatible with `Local` [2]. [incompatible-type]
 
-   consumer.ts:70:43
-   70| const badFunctionItem: FunctionAPI.Item = 'x'; // ERROR
-                                                 ^^^ [1]
+   consumer.ts:101:43
+   101| const badFunctionItem: FunctionAPI.Item = 'x'; // ERROR
+                                                  ^^^ [1]
 
 References:
    merged.ts:9:14
-    9| type Local = number;
-                    ^^^^^^ [2]
+     9| type Local = number;
+                     ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:78:17
+Error ----------------------------------------------------------------------------------------------- consumer.ts:109:17
 
 Cannot call `ValuesOnly.call` with `1` bound to `s` because `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:78:17
-   78| ValuesOnly.call(1); // ERROR
-                       ^ [1]
+   consumer.ts:109:17
+   109| ValuesOnly.call(1); // ERROR
+                        ^ [1]
 
 References:
    merged.ts:8:35
-    8| declare const implementation: (s: string) => number;
-                                         ^^^^^^ [2]
+     8| declare const implementation: (s: string) => number;
+                                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:83:15
+Error ----------------------------------------------------------------------------------------------- consumer.ts:114:15
 
 Cannot call `ClassAPI.call` with `1` bound to `s` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   consumer.ts:83:15
-   83| ClassAPI.call(1); // ERROR
-                     ^ [1]
+   consumer.ts:114:15
+   114| ClassAPI.call(1); // ERROR
+                      ^ [1]
 
 References:
    merged.ts:8:35
-    8| declare const implementation: (s: string) => number;
-                                         ^^^^^^ [2]
+     8| declare const implementation: (s: string) => number;
+                                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- consumer.ts:86:1
+Error ------------------------------------------------------------------------------------------------ consumer.ts:117:1
 
 Cannot cast `ClassAPI.value` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   consumer.ts:86:1
-   86| ClassAPI.value satisfies string; // ERROR
-       ^^^^^^^^^^^^^^
+   consumer.ts:117:1
+   117| ClassAPI.value satisfies string; // ERROR
+        ^^^^^^^^^^^^^^
 
 References:
-   merged.ts:66:23
-   66|   export const value: number;
-                             ^^^^^^ [1]
-   consumer.ts:86:26
-   86| ClassAPI.value satisfies string; // ERROR
-                                ^^^^^^ [2]
+   merged.ts:72:23
+    72|   export const value: number;
+                              ^^^^^^ [1]
+   consumer.ts:117:26
+   117| ClassAPI.value satisfies string; // ERROR
+                                 ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:88:37
+Error ----------------------------------------------------------------------------------------------- consumer.ts:119:37
 
 Cannot assign `'x'` to `badClassItem` because `"x"` [1] is incompatible with `Local` [2]. [incompatible-type]
 
-   consumer.ts:88:37
-   88| const badClassItem: ClassAPI.Item = 'x'; // ERROR
-                                           ^^^ [1]
+   consumer.ts:119:37
+   119| const badClassItem: ClassAPI.Item = 'x'; // ERROR
+                                            ^^^ [1]
 
 References:
    merged.ts:9:14
-    9| type Local = number;
-                    ^^^^^^ [2]
+     9| type Local = number;
+                     ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:92:16
+Error ----------------------------------------------------------------------------------------------- consumer.ts:123:16
 
 Cannot cast `(new RuntimeAPI(...)).field` to `number` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   consumer.ts:92:16
-   92| new RuntimeAPI('x').field satisfies number; // ERROR
-                      ^^^ [1]
+   consumer.ts:123:16
+   123| new RuntimeAPI('x').field satisfies number; // ERROR
+                       ^^^ [1]
 
 References:
-   consumer.ts:92:37
-   92| new RuntimeAPI('x').field satisfies number; // ERROR
-                                           ^^^^^^ [2]
+   consumer.ts:123:37
+   123| new RuntimeAPI('x').field satisfies number; // ERROR
+                                            ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:114:1
+Error ------------------------------------------------------------------------------------------------ consumer.ts:145:1
 
 Cannot cast `value` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   consumer.ts:114:1
-   114| value satisfies string; // ERROR
+   consumer.ts:145:1
+   145| value satisfies string; // ERROR
         ^^^^^
 
 References:
    cjs.d.ts:11:23
     11|   export const value: number;
                               ^^^^^^ [1]
-   consumer.ts:114:17
-   114| value satisfies string; // ERROR
+   consumer.ts:145:17
+   145| value satisfies string; // ERROR
                         ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:119:6
+Error ------------------------------------------------------------------------------------------------ consumer.ts:150:6
 
 Cannot call `call` with `1` bound to `s` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   consumer.ts:119:6
-   119| call(1); // ERROR
+   consumer.ts:150:6
+   150| call(1); // ERROR
              ^ [1]
 
 References:
@@ -459,56 +623,56 @@ References:
                                           ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:124:1
+Error ------------------------------------------------------------------------------------------------ consumer.ts:155:1
 
 Cannot cast `viaImportType().field` to `string` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:124:1
-   124| viaImportType().field satisfies string; // ERROR
+   consumer.ts:155:1
+   155| viaImportType().field satisfies string; // ERROR
         ^^^^^^^^^^^^^^^^^^^^^
 
 References:
    before.d.ts:13:10
     13|   field: number;
                  ^^^^^^ [1]
-   consumer.ts:124:33
-   124| viaImportType().field satisfies string; // ERROR
+   consumer.ts:155:33
+   155| viaImportType().field satisfies string; // ERROR
                                         ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:125:1
+Error ------------------------------------------------------------------------------------------------ consumer.ts:156:1
 
 Cannot cast `viaNamespace().field` to `string` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:125:1
-   125| viaNamespace().field satisfies string; // ERROR
+   consumer.ts:156:1
+   156| viaNamespace().field satisfies string; // ERROR
         ^^^^^^^^^^^^^^^^^^^^
 
 References:
    before.d.ts:13:10
     13|   field: number;
                  ^^^^^^ [1]
-   consumer.ts:125:32
-   125| viaNamespace().field satisfies string; // ERROR
+   consumer.ts:156:32
+   156| viaNamespace().field satisfies string; // ERROR
                                        ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:126:1
+Error ------------------------------------------------------------------------------------------------ consumer.ts:157:1
 
 Cannot cast `viaName().field` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   consumer.ts:126:1
-   126| viaName().field satisfies string; // ERROR
+   consumer.ts:157:1
+   157| viaName().field satisfies string; // ERROR
         ^^^^^^^^^^^^^^^
 
 References:
    before.d.ts:13:10
     13|   field: number;
                  ^^^^^^ [1]
-   consumer.ts:126:27
-   126| viaName().field satisfies string; // ERROR
+   consumer.ts:157:27
+   157| viaName().field satisfies string; // ERROR
                                   ^^^^^^ [2]
 
 
@@ -678,19 +842,63 @@ References:
                       ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- local.ts:56:1
+Error --------------------------------------------------------------------------------------------------- local.ts:56:30
+
+Cannot get `TypeOnly.Local` because property `Local` is missing in `{}` [1]. [prop-missing]
+
+   local.ts:56:30
+   56| type BadTypeLocal = TypeOnly.Local; // ERROR
+                                    ^^^^^
+
+References:
+   local.ts:50:19
+   50| declare namespace TypeOnly {
+                         ^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.ts:57:1
 
 Cannot use type-only namespace `TypeOnly` [1] as a value. Type-only namespaces are erased and don't exist at runtime.
 [type-as-value]
 
-   local.ts:56:1
-   56| TypeOnly; // ERROR
+   local.ts:57:1
+   57| TypeOnly; // ERROR
        ^^^^^^^^
 
 References:
    local.ts:50:19
    50| declare namespace TypeOnly {
                          ^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:73:13
+
+Cannot get `LocalMerged.privVal` because property `privVal` is missing in
+`{readonly val1: number, readonly val2: string}` [1]. [prop-missing]
+
+   local.ts:73:13
+   73| LocalMerged.privVal; // ERROR
+                   ^^^^^^^
+
+References:
+   local.ts:60:19
+   60| declare namespace LocalMerged {
+                         ^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:76:27
+
+Cannot get `LocalMerged.PrivateInBlock2` because property `PrivateInBlock2` is missing in
+`{readonly val1: number, readonly val2: string}` [1]. [prop-missing]
+
+   local.ts:76:27
+   76| type BadLm2 = LocalMerged.PrivateInBlock2; // ERROR
+                                 ^^^^^^^^^^^^^^^
+
+References:
+   local.ts:60:19
+   60| declare namespace LocalMerged {
+                         ^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- merged.ts:23:5
@@ -827,13 +1035,13 @@ References:
                     ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- merged.ts:58:17
+Error -------------------------------------------------------------------------------------------------- merged.ts:62:17
 
 Cannot call `ValuesOnly.call` with `1` bound to `s` because `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   merged.ts:58:17
-   58| ValuesOnly.call(1); // ERROR
+   merged.ts:62:17
+   62| ValuesOnly.call(1); // ERROR
                        ^ [1]
 
 References:
@@ -842,12 +1050,42 @@ References:
                                          ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- merged.ts:70:37
+Error -------------------------------------------------------------------------------------------------- merged.ts:63:12
+
+Cannot get `ValuesOnly.hiddenVal` because property `hiddenVal` is missing in
+`{readonly call: (s: string) => number, ...}` [1]. [prop-missing]
+
+   merged.ts:63:12
+   63| ValuesOnly.hiddenVal; // ERROR
+                  ^^^^^^^^^
+
+References:
+   merged.ts:55:1
+   55| declare function ValuesOnly(): void;
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- merged.ts:64:39
+
+Cannot get `ValuesOnly.HiddenType` because property `HiddenType` is missing in
+`{readonly call: (s: string) => number, ...}` [1]. [prop-missing]
+
+   merged.ts:64:39
+   64| type BadValuesOnlyHidden = ValuesOnly.HiddenType; // ERROR
+                                             ^^^^^^^^^^
+
+References:
+   merged.ts:55:1
+   55| declare function ValuesOnly(): void;
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- merged.ts:76:37
 
 Cannot assign `'x'` to `badClassItem` because `"x"` [1] is incompatible with `Local` [2]. [incompatible-type]
 
-   merged.ts:70:37
-   70| const badClassItem: ClassAPI.Item = 'x'; // ERROR
+   merged.ts:76:37
+   76| const badClassItem: ClassAPI.Item = 'x'; // ERROR
                                            ^^^ [1]
 
 References:
@@ -856,46 +1094,46 @@ References:
                     ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- merged.ts:71:10
+Error -------------------------------------------------------------------------------------------------- merged.ts:77:10
 
 Cannot get `ClassAPI.Item` because property `Item` is missing in
 `{Member: typeof Original, readonly call: (s: string) => number, name: string, readonly value: number...` [1].
 [prop-missing]
 
-   merged.ts:71:10
-   71| ClassAPI.Item; // ERROR
+   merged.ts:77:10
+   77| ClassAPI.Item; // ERROR
                 ^^^^
 
 References:
-   merged.ts:61:15
-   61| declare class ClassAPI { field: number; }
+   merged.ts:67:15
+   67| declare class ClassAPI { field: number; }
                      ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- merged.ts:76:1
+Error --------------------------------------------------------------------------------------------------- merged.ts:82:1
 
 Cannot cast `(new ClassAPI()).field` to `string` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   merged.ts:76:1
-   76| new ClassAPI().field satisfies string; // ERROR
+   merged.ts:82:1
+   82| new ClassAPI().field satisfies string; // ERROR
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   merged.ts:61:33
-   61| declare class ClassAPI { field: number; }
+   merged.ts:67:33
+   67| declare class ClassAPI { field: number; }
                                        ^^^^^^ [1]
-   merged.ts:76:32
-   76| new ClassAPI().field satisfies string; // ERROR
+   merged.ts:82:32
+   82| new ClassAPI().field satisfies string; // ERROR
                                       ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- merged.ts:78:15
+Error -------------------------------------------------------------------------------------------------- merged.ts:84:15
 
 Cannot call `ClassAPI.call` with `1` bound to `s` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   merged.ts:78:15
-   78| ClassAPI.call(1); // ERROR
+   merged.ts:84:15
+   84| ClassAPI.call(1); // ERROR
                      ^ [1]
 
 References:
@@ -904,52 +1142,52 @@ References:
                                          ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- merged.ts:80:1
+Error --------------------------------------------------------------------------------------------------- merged.ts:86:1
 
 Cannot cast `ClassAPI.value` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   merged.ts:80:1
-   80| ClassAPI.value satisfies string; // ERROR
+   merged.ts:86:1
+   86| ClassAPI.value satisfies string; // ERROR
        ^^^^^^^^^^^^^^
 
 References:
-   merged.ts:66:23
-   66|   export const value: number;
+   merged.ts:72:23
+   72|   export const value: number;
                              ^^^^^^ [1]
-   merged.ts:80:26
-   80| ClassAPI.value satisfies string; // ERROR
+   merged.ts:86:26
+   86| ClassAPI.value satisfies string; // ERROR
                                 ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- merged.ts:93:16
+Error -------------------------------------------------------------------------------------------------- merged.ts:99:16
 
 Cannot cast `(new RuntimeAPI(...)).field` to `number` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   merged.ts:93:16
-   93| new RuntimeAPI('x').field satisfies number; // ERROR
+   merged.ts:99:16
+   99| new RuntimeAPI('x').field satisfies number; // ERROR
                       ^^^ [1]
 
 References:
-   merged.ts:93:37
-   93| new RuntimeAPI('x').field satisfies number; // ERROR
+   merged.ts:99:37
+   99| new RuntimeAPI('x').field satisfies number; // ERROR
                                            ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- merged.ts:96:17
+Error ------------------------------------------------------------------------------------------------- merged.ts:102:17
 
 Cannot call `RuntimeAPI.call` with `1` bound to `s` because `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   merged.ts:96:17
-   96| RuntimeAPI.call(1); // ERROR
-                       ^ [1]
+   merged.ts:102:17
+   102| RuntimeAPI.call(1); // ERROR
+                        ^ [1]
 
 References:
    merged.ts:8:35
-    8| declare const implementation: (s: string) => number;
-                                         ^^^^^^ [2]
+     8| declare const implementation: (s: string) => number;
+                                          ^^^^^^ [2]
 
 
 
-Found 65 errors
+Found 82 errors

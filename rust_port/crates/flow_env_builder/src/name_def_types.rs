@@ -442,7 +442,7 @@ pub enum Def {
     /// `import X = A.B.C`, an entity name rather than a `require`.
     ImportAlias(ALoc, ast::statement::ImportEqualsDeclaration<ALoc, ALoc>),
     GeneratorNext(Box<GeneratorNextDef>),
-    DeclaredNamespace(ALoc, ast::statement::DeclareNamespace<ALoc, ALoc>),
+    DeclaredNamespace(ALoc, ast::statement::DeclareNamespace<ALoc, ALoc>, bool),
     MissingThisAnnot,
 }
 
@@ -654,7 +654,7 @@ pub mod print {
             }
             Def::Interface(_, _) => "interface".to_string(),
             Def::GeneratorNext(_) => "next".to_string(),
-            Def::DeclaredNamespace(_, ns) => {
+            Def::DeclaredNamespace(_, ns, _) => {
                 use ast::statement::declare_namespace::Id;
                 match &ns.id {
                     Id::Local(id) => {

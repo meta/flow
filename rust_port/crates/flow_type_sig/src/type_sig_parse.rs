@@ -1346,10 +1346,13 @@ pub(crate) mod scope {
         },
         DeclareNamespace {
             name: FlowSmolStr,
+            is_ambient: bool,
             values: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
             types: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
             exported_values: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
             exported_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+            explicit_exported_values: BTreeSet<FlowSmolStr>,
+            explicit_exported_types: BTreeSet<FlowSmolStr>,
             parent: ScopeId,
         },
         Module {
@@ -1795,14 +1798,18 @@ pub(crate) mod scope {
         scopes: &mut Scopes,
         parent: ScopeId,
         name: FlowSmolStr,
+        is_ambient: bool,
     ) -> ScopeId {
         scopes.push(Scope::DeclareNamespace {
             name,
+            is_ambient,
             parent,
             values: BTreeMap::new(),
             types: BTreeMap::new(),
             exported_values: BTreeMap::new(),
             exported_types: BTreeMap::new(),
+            explicit_exported_values: BTreeSet::new(),
+            explicit_exported_types: BTreeSet::new(),
         })
     }
 
@@ -6806,6 +6813,29 @@ pub(crate) mod scope {
         }
     }
 
+    pub(super) fn mark_namespace_explicit_export(
+        scopes: &mut Scopes<'_, '_>,
+        id: ScopeId,
+        kind: ast::statement::ExportKind,
+        name: FlowSmolStr,
+    ) {
+        if let Scope::DeclareNamespace {
+            explicit_exported_values,
+            explicit_exported_types,
+            ..
+        } = scopes.get_mut(id)
+        {
+            match kind {
+                ast::statement::ExportKind::ExportType => {
+                    explicit_exported_types.insert(name);
+                }
+                ast::statement::ExportKind::ExportValue => {
+                    explicit_exported_values.insert(name);
+                }
+            }
+        }
+    }
+
     pub(super) fn export_binding<'arena, 'ast>(
         scopes: &mut Scopes<'arena, 'ast>,
         id: ScopeId,
@@ -6813,6 +6843,30 @@ pub(crate) mod scope {
         name: FlowSmolStr,
         binding: LocalDefNode<'arena, 'ast>,
     ) {
+        if let Scope::DeclareNamespace {
+            explicit_exported_values,
+            explicit_exported_types,
+            ..
+        } = scopes.get_mut(id)
+        {
+            match kind {
+                ast::statement::ExportKind::ExportType => {
+                    explicit_exported_types.insert(name);
+                }
+                ast::statement::ExportKind::ExportValue => {
+                    // Exported nested namespaces record their value/type flags directly
+                    // in `finalize_declare_namespace_exported_exn` so they don't leak
+                    // unexported sibling bindings with the same name.
+                    if !matches!(
+                        binding.0.data().deref(),
+                        LocalBinding::NamespaceBinding { .. }
+                    ) {
+                        explicit_exported_values.insert(name);
+                    }
+                }
+            }
+            return;
+        }
         match kind {
             ast::statement::ExportKind::ExportType => {
                 modify_exports(scopes, id, |exports| {
@@ -8275,14 +8329,10 @@ pub(crate) mod scope {
     }
 
     pub(super) fn resolve_declare_namespace_exports(
-        opts: &TypeSigOptions,
         scopes: &mut Scopes<'_, '_>,
         tbls: &Tables<'_, '_>,
         id: ScopeId,
     ) {
-        if !opts.is_ts_file && !tbls.strictness_kind.is_typescript_loose() {
-            return;
-        }
         let exports = match scopes.get_mut(id) {
             Scope::DeclareNamespace {
                 exported_values, ..
@@ -8337,11 +8387,76 @@ pub(crate) mod scope {
         }
     }
 
+    fn collect_declare_namespace_exports<'arena, 'ast>(
+        id: ScopeId,
+        auto_export_all: bool,
+        values: &BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+        types: &BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+        exported_values: &BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        exported_types: &BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        explicit_exported_values: &BTreeSet<FlowSmolStr>,
+        explicit_exported_types: &BTreeSet<FlowSmolStr>,
+    ) -> (
+        BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+    ) {
+        let filtered_values: BTreeMap<_, _> = values
+            .iter()
+            .filter(|(k, v)| {
+                // Unexported `import X = A.B;` is never implicitly exported in TS.
+                let is_import_alias = matches!(
+                    v,
+                    BindingNode::LocalBinding(node)
+                        if matches!(
+                            node.0.data().deref(),
+                            LocalBinding::ImportAliasBinding { .. }
+                        )
+                );
+                if is_import_alias {
+                    explicit_exported_values.contains(*k)
+                } else {
+                    auto_export_all || explicit_exported_values.contains(*k)
+                }
+            })
+            .map(|(k, v)| (k.clone(), v.dupe()))
+            .collect();
+        let filtered_types: BTreeMap<_, _> = if auto_export_all {
+            types.iter().map(|(k, v)| (k.clone(), v.dupe())).collect()
+        } else {
+            types
+                .iter()
+                .filter(|(k, _)| explicit_exported_types.contains(*k))
+                .map(|(k, v)| (k.clone(), v.dupe()))
+                .collect()
+        };
+        let (mut ns_values, mut ns_types) =
+            namespace_binding_of_values_and_types(id, &filtered_values, &filtered_types);
+        // `export import type X = A.B;` binds `ImportAliasBinding` in `values`; expose as type.
+        for name in explicit_exported_types {
+            if !ns_types.contains_key(name)
+                && let Some(BindingNode::LocalBinding(node)) = values.get(name)
+                && let LocalBinding::ImportAliasBinding { id_loc, .. } = node.0.data().deref()
+            {
+                ns_types.insert(
+                    name.clone(),
+                    (
+                        id_loc.dupe(),
+                        val_ref(true, id, id_loc.dupe(), name.clone()),
+                    ),
+                );
+            }
+        }
+        ns_values.extend(exported_values.clone());
+        ns_types.extend(exported_types.clone());
+        (ns_values, ns_types)
+    }
+
     pub(super) fn finalize_declare_namespace_exn<'arena: 'ast, 'ast>(
         id: ScopeId,
         scopes: &mut Scopes<'arena, 'ast>,
         tbls: &mut Tables<'arena, 'ast>,
         is_type_only: bool,
+        auto_export_all: bool,
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
     ) {
@@ -8351,13 +8466,21 @@ pub(crate) mod scope {
                 types,
                 exported_values,
                 exported_types,
+                explicit_exported_values,
+                explicit_exported_types,
                 parent,
                 ..
             } => {
-                let (mut ns_values, mut ns_types) =
-                    namespace_binding_of_values_and_types(id, values, types);
-                ns_values.extend(exported_values.clone());
-                ns_types.extend(exported_types.clone());
+                let (ns_values, ns_types) = collect_declare_namespace_exports(
+                    id,
+                    auto_export_all,
+                    values,
+                    types,
+                    exported_values,
+                    exported_types,
+                    explicit_exported_values,
+                    explicit_exported_types,
+                );
                 (ns_values, ns_types, *parent)
             }
             _ => panic!("The scope must be DeclareNamespace"),
@@ -8515,6 +8638,7 @@ pub(crate) mod scope {
         scopes: &mut Scopes<'arena, 'ast>,
         tbls: &mut Tables<'arena, 'ast>,
         is_type_only: bool,
+        auto_export_all: bool,
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
         k: impl Fn(&mut Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
@@ -8525,14 +8649,36 @@ pub(crate) mod scope {
                 types,
                 exported_values,
                 exported_types,
+                explicit_exported_values,
+                explicit_exported_types,
                 parent,
                 ..
             } => {
-                let (mut ns_values, mut ns_types) =
-                    namespace_binding_of_values_and_types(id, values, types);
-                ns_values.extend(exported_values.clone());
-                ns_types.extend(exported_types.clone());
+                let (ns_values, ns_types) = collect_declare_namespace_exports(
+                    id,
+                    auto_export_all,
+                    values,
+                    types,
+                    exported_values,
+                    exported_types,
+                    explicit_exported_values,
+                    explicit_exported_types,
+                );
+                let has_ns_types = !ns_types.is_empty();
                 let parent = *parent;
+                if let Scope::DeclareNamespace {
+                    explicit_exported_values,
+                    explicit_exported_types,
+                    ..
+                } = scopes.get_mut(parent)
+                {
+                    if !is_type_only {
+                        explicit_exported_values.insert(name.clone());
+                    }
+                    if is_type_only || has_ns_types {
+                        explicit_exported_types.insert(name.clone());
+                    }
+                }
                 if let Scope::DeclareGlobal {
                     local_values,
                     local_types,
@@ -17257,6 +17403,43 @@ fn declare_class_decl<'arena: 'ast, 'ast>(
     scope::bind_declare_class(opts, scope, scopes, tbls, id_loc_node, name.clone(), def, k);
 }
 
+fn is_ambient_namespace(
+    opts: &TypeSigOptions,
+    scopes: &scope::Scopes<'_, '_>,
+    parent_scope: ScopeId,
+    decl: &ast::statement::DeclareNamespace<Loc, Loc>,
+) -> bool {
+    !decl.implicit_declare
+        || opts.is_dts_file
+        || opts.is_lib_file
+        || opts.for_builtins
+        || decl
+            .body
+            .0
+            .source
+            .as_ref()
+            .is_some_and(|src| src.check_suffix(".flow"))
+        || match scopes.get(parent_scope) {
+            scope::Scope::DeclareNamespace { is_ambient, .. } => *is_ambient,
+            scope::Scope::DeclareModule { .. }
+            | scope::Scope::DeclareGlobal { .. }
+            | scope::Scope::Global { .. }
+            | scope::Scope::GlobalAugmentation { .. }
+            | scope::Scope::ModuleAugmentation { .. } => true,
+            scope::Scope::Module { .. }
+            | scope::Scope::Lexical { .. }
+            | scope::Scope::ConditionalTypeExtends(_) => false,
+        }
+}
+
+fn namespace_auto_export_all(
+    is_ambient: bool,
+    decl: &ast::statement::DeclareNamespace<Loc, Loc>,
+) -> bool {
+    ast_utils::is_dotted_namespace_wrapper(decl)
+        || (is_ambient && !ast_utils::namespace_body_has_export_declarations(&decl.body.1.body))
+}
+
 fn namespace_decl<'arena: 'ast, 'ast, F>(
     opts: &TypeSigOptions,
     scope: ScopeId,
@@ -17291,7 +17474,9 @@ fn namespace_decl<'arena: 'ast, 'ast, F>(
         ast::statement::declare_namespace::Id::Local(id) => {
             let id_loc = tbls.push_loc(id.loc.dupe());
             let name = id.name.dupe();
-            let scope = scope::push_declare_namespace(scopes, scope, name.dupe());
+            let is_ambient = is_ambient_namespace(opts, scopes, scope, decl);
+            let auto_export_all = namespace_auto_export_all(is_ambient, decl);
+            let scope = scope::push_declare_namespace(scopes, scope, name.dupe(), is_ambient);
             for s in decl.body.1.body.iter().filter(|stmt| {
                 (opts.is_ts_file
                     && matches!(
@@ -17306,8 +17491,16 @@ fn namespace_decl<'arena: 'ast, 'ast, F>(
             }) {
                 visit_statement(opts, scope, scopes, tbls, s);
             }
-            scope::resolve_declare_namespace_exports(opts, scopes, tbls, scope);
-            scope::finalize_declare_namespace_exn(scope, scopes, tbls, is_type_only, id_loc, name);
+            scope::resolve_declare_namespace_exports(scopes, tbls, scope);
+            scope::finalize_declare_namespace_exn(
+                scope,
+                scopes,
+                tbls,
+                is_type_only,
+                auto_export_all,
+                id_loc,
+                name,
+            );
         }
     }
 }
@@ -17584,36 +17777,57 @@ fn export_named_decl<'arena: 'ast, 'ast>(
     };
     match stmt.deref() {
         StatementInner::FunctionDeclaration { inner, .. } => {
+            if let Some(id) = &inner.id {
+                scope::mark_namespace_explicit_export(scopes, scope, kind, id.name.dupe());
+            }
             function_decl(scope, scopes, tbls, None, inner, &export_binding_fn)
         }
         StatementInner::ClassDeclaration { inner, .. } => {
+            if let Some(id) = &inner.id {
+                scope::mark_namespace_explicit_export(scopes, scope, kind, id.name.dupe());
+            }
             class_decl(opts, scope, scopes, tbls, inner, &export_binding_fn)
         }
         StatementInner::RecordDeclaration { inner, .. } => {
+            scope::mark_namespace_explicit_export(scopes, scope, kind, inner.id.name.dupe());
             record_decl(opts, scope, scopes, tbls, inner, &export_binding_fn)
         }
-        StatementInner::TypeAlias { inner, .. } => type_alias_decl(
-            opts,
-            scope,
-            scopes,
-            tbls,
-            export_comments,
-            inner,
-            &export_binding_fn,
-        ),
+        StatementInner::TypeAlias { inner, .. } => {
+            scope::mark_namespace_explicit_export(scopes, scope, kind, inner.id.name.dupe());
+            type_alias_decl(
+                opts,
+                scope,
+                scopes,
+                tbls,
+                export_comments,
+                inner,
+                &export_binding_fn,
+            )
+        }
         StatementInner::OpaqueType { inner, .. } => {
+            scope::mark_namespace_explicit_export(scopes, scope, kind, inner.id.name.dupe());
             opaque_type_decl(opts, scope, scopes, tbls, inner, &export_binding_fn)
         }
         StatementInner::InterfaceDeclaration { inner, .. } => {
+            scope::mark_namespace_explicit_export(scopes, scope, kind, inner.id.name.dupe());
             interface_decl(opts, scope, scopes, tbls, inner, &export_binding_fn)
         }
         StatementInner::VariableDeclaration { inner, .. } => {
+            ast_utils::fold_bindings_of_variable_declarations(
+                (),
+                &inner.declarations,
+                &mut |_has_annot, (), id| {
+                    scope::mark_namespace_explicit_export(scopes, scope, kind, id.name.dupe());
+                },
+            );
             variable_decls(opts, scope, scopes, tbls, inner, &export_binding_fn)
         }
         StatementInner::EnumDeclaration { inner, .. } => {
+            scope::mark_namespace_explicit_export(scopes, scope, kind, inner.id.name.dupe());
             enum_decl(opts, scope, scopes, tbls, inner, false, &export_binding_fn)
         }
         StatementInner::ComponentDeclaration { inner, .. } => {
+            scope::mark_namespace_explicit_export(scopes, scope, kind, inner.id.name.dupe());
             component_decl(opts, scope, scopes, tbls, inner, &export_binding_fn)
         }
         _ => panic!("unexpected export declaration"),
@@ -17649,6 +17863,82 @@ fn declare_export_decl<'arena: 'ast, 'ast>(
                 }
             }
         };
+
+    if default.is_none() {
+        match decl {
+            D::Variable { declaration: v, .. } => {
+                for d in v.declarations.iter() {
+                    if let ast::pattern::Pattern::Identifier { inner: pat_id, .. } = &d.id {
+                        scope::mark_namespace_explicit_export(
+                            scopes,
+                            scope,
+                            ExportKind::ExportValue,
+                            pat_id.name.name.dupe(),
+                        );
+                    }
+                }
+            }
+            D::Function { declaration: f, .. } => {
+                if let Some(id) = &f.id {
+                    scope::mark_namespace_explicit_export(
+                        scopes,
+                        scope,
+                        ExportKind::ExportValue,
+                        id.name.dupe(),
+                    );
+                }
+            }
+            D::Class { declaration: c, .. } => {
+                scope::mark_namespace_explicit_export(
+                    scopes,
+                    scope,
+                    ExportKind::ExportValue,
+                    c.id.name.dupe(),
+                );
+            }
+            D::Component { declaration: c, .. } => {
+                scope::mark_namespace_explicit_export(
+                    scopes,
+                    scope,
+                    ExportKind::ExportValue,
+                    c.id.name.dupe(),
+                );
+            }
+            D::Enum { declaration: e, .. } => {
+                scope::mark_namespace_explicit_export(
+                    scopes,
+                    scope,
+                    ExportKind::ExportValue,
+                    e.id.name.dupe(),
+                );
+            }
+            D::NamedType { declaration: t, .. } => {
+                scope::mark_namespace_explicit_export(
+                    scopes,
+                    scope,
+                    ExportKind::ExportType,
+                    t.id.name.dupe(),
+                );
+            }
+            D::NamedOpaqueType { declaration: t, .. } => {
+                scope::mark_namespace_explicit_export(
+                    scopes,
+                    scope,
+                    ExportKind::ExportType,
+                    t.id.name.dupe(),
+                );
+            }
+            D::Interface { declaration: i, .. } => {
+                scope::mark_namespace_explicit_export(
+                    scopes,
+                    scope,
+                    ExportKind::ExportType,
+                    i.id.name.dupe(),
+                );
+            }
+            D::DefaultType { .. } | D::Namespace { .. } => {}
+        }
+    }
 
     match decl {
         D::Variable {
@@ -17786,16 +18076,20 @@ fn declare_export_decl<'arena: 'ast, 'ast>(
                             )
                             .is_ok()
                     });
-                    let ns_scope = scope::push_declare_namespace(scopes, scope, name.dupe());
+                    let is_ambient = is_ambient_namespace(opts, scopes, scope, ns);
+                    let auto_export_all = namespace_auto_export_all(is_ambient, ns);
+                    let ns_scope =
+                        scope::push_declare_namespace(scopes, scope, name.dupe(), is_ambient);
                     for s in stmts {
                         statement(opts, ns_scope, scopes, tbls, s);
                     }
-                    scope::resolve_declare_namespace_exports(opts, scopes, tbls, ns_scope);
+                    scope::resolve_declare_namespace_exports(scopes, tbls, ns_scope);
                     scope::finalize_declare_namespace_exported_exn(
                         ns_scope,
                         scopes,
                         tbls,
                         is_type_only,
+                        auto_export_all,
                         id_loc,
                         name,
                         |scopes, name, binding| {

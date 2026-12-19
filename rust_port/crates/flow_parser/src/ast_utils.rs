@@ -1058,6 +1058,43 @@ pub fn is_type_only_declaration_statement<M: Dupe, T: Dupe>(
     }
 }
 
+/// Returns whether a namespace body contains a TypeScript export declaration
+/// (`export { ... }`, `export type { ... }`, `export * ...`, `declare export { ... }`)
+/// or export assignment (`export = ...`).
+///
+/// Matches TypeScript's `hasExportDeclarations`: an ambient namespace without any
+/// such statement is an export context that implicitly exports every top-level
+/// declaration (even alongside declarations carrying an `export` modifier). Once
+/// an export declaration or assignment is present, only explicitly exported
+/// declarations and export specifiers are exported.
+pub fn namespace_body_has_export_declarations<M: Dupe, T: Dupe>(
+    stmts: &[statement::Statement<M, T>],
+) -> bool {
+    stmts.iter().any(|stmt| match stmt.deref() {
+        statement::StatementInner::ExportNamedDeclaration { inner, .. } => {
+            inner.declaration.is_none()
+        }
+        statement::StatementInner::DeclareExportDeclaration { inner, .. } => {
+            inner.declaration.is_none()
+        }
+        statement::StatementInner::ExportAssignment { .. } => true,
+        _ => false,
+    })
+}
+
+/// Returns whether `decl` is the synthetic outer wrapper created by `parse_dotted_namespace_helper`
+/// for dotted syntax like `namespace A.B { ... }`. Its single child `DeclareNamespace` (`B`) is
+/// always exported from `A`, even when `A` is non-ambient.
+pub fn is_dotted_namespace_wrapper<M: Dupe + PartialEq, T: Dupe>(
+    decl: &statement::DeclareNamespace<M, T>,
+) -> bool {
+    matches!(
+        decl.body.1.body.as_ref(),
+        [only] if *only.loc() == decl.body.0
+            && matches!(only.deref(), statement::StatementInner::DeclareNamespace { .. })
+    )
+}
+
 pub fn loc_of_statement<M: Dupe, T: Dupe>(stmt: &statement::Statement<M, T>) -> &M {
     stmt.loc()
 }

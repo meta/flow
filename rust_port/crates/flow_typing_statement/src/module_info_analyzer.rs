@@ -237,6 +237,7 @@ fn export_specifiers<'a>(
     source: &Option<((ALoc, Type), ast::StringLiteral<ALoc>)>,
     export_kind: ast::statement::ExportKind,
     specifiers: &ast::statement::export_named_declaration::Specifier<ALoc, (ALoc, Type)>,
+    in_declare_namespace: bool,
 ) -> Result<(), JobError> {
     let is_ts_file = flow_common::files::has_ts_ext(cx.file());
     let classify_ts_local_export = |cx: &mut Context<'a>,
@@ -244,7 +245,7 @@ fn export_specifiers<'a>(
                                     loc: &ALoc|
      -> Result<module_info::NamedExportKind, JobError> {
         let kind = module_info::NamedExportKind::of_export_kind(kind);
-        if kind != module_info::NamedExportKind::Value || !is_ts_file {
+        if kind != module_info::NamedExportKind::Value || (!is_ts_file && !in_declare_namespace) {
             return Ok(kind);
         }
         let binding_info = type_env::local_export_binding_at_loc(cx, loc.dupe());
@@ -448,6 +449,7 @@ fn visit_toplevel_statement<'a>(
     cx: &mut Context<'a>,
     info: &mut module_info::ModuleInfo,
     in_declare_namespace: bool,
+    auto_export_namespace: bool,
     stmt: &ast::statement::Statement<ALoc, (ALoc, Type)>,
 ) -> Result<(), JobError> {
     match stmt.deref() {
@@ -475,13 +477,36 @@ fn visit_toplevel_statement<'a>(
         | StatementInner::RecordDeclaration { .. }
         | StatementInner::DeclareModule { .. }
         | StatementInner::ImportDeclaration { .. }
-        | StatementInner::ImportEqualsDeclaration { .. }
         | StatementInner::NamespaceExportDeclaration { .. } => {}
+        StatementInner::ImportEqualsDeclaration { inner, .. } => {
+            if in_declare_namespace && inner.is_export {
+                let (name_loc, t) = &inner.id.loc;
+                let name = &inner.id.name;
+                match inner.import_kind {
+                    ast::statement::ImportKind::ImportType => {
+                        module_info::export_type(
+                            info,
+                            Name::new(name.dupe()),
+                            name_loc.dupe(),
+                            t.dupe(),
+                        );
+                    }
+                    _ => {
+                        module_info::export_value(
+                            info,
+                            Name::new(name.dupe()),
+                            name_loc.dupe(),
+                            t.dupe(),
+                        );
+                    }
+                }
+            }
+        }
         StatementInner::DeclareNamespace { inner, .. } => match &inner.id {
             ast::statement::declare_namespace::Id::Global(_) => {}
             ast::statement::declare_namespace::Id::Local(id) => {
                 //A declared namespace will auto-export all toplevel names
-                if in_declare_namespace {
+                if auto_export_namespace {
                     let (name_loc, t) = &id.loc;
                     let name = &id.name;
                     module_info::export_value(
@@ -496,7 +521,7 @@ fn visit_toplevel_statement<'a>(
 
         StatementInner::DeclareTypeAlias { inner, .. }
         | StatementInner::TypeAlias { inner, .. } => {
-            if in_declare_namespace {
+            if auto_export_namespace {
                 let id = &inner.id;
                 let (name_loc, t) = &id.loc;
                 let name = &id.name;
@@ -505,7 +530,7 @@ fn visit_toplevel_statement<'a>(
         }
         StatementInner::DeclareOpaqueType { inner, .. }
         | StatementInner::OpaqueType { inner, .. } => {
-            if in_declare_namespace {
+            if auto_export_namespace {
                 let id = &inner.id;
                 let (name_loc, t) = &id.loc;
                 let name = &id.name;
@@ -514,7 +539,7 @@ fn visit_toplevel_statement<'a>(
         }
         StatementInner::DeclareInterface { inner, .. }
         | StatementInner::InterfaceDeclaration { inner, .. } => {
-            if in_declare_namespace {
+            if auto_export_namespace {
                 let id = &inner.id;
                 let (name_loc, t) = &id.loc;
                 let name = &id.name;
@@ -524,7 +549,7 @@ fn visit_toplevel_statement<'a>(
 
         StatementInner::DeclareVariable { inner, .. } => {
             // A declared namespace will auto-export all toplevel names
-            if in_declare_namespace {
+            if auto_export_namespace {
                 for decl in inner.declarations.iter() {
                     if let ast::pattern::Pattern::Identifier { inner: pat_id, .. } = &decl.id {
                         let (name_loc, t) = &pat_id.name.loc;
@@ -540,7 +565,7 @@ fn visit_toplevel_statement<'a>(
             }
         }
         StatementInner::DeclareFunction { inner, .. } => {
-            if in_declare_namespace {
+            if auto_export_namespace {
                 if let Some(id) = &inner.id {
                     let (name_loc, t) = &id.loc;
                     let name = &id.name;
@@ -554,7 +579,7 @@ fn visit_toplevel_statement<'a>(
             }
         }
         StatementInner::ClassDeclaration { inner, .. } => {
-            if in_declare_namespace && let Some(id) = &inner.id {
+            if auto_export_namespace && let Some(id) = &inner.id {
                 let (name_loc, t) = &id.loc;
                 module_info::export_value(
                     info,
@@ -565,7 +590,7 @@ fn visit_toplevel_statement<'a>(
             }
         }
         StatementInner::DeclareClass { inner, .. } => {
-            if in_declare_namespace {
+            if auto_export_namespace {
                 let id = &inner.id;
                 let (name_loc, t) = &id.loc;
                 let name = &id.name;
@@ -573,7 +598,7 @@ fn visit_toplevel_statement<'a>(
             }
         }
         StatementInner::DeclareComponent { inner, .. } => {
-            if in_declare_namespace {
+            if auto_export_namespace {
                 let id = &inner.id;
                 let (name_loc, t) = &id.loc;
                 let name = &id.name;
@@ -582,7 +607,7 @@ fn visit_toplevel_statement<'a>(
         }
         StatementInner::DeclareEnum { inner, .. }
         | StatementInner::EnumDeclaration { inner, .. } => {
-            if in_declare_namespace {
+            if auto_export_namespace {
                 let id = &inner.id;
                 let (name_loc, t) = &id.loc;
                 let name = &id.name;
@@ -851,7 +876,7 @@ fn visit_toplevel_statement<'a>(
             }
             let ek = ast::statement::ExportKind::ExportValue;
             if let Some(specifiers) = specifiers {
-                export_specifiers(cx, info, loc, source, ek, specifiers)?;
+                export_specifiers(cx, info, loc, source, ek, specifiers, in_declare_namespace)?;
             }
         }
         StatementInner::DeclareModuleExports { inner, .. } => {
@@ -863,24 +888,29 @@ fn visit_toplevel_statement<'a>(
                 module_info::CjsExportsState::CJSModuleExports(exports_loc, t)
             });
         }
-        StatementInner::ExportAssignment { inner, .. } => match &inner.rhs {
-            ast::statement::ExportAssignmentRhs::Expression(e) => {
-                let (exports_loc, t) = e.loc();
-                let exports_loc = exports_loc.dupe();
-                let t = t.dupe();
-                module_info::cjs_mod_export(info, move |_| {
-                    module_info::CjsExportsState::CJSModuleExports(exports_loc, t)
-                });
+        StatementInner::ExportAssignment { inner, .. } => {
+            if in_declare_namespace {
+                return Ok(());
             }
-            ast::statement::ExportAssignmentRhs::DeclareFunction(_, decl) => {
-                let (exports_loc, t) = decl.annot.annotation.loc();
-                let exports_loc = exports_loc.dupe();
-                let t = t.dupe();
-                module_info::cjs_mod_export(info, move |_| {
-                    module_info::CjsExportsState::CJSModuleExports(exports_loc, t)
-                });
+            match &inner.rhs {
+                ast::statement::ExportAssignmentRhs::Expression(e) => {
+                    let (exports_loc, t) = e.loc();
+                    let exports_loc = exports_loc.dupe();
+                    let t = t.dupe();
+                    module_info::cjs_mod_export(info, move |_| {
+                        module_info::CjsExportsState::CJSModuleExports(exports_loc, t)
+                    });
+                }
+                ast::statement::ExportAssignmentRhs::DeclareFunction(_, decl) => {
+                    let (exports_loc, t) = decl.annot.annotation.loc();
+                    let exports_loc = exports_loc.dupe();
+                    let t = t.dupe();
+                    module_info::cjs_mod_export(info, move |_| {
+                        module_info::CjsExportsState::CJSModuleExports(exports_loc, t)
+                    });
+                }
             }
-        },
+        }
         StatementInner::ExportNamedDeclaration { loc, inner } => {
             let ast::statement::ExportNamedDeclaration {
                 declaration,
@@ -956,7 +986,15 @@ fn visit_toplevel_statement<'a>(
                 }
             }
             if let Some(specifiers) = specifiers {
-                export_specifiers(cx, info, loc, source, *export_kind, specifiers)?;
+                export_specifiers(
+                    cx,
+                    info,
+                    loc,
+                    source,
+                    *export_kind,
+                    specifiers,
+                    in_declare_namespace,
+                )?;
             }
         }
         StatementInner::ExportDefaultDeclaration { loc: _, inner } => {
@@ -1329,7 +1367,7 @@ pub fn analyze_program<'a>(
         type_star: Vec::new(),
     };
     for stmt in program.statements.iter() {
-        visit_toplevel_statement(cx, &mut info, false, stmt)?;
+        visit_toplevel_statement(cx, &mut info, false, false, stmt)?;
     }
     let module_sig_loc = module_exports_sig_loc(&info).unwrap_or_else(|| prog_aloc.dupe());
     let self_reason = mk_reason(None, prog_aloc.dupe());
@@ -1346,7 +1384,7 @@ pub fn analyze_declare_namespace<'a>(
     cx: &mut Context<'a>,
     namespace_symbol: Symbol,
     reason: Reason,
-    statements: &[ast::statement::Statement<ALoc, (ALoc, Type)>],
+    blocks: &[(&[ast::statement::Statement<ALoc, (ALoc, Type)>], bool, bool)],
     declaration_context: ast_utils::DeclarationContext,
 ) -> Result<Type, JobError> {
     let mut info = module_info::ModuleInfo {
@@ -1355,39 +1393,50 @@ pub fn analyze_declare_namespace<'a>(
         type_only_value_named: exports::T::new(),
         type_star: Vec::new(),
     };
-    for stmt in statements {
-        match ast_utils::acceptable_statement_in_declaration_context(declaration_context, stmt) {
-            Ok(()) => {
-                visit_toplevel_statement(cx, &mut info, true, stmt)?;
-            }
-            Err(kind) => {
-                let unsupported_statement = match declaration_context {
-                    ast_utils::DeclarationContext::DeclareModule
-                    | ast_utils::DeclarationContext::ModuleAugmentation => {
-                        ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareModule(
-                            FlowSmolStr::from(kind),
-                        )
-                    }
-                    ast_utils::DeclarationContext::DeclareNamespace => {
-                        ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareNamespace(
-                            FlowSmolStr::from(kind),
-                        )
-                    }
-                    ast_utils::DeclarationContext::DeclareGlobal => {
-                        ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareGlobal(
-                            FlowSmolStr::from(kind),
-                        )
-                    }
-                };
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        stmt.loc().dupe(),
-                        UnsupportedSyntax::ContextDependentUnsupportedStatement(
-                            unsupported_statement,
-                        ),
-                    ))),
-                );
+    for &(statements, is_ambient, is_dotted) in blocks {
+        let auto_export_namespace = if declaration_context
+            == ast_utils::DeclarationContext::DeclareNamespace
+        {
+            is_dotted
+                || (is_ambient && !ast_utils::namespace_body_has_export_declarations(statements))
+        } else {
+            true
+        };
+        for stmt in statements {
+            match ast_utils::acceptable_statement_in_declaration_context(declaration_context, stmt)
+            {
+                Ok(()) => {
+                    visit_toplevel_statement(cx, &mut info, true, auto_export_namespace, stmt)?;
+                }
+                Err(kind) => {
+                    let unsupported_statement = match declaration_context {
+                        ast_utils::DeclarationContext::DeclareModule
+                        | ast_utils::DeclarationContext::ModuleAugmentation => {
+                            ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareModule(
+                                FlowSmolStr::from(kind),
+                            )
+                        }
+                        ast_utils::DeclarationContext::DeclareNamespace => {
+                            ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareNamespace(
+                                FlowSmolStr::from(kind),
+                            )
+                        }
+                        ast_utils::DeclarationContext::DeclareGlobal => {
+                            ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareGlobal(
+                                FlowSmolStr::from(kind),
+                            )
+                        }
+                    };
+                    flow_js_utils::add_output_non_speculating(
+                        cx,
+                        ErrorMessage::EUnsupportedSyntax(Box::new((
+                            stmt.loc().dupe(),
+                            UnsupportedSyntax::ContextDependentUnsupportedStatement(
+                                unsupported_statement,
+                            ),
+                        ))),
+                    );
+                }
             }
         }
     }

@@ -53,4 +53,24 @@ declare namespace TypeOnly {
 }
 const typeItem: TypeOnly.Item = 'x';
 const badTypeItem: TypeOnly.Item = 1; // ERROR
+type BadTypeLocal = TypeOnly.Local; // ERROR
 TypeOnly; // ERROR
+
+// Same-file merged namespace blocks and `export {}` privacy.
+declare namespace LocalMerged {
+  const val1: number;
+  interface FromBlock1 { a: number; }
+}
+declare namespace LocalMerged {
+  const privVal: number;
+  export const val2: string;
+  interface PrivateInBlock2 { b: number; }
+  export interface ExportedFromBlock2 { h: PrivateInBlock2; }
+  export {};
+}
+LocalMerged.val1 satisfies number;
+LocalMerged.val2 satisfies string;
+LocalMerged.privVal; // ERROR
+const lm1: LocalMerged.FromBlock1 = { a: 1 };
+const lm2: LocalMerged.ExportedFromBlock2 = { h: { b: 1 } };
+type BadLm2 = LocalMerged.PrivateInBlock2; // ERROR

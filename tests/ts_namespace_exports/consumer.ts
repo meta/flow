@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { API, Types, Shadow } from './standalone';
+import { API, Types, Shadow, ExportEmpty, NoExportDecl, MergedBlocks } from './standalone';
 import { API as FunctionAPI, ClassAPI, ValuesOnly, RuntimeAPI } from './merged';
 import { BeforeClass, BeforeFunction } from './before';
 import CjsAPI, { Member, value } from './cjs';
@@ -61,6 +61,37 @@ const badImplicitForwardItem: Shadow.ImplicitForwardItem = 'x'; // ERROR
 Shadow.forwardCall('x') satisfies number;
 Shadow.forwardCall(1); // ERROR
 Shadow.Local; // ERROR
+Shadow.laterValue; // ERROR: private value not exported
+type BadShadowLocal = Shadow.Local; // ERROR: private type not exported
+type BadShadowLater = Shadow.Later; // ERROR: private type not exported
+type BadTypesLocal = Types.Local; // ERROR: private type not exported
+
+// `export {}` hides undecorated declarations while keeping explicit exports and nested export contexts.
+const shown: ExportEmpty.Shown = { h: { x: 1 } };
+ExportEmpty.shownVal satisfies string;
+const innerImplicit: ExportEmpty.Inner.InnerImplicit = { y: 1 };
+const mergedIface: ExportEmpty.MergedIface = { a: 1, b: 'x' };
+ExportEmpty.PrivType.v satisfies string;
+type BadPrivTypeLeak = ExportEmpty.PrivType; // ERROR: unexported type not leaked by export namespace
+type BadHidden = ExportEmpty.Hidden; // ERROR
+ExportEmpty.hiddenVal; // ERROR
+type BadPrivInner = ExportEmpty.PrivateInner.Z; // ERROR
+
+// Without an export declaration, ambient namespaces implicitly export all members (except unexported `import =`).
+const impl: NoExportDecl.Implicit = { a: 1 };
+const expl: NoExportDecl.Explicit = { b: 'x' };
+NoExportDecl.PrivAlias; // ERROR: unexported import alias not exported
+
+// Merged blocks compute export context independently per block.
+const mb1: MergedBlocks.FromBlock1 = { a: 1 };
+const mb2: MergedBlocks.ExportedFromBlock2 = { c: 1 };
+type BadMb2 = MergedBlocks.PrivateInBlock2; // ERROR
+
+// Global libdef `.js` namespaces follow the same rule.
+const libShown: LibWithExportEmpty.Shown = { h: { x: 1 } };
+type BadLibHidden = LibWithExportEmpty.Hidden; // ERROR
+const libImpl: LibNoExportDecl.Implicit = { a: 1 };
+const libExpl: LibNoExportDecl.Explicit = { b: 'x' };
 
 // A merged function remains callable and exposes its namespace's values and types.
 FunctionAPI('x') satisfies number;

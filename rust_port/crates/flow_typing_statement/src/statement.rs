@@ -2192,7 +2192,11 @@ fn export_specifiers<'a>(
                     )?,
                 )
             }
-            statement::ExportKind::ExportValue if flow_common::files::has_ts_ext(cx.file()) => {
+            statement::ExportKind::ExportValue
+                if flow_common::files::has_ts_ext(cx.file())
+                    || cx.in_declare_module()
+                    || cx.in_declare_namespace() =>
+            {
                 // In .ts files, check if this is a local type binding or an imported type-only
                 let binding_info = type_env::local_export_binding_at_loc(cx, loc.dupe());
                 match binding_info {
@@ -5730,12 +5734,12 @@ fn declare_module<'a>(
 }
 
 /// Checks a `declare namespace`, whose type also has the members that `merged`, the bodies of the
-/// namespaces merged into it, declare.
+/// namespaces merged into it, declare. Each entry carries `(statements, is_ambient, is_dotted)`.
 pub fn declare_namespace<'a>(
     cx: &mut Context<'a>,
     loc: ALoc,
     decl: &statement::DeclareNamespace<ALoc, ALoc>,
-    merged: &[statement::Statement<ALoc, (ALoc, Type)>],
+    merged: &[(&[statement::Statement<ALoc, (ALoc, Type)>], bool, bool)],
 ) -> Result<(Type, statement::DeclareNamespace<ALoc, (ALoc, Type)>), JobError> {
     let statement::DeclareNamespace {
         id,
@@ -5833,11 +5837,12 @@ pub fn declare_namespace<'a>(
             let reason = mk_reason(None, name_loc.dupe());
             let namespace_symbol =
                 flow_common::flow_symbol::Symbol::mk_namespace_symbol(name.dupe(), name_loc.dupe());
+            let blocks = [(&body_statements[..], true, false)];
             let t = crate::module_info_analyzer::analyze_declare_namespace(
                 cx,
                 namespace_symbol,
                 reason,
-                &body_statements,
+                &blocks,
                 flow_parser::ast_utils::DeclarationContext::DeclareGlobal,
             )?;
             (t, statement::declare_namespace::Id::Global(ident.clone()))
@@ -5851,12 +5856,36 @@ pub fn declare_namespace<'a>(
             let reason = mk_reason(None, name_loc.dupe());
             let namespace_symbol =
                 flow_common::flow_symbol::Symbol::mk_namespace_symbol(name.dupe(), name_loc.dupe());
-            let statements: Vec<_> = body_statements.iter().chain(merged).cloned().collect();
+            let is_ambient =
+                match cx
+                    .environment()
+                    .name_defs
+                    .get(&flow_env_builder::env_api::EnvKey::ordinary(
+                        name_loc.dupe(),
+                    )) {
+                    Some((
+                        flow_env_builder::name_def_types::Def::DeclaredNamespace(_, _, is_ambient),
+                        ..,
+                    )) => *is_ambient,
+                    _ => {
+                        !*implicit_declare
+                            || cx.file().check_suffix(".flow")
+                            || flow_parser::file_key::has_dts_ext(cx.file().as_str())
+                            || cx.file().is_lib_file()
+                            || cx.is_global_lib_context()
+                            || cx.in_declare_module()
+                            || cx.in_declare_namespace()
+                    }
+                };
+            let is_dotted = flow_parser::ast_utils::is_dotted_namespace_wrapper(decl);
+            let mut blocks = Vec::with_capacity(1 + merged.len());
+            blocks.push((&body_statements[..], is_ambient, is_dotted));
+            blocks.extend_from_slice(merged);
             let t = crate::module_info_analyzer::analyze_declare_namespace(
                 cx,
                 namespace_symbol,
                 reason,
-                &statements,
+                &blocks,
                 flow_parser::ast_utils::DeclarationContext::DeclareNamespace,
             )?;
             (

@@ -175,6 +175,7 @@ pub fn main(path: Option<String>, filename: Option<String>) {
             &autocomplete_hooks,
             true,
             false,
+            false,
             &flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
             Default::default(),
             &env,
