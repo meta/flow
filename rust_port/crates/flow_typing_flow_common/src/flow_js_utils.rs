@@ -366,9 +366,16 @@ pub fn apply_implied_indexed_constraints(
 /// declaration at the end of the chain: the last alias, or the opaque type (a `@flowCustomError`
 /// alias is one too), class, interface or enum it names.
 pub fn unaliased_type_alias_body<'cx>(cx: &mut Context<'cx>, body: &Type) -> (Type, Option<ALoc>) {
+    use flow_typing_type::type_::nominal;
+
     let t = cx.find_resolved(body);
     let loc = match t.deref() {
-        TypeInner::NominalT { .. } => Some(reason_of_t(&t).def_loc().dupe()),
+        TypeInner::NominalT { nominal_type, .. } => match &nominal_type.nominal_id {
+            nominal::Id::UserDefinedOpaqueTypeId(
+                deref!(nominal::UserDefinedOpaqueTypeIdData(aloc_id, _,)),
+            ) => Some(aloc_id.0.dupe()),
+            _ => Some(reason_of_t(&t).def_loc().dupe()),
+        },
         _ if let Some(VirtualReasonDesc::RTypeAlias(deref!((_, Some(name_loc), _)))) =
             reason_of_t(&t).desc(false) =>
         {
@@ -6332,7 +6339,6 @@ pub mod import_module_ns_t_kit {
 
         let reason = module_reason
             .dupe()
-            .reposition(reason_op.loc().dupe())
             .replace_desc(reason_op.desc(true).cloned());
 
         let value_exports_tmap = cx.find_exports(exports.value_exports_tmap);

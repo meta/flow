@@ -12,8 +12,8 @@ use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
-use flow_aloc::ALoc;
 use flow_common::reason::Reason;
+use flow_common::reason::SymbolID;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
 use flow_typing_flow_js_env::FlowJsEnv;
@@ -189,7 +189,7 @@ struct DictKeyAcc {
     num_str_keys: HashSet<(u64, FlowSmolStr)>,
     bool_dom: BoolDomain,
     bigint_dom: PrimDomain<FlowSmolStr>,
-    sym_dom: PrimDomain<ALoc>,
+    sym_dom: PrimDomain<SymbolID>,
     saw_unresolved: bool,
 }
 
@@ -327,7 +327,7 @@ impl DictKeyAcc {
             .iter()
             .map(|a| (&a.bigint_dom, is_pass_through(a)))
             .collect();
-        let sym_arms: Vec<(&PrimDomain<ALoc>, bool)> = non_pure_top
+        let sym_arms: Vec<(&PrimDomain<SymbolID>, bool)> = non_pure_top
             .iter()
             .map(|a| (&a.sym_dom, is_pass_through(a)))
             .collect();
@@ -606,7 +606,7 @@ where
                 self.hit_cutoff = true;
                 acc.saw_unresolved = true;
             }
-            TypeInner::DefT(r, def) => match def.deref() {
+            TypeInner::DefT(_, def) => match def.deref() {
                 type_::DefTInner::MixedT(
                     type_::MixedFlavor::MixedEverything
                     | type_::MixedFlavor::MixedNonMaybe
@@ -646,8 +646,8 @@ where
                 type_::DefTInner::SingletonBigIntT { value, .. } => {
                     acc.bigint_dom.lits.insert(value.1.dupe());
                 }
-                type_::DefTInner::UniqueSymbolT(_) => {
-                    acc.sym_dom.lits.insert(r.def_loc().dupe());
+                type_::DefTInner::UniqueSymbolT(data) => {
+                    acc.sym_dom.lits.insert(data.symbol.dupe());
                 }
                 _ => {
                     acc.has_brand = true;

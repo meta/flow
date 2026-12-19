@@ -775,13 +775,9 @@ Cannot use `this` [1] in an input/output position because `this` [1] is expected
                                   ^^^^
 
 References:
-   interface.js:197:1
-        v-------------------------------
+   interface.js:197:11
    197| interface WithMethodTparamThis {
-   198|   refine<Ch extends (arg: this) => unknown>(check: Ch): void; // [incompatible-variance], not [illegal-this]
-   199|   factory<T = this>(): T;                                   // [incompatible-variance], not [illegal-this]
-   200| }
-        ^ [1]
+                  ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- interface.js:199:15
@@ -794,13 +790,9 @@ Cannot use `this` [1] in an input/output position because `this` [1] is expected
                       ^^^^
 
 References:
-   interface.js:197:1
-        v-------------------------------
+   interface.js:197:11
    197| interface WithMethodTparamThis {
-   198|   refine<Ch extends (arg: this) => unknown>(check: Ch): void; // [incompatible-variance], not [illegal-this]
-   199|   factory<T = this>(): T;                                   // [incompatible-variance], not [illegal-this]
-   200| }
-        ^ [1]
+                  ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- interface.js:203:27

@@ -738,7 +738,7 @@ fn underconstrained<'cx>(
                         .map(|kind| kind.dupe())
                         .unwrap_or(ImplicitInstantiationReferenceKind::Call(None)),
                 },
-                type_param_loc: tparam_binder_reason.def_loc().dupe(),
+                type_param_loc: tparam.reason.loc().dupe(),
                 type_param_name: tparam.name.string_of_subst_name().dupe(),
                 use_op: use_op.dupe(),
             },
@@ -1915,7 +1915,7 @@ pub mod kit {
         targ_loc: Option<ALoc>,
         t: &Type,
     ) -> Type {
-        let reason = instantiation_utils::implicit_type_argument::mk_targ_reason(tparam, reason_op);
+        let reason = flow_common::reason::mk_reason(None, reason_op.loc().dupe());
         let implicit = Rc::new(flow_typing_type::type_::ImplicitTypeParam {
             name: tparam.name.dupe(),
             loc_op: reason_op.loc().dupe(),
@@ -2292,8 +2292,7 @@ pub mod kit {
         // A bound or default may mention the type parameters before it, which are pinned by then.
         let mut pinned: FlowOrdMap<SubstName, Type> = FlowOrdMap::new();
         for tparam in tparams.iter() {
-            let targ_reason =
-                instantiation_utils::implicit_type_argument::mk_targ_reason(tparam, reason_op);
+            let targ_reason = instantiation_utils::implicit_type_argument::mk_targ_reason(tparam);
             let subst_pinned = |cx: &mut Context<'cx>, t: &Type| {
                 type_subst::subst(
                     cx,

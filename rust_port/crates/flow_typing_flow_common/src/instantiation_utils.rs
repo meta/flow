@@ -21,7 +21,6 @@ use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::TypeParam;
 use flow_typing_visitors::type_visitor::TypeVisitor;
 
 // instantiation utils
@@ -29,8 +28,8 @@ use flow_typing_visitors::type_visitor::TypeVisitor;
 pub mod implicit_type_argument {
     use super::*;
 
-    pub fn mk_targ_reason(typeparam: &TypeParam, reason_op: &Reason) -> Reason {
-        mk_reason(None, typeparam.reason.def_loc().dupe()).reposition(reason_op.loc().dupe())
+    pub fn mk_targ_reason(tparam: &flow_typing_type::type_::TypeParam) -> Reason {
+        mk_reason(None, tparam.reason.loc().dupe())
     }
 }
 

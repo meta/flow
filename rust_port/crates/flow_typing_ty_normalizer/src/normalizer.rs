@@ -2899,9 +2899,10 @@ mod type_converter {
                         {
                             match &nominal_type.nominal_id {
                                 nominal::Id::UserDefinedOpaqueTypeId(
-                                    deref!(nominal::UserDefinedOpaqueTypeIdData(_, name)),
+                                    deref!(nominal::UserDefinedOpaqueTypeIdData(aloc_id, name)),
                                 ) => {
-                                    let symbol = symbol_from_reason(env, r, name.dupe())?;
+                                    let symbol =
+                                        symbol_from_loc(env, aloc_id.0.dupe(), name.dupe())?;
                                     mk_generic::<I>(
                                         env,
                                         state,
@@ -3204,9 +3205,9 @@ mod type_converter {
         use flow_typing_type::type_::nominal::Id as NominalId;
         match &nominal.nominal_id {
             NominalId::UserDefinedOpaqueTypeId(
-                deref!(nominal::UserDefinedOpaqueTypeIdData(_, name,)),
+                deref!(nominal::UserDefinedOpaqueTypeIdData(aloc_id, name,)),
             ) => {
-                let opaque_symbol = symbol_from_reason(env, reason, name.dupe())?;
+                let opaque_symbol = symbol_from_loc(env, aloc_id.0.dupe(), name.dupe())?;
                 let targs = if nominal.nominal_type_args.is_empty() {
                     None
                 } else {
@@ -3490,11 +3491,10 @@ mod type_converter {
             ..
         } = generic;
         // GenericT normalizes to Ty.Bound, except for conditional "infer" types.
-        if id
-            .definition_id()
-            .is_some_and(|id| env.infer_tparam_ids.contains(id))
+        if let Some(def_id) = id.definition_id()
+            && env.infer_tparam_ids.contains(def_id)
         {
-            let symbol = symbol_from_reason(env, reason, name.string_of_subst_name().dupe())?;
+            let symbol = symbol_from_loc(env, def_id.0.dupe(), name.string_of_subst_name().dupe())?;
             // As in TypeScript, the bound that the positions of an `infer` type imply is not
             // printed. It is a type variable with the reason of the `infer` type (see
             // `FlowJs::mk_infer_type_implied_bound`).
@@ -4316,14 +4316,13 @@ pub mod element_converter {
     fn nominal_type_t<'cx, I: NormalizerInput>(
         env: &mut Env<'_, 'cx>,
         state: &mut State,
-        reason: &Reason,
         nominal_type: &NominalType,
         tparams: Option<Vec<ty::TypeParam<ALoc>>>,
     ) -> Result<ty::Decl<ALoc>, Error> {
-        let name_str = match &nominal_type.nominal_id {
+        let (aloc_id, name_str) = match &nominal_type.nominal_id {
             nominal::Id::UserDefinedOpaqueTypeId(
-                deref!(nominal::UserDefinedOpaqueTypeIdData(_, name,)),
-            ) => name.dupe(),
+                deref!(nominal::UserDefinedOpaqueTypeIdData(aloc_id, name,)),
+            ) => (aloc_id.dupe(), name.dupe()),
             // The following cases should error, for the same reason as in nominal_t
             nominal::Id::InternalEnforceUnionOptimized => {
                 return Err(terr(
@@ -4353,8 +4352,8 @@ pub mod element_converter {
         };
 
         let current_source = env.cx.file().dupe();
-        let opaque_source = reason.def_loc().source();
-        let name = symbol_from_reason(env, reason, name_str.dupe())?;
+        let opaque_source = aloc_id.0.source();
+        let name = symbol_from_loc(env, aloc_id.0.dupe(), name_str.dupe())?;
         // Compare the current file (of the query) and the file that the opaque
         // type is defined. If they differ, then hide the underlying type and the
         // bounds.
@@ -4483,11 +4482,8 @@ pub mod element_converter {
 
             use flow_typing_type::type_::TypeInner;
             match t.deref() {
-                TypeInner::NominalT {
-                    reason,
-                    nominal_type,
-                } => {
-                    let decl = nominal_type_t::<I>(env, state, reason, nominal_type, tparams)?;
+                TypeInner::NominalT { nominal_type, .. } => {
+                    let decl = nominal_type_t::<I>(env, state, nominal_type, tparams)?;
                     Ok(ty::Elt::Decl(decl))
                 }
                 _ => Err(terr(ErrorKind::BadTypeAlias, Some("opaque"), Some(t))),
@@ -4507,12 +4503,15 @@ pub mod element_converter {
             TypeTKind::TypeParamKind => match t.deref() {
                 TypeInner::GenericT(
                     deref!(GenericTData {
+                        id,
                         name,
                         reason: gen_reason,
                         ..
                     }),
                 ) => {
-                    let loc = gen_reason.def_loc().clone();
+                    let loc = id
+                        .definition_id()
+                        .map_or_else(|| gen_reason.loc().dupe(), |id| id.0.dupe());
                     Ok(ty::Elt::Type(Arc::new(ty::Ty::Bound(Box::new((
                         loc,
                         name.string_of_subst_name().to_string(),
@@ -5652,7 +5651,12 @@ mod expand_members {
         nominal_type: &NominalType,
     ) -> Result<ALocTy, Error> {
         let current_source = env.cx.file();
-        let opaque_source = r.def_loc().source();
+        let opaque_source = match &nominal_type.nominal_id {
+            flow_typing_type::type_::nominal::Id::UserDefinedOpaqueTypeId(
+                deref!(flow_typing_type::type_::nominal::UserDefinedOpaqueTypeIdData(aloc_id, _)),
+            ) => aloc_id.0.source(),
+            _ => r.def_loc().source(),
+        };
         // Compare the current file (of the query) and the file that the opaque
         //    type is defined. If they differ, then hide the underlying type.
         let same_file = opaque_source == Some(current_source);

@@ -11552,8 +11552,7 @@ fn pin<'cx>(
                 (t, Some(Source::Lower))
             }
             Some(name) => {
-                let reason =
-                    instantiation_utils::implicit_type_argument::mk_targ_reason(tparam, reason_op);
+                let reason = instantiation_utils::implicit_type_argument::mk_targ_reason(tparam);
                 let polarity = pinning.marked.get(&tparam.name);
                 let bounds = &walker.vars[name];
                 let (t, source) =
