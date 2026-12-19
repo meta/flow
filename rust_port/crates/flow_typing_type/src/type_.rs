@@ -6427,7 +6427,9 @@ pub enum ConcretizationKind {
     /// supertype is known. A type known only through its bound comes back with its bound
     /// converted.
     ConcretizeForToString(Option<Type>),
-    ConcretizeForDestructuring,
+    /// Distribute over unions, keeping polymorphic types and whole intersections with their
+    /// members concretized in place, for destructuring and constructor returns.
+    ConcretizeKeepPoly,
     /// For the rest of an array from an element on, in an array pattern or a rest parameter.
     ConcretizeForArrRest,
     /// For the rest of an object: keeps an intersection whole, and a type known only through its
@@ -6475,7 +6477,6 @@ pub enum ConcretizationKind {
         intersections: MatchArgIntersections,
     },
     ConcretizeForUnusedPromiseCheck,
-    ConcretizeForConstructorReturn,
     /// For an element spread in an array literal, an argument list or a tuple type.
     ConcretizeForSpread,
     /// For a member of a union that is resolved before the union flows on: keeps unions and
@@ -13018,9 +13019,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForUnusedPromiseCheck => {
             "ConcretizeT ConcretizeForUnusedPromiseCheck".to_string()
         }
-        ConcretizationKind::ConcretizeForConstructorReturn => {
-            "ConcretizeT ConcretizeForConstructorReturn".to_string()
-        }
         ConcretizationKind::ConcretizeForSpread => "ConcretizeT ConcretizeForSpread".to_string(),
         ConcretizationKind::ConcretizeForUnionResolution => {
             "ConcretizeT ConcretizeForUnionResolution".to_string()
@@ -13106,9 +13104,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForToString(_) => {
             "ConcretizeT ConcretizeForToString".to_string()
         }
-        ConcretizationKind::ConcretizeForDestructuring => {
-            "ConcretizeT ConcretizeForDestructuring".to_string()
-        }
+        ConcretizationKind::ConcretizeKeepPoly => "ConcretizeT ConcretizeKeepPoly".to_string(),
         ConcretizationKind::ConcretizeForArrRest => "ConcretizeT ConcretizeForArrRest".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
         ConcretizationKind::ConcretizeForTestProp => {

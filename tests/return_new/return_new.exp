@@ -34,28 +34,11 @@ References:
                            ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------- concretization.js:24:1
-
-Cannot cast `new Intersection()` to `{x: number, z: string, ...}` because property `z` is missing in `{x: number}` [1]
-but exists in `{x: number, z: string, ...}` [2]. [incompatible-type]
-
-   concretization.js:24:1
-   24| new Intersection() as {x: number, z: string, ...}; // error
-       ^^^^^^^^^^^^^^^^^^
-
-References:
-   concretization.js:21:18
-   21|   constructor(): {x: number} & ExtraZ;
-                        ^^^^^^^^^^^ [1]
-   concretization.js:24:23
-   24| new Intersection() as {x: number, z: string, ...}; // error
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-
 Error ------------------------------------------------------------------------------------------- concretization.js:25:1
 
-Cannot cast `new Intersection()` to `number` because `{x: number}` [1] is incompatible with `number` [2].
-[incompatible-type]
+Cannot cast `new Intersection()` to `number` because: [incompatible-type]
+ - Either `{x: number}` [1] is incompatible with `number` [2].
+ - Or `ExtraZ` [3] is incompatible with `number` [2].
 
    concretization.js:25:1
    25| new Intersection() as number; // error
@@ -68,6 +51,9 @@ References:
    concretization.js:25:23
    25| new Intersection() as number; // error
                              ^^^^^^ [2]
+   concretization.js:17:15
+   17| declare class ExtraZ {
+                     ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------- concretization.js:31:1
@@ -124,6 +110,118 @@ References:
                              ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------- concretization.js:86:2
+
+Cannot call `new NS()` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   concretization.js:86:2
+   86| (new NS())(false); // error: neither overload accepts a boolean
+        ^^^^^^^^
+
+References:
+   concretization.js:86:12
+   86| (new NS())(false); // error: neither overload accepts a boolean
+                  ^^^^^ [1]
+   concretization.js:74:14
+   74| type N = (x: number) => number;
+                    ^^^^^^ [2]
+   concretization.js:75:14
+   75| type S = (x: string) => string;
+                    ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------ concretization.js:103:1
+
+Cannot get `(new MaybeBranded()).own` because: [incompatible-use]
+ - Either property `own` is missing in `String` [1].
+ - Or property `own` is missing in `Brand` [2].
+
+   concretization.js:103:1
+   103| new MaybeBranded().own; // error: may return the object
+        ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/prelude.js:22:15
+    22| declare class String {}
+                      ^^^^^^ [1]
+   concretization.js:98:11
+    98| interface Brand {readonly tag: string}
+                  ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- concretization.js:104:20
+
+Cannot get `(new MaybeBranded()).tag` because property `tag` is missing in `MaybeBranded` [1]. [prop-missing]
+
+   concretization.js:104:20
+   104| new MaybeBranded().tag; // error: may return the instance
+                           ^^^
+
+References:
+   concretization.js:99:15
+    99| declare class MaybeBranded {
+                      ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ concretization.js:105:1
+
+Cannot call `new Generic<...>()` because a call signature declaring the expected parameter / return type is missing in
+`Generic<(?N) & (?S)>` [1]. [prop-missing]
+
+   concretization.js:105:1
+   105| new Generic<(?N) & (?S)>()?.(1); // error: null is possible in both members
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   concretization.js:45:15
+    45| declare class Generic<T> {
+                      ^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- concretization.js:116:30
+
+Cannot get `(new Returns<...>(...)).own` because property `own` is missing in `CallableFunction` [1]. [prop-missing]
+
+   concretization.js:116:30
+   116|     new Returns<typeof x>(x).own; // error: a function overrides the instance
+                                     ^^^
+
+References:
+   <BUILTINS>/prelude.js:16:11
+    16| interface CallableFunction extends Function {}
+                  ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ concretization.js:122:1
+
+Cannot get `(new Returns<...>(...)).own` because property `own` is missing in `unknown` [1]. [incompatible-use]
+
+   concretization.js:122:1
+   122| new Returns<(M | null) & (M | void)>({}).own; // error: an object can override the instance
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   concretization.js:120:22
+   120| type M = NonNullable<unknown>;
+                             ^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ concretization.js:123:1
+
+Cannot get `(new Returns<...>(...)).own` because property `own` is missing in `unknown` [1]. [incompatible-use]
+
+   concretization.js:123:1
+   123| new Returns<(M | string) & M>({}).own; // error: an object can override the instance
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   concretization.js:120:22
+   120| type M = NonNullable<unknown>;
+                             ^^^^^^^ [1]
+
+
 Error ----------------------------------------------------------------------------------------------------- test2.js:7:7
 
 Cannot assign empty string to `d.x` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -156,4 +254,4 @@ References:
 
 
 
-Found 9 errors
+Found 15 errors

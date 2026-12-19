@@ -504,7 +504,7 @@ fn homomorphic_mapping_op_kind(tool: &object::Tool) -> Option<flow_common::subst
 }
 
 /// The types a homomorphic mapped type gives back unchanged in TypeScript.
-fn is_primitive(t: &Type) -> bool {
+pub(crate) fn is_primitive(t: &Type) -> bool {
     match t.deref() {
         TypeInner::DefT(_, def_t) => matches!(
             def_t.deref(),

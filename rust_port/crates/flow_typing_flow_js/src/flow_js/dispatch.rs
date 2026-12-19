@@ -6,6 +6,7 @@
  */
 
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
@@ -87,6 +88,7 @@ use crate::check_polarity;
 use crate::default_resolve;
 use crate::implicit_instantiation;
 use crate::react_kit;
+use crate::slice_utils;
 use crate::speculation_kit;
 use crate::tvar_resolver;
 
@@ -7049,6 +7051,168 @@ pub(super) fn construct<'cx>(
     )
 }
 
+enum ConstructorReturn {
+    Instance,
+    Value,
+    Either,
+}
+
+fn constructor_return<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    ret: &Type,
+) -> Result<ConstructorReturn, FlowJsException> {
+    fn is_object(t: &Type) -> bool {
+        match t.deref() {
+            DefT(_, deref!(PolyT(poly))) => is_object(&poly.t_out),
+            DefT(
+                _,
+                deref!(
+                    ArrT(_)
+                        | EnumObjectT { .. }
+                        | ReactAbstractComponentT(_)
+                        | MixedT(MixedFlavor::MixedFunction, _)
+                ),
+            ) => true,
+            _ => flow_js_utils::object_like(t),
+        }
+    }
+    if !matches!(ret.deref(), IntersectionT(..)) {
+        return Ok(if is_object(ret) {
+            ConstructorReturn::Value
+        } else {
+            ConstructorReturn::Instance
+        });
+    }
+
+    const OBJECT: u8 = 1;
+    const PRIMITIVE: u8 = 2;
+    const NULL: u8 = 4;
+    const VOID: u8 = 8;
+    const ALL: u8 = OBJECT | PRIMITIVE | NULL | VOID;
+
+    // A structural object can brand a primitive but doesn't introduce one: `A & B` is
+    // an object, `string & B` a primitive, and `(string | A) & B` can be either.
+    #[derive(Clone, Copy)]
+    struct Domains {
+        allowed: u8,
+        evidence: u8,
+        // Does some alternative consist entirely of unknowns? Such an alternative
+        // can supply an object or a primitive, but `unknown & A` must defer to A.
+        unconstrained: bool,
+    }
+    const STRUCTURAL: Domains = Domains {
+        allowed: OBJECT | PRIMITIVE,
+        evidence: OBJECT,
+        unconstrained: false,
+    };
+    const UNKNOWN: Domains = Domains {
+        allowed: ALL,
+        evidence: 0,
+        unconstrained: true,
+    };
+    fn check(t: &Type, seen: &mut HashMap<usize, Domains>) -> Domains {
+        let mask = match t.deref() {
+            IntersectionT(_, rep) => {
+                if let Some(result) = seen.get(&rep.ptr_id()) {
+                    return *result;
+                }
+                let mut result = UNKNOWN;
+                for member in rep.members_iter() {
+                    let next = check(member, seen);
+                    result.allowed &= next.allowed;
+                    result.evidence |= next.evidence;
+                    result.unconstrained &= next.unconstrained;
+                }
+                result.evidence &= result.allowed;
+                seen.insert(rep.ptr_id(), result);
+                return result;
+            }
+            UnionT(_, rep) => {
+                let mut result = Domains {
+                    allowed: 0,
+                    evidence: 0,
+                    unconstrained: false,
+                };
+                for member in rep.members_iter() {
+                    let next = check(member, seen);
+                    result.allowed |= next.allowed;
+                    result.evidence |= next.evidence;
+                    result.unconstrained |= next.unconstrained;
+                }
+                return result;
+            }
+            DefT(_, deref!(NullT(_))) => NULL,
+            DefT(_, deref!(VoidT(_) | TsVoidT)) => VOID,
+            DefT(_, deref!(ObjT(obj))) if obj.call_t.is_none() => return STRUCTURAL,
+            DefT(_, deref!(InstanceT(inst)))
+                if matches!(
+                    inst.inst.inst_kind,
+                    InstanceKind::InterfaceKind {
+                        reject_primitives: false,
+                        ..
+                    }
+                ) && inst.inst.inst_call_t.is_none()
+                    && inst.inst.inst_construct_t.is_none() =>
+            {
+                return STRUCTURAL;
+            }
+            // Refining `unknown` can exclude nullish values without supplying any
+            // primitive evidence. Only a function refinement establishes an object.
+            DefT(_, deref!(MixedT(flavor, _))) => match flavor {
+                MixedFlavor::MixedFunction => OBJECT,
+                MixedFlavor::MixedEverything => return UNKNOWN,
+                MixedFlavor::MixedNonNull => {
+                    return Domains {
+                        allowed: ALL & !NULL,
+                        ..UNKNOWN
+                    };
+                }
+                MixedFlavor::MixedNonVoid => {
+                    return Domains {
+                        allowed: ALL & !VOID,
+                        ..UNKNOWN
+                    };
+                }
+                MixedFlavor::MixedNonMaybe | MixedFlavor::MixedTruthy => {
+                    return Domains {
+                        allowed: OBJECT | PRIMITIVE,
+                        ..UNKNOWN
+                    };
+                }
+            },
+            AnyT(..) | PlaceholderT(_) => ALL,
+            _ if slice_utils::is_primitive(t) => PRIMITIVE,
+            _ if is_object(t) => OBJECT,
+            _ => ALL,
+        };
+        Domains {
+            allowed: mask,
+            evidence: mask,
+            unconstrained: false,
+        }
+    }
+
+    // Inspect the concrete members, but keep the original intersection and its aliases.
+    let ts =
+        helpers::possible_concrete_types_keep_poly(cx, env, Some(trace), reason_of_t(ret), ret)?;
+    let mut seen = HashMap::new();
+    let evidence = ts.iter().fold(0, |acc, t| {
+        let d = check(t, &mut seen);
+        acc | if d.unconstrained {
+            d.allowed
+        } else {
+            d.evidence
+        }
+    });
+    Ok(match evidence {
+        OBJECT => ConstructorReturn::Value,
+        _ if evidence & OBJECT == 0 => ConstructorReturn::Instance,
+        _ => ConstructorReturn::Either,
+    })
+}
+
 /// Adds to `ctor.tout` the instance that the construction `ctor` gives for `l`, which the
 /// concretization of its class reached, under the env where it was reached. A polymorphic class
 /// is instantiated for the construction and constructed again, an intersection is constructed
@@ -7236,23 +7400,18 @@ fn construct_concrete<'cx>(
                 .union_opt(reason_op.dupe())
                 .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason_op));
             let annot_r = reason_op.dupe().reposition_and_annotate(annot_loc);
-            // return this
-            for ret_t in helpers::possible_concrete_types_for_constructor_return(
-                cx,
-                env,
-                Some(trace),
-                reason_op,
-                &ret,
-            )? {
+            for ret_t in concretize(cx, &ret)? {
                 if let AnyT(_, _) | PlaceholderT(_) = ret_t.deref() {
                     t.add(flow_js_utils::any_result(&ret_t, annot_r.dupe()));
                 } else {
-                    let ret_or_this = if flow_js_utils::object_like(&ret_t) {
-                        &ret_t
-                    } else {
-                        this
-                    };
-                    t.add(ret_or_this.dupe());
+                    match constructor_return(cx, env, trace, &ret_t)? {
+                        ConstructorReturn::Instance => t.add(this.dupe()),
+                        ConstructorReturn::Value => t.add(ret_t),
+                        ConstructorReturn::Either => {
+                            t.add(this.dupe());
+                            t.add(ret_t);
+                        }
+                    }
                 }
             }
             Ok(())
@@ -9339,7 +9498,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForObjectValues
-                    | ConcretizationKind::ConcretizeForDestructuring
+                    | ConcretizationKind::ConcretizeKeepPoly
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForArrRest
                     | ConcretizationKind::ConcretizeForStatics
@@ -9644,7 +9803,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForPredicate(_)
-                    | ConcretizationKind::ConcretizeForDestructuring
+                    | ConcretizationKind::ConcretizeKeepPoly
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForDefaultProps
                     | ConcretizationKind::ConcretizeForReactKit,
@@ -9851,14 +10010,11 @@ fn __flow_impl<'cx>(
             )?;
             rec_flow(cx, env, trace, (&statics, u))?;
         }
-        // The react kit runs its tool on the component from here on, and the return of a
-        // constructor is taken as it is.
+        // The react kit runs its tool on the component from here on.
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForReactKit
-                    | ConcretizationKind::ConcretizeForConstructorReturn,
+                kind: ConcretizationKind::ConcretizeForReactKit,
                 collector,
                 ..
             },
@@ -9897,7 +10053,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForObjectAssign
-                    | ConcretizationKind::ConcretizeForDestructuring
+                    | ConcretizationKind::ConcretizeKeepPoly
                     | ConcretizationKind::ConcretizeForElem { .. }
                     | ConcretizationKind::ConcretizeForComputedObjectKeys,
                 collector,

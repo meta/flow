@@ -4440,24 +4440,6 @@ pub(super) fn possible_concrete_types_for_values<'cx>(
     )
 }
 
-pub(super) fn possible_concrete_types_for_constructor_return<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForConstructorReturn,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
 pub(super) fn possible_concrete_types_for_mixin<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -5278,7 +5260,7 @@ pub(super) fn possible_concrete_types_for_to_string<'cx>(
     )
 }
 
-pub(super) fn possible_concrete_types_for_destructuring<'cx>(
+pub(super) fn possible_concrete_types_keep_poly<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
@@ -5287,7 +5269,7 @@ pub(super) fn possible_concrete_types_for_destructuring<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         None,
-        ConcretizationKind::ConcretizeForDestructuring,
+        ConcretizationKind::ConcretizeKeepPoly,
         cx,
         env,
         trace,

@@ -2262,7 +2262,7 @@ fn resolve_binding<'cx>(
                                                         // Concretize so eval_selector sees concrete types for the
                                                         // has_default exact-object check (lookup_ub vs getprop_ub).
                                                         for ct in flow_js_exception_to_job_error(
-                                                            flow_js::FlowJs::possible_concrete_types_for_destructuring(
+                                                            flow_js::FlowJs::possible_concrete_types_keep_poly(
                                                                 cx, &reason_c2, &t,
                                                             ),
                                                         )?

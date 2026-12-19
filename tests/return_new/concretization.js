@@ -13,7 +13,7 @@ declare class AnyReturn {
 }
 new AnyReturn() as number;
 
-// The first intersection member decides
+// The whole intersection is returned.
 declare class ExtraZ {
   z: string;
 }
@@ -21,7 +21,7 @@ declare class Intersection {
   constructor(): {x: number} & ExtraZ;
 }
 new Intersection() as {x: number};
-new Intersection() as {x: number, z: string, ...}; // error
+new Intersection() as ExtraZ;
 new Intersection() as number; // error
 
 declare class NumberFirst {
@@ -70,3 +70,54 @@ declare class MaybeInferred<T> {
 }
 const maybeInferred = new MaybeInferred((x: string) => {});
 maybeInferred as MaybeInferred<string>;
+
+type N = (x: number) => number;
+type S = (x: string) => string;
+declare class NS {
+  constructor(): N & S;
+}
+declare class SN {
+  constructor(): S & N;
+}
+(new NS())('ok') as string;
+(new SN())('ok') as string;
+(new NS())(1) as number;
+(new SN())(1) as number;
+(new NS())(false); // error: neither overload accepts a boolean
+
+declare class NumberLast {
+  constructor(): {x: number} & number;
+}
+new NumberLast() as NumberLast;
+
+new Generic<Array<number>>() as Array<number>;
+new Generic<N & (<T>(x: T) => T)>()('ok') as string;
+new Generic<N & ?S>()(1) as number;
+new Generic<{x: number} & unknown>().x as number;
+
+interface Brand {readonly tag: string}
+declare class MaybeBranded {
+  constructor(): (string | {x: number, ...}) & Brand;
+  own: number;
+}
+new MaybeBranded().own; // error: may return the object
+new MaybeBranded().tag; // error: may return the instance
+new Generic<(?N) & (?S)>()?.(1); // error: null is possible in both members
+
+// Refining unknown doesn't introduce a primitive return alternative.
+new Generic<NonNullable<unknown> & {x: number}>().x as number;
+new Generic<{x: number} & NonNullable<unknown>>().x as number;
+function refined(x: unknown) {
+  if (x !== null) new Generic<(typeof x) & {x: number}>().x as number;
+  if (x !== undefined) new Generic<(typeof x) & {x: number}>().x as number;
+  if (x) new Generic<(typeof x) & {x: number}>().x as number;
+  if (typeof x === 'function') {
+    new Generic<(typeof x) & {x: number}>().x as number;
+    new Returns<typeof x>(x).own; // error: a function overrides the instance
+  }
+}
+
+type M = NonNullable<unknown>;
+declare class Returns<T> { constructor(x: T): T; own: number; }
+new Returns<(M | null) & (M | void)>({}).own; // error: an object can override the instance
+new Returns<(M | string) & M>({}).own; // error: an object can override the instance

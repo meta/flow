@@ -834,13 +834,13 @@ impl FlowJs {
         helpers::possible_concrete_types_for_object_values(cx, env, None, use_op, reason, t)
     }
 
-    fn possible_concrete_types_for_destructuring_with_env<'cx>(
+    fn possible_concrete_types_keep_poly_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_destructuring(cx, env, None, reason, t)
+        helpers::possible_concrete_types_keep_poly(cx, env, None, reason, t)
     }
 
     /// The same boundary as sealing a generic: keep unions, intersections, opaque types and
@@ -2065,12 +2065,12 @@ impl FlowJs {
         )
     }
 
-    pub fn possible_concrete_types_for_destructuring<'cx>(
+    pub fn possible_concrete_types_keep_poly<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        Self::possible_concrete_types_for_destructuring_with_env(cx, &FlowJsEnv::entry(), reason, t)
+        Self::possible_concrete_types_keep_poly_with_env(cx, &FlowJsEnv::entry(), reason, t)
     }
 
     pub fn possible_concrete_types_for_computed_object_keys<'cx>(
