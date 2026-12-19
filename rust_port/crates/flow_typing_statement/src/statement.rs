@@ -4289,7 +4289,7 @@ fn statement_<'a>(
                 Some(UnsupportedSyntax::NamespaceExportDeclaration(
                     NamespaceExportDeclarationKind::NotInModule,
                 ))
-            } else if !has_dts_ext(cx.file().as_str()) {
+            } else if !has_dts_ext(cx.file().as_str()) && !cx.is_builtin_ts_module(cx.file()) {
                 Some(UnsupportedSyntax::NamespaceExportDeclaration(
                     NamespaceExportDeclarationKind::NotInDeclarationFile,
                 ))
@@ -5865,7 +5865,7 @@ pub fn declare_namespace<'a>(
                             || cx.file().check_suffix(".flow")
                             || flow_parser::file_key::has_dts_ext(cx.file().as_str())
                             || cx.file().is_lib_file()
-                            || cx.is_global_lib_context()
+                            || cx.is_lib_context()
                             || cx.in_declare_module()
                             || cx.in_declare_namespace()
                     }

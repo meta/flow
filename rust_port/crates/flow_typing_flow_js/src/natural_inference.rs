@@ -133,7 +133,7 @@ fn is_builtin_promise<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
                                 .class_id
                                 .0
                                 .source()
-                                .is_some_and(|file| cx.is_global_libdef(file))
+                                .is_some_and(|file| cx.is_libdef(file))
                     }
                     _ => false,
                 }

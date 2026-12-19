@@ -412,7 +412,7 @@ fn mk_eval_id<'a>(cx: &Context<'a>, loc: ALoc) -> type_::eval::Id {
 
 fn add_unclear_type_error_if_not_lib_file<'a>(cx: &mut Context<'a>, loc: ALoc) {
     // A TypeScript declaration file declares a library, like a library file.
-    if !cx.is_global_lib_context() && !flow_parser::file_key::has_dts_ext(cx.file().as_str()) {
+    if !cx.is_lib_context() && !flow_parser::file_key::has_dts_ext(cx.file().as_str()) {
         flow_js_utils::add_output_non_speculating(cx, ErrorMessage::EUnclearType(loc));
     }
 }
@@ -2294,8 +2294,7 @@ fn convert_inner<'a>(
                     // in core.js) keeps it available when consuming TS lib
                     // defs that do not load core.js.
                     "object"
-                        if flow_common::files::has_ts_ext(cx.file())
-                            || cx.is_global_libdef(cx.file()) =>
+                        if flow_common::files::has_ts_ext(cx.file()) || cx.is_libdef(cx.file()) =>
                     {
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 0, |cx| {
                             let interface_ast = empty_interface_annot(loc.dupe());
@@ -2336,7 +2335,7 @@ fn convert_inner<'a>(
                     // `type Uppercase<S> = intrinsic`). Flow intercepts such aliases at
                     // their use sites, so this body is never consulted; we accept the name
                     // in library definitions and model it as `empty`.
-                    "intrinsic" if cx.is_global_lib_context() => {
+                    "intrinsic" if cx.is_lib_context() => {
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 0, |_| {
                             Ok(reconstruct_ast(empty_t::at(loc.dupe()), None, None))
                         })?
@@ -2577,8 +2576,7 @@ fn convert_inner<'a>(
                     // it as a structurally-empty interface (intersections like
                     // `M & ThisType<T>` reduce to `M`).
                     "ThisType"
-                        if flow_common::files::has_ts_ext(cx.file())
-                            || cx.is_global_libdef(cx.file()) =>
+                        if flow_common::files::has_ts_ext(cx.file()) || cx.is_libdef(cx.file()) =>
                     {
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 1, |cx| {
                             let (_ts, targs_ast) =
@@ -2603,7 +2601,7 @@ fn convert_inner<'a>(
                     ),
                     // Omit<T, K> removes keys K from T.
                     "$Omit" => {
-                        if !cx.is_global_lib_context() {
+                        if !cx.is_lib_context() {
                             flow_js_utils::add_output_non_speculating(
                                 cx,
                                 ErrorMessage::EInternalType(
@@ -2715,7 +2713,7 @@ fn convert_inner<'a>(
                     }
                     // $ReactDeepReadOnly<T>
                     "$ReactDeepReadOnly" => {
-                        if !cx.is_global_lib_context() {
+                        if !cx.is_lib_context() {
                             flow_js_utils::add_output_non_speculating(
                                 cx,
                                 ErrorMessage::EInternalType(
@@ -2965,7 +2963,7 @@ fn convert_inner<'a>(
                         })?
                     }
                     "$EnumValue" => {
-                        if !cx.is_global_lib_context() {
+                        if !cx.is_lib_context() {
                             flow_js_utils::add_output_non_speculating(
                                 cx,
                                 ErrorMessage::EInternalType(
@@ -2996,7 +2994,7 @@ fn convert_inner<'a>(
                         })?
                     }
                     "$Enum" => {
-                        if !cx.is_global_lib_context() {
+                        if !cx.is_lib_context() {
                             flow_js_utils::add_output_non_speculating(
                                 cx,
                                 ErrorMessage::EInternalType(
@@ -3104,7 +3102,7 @@ fn convert_inner<'a>(
                         })?
                     }
                     "React$Node" => {
-                        if !cx.is_global_lib_context() {
+                        if !cx.is_lib_context() {
                             flow_js_utils::add_output_non_speculating(
                                 cx,
                                 ErrorMessage::EInternalType(
@@ -3799,7 +3797,7 @@ fn convert_inner<'a>(
                     // resulting type, so it constructs just fine.
                     let (obj_t, properties_ast) = if has_construct_sig
                         && !has_spread
-                        && (flow_common::files::has_ts_ext(cx.file()) || cx.is_global_lib_context())
+                        && (flow_common::files::has_ts_ext(cx.file()) || cx.is_lib_context())
                     {
                         let reason = reason::mk_annot_reason(None, loc.dupe());
                         mk_inline_interface_type(cx, &mut env, loc, reason, Vec::new(), properties)?

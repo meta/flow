@@ -1168,12 +1168,11 @@ pub fn docblock_overrides(
     metadata.overridable.available_platforms = available_platforms;
     metadata.overridable.has_explicit_supports_platform = explicit_available_platforms.is_some();
 
-    if flow_common::files::has_ts_ext(file_key)
-        || flow_common::files::is_builtin_ts_module(
-            &metadata.frozen.file_options,
-            &file_key.to_absolute(),
-        )
-    {
+    let is_builtin_ts_module = flow_common::files::is_builtin_ts_module(
+        &metadata.frozen.file_options,
+        &file_key.to_absolute(),
+    );
+    if flow_common::files::has_ts_ext(file_key) || is_builtin_ts_module {
         // .ts files are always checked, consistent with `types_checked` in `parsing_service_js`
         metadata.overridable.checked = true;
         metadata.overridable.check_jsdoc = false;
@@ -1182,6 +1181,9 @@ pub fn docblock_overrides(
         // TS `enum`s are a distinct feature from Flow Enums and are always available
         // in .ts files, regardless of the `enums` option (which gates Flow Enums).
         frozen.enable_enums = true;
+        if is_builtin_ts_module {
+            frozen.component_syntax = true;
+        }
     }
 
     metadata
@@ -1471,26 +1473,41 @@ impl<'a> Context<'a> {
             || self.inner().metadata.frozen.global_libdefs.contains(file)
     }
 
+    pub fn is_builtin_ts_module(&self, file: &FileKey) -> bool {
+        files::is_builtin_ts_module(
+            &self.inner().metadata.frozen.file_options,
+            &file.to_absolute(),
+        )
+    }
+
+    pub fn is_libdef(&self, file: &FileKey) -> bool {
+        self.is_global_libdef(file) || self.is_builtin_ts_module(file)
+    }
+
     pub fn is_lib_reason(&self, reason: &Reason) -> bool {
         reason
             .loc()
             .source()
-            .is_some_and(|file| self.is_global_libdef(file))
+            .is_some_and(|file| self.is_libdef(file))
     }
 
     pub fn is_lib_reason_def(&self, reason: &Reason) -> bool {
         reason
             .def_loc()
             .source()
-            .is_some_and(|file| self.is_global_libdef(file))
+            .is_some_and(|file| self.is_libdef(file))
     }
 
     pub fn is_global_lib_context(&self) -> bool {
         self.is_global_libdef(&self.inner().file)
     }
 
+    pub fn is_lib_context(&self) -> bool {
+        self.is_libdef(&self.inner().file)
+    }
+
     pub fn under_declaration_context(&self) -> bool {
-        self.is_global_lib_context()
+        self.is_lib_context()
             || self.inner().file.check_suffix(".flow")
             || flow_parser::file_key::has_dts_ext(self.inner().file.as_str())
             || self.in_declare_module()
@@ -1943,11 +1960,11 @@ impl<'a> Context<'a> {
         match &self.inner().metadata.frozen.verbose {
             None => false,
             Some(v) if v.focused_files.is_none() => {
-                v.enabled_during_flowlib || !self.is_global_lib_context()
+                v.enabled_during_flowlib || !self.is_lib_context()
             }
             Some(v) => {
                 let file = &self.inner().file;
-                if self.is_global_lib_context() {
+                if self.is_lib_context() {
                     v.enabled_during_flowlib
                 } else {
                     v.focused_files.as_ref().is_some_and(|files| {

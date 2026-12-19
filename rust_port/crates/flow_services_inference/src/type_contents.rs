@@ -242,7 +242,7 @@ fn errors_of_typecheck_artifacts(
         &unsuppressable_error_codes,
         &loc_of_aloc,
         &get_ast,
-        |file| cx.is_global_libdef(file),
+        |file| cx.is_libdef(file),
         &errors,
         &mut unused,
     );
@@ -255,7 +255,7 @@ fn errors_of_typecheck_artifacts(
         &unsuppressable_error_codes,
         &loc_of_aloc,
         &get_ast,
-        |file| cx.is_global_libdef(file),
+        |file| cx.is_libdef(file),
         &warnings,
         &mut unused2,
     );

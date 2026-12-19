@@ -1527,7 +1527,7 @@ fn check_methods<'a, C: crate::func_params_intf::Config>(
     x: &class_types::Class<C>,
     self_: &Type,
 ) {
-    let skip = files::has_ts_ext(cx.file()) || cx.is_global_lib_context();
+    let skip = files::has_ts_ext(cx.file()) || cx.is_lib_context();
     let mut check_method =
         |msig: &func_class_sig_types::func::Func<C>, static_: bool, name: &str, id_loc: ALoc| {
             if let Some(this_param) = func_sig::this_param(&msig.fparams) {

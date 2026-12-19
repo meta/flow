@@ -592,7 +592,7 @@ fn symbol_from_loc<'cx>(
     let current_source = env.cx.file();
     let sym_provenance = match symbol_source {
         Some(def_file) if current_source == def_file => Provenance::Local,
-        Some(def_file) if env.cx.is_global_libdef(def_file) => {
+        Some(def_file) if env.cx.is_libdef(def_file) => {
             let def_loc = ALocFuzzy(sym_def_loc.dupe());
             let imported_as = env.imported_names()?.get(&def_loc).cloned();
             // A member of a namespace prints as `NS.X`, unless the file imports it by a name.

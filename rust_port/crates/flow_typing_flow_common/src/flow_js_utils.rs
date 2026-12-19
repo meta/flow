@@ -3232,7 +3232,7 @@ pub fn add_output_generic<'cx>(
 /// Decide reason order based on UB's flavor and blamability, asking the checker which files are
 /// global libdefs.
 pub fn ordered_reasons(cx: &Context<'_>, reasons: (Reason, Reason)) -> (Reason, Reason) {
-    flow_typing_errors::flow_error::ordered_reasons(reasons, |file| cx.is_global_libdef(file))
+    flow_typing_errors::flow_error::ordered_reasons(reasons, |file| cx.is_libdef(file))
 }
 
 pub fn add_output_with_env<'cx>(
@@ -7811,7 +7811,7 @@ pub mod import_export_utils {
         mref: Userland,
     ) -> Result<Result<ModuleType, Type>, FlowJsException> {
         let env = &FlowJsEnv::entry();
-        if cx.in_declare_module() || cx.file().is_lib_file() {
+        if cx.in_declare_module() || cx.file().is_lib_file() || cx.is_builtin_ts_module(cx.file()) {
             match cx.builtin_module_opt(&mref) {
                 Some((_reason, m)) => Ok(m),
                 None => {

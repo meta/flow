@@ -146,12 +146,14 @@ fn parse_source_file(
     } else {
         options.modules_are_use_strict
     };
+    let is_builtin_lib =
+        is_lib_file || files::is_builtin_ts_module(&options.file_options, &file.to_absolute());
     let parse_options = Some(ParseOptions {
         comment_syntax: options.no_comment_syntax,
         use_strict,
         module_ref_prefix: options.haste_module_ref_prefix.dupe(),
-        oxc_type_feature_parser_rules: options.oxc_type_feature_parser_rules && !is_lib_file,
-        tsrs_checker: options.tsrs_checker && !is_lib_file,
+        oxc_type_feature_parser_rules: options.oxc_type_feature_parser_rules && !is_builtin_lib,
+        tsrs_checker: options.tsrs_checker && !is_builtin_lib,
         ..PERMISSIVE_PARSE_OPTIONS
     });
 
@@ -164,12 +166,16 @@ pub fn has_ts_global_augmentation(
     file: &FileKey,
     ast: &Program<Loc, Loc>,
 ) -> bool {
+    let is_builtin_ts_module =
+        files::is_builtin_ts_module(&options.file_options, &file.to_absolute());
     !is_lib_file
-        && (files::has_ts_ext(file)
-            || files::is_builtin_ts_module(&options.file_options, &file.to_absolute()))
+        && (files::has_ts_ext(file) || is_builtin_ts_module)
         && is_external_module(ast)
         && (has_top_level_declare_global(ast)
-            || (has_dts_ext(file.as_str()) && has_top_level_namespace_export(ast)))
+            || ((has_dts_ext(file.as_str()) || is_builtin_ts_module)
+                && has_top_level_namespace_export(ast))
+            || (is_builtin_ts_module
+                && files::builtin_ts_module_specifier(file.as_str()).is_some()))
 }
 
 pub fn parse_package_json_file(
@@ -330,8 +336,14 @@ pub fn do_parse(
             if !types_checked(options, file, docblock, is_lib_file) {
                 ParseResult::ParseSkip(ParseSkipReason::SkipNonFlowFile)
             } else {
+                let is_builtin_ts_module =
+                    files::is_builtin_ts_module(&options.file_options, &file.to_absolute());
                 let (ast, parse_errors) = parse_source_file(options, content, file, is_lib_file);
-                let ast = jsdoc_type::declare_typedefs(file, docblock.check_jsdoc(), ast);
+                let ast = jsdoc_type::declare_typedefs(
+                    file,
+                    !is_builtin_ts_module && docblock.check_jsdoc(),
+                    ast,
+                );
                 let semantic_role = if is_lib_file {
                     FileSemanticRole::GlobalLibdef
                 } else {

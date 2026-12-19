@@ -283,22 +283,44 @@ mod tests {
         }
 
         fn init_master_cx() -> Arc<MasterContext> {
-            let asts: Vec<(
+            let mut asts: Vec<(
                 flow_common::type_strictness::TypeStrictnessKind,
                 Arc<ast::Program<Loc, Loc>>,
-            )> = flow_flowlib::contents_list(flow_flowlib::BuiltinLib::Flowlib)
-                .into_iter()
-                .rev()
-                .map(|(filename, lib_content)| {
-                    let lib_file = FileKey::new(FileKeyInner::LibFile(filename.to_string()));
-                    let ast = parse_content(&lib_file, lib_content);
-                    (
-                        flow_common::type_strictness::TypeStrictnessKind::from_is_typescript(
-                            flow_common::files::has_ts_ext(&lib_file),
-                        ),
-                        Arc::new(ast),
-                    )
-                })
+            )> = Vec::new();
+            let mut ts_modules: Vec<(
+                flow_common::type_strictness::TypeStrictnessKind,
+                Arc<ast::Program<Loc, Loc>>,
+            )> = Vec::new();
+            for (filename, lib_content) in
+                flow_flowlib::contents_list(flow_flowlib::BuiltinLib::Flowlib)
+                    .into_iter()
+                    .rev()
+            {
+                let lib_file = FileKey::new(FileKeyInner::LibFile(filename.to_string()));
+                let ast = Arc::new(parse_content(&lib_file, lib_content));
+                let strictness_kind =
+                    flow_common::type_strictness::TypeStrictnessKind::from_is_typescript(
+                        flow_common::files::has_ts_ext(&lib_file),
+                    );
+                if flow_common::files::has_builtin_ts_module_name(filename) {
+                    ts_modules.push((strictness_kind, ast));
+                } else {
+                    asts.push((strictness_kind, ast));
+                }
+            }
+            ts_modules.reverse();
+            let no_module_augmentations = std::collections::BTreeMap::new();
+            let source_modules: Vec<_> = ts_modules
+                .iter()
+                .map(
+                    |(strictness_kind, ast)| flow_type_sig::type_sig_utils::BuiltinSourceModule {
+                        ast,
+                        strictness_kind: *strictness_kind,
+                        module_augmentations: &no_module_augmentations,
+                        own_signature: None,
+                        augmented: false,
+                    },
+                )
                 .collect();
             let sig_opts = TypeSigOptions {
                 munge: false,
@@ -322,8 +344,13 @@ mod tests {
                 is_lib_file: true,
                 object_this: false,
             };
-            let (_, master_cx) =
-                merge::merge_lib_files(&sig_opts, Arc::default(), &asts, &[], &Default::default());
+            let (_, master_cx) = merge::merge_lib_files(
+                &sig_opts,
+                Arc::default(),
+                &asts,
+                &source_modules,
+                &Default::default(),
+            );
             Arc::new(master_cx)
         }
 

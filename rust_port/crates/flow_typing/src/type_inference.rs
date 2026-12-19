@@ -863,7 +863,7 @@ fn initialize_env_with_mode<'cx>(
         };
         let react_jsx = matches!(cx.jsx(), JsxMode::JsxReact);
         let is_ambient_file = cx.file().is_lib_file()
-            || cx.is_global_lib_context()
+            || cx.is_lib_context()
             || cx.file().check_suffix(".flow")
             || flow_parser::file_key::has_dts_ext(cx.file().as_str());
         let (name_def_graph, ast_hint_map) = match name_def::find_defs(

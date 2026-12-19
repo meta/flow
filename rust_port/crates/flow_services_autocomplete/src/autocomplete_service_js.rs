@@ -2818,7 +2818,7 @@ fn applicable_error_codes(
     for err in cx.errors().iter() {
         let intermediate =
             intermediate_error::make_intermediate_error(loc_of_aloc, false, err, |file| {
-                cx.is_global_libdef(file)
+                cx.is_libdef(file)
             });
         let printable = intermediate_error::to_printable_error(
             loc_of_aloc,

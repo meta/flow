@@ -49,8 +49,11 @@ impl TypeSigOptions {
         file: &FileKey,
         is_lib_file: bool,
     ) -> Self {
-        let munge = options.munge_underscores && !prevent_munge;
-        let enable_component_syntax = options.component_syntax || is_lib_file;
+        let is_builtin_ts_module =
+            flow_common::files::is_builtin_ts_module(&options.file_options, &file.to_absolute());
+        let munge = options.munge_underscores && !prevent_munge && !is_builtin_ts_module;
+        let enable_component_syntax =
+            options.component_syntax || is_lib_file || is_builtin_ts_module;
         // NOTE: This is a Facebook-specific hack that makes the signature verifier and generator
         // recognize and process a custom `keyMirror` function that makes an enum out of the keys
         // of an object.
@@ -78,15 +81,22 @@ impl TypeSigOptions {
             enable_custom_error: options.enable_custom_error,
             // TS enums (.ts/.d.ts) are a distinct feature from Flow Enums and are always
             // available, independent of the `enums` option which gates Flow Enums.
-            enable_enums: options.enums || flow_common::files::has_ts_ext(file),
+            enable_enums: options.enums
+                || flow_common::files::has_ts_ext(file)
+                || is_builtin_ts_module,
             enable_component_syntax,
             component_syntax_enabled_in_config: options.component_syntax,
-            enable_ts_syntax: options.ts_syntax || flow_common::files::has_ts_ext(file),
+            enable_ts_syntax: options.ts_syntax
+                || flow_common::files::has_ts_ext(file)
+                || is_builtin_ts_module,
             enable_records: options.enable_records,
             for_builtins: false,
             is_ts_file: flow_common::files::has_ts_ext(file),
             is_dts_file: has_dts_ext(file.as_str()),
-            check_jsdoc: check_jsdoc && !is_lib_file && !flow_common::files::has_ts_ext(file),
+            check_jsdoc: check_jsdoc
+                && !is_lib_file
+                && !is_builtin_ts_module
+                && !flow_common::files::has_ts_ext(file),
             ts_augmentation_support: true,
             is_lib_file,
             object_this: options.object_this,

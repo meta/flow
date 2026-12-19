@@ -44,6 +44,10 @@ use crate::ty::types_of_utility;
 use crate::ty_printer::better_quote;
 use crate::ty_printer::property_key_quotes_needed;
 use crate::ty_printer::utf8_escape;
+use crate::ty_symbol::ImportMode;
+use crate::ty_symbol::ImportedIdent;
+use crate::ty_symbol::Provenance;
+use crate::ty_symbol::RemoteInfo;
 use crate::ty_symbol::Symbol;
 
 pub type AstType = ast::types::Type<Loc, Loc>;
@@ -73,6 +77,20 @@ fn id_from_symbol<L>(sym: &Symbol<L>) -> AstIdentifier {
         FlowSmolStr::new("__Anonymous__")
     } else {
         sym.sym_name.dupe()
+    };
+    id_from_string(&name)
+}
+
+fn type_id_from_symbol<L>(sym: &Symbol<L>) -> AstIdentifier {
+    let name = if sym.sym_anonymous {
+        FlowSmolStr::new("__Anonymous__")
+    } else {
+        match &sym.sym_provenance {
+            Provenance::Library(RemoteInfo {
+                imported_as: Some(ImportedIdent(_, local_name, ImportMode::TypeMode)),
+            }) => FlowSmolStr::new(local_name.as_str()),
+            _ => sym.sym_name.dupe(),
+        }
     };
     id_from_string(&name)
 }
@@ -427,7 +445,7 @@ impl Serializer {
     }
 
     fn generic_type<L: Dupe>(&self, x: &Symbol<L>, targs: Option<&[Arc<Ty<L>>]>) -> AstType {
-        let id = id_from_symbol(x);
+        let id = type_id_from_symbol(x);
         let targs = targs.map(|ts| self.type_arguments(ts));
         mk_generic_type(id, targs)
     }

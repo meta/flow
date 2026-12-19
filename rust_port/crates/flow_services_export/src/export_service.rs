@@ -436,6 +436,12 @@ fn index_file(
     if let flow_parser::file_key::FileKeyInner::ResourceFile(_) = file_key.inner() {
         return;
     }
+    if file_key
+        .as_str()
+        .starts_with(flow_parser::file_key::FLOWLIB_MARKER)
+    {
+        return;
+    }
 
     if let Some(old_parse) = transaction.get_typed_parse_committed(file_key) {
         let old_imports = old_parse.imports_unsafe();

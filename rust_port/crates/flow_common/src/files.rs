@@ -878,14 +878,23 @@ pub fn ordered_and_unordered_lib_paths(options: &FileOptions) -> Vec<String> {
     libs
 }
 
-/// The bundled TypeScript libraries that are modules. Their `.js` names keep their declarations
-/// Flow-strict, but like the bundled `.d.ts` files they are TypeScript source files.
-const BUILTIN_TS_MODULES: &[&str] = &["lib.es2025.iterator.js"];
+/// The bundled TypeScript/Flow libraries that are external modules. Their `.js` names keep their
+/// declarations Flow-strict, and an optional specifier registers the module's exports as a builtin
+/// module (such as `"react"`).
+const BUILTIN_TS_MODULES: &[(&str, Option<&str>)] = &[("lib.es2025.iterator.js", None)];
 
 pub fn has_builtin_ts_module_name(path: &str) -> bool {
     Path::new(path)
         .file_name()
-        .is_some_and(|name| BUILTIN_TS_MODULES.iter().any(|module| name == *module))
+        .is_some_and(|name| BUILTIN_TS_MODULES.iter().any(|(module, _)| name == *module))
+}
+
+pub fn builtin_ts_module_specifier(path: &str) -> Option<&'static str> {
+    let name = Path::new(path).file_name()?.to_str()?;
+    BUILTIN_TS_MODULES
+        .iter()
+        .find_map(|(module, specifier)| (*module == name).then_some(*specifier))
+        .flatten()
 }
 
 pub fn is_builtin_ts_module(options: &FileOptions, path: &str) -> bool {

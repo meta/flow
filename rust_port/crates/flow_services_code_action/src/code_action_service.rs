@@ -787,9 +787,8 @@ fn refactor_match_coded_like_switch(
     if cx.enable_pattern_matching()
         && (include_quick_fixes(only) || include_rewrite_refactors(only))
         && cx.errors().exists(|error| {
-            let intermediate = make_intermediate_error(loc_of_aloc, false, error, |file| {
-                cx.is_global_libdef(file)
-            });
+            let intermediate =
+                make_intermediate_error(loc_of_aloc, false, error, |file| cx.is_libdef(file));
             Loc::contains(&intermediate.loc, &loc)
         })
     {

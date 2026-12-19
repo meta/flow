@@ -409,6 +409,17 @@ macro_rules! impl_jsdoc_documentation_searcher {
                 ast_visitor::declare_function_default(self, loc, decl)
             }
 
+            fn declare_component(
+                &mut self,
+                loc: &'ast Loc,
+                decl: &'ast ast::statement::DeclareComponent<Loc, Loc>,
+            ) -> Result<(), $err> {
+                let comments = decl.comments.as_ref();
+                self.$find_method(loc, comments)?;
+                self.$find_method(&decl.id.loc, comments)?;
+                ast_visitor::declare_component_default(self, loc, decl)
+            }
+
             fn declare_export_declaration(
                 &mut self,
                 loc: &'ast Loc,

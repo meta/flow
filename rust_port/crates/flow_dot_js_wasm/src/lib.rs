@@ -619,11 +619,7 @@ fn init_builtins(params: &Value) -> Result<Value, String> {
                 // Like the CLI, read the bundled TypeScript modules as source files that augment
                 // the global scope.
                 let is_ts_module = flow_common::files::has_builtin_ts_module_name(filename);
-                let file_key = FileKey::new(if is_ts_module {
-                    FileKeyInner::SourceFile(filename.to_string())
-                } else {
-                    FileKeyInner::LibFile(filename.to_string())
-                });
+                let file_key = FileKey::new(FileKeyInner::LibFile(filename.to_string()));
                 let strictness_kind =
                     flow_common::type_strictness::TypeStrictnessKind::from_is_typescript(
                         flow_common::files::has_ts_ext(&file_key),
@@ -644,10 +640,11 @@ fn init_builtins(params: &Value) -> Result<Value, String> {
         .into_iter()
         .map(|(_, strictness_kind, parsed)| (strictness_kind, parsed.ast))
         .collect();
-    let ts_modules: Vec<_> = ts_modules
+    let mut ts_modules: Vec<_> = ts_modules
         .into_iter()
         .map(|(_, strictness_kind, parsed)| (strictness_kind, parsed.ast))
         .collect();
+    ts_modules.reverse();
     let no_module_augmentations = BTreeMap::new();
     let source_modules: Vec<_> = ts_modules
         .iter()

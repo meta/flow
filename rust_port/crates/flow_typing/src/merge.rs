@@ -1424,7 +1424,7 @@ fn detect_import_export_errors<'cx>(
         flow_js_utils::add_output_non_speculating(cx, msg);
     }
     #[cfg(fbcode_build)]
-    if cx.package_boundary() && !cx.is_global_lib_context() {
+    if cx.package_boundary() && !cx.is_lib_context() {
         detect_package_boundary_imports(cx, file_sig);
     }
 }
@@ -1720,11 +1720,11 @@ fn check_multiplatform_conformance<'cx>(
                             .module_reason
                             .def_loc()
                             .source()
-                            .is_some_and(|f| cx.is_global_libdef(f)),
+                            .is_some_and(|f| cx.is_libdef(f)),
                         Err(t) => reason_of_t(t)
                             .def_loc()
                             .source()
-                            .is_some_and(|f| cx.is_global_libdef(f)),
+                            .is_some_and(|f| cx.is_libdef(f)),
                     };
                     if is_global_libdef {
                         return Ok(());
@@ -2300,7 +2300,7 @@ pub fn post_merge_checks<'cx>(
 ) -> Result<(), JobError> {
     force_lazy_tvars(cx)?;
     check_react_rules_fn(cx, tast)?;
-    if !cx.is_global_lib_context() {
+    if !cx.is_lib_context() {
         check_multiplatform_conformance(cx, ast, tast)?;
     }
     check_polarity_fn(cx)?;

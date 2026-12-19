@@ -159,7 +159,8 @@ pub fn get_target_filename_set(
             let s = f.to_absolute();
             let is_valid_path = flow_common::files::is_valid_path(options, &s);
             let (is_ignored, _) = flow_common::files::is_ignored(options, &s);
-            let is_lib = flow_common::files::is_configured_lib_file(options, &s);
+            let is_lib = flow_common::files::is_configured_lib_file(options, &s)
+                || flow_common::files::is_in_flowlib(options, &s);
             is_valid_path && (all || !is_ignored) && !is_lib
         })
         .collect()
