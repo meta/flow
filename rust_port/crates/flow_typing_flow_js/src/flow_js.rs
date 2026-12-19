@@ -31,7 +31,6 @@ use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::ReasonDesc;
 use flow_common::reason::VirtualReasonDesc;
 use flow_common::subst_name;
 use flow_common::subst_name::SubstName;

@@ -948,19 +948,10 @@ fn check_implements_rec<'cx>(
                                 }
                             }
                             _ => {
-                                let repos_trace = DepthTrace::rec_trace(trace);
-                                let super_t = reposition_reason(
-                                    cx,
-                                    env,
-                                    Some(repos_trace),
-                                    reason_inst,
-                                    false,
-                                    &super_t,
-                                )?;
                                 check_implements_rec(
                                     cx,
                                     env,
-                                    repos_trace,
+                                    DepthTrace::rec_trace(trace),
                                     use_op,
                                     &super_t,
                                     implementor,
@@ -1051,13 +1042,11 @@ struct ExtendsSearch<'a> {
     upper: &'a Type,
 }
 
-/// A prototype chain [check_extends] goes up: the type it goes on with, which is repositioned at
-/// `repos` where it is the super of an instance, the alternatives it has left and the chain it has
-/// followed so far ([ChainAlternative]). It goes on under `env`, which holds the instances the
-/// search has `gone_on` to so far, past the type it started from.
+/// A prototype chain [check_extends] goes up: the type it goes on with, the alternatives it has
+/// left and the chain it has followed so far ([ChainAlternative]). It goes on under `env`, which
+/// holds the instances the search has `gone_on` to so far, past the type it started from.
 struct ExtendsStep {
     t: Type,
-    repos: Option<Reason>,
     alternatives: Rc<[ChainAlternative]>,
     chain: Chain,
     env: FlowJsEnv,
@@ -1088,7 +1077,6 @@ pub(super) fn check_extends<'cx>(
     };
     let mut steps = vec![ExtendsStep {
         t: t.dupe(),
-        repos: None,
         alternatives: Rc::from([]),
         chain: Chain::new(),
         env: env.dupe(),
@@ -1102,10 +1090,6 @@ pub(super) fn check_extends<'cx>(
         recursion_check::check(cx, trace)?;
         for l in possible_concrete_types_for_extends(cx, env, Some(trace), &search.reason, &step.t)?
         {
-            let l = match &step.repos {
-                Some(repos) => reposition_reason(cx, env, Some(trace), repos, false, &l)?,
-                None => l,
-            };
             search.go_on(cx, env, trace, &l, &step, &mut steps)?;
         }
     }
@@ -1125,21 +1109,18 @@ impl ExtendsSearch<'_> {
         steps: &mut Vec<ExtendsStep>,
     ) -> Result<(), FlowJsException> {
         let use_op = self.use_op;
-        let next_step = |t: Type,
-                         repos: Option<Reason>,
-                         alternatives,
-                         chain,
-                         env: &FlowJsEnv,
-                         preserve_call_result: bool| ExtendsStep {
-            t,
-            repos,
-            alternatives,
-            chain,
-            env: env.dupe(),
-            gone_on: true,
-            preserve_call_result,
-            trace,
-        };
+        let next_step =
+            |t: Type, alternatives, chain, env: &FlowJsEnv, preserve_call_result: bool| {
+                ExtendsStep {
+                    t,
+                    alternatives,
+                    chain,
+                    env: env.dupe(),
+                    gone_on: true,
+                    preserve_call_result,
+                    trace,
+                }
+            };
         match l.deref() {
             // The first member of an intersection is searched first, and the others are
             // alternatives.
@@ -1155,7 +1136,6 @@ impl ExtendsSearch<'_> {
                         .collect();
                     steps.push(next_step(
                         first.dupe(),
-                        None,
                         alternatives,
                         step.chain.dupe(),
                         env,
@@ -1345,7 +1325,6 @@ impl ExtendsSearch<'_> {
                     ) {
                         steps.push(next_step(
                             next,
-                            Some(reason.dupe()),
                             combined.into(),
                             chain,
                             env,
@@ -1369,7 +1348,6 @@ impl ExtendsSearch<'_> {
                     ));
                     steps.push(next_step(
                         null_t,
-                        None,
                         step.alternatives.dupe(),
                         step.chain.dupe(),
                         env,
@@ -1399,7 +1377,6 @@ impl ExtendsSearch<'_> {
                     {
                         steps.push(next_step(
                             Type::new(TypeInner::ObjProtoT(reason.dupe())),
-                            None,
                             step.alternatives.dupe(),
                             step.chain.dupe(),
                             env,
@@ -1426,11 +1403,8 @@ impl ExtendsSearch<'_> {
                     &obj.proto_t,
                     !step.alternatives.is_empty(),
                 ) {
-                    let repositioned =
-                        reposition(cx, env, Some(trace), lreason.loc().dupe(), None, None, next)?;
                     steps.push(next_step(
-                        repositioned,
-                        None,
+                        next,
                         step.alternatives.dupe(),
                         chain,
                         env,
@@ -1442,7 +1416,6 @@ impl ExtendsSearch<'_> {
                 for static_ in get_statics(cx, env, Some(trace), use_op, reason, instance)? {
                     steps.push(next_step(
                         static_,
-                        None,
                         step.alternatives.dupe(),
                         step.chain.dupe(),
                         env,
@@ -1456,7 +1429,6 @@ impl ExtendsSearch<'_> {
             {
                 steps.push(next_step(
                     next.t.dupe(),
-                    None,
                     rest.into(),
                     step.chain.resume(&next.chain),
                     env,

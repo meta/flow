@@ -924,16 +924,8 @@ fn resolve_concrete_spread<'cx>(
     // tuple, so a nominal type there, such as a stuck evaluation, is seen as its upper
     // bound.
     let (lt, generic, bounded) = match l.deref() {
-        TypeInner::GenericT(
-            deref!(GenericTData {
-                bound,
-                id,
-                reason: gen_reason,
-                ..
-            }),
-        ) => {
-            let repos = reposition_reason(cx, env, None, gen_reason, false, bound)?;
-            (repos, Some(id.clone()), true)
+        TypeInner::GenericT(deref!(GenericTData { bound, id, .. })) => {
+            (bound.dupe(), Some(id.clone()), true)
         }
         TypeInner::NominalT { nominal_type, .. }
             if tuple_type_inexact.is_some()

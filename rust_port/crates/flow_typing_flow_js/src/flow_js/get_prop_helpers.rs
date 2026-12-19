@@ -576,19 +576,16 @@ fn private_member_access_of_concrete<'cx>(
         // to look at the static member of the instance. Instead, we just flip the boolean flag to
         // true, indicating that the access on the instance should look at the private static fields
         // instead of the private instance fields.
-        (TypeInner::DefT(reason, deref!(DefTInner::ClassT(instance))), _) => {
-            let instance = reposition_reason(cx, env, Some(trace), reason, false, instance)?;
-            private_member_access(
-                cx,
-                env,
-                Some(trace),
-                &instance,
-                &PrivateMemberAccess {
-                    static_: true,
-                    ..access.clone()
-                },
-            )
-        }
+        (TypeInner::DefT(_, deref!(DefTInner::ClassT(instance))), _) => private_member_access(
+            cx,
+            env,
+            Some(trace),
+            instance,
+            &PrivateMemberAccess {
+                static_: true,
+                ..access.clone()
+            },
+        ),
         // Only a read looks up the field on the wrapper. A failed lookup contributes
         // nothing to the other branches of a union, unlike an incompatible receiver.
         (TypeInner::DefT(reason, def), PrivateMemberAction::Get(_))

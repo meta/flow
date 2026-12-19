@@ -2646,17 +2646,7 @@ fn elem_at_key<'cx>(
         }
         (_, AnyT(_, _) | PlaceholderT(_), _) => {
             let value = flow_js_utils::any_result(obj, reason.dupe());
-            perform_elem_action(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                false,
-                reason,
-                obj,
-                &value,
-                action,
-            )?;
+            perform_elem_action(cx, env, trace, use_op.dupe(), false, obj, &value, action)?;
         }
         (_, DefT(reason_tup, deref!(ArrT(arrtype))), _) => {
             if elem_of_array(
@@ -2827,17 +2817,7 @@ fn elem_of_array<'cx>(
                 Some(dro) => mk_react_dro(cx, use_op.dupe(), dro, value),
                 None => value,
             };
-            perform_elem_action(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                false,
-                reason,
-                obj,
-                &value,
-                action,
-            )?;
+            perform_elem_action(cx, env, trace, use_op.dupe(), false, obj, &value, action)?;
         }
         DefT(_, def_t_l) if flow_js_utils::is_array_index_key(def_t_l.deref()) => {
             // An int-like string key indexes the array just like the equivalent
@@ -2874,9 +2854,7 @@ fn elem_of_array<'cx>(
                 Some(dro) if read_action => mk_react_dro(cx, use_op_out.dupe(), dro, value),
                 _ => value,
             };
-            perform_elem_action(
-                cx, env, trace, use_op_out, is_tuple, reason, obj, &value, action,
-            )?;
+            perform_elem_action(cx, env, trace, use_op_out, is_tuple, obj, &value, action)?;
         }
         // A string-literal key that is not an array index reads a named property
         // off the array's object shape, e.g. `arr['map']` or

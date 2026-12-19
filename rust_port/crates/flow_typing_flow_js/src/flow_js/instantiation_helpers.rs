@@ -320,7 +320,7 @@ pub(super) fn instantiate_this_class<'cx>(
             let result = instances
                 .union_opt(reason_tapp.dupe())
                 .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_tapp));
-            continue_repos(cx, &env, trace, reason_tapp, false, &result, k)
+            continue_(cx, &env, trace, &result, k)
         }
     }
 }

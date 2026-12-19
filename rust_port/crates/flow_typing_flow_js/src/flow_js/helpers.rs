@@ -696,11 +696,10 @@ pub(super) fn narrow_bound<'cx>(
         None => None,
     };
     let t = match t {
-        Some(t) => reposition_reason(cx, env, Some(trace), reason, false, &t)?,
+        Some(t) => t,
         None => {
             let narrowed = type_collector::TypeCollector::create();
-            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            narrow(cx, &bound_env, &repos_bound, &narrowed)?;
+            narrow(cx, &bound_env, bound, &narrowed)?;
             let t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &narrowed);
             if let Some(key) = cache_key {
                 flow_cache::narrowing::add(cx, bounded_id.clone(), bound.dupe(), key, t.dupe());
@@ -855,14 +854,13 @@ pub(super) fn wait_for_concrete_bound<'cx>(
     bounded_id: &BoundedId,
     cont: &BoundedCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
-    let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
     seal_generic(
         cx,
         env,
         trace,
         reason,
         bounded_id,
-        &repos_bound,
+        bound,
         |cx, env, trace, sealed| cont(cx, env, trace, sealed),
     )?;
     Ok(true)
@@ -905,8 +903,7 @@ pub(super) fn on_distributed_bound<'cx>(
     if !is_concrete(bound) {
         wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, op)?;
     } else if !distribute_union(cx, env, trace, reason, bound, bounded_id, op)? {
-        let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-        op(cx, env, trace, &repos_bound)?;
+        op(cx, env, trace, bound)?;
     }
     Ok(())
 }
@@ -1052,8 +1049,7 @@ pub(super) fn handle_bounded_sub_t<'cx>(
             TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. })
         ) =>
         {
-            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            cont(cx, env, trace, &repos_bound)?;
+            cont(cx, env, trace, bound)?;
             Ok(true)
         }
         _ if let Some(t_out) = type_util::non_maybe_members(u) => {
@@ -1206,8 +1202,7 @@ pub(super) fn handle_bounded<'cx>(
                 | ConcretizationKind::ConcretizeForTestProp,
             ..
         } => {
-            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            rec_flow(cx, env, trace, (&repos_bound, u))?;
+            rec_flow(cx, env, trace, (bound, u))?;
             Ok(true)
         }
         // A computed object key keeps its identity, over each member of a union bound.
@@ -1502,15 +1497,11 @@ pub(super) fn handle_bounded<'cx>(
 /// a placeholder bounded by `mixed`.
 pub(super) fn derive_placeholder<'cx>(
     cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
     tvar: &PlaceholderTData,
     use_reason: &Reason,
     bound_of: &dyn Fn(&mut Context<'cx>, Type) -> Result<Type, FlowJsException>,
 ) -> Result<Type, FlowJsException> {
-    let PlaceholderTData { reason, bound, .. } = tvar;
-    let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-    let bound = match bound_of(cx, repos_bound) {
+    let bound = match bound_of(cx, tvar.bound.dupe()) {
         Ok(t) => t,
         Err(FlowJsException::SpeculationSingletonError) => mixed_t::make(use_reason.dupe()),
         Err(e) => return Err(e),
@@ -1535,7 +1526,6 @@ pub(super) fn handle_placeholder<'cx>(
     tvar: &PlaceholderTData,
     u: &ConcretizeTData,
 ) -> Result<bool, FlowJsException> {
-    let PlaceholderTData { reason, .. } = tvar;
     match u {
         _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
         // A restrictive check sees a placeholder as `mixed`. A property read would otherwise be
@@ -1577,8 +1567,7 @@ pub(super) fn handle_placeholder<'cx>(
             ..
         } => {
             let bound = env.placeholder_bound(tvar);
-            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
-            rec_flow(cx, env, trace, (&repos_bound, u))?;
+            rec_flow(cx, env, trace, (&bound, u))?;
             Ok(true)
         }
         _ => Ok(false),
@@ -2212,16 +2201,13 @@ pub(super) fn perform_elem_action<'cx>(
     trace: DepthTrace,
     use_op: UseOp,
     restrict_deletes: bool,
-    reason_op: &Reason,
     l: &Type,
     value: &Type,
     action: &ElemAction<Cx>,
 ) -> Result<(), FlowJsException> {
     match (action, restrict_deletes) {
         (ElemAction::ReadElem(deref!(ReadElemData { tout, .. })), _) => {
-            let loc = reason_op.loc().dupe();
-            let value = reposition(cx, env, Some(trace), loc, None, None, value.dupe())?;
-            let value = eval_top_level_eval_t(cx, env, trace, None, value)?;
+            let value = eval_top_level_eval_t(cx, env, trace, None, value.dupe())?;
             tout.add(value);
         }
         (
@@ -2746,20 +2732,13 @@ pub(super) fn get_statics<'cx>(
     for l in &instances {
         match l.deref() {
             TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst_t))) => {
-                statics.add(reposition_reason(
-                    cx,
-                    env,
-                    trace,
-                    reason_op,
-                    false,
-                    &inst_t.static_,
-                )?);
+                statics.add(inst_t.static_.dupe());
             }
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
                 statics.add(flow_js_utils::any_result(l, reason_op.dupe()));
             }
             TypeInner::ObjProtoT(_) => {
-                statics.add(reposition_reason(cx, env, trace, reason_op, false, l)?);
+                statics.add(l.dupe());
             }
             TypeInner::IntersectionT(_, rep) => {
                 let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
@@ -2817,41 +2796,6 @@ pub(super) fn get_statics<'cx>(
         }
     }
     Ok(statics.collect_to_vec())
-}
-
-pub(super) fn reposition_reason<'cx>(
-    _cx: &mut Context<'cx>,
-    _env: &FlowJsEnv,
-    _trace: Option<DepthTrace>,
-    _reason: &Reason,
-    _use_desc: bool,
-    t: &Type,
-) -> Result<Type, FlowJsException> {
-    Ok(t.dupe())
-}
-
-pub(super) fn reposition<'cx>(
-    _cx: &mut Context<'cx>,
-    _env: &FlowJsEnv,
-    _trace: Option<DepthTrace>,
-    _loc: ALoc,
-    _desc: Option<Option<&ReasonDesc>>,
-    _annot_loc: Option<ALoc>,
-    t: Type,
-) -> Result<Type, FlowJsException> {
-    Ok(t)
-}
-
-pub(super) fn reposition_for_flow<'cx>(
-    _cx: &mut Context<'cx>,
-    _env: &FlowJsEnv,
-    _trace: Option<DepthTrace>,
-    _loc: ALoc,
-    _desc: Option<Option<&ReasonDesc>>,
-    _annot_loc: Option<ALoc>,
-    t: Type,
-) -> Result<Type, FlowJsException> {
-    Ok(t)
 }
 
 pub(super) fn get_builtin_type<'cx>(
@@ -3581,42 +3525,6 @@ pub(super) fn continue_<'cx>(
     }
 }
 
-pub(super) fn continue_repos<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    reason: &Reason,
-    use_desc: bool,
-    t: &Type,
-    cont: &Cont,
-) -> Result<(), FlowJsException> {
-    match cont {
-        Cont::Lower(use_op, l) => {
-            let repos_t = reposition_reason(cx, env, Some(trace), reason, use_desc, t)?;
-            rec_flow_t(cx, env, trace, use_op.dupe(), (l, &repos_t))
-        }
-        Cont::Upper(use_op, u) => {
-            let repos_t = reposition_reason(cx, env, Some(trace), reason, use_desc, t)?;
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&repos_t, u))
-        }
-        Cont::Collect(collector) => {
-            collector.add(reposition_reason(
-                cx,
-                env,
-                Some(trace),
-                reason,
-                use_desc,
-                t,
-            )?);
-            Ok(())
-        }
-        Cont::Concretize(u) => {
-            let repos_t = reposition_reason(cx, env, Some(trace), reason, use_desc, t)?;
-            rec_flow(cx, env, trace, (&repos_t, u))
-        }
-    }
-}
-
 pub(super) fn type_app_variance_check<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3964,10 +3872,7 @@ pub(super) fn flow_repositioned_lower<'cx>(
                 let t = cx.resolve_tvar(tvar.id() as i32);
                 flow_repositioned_lower(cx, &env, trace, reason, &t, &cont)
             }
-            _ => {
-                let repos = reposition_reason(cx, &env, Some(trace), reason, false, &t)?;
-                continue_(cx, &env, trace, &repos, cont)
-            }
+            _ => continue_(cx, &env, trace, &t, cont),
         },
     )
 }
@@ -4014,7 +3919,7 @@ pub(super) fn flow_to_repositioned_upper<'cx>(
                 flow_to_repositioned_upper(cx, &env, trace, reason, use_desc, use_op, l, &t)
             }
             _ => {
-                let u = repositioned_upper(cx, &env, trace, reason, use_desc, &t)?;
+                let u = repositioned_upper(&env, reason, use_desc, &t);
                 rec_flow_t(cx, &env, trace, use_op.dupe(), (l, &u))
             }
         },
@@ -4025,14 +3930,7 @@ pub(super) fn flow_to_repositioned_upper<'cx>(
 /// does. Kept out of line, so that its frame is not on the stack while the lower bound flows into
 /// the result.
 #[inline(never)]
-fn repositioned_upper<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    reason: &Reason,
-    use_desc: bool,
-    t: &Type,
-) -> Result<Type, FlowJsException> {
+fn repositioned_upper(env: &FlowJsEnv, reason: &Reason, use_desc: bool, t: &Type) -> Type {
     let repos_union = |r: &Reason, rep: &union_rep::UnionRep| {
         let in_implicit = env.in_implicit_instantiation();
         let rep = rep.ident_map(false, |t| annot(in_implicit, use_desc, t));
@@ -4049,7 +3947,7 @@ fn repositioned_upper<'cx>(
     match t.deref() {
         TypeInner::UnionT(r, rep) => {
             let (r, rep) = repos_union(r, rep);
-            Ok(Type::new(TypeInner::UnionT(r, rep)))
+            Type::new(TypeInner::UnionT(r, rep))
         }
         TypeInner::DefT(r, def_t)
             if let DefTInner::RendersT(form, elem) = def_t.deref()
@@ -4060,7 +3958,7 @@ fn repositioned_upper<'cx>(
                 && let TypeInner::UnionT(_, rep) = renders_structural_type.deref() =>
         {
             let (r, rep) = repos_union(r, rep);
-            Ok(Type::new(TypeInner::DefT(
+            Type::new(TypeInner::DefT(
                 r.dupe(),
                 DefT::new(DefTInner::RendersT(
                     Rc::new(CanonicalRendersForm::StructuralRenders {
@@ -4069,9 +3967,9 @@ fn repositioned_upper<'cx>(
                     }),
                     elem.dupe(),
                 )),
-            )))
+            ))
         }
-        _ => reposition_reason(cx, env, Some(trace), reason, use_desc, t),
+        _ => t.dupe(),
     }
 }
 
@@ -4749,7 +4647,6 @@ fn obj_rest_of_concrete<'cx>(
             let include_proto = matches!(inst.inst_kind, InstanceKind::InterfaceKind { .. })
                 && (include_interface_proto || inst.strictness_kind.is_typescript_loose());
             // Spread fields from super into an object
-            let super_ = reposition_reason(cx, env, Some(trace), reason, false, &inst_t.super_)?;
             let obj_super = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_op.dupe(),
@@ -4759,7 +4656,7 @@ fn obj_rest_of_concrete<'cx>(
                         env,
                         Some(trace),
                         reason_op,
-                        &super_,
+                        &inst_t.super_,
                         &ObjRest {
                             props: rest.props.dupe(),
                             id: flow_common::reason::mk_id() as i32,
@@ -4968,28 +4865,16 @@ pub(super) fn get_proto<'cx>(
     t: &Type,
     protos: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let add_repositioned = |cx: &mut Context<'cx>, proto_t: &Type| -> Result<(), FlowJsException> {
-        protos.add(reposition_for_flow(
-            cx,
-            env,
-            trace,
-            reason_op.loc().dupe(),
-            None,
-            None,
-            proto_t.dupe(),
-        )?);
-        Ok(())
-    };
     for l in possible_concrete_types_for_get_proto(cx, env, trace, reason_op, t)? {
         match l.deref() {
             // TODO: Fix for InstanceT (and ClassT).
             // The __proto__ object of an instance is an ObjT having the properties in
             // insttype.methods_tmap, not the super instance.
             TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst_t))) => {
-                add_repositioned(cx, &inst_t.super_)?;
+                protos.add(inst_t.super_.dupe());
             }
             TypeInner::DefT(_, deref!(DefTInner::ObjT(obj))) => {
-                add_repositioned(cx, &obj.proto_t)?;
+                protos.add(obj.proto_t.dupe());
             }
             TypeInner::ObjProtoT(_) => protos.add(null::why(reason_op.dupe())),
             TypeInner::FunProtoT(reason) => protos.add(Type::new(TypeInner::ObjProtoT(

@@ -118,14 +118,6 @@ fn object_kit_concrete<'cx>(
         // No solve infers a placeholder: what the tool gives for it is a placeholder too.
         (PlaceholderT(placeholder), _, _) => {
             if let object::Tool::SpreadOperand(data) = tool {
-                let repos_bound = helpers::reposition_reason(
-                    cx,
-                    env,
-                    Some(trace),
-                    &placeholder.reason,
-                    false,
-                    &placeholder.bound,
-                )?;
                 let derived = object_kit::spread_placeholder(
                     cx,
                     env,
@@ -134,45 +126,34 @@ fn object_kit_concrete<'cx>(
                     reason_op,
                     resolve_tool,
                     data,
-                    repos_bound,
+                    placeholder.bound.dupe(),
                     placeholder.reached,
                 )?;
                 data.collector
                     .push(object::spread::OperandOutcome::ShortCircuit(derived));
                 return Ok(());
             }
-            let derived = derive_placeholder(
-                cx,
-                env,
-                trace,
-                placeholder,
-                reason_op,
-                &|cx, repos_bound| {
-                    tvar_resolver::collect_and_fully_resolve_where(
+            let derived = derive_placeholder(cx, placeholder, reason_op, &|cx, bound| {
+                tvar_resolver::collect_and_fully_resolve_where(cx, reason_op.dupe(), |cx, rigid| {
+                    speculation_kit::try_singleton_custom_throw_on_failure(
                         cx,
-                        reason_op.dupe(),
-                        |cx, rigid| {
-                            speculation_kit::try_singleton_custom_throw_on_failure(
+                        env,
+                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            object_kit(
                                 cx,
                                 env,
-                                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                    object_kit(
-                                        cx,
-                                        env,
-                                        Some(trace),
-                                        use_op,
-                                        reason_op,
-                                        resolve_tool,
-                                        tool,
-                                        &repos_bound,
-                                        rigid,
-                                    )
-                                }),
+                                Some(trace),
+                                use_op,
+                                reason_op,
+                                resolve_tool,
+                                tool,
+                                &bound,
+                                rigid,
                             )
-                        },
+                        }),
                     )
-                },
-            )?;
+                })
+            })?;
             tout.add(derived);
         }
         // A mapped type over a generic bounded by `mixed` maps its keys, `keyof` it, as an indexer.
