@@ -2391,7 +2391,7 @@ pub fn object_type_method_signature(t: &Type) -> Type {
 
     match t.deref() {
         TypeInner::DefT(r, def_t) => match def_t.deref() {
-            DefTInner::FunT(statics, ft) => Type::new(TypeInner::DefT(
+            DefTInner::FunT(statics, ft) if !ft.this_t.1.is_method() => Type::new(TypeInner::DefT(
                 r.dupe(),
                 DefT::new(DefTInner::FunT(
                     statics.dupe(),

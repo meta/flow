@@ -4022,8 +4022,7 @@ fn merge_annot<'cx>(
                 FunctionReferenceKind::FunctionType,
                 def,
                 statics,
-                false,
-                false,
+                FunThisKind::Function,
                 false,
                 false,
                 false,
@@ -4509,6 +4508,7 @@ fn merge_value<'cx>(
                 loc,
                 async_: _,
                 generator: _,
+                uses_this,
                 def,
                 statics,
             } = inner.as_ref();
@@ -4532,9 +4532,8 @@ fn merge_value<'cx>(
                 FunctionReferenceKind::Function,
                 def,
                 statics_t,
-                false,
-                false,
-                false,
+                FunThisKind::Function,
+                *uses_this,
                 false,
                 true,
             )
@@ -4830,6 +4829,20 @@ fn merge_declare_module_implicitly_exported_object<'cx>(
     )
 }
 
+fn obj_props_use_this(
+    props: &BTreeMap<FlowSmolStr, ObjValueProp<ALoc, Pack::Packed<ALoc>>>,
+) -> bool {
+    props.values().any(|prop| match prop {
+        ObjValueProp::ObjValueMethod(deref!(ms)) => ms.iter().any(|m| m.uses_this),
+        ObjValueProp::ObjValueField(deref!((_, t, _))) => matches!(
+            t,
+            Pack::Packed::Value(deref!(flow_type_sig::type_sig::Value::FunExpr(inner)))
+                if inner.uses_this
+        ),
+        ObjValueProp::ObjValueAccess(_) => false,
+    })
+}
+
 fn merge_object_lit<'cx>(
     env: &MergeEnv,
     cx: &mut Context<'cx>,
@@ -4853,14 +4866,36 @@ fn merge_object_lit<'cx>(
             type_util::typeof_annotation(proto_reason, proto, None)
         }
     };
+    let (result_cell, props_env) = if obj_props_use_this(props) {
+        let cell: Rc<std::cell::OnceCell<Type>> = Rc::new(std::cell::OnceCell::new());
+        let cell_c = cell.dupe();
+        let rec_type = flow_typing_tvar::mk_fully_resolved_lazy(
+            cx,
+            reason.dupe(),
+            false,
+            move |_cx: &mut Context<'_>| {
+                Ok(cell_c
+                    .get()
+                    .expect("ObjLit rec_type should be populated before force")
+                    .dupe())
+            },
+        );
+        let mut env = env.dupe();
+        env.tps.insert(FlowSmolStr::new_inline("this"), rec_type);
+        (Some(cell), env)
+    } else {
+        (None, env.dupe())
+    };
     let props_map: type_::properties::PropertiesMap = props
         .iter()
         .map(|(key, prop)| {
-            let p = merge_obj_value_prop(env, cx, file, key, prop, for_export, as_const, frozen);
+            let p = merge_obj_value_prop(
+                &props_env, cx, file, key, prop, for_export, as_const, frozen,
+            );
             (Name::new(key.dupe()), p)
         })
         .collect();
-    obj_type::mk_with_proto_and_strictness(
+    let obj_t = obj_type::mk_with_proto_and_strictness(
         cx,
         reason,
         type_::ObjKind::Exact,
@@ -4874,7 +4909,12 @@ fn merge_object_lit<'cx>(
         } else {
             type_::ObjLiteral::Expression
         },
-    )
+    );
+    if let Some(cell) = result_cell {
+        cell.set(obj_t.dupe())
+            .expect("ObjLit rec_type is populated once");
+    }
+    obj_t
 }
 
 fn merge_obj_spread_lit<'cx>(
@@ -4890,14 +4930,39 @@ fn merge_obj_spread_lit<'cx>(
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
     let reason = reason::mk_reason(None, loc.dupe());
+    let any_uses_this = elems.iter().any(|elem| match elem {
+        ObjValueSpreadElem::ObjValueSpreadSlice(props) => obj_props_use_this(props),
+        ObjValueSpreadElem::ObjValueSpreadElem(_) => false,
+    });
+    let (result_cell, slice_env) = if any_uses_this {
+        let cell: Rc<std::cell::OnceCell<Type>> = Rc::new(std::cell::OnceCell::new());
+        let cell_c = cell.dupe();
+        let rec_type = flow_typing_tvar::mk_fully_resolved_lazy(
+            cx,
+            reason.dupe(),
+            false,
+            move |_cx: &mut Context<'_>| {
+                Ok(cell_c
+                    .get()
+                    .expect("ObjSpreadLit rec_type should be populated before force")
+                    .dupe())
+            },
+        );
+        let mut env = env.dupe();
+        env.tps.insert(FlowSmolStr::new_inline("this"), rec_type);
+        (Some(cell), env)
+    } else {
+        (None, env.dupe())
+    };
     // TODO: fix spread to use provided __proto__ prop
     let merge_slice =
         |cx: &mut Context<'cx>,
          props: &BTreeMap<FlowSmolStr, ObjValueProp<ALoc, Pack::Packed<ALoc>>>| {
             let mut prop_map = BTreeMap::new();
             for (key, prop) in props {
-                let p =
-                    merge_obj_value_prop(env, cx, file, key, prop, for_export, as_const, frozen);
+                let p = merge_obj_value_prop(
+                    &slice_env, cx, file, key, prop, for_export, as_const, frozen,
+                );
                 prop_map.insert(Name::new(key.dupe()), p);
             }
             type_::object::spread::OperandSlice::new(type_::object::spread::OperandSliceInner {
@@ -4973,7 +5038,12 @@ fn merge_obj_spread_lit<'cx>(
         curr_resolve_idx: 0,
         curr_operand_loc: None,
     };
-    eval_object_spread(cx, use_op, reason, target, state, t)
+    let obj_t = eval_object_spread(cx, use_op, reason, target, state, t);
+    if let Some(cell) = result_cell {
+        cell.set(obj_t.dupe())
+            .expect("ObjSpreadLit rec_type is populated once");
+    }
+    obj_t
 }
 
 fn merge_accessor<'cx>(
@@ -5086,7 +5156,7 @@ fn merge_obj_value_prop<'cx>(
                      fn_loc,
                      async_: _,
                      generator: _,
-                     uses_this: _,
+                     uses_this,
                      optional: _,
                      def,
                  }: &ObjValueMethodData<ALoc, Pack::Packed<ALoc>>| {
@@ -5100,6 +5170,11 @@ fn merge_obj_value_prop<'cx>(
                         true,
                         def.strictness_kind,
                     );
+                    let this_kind = if *uses_this {
+                        FunThisKind::ObjectMethod
+                    } else {
+                        FunThisKind::Function
+                    };
                     let type_ = merge_fun(
                         env,
                         cx,
@@ -5108,9 +5183,8 @@ fn merge_obj_value_prop<'cx>(
                         FunctionReferenceKind::Function,
                         def,
                         statics,
-                        false,
-                        false,
-                        false,
+                        this_kind,
+                        *uses_this,
                         false,
                         true,
                     );
@@ -5180,8 +5254,7 @@ fn merge_class_prop<'cx>(
                         FunctionReferenceKind::Function,
                         def,
                         statics,
-                        true,
-                        is_static,
+                        FunThisKind::ClassMethod { is_static },
                         uses_this,
                         optional,
                         true,
@@ -5219,8 +5292,7 @@ fn merge_obj_annot_method<'cx>(
         FunctionReferenceKind::FunctionType,
         &m.def,
         statics,
-        false,
-        false,
+        FunThisKind::Function,
         false,
         false,
         false,
@@ -5312,8 +5384,7 @@ fn merge_interface_prop<'cx>(
                         FunctionReferenceKind::FunctionType,
                         def,
                         statics,
-                        true,
-                        is_static,
+                        FunThisKind::ClassMethod { is_static },
                         false,
                         optional,
                         false,
@@ -6437,6 +6508,13 @@ fn wrap_with_namespace_types<'cx>(
     }
 }
 
+#[derive(Clone, Copy)]
+enum FunThisKind {
+    Function,
+    ClassMethod { is_static: bool },
+    ObjectMethod,
+}
+
 fn merge_fun<'cx>(
     env: &MergeEnv,
     cx: &mut Context<'cx>,
@@ -6445,8 +6523,7 @@ fn merge_fun<'cx>(
     function_reference_kind: FunctionReferenceKind,
     def: &FunSig<ALoc, Pack::Packed<ALoc>>,
     statics: Type,
-    is_method: bool,
-    is_static: bool,
+    this_kind: FunThisKind,
     uses_this: bool,
     is_optional_method: bool,
     literal: bool,
@@ -6476,24 +6553,32 @@ fn merge_fun<'cx>(
             type_::FunRestParam(rp.name.dupe(), rp.loc.dupe(), t)
         });
         let this_t = match &def_ref.this_param {
-            None => {
-                if is_method
-                    && !is_optional_method
-                    && (!is_static || uses_this)
-                    && let Some(this) = env.tps.get(&FlowSmolStr::new_inline("this"))
+            None => match this_kind {
+                FunThisKind::ClassMethod { is_static }
+                    if !is_optional_method
+                        && (!is_static || uses_this)
+                        && let Some(this) = env.tps.get(&FlowSmolStr::new_inline("this")) =>
                 {
                     if is_static {
                         type_util::class_type(this.dupe(), None)
                     } else {
                         this.dupe()
                     }
-                } else {
-                    type_::mixed_t::make(reason2.dupe())
                 }
-            }
+                FunThisKind::ObjectMethod | FunThisKind::Function
+                    if !is_optional_method
+                        && uses_this
+                        && let Some(this) = env.tps.get(&FlowSmolStr::new_inline("this")) =>
+                {
+                    this.dupe()
+                }
+                _ => type_::mixed_t::make(reason2.dupe()),
+            },
             Some(t) => merge_impl(env, cx, file, t, false, false),
         };
         let return_t = merge_impl(env, cx, file, &def_ref.return_, false, false);
+        let allow_this_type_guard =
+            matches!(this_kind, FunThisKind::ClassMethod { is_static: false });
         let type_guard = match &def_ref.type_guard {
             None => None,
             Some(type_sig::TypeGuard {
@@ -6512,7 +6597,7 @@ fn merge_fun<'cx>(
                         && params
                             .iter()
                             .all(|p| p.name.as_ref().is_none_or(|pname| *pname != *name))
-                    || name.as_str() == "this" && (!is_method || is_static)
+                    || name.as_str() == "this" && !allow_this_type_guard
                 {
                     None
                 } else {
@@ -6529,9 +6614,13 @@ fn merge_fun<'cx>(
                 }
             }
         };
-        let this_status = if is_method && def_ref.this_param.is_some() {
+        let is_method_status = matches!(
+            this_kind,
+            FunThisKind::ClassMethod { .. } | FunThisKind::ObjectMethod
+        );
+        let this_status = if is_method_status && def_ref.this_param.is_some() {
             type_::ThisStatus::ThisMethodWithExplicitThis
-        } else if is_method {
+        } else if is_method_status {
             type_::ThisStatus::ThisMethod
         } else {
             type_::ThisStatus::ThisFunction
@@ -7157,8 +7246,7 @@ fn merge_declare_fun<'cx>(
                 FunctionReferenceKind::FunctionType,
                 def,
                 statics_t.dupe(),
-                false,
-                false,
+                FunThisKind::Function,
                 false,
                 false,
                 false,
@@ -7329,8 +7417,7 @@ pub fn merge_def<'cx>(
                 FunctionReferenceKind::Function,
                 &inner.def,
                 statics_t,
-                false,
-                false,
+                FunThisKind::Function,
                 false,
                 false,
                 true,

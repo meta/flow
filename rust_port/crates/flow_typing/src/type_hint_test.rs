@@ -320,6 +320,7 @@ mod tests {
                 check_jsdoc: false,
                 ts_augmentation_support: true,
                 is_lib_file: true,
+                object_this: false,
             };
             let (_, master_cx) =
                 merge::merge_lib_files(&sig_opts, Arc::default(), &asts, &[], &Default::default());
