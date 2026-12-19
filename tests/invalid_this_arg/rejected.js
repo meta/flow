@@ -27,3 +27,6 @@ f.call(f, 1); // error: `f` is not a member access
 
 const holder: {fn: (this: {x: number, ...}, y: number) => void} = {fn: f};
 holder.fn.call(o, 1); // error: receiver mismatch, must be `holder`
+
+const g = new Function('a', 'return a');
+g.call(null, 1); // error: `g` is not a member access

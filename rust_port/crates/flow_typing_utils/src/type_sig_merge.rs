@@ -1136,11 +1136,13 @@ fn async_void_return<'cx>(cx: &mut Context<'cx>, loc: ALoc) -> Type {
 /// proto method whose key resolved to `"constructor"`, matching ECMAScript,
 /// TypeScript, and `class_sig::elements` (a computed key never defines a class
 /// constructor).
-fn insert_class_constructor<T>(
+fn insert_class_constructor<'cx, T>(
+    cx: &mut Context<'cx>,
     reason: Reason,
     extends: &ClassExtends<ALoc, T>,
     ctor: Option<type_::Property>,
     props: &mut BTreeMap<Name, type_::Property>,
+    strictness_kind: TypeStrictnessKind,
 ) {
     let key = Name::new(FlowSmolStr::new_inline("constructor"));
     if let Some(ctor) = ctor {
@@ -1155,7 +1157,17 @@ fn insert_class_constructor<T>(
         ClassExtends::ClassImplicitExtends | ClassExtends::ObjectPrototypeExtendsNull => {
             let reason = reason.replace_desc(None);
             let return_t = type_::void::why(reason.dupe());
-            let statics = type_::dummy_static(reason.dupe());
+            let statics = obj_type::mk_with_proto_and_strictness(
+                cx,
+                reason.dupe(),
+                type_::ObjKind::Inexact,
+                None,
+                None,
+                None,
+                Type::new(type_::TypeInner::FunProtoT(reason.dupe())),
+                strictness_kind,
+                type_::ObjLiteral::NonLiteral,
+            );
             let funtype = type_::mk_boundfunctiontype(
                 type_::mixed_t::make(reason.dupe()),
                 None,
@@ -1193,7 +1205,17 @@ fn add_record_constructor<'cx>(
 ) {
     let record_reason = reason.dupe().replace_desc(None);
     let return_t = type_::void::why(reason.dupe());
-    let statics = type_::dummy_static(reason.dupe());
+    let statics = obj_type::mk_with_proto_and_strictness(
+        cx,
+        reason.dupe(),
+        type_::ObjKind::Inexact,
+        None,
+        None,
+        None,
+        Type::new(type_::TypeInner::FunProtoT(reason.dupe())),
+        strictness_kind,
+        type_::ObjLiteral::NonLiteral,
+    );
     let props: type_::properties::PropertiesMap = own_props
         .iter()
         .map(|(prop_name, prop)| {
@@ -5141,7 +5163,15 @@ fn merge_class_prop<'cx>(
                      def,
                  }: &ObjValueMethodData<ALoc, Pack::Packed<ALoc>>| {
                     let reason = reason::mk_reason(None, fn_loc.dupe());
-                    let statics = type_::dummy_static(reason.dupe());
+                    let statics = merge_fun_statics(
+                        env,
+                        cx,
+                        file,
+                        reason.dupe(),
+                        std::iter::empty(),
+                        true,
+                        def.strictness_kind,
+                    );
                     merge_fun(
                         env,
                         cx,
@@ -5265,7 +5295,15 @@ fn merge_interface_prop<'cx>(
                      def,
                  }: &InterfaceMethodData<ALoc, Pack::Packed<ALoc>>| {
                     let reason = reason::mk_reason(None, fn_loc.dupe());
-                    let statics = type_::dummy_static(reason.dupe());
+                    let statics = merge_fun_statics(
+                        env,
+                        cx,
+                        file,
+                        reason.dupe(),
+                        std::iter::empty(),
+                        false,
+                        def.strictness_kind,
+                    );
                     merge_fun(
                         env,
                         cx,
@@ -6164,7 +6202,14 @@ fn merge_this_class_t<'cx>(
                 strictness_kind,
             );
         } else {
-            insert_class_constructor(reason.dupe(), &extends, ctor, &mut proto_props_map);
+            insert_class_constructor(
+                cx,
+                reason.dupe(),
+                &extends,
+                ctor,
+                &mut proto_props_map,
+                strictness_kind,
+            );
         }
         let own_props_pmap: type_::properties::PropertiesMap = own_props_map.into_iter().collect();
         let own_props = cx.generate_property_map(own_props_pmap);
@@ -6938,7 +6983,14 @@ fn merge_declare_class<'cx>(
                 };
             fold_computed(computed_own_props, &mut own, &mut own_locs);
             fold_computed(computed_proto_props, &mut proto, &mut proto_locs);
-            insert_class_constructor(reason_c.dupe(), extends, ctor, &mut proto);
+            insert_class_constructor(
+                cx,
+                reason_c.dupe(),
+                extends,
+                ctor,
+                &mut proto,
+                *strictness_kind,
+            );
             let mut to_pmap = |props: BTreeMap<Name, type_::Property>| {
                 let pmap: type_::properties::PropertiesMap = props.into_iter().collect();
                 cx.generate_property_map(pmap)

@@ -27,12 +27,54 @@ References:
             ^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:13:5
+Error ----------------------------------------------------------------------------------------------------- test.js:8:13
+
+Cannot get `(new C).foo.x` because property `x` is missing in `{...}` [1]. [prop-missing]
+
+   test.js:8:13
+   8| (new C).foo.x; // error
+                  ^
+
+References:
+   test.js:3:3
+   3|   foo() { }
+        ^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:9:7
+
+Cannot get `C.bar.x` because property `x` is missing in `{...}` [1]. [prop-missing]
+
+   test.js:9:7
+   9| C.bar.x; // error
+            ^
+
+References:
+   test.js:4:3
+   4|   static bar() { }
+        ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:10:7
+
+Cannot access `{...}` [1] with computed property using object literal [2]. [invalid-computed-prop]
+
+   test.js:10:7
+   10| C.bar[{a: 1}]; // error
+             ^^^^^^ [2]
+
+References:
+   test.js:4:3
+    4|   static bar() { }
+         ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:14:5
 
 Cannot call `foo.bar` because `undefined` [1] is not a function. [not-a-function]
 
-   test.js:13:5
-   13| foo.bar() as string; // error, could be undefined
+   test.js:14:5
+   14| foo.bar() as string; // error, could be undefined
            ^^^
 
 References:
@@ -41,12 +83,12 @@ References:
                ^^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:16:5
+Error ----------------------------------------------------------------------------------------------------- test.js:17:5
 
 Cannot call `x.bar` because `undefined` [1] is not a function. [not-a-function]
 
-   test.js:16:5
-   16|   x.bar() as string; // error. caused by `f(foo)`; annotate x to track it down.
+   test.js:17:5
+   17|   x.bar() as string; // error. caused by `f(foo)`; annotate x to track it down.
            ^^^
 
 References:
@@ -55,5 +97,33 @@ References:
                ^^^^^^^^^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:22:5
 
-Found 4 errors
+Cannot get `A.f.x` because property `x` is missing in `{...}` [1]. [prop-missing]
+
+   test.js:22:5
+   22| A.f.x; // error
+           ^
+
+References:
+   exports_methods.js:2:3
+    2|   static f(): void {}
+         ^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:23:5
+
+Cannot get `D.f.x` because property `x` is missing in `{...}` [1]. [prop-missing]
+
+   test.js:23:5
+   23| D.f.x; // error
+           ^
+
+References:
+   exports_methods.js:6:3
+    6|   static f(): void;
+         ^^^^^^^^^^^^^^^^ [1]
+
+
+
+Found 9 errors

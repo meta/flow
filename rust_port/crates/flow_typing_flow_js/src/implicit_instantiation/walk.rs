@@ -9815,7 +9815,7 @@ impl<'e> Walker<'e> {
                 ),
                 _ => return Ok(()),
             },
-            // Methods carry `dummy_static` (`AnyT`); `quick_error_fun_as_obj` treats it as having
+            // `any` statics (`dummy_static`); `quick_error_fun_as_obj` treats them as having
             // no own properties, so walk an empty property map with `FunProtoT` rather than
             // propagating `any` or skipping property accounting.
             TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => (

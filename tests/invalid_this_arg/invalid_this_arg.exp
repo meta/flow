@@ -32,6 +32,24 @@ References:
 
 Error ---------------------------------------------------------------------------- method_unbinding_interaction.js:35:10
 
+Cannot call `Static.m.call` because in the `this` parameter: class `Static` [1] is incompatible with `A` [2].
+[incompatible-type]
+
+   method_unbinding_interaction.js:35:10
+   35| Static.m.call(a, 1); // error: receiver mismatch
+                ^^^^
+
+References:
+   method_unbinding_interaction.js:29:7
+   29| class Static {
+             ^^^^^^ [1]
+   method_unbinding_interaction.js:4:7
+    4| class A {
+             ^ [2]
+
+
+Error ---------------------------------------------------------------------------- method_unbinding_interaction.js:35:10
+
 Cannot use `call` because its first argument must be the exact same value as the receiver `Static` [1] the method was
 read from. `Function.prototype.call` may not rebind a method to a different receiver. See
 https://flow.org/en/docs/types/classes/#toc-this-rebinding [invalid-this-arg]
@@ -510,6 +528,39 @@ References:
        ^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------------- rejected.js:32:3
+
+Cannot call `g.call` because in the `this` parameter: `Object` [1] is incompatible with `null` [2]. [incompatible-type]
+
+   rejected.js:32:3
+    32| g.call(null, 1); // error: `g` is not a member access
+          ^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:122:11
+   122| interface Object {
+                  ^^^^^^ [1]
+   rejected.js:32:8
+    32| g.call(null, 1); // error: `g` is not a member access
+               ^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- rejected.js:32:3
+
+Cannot use `call` because `g` [1] is not a member access. `Function.prototype.call` may only re-supply the receiver a
+method was read from, as in `obj.method.call(obj, ...)`. See https://flow.org/en/docs/types/classes/#toc-this-rebinding
+[invalid-this-arg]
+
+   rejected.js:32:3
+   32| g.call(null, 1); // error: `g` is not a member access
+         ^^^^
+
+References:
+   rejected.js:32:1
+   32| g.call(null, 1); // error: `g` is not a member access
+       ^ [1]
+
+
 Error -------------------------------------------------------------------------------------------- trivial_this.js:26:12
 
 Cannot use `call` because `objectThis` [1] is not a member access. `Function.prototype.call` may only re-supply the
@@ -543,4 +594,4 @@ References:
 
 
 
-Found 30 errors
+Found 33 errors

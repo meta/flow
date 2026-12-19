@@ -8043,10 +8043,20 @@ fn expression_<'a>(
                         flow_js::flow_t_non_speculating(cx, arg_use_op, (t, &str_t))?;
                     }
                     let proto = obj_proto::make(reason.dupe());
+                    let statics = obj_type::mk_with_proto(
+                        cx,
+                        reason.dupe(),
+                        type_::ObjKind::Inexact,
+                        None,
+                        None,
+                        None,
+                        Type::new(TypeInner::FunProtoT(reason.dupe())),
+                        type_::ObjLiteral::NonLiteral,
+                    );
                     let t = Type::new(TypeInner::DefT(
                         reason.dupe(),
                         DefT::new(DefTInner::FunT(
-                            dummy_static(reason.dupe()),
+                            statics,
                             Rc::new(mk_functiontype(
                                 reason.dupe(),
                                 None,

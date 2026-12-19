@@ -129,6 +129,24 @@ References:
 
 Error ----------------------------------------------------------------------------------------- receiver_checks.js:40:10
 
+Cannot call `Static.m.call` because in the `this` parameter: class `Static` [1] is incompatible with `A` [2].
+[incompatible-type]
+
+   receiver_checks.js:40:10
+   40| Static.m.call(a, 1); // error: receiver mismatch
+                ^^^^
+
+References:
+   receiver_checks.js:34:7
+   34| class Static {
+             ^^^^^^ [1]
+   receiver_checks.js:6:7
+    6| class A {
+             ^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- receiver_checks.js:40:10
+
 Cannot use `call` because its first argument must be the exact same value as the receiver `Static` [1] the method was
 read from. `Function.prototype.call` may not rebind a method to a different receiver. See
 https://flow.org/en/docs/types/classes/#toc-this-rebinding [invalid-this-arg]
@@ -144,4 +162,4 @@ References:
 
 
 
-Found 9 errors
+Found 10 errors

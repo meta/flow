@@ -409,7 +409,6 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
         tparams,
         fparams,
         return_t,
-        statics,
         effect_,
         ..
     } = x;
@@ -446,19 +445,7 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
         strictness_kind: cx.type_strictness_kind(),
         literal: x.literal,
     };
-    let statics_t = match statics {
-        Some(t) => t.dupe(),
-        None => obj_type::mk_with_proto(
-            cx,
-            reason.dupe(),
-            type_::ObjKind::Inexact,
-            None,
-            None,
-            None,
-            Type::new(type_::TypeInner::FunProtoT(reason.dupe())),
-            type_::ObjLiteral::of_literal(x.literal),
-        ),
-    };
+    let statics_t = statics_t(cx, x);
     let t = Type::new(type_::TypeInner::DefT(
         reason.dupe(),
         type_::DefT::new(type_::DefTInner::FunT(statics_t, Rc::new(funtype))),
@@ -518,12 +505,10 @@ pub fn methodtype<'a, C: crate::func_params_intf::Config>(
         funtype.this_t.1 = type_::ThisStatus::ThisMethodWithExplicitThis;
     }
     funtype.literal = x.literal;
+    let statics_t = statics_t(cx, x);
     let t = Type::new(type_::TypeInner::DefT(
         reason.dupe(),
-        type_::DefT::new(type_::DefTInner::FunT(
-            type_::dummy_static(reason.dupe()),
-            Rc::new(funtype),
-        )),
+        type_::DefT::new(type_::DefTInner::FunT(statics_t, Rc::new(funtype))),
     ));
     type_util::poly_type_of_tparams(
         type_::poly::Id::generate_id(),
@@ -532,6 +517,22 @@ pub fn methodtype<'a, C: crate::func_params_intf::Config>(
         cx.type_strictness_kind(),
         PolyTKind::Regular,
     )
+}
+
+fn statics_t<C: ConfigTypes>(cx: &mut Context<'_>, x: &Func<C>) -> Type {
+    match &x.statics {
+        Some(t) => t.dupe(),
+        None => obj_type::mk_with_proto(
+            cx,
+            x.reason.dupe(),
+            type_::ObjKind::Inexact,
+            None,
+            None,
+            None,
+            Type::new(type_::TypeInner::FunProtoT(x.reason.dupe())),
+            type_::ObjLiteral::of_literal(x.literal),
+        ),
+    }
 }
 
 pub fn gettertype<C: ConfigTypes>(x: &Func<C>) -> Type {

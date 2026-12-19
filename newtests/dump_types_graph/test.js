@@ -1123,7 +1123,23 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "reason": "calls.js:2:15"
               },
               "23": {
-                "kind": "Any"
+                "def": {
+                  "kind": "Obj",
+                  "objtype": {
+                    "call_t": null,
+                    "flags": {
+                      "obj_kind": {
+                        "kind": "Inexact"
+                      }
+                    },
+                    "props": {},
+                    "proto_t": {
+                      "$ref": 10
+                    }
+                  }
+                },
+                "kind": "Def",
+                "reason": "calls.js:2:15"
               },
               "24": {
                 "def": {

@@ -347,6 +347,40 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                ^
 
 
+Error ---------------------------------------------------------------------------------------------------- test5.js:8:11
+
+Cannot assign `Array.prototype.concat.apply(...)` to `arr` because in array element: `unknown` [1] is not exactly the
+same as `T | NestedArray<T>` [2]. [incompatible-type]
+
+All writes to `arr` must be compatible with the type of its initializer [3]. Add an annotation to `arr` [3] if a
+different type is desired.
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<unknown>` [4] and `Array<T | NestedArray<T>>` [5] exactly the same
+- Or make `Array<T | NestedArray<T>>` [5] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   test5.js:8:11
+      8|     arr = Array.prototype.concat.apply([], arr); // error: apply cannot rebind the method receiver; the result is `Array<unknown>`
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:1326:65
+   1326|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+                                                                         ^^^^^ [1]
+   test5.js:3:29
+      3| type NestedArray<T> = Array<T | NestedArray<T>>;
+                                     ^^^^^^^^^^^^^^^^^^ [2]
+   test5.js:6:7
+      6|   let arr = arrArg;
+               ^^^ [3]
+   <BUILTINS>/lib.es5.js:1326:59
+   1326|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+                                                                   ^^^^^^^^^^^^ [4]
+   test5.js:3:23
+      3| type NestedArray<T> = Array<T | NestedArray<T>>;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
+
+
 Error ---------------------------------------------------------------------------------------------------- test5.js:8:34
 
 Cannot use `apply` because its first argument must be the exact same value as the receiver `Array.prototype` [1] the
@@ -354,12 +388,12 @@ method was read from. `Function.prototype.apply` may not rebind a method to a di
 https://flow.org/en/docs/types/classes/#toc-this-rebinding [invalid-this-arg]
 
    test5.js:8:34
-   8|     arr = Array.prototype.concat.apply([], arr); // error: apply cannot rebind the method receiver
+   8|     arr = Array.prototype.concat.apply([], arr); // error: apply cannot rebind the method receiver; the result is `Array<unknown>`
                                        ^^^^^
 
 References:
    test5.js:8:11
-   8|     arr = Array.prototype.concat.apply([], arr); // error: apply cannot rebind the method receiver
+   8|     arr = Array.prototype.concat.apply([], arr); // error: apply cannot rebind the method receiver; the result is `Array<unknown>`
                 ^^^^^^^^^^^^^^^ [1]
 
 
@@ -554,4 +588,4 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
 
 
 
-Found 44 errors
+Found 45 errors

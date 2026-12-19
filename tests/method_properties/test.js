@@ -5,8 +5,9 @@ class C {
   qux() { this.constructor.x; }
 }
 C.x;
-(new C).foo.x;
-C.bar.x;
+(new C).foo.x; // error
+C.bar.x; // error
+C.bar[{a: 1}]; // error
 
 import {Foo} from './exports_optional_prop';
 const foo = new Foo();
@@ -16,3 +17,7 @@ function f(x: Foo) {
   x.bar() as string; // error. caused by `f(foo)`; annotate x to track it down.
 }
 f(foo);
+
+import {A, D} from './exports_methods';
+A.f.x; // error
+D.f.x; // error

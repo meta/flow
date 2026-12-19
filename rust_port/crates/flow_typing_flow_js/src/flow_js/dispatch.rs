@@ -5031,30 +5031,6 @@ fn method_at<'cx>(
         | DefT(_, deref!(PolyT(deref!(PolyTData {
             t_out: deref!(DefT(reason, deref!(FunT(static_, _)))), ..
         })))) => {
-            // Class methods carry `dummy_static` statics, so the lookup below
-            // resolves on `any` and never reaches the `FunProtoT` arm that
-            // records `Function.prototype` accesses. Record it here instead --
-            // the receiver is a function, so `.call`/`.apply`/`.bind` can only
-            // be the `Function.prototype` ones.
-            let method_static = if let PropRef::Named {
-                reason: reason_prop,
-                name,
-                ..
-            } = &**propref
-                && matches!(name.as_str_opt(), Some("apply" | "bind" | "call"))
-                && matches!(
-                    static_.deref(),
-                    AnyT(_, AnySource::Unsound(UnsoundnessKind::DummyStatic))
-                ) {
-                cx.record_fun_proto_method_lookup(reason_prop.loc().dupe());
-                if name.as_str_opt() == Some("bind") {
-                    Type::new(FunProtoT(reason_lookup.dupe()))
-                } else {
-                    static_.dupe()
-                }
-            } else {
-                static_.dupe()
-            };
             let method_type = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_lookup.dupe(),
@@ -5070,7 +5046,7 @@ fn method_at<'cx>(
                         hint: hint_unavailable(),
                         strictness_kind: cx.type_strictness_kind(),
                     };
-                    get_prop_repositioned(cx, env, trace, reason, &method_static, &data)
+                    get_prop_repositioned(cx, env, trace, reason, static_, &data)
                 },
             )?;
             apply_method_action(
