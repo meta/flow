@@ -9656,12 +9656,10 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForObjectValues
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForArrRest
-                    | ConcretizationKind::ConcretizeForStatics
                     | ConcretizationKind::ConcretizeAll
                     | ConcretizationKind::ConcretizeForMixin
                     | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForDeepReadOnly
-                    | ConcretizationKind::ConcretizeForExtends
                     | ConcretizationKind::ConcretizeForThisSpecialize
                     | ConcretizationKind::ConcretizeForReactKit,
                 ..
@@ -10298,14 +10296,11 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // The super check only involves non-strict lookups, and these end the prototype chains
-        // that the extends check goes up.
+        // The super check only involves non-strict lookups, which end at either prototype.
         (
             DefT(_, deref!(NullT(_))) | ObjProtoT(_) | FunProtoT(_),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForSuperCheck
-                    | ConcretizationKind::ConcretizeForExtends,
+                kind: ConcretizationKind::ConcretizeForSuperCheck,
                 collector,
                 ..
             },
@@ -10364,17 +10359,13 @@ fn __flow_impl<'cx>(
         // ***********************
         // * Object library call *
         // ***********************
-        // `Object.prototype` is its own statics, not the statics of the `Object` class.
         (
-            ObjProtoT(_),
+            ObjProtoT(_) | FunProtoT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForStatics,
-                collector,
+                kind: ConcretizationKind::ConcretizeAll,
                 ..
             },
-        ) => {
-            collector.add(l.dupe());
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (ObjProtoT(reason), _) => {
             let obj_proto =
                 helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
@@ -10623,7 +10614,6 @@ fn __flow_impl<'cx>(
                 reason: _,
                 kind:
                     ConcretizationKind::ConcretizeForUnusedPromiseCheck
-                    | ConcretizationKind::ConcretizeForStatics
                     | ConcretizationKind::ConcretizeForMixin
                     | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForThisSpecialize
@@ -10633,7 +10623,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSuperCheck
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForHasOwnProp
-                    | ConcretizationKind::ConcretizeForExtends
                     | ConcretizationKind::ConcretizeAll,
                 collector,
                 ..

@@ -1441,7 +1441,6 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
                 | ConcretizationKind::DistributeBeforePoly
-                | ConcretizationKind::ConcretizeForStatics
                 | ConcretizationKind::ConcretizeAll
                 | ConcretizationKind::ConcretizeForGetProto
                 | ConcretizationKind::ConcretizeForThisSpecialize
@@ -1449,7 +1448,6 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ConcretizeForHasOwnProp
                 | ConcretizationKind::ConcretizeForArrRest
-                | ConcretizationKind::ConcretizeForExtends
                 | ConcretizationKind::ConcretizeForElem
                 | ConcretizationKind::FieldReceiver
                 | ConcretizationKind::ConcretizeForPrivateMethod
@@ -2711,14 +2709,22 @@ pub(super) fn get_statics<'cx>(
     instance: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
     let statics = type_collector::TypeCollector::create();
-    let instances = possible_concrete_types(
+    let instances = concretize_with(
         None,
-        ConcretizationKind::ConcretizeForStatics,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,
         reason_op,
         instance,
+        &|cx, env, trace, l, u, recur| {
+            // `Object.prototype` is its own statics, not the statics of the `Object` class.
+            if matches!(l.deref(), TypeInner::ObjProtoT(_)) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        },
     )?;
     for l in &instances {
         match l.deref() {
@@ -4951,14 +4957,22 @@ pub(super) fn possible_concrete_types_for_extends<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::ConcretizeForExtends,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,
         reason,
         t,
+        &|cx, env, trace, l, u, recur| {
+            // These are the ends of the prototype chain `check_extends` walks.
+            if matches!(l.deref(), TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_)) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        },
     )
 }
 

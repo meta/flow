@@ -6424,7 +6424,6 @@ pub enum ConcretizationKind {
     ConcretizeForConditional,
     /// Probes the upper bound of an opaque prop for `empty`, keeping intersections whole.
     ConcretizeForDefaultProps,
-    ConcretizeForStatics,
     ConcretizeForMixin,
     ConcretizeForGetProto,
     /// Specializing `this` in a class keeps an intersection whole, with its members concretized
@@ -6432,9 +6431,6 @@ pub enum ConcretizationKind {
     ConcretizeForThisSpecialize,
     /// The override check keeps the concrete types of each intersection member separate.
     ConcretizeForSuperCheck,
-    /// For the walk up a prototype chain of `check_extends`: keeps an intersection whole, and
-    /// keeps the ends of a chain, `Object.prototype`, `Function.prototype` and `null`.
-    ConcretizeForExtends,
     /// For the type that `seal_generic` gives the identity of a generic or an opaque type: keeps
     /// unions, intersections, opaque types and polymorphic types whole, and `empty`. The types are
     /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
@@ -6457,6 +6453,8 @@ pub enum ConcretizationKind {
     /// `any`, placeholders and intersections whole. The types
     /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForSpecialize,
+    /// Follow bounds and split unions, keeping intersections with their members
+    /// concretized in place. A caller may take a prototype before it expands.
     ConcretizeAll,
 }
 
@@ -12909,7 +12907,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForDefaultProps => {
             "ConcretizeT ConcretizeForDefaultProps".to_string()
         }
-        ConcretizationKind::ConcretizeForStatics => "ConcretizeT ConcretizeForStatics".to_string(),
         ConcretizationKind::ConcretizeForMixin => "ConcretizeT ConcretizeForMixin".to_string(),
         ConcretizationKind::ConcretizeForGetProto => {
             "ConcretizeT ConcretizeForGetProto".to_string()
@@ -12920,7 +12917,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForSuperCheck => {
             "ConcretizeT ConcretizeForSuperCheck".to_string()
         }
-        ConcretizationKind::ConcretizeForExtends => "ConcretizeT ConcretizeForExtends".to_string(),
         ConcretizationKind::ConcretizeForSealGeneric => {
             "ConcretizeT ConcretizeForSealGeneric".to_string()
         }
