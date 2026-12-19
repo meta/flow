@@ -509,10 +509,48 @@ fn concretize_binary_rhs_and_run_binary_predicate<'cx>(
     Ok(())
 }
 
-// t - predicate output recipient (normally a tvar)
-// l - incoming concrete LB (predicate input)
-// result - guard result in case of success
-// p - predicate
+/// A literal test on an intersection refines the whole intersection by the singleton
+/// type. Primitive filters alone would reject the intersection as a non-primitive.
+fn literal_guard(p: &Predicate, reason: &Reason) -> Option<Type> {
+    let (loc, def) = match p.deref() {
+        PredicateInner::SingletonStrP(deref!((loc, _, value))) => (
+            loc,
+            DefTInner::SingletonStrT {
+                value: FlowSmolStr::new(value),
+                from_annot: false,
+            },
+        ),
+        PredicateInner::SingletonNumP(deref!((loc, _, value))) => (
+            loc,
+            DefTInner::SingletonNumT {
+                value: value.clone(),
+                from_annot: false,
+            },
+        ),
+        PredicateInner::SingletonBigIntP(deref!((loc, _, value))) => (
+            loc,
+            DefTInner::SingletonBigIntT {
+                value: value.clone(),
+                from_annot: false,
+            },
+        ),
+        PredicateInner::SingletonBoolP(deref!((loc, value))) => (
+            loc,
+            DefTInner::SingletonBoolT {
+                value: *value,
+                from_annot: false,
+            },
+        ),
+        PredicateInner::NullP => return Some(flow_typing_type::type_::null::why(reason.dupe())),
+        PredicateInner::VoidP => return Some(void::why(reason.dupe())),
+        _ => return None,
+    };
+    Some(Type::new(TypeInner::DefT(
+        mk_reason(None, loc.dupe()),
+        DefT::new(def),
+    )))
+}
+
 fn predicate_no_concretization<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -522,6 +560,11 @@ fn predicate_no_concretization<'cx>(
     p: &Predicate,
     rhs_concretizations: &RhsConcretizations,
 ) -> Result<(), FlowJsException> {
+    if let TypeInner::IntersectionT(reason, _) = l.deref()
+        && let Some(guard) = literal_guard(p, reason)
+    {
+        return eq_test(cx, env, trace, result_collector, true, l, &guard);
+    }
     match p.deref() {
         // deconstruction of &&
         PredicateInner::AndP(p1, p2) => {
@@ -2862,7 +2905,7 @@ fn binary_predicate<'cx>(
         BinaryTest::SentinelProp(deref!((key, loc))) => {
             sentinel_prop_test(key, loc, cx, env, result_collector, sense, left, right)
         }
-        BinaryTest::EqTest => eq_test(cx, env, result_collector, sense, left, right),
+        BinaryTest::EqTest => eq_test(cx, env, trace, result_collector, sense, left, right),
     }
 }
 
@@ -3889,11 +3932,32 @@ fn sentinel_prop_test_matches<'cx>(
 fn eq_test<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     result_collector: &PredicateResultCollector,
     sense: bool,
     left: &Type,
     right: &Type,
 ) -> Result<(), FlowJsException> {
+    if sense
+        && let TypeInner::IntersectionT(reason, rep) = left.deref()
+        && is_literal_value(right)
+    {
+        if disjoint::intersection_types_disjoint(cx, env, trace, left, right)? {
+            report_changes_to_input(result_collector);
+        } else if rep.members_iter().any(|member| {
+            is_literal_value(member)
+                && type_util::quick_subtype(None::<&mut fn(&Type)>, member, right)
+        }) {
+            report_unchanged_filtering_result_to_predicate_result(left.dupe(), result_collector);
+        } else {
+            let narrowed = Type::new(TypeInner::IntersectionT(
+                reason.dupe(),
+                inter_rep::make(right.dupe(), left.dupe(), Rc::from([])),
+            ));
+            report_changed_filtering_result_to_predicate_result(narrowed, result_collector);
+        }
+        return Ok(());
+    }
     let expected_loc = loc_of_t(right);
     match right.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {

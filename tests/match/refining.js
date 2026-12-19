@@ -423,3 +423,32 @@
     }
   }
 }
+
+function positiveLiteral<T extends string>(x: 'b' & T): 'a' {
+  return match (x) {
+    'b' as const y => y, // ERROR: y is 'b' & T, not empty
+  };
+}
+
+function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
+  const b: 'b' = 'b';
+  match (x) {
+    'a' as const y => {
+      y as 'a';
+      y as 'b'; // ERROR
+      return y;
+    }
+    b as const y => {
+      y as 'b';
+      y as 'a'; // ERROR
+      return y;
+    }
+  }
+}
+
+function positiveMember<T extends string, U extends string>(x: ('a' & T) | ('b' & U)): T | null {
+  return match (x) {
+    'a' as const y => y,
+    'b' => null,
+  };
+}

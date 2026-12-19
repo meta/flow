@@ -2685,6 +2685,82 @@ References:
                           ^^^ [3]
 
 
+Error ----------------------------------------------------------------------------------------------- refining.js:429:23
+
+Cannot return `match` because: [incompatible-type]
+ - Either `"b"` [1] is incompatible with `"a"` [2].
+ - Or `string` [3] is incompatible with `"a"` [2].
+
+   refining.js:429:23
+   429|     'b' as const y => y, // ERROR: y is 'b' & T, not empty
+                              ^
+
+References:
+   refining.js:427:47
+   427| function positiveLiteral<T extends string>(x: 'b' & T): 'a' {
+                                                      ^^^ [1]
+   refining.js:427:57
+   427| function positiveLiteral<T extends string>(x: 'b' & T): 'a' {
+                                                                ^^^ [2]
+   refining.js:427:53
+   427| function positiveLiteral<T extends string>(x: 'b' & T): 'a' {
+                                                            ^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------ refining.js:438:7
+
+Cannot cast `y` to `"b"` because: [incompatible-type]
+ - Either `"a"` [1] is incompatible with `"b"` [2].
+ - Or in at least one member of `"a" | "b"` [3]: `"a"` [4] is incompatible with `"b"` [2].
+ - Or `string` [5] is incompatible with `"b"` [2].
+
+   refining.js:438:7
+   438|       y as 'b'; // ERROR
+              ^
+
+References:
+   refining.js:436:5
+   436|     'a' as const y => {
+            ^^^ [1]
+   refining.js:438:12
+   438|       y as 'b'; // ERROR
+                   ^^^ [2]
+   refining.js:433:46
+   433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
+                                                     ^^^^^^^^^ [3]
+   refining.js:433:46
+   433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
+                                                     ^^^ [4]
+   refining.js:433:59
+   433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
+                                                                  ^ [5]
+
+
+Error ------------------------------------------------------------------------------------------------ refining.js:443:7
+
+Cannot cast `y` to `"a"` because: [incompatible-type]
+ - Either `"b"` [1] is incompatible with `"a"` [2].
+ - Or `string` [3] is incompatible with `"a"` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   refining.js:443:7
+   443|       y as 'a'; // ERROR
+              ^
+
+References:
+   refining.js:434:12
+   434|   const b: 'b' = 'b';
+                   ^^^ [1]
+   refining.js:443:12
+   443|       y as 'a'; // ERROR
+                   ^^^ [2]
+   refining.js:433:59
+   433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
+                                                                  ^ [3]
+
+
 Error -------------------------------------------------------------------------------------------- render_types.js:16:34
 
 Cannot create `Inner` element because property `inner` is extra in `{a: number, b: string, inner?: void}` [1] but
@@ -3084,4 +3160,4 @@ References:
 
 
 
-Found 225 errors
+Found 228 errors
