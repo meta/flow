@@ -20785,12 +20785,7 @@ fn contextual_return_admits_undefined<'a>(
         else {
             return Ok(false);
         };
-        let ts = flow_js_utils::flow_js_result_to_job_error(
-            FlowJs::possible_concrete_types_for_match_arg(cx, true, reason, &hint),
-        )?;
-        Ok(ts.iter().any(
-            |t| matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::VoidT(_))),
-        ))
+        type_hint::contextual_type_contains_undefined(cx, reason, &hint)
     });
     admits_undefined
 }

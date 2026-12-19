@@ -77,3 +77,24 @@ const firstResult: undefined = first(() => {}); // ERROR
 // An async function's contextual return type is unwrapped, not instantiated.
 declare function wrap<R>(cb: () => R): () => R;
 const wrapped: () => Promise<?number> = wrap(async () => {}); // ERROR
+
+// Instantiate T in either position without dropping the other signature.
+declare function left<T>(f: T & (() => undefined)): T;
+declare function right<T>(f: (() => void) & T): T;
+const fromLeft: () => void = left(() => {}); // OK
+const fromRight: () => undefined = right(() => {}); // OK
+
+type Handlers = (() => undefined) & ((s: string) => void);
+declare function keep<T>(f: T & (() => void)): T;
+const handlersByArity: Handlers = keep(() => {}); // OK
+
+// Unlike `unknown`, `any` absorbs the undefined alternative.
+const withAny: (() => any | void) & (() => undefined) = () => {}; // ERROR
+const withUnknown: (() => unknown | void) & (() => undefined) = () => {}; // OK
+
+// A type parameter in the return itself doesn't admit undefined.
+declare function generic<R>(f: () => (undefined & R) | number): R;
+generic(() => {}); // ERROR
+
+// The explicit undefined in ?T still counts during generic callback synthesis.
+const action: <T>(cb: () => T) => Promise<?T> = async cb => {}; // OK

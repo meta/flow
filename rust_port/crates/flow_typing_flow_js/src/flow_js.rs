@@ -2242,23 +2242,6 @@ impl FlowJs {
             t,
         )
     }
-
-    pub fn possible_concrete_types_for_match_arg<'cx>(
-        cx: &mut Context<'cx>,
-        keep_bounded: bool,
-        reason: &Reason,
-        t: &Type,
-    ) -> Result<Vec<Type>, FlowJsException> {
-        Self::possible_concrete_types_for_match_arg_with_env(
-            cx,
-            &FlowJsEnv::entry(),
-            None,
-            keep_bounded,
-            MatchArgIntersections::Reduce,
-            reason,
-            t,
-        )
-    }
 }
 
 // ======================================================================

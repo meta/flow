@@ -11,11 +11,13 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::hint::FunCallImplicitInstantiationHints;
 use flow_common::hint::Hint;
@@ -45,6 +47,7 @@ use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::implicit_instantiation;
 use flow_typing_flow_js::implicit_instantiation::MarkerBounds;
+use flow_typing_flow_js::intersection_kit;
 use flow_typing_flow_js::subtyping_kit;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
@@ -59,6 +62,7 @@ use flow_typing_type::type_::CallArgInner;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::ElemAction;
 use flow_typing_type::type_::FunParam;
@@ -249,11 +253,11 @@ struct HintOptions {
     skip_optional: bool,
 }
 
-fn in_sandbox_cx<'cx>(
+fn in_sandbox_cx<'cx, T>(
     cx: &mut Context<'cx>,
     t: &Type,
-    f: impl FnOnce(&mut Context<'cx>, Type) -> Result<Type, SandboxError>,
-) -> Result<Option<Type>, JobError> {
+    f: impl FnOnce(&mut Context<'cx>, Type) -> Result<T, SandboxError>,
+) -> Result<Option<T>, JobError> {
     cx.run_and_rolled_back_cache(|cx| {
         let original_errors = cx.errors();
         cx.reset_errors(ErrorSet::empty());
@@ -426,29 +430,143 @@ fn inferred_targs(
         .collect()
 }
 
-/// As TypeScript's `instantiateContextualType`, a contextual type that is a type parameter of an
-/// instantiated callee, alone or in a union, is instantiated with the type `inferred` for it.
+/// Inspect union alternatives and the members of each intersection, stopping at type
+/// parameters and function signatures. A shared alias `A & A` can make the tree exponentially
+/// larger than the graph. Memoize the members by rep, not the enclosing type or its reason.
+struct ContextualTypeFold<'a, T> {
+    leaf: &'a dyn Fn(&Type) -> T,
+    union: &'a dyn Fn(Vec<(Type, T)>) -> T,
+    intersection: fn(&Reason, &inter_rep::InterRep, &[T]) -> T,
+    members: HashMap<usize, (inter_rep::InterRep, Option<Vec<T>>)>,
+}
+
+impl<T> ContextualTypeFold<'_, T> {
+    fn alternatives(
+        &mut self,
+        cx: &mut Context<'_>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        reason: &Reason,
+        t: &Type,
+    ) -> Result<Vec<(Type, T)>, FlowJsException> {
+        let ts = FlowJs::reached_concrete_types_for_inspection_with_env(cx, env, trace, reason, t)?;
+        let mut results = Vec::with_capacity(ts.len());
+        for reached in ts {
+            let alt = reached.t;
+            let result = match alt.deref() {
+                TypeInner::IntersectionT(r, rep) => {
+                    if let Some((_, cached)) = self.members.get(&rep.ptr_id()) {
+                        match cached {
+                            Some(members) => (self.intersection)(r, rep, members),
+                            None => (self.leaf)(&alt), // cycle
+                        }
+                    } else {
+                        self.members.insert(rep.ptr_id(), (rep.dupe(), None));
+                        let mut members = Vec::new();
+                        for member in rep.members_iter() {
+                            let alternatives = self.alternatives(
+                                cx,
+                                &reached.env,
+                                Some(reached.trace),
+                                reason,
+                                member,
+                            )?;
+                            members.push((self.union)(alternatives));
+                        }
+                        let result = (self.intersection)(r, rep, &members);
+                        self.members
+                            .insert(rep.ptr_id(), (rep.dupe(), Some(members)));
+                        result
+                    }
+                }
+                _ => (self.leaf)(&alt),
+            };
+            results.push((alt, result));
+        }
+        Ok(results)
+    }
+}
+
+/// As in TypeScript's `instantiateInstantiableTypes`, instantiate the callee's type parameters
+/// through unions and intersections, but not inside e.g. the return type of a function.
 fn instantiate_contextual_type<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
     reason: &Reason,
     inferred: &FlowOrdMap<SubstName, Type>,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    let ts = FlowJs::possible_concrete_types_for_match_arg(cx, true, reason, t)?;
-    if !ts.iter().any(|t| {
-        matches!(t.deref(), TypeInner::GenericT(deref!(GenericTData { name, .. })) if inferred.contains_key(name))
-    }) {
-        return Ok(t.dupe());
+    // None means no substitution: retain the original type, including aliases.
+    let mut fold = ContextualTypeFold {
+        leaf: &|t| match t.deref() {
+            TypeInner::GenericT(deref!(GenericTData { name, .. })) => {
+                inferred.get(name).filter(|u| !u.ptr_eq(t)).duped()
+            }
+            _ => None,
+        },
+        union: &|ts| {
+            ts.iter().any(|(_, u)| u.is_some()).then(|| {
+                let ts = ts.into_iter().map(|(t, u)| u.unwrap_or(t)).collect();
+                type_util::union_of_ts(reason.dupe(), ts, None)
+            })
+        },
+        intersection: |r, rep, members| {
+            let mut members = members.iter();
+            let mapped =
+                rep.ident_map(|t| members.next().and_then(Option::as_ref).unwrap_or(t).dupe());
+            (!rep.ptr_eq(&mapped)).then(|| Type::new(TypeInner::IntersectionT(r.dupe(), mapped)))
+        },
+        members: HashMap::new(),
+    };
+    let ts = fold.alternatives(cx, env, None, reason, t)?;
+    Ok((fold.union)(ts).unwrap_or_else(|| t.dupe()))
+}
+
+/// Look for an explicit `undefined` alternative, as in TypeScript's `getReturnTypeFromBody`.
+/// Within an intersection, `void` and `unknown` keep `undefined` but don't supply it. `any`
+/// absorbs all but `empty`. Only unions inside a conjunct need that reduction: at the top
+/// level, a generic call's hint can contain an `any` stand-in alongside an explicit `undefined`.
+pub fn contextual_type_contains_undefined(
+    cx: &mut Context<'_>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<bool, JobError> {
+    // In a union, the strongest evidence wins, with `unknown` and `any` absorbing.
+    #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    enum Undefined {
+        Empty,
+        Excluded,
+        Allowed,
+        Explicit,
+        Unknown,
+        Any,
     }
-    let ts = ts.into_iter().map(|t| match t.deref() {
-        TypeInner::GenericT(deref!(GenericTData { name, .. }))
-            if let Some(inferred) = inferred.get(name) =>
-        {
-            inferred.dupe()
-        }
-        _ => t,
-    });
-    Ok(type_util::union_of_ts(reason.dupe(), ts.collect(), None))
+    use Undefined::*;
+    use flow_typing_type::type_::MixedFlavor::*;
+    let mut fold = ContextualTypeFold {
+        leaf: &|t| match t.deref() {
+            TypeInner::AnyT(..) => Any,
+            TypeInner::DefT(_, deref!(DefTInner::VoidT(_))) => Explicit,
+            TypeInner::DefT(_, deref!(DefTInner::TsVoidT)) => Allowed,
+            TypeInner::DefT(_, deref!(DefTInner::MixedT(MixedEverything | MixedNonNull, _))) => {
+                Unknown
+            }
+            _ => Excluded,
+        },
+        union: &|ts| ts.into_iter().map(|(_, u)| u).max().unwrap_or(Empty),
+        intersection: |_, _, members| {
+            [Empty, Any, Excluded, Explicit, Allowed]
+                .into_iter()
+                .find(|u| members.contains(u))
+                .unwrap_or(Unknown)
+        },
+        members: HashMap::new(),
+    };
+    let result = in_sandbox_cx(cx, t, |cx, t| {
+        let ts = fold.alternatives(cx, &FlowJsEnv::entry(), None, reason, &t)?;
+        Ok(ts.iter().any(|(_, u)| *u == Explicit))
+    })?;
+    Ok(result.unwrap_or(false))
 }
 
 /// Substitutes the explicit type arguments among `targs` in `tout`. The type parameters with an
@@ -1249,13 +1367,18 @@ fn contextual_call_signature<'cx>(
     let [inter] = concrete.as_slice() else {
         return itself;
     };
-    let TypeInner::IntersectionT(_, rep) = inter.deref() else {
+    let TypeInner::IntersectionT(r, rep) = inter.deref() else {
+        return itself;
+    };
+    // Instantiating a type parameter can put an overload set inside another one.
+    let Some(members) = intersection_kit::concretize_members(cx, env, r, rep, |cx, member| {
+        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, member)
+    })?
+    else {
         return itself;
     };
     let mut signatures = Vec::new();
-    for member in rep.members_iter() {
-        let member =
-            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, member)?;
+    for member in members {
         let [member] = member.as_slice() else {
             return itself;
         };
@@ -2468,7 +2591,7 @@ fn evaluate_hint_ops<'cx>(
                     ));
             if !inferred.is_empty() {
                 match in_sandbox_cx(cx, &t, |cx, t| {
-                    Ok(instantiate_contextual_type(cx, reason, &inferred, &t)?)
+                    Ok(instantiate_contextual_type(cx, env, reason, &inferred, &t)?)
                 })? {
                     Some(t1) => t = t1,
                     None => return Ok(None),

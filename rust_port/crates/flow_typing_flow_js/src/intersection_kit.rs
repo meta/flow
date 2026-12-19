@@ -390,7 +390,7 @@ fn unwrap_annot(mut t: &Type) -> &Type {
 
 /// The concrete types of each member, with the members of a member that is an intersection in
 /// its place. `None` when flattening the nested intersections loops.
-fn concretize_members<'cx, E>(
+pub fn concretize_members<'cx, E>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     root_reason: &Reason,

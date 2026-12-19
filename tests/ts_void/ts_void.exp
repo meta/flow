@@ -560,6 +560,43 @@ References:
                                       ^^^^^^ [3]
 
 
+Error ------------------------------------------------------------------------------- inferred_return_neighbors.js:92:62
+
+Cannot assign function to `withAny` because in the return value: `void` [1] is incompatible with `undefined` [2].
+[incompatible-type]
+
+   inferred_return_neighbors.js:92:62
+   92| const withAny: (() => any | void) & (() => undefined) = () => {}; // ERROR
+                                                                    ^ [1]
+
+References:
+   inferred_return_neighbors.js:92:44
+   92| const withAny: (() => any | void) & (() => undefined) = () => {}; // ERROR
+                                                  ^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- inferred_return_neighbors.js:97:14
+
+Cannot call `generic` with function bound to `f` because in the return value: [incompatible-type]
+ - Either `void` [1] is incompatible with `undefined` [2].
+ - Or `void` [1] is incompatible with `number` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   inferred_return_neighbors.js:97:14
+   97| generic(() => {}); // ERROR
+                    ^ [1]
+
+References:
+   inferred_return_neighbors.js:96:39
+   96| declare function generic<R>(f: () => (undefined & R) | number): R;
+                                             ^^^^^^^^^ [2]
+   inferred_return_neighbors.js:96:56
+   96| declare function generic<R>(f: () => (undefined & R) | number): R;
+                                                              ^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------ missing_return.js:14:15
 
 Cannot expect `number` as the return type of function because `number` [1] is incompatible with `void` [1].
@@ -752,4 +789,4 @@ References:
 
 
 
-Found 50 errors
+Found 52 errors
