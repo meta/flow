@@ -6339,8 +6339,9 @@ pub struct ObjRest {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConcretizationKind {
-    ConcretizeForCJSExtractNamedExportsAndTypeExports,
-    ConcretizeForTypeCast,
+    /// Resolve evaluations and type variables and reposition annotations, leaving applications,
+    /// unions, intersections and abstract `this` intact.
+    Expose,
     ConcretizeForOptionalChain,
     ConcretizeForImportsExports,
     ConcretizeForInspection,
@@ -12973,12 +12974,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForImportsExports => {
             "ConcretizeT ConcretizeForImportsExports".to_string()
         }
-        ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports => {
-            "ConcretizeT ConcretizeForCJSExtractNamedExportsAndTypeExports".to_string()
-        }
-        ConcretizationKind::ConcretizeForTypeCast => {
-            "ConcretizeT ConcretizeForTypeCast".to_string()
-        }
+        ConcretizationKind::Expose => "ConcretizeT Expose".to_string(),
         ConcretizationKind::ConcretizeForOptionalChain => {
             "ConcretizeT ConcretizeForOptionalChain".to_string()
         }

@@ -7961,7 +7961,7 @@ fn __flow_impl<'cx>(
         ) if !matches!(
             kind,
             ConcretizationKind::ConcretizeForClassExtends(_)
-                | ConcretizationKind::ConcretizeForTypeCast
+                | ConcretizationKind::Expose
                 | ConcretizationKind::ConcretizeForThisSpecialize
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForValueToTypeReference
@@ -8093,7 +8093,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForSentinelPropTest
-                    | ConcretizationKind::ConcretizeForTypeCast
                     | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::ConcretizeForPredicate(
                         PredicateConcretetizerVariant::ConcretizeRHSForLiteralPredicateTest,
@@ -8312,7 +8311,8 @@ fn __flow_impl<'cx>(
         (UnionT(_, urep), data)
             if !matches!(
                 data.kind,
-                ConcretizationKind::ConcretizeForKeys { .. }
+                ConcretizationKind::Expose
+                    | ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForElem { .. }
                     | ConcretizationKind::ConcretizeForGetElem
                     | ConcretizationKind::ConcretizeForSetElem
@@ -8369,20 +8369,20 @@ fn __flow_impl<'cx>(
             )));
         }
 
-        // ******************
-        // * Module exports *
-        // ******************
+        // Expose peels annotations, but leaves the decision to visit a union to the caller.
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports
-                    | ConcretizationKind::ConcretizeForTypeCast,
+                kind: ConcretizationKind::Expose,
                 collector,
                 ..
             },
         ) => {
-            collector.add(l.dupe());
+            if env.is_reaching_collector(collector) {
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
+            } else {
+                collector.add(l.dupe());
+            }
         }
         // ********************
         // * DRO and hooklike *

@@ -1719,7 +1719,7 @@ fn perform_type_cast_with_env<'cx>(
     if should_short_circuit_empty_cast {
         return flow(cx, l);
     }
-    let concrete_l = FlowJs::singleton_concrete_type_for_type_cast(cx, env, reason_of_t(l), l)?;
+    let concrete_l = FlowJs::expose(cx, env, l)?;
     match concrete_l.deref() {
         TypeInner::DefT(reason, def_t) if let DefTInner::EnumValueT(enum_info) = def_t.deref() => {
             let representation_t = match EnumInfo::deref(enum_info) {
@@ -1845,12 +1845,7 @@ fn perform_type_cast_with_env<'cx>(
                             cx,
                             env,
                             Box::new(|cx, env| {
-                                resolved = Some(FlowJs::singleton_concrete_type_for_type_cast(
-                                    cx,
-                                    env,
-                                    reason_of_t(member),
-                                    member,
-                                )?);
+                                resolved = Some(FlowJs::expose(cx, env, member)?);
                                 Ok(())
                             }),
                         )

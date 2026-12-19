@@ -1505,17 +1505,6 @@ impl FlowJs {
         Ok(u.collector.collect_to_vec())
     }
 
-    fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        reason: &Reason,
-        t: &Type,
-    ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports(
-            cx, env, None, reason, t,
-        )
-    }
-
     pub fn singleton_concretize_type_for_imports_exports_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -1543,13 +1532,20 @@ impl FlowJs {
         helpers::singleton_concrete_type_for_inspection(cx, env, None, reason, t)
     }
 
-    pub fn singleton_concrete_type_for_type_cast<'cx>(
+    /// Expose the type under annotations without splitting unions or instantiating applications.
+    pub fn expose<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
-        reason: &Reason,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type_for_type_cast(cx, env, None, reason, t)
+        helpers::singleton_concrete_type(
+            ConcretizationKind::Expose,
+            cx,
+            env,
+            None,
+            reason_of_t(t),
+            t,
+        )
     }
 
     fn all_possible_concrete_types_with_env<'cx>(
@@ -2115,17 +2111,13 @@ impl FlowJs {
         )
     }
 
-    pub fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports<'cx>(
+    /// The export type from which CommonJS extracts named exports.
+    pub fn expose_cjs_export<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        Self::singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports_with_env(
-            cx,
-            &FlowJsEnv::entry(),
-            reason,
-            t,
-        )
+        helpers::expose_cjs_export(cx, reason, t)
     }
 
     pub fn singleton_concretize_type_for_imports_exports<'cx>(

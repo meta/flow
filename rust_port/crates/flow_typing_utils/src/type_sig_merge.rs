@@ -752,22 +752,16 @@ fn lazy_cjs_extract_named_exports(
     Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
         cx.run_in_signature_tvar_env(|cx| {
             let reason3 = reason2.dupe();
-            let concretize = |cx: &mut Context<'_>,
-                              t: Type|
-             -> Result<
-                Type,
-                flow_utils_concurrency::job_error::JobError,
-            > {
-                let t = flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)?;
-                let t = flow_js_utils::flow_js_result_to_job_error(
-                    flow_typing_flow_js::flow_js::FlowJs::singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports(
-                        cx,
-                        &reason3,
-                        &t,
-                    ),
-                )?;
-                flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)
-            };
+            let concretize =
+                |cx: &mut Context<'_>,
+                 t: Type|
+                 -> Result<Type, flow_utils_concurrency::job_error::JobError> {
+                    let t = flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)?;
+                    let t = flow_js_utils::flow_js_result_to_job_error(FlowJs::expose_cjs_export(
+                        cx, &reason3, &t,
+                    ))?;
+                    flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)
+                };
             flow_js_utils::cjs_extract_named_exports_t_kit::on_type(
                 cx,
                 &concretize,

@@ -1193,9 +1193,7 @@ fn mk_module_type<'a>(
         let concretize = |cx: &mut Context<'_>,
                           t: Type|
          -> Result<Type, flow_utils_concurrency::job_error::JobError> {
-            match flow_js::FlowJs::singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports(
-                cx, &reason2, &t,
-            ) {
+            match flow_js::FlowJs::expose_cjs_export(cx, &reason2, &t) {
                 Ok(v) => Ok(v),
                 Err(flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
                     Err(flow_utils_concurrency::job_error::JobError::Canceled(c))

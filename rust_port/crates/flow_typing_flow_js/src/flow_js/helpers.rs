@@ -4243,21 +4243,65 @@ pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
     )
 }
 
-pub(super) fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports<'cx>(
+/// CommonJS extracts names from a single export type. Visit the alternatives first: a
+/// union can reduce to one object after discarding `empty` and duplicate alternatives.
+pub(super) fn expose_cjs_export<'cx>(
     cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    singleton_concrete_type(
-        ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
+    fn visit<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        t: &Type,
+        u: &ConcretizeTData,
+    ) -> Result<(), FlowJsException> {
+        let reached = env.reaching_types(&u.collector, false);
+        let result = rec_flow(cx, &reached, trace, (t, u));
+        // Keep the prefix already reached if a later branch hits the recursion limit.
+        for item in reached.take_reached_types() {
+            let ReachedItem::Type(Reached { t, env, trace, .. }) = item else {
+                continue;
+            };
+            match t.deref() {
+                TypeInner::UnionT(_, rep) => {
+                    for member in rep.members_iter() {
+                        visit(cx, &env, trace, member, u)?;
+                    }
+                }
+                TypeInner::ThisInstanceT(data) => {
+                    let fixed = flow_js_utils::fix_this_instance(
+                        cx,
+                        data.reason.dupe(),
+                        data.reason.dupe(),
+                        &data.instance,
+                        data.is_this,
+                        data.subst_name.dupe(),
+                    );
+                    visit(cx, &env, trace, &fixed, u)?;
+                }
+                _ => u.collector.add(t),
+            }
+        }
+        result
+    }
+
+    let env = FlowJsEnv::entry();
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(None, ConcretizationKind::Expose, reason, &collector);
+    match visit(cx, &env, DepthTrace::dummy_trace(), t, &u) {
+        Err(FlowJsException::LimitExceeded) => {
+            let loc = pick_recursion_limit_loc(cx, reason_of_t(t), reason_of_t(t));
+            add_recursion_limit_error(cx, &env, loc, None)?;
+        }
+        result => result?,
+    }
+    Ok(type_util::union_of_ts(
+        reason.dupe(),
+        collector.collect_to_vec(),
+        None,
+    ))
 }
 
 pub(super) fn singleton_concretize_type_for_imports_exports<'cx>(
@@ -4304,23 +4348,6 @@ pub(super) fn singleton_concrete_type_for_inspection<'cx>(
 ) -> Result<Type, FlowJsException> {
     singleton_concrete_type(
         ConcretizationKind::ConcretizeForInspection,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn singleton_concrete_type_for_type_cast<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Type, FlowJsException> {
-    singleton_concrete_type(
-        ConcretizationKind::ConcretizeForTypeCast,
         cx,
         env,
         trace,
