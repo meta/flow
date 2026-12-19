@@ -6323,7 +6323,9 @@ pub enum ConcretizationKind {
     /// Expose the head and expand type applications, leaving namespaces, abstract `this`
     /// and unions for the caller while the expansions are still active.
     Instantiate,
-    ConcretizeForOptionalChain,
+    /// Distribute over unions and concretize intersection members in place, stopping
+    /// before instantiating bare polymorphic definitions or fixing class values.
+    DistributeBeforePoly,
     ConcretizeForInspection,
     /// A nullish filter narrows bounds in place and takes a union whole only for a maybe type.
     ConcretizeForNullishFilter,
@@ -6407,8 +6409,6 @@ pub enum ConcretizationKind {
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
     ConcretizeForUnusedPromiseCheck,
-    /// For an element spread in an array literal, an argument list or a tuple type.
-    ConcretizeForSpread,
     /// Keep unions and intersections whole. Collecting the members of a union stops at
     /// nested unions; a caller continuing from the whole union first resolves its key sets
     /// and evaluations. Both leave this-abstracted instances alone.
@@ -12868,9 +12868,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
     match kind {
         ConcretizationKind::Instantiate => "ConcretizeT Instantiate".to_string(),
         ConcretizationKind::Expose => "ConcretizeT Expose".to_string(),
-        ConcretizationKind::ConcretizeForOptionalChain => {
-            "ConcretizeT ConcretizeForOptionalChain".to_string()
-        }
+        ConcretizationKind::DistributeBeforePoly => "ConcretizeT DistributeBeforePoly".to_string(),
         ConcretizationKind::ConcretizeForInspection => {
             "ConcretizeT ConcretizeForInspection".to_string()
         }
@@ -12901,7 +12899,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForUnusedPromiseCheck => {
             "ConcretizeT ConcretizeForUnusedPromiseCheck".to_string()
         }
-        ConcretizationKind::ConcretizeForSpread => "ConcretizeT ConcretizeForSpread".to_string(),
         ConcretizationKind::ConcretizeForUnionResolution => {
             "ConcretizeT ConcretizeForUnionResolution".to_string()
         }

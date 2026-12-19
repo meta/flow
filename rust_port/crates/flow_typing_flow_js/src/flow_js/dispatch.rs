@@ -8578,13 +8578,11 @@ fn __flow_impl<'cx>(
         (
             OpenT(tvar),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSpread,
-                collector,
+                kind: ConcretizationKind::DistributeBeforePoly,
                 ..
             },
-        ) if tvar.implicit_type_param().is_some() => {
-            collector.add(l.dupe());
-        }
+        ) if tvar.implicit_type_param().is_some()
+            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         // A resumable resolution lets the caller install the implicit argument's frame.
         (
             OpenT(tvar),
@@ -8748,13 +8746,12 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSpread,
-                collector,
+                kind: ConcretizationKind::DistributeBeforePoly,
                 ..
             },
-        ) if type_util::optional_slot_type(l).is_none() && rep.is_direct_enum_with_tag() => {
-            collector.add(l.dupe());
-        }
+        ) if type_util::optional_slot_type(l).is_none()
+            && rep.is_direct_enum_with_tag()
+            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             DefT(reason, deref!(RendersT(form, _))),
             ConcretizeTData {
@@ -9646,7 +9643,7 @@ fn __flow_impl<'cx>(
             IntersectionT(r, rep),
             data @ ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForOptionalChain
+                    ConcretizationKind::DistributeBeforePoly
                     | ConcretizationKind::ConcretizeForEnumExhaustiveCheck
                     | ConcretizationKind::ConcretizeForOperatorsChecking
                     | ConcretizationKind::ConcretizeForSentinelPropTest
@@ -9665,7 +9662,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForDeepReadOnly
                     | ConcretizationKind::ConcretizeForExtends
-                    | ConcretizationKind::ConcretizeForSpread
                     | ConcretizationKind::ConcretizeForThisSpecialize
                     | ConcretizationKind::ConcretizeForReactKit,
                 ..
@@ -9697,9 +9693,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForOptionalChain
-                    | ConcretizationKind::ConcretizeForSpread,
+                kind: ConcretizationKind::DistributeBeforePoly,
                 collector,
                 ..
             },

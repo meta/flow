@@ -1270,7 +1270,7 @@ fn handle_bounded<'cx>(
         ConcretizeTData {
             kind:
                 ConcretizationKind::ConcretizeForOperatorsChecking
-                | ConcretizationKind::ConcretizeForOptionalChain
+                | ConcretizationKind::DistributeBeforePoly
                 | ConcretizationKind::ConcretizeForTestProp,
             ..
         } => {
@@ -1381,7 +1381,7 @@ fn handle_bounded<'cx>(
             ..
         } if env.is_reaching_collector(collector) => Ok(false),
         ConcretizeTData {
-            kind: ConcretizationKind::Resolve | ConcretizationKind::ConcretizeForSpread,
+            kind: ConcretizationKind::Resolve,
             ..
         } if !is_concrete(bound) => {
             wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
@@ -1440,7 +1440,7 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForOperatorsChecking
                 | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
-                | ConcretizationKind::ConcretizeForOptionalChain
+                | ConcretizationKind::DistributeBeforePoly
                 | ConcretizationKind::ConcretizeForStatics
                 | ConcretizationKind::ConcretizeAll
                 | ConcretizationKind::ConcretizeForGetProto
@@ -1450,7 +1450,6 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForHasOwnProp
                 | ConcretizationKind::ConcretizeForArrRest
                 | ConcretizationKind::ConcretizeForExtends
-                | ConcretizationKind::ConcretizeForSpread
                 | ConcretizationKind::ConcretizeForElem
                 | ConcretizationKind::FieldReceiver
                 | ConcretizationKind::ConcretizeForPrivateMethod
@@ -4054,7 +4053,7 @@ pub(super) fn possible_concrete_types_for_optional_chain<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         None,
-        ConcretizationKind::ConcretizeForOptionalChain,
+        ConcretizationKind::DistributeBeforePoly,
         cx,
         env,
         trace,
@@ -5005,14 +5004,37 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::ConcretizeForSpread,
+        ConcretizationKind::DistributeBeforePoly,
         cx,
         env,
         trace,
         reason,
         t,
+        &|cx, env, trace, l, u, recur| {
+            // `resolve_concrete_spread` supplies the implicit argument's frame and
+            // tries one literal on behalf of the whole union.
+            if matches!(l.deref(), TypeInner::OpenT(_) | TypeInner::UnionT(..)) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |cx, reason, bound, id| {
+                    if is_concrete(bound) {
+                        Ok(false)
+                    } else {
+                        wait_for_concrete_bound(cx, env, trace, reason, bound, id, recur)
+                    }
+                },
+            )
+        },
     )
 }
 
