@@ -185,6 +185,24 @@ References:
                        ^^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:112:23
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   112| function limitedMatch(x: M5) {
+                              ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:113:3
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   113|   match (x) { _ => {} }
+          ^^^^^
+
+
 Warning --------------------------------------------------------------------------------------------------- test.js:14:1
 
 Unused suppression comment. [InferError]
@@ -194,4 +212,4 @@ Unused suppression comment. [InferError]
 
 
 
-Found 16 errors and 1 warning
+Found 18 errors and 1 warning

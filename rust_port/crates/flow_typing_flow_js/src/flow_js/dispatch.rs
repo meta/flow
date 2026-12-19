@@ -8044,6 +8044,7 @@ fn __flow_impl<'cx>(
             if let ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForInspection
+                    | ConcretizationKind::ConcretizeForMatchArg
                     | ConcretizationKind::ConcretizeForWalk(_),
                 collector,
                 ..
@@ -8159,6 +8160,7 @@ fn __flow_impl<'cx>(
             if let ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForInspection
+                    | ConcretizationKind::ConcretizeForMatchArg
                     | ConcretizationKind::ConcretizeForWalk(_),
                 seen,
                 collector,
@@ -8344,49 +8346,9 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
         (
-            UnionT(_, urep),
-            ConcretizeTData {
-                reason,
-                kind:
-                    ConcretizationKind::ConcretizeForMatchArg {
-                        unions,
-                        keep_bounded,
-                        intersections,
-                    },
-                use_op,
-                seen,
-                collector,
-            },
-        ) if unions.is_some()
-            || matches!(intersections, MatchArgIntersections::RecordOtherMembers(_)) =>
-        {
-            if let Some(unions) = unions {
-                unions.add(l.dupe());
-            }
-            let union_intersections = match intersections {
-                MatchArgIntersections::Keep => MatchArgIntersections::Keep,
-                MatchArgIntersections::Reduce | MatchArgIntersections::RecordOtherMembers(_) => {
-                    MatchArgIntersections::Reduce
-                }
-            };
-            let member_u = Box::new(ConcretizeTData {
-                reason: reason.dupe(),
-                kind: ConcretizationKind::ConcretizeForMatchArg {
-                    unions: None,
-                    keep_bounded: *keep_bounded,
-                    intersections: union_intersections,
-                },
-                use_op: use_op.dupe(),
-                seen: Rc::new(ConcretizeSeen::clone(seen)),
-                collector: collector.dupe(),
-            });
-            flow_all_in_union(cx, env, trace, urep, &member_u)?;
-            seen.extend_seen(&member_u.seen);
-        }
-        (
             DefT(reason, deref!(RendersT(form, _))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMatchArg { .. },
+                kind: ConcretizationKind::ConcretizeForMatchArg,
                 collector,
                 ..
             },
@@ -8424,7 +8386,9 @@ fn __flow_impl<'cx>(
             _ => false,
         } =>
         {
-            collector.add(l.dupe());
+            if collector.add_if_new(l.dupe()) {
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
+            }
         }
         // Inspect the actual structural render type for a discarded promise. Exiting through
         // `React.Node` would invent a possible promise even when the payload is just `any`.
@@ -8490,6 +8454,7 @@ fn __flow_impl<'cx>(
             if matches!(
                 data.kind,
                 ConcretizationKind::ConcretizeForInspection
+                    | ConcretizationKind::ConcretizeForMatchArg
                     | ConcretizationKind::ConcretizeForWalk(_)
             ) && env.is_reaching_collector(&data.collector)
                 && let OpenT(tvar) = t.deref()
@@ -8889,6 +8854,8 @@ fn __flow_impl<'cx>(
                 );
                 seen.pop_expanding_type_app();
                 result?;
+            } else if matches!(u.kind, ConcretizationKind::ConcretizeForMatchArg) {
+                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
             } else {
                 record_enum_cutoff(u, reason_tapp);
             }
@@ -9007,6 +8974,7 @@ fn __flow_impl<'cx>(
             } else if let ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForInspection
+                    | ConcretizationKind::ConcretizeForMatchArg
                     | ConcretizationKind::ConcretizeForWalk(_),
                 collector,
                 ..
@@ -9452,21 +9420,29 @@ fn __flow_impl<'cx>(
                 walked?;
             }
         }
+        // `match` inspects each member where the intersection was reached, but retains the
+        // intersection as written for bindings.
+        (
+            IntersectionT(_, _),
+            ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForMatchArg,
+                collector,
+                ..
+            },
+        ) => {
+            if collector.add_if_new(l.dupe()) {
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
+            }
+        }
         // Making a type hook-like keeps an intersection as it is, and so do predicates, so that a
-        // predicate upper bound does not prematurely decompose an intersection lower bound. A
-        // `match` argument keeps an intersection as written too: the exhaustiveness check
-        // concretizes the whole intersection again, recording its other members as they are.
+        // predicate upper bound does not prematurely decompose an intersection lower bound.
         (
             IntersectionT(_, _),
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForHooklike
                     | ConcretizationKind::ConcretizeForDefaultProps
-                    | ConcretizationKind::ConcretizeForPredicate(_)
-                    | ConcretizationKind::ConcretizeForMatchArg {
-                        intersections: MatchArgIntersections::Keep,
-                        ..
-                    },
+                    | ConcretizationKind::ConcretizeForPredicate(_),
                 collector,
                 ..
             },
@@ -9527,145 +9503,6 @@ fn __flow_impl<'cx>(
             if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
                 env.add_reached_type(&data.collector, t, trace, u.use_op.dupe());
             }
-        }
-        (
-            IntersectionT(_, rep),
-            ConcretizeTData {
-                reason,
-                kind:
-                    ConcretizationKind::ConcretizeForMatchArg {
-                        unions,
-                        keep_bounded,
-                        intersections: MatchArgIntersections::RecordOtherMembers(other_members),
-                    },
-                use_op,
-                seen,
-                collector,
-            },
-        ) => {
-            let members: Vec<Type> = rep.members_iter().duped().collect();
-            let mut matched = false;
-            for (idx, member) in members.iter().enumerate() {
-                let sub_collector = type_collector::TypeCollector::create();
-                let sub_other = type_collector::TypeCollector::create();
-                let sub_unions = unions
-                    .as_ref()
-                    .map(|_| type_collector::TypeCollector::create());
-                let sub_u = Box::new(ConcretizeTData {
-                    reason: reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForMatchArg {
-                        unions: sub_unions.dupe(),
-                        keep_bounded: *keep_bounded,
-                        intersections: MatchArgIntersections::RecordOtherMembers(sub_other.dupe()),
-                    },
-                    use_op: use_op.dupe(),
-                    seen: Rc::new(ConcretizeSeen::clone(seen)),
-                    collector: sub_collector.dupe(),
-                });
-                match speculation_kit::try_singleton_custom_throw_on_failure(
-                    cx,
-                    env,
-                    Box::new(|cx, env| rec_flow(cx, env, trace, (member, &sub_u))),
-                ) {
-                    Ok(()) => {
-                        seen.extend_seen(&sub_u.seen);
-                        for t in sub_collector.collect_to_vec() {
-                            collector.add(t);
-                        }
-                        for t in sub_other.collect_to_vec() {
-                            other_members.add(t);
-                        }
-                        if let (Some(sub_unions), Some(unions)) = (&sub_unions, unions) {
-                            for t in sub_unions.collect_to_vec() {
-                                unions.add(t);
-                            }
-                        }
-                        for (j, other) in members.iter().enumerate() {
-                            if j != idx {
-                                other_members.add(other.dupe());
-                            }
-                        }
-                        matched = true;
-                        break;
-                    }
-                    Err(FlowJsException::SpeculationSingletonError) => {}
-                    Err(e) => return Err(e),
-                }
-            }
-            if !matched {
-                let fallback_u = Box::new(ConcretizeTData {
-                    reason: reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForMatchArg {
-                        unions: unions.dupe(),
-                        keep_bounded: *keep_bounded,
-                        intersections: MatchArgIntersections::Reduce,
-                    },
-                    use_op: use_op.dupe(),
-                    seen: Rc::new(ConcretizeSeen::clone(seen)),
-                    collector: collector.dupe(),
-                });
-                rec_flow(cx, env, trace, (l, &fallback_u))?;
-            }
-        }
-        // Give each intersection branch its own `ConcretizeSeen` and staging collectors so a
-        // failed speculative branch cannot poison `seen` or leak types into the outer collector.
-        (IntersectionT(_, rep), data) => {
-            let members: Vec<Type> = rep.members_iter().duped().collect();
-            let cases: Vec<
-                Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
-            > = members
-                .into_iter()
-                .map(|member| {
-                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                        let branch_collector = type_collector::TypeCollector::create();
-                        let (branch_kind, branch_unions) = match &data.kind {
-                            ConcretizationKind::ConcretizeForMatchArg {
-                                unions: Some(outer_unions),
-                                keep_bounded,
-                                intersections,
-                            } => {
-                                let sub_unions = type_collector::TypeCollector::create();
-                                (
-                                    ConcretizationKind::ConcretizeForMatchArg {
-                                        unions: Some(sub_unions.dupe()),
-                                        keep_bounded: *keep_bounded,
-                                        intersections: intersections.clone(),
-                                    },
-                                    Some((sub_unions, outer_unions.dupe())),
-                                )
-                            }
-                            kind => (kind.clone(), None),
-                        };
-                        let branch_u = Box::new(ConcretizeTData {
-                            reason: data.reason.dupe(),
-                            kind: branch_kind,
-                            use_op: data.use_op.dupe(),
-                            seen: Rc::new(ConcretizeSeen::clone(&data.seen)),
-                            collector: branch_collector.dupe(),
-                        });
-                        rec_flow(cx, env, trace, (&member, &branch_u))?;
-                        data.seen.extend_seen(&branch_u.seen);
-                        for t in branch_collector.collect_to_vec() {
-                            data.collector.add_including_empty(t);
-                        }
-                        if let Some((sub_unions, outer_unions)) = branch_unions {
-                            for u_t in sub_unions.collect_to_vec() {
-                                outer_unions.add(u_t);
-                            }
-                        }
-                        Ok(())
-                    }) as _
-                })
-                .collect();
-            speculation_kit::try_custom(
-                cx,
-                env,
-                None,
-                None,
-                None,
-                flow_js_utils::error_message_loc_of_upper(u),
-                cases,
-            )?;
         }
         // An optional chain takes the type from here on, and so does a spread element, which
         // `resolve_spread` resolves.
@@ -10448,13 +10285,15 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                reason: _,
-                kind: ConcretizationKind::ConcretizeForMatchArg { .. },
+                kind: ConcretizationKind::ConcretizeForMatchArg,
                 collector,
                 ..
             },
         ) => {
-            collector.add(l.dupe());
+            // An explicit bottom proves an empty domain. A cutoff that reached nothing does not.
+            if matches!(l.deref(), DefT(_, deref!(EmptyT))) || collector.add_if_new(l.dupe()) {
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
+            }
         }
 
         // A template literal indexer key is already a string, so it joins the key set unstringified.

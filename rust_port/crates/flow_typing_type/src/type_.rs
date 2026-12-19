@@ -6305,20 +6305,6 @@ pub enum TypeMap {
     ObjectKeyMirror,
 }
 
-/// Concretizers of resolved types: simplify types like EvalT, OpenT, TypeAppT,
-/// etc. The order of the constructors below denotes the order in which the
-/// respective catch-all cases appears in flow_js.rs.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum MatchArgIntersections {
-    /// Reduce intersections through speculation.
-    Reduce,
-    /// Keep intersections as-is in the collector.
-    Keep,
-    /// Reduce intersections through speculation, recording the unselected sibling
-    /// members along the winning branch in the given collector.
-    RecordOtherMembers(type_collector::TypeCollector),
-}
-
 /// The nullish values filtered out of a type: `undefined`, and `null` too for the inner type of
 /// a maybe type (`maybe`). TypeScript's `void` is filtered out with them unless `keep_ts_void`.
 #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -6467,15 +6453,8 @@ pub enum ConcretizationKind {
         propref: PropRef,
     },
     ConcretizeForSentinelPropTest,
-    ConcretizeForMatchArg {
-        /// Unions encountered during concretization, recorded before flattening their members in
-        /// a single pass so match exhaustiveness can extract disjoint-object sentinel properties.
-        unions: Option<type_collector::TypeCollector>,
-        /// Keep a type known only through its bound, such as a type parameter, instead of
-        /// concretizing its bound.
-        keep_bounded: bool,
-        intersections: MatchArgIntersections,
-    },
+    /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
+    ConcretizeForMatchArg,
     ConcretizeForUnusedPromiseCheck,
     /// For an element spread in an array literal, an argument list or a tuple type.
     ConcretizeForSpread,
@@ -10503,15 +10482,6 @@ pub mod concretize_seen {
             self.shared.borrow_mut().insert(t.dupe())
         }
 
-        pub fn extend_seen(&self, other: &Self) {
-            self.seen
-                .borrow_mut()
-                .extend(other.seen.borrow().iter().copied());
-            self.shared
-                .borrow_mut()
-                .extend(other.shared.borrow().iter().cloned());
-        }
-
         pub fn is_expanding_type_app(&self, t: &Type) -> bool {
             self.expanding_type_app_counts
                 .borrow()
@@ -13113,22 +13083,8 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForGetProp { .. } => {
             "ConcretizeT ConcretizeForGetProp".to_string()
         }
-        ConcretizationKind::ConcretizeForMatchArg {
-            unions,
-            keep_bounded,
-            intersections,
-        } => {
-            let intersections = match intersections {
-                MatchArgIntersections::Reduce => "reduce",
-                MatchArgIntersections::Keep => "keep",
-                MatchArgIntersections::RecordOtherMembers(_) => "record_other_members",
-            };
-            format!(
-                "ConcretizeT ConcretizeForMatchArg {{record_unions={}, keep_bounded={}, intersections={}}}",
-                unions.is_some(),
-                keep_bounded,
-                intersections
-            )
+        ConcretizationKind::ConcretizeForMatchArg => {
+            "ConcretizeT ConcretizeForMatchArg".to_string()
         }
     }
 }

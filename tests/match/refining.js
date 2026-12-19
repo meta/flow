@@ -452,3 +452,77 @@ function positiveMember<T extends string, U extends string>(x: ('a' & T) | ('b' 
     'b' => null,
   };
 }
+
+function literalIntersection<T extends string>(x: T & 'a', y: 'a' & T, z: T & ('a' | 'b')) {
+  match (x) { 'a' => {} }
+  match (y) { 'a' => {} }
+  match (z) { x => {}, 'b' => {} }
+  match (z) { y => {}, 'b' => {} }
+  match (z) {
+    'a' => {}
+    const rest => {
+      rest as T;
+      rest as 'b';
+    }
+  }
+}
+
+function overlappingBounds<T extends 'a' | 'b'>(x: T & ('b' | 'c')) {
+  match (x) { 'b' => {} }
+}
+
+function bottom(x: (empty & 'a') | 'b', y: (('a' & 'b') & string) | 'c') {
+  match (x) { 'b' => {} }
+  match (y) { 'c' => {} }
+}
+
+// A recursive edge cut off in a union doesn't prove that only 'a' is possible.
+type Recursive<T> = T extends [[[[number]]]] ? 'b' : ('a' | 'b') & ('a' | Recursive<[T]>);
+function recursiveIntersection(x: Recursive<number>) {
+  match (x) { 'a' => {}, 'b' => {} }
+}
+
+function residual(x: (('a' | 'b') & ('b' | 'c')) | 'a'): 'b' {
+  return match (x) {
+    'a' => 'b',
+    const rest => rest,
+  };
+}
+
+declare opaque type OnlyA: 'a';
+type Limited = (OnlyA | 'b') & ('a' | 'c');
+function nestedResidual<T extends Limited>(x: (T & string) | 'b') {
+  match (x) {
+    'b' => {}
+    const rest => {
+      rest as T;
+      rest as OnlyA;
+    }
+  }
+}
+
+function residualBounds<T extends 'b', U extends 'b'>(
+  x: (('a' | T | 'c') & ('a' | U | 'd')) | 'c',
+) {
+  match (x) {
+    'a' | 'c' => {}
+    const rest => {
+      rest as T;
+      rest as U;
+    }
+  }
+}
+
+enum Choice { A, B, C }
+function enumResidual<T extends Choice>(x: T & Choice): string {
+  return match (x) {
+    Choice.A => '',
+    const rest => rest, // ERROR: one Choice value type, not one error per member
+  };
+}
+function rawEnumResidual(x: (Choice | 0) & (Choice | 1)): string {
+  return match (x) {
+    Choice.A => '',
+    const rest => rest, // ERROR: the same applies without a generic bound
+  };
+}

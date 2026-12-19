@@ -60,7 +60,6 @@ use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
-use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
@@ -502,6 +501,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
             kind:
                 ConcretizationKind::ConcretizeForDefaultProps
                 | ConcretizationKind::ConcretizeForUnionResolution
+                | ConcretizationKind::ConcretizeForMatchArg
                 | ConcretizationKind::Resolve
                 | ConcretizationKind::ConcretizeForObjectKit
                 | ConcretizationKind::ConcretizeForConditional,
@@ -1221,14 +1221,14 @@ pub(super) fn handle_bounded<'cx>(
         // A match argument keeps its identity. The exhaustiveness check takes its bound apart and
         // puts the identity back on what the patterns leave of it.
         ConcretizeTData {
-            kind:
-                ConcretizationKind::ConcretizeForMatchArg {
-                    keep_bounded: true, ..
-                },
+            kind: ConcretizationKind::ConcretizeForMatchArg,
             collector,
             ..
         } => {
-            collector.add(make_generic(bound.dupe()));
+            let t = make_generic(bound.dupe());
+            if collector.add_if_new(t.dupe()) {
+                env.add_reached_type(collector, t, trace, u.use_op.dupe());
+            }
             Ok(true)
         }
         ConcretizeTData {
@@ -5314,49 +5314,39 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
     )
 }
 
-pub(super) fn singleton_concrete_type_for_match_arg<'cx>(
+/// Keep the outer unions for disjoint-object sentinel properties. Nested unions contribute
+/// values, not additional discriminants. A member's flow resumes inside the same expansion
+/// windows as in `for_each_reached_concrete_type`.
+pub(super) fn reached_concrete_types_for_match_arg<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    keep_bounded: bool,
-    reason: &Reason,
     t: &Type,
-) -> Result<Type, FlowJsException> {
-    singleton_concrete_type(
-        ConcretizationKind::ConcretizeForMatchArg {
-            unions: None,
-            keep_bounded,
-            intersections: MatchArgIntersections::Reduce,
-        },
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_match_arg<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    unions: Option<type_collector::TypeCollector>,
-    keep_bounded: bool,
-    intersections: MatchArgIntersections,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+) -> Result<(Vec<Reached>, Vec<union_rep::UnionRep>), FlowJsException> {
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(
         None,
-        ConcretizationKind::ConcretizeForMatchArg {
-            unions,
-            keep_bounded,
-            intersections,
-        },
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
+        ConcretizationKind::ConcretizeForMatchArg,
+        reason_of_t(t),
+        &collector,
+    );
+    let env = env.reaching_types(&collector, true);
+    // The match checker handles a recursion limit for the entire projection. A
+    // prefix of the reached alternatives isn't proof of the remaining domain.
+    flow_opt(cx, &env, trace, (t, &u))?;
+    let mut reached = Vec::new();
+    let mut unions = Vec::new();
+    for item in env.take_reached_types() {
+        match item {
+            ReachedItem::Type(t) => reached.push(t),
+            ReachedItem::Union(union) => {
+                unions.push(union.rep.dupe());
+                let mut deferred = vec![DeferredLevel::Members(union, 0)];
+                while let Some(member) = next_deferred(cx, &mut deferred) {
+                    reached.push(member?);
+                }
+            }
+        }
+    }
+    Ok((reached, unions))
 }

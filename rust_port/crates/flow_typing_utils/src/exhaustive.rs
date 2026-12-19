@@ -28,6 +28,7 @@ use flow_parser::ast;
 use flow_parser::loc::Loc;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
+use flow_typing_errors::error_message::EIncompatibleSpeculationData;
 use flow_typing_errors::error_message::EnumErrorKind;
 use flow_typing_errors::error_message::EnumInvalidCheckData;
 use flow_typing_errors::error_message::EnumReferenceData;
@@ -48,7 +49,9 @@ use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_flow_js::speculation_kit;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::Reached;
 use flow_typing_loc_env::match_pattern_ir;
 use flow_typing_loc_env::match_pattern_ir::LeafSet;
 use flow_typing_loc_env::match_pattern_ir::ObjKind;
@@ -58,14 +61,14 @@ use flow_typing_loc_env::match_pattern_ir::pattern_union;
 use flow_typing_loc_env::match_pattern_ir::value_object;
 use flow_typing_loc_env::match_pattern_ir::value_union;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
-use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_::inter_rep::InterRep;
 use flow_typing_type::type_::property;
-use flow_typing_type::type_::type_collector;
 use flow_typing_type::type_util;
 use flow_typing_type::type_util::reason_of_t;
 use flow_typing_visitors::type_mapper;
@@ -79,32 +82,19 @@ type IMap<V> = FlowOrdMap<usize, V>;
 // ****************************************
 
 fn singleton_concrete_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<Type, JobError> {
-    flow_js_utils::flow_js_result_to_job_error(FlowJs::singleton_concrete_type_for_match_arg(
-        cx,
-        false,
-        reason_of_t(t),
-        t,
-    ))
-}
-
-fn possible_concrete_types<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    unions: Option<type_collector::TypeCollector>,
-    intersections: MatchArgIntersections,
-    t: &Type,
-) -> Result<Vec<Type>, JobError> {
-    flow_js_utils::flow_js_result_to_job_error(
-        FlowJs::possible_concrete_types_for_match_arg_with_env(
-            cx,
-            env,
-            unions,
-            true,
-            intersections,
-            reason_of_t(t),
-            t,
-        ),
-    )
+    let concrete = flow_js_utils::flow_js_result_to_job_error(
+        FlowJs::singleton_concrete_type_for_operators_checking(cx, reason_of_t(t), t),
+    )?;
+    if matches!(concrete.deref(), TypeInner::IntersectionT(..)) {
+        let values = value_union_builder::of_type(cx, &FlowJsEnv::entry(), t)?;
+        if let Some((leafs, _)) = values.finite_leafs()
+            && leafs.len() == 1
+            && let Some(leaf) = leafs.iter().next()
+        {
+            return Ok(leaf.to_type());
+        }
+    }
+    Ok(concrete)
 }
 
 fn attempt_union_rep_optimization<'cx>(
@@ -1038,13 +1028,126 @@ mod value_object_property_builder {
 mod value_union_builder {
     use super::*;
 
+    type Projection = value_union::ValueIntersection<Cx>;
+
+    // Shared nodes are projected once. A failed speculation discards only its own additions.
+    #[derive(Default, Clone, Dupe)]
+    struct Projections {
+        intersections: FlowOrdMap<usize, (InterRep, Option<Projection>)>,
+        bounds: FlowOrdMap<(Type, Reason), Rc<Values>>,
+    }
+
+    /// Intersect the finite domains without distributing the intersection over their product.
+    fn intersection_values<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        seen: &mut Projections,
+        t: &Type,
+        rep: &InterRep,
+    ) -> Result<Option<Projection>, FlowJsException> {
+        if let Some((_, values)) = seen.intersections.get(&rep.ptr_id()) {
+            return Ok(values.as_ref().map(|v| Projection {
+                reason: reason_of_t(t).dupe(),
+                orig_t: t.dupe(),
+                ..v.dupe()
+            }));
+        }
+        seen.intersections.insert(rep.ptr_id(), (rep.dupe(), None));
+        let mut representative = None;
+        let mut finite: Option<LeafSet> = None;
+        let mut narrowed = false;
+        let mut finite_members = FlowVector::default();
+        let mut other_members = Vec::new();
+        let mut errors = Vec::new();
+        for member in rep.members_iter() {
+            let mut branch = seen.dupe();
+            let mut values = value_union::ValueUnion::empty();
+            let error = speculation_kit::try_singleton_custom_with_error(
+                cx,
+                env,
+                Box::new(|cx, env| {
+                    values = of_type_inner(cx, env, Some(trace), &mut branch, member)?;
+                    Ok(())
+                }),
+            )?;
+            if let Some(error) = error {
+                errors.push(*error.0);
+                other_members.push(member.dupe());
+                continue;
+            }
+            *seen = branch;
+            if let Some((leafs, changed)) = values.finite_leafs() {
+                narrowed |= changed;
+                finite = Some(match finite {
+                    Some(domain) => {
+                        let common: LeafSet = domain
+                            .iter()
+                            .filter(|leaf| leafs.contains(*leaf))
+                            .cloned()
+                            .collect();
+                        narrowed |= common.len() < domain.len() || common.len() < leafs.len();
+                        common
+                    }
+                    None => leafs,
+                });
+                // Coverage needs only the meet. Bindings also need to know which
+                // generic or opaque alternatives supplied each surviving leaf.
+                if !values.bounded.is_empty() || !values.intersections.is_empty() {
+                    finite_members.push(Rc::new(values));
+                }
+            } else {
+                if representative.is_none() {
+                    representative = Some((other_members.len(), values));
+                }
+                other_members.push(member.dupe());
+            }
+        }
+        let values = if let Some(leafs) = finite {
+            Values {
+                leafs,
+                ..Values::empty()
+            }
+        } else if let Some((index, values)) = representative {
+            other_members.remove(index);
+            values
+        } else {
+            flow_js::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EIncompatibleSpeculation(Box::new(EIncompatibleSpeculationData {
+                    use_op: None,
+                    loc: reason_of_t(t).loc().dupe(),
+                    branches: errors,
+                })),
+            )?;
+            // A failed speculation contributed no values. An active expansion, on the
+            // other hand, is unknown and must not be omitted from a union.
+            seen.intersections.remove(&rep.ptr_id());
+            Values::empty()
+        };
+        let result = Some(Projection {
+            reason: reason_of_t(t).dupe(),
+            orig_t: t.dupe(),
+            other_members: other_members.into_iter().collect(),
+            finite_members,
+            narrowed,
+            values: Rc::new(values),
+        });
+        if seen.intersections.contains_key(&rep.ptr_id()) {
+            seen.intersections
+                .insert(rep.ptr_id(), (rep.dupe(), result.dupe()));
+        }
+        Ok(result)
+    }
+
     fn of_type_inner<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
-        intersections: MatchArgIntersections,
-        bounds: &mut FlowOrdMap<(Type, Reason), Rc<Values>>,
+        trace: Option<DepthTrace>,
+        seen: &mut Projections,
         t: &Type,
-    ) -> Result<value_union::ValueUnion<Cx>, JobError> {
+    ) -> Result<value_union::ValueUnion<Cx>, FlowJsException> {
         use flow_typing_type::type_::ArrType;
         use flow_typing_type::type_::ArrayATData;
         use flow_typing_type::type_::EnumInfoInner;
@@ -1052,19 +1155,20 @@ mod value_union_builder {
         use flow_typing_type::type_::ObjKind as TypeObjKind;
         use flow_typing_type::type_::TupleATData;
 
-        let unions = type_collector::TypeCollector::create();
-        let ts = possible_concrete_types(cx, env, Some(unions.dupe()), intersections, t)?;
+        let (ts, unions) =
+            FlowJs::reached_concrete_types_for_match_arg_with_env(cx, env, trace, t)?;
         let mut all_sentinel_props: BTreeSet<Name> = BTreeSet::new();
-        for pt in unions.collect_to_vec() {
-            if let TypeInner::UnionT(_, rep) = pt.deref() {
-                attempt_union_rep_optimization(cx, rep);
-                if let Some(props) = rep.disjoint_object_union_props() {
-                    all_sentinel_props.extend(props);
-                }
+        for rep in &unions {
+            attempt_union_rep_optimization(cx, rep);
+            if let Some(props) = rep.disjoint_object_union_props() {
+                all_sentinel_props.extend(props);
             }
         }
-        let mut value_union = Values::empty();
-        for t in ts.iter() {
+        let mut value_union = value_union::ValueUnion::empty();
+        if ts.is_empty() {
+            value_union.inexhaustible.push(t.dupe());
+        }
+        for Reached { t, env, trace, .. } in &ts {
             match t.deref() {
                 TypeInner::DefT(enum_reason, d) => match d.deref() {
                     DefTInner::EnumValueT(enum_info_rc) => match enum_info_rc.deref().deref() {
@@ -1320,27 +1424,14 @@ mod value_union_builder {
                         value_union.inexhaustible.push(t.dupe());
                     }
                 },
-                TypeInner::IntersectionT(reason, _) => {
-                    let other_collector = type_collector::TypeCollector::create();
-                    let values = Rc::new(of_type_inner(
-                        cx,
-                        env,
-                        MatchArgIntersections::RecordOtherMembers(other_collector.dupe()),
-                        bounds,
-                        t,
-                    )?);
-                    if !values.is_empty() {
-                        let other_members: FlowVector<Type> =
-                            other_collector.collect_to_vec().into_iter().collect();
-                        value_union
-                            .intersections
-                            .push(value_union::ValueIntersection {
-                                reason: reason.dupe(),
-                                orig_t: t.dupe(),
-                                other_members,
-                                narrowed: false,
-                                values,
-                            });
+                TypeInner::IntersectionT(_, rep) => {
+                    let Some(projection) = intersection_values(cx, env, *trace, seen, t, rep)?
+                    else {
+                        value_union.inexhaustible.push(t.dupe());
+                        continue;
+                    };
+                    if !projection.values.is_empty() {
+                        value_union.intersections.push(projection);
                     }
                 }
                 _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, t) => {
@@ -1353,17 +1444,17 @@ mod value_union_builder {
                     ) {
                         Some(bound_env) => {
                             let key = (bound.dupe(), reason.dupe());
-                            let values = if let Some(values) = bounds.get(&key) {
+                            let values = if let Some(values) = seen.bounds.get(&key) {
                                 values.dupe()
                             } else {
                                 let values = Rc::new(of_type_inner(
                                     cx,
                                     &bound_env,
-                                    MatchArgIntersections::Keep,
-                                    bounds,
+                                    Some(*trace),
+                                    seen,
                                     &bound,
                                 )?);
-                                bounds.insert(key, values.dupe());
+                                seen.bounds.insert(key, values.dupe());
                                 values
                             };
                             if !values.is_empty() {
@@ -1634,13 +1725,22 @@ mod value_union_builder {
         env: &FlowJsEnv,
         t: &Type,
     ) -> Result<value_union::ValueUnion<Cx>, JobError> {
-        of_type_inner(
-            cx,
-            env,
-            MatchArgIntersections::Keep,
-            &mut FlowOrdMap::default(),
-            t,
-        )
+        match of_type_inner(cx, env, None, &mut Projections::default(), t) {
+            Err(FlowJsException::LimitExceeded) => {
+                flow_js::add_output_non_speculating(
+                    cx,
+                    ErrorMessage::ERecursionLimit(reason_of_t(t).loc().dupe()),
+                );
+                // A limit proves neither that the input is empty nor that any pattern is unused.
+                Ok(Values {
+                    inexhaustible: FlowVector::unit(flow_typing_type::type_::mixed_t::make(
+                        reason_of_t(t).dupe(),
+                    )),
+                    ..Values::empty()
+                })
+            }
+            result => flow_js_utils::flow_js_result_to_job_error(result),
+        }
     }
 }
 
@@ -1909,20 +2009,16 @@ fn filter_values<'cx>(
         let has_matched = !value_matched.is_empty();
         if has_left {
             intersections_left.push(value_union::ValueIntersection {
-                reason: vi.reason.dupe(),
-                orig_t: vi.orig_t.dupe(),
-                other_members: vi.other_members.dupe(),
                 narrowed: vi.narrowed || has_matched,
                 values: value_left,
+                ..vi.dupe()
             });
         }
         if has_matched {
             intersections_matched.push(value_union::ValueIntersection {
-                reason: vi.reason.dupe(),
-                orig_t: vi.orig_t.dupe(),
-                other_members: vi.other_members.dupe(),
                 narrowed: vi.narrowed || has_left,
                 values: value_matched,
+                ..vi.dupe()
             });
         }
     }

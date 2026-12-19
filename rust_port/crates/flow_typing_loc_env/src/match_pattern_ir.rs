@@ -1052,6 +1052,7 @@ pub mod value_object {
 
 // A representation of a union of values.
 pub mod value_union {
+    use std::collections::BTreeMap;
     use std::collections::HashMap;
     use std::collections::HashSet;
 
@@ -1061,18 +1062,75 @@ pub mod value_union {
 
     use super::*;
 
-    /// The values of an intersection type: its reason, the original intersection type,
-    /// the sibling intersection members other than the selected representative, whether
-    /// patterns narrowed the representative below its full value set, and the values of
-    /// that concretized representative, which are never empty.
+    /// Coverage uses `values`. When a pattern or another member narrows the domain,
+    /// bindings also retain the types that contributed those values.
     #[derive(Debug, Clone, Dupe)]
     pub struct ValueIntersection<CX: ContextFamily + Clone> {
         pub reason: Reason,
         pub orig_t: Type,
         pub other_members: FlowVector<Type>,
+        pub finite_members: FlowVector<Rc<ValueUnion<CX>>>,
         pub narrowed: bool,
         /// Shared aliases can form a DAG of unions and intersections.
         pub values: Rc<ValueUnion<CX>>,
+    }
+
+    type LeafTypes = BTreeMap<leaf::Leaf, Type>;
+    type BindingMemo<CX> = HashMap<(*const ValueUnion<CX>, Reason), Rc<LeafTypes>>;
+
+    impl<CX: ContextFamily + Clone> ValueIntersection<CX> {
+        fn with_members(&self, t: Type, members: impl Iterator<Item = Type>) -> Type {
+            let mut others = members.chain(self.other_members.iter().duped());
+            match others.next() {
+                None => t,
+                Some(first) => Type::new(TypeInner::IntersectionT(
+                    self.reason.dupe(),
+                    inter_rep::make(t, first, others.collect()),
+                )),
+            }
+        }
+
+        // Enum members have separate coverage but reconstruct to one enum value type.
+        // Use the same type and reason at every occurrence of a surviving leaf.
+        fn finite_binding(&self) -> Type {
+            let mut enums = HashSet::new();
+            let distinct = self.values.leafs.iter().filter(|leaf| match &leaf.1 {
+                leaf::LeafCtor::EnumMemberC(member) => {
+                    enums.insert(member.enum_info.enum_id.dupe())
+                }
+                _ => true,
+            });
+            if self.finite_members.is_empty() {
+                let ts = distinct.map(leaf::Leaf::to_type).collect();
+                let t = type_util::union_of_ts(self.reason.dupe(), ts, None);
+                return self.with_members(t, std::iter::empty());
+            }
+            let wanted = distinct
+                .map(|leaf| (leaf.clone(), leaf.to_type()))
+                .collect();
+            let ts = self
+                .types_by_leaf(&wanted, &mut HashMap::new())
+                .into_values()
+                .collect();
+            type_util::union_of_ts(self.reason.dupe(), ts, None)
+        }
+
+        fn types_by_leaf(&self, wanted: &LeafTypes, memo: &mut BindingMemo<CX>) -> LeafTypes {
+            let members: Vec<_> = self
+                .finite_members
+                .iter()
+                .map(|member| member.types_by_leaf(&self.reason, wanted, memo))
+                .collect();
+            self.values
+                .leafs
+                .iter()
+                .filter_map(|leaf| wanted.get_key_value(leaf))
+                .map(|(leaf, t)| {
+                    let witnesses = members.iter().filter_map(|member| member.get(leaf)).duped();
+                    (leaf.clone(), self.with_members(t.dupe(), witnesses))
+                })
+                .collect()
+        }
     }
 
     #[derive(Debug, Clone, Dupe)]
@@ -1185,24 +1243,42 @@ pub mod value_union {
         /// The values, with the values of the bound of each bounded type and each intersection
         /// in place of the wrapper type.
         pub fn flatten_bounded(&self) -> Self {
-            self.flatten(&mut HashSet::new())
+            self.flatten(&mut HashSet::new()).0
         }
 
-        fn flatten(&self, seen: &mut HashSet<*const Self>) -> Self {
+        fn only_leafs(&self) -> bool {
+            self.tuples.is_empty()
+                && self.arrays.is_empty()
+                && self.objects.is_empty()
+                && self.enum_unknown_members.is_empty()
+                && self.inexhaustible.is_empty()
+                && self.bounded.is_empty()
+                && self.intersections.is_empty()
+        }
+
+        /// A finite domain and whether a member already narrowed the type used for bindings.
+        pub fn finite_leafs(&self) -> Option<(LeafSet, bool)> {
+            let (flat, narrowed) = self.flatten(&mut HashSet::new());
+            flat.only_leafs().then_some((flat.leafs, narrowed))
+        }
+
+        fn flatten(&self, seen: &mut HashSet<*const Self>) -> (Self, bool) {
             let base = Self {
                 bounded: FlowVector::default(),
                 intersections: FlowVector::default(),
                 ..self.clone()
             };
+            let narrowed = self.intersections.iter().any(|vi| vi.narrowed);
             self.bounded
                 .iter()
                 .map(|(_, _, values)| values)
                 .chain(self.intersections.iter().map(|vi| &vi.values))
-                .fold(base, |acc, values| {
+                .fold((base, narrowed), |(acc, narrowed), values| {
                     if seen.insert(Rc::as_ptr(values)) {
-                        Self::union(acc, values.flatten(seen))
+                        let (flat, changed) = values.flatten(seen);
+                        (Self::union(acc, flat), narrowed || changed)
                     } else {
-                        acc
+                        (acc, narrowed)
                     }
                 })
         }
@@ -1290,6 +1366,49 @@ pub mod value_union {
             })
         }
 
+        // Index the alternatives once for all surviving leaves. The requested set stays
+        // fixed throughout this walk, including where several aliases share a bound.
+        fn types_by_leaf(
+            &self,
+            reason: &Reason,
+            wanted: &LeafTypes,
+            memo: &mut BindingMemo<CX>,
+        ) -> Rc<LeafTypes> {
+            let key = (std::ptr::from_ref(self), reason.dupe());
+            if let Some(types) = memo.get(&key) {
+                return types.dupe();
+            }
+            let mut by_leaf: BTreeMap<leaf::Leaf, Vec<Type>> = BTreeMap::new();
+            for (leaf, t) in self
+                .leafs
+                .iter()
+                .filter_map(|leaf| wanted.get_key_value(leaf))
+            {
+                by_leaf.insert(leaf.clone(), vec![t.dupe()]);
+            }
+            for (r, id, values) in &self.bounded {
+                for (leaf, bound) in values.types_by_leaf(r, wanted, memo).iter() {
+                    by_leaf
+                        .entry(leaf.clone())
+                        .or_default()
+                        .push(id.with_bound(r.dupe(), bound.dupe()));
+                }
+            }
+            for vi in &self.intersections {
+                for (leaf, t) in vi.types_by_leaf(wanted, memo) {
+                    by_leaf.entry(leaf).or_default().push(t);
+                }
+            }
+            let types = Rc::new(
+                by_leaf
+                    .into_iter()
+                    .map(|(leaf, ts)| (leaf, type_util::union_of_ts(reason.dupe(), ts, None)))
+                    .collect::<LeafTypes>(),
+            );
+            memo.insert(key, types.dupe());
+            types
+        }
+
         pub fn to_type(&self, r: Reason) -> Type {
             self.to_type_inner(r, &mut HashMap::new())
         }
@@ -1347,16 +1466,11 @@ pub mod value_union {
                     .map(|vi| {
                         if !vi.narrowed {
                             vi.orig_t.dupe()
+                        } else if vi.values.only_leafs() {
+                            vi.finite_binding()
                         } else {
                             let narrowed_t = vi.values.to_type_inner(vi.reason.dupe(), narrowed);
-                            let mut others = vi.other_members.iter().duped();
-                            match others.next() {
-                                None => narrowed_t,
-                                Some(first) => Type::new(TypeInner::IntersectionT(
-                                    vi.reason.dupe(),
-                                    inter_rep::make(narrowed_t, first, others.collect()),
-                                )),
-                            }
+                            vi.with_members(narrowed_t, std::iter::empty())
                         }
                     })
                     .collect::<Vec<_>>(),

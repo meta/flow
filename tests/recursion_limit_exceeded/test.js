@@ -101,3 +101,14 @@ declare const deepList: L17;
 type RecCond<T> = T extends 0 ? number : RecCond<T>;
 declare const memberLimit: ({a: RecCond<1>} | {a: string})['a'];
 memberLimit as boolean; // error: string ~> boolean
+
+// 13. Running out of depth while projecting an intersection doesn't make the wildcard unused.
+type M0 = 0 | 1;
+type M1 = (M0 & number) | 2;
+type M2 = (M1 & number) | 3;
+type M3 = (M2 & number) | 4;
+type M4 = (M3 & number) | 5;
+type M5 = (M4 & number) | 6;
+function limitedMatch(x: M5) {
+  match (x) { _ => {} }
+}

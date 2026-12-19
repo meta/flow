@@ -2837,8 +2837,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `y` to `"b"` because: [incompatible-type]
  - Either `"a"` [1] is incompatible with `"b"` [2].
- - Or in at least one member of `"a" | "b"` [3]: `"a"` [4] is incompatible with `"b"` [2].
- - Or `string` [5] is incompatible with `"b"` [2].
+ - Or `string` [3] is incompatible with `"b"` [2].
 
    refining.js:438:7
    438|       y as 'b'; // ERROR
@@ -2851,15 +2850,9 @@ References:
    refining.js:438:12
    438|       y as 'b'; // ERROR
                    ^^^ [2]
-   refining.js:433:46
-   433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
-                                                     ^^^^^^^^^ [3]
-   refining.js:433:46
-   433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
-                                                     ^^^ [4]
    refining.js:433:34
    433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
-                                         ^^^^^^ [5]
+                                         ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------ refining.js:443:7
@@ -2867,9 +2860,6 @@ Error --------------------------------------------------------------------------
 Cannot cast `y` to `"a"` because: [incompatible-type]
  - Either `"b"` [1] is incompatible with `"a"` [2].
  - Or `string` [3] is incompatible with `"a"` [2].
-
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
 
    refining.js:443:7
    443|       y as 'a'; // ERROR
@@ -2885,6 +2875,44 @@ References:
    refining.js:433:34
    433| function positiveUnion<T extends string>(x: ('a' | 'b') & T): T {
                                          ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- refining.js:520:19
+
+Cannot return `match` because `Choice` [1] is incompatible with `string` [2]. [incompatible-type]
+
+You can explicitly cast your enum value to a string using `<expr> as string`.
+
+   refining.js:520:19
+   520|     const rest => rest, // ERROR: one Choice value type, not one error per member
+                          ^^^^
+
+References:
+   refining.js:516:18
+   516| enum Choice { A, B, C }
+                         ^ [1]
+   refining.js:517:57
+   517| function enumResidual<T extends Choice>(x: T & Choice): string {
+                                                                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- refining.js:526:19
+
+Cannot return `match` because `Choice` [1] is incompatible with `string` [2]. [incompatible-type]
+
+You can explicitly cast your enum value to a string using `<expr> as string`.
+
+   refining.js:526:19
+   526|     const rest => rest, // ERROR: the same applies without a generic bound
+                          ^^^^
+
+References:
+   refining.js:516:18
+   516| enum Choice { A, B, C }
+                         ^ [1]
+   refining.js:523:59
+   523| function rawEnumResidual(x: (Choice | 0) & (Choice | 1)): string {
+                                                                  ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- render_types.js:16:34
@@ -3286,4 +3314,4 @@ References:
 
 
 
-Found 240 errors
+Found 242 errors

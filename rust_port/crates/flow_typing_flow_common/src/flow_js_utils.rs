@@ -2610,10 +2610,6 @@ pub fn incompatible_specialization(spec: &Specialization) -> IncompatibleUpperDa
     }
 }
 
-pub fn error_message_loc_of_upper(u: &ConcretizeTData) -> ALoc {
-    u.reason.loc().dupe()
-}
-
 pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
     use dupe::OptionDupedExt;
     use flow_common::reason::mk_reason;

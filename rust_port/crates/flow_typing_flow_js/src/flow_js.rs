@@ -109,7 +109,6 @@ use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupKind;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
 use flow_typing_type::type_::MappedTypeHomomorphicFlag;
-use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodCallType;
 use flow_typing_type::type_::MethodTData;
@@ -1585,35 +1584,20 @@ impl FlowJs {
         helpers::possible_concrete_types_for_unused_promise_check(cx, env, None, reason, t)
     }
 
-    fn singleton_concrete_type_for_match_arg_with_env<'cx>(
+    /// The values reached by a match argument and the unions that supplied them.
+    pub fn reached_concrete_types_for_match_arg_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
-        keep_bounded: bool,
-        reason: &Reason,
+        trace: Option<DepthTrace>,
         t: &Type,
-    ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type_for_match_arg(cx, env, None, keep_bounded, reason, t)
-    }
-
-    pub fn possible_concrete_types_for_match_arg_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        unions: Option<type_collector::TypeCollector>,
-        keep_bounded: bool,
-        intersections: MatchArgIntersections,
-        reason: &Reason,
-        t: &Type,
-    ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_match_arg(
-            cx,
-            env,
-            None,
-            unions,
-            keep_bounded,
-            intersections,
-            reason,
-            t,
-        )
+    ) -> Result<
+        (
+            Vec<flow_typing_flow_js_env::Reached>,
+            Vec<union_rep::UnionRep>,
+        ),
+        FlowJsException,
+    > {
+        helpers::reached_concrete_types_for_match_arg(cx, env, trace, t)
     }
 }
 
@@ -2208,21 +2192,6 @@ impl FlowJs {
             reason,
             derived,
             super_t,
-        )
-    }
-
-    pub fn singleton_concrete_type_for_match_arg<'cx>(
-        cx: &mut Context<'cx>,
-        keep_bounded: bool,
-        reason: &Reason,
-        t: &Type,
-    ) -> Result<Type, FlowJsException> {
-        Self::singleton_concrete_type_for_match_arg_with_env(
-            cx,
-            &FlowJsEnv::entry(),
-            keep_bounded,
-            reason,
-            t,
         )
     }
 }
