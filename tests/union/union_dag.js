@@ -75,3 +75,38 @@ type V29 = V28 | (A & B) | V28;
 type V30 = V29 | (A & B) | V29;
 declare const v: V30;
 v['a']; // ok
+
+// When Object.keys narrows the opaque indexer, its result still shares these bounds.
+declare opaque type K0: string;
+declare opaque type K1: string;
+declare opaque type K2: string;
+declare opaque type K3: K2 | K1 | K0;
+declare opaque type K4: K3 | K2 | K1;
+declare opaque type K5: K4 | K3 | K2;
+declare opaque type K6: K5 | K4 | K3;
+declare opaque type K7: K6 | K5 | K4;
+declare opaque type K8: K7 | K6 | K5;
+declare opaque type K9: K8 | K7 | K6;
+declare opaque type K10: K9 | K8 | K7;
+declare opaque type K11: K10 | K9 | K8;
+declare opaque type K12: K11 | K10 | K9;
+declare opaque type K13: K12 | K11 | K10;
+declare opaque type K14: K13 | K12 | K11;
+declare opaque type K15: K14 | K13 | K12;
+declare opaque type K16: K15 | K14 | K13;
+declare opaque type K17: K16 | K15 | K14;
+declare opaque type K18: K17 | K16 | K15;
+declare opaque type K19: K18 | K17 | K16;
+declare opaque type K20: K19 | K18 | K17;
+declare opaque type K21: K20 | K19 | K18;
+declare opaque type K22: K21 | K20 | K19;
+declare opaque type K23: K22 | K21 | K20;
+declare opaque type K24: K23 | K22 | K21;
+declare opaque type K25: K24 | K23 | K22;
+declare opaque type K26: K25 | K24 | K23;
+declare opaque type K27: K26 | K25 | K24;
+declare opaque type K28: K27 | K26 | K25;
+declare opaque type K29: K28 | K27 | K26;
+declare opaque type K30: K29 | K28 | K27;
+declare const dict: {[key: K30]: number};
+Object.keys(dict);
