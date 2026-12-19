@@ -636,7 +636,7 @@ pub extern "C" fn flow_to_runnable_js_with_source_map(
 /// token, then in each collected comment search for `@flow` followed by a
 /// non-word boundary (end of comment, or any character outside
 /// `[A-Za-z0-9_]`).
-fn has_flow_pragma(code: &str) -> bool {
+pub fn has_flow_pragma(code: &str) -> bool {
     let code = code.strip_prefix('\u{FEFF}').unwrap_or(code);
     let code = match code.strip_prefix("#!") {
         Some(rest) => rest.find(['\n', '\r']).map_or("", |end| &rest[end..]),
