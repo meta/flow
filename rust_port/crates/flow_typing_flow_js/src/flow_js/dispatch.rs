@@ -8840,11 +8840,20 @@ fn __flow_impl<'cx>(
         (
             UnionT(..),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForNullishFilter
-                    | ConcretizationKind::ConcretizeForKeys
+                kind: ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::Whole
                     | ConcretizationKind::Operand,
+                ..
+            },
+        )
+        // A nullish filter also sees the original class and null prototype before
+        // normalization, and drops `empty` rather than probing for it.
+        | (
+            UnionT(..)
+            | NullProtoT(_)
+            | DefT(_, deref!(EmptyT | ClassT(deref!(ThisInstanceT(..))))),
+            ConcretizeTData {
+                kind: ConcretizationKind::Filter,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9513,16 +9522,6 @@ fn __flow_impl<'cx>(
         ) if !env.is_reaching_collector(collector) => {
             collector.add(l.dupe());
         }
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForNullishFilter,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
         (UnionT(reason, rep), _) if rep.members_iter().any(flow_js_utils::is_union_resolvable) => {
             let resolve = |cx: &mut Context<'cx>| {
                 let (unresolved, resolved): (Vec<Type>, Vec<Type>) = rep
@@ -9686,7 +9685,7 @@ fn __flow_impl<'cx>(
         (
             IntersectionT(_, _),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForDefaultProps,
+                kind: ConcretizationKind::Filter,
                 collector,
                 ..
             },
@@ -9796,9 +9795,7 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForDefaultProps
-                    | ConcretizationKind::ConcretizeForReactKit,
+                kind: ConcretizationKind::Filter | ConcretizationKind::ConcretizeForReactKit,
                 collector,
                 ..
             },
@@ -10185,7 +10182,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForDefaultProps,
+                kind: ConcretizationKind::Filter,
                 collector,
                 ..
             },

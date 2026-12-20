@@ -499,7 +499,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
         // Work has to happen when Empty flows to these types
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForDefaultProps
+                ConcretizationKind::Filter
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForMatchArg
                 | ConcretizationKind::Resolve
@@ -1552,7 +1552,7 @@ pub(super) fn filter_nullish<'cx>(
     }
     let ts = concretize_with(
         None,
-        ConcretizationKind::ConcretizeForNullishFilter,
+        ConcretizationKind::Filter,
         cx,
         env,
         trace,
@@ -1566,7 +1566,7 @@ pub(super) fn filter_nullish<'cx>(
                 return Ok(filter.maybe);
             }
             // An empty bound still carries the type's identity through a maybe filter.
-            with_bound(
+            if with_bound(
                 cx,
                 env,
                 trace,
@@ -1587,7 +1587,18 @@ pub(super) fn filter_nullish<'cx>(
                     )?;
                     Ok(true)
                 },
-            )
+            )? {
+                return Ok(true);
+            }
+            // Only a visible representation is filtered in place of the nominal
+            // type. In particular, don't follow a stuck conditional's branches.
+            if let TypeInner::NominalT { nominal_type, .. } = l.deref()
+                && flow_js_utils::visible_underlying_t(cx, nominal_type).is_some()
+            {
+                return Ok(false);
+            }
+            u.collector.add(l.dupe());
+            Ok(true)
         },
     )?;
     for l in ts {
@@ -5258,15 +5269,7 @@ pub(super) fn possible_concrete_types_for_default_props<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForDefaultProps,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
+    possible_concrete_types(None, ConcretizationKind::Filter, cx, env, trace, reason, t)
 }
 
 pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(

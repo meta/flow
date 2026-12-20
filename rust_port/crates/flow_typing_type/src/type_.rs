@@ -6327,8 +6327,9 @@ pub enum ConcretizationKind {
     /// before instantiating bare polymorphic definitions or fixing class values.
     DistributeBeforePoly,
     ConcretizeForInspection,
-    /// A nullish filter narrows bounds in place and takes a union whole only for a maybe type.
-    ConcretizeForNullishFilter,
+    /// Keep intersections and polymorphic values intact. A filter may narrow a bound
+    /// or inspect it for `empty`, which is distinct from reaching no type at all.
+    Filter,
     /// Transform a type without expanding opaque or polymorphic values. The caller narrows
     /// bounds and decides how to rebuild unions and intersections. Optional slots and
     /// unions of literals stay intact.
@@ -6400,8 +6401,6 @@ pub enum ConcretizationKind {
     /// union members separately except for unions of literals of one kind, whose first
     /// member the caller tries on behalf of the whole union.
     ConcretizeForConditional,
-    /// Probes the upper bound of an opaque prop for `empty`, keeping intersections whole.
-    ConcretizeForDefaultProps,
     /// Keep unions, intersections, bounded identities, bare polymorphic definitions and
     /// `empty` whole, together with the expansion scope and depth where they were reached.
     Whole,
@@ -12830,9 +12829,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForInspection => {
             "ConcretizeT ConcretizeForInspection".to_string()
         }
-        ConcretizationKind::ConcretizeForNullishFilter => {
-            "ConcretizeT ConcretizeForNullishFilter".to_string()
-        }
+        ConcretizationKind::Filter => "ConcretizeT Filter".to_string(),
         ConcretizationKind::Transform => "ConcretizeT Transform".to_string(),
         ConcretizationKind::ConcretizeForObjectKit => {
             "ConcretizeT ConcretizeForObjectKit".to_string()
@@ -12850,9 +12847,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::Resolve => "ConcretizeT Resolve".to_string(),
         ConcretizationKind::ConcretizeForConditional => {
             "ConcretizeT ConcretizeForConditional".to_string()
-        }
-        ConcretizationKind::ConcretizeForDefaultProps => {
-            "ConcretizeT ConcretizeForDefaultProps".to_string()
         }
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
         ConcretizationKind::ConcretizeForCall => "ConcretizeT ConcretizeForCall".to_string(),
