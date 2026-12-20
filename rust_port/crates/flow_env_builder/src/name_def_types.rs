@@ -413,6 +413,7 @@ pub struct ObjectThisDefData {
     pub obj_loc: ALoc,
     pub obj: ast::expression::Object<ALoc, ALoc>,
     pub object_hints: AstHints,
+    pub enclosing_object_hints: Vec<AstHints>,
     /// `(fn_loc, func_hints)` for each direct object-`this` member without an explicit `this` param
     /// that references `this`.
     pub member_this_locs: Vec<(ALoc, AstHints)>,

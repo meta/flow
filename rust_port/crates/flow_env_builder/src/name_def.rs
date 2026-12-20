@@ -1865,6 +1865,7 @@ struct DefFinder<'a> {
     ts_module_augmentation: bool,
     in_ambient_context: bool,
     object_this: bool,
+    enclosing_object_hints: Vec<AstHints>,
     in_as_const: bool,
     frozen_object_loc: Option<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
@@ -1909,6 +1910,7 @@ impl<'a> DefFinder<'a> {
             ts_module_augmentation,
             in_ambient_context: is_ambient_file,
             object_this,
+            enclosing_object_hints: Vec::new(),
             in_as_const: false,
             frozen_object_loc: None,
             assertion_calls,
@@ -4968,11 +4970,41 @@ impl<'a> DefFinder<'a> {
                                 visit_object_key_and_compute_hint(self, key)?
                             };
                             let value_tuple = (value.loc().dupe(), value.clone());
-                            self.visit_expression(
-                                EnclosingContext::NoContext,
-                                &hints,
-                                &value_tuple.1,
-                            )?;
+                            if self.object_this
+                                && matches!(
+                                    value.deref(),
+                                    ast::expression::ExpressionInner::Object { .. }
+                                )
+                            {
+                                let pushed = !object_hints.is_empty();
+                                if pushed {
+                                    self.enclosing_object_hints.push(object_hints.clone());
+                                }
+                                let res = self.visit_expression(
+                                    EnclosingContext::NoContext,
+                                    &hints,
+                                    &value_tuple.1,
+                                );
+                                if pushed {
+                                    self.enclosing_object_hints.pop();
+                                }
+                                res?;
+                            } else {
+                                let saved_enclosing = if self.object_this {
+                                    Some(std::mem::take(&mut self.enclosing_object_hints))
+                                } else {
+                                    None
+                                };
+                                let res = self.visit_expression(
+                                    EnclosingContext::NoContext,
+                                    &hints,
+                                    &value_tuple.1,
+                                );
+                                if let Some(saved) = saved_enclosing {
+                                    self.enclosing_object_hints = saved;
+                                }
+                                res?;
+                            }
                             if matches!(key, Key::Computed(_)) {
                                 // We will be using this as hint for computed values.
                                 // See Statement.create_computed_prop.
@@ -5019,7 +5051,12 @@ impl<'a> DefFinder<'a> {
                             {
                                 member_this_locs.push((fn_loc.dupe(), func_hints.clone()));
                             }
-                            self.visit_function_expr(
+                            let saved_enclosing = if self.object_this {
+                                Some(std::mem::take(&mut self.enclosing_object_hints))
+                            } else {
+                                None
+                            };
+                            let res = self.visit_function_expr(
                                 &func_hints,
                                 &func_hints,
                                 false,
@@ -5031,7 +5068,11 @@ impl<'a> DefFinder<'a> {
                                 jsdoc_func,
                                 fn_loc.dupe(),
                                 fn_expr,
-                            )?;
+                            );
+                            if let Some(saved) = saved_enclosing {
+                                self.enclosing_object_hints = saved;
+                            }
+                            res?;
                         }
                         NormalProperty::Get { key, value, .. } => {
                             let func_hints = visit_object_key_and_compute_hint(self, key)?;
@@ -5049,7 +5090,12 @@ impl<'a> DefFinder<'a> {
                             {
                                 member_this_locs.push((fn_loc.dupe(), Vec::new()));
                             }
-                            self.visit_function_expr(
+                            let saved_enclosing = if self.object_this {
+                                Some(std::mem::take(&mut self.enclosing_object_hints))
+                            } else {
+                                None
+                            };
+                            let res = self.visit_function_expr(
                                 &func_hints,
                                 &func_hints,
                                 false,
@@ -5061,7 +5107,11 @@ impl<'a> DefFinder<'a> {
                                 jsdoc_func,
                                 fn_loc.dupe(),
                                 fn_expr,
-                            )?;
+                            );
+                            if let Some(saved) = saved_enclosing {
+                                self.enclosing_object_hints = saved;
+                            }
+                            res?;
                         }
                         NormalProperty::Set { key, value, .. } => {
                             let func_hints = visit_object_key_and_compute_hint(self, key)?;
@@ -5079,7 +5129,12 @@ impl<'a> DefFinder<'a> {
                             {
                                 member_this_locs.push((fn_loc.dupe(), Vec::new()));
                             }
-                            self.visit_function_expr(
+                            let saved_enclosing = if self.object_this {
+                                Some(std::mem::take(&mut self.enclosing_object_hints))
+                            } else {
+                                None
+                            };
+                            let res = self.visit_function_expr(
                                 &func_hints,
                                 &func_hints,
                                 false,
@@ -5091,7 +5146,11 @@ impl<'a> DefFinder<'a> {
                                 jsdoc_func,
                                 fn_loc.dupe(),
                                 fn_expr,
-                            )?;
+                            );
+                            if let Some(saved) = saved_enclosing {
+                                self.enclosing_object_hints = saved;
+                            }
+                            res?;
                         }
                     }
                 }
@@ -5100,7 +5159,17 @@ impl<'a> DefFinder<'a> {
                     let decomp = HintDecomposition::new(DecompObjSpread);
                     let hints = Hint::decompose(decomp, object_hints.clone());
                     let arg_tuple = (argument.loc().dupe(), argument.clone());
-                    self.visit_expression(EnclosingContext::NoContext, &hints, &arg_tuple.1)?;
+                    let saved_enclosing = if self.object_this {
+                        Some(std::mem::take(&mut self.enclosing_object_hints))
+                    } else {
+                        None
+                    };
+                    let res =
+                        self.visit_expression(EnclosingContext::NoContext, &hints, &arg_tuple.1);
+                    if let Some(saved) = saved_enclosing {
+                        self.enclosing_object_hints = saved;
+                    }
+                    res?;
                 }
             }
         }
@@ -5114,6 +5183,7 @@ impl<'a> DefFinder<'a> {
                 obj_loc: obj_loc.dupe(),
                 obj: expr.clone(),
                 object_hints: object_hints.clone(),
+                enclosing_object_hints: self.enclosing_object_hints.clone(),
                 member_this_locs,
                 this_write_locs,
                 as_const: self.in_as_const,

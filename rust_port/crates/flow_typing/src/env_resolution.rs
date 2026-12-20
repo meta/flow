@@ -3311,6 +3311,100 @@ fn is_self_synthesized_hint<'cx>(cx: &mut Context<'cx>, t: &Type, obj_loc: &ALoc
     check(cx, t, obj_loc, &mut visited)
 }
 
+fn extract_this_type_marker<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Option<Type>, JobError> {
+    fn match_this_type_inst(inst: &type_::InstanceT) -> Option<Type> {
+        if matches!(
+            inst.inst.inst_kind,
+            type_::InstanceKind::InterfaceKind { inline: true, .. }
+        ) && inst.inst.class_name.as_deref() == Some("ThisType")
+            && let [(_, _, inner_t, _)] = &*inst.inst.type_args
+        {
+            Some(inner_t.dupe())
+        } else {
+            None
+        }
+    }
+
+    fn extract_inner<'cx>(
+        cx: &mut Context<'cx>,
+        reason: &Reason,
+        t: &Type,
+        visited: &mut std::collections::BTreeSet<Type>,
+    ) -> Result<Option<Type>, JobError> {
+        if !visited.insert(t.dupe()) {
+            return Ok(None);
+        }
+        let concrete = match flow_js::FlowJs::possible_concrete_types_for_inspection(cx, reason, t)
+        {
+            Ok(ts) => ts,
+            Err(FlowJsException::WorkerCanceled(c)) => return Err(JobError::Canceled(c)),
+            Err(FlowJsException::TimedOut(t)) => return Err(JobError::TimedOut(t)),
+            Err(FlowJsException::DebugThrow { loc }) => return Err(JobError::DebugThrow { loc }),
+            Err(
+                FlowJsException::Speculative(_)
+                | FlowJsException::SpeculationSingletonError
+                | FlowJsException::LimitExceeded,
+            ) => return Ok(None),
+        };
+        let mut union_members = Vec::new();
+        for ct in &concrete {
+            match ct.deref() {
+                TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst))) => {
+                    if let Some(inner_t) = match_this_type_inst(inst) {
+                        union_members.push(inner_t);
+                    }
+                }
+                TypeInner::ThisInstanceT(data) => {
+                    if let Some(inner_t) = match_this_type_inst(&data.instance) {
+                        union_members.push(inner_t);
+                    }
+                }
+                TypeInner::IntersectionT(_, rep) => {
+                    let mut inter_members = Vec::new();
+                    for member in rep.members_iter() {
+                        if let Some(found) = extract_inner(cx, reason, member, visited)? {
+                            inter_members.push(found);
+                        }
+                    }
+                    if let Some(first) = inter_members.first().duped() {
+                        let combined = if inter_members.len() == 1 {
+                            first
+                        } else {
+                            let second = inter_members[1].dupe();
+                            let rest = inter_members[2..].to_vec();
+                            Type::new(TypeInner::IntersectionT(
+                                reason.dupe(),
+                                type_::inter_rep::make(first, second, rest.into()),
+                            ))
+                        };
+                        union_members.push(combined);
+                    }
+                }
+                TypeInner::UnionT(_, rep) => {
+                    for member in rep.members_iter() {
+                        if let Some(found) = extract_inner(cx, reason, member, visited)? {
+                            union_members.push(found);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(type_util::union_of_ts_opt(
+            reason.dupe(),
+            union_members,
+            Some(type_::union_rep::UnionKind::ResolvedKind),
+        ))
+    }
+
+    let mut visited = std::collections::BTreeSet::new();
+    extract_inner(cx, reason, t, &mut visited)
+}
+
 fn resolve_object_this<'cx>(
     cx: &mut Context<'cx>,
     def_reason: Reason,
@@ -3333,29 +3427,50 @@ fn resolve_object_this<'cx>(
         remaining_members.push(fn_loc.dupe());
     }
 
-    let obj_this_t = if !data.object_hints.is_empty() {
+    let eval_obj_hint = if !data.object_hints.is_empty() {
         let resolved = resolve_hints(cx, data.obj_loc.dupe(), &data.object_hints);
-        match type_hint::evaluate_hints(cx, true, true, None, &def_reason, resolved)? {
-            type_::HintEvalResult::HintAvailable(ctx_t, _)
-                if !is_self_synthesized_hint(cx, &ctx_t, &data.obj_loc) =>
-            {
-                Some(type_operation_utils::operators::non_maybe(
-                    cx,
-                    &def_reason,
-                    &ctx_t,
-                )?)
-            }
-            _ => None,
-        }
+        Some(type_hint::evaluate_hints(
+            cx,
+            true,
+            true,
+            None,
+            &def_reason,
+            resolved,
+        )?)
     } else {
         None
     };
 
-    let obj_this_t = match obj_this_t {
-        Some(t) => t,
-        None => {
+    // Priority 2: contextual `ThisType<T>` on this object literal or enclosing object literals
+    // connected directly through `NormalProperty::Init`.
+    let mut this_type_marker = match &eval_obj_hint {
+        Some(
+            type_::HintEvalResult::HintAvailable(ctx_t, _)
+            | type_::HintEvalResult::EncounteredPlaceholder(ctx_t),
+        ) => extract_this_type_marker(cx, &def_reason, ctx_t)?,
+        _ => None,
+    };
+    if this_type_marker.is_none() {
+        for enc_hints in data.enclosing_object_hints.iter().rev() {
+            if enc_hints.is_empty() {
+                continue;
+            }
+            let resolved = resolve_hints(cx, data.obj_loc.dupe(), enc_hints);
+            let enc_eval = type_hint::evaluate_hints(cx, true, true, None, &def_reason, resolved)?;
+            if let type_::HintEvalResult::HintAvailable(enc_t, _)
+            | type_::HintEvalResult::EncounteredPlaceholder(enc_t) = enc_eval
+                && let Some(found) = extract_this_type_marker(cx, &def_reason, &enc_t)?
+            {
+                this_type_marker = Some(found);
+                break;
+            }
+        }
+    }
+
+    let obj_this_t = if let Some(marker_t) = this_type_marker {
+        if flow_js_utils::tvar_visitors::has_placeholders(cx, &marker_t) {
             let tparams_map = mk_tparams_map(cx, &data.tparams_map);
-            statement::mk_object_this_type(
+            let self_obj_t = statement::mk_object_this_type(
                 cx,
                 data.frozen,
                 data.as_const,
@@ -3363,8 +3478,33 @@ fn resolve_object_this<'cx>(
                 &tparams_map,
                 data.obj_loc.dupe(),
                 &data.obj.properties,
-            )?
+            )?;
+            flow_js_utils::tvar_visitors::replace_placeholders(
+                cx,
+                marker_t,
+                Some(&data.obj_loc),
+                &self_obj_t,
+            )
+        } else {
+            marker_t
         }
+    } else if let Some(type_::HintEvalResult::HintAvailable(ctx_t, _)) = eval_obj_hint
+        && !is_self_synthesized_hint(cx, &ctx_t, &data.obj_loc)
+    {
+        // Priority 3: contextual object type (NonNullable<C>).
+        type_operation_utils::operators::non_maybe(cx, &def_reason, &ctx_t)?
+    } else {
+        // Priority 4: containing object literal's own type.
+        let tparams_map = mk_tparams_map(cx, &data.tparams_map);
+        statement::mk_object_this_type(
+            cx,
+            data.frozen,
+            data.as_const,
+            !data.object_hints.is_empty(),
+            &tparams_map,
+            data.obj_loc.dupe(),
+            &data.obj.properties,
+        )?
     };
 
     for fn_loc in remaining_members {

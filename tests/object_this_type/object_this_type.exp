@@ -1,0 +1,177 @@
+Error ----------------------------------------------------------------------------------------------- this_type.ts:20:22
+
+Cannot get `this.a` because property `a` is missing in `{custom: string}` [1]. [prop-missing]
+
+   this_type.ts:20:22
+   20|     const bad = this.a; // error: prop-missing (ThisType overrides contextual obj)
+                            ^
+
+References:
+   this_type.ts:16:51
+   16| const direct: {a: number; m(): number} & ThisType<{custom: string}> = {
+                                                         ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- this_type.ts:30:22
+
+Cannot get `this.x` because property `x` is missing in `{custom: string}` [1]. [prop-missing]
+
+   this_type.ts:30:22
+   30|     const bad = this.x; // error: prop-missing
+                            ^
+
+References:
+   this_type_decls.d.ts:15:42
+   15|   o: {x: number; m(): string} & ThisType<{custom: string}>,
+                                                ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- this_type.ts:40:17
+
+Cannot get `this.c` because: [incompatible-use]
+ - Either property `c` is missing in `{a: number}` [1].
+ - Or property `c` is missing in `{b: string}` [2].
+
+   this_type.ts:40:17
+   40|     const bad = this.c; // error: prop-missing
+                       ^^^^^^
+
+References:
+   this_type.ts:36:39
+   36| const inter: {m(): number} & ThisType<{a: number}> & ThisType<{b: string}> = {
+                                             ^^^^^^^^^^^ [1]
+   this_type.ts:36:63
+   36| const inter: {m(): number} & ThisType<{a: number}> & ThisType<{b: string}> = {
+                                                                     ^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- this_type.ts:51:25
+
+Cannot assign `this.b` to `bad` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   this_type.ts:51:25
+   51|     const bad: string = this.b; // error: undefined | string ~> string
+                               ^^^^^^ [1]
+
+References:
+   this_type.ts:51:16
+   51|     const bad: string = this.b; // error: undefined | string ~> string
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- this_type.ts:65:24
+
+Cannot get `this.missing` because property `missing` is missing in `{fromOuter: string}` [1]. [prop-missing]
+
+   this_type.ts:65:24
+   65|       const bad = this.missing; // error: prop-missing
+                              ^^^^^^^
+
+References:
+   this_type.ts:61:14
+   61| } & ThisType<{fromOuter: string}> = {
+                    ^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- this_type.ts:103:12
+
+Cannot get `this.nope` because property `nope` is missing in
+`{moveBy(dx: number, dy: number): void, reset(): void, x: number, y: number}` [1]. [prop-missing]
+
+   this_type.ts:103:12
+   103|       this.nope; // error: prop-missing
+                   ^^^^
+
+References:
+   this_type_decls.d.ts:10:26
+    10|   methods?: M & ThisType<D & M>;
+                                 ^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- this_type.ts:119:10
+
+Cannot get `this.x` because property `x` is missing in `void` [1]. [incompatible-use]
+
+   this_type.ts:119:10
+   119|     this.x; // error: cannot get x on undefined
+                 ^
+
+References:
+   this_type_decls.d.ts:23:40
+    23|   o: {x: number; m(): void} & ThisType<void>,
+                                               ^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- this_type.ts:131:12
+
+Cannot assign `2` to `this.x` because property `x` is not writable. [cannot-write]
+
+   131|       this.x = 2; // error: cannot-write on Readonly<M>
+                   ^
+
+
+Error ----------------------------------------------------------------------------------------------- this_type.ts:163:1
+
+Cannot call `tsUnbound` as a standalone function because its `this` parameter requires
+`{m(): number, noThis(): number, x: number}` [1] as the receiver. Call it as a method, or bind it to its receiver before
+calling it. [incompatible-type]
+
+   this_type.ts:163:1
+   163| tsUnbound(); // error: standalone call missing receiver
+        ^^^^^^^^^
+
+References:
+   this_type.ts:154:4
+           v-----------
+   154|   m(): number {
+   155|     return this.x;
+   156|   },
+          ^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- this_type.ts:164:1
+
+Cannot cast `tsObj.m` to `() => number` because in the `this` parameter: object literal [1] is incompatible with
+`unknown`. [incompatible-type]
+
+   this_type.ts:164:1
+   164| tsObj.m satisfies () => number; // error: receiver incompatible with unknown
+        ^^^^^^^
+
+References:
+   this_type.ts:152:15
+                      v
+   152| const tsObj = {
+   153|   x: 1,
+   154|   m(): number {
+   155|     return this.x;
+   156|   },
+   157|   noThis() {
+   158|     return 42;
+   159|   },
+   160| };
+        ^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- this_type.ts:168:1
+
+Cannot call `vueMove` as a standalone function because its `this` parameter requires
+`{x: number, y: number} & {moveBy(dx: number, dy: number): void, reset(): void}` [1] as the receiver. Call it as a
+method, or bind it to its receiver before calling it. [incompatible-type]
+
+   this_type.ts:168:1
+   168| vueMove(1, 2); // error: standalone call missing receiver
+        ^^^^^^^
+
+References:
+   this_type.ts:97:11
+                  v-------------------------
+    97|     moveBy(dx: number, dy: number) {
+    98|       this.x += dx; // ok (from D)
+    99|       this.y += dy; // ok (from D)
+   100|     },
+            ^ [1]
+
+
+
+Found 11 errors

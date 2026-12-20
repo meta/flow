@@ -2523,6 +2523,118 @@ pub mod tvar_visitors {
         }
     }
 
+    pub fn replace_placeholders<'cx>(
+        cx: &mut Context<'cx>,
+        t: Type,
+        target_loc: Option<&flow_aloc::ALoc>,
+        replacement: &Type,
+    ) -> Type {
+        use flow_common::reason::Reason;
+        use flow_typing_type::type_::eval;
+        use flow_typing_type::type_::exports;
+        use flow_typing_type::type_::properties;
+        use flow_typing_visitors::type_mapper::TypeMapper;
+        struct PlaceholderReplacer<'a> {
+            target_loc: Option<&'a flow_aloc::ALoc>,
+            replacement: &'a Type,
+            seen_tvars: std::collections::BTreeSet<i32>,
+        }
+        impl<'cx> TypeMapper<'cx, ()> for PlaceholderReplacer<'_> {
+            fn tvar(&mut self, _cx: &mut Context<'cx>, _map_cx: &(), _r: &Reason, id: u32) -> u32 {
+                id
+            }
+
+            fn call_prop(&mut self, _cx: &mut Context<'cx>, _map_cx: &(), id: i32) -> i32 {
+                id
+            }
+
+            fn props(
+                &mut self,
+                cx: &mut Context<'cx>,
+                map_cx: &(),
+                id: properties::Id,
+            ) -> properties::Id {
+                let pmap = cx.find_props(id.dupe());
+                let mut changed = false;
+                let mut new_map = BTreeMap::new();
+                for (name, prop) in pmap.iter() {
+                    let prop_prime = flow_typing_visitors::type_mapper::prop_default(
+                        self,
+                        cx,
+                        map_cx,
+                        prop.dupe(),
+                    );
+                    if prop_prime != *prop {
+                        changed = true;
+                    }
+                    new_map.insert(name.dupe(), prop_prime);
+                }
+                if changed {
+                    cx.generate_property_map(properties::PropertiesMap::from_btree_map(new_map))
+                } else {
+                    id
+                }
+            }
+
+            fn exports(
+                &mut self,
+                _cx: &mut Context<'cx>,
+                _map_cx: &(),
+                id: exports::Id,
+            ) -> exports::Id {
+                id
+            }
+
+            fn eval_id(&mut self, _cx: &mut Context<'cx>, _map_cx: &(), _id: eval::Id) -> eval::Id {
+                eval::Id::generate_id()
+            }
+
+            fn type_(&mut self, cx: &mut Context<'cx>, map_cx: &(), t: Type) -> Type {
+                match t.deref() {
+                    TypeInner::PlaceholderT(data) => {
+                        if self.target_loc.is_none_or(|loc| data.reason.loc() == loc) {
+                            self.replacement.dupe()
+                        } else {
+                            flow_typing_type::type_::mixed_t::at(data.reason.loc().dupe())
+                        }
+                    }
+                    TypeInner::OpenT(tvar) => {
+                        let id = tvar.id() as i32;
+                        if !self.seen_tvars.insert(id) {
+                            return t;
+                        }
+                        let inner_opt = match cx.find_constraints(id) {
+                            flow_typing_type::type_::constraint::Constraints::Resolved(inner) => {
+                                Some(inner.dupe())
+                            }
+                            flow_typing_type::type_::constraint::Constraints::FullyResolved(
+                                state,
+                            ) => {
+                                let state = state.clone();
+                                Some(cx.force_fully_resolved_tvar(&state))
+                            }
+                        };
+                        let result = if let Some(inner) = inner_opt {
+                            let mapped = self.type_(cx, map_cx, inner.dupe());
+                            if mapped == inner { t } else { mapped }
+                        } else {
+                            t
+                        };
+                        self.seen_tvars.remove(&id);
+                        result
+                    }
+                    _ => flow_typing_visitors::type_mapper::type_default(self, cx, map_cx, t),
+                }
+            }
+        }
+        let mut replacer = PlaceholderReplacer {
+            target_loc,
+            replacement,
+            seen_tvars: std::collections::BTreeSet::new(),
+        };
+        replacer.type_(cx, &(), t)
+    }
+
     /// Whether `t` has a placeholder for a reached type parameter (see
     /// `PlaceholderTData::reached`).
     pub fn has_reached_placeholders(cx: &mut Context<'_>, t: &Type) -> bool {

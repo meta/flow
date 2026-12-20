@@ -3965,6 +3965,20 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 &data.object_hints,
                 state,
             );
+            for enc_hints in &data.enclosing_object_hints {
+                state = depends_of_hints::<Cx, Fl>(
+                    cx,
+                    autocomplete_hooks,
+                    this_super_dep_loc_map,
+                    env_values,
+                    env_entries,
+                    providers,
+                    declare_namespace_read_paths,
+                    refinement_of_id,
+                    enc_hints,
+                    state,
+                );
+            }
             for (_, func_hints) in &data.member_this_locs {
                 state = depends_of_hints::<Cx, Fl>(
                     cx,
@@ -4263,6 +4277,7 @@ fn recursively_resolvable(def: &Def) -> bool {
         | Def::Component(_) => true,
         Def::ObjectThis(data) => {
             data.object_hints.is_empty()
+                && data.enclosing_object_hints.is_empty()
                 && data
                     .member_this_locs
                     .iter()
