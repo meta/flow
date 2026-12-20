@@ -420,10 +420,10 @@ fn specialize<'cx>(
 
 /// Repositioning the underlying type does not seem to have any perceptible impact
 /// when dealing with annotations. Instead of invoking the convoluted Flow_js.reposition
-/// implementation here, we just return the type intact. What does have an effect is the
-/// lazy tvar indirection, which updates the reason on the new OpenT.
-fn reposition_sig_tvar<'cx>(cx: &mut Context<'cx>, loc: ALoc, t: Type) -> Type {
-    let reason = type_util::reason_of_t(&t).dupe().reposition(loc);
+/// Wraps `t` in a lazy sig tvar indirection so cyclic references are broken during merge
+/// without mutating `t`'s reason.
+fn mk_lazy_sig_tvar<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
+    let reason = type_util::reason_of_t(&t).dupe();
     mk_sig_lazy_tvar_result(cx, reason, move |_cx| Ok(t))
 }
 
@@ -1961,14 +1961,14 @@ fn merge_ref<'cx, R>(
             let t = if const_decl { t_const } else { t_general }
                 .get_forced(cx)
                 .dupe();
-            let t = reposition_sig_tvar(cx, ref_loc.dupe(), t);
+            let t = mk_lazy_sig_tvar(cx, t);
             f(cx, t, ref_loc.dupe(), def_loc.dupe(), name)
         }
         Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })) => {
             let __rc = file.remote_refs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
             let (def_loc, name, t, _t_for_extends, _t_for_type) = entry;
-            let t = reposition_sig_tvar(cx, ref_loc.dupe(), t.dupe());
+            let t = mk_lazy_sig_tvar(cx, t.dupe());
             f(cx, t, ref_loc.dupe(), def_loc.dupe(), name)
         }
         Pack::PackedRef::BuiltinRef(
@@ -2009,7 +2009,7 @@ fn merge_tyref<'cx, R>(
                 let __rc = file.remote_refs.get(*index).dupe();
                 let (_def_loc, name, _t, _t_for_extends, t_for_type) = __rc.get_forced(cx);
                 let t = t_for_type.get_forced(cx).dupe();
-                let t = reposition_sig_tvar(cx, ref_loc.dupe(), t);
+                let t = mk_lazy_sig_tvar(cx, t);
                 break (t, ref_loc.dupe(), vec![name.dupe()]);
             }
             Pack::TyRef::Unqualified(
@@ -2017,7 +2017,7 @@ fn merge_tyref<'cx, R>(
                 _,
             ) if !qualifications.is_empty() => {
                 // For a qualified type name `X.T`, pass the local def's sig tvar directly
-                // rather than wrapping it in `reposition_sig_tvar`, so `AnnotGetTypeFromNamespaceT`
+                // rather than wrapping it in `mk_lazy_sig_tvar`, so `AnnotGetTypeFromNamespaceT`
                 // can inspect `X`'s `types_tmap` without forcing `values_type` validation on
                 // self-referential `var X: X.T` declarations.
                 let __rc = file.local_defs.get(*index).dupe();
@@ -2119,7 +2119,7 @@ pub fn merge_type_export<'cx>(
                 let entry = __rc.get_forced(cx);
                 let (def_loc, name, _t, t_for_extends, t_for_type) = entry;
                 let t = t_for_type.get_forced(cx).dupe();
-                let t = reposition_sig_tvar(cx, ref_loc.dupe(), t);
+                let t = mk_lazy_sig_tvar(cx, t);
                 let type_ = eval_assert_export_is_type(
                     cx,
                     reason::mk_reason(None, ref_loc.dupe()),
@@ -5676,14 +5676,14 @@ fn merge_interface_extends<'cx>(
     let resolve_raw = |cx: &mut Context<'cx>, name: &Pack::TyRef<ALoc>| -> Type {
         match name {
             Pack::TyRef::Unqualified(
-                Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })),
+                Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc: _, index })),
                 _,
             ) => {
                 let __rc = file.remote_refs.get(*index).dupe();
                 let entry = __rc.get_forced(cx);
                 let (_def_loc, _name, _t, t_for_extends, _t_for_type) = entry;
                 let t = t_for_extends.get_forced(cx).dupe();
-                reposition_sig_tvar(cx, ref_loc.dupe(), t)
+                mk_lazy_sig_tvar(cx, t)
             }
             Pack::TyRef::Qualified(_)
             | Pack::TyRef::Unqualified(..)
@@ -7576,11 +7576,11 @@ pub fn merge_export<'cx>(
 ) -> NamedSymbol {
     match export {
         Pack::Export::ExportRef(ref_) => match ref_ {
-            Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })) => {
+            Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc: _, index })) => {
                 let __rc = file.remote_refs.get(*index).dupe();
                 let entry = __rc.get_forced(cx);
                 let (def_loc, _name, type_, t_for_extends, _t_for_type) = entry;
-                let type_ = reposition_sig_tvar(cx, ref_loc.dupe(), type_.dupe());
+                let type_ = mk_lazy_sig_tvar(cx, type_.dupe());
                 NamedSymbol::new(
                     Some(def_loc.dupe()),
                     None,
@@ -7609,12 +7609,12 @@ pub fn merge_export<'cx>(
             if let Pack::Packed::Ref(ref_) = def {
                 match ref_ {
                     Pack::PackedRef::RemoteRef(
-                        deref!(Pack::PackedRefRemote { ref_loc, index }),
+                        deref!(Pack::PackedRefRemote { ref_loc: _, index }),
                     ) => {
                         let __rc = file.remote_refs.get(*index).dupe();
                         let entry = __rc.get_forced(cx);
                         let (def_loc, _name, type_, t_for_extends, _t_for_type) = entry;
-                        let type_ = reposition_sig_tvar(cx, ref_loc.dupe(), type_.dupe());
+                        let type_ = mk_lazy_sig_tvar(cx, type_.dupe());
                         NamedSymbol::new(
                             Some(def_loc.dupe()),
                             None,

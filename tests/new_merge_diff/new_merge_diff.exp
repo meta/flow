@@ -68,11 +68,11 @@ References:
                        ^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ recursive_module.js:2:9
+Error ------------------------------------------------------------------------------------------ recursive_module.js:1:9
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   2| export {p};
+   1| import {p} from './recursive_module';
               ^
 
 
@@ -132,6 +132,14 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
 
 Error ------------------------------------------------------------------------------------------ recursive_types.js:5:14
 
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   5| export const z: typeof z = 1; // error recursive
+                   ^
+
+
+Error ------------------------------------------------------------------------------------------ recursive_types.js:5:14
+
 Invalid type annotation for `z`. It contains a reference [1] to the binding being declared. [recursive-definition]
 
    recursive_types.js:5:14
@@ -142,14 +150,6 @@ References:
    recursive_types.js:5:24
    5| export const z: typeof z = 1; // error recursive
                              ^ [1]
-
-
-Error ------------------------------------------------------------------------------------------ recursive_types.js:5:24
-
-Invalid trivially recursive definition of this type.  [recursive-definition]
-
-   5| export const z: typeof z = 1; // error recursive
-                             ^
 
 
 Error ------------------------------------------------------------------------------------------ recursive_types.js:8:17
