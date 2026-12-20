@@ -60,3 +60,49 @@ function boundedMember<T extends number>(v: T & {a: 1, b: 2}) {
 declare const pair: ({a: 1, b: 1} | number) & {a: 1, b: 1};
 var {a: pair_a, ...pair_rest} = pair;
 pair_rest.b as string; // error: a member after one that fails still has a rest
+
+class InterA {
+  a: number = 1;
+}
+class InterB extends InterA {
+  b: string = 'b';
+}
+function restClassAB(o: InterA & InterB): string {
+  const {a, ...rest} = o;
+  return rest.b; // ok
+}
+function restClassBA(o: InterB & InterA): string {
+  const {a, ...rest} = o;
+  return rest.b; // ok
+}
+function restExactClassAB(o: InterA & InterB): {a: number} {
+  const {...rest} = o;
+  return rest; // error: extra prop `b`
+}
+function restExactClassBA(o: InterB & InterA): {a: number} {
+  const {...rest} = o;
+  return rest; // error: extra prop `b`
+}
+function restFnAndObj(x: (() => void) & {a: number, b: string}): string {
+  const {a, ...rest} = x;
+  return rest.b; // ok
+}
+function restGenericOmitInter<
+  T extends {a: number, ...},
+  U extends {b: string, ...},
+>(x: T & U): U {
+  const {a, ...rest} = x;
+  return rest; // error: omitting `a` invalidates generic `U`
+}
+function restObjAndGenericOmit<T extends {a: number, ...}>(
+  x: {b: string, ...} & T,
+): T {
+  const {b, ...rest} = x;
+  return rest; // error: omitting `b` invalidates generic `T`
+}
+function restAnyEmpty(x: any & empty, y: empty & any) {
+  const {...r1} = x;
+  const {...r2} = y;
+  r1 as empty; // ok
+  r2 as empty; // ok
+}

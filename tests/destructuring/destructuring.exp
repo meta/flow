@@ -1613,6 +1613,76 @@ References:
                       ^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------- object_rest.js:80:10
+
+Cannot return `rest` because property `b` is extra in `{a: number, b: string}` [1] but missing in `{a: number}` [2].
+Exact objects do not accept extra props. [incompatible-type]
+
+   object_rest.js:80:10
+   80|   return rest; // error: extra prop `b`
+                ^^^^
+
+References:
+   object_rest.js:79:13
+   79|   const {...rest} = o;
+                   ^^^^ [1]
+   object_rest.js:78:48
+   78| function restExactClassAB(o: InterA & InterB): {a: number} {
+                                                      ^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- object_rest.js:84:10
+
+Cannot return `rest` because property `b` is extra in `{a: number, b: string}` [1] but missing in `{a: number}` [2].
+Exact objects do not accept extra props. [incompatible-type]
+
+   object_rest.js:84:10
+   84|   return rest; // error: extra prop `b`
+                ^^^^
+
+References:
+   object_rest.js:83:13
+   83|   const {...rest} = o;
+                   ^^^^ [1]
+   object_rest.js:82:48
+   82| function restExactClassBA(o: InterB & InterA): {a: number} {
+                                                      ^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- object_rest.js:95:10
+
+Cannot return `rest` because `{b: string, ...}` [1] is incompatible with `U` [2]. [incompatible-type]
+
+   object_rest.js:95:10
+   95|   return rest; // error: omitting `a` invalidates generic `U`
+                ^^^^
+
+References:
+   object_rest.js:94:16
+   94|   const {a, ...rest} = x;
+                      ^^^^ [1]
+   object_rest.js:93:14
+   93| >(x: T & U): U {
+                    ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- object_rest.js:101:10
+
+Cannot return `rest` because `{a: number, ...}` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   object_rest.js:101:10
+   101|   return rest; // error: omitting `b` invalidates generic `T`
+                 ^^^^
+
+References:
+   object_rest.js:100:16
+   100|   const {b, ...rest} = x;
+                       ^^^^ [1]
+   object_rest.js:99:4
+    99| ): T {
+           ^ [2]
+
+
 Error ----------------------------------------------------------------------------------------- poly_concretize.js:64:11
 
 Cannot assign `item` to `{...Item, name?: string, ...}` because: [incompatible-type]
@@ -1771,4 +1841,4 @@ References:
 
 
 
-Found 120 errors
+Found 124 errors

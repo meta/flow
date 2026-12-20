@@ -2641,7 +2641,7 @@ pub(crate) fn intersect_slices<'cx>(
         generics,
         interface: None,
         literal: ObjLiteral::NonLiteral,
-        exact_object_type: false,
+        exact_object_type: x1.exact_object_type || x2.exact_object_type,
     }
 }
 

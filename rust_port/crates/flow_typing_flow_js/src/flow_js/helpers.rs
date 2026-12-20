@@ -14,6 +14,7 @@ use std::sync::Arc;
 use dupe::OptionDupedExt;
 use flow_common::reason::Name;
 use flow_typing_context::Narrowing;
+use flow_typing_errors::error_message::EIncompatibleSpeculationData;
 use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
 use flow_typing_errors::error_message::ERecursionLimitWithUseOpData;
@@ -4874,50 +4875,117 @@ fn obj_rest_of_concrete<'cx>(
                 Cont::Collect(tout.dupe()),
             )?;
         }
-        // The rest of an intersection is the rest of the first of its members that has one.
+        // The rest of an intersection combines the rests of all members that have one.
         TypeInner::IntersectionT(r, rep) => {
-            let cases = rep
-                .members_iter()
-                .map(|member| {
-                    let member = member.dupe();
-                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                        let member_tout = type_collector::TypeCollector::create();
-                        // Each member takes its own rest, so the expansion guard of a member that
-                        // failed does not stop the next one.
-                        let member_rest = ObjRest {
-                            props: rest.props.dupe(),
-                            id: flow_common::reason::mk_id() as i32,
-                            literal: rest.literal,
-                            strictness_kind: rest.strictness_kind,
-                        };
+            let mut rests: Vec<Vec<Type>> = Vec::new();
+            let mut errs = Vec::new();
+            for member in rep.members_iter() {
+                let member_tout = type_collector::TypeCollector::create();
+                // Each member takes its own rest, so the expansion guard of a member that
+                // failed does not stop the next one.
+                let member_rest = ObjRest {
+                    props: rest.props.dupe(),
+                    id: flow_common::reason::mk_id() as i32,
+                    literal: rest.literal,
+                    strictness_kind: rest.strictness_kind,
+                };
+                match speculation_kit::try_singleton_custom_with_error(
+                    cx,
+                    env,
+                    Box::new(|cx, env| {
                         obj_rest_impl(
                             cx,
                             env,
                             Some(trace),
                             reason_op,
-                            &member,
+                            member,
                             &member_rest,
                             &member_tout,
                             include_interface_proto,
-                        )?;
-                        (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
-                        Ok(())
-                    }) as _
-                })
-                .collect();
-            let any = any_t::at(AnySource::AnyError(None), r.loc().dupe());
-            speculation_kit::try_custom(
-                cx,
-                env,
-                None,
-                None,
-                Some(Box::new(move |_, _| {
-                    tout.add(any);
-                    Ok(())
-                })),
-                reason_op.loc().dupe(),
-                cases,
-            )?;
+                        )
+                    }),
+                )? {
+                    None => rests.push(member_tout.collect_to_vec()),
+                    Some(err) => errs.push(*err.0),
+                }
+            }
+            if rests.is_empty() {
+                errs.reverse();
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::EIncompatibleSpeculation(Box::new(
+                        EIncompatibleSpeculationData {
+                            use_op: None,
+                            loc: reason_op.loc().dupe(),
+                            branches: errs,
+                        },
+                    )),
+                )?;
+                tout.add(any_t::at(AnySource::AnyError(None), r.loc().dupe()));
+            } else if rests.iter().any(Vec::is_empty) {
+                // An `empty` member makes the intersection uninhabited regardless of member order.
+            } else if let [only] = rests.as_slice() {
+                for t in only {
+                    tout.add(t.dupe());
+                }
+            } else {
+                fn strip_generic(t: Type) -> Type {
+                    match t.deref() {
+                        TypeInner::GenericT(g) => strip_generic(g.bound.dupe()),
+                        _ => t,
+                    }
+                }
+                let omit_generics = !rest.props.is_empty();
+                let mut members = rests.into_iter().map(|ts| {
+                    let ts = if omit_generics {
+                        ts.into_iter().map(strip_generic).collect()
+                    } else {
+                        ts
+                    };
+                    type_util::union_of_ts(r.dupe(), ts, None)
+                });
+                let t0 = members.next().expect("at least two intersection rests");
+                let t1 = members.next().expect("at least two intersection rests");
+                let inter = Type::new(TypeInner::IntersectionT(
+                    r.dupe(),
+                    inter_rep::make(t0, t1, members.collect()),
+                ));
+                let obj_name = match r.desc(true) {
+                    Some(VirtualReasonDesc::RType(name) | VirtualReasonDesc::RIdentifier(name)) => {
+                        Some(name.dupe())
+                    }
+                    _ => None,
+                };
+                let use_op = UseOp::op(VirtualRootUseOp::ObjectRest(Box::new(ObjectRestData {
+                    op_loc: reason_op.loc().dupe(),
+                    obj_name,
+                })));
+                let spread_target = object::spread::Target::Value {
+                    make_seal: obj_type::mk_seal(false, false),
+                    strictness_kind: rest.strictness_kind,
+                    literal: ObjLiteral::of_literal(rest.literal),
+                };
+                let spread_state = object::spread::State {
+                    todo_rev: flow_data_structure_wrapper::list::FlowOcamlList::new(),
+                    acc: flow_data_structure_wrapper::list::FlowOcamlList::new(),
+                    spread_id: flow_common::reason::mk_id() as i32,
+                    union_t: None,
+                    curr_resolve_idx: 0,
+                    curr_operand_loc: None,
+                };
+                object_kit::spread_with_env(
+                    cx,
+                    env,
+                    trace,
+                    use_op,
+                    reason_op,
+                    &spread_target,
+                    spread_state,
+                    &inter,
+                    tout,
+                )?;
+            }
         }
         _ => {
             flow_js_utils::add_output_with_env(
