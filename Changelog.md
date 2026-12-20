@@ -1,3 +1,82 @@
+### 0.349.0
+
+Likely to cause new Flow errors:
+* Conditional types and calls infer from the last overload of an overloaded function against a single signature, as in TypeScript (for example `ReturnType`, `Parameters` and `ConstructorParameters` of an overloaded function).
+* A method called on an intersection, such as `f.bind(x)` or `f.call(x, ...)` on an overloaded function, now has the whole intersection as `this`, as in TypeScript.
+* `Partial<T>` makes the methods of `T` optional too, as in TypeScript.
+* `React.ElementRef` and `React.ComponentRef` only accept intrinsic element names and component types, as in TypeScript. A string that is not an intrinsic element name, including a type parameter bounded by `string` or `React.ElementType`, is now an error at the type argument instead of a misplaced error in the React libdef.
+* `[[call]]` slot and type import with both named and default imports are banned. [feature] TS style declare global and declare module are now supported.
+* Match TypeScript's namespace export visibility rules: ambient namespaces with export declarations (e.g. `export {}`) and non-ambient namespaces only export explicitly exported declarations and export specifiers.
+* Methods of classes, declared classes and interfaces are now typed like functions when used as objects: reading or writing a missing property, indexing them with an invalid key, and wrong arguments to their `.call`, `.apply` and `.bind` are errors.
+* Point `incompatible-variance` errors on `this` directly at `this` instead of the enclosing class or interface name
+
+New Features:
+* TypeScript library syntax (`abstract`, `override`, `satisfies`, template literal types, constructor types, `unique symbol`, `import()` types, mapped type `as` and `+readonly`/`-readonly`, optional methods and class properties) is always enabled. `experimental.tslib_syntax` only accepts `true`.
+* Interface values can be spread. The result has the interface's members and is inexact, like a spread of an inexact object type.
+* JSDoc type checking via `@check-jsdoc` (`@type`, `@typedef`, `@template`) is now enabled by default without a `.flowconfig` option. `experimental.check_jsdoc` only accepts `true`.
+* Add `comment_syntax_support` `.flowconfig` option to control Flow comment syntax parsing (`recognize`, `ignore-file-with-format-directive`, `recognize-only-for-file-with-noformat`, `ignore-all`). Currently, the default is ``recognize`. We intend to eventually deprecate comment syntax and only support `ignore-all` option in the future. See https://flow.org/en/docs/types/jsdoc/ for alternatives.
+
+Notable bug fixes:
+* Emit Field rather than Method for writable-method spread unions and mixed Field & Method intersections
+* `!x` and `x === null` now look through the bound of a type parameter or opaque type.
+* `==` between an intersection and a union no longer depends on the order of the operands.
+* Look past uninformative `empty` upper bounds when matching a union return hint in implicit instantiation.
+* Reading a property of, or calling, an intersection that contains an intersection of callable types no longer adds `any` to the result.
+* TypeScript object types with index signatures relate as in TypeScript: through the index signatures that apply to each key, not through their keys.
+* A class or interface method is no longer rejected against an object type's method because of its implicit `this` in TypeScript-loose comparisons.
+* Overloaded TypeScript methods that mix generic and non-generic signatures are compared with their type parameters erased, as in TypeScript.
+* Methods inherited from a base interface or class are now checked like the type's own methods when the type flows to an object type.
+* Component syntax and React component types now accept interface props and check required methods.
+* Preserve interface methods during object-rest destructuring of TypeScript interfaces
+* Allow missing optional positive properties on inexact TypeScript objects during subtyping
+* Fix `invalid-compare` false positives when `any` appears inside a union or nullable intersection.
+* Allow `export as namespace` in `.d.ts` modules with imports or re-exports when `experimental.ts_augmentation_support` is enabled
+* `flow ls` now respects `files.implicitly_include_root=false` for explicit file arguments and `--explain`
+* Infer `undefined` consistently for empty callbacks with intersected contextual types.
+* Avoid exponential work in match coverage for shared opaque bounds.
+* Refine tagged unions independently of the order of intersection members in the tag.
+* Avoid exponential checking of unused promises in shared unions of intersections.
+* A literal pattern on an intersection no longer incorrectly binds `empty`.
+* Preserve property types in class intersection patterns. Generic classes selected from intersections now report `match-invalid-pattern`.
+* Avoid shadowing outer TypeScript imports with value-only or type-only declarations inside `declare global` and module augmentation blocks
+* React props with defaults now accept overloaded functions regardless of overload order.
+* Preserve all overloads of an intersection returned by a constructor.
+* Exclude failed intersection alternatives from inferred arithmetic results.
+* Enum switches on intersections now check the possible enums regardless of member order.
+* Avoid exponential placeholder checks on shared opaque bounds.
+* Optional chaining on an intersection no longer introduces `undefined` just because one member is nullable.
+* Matching literal intersections with generics no longer depends on member order.
+* Report a recursion-limit error instead of crashing or using an incomplete refinement.
+* Infer `!x` independently of intersection order and reject unsound literal results for `unknown` and unconstrained type parameters.
+* Allow general `symbol` values (such as `Symbol.for('foo')`) as computed property keys in object literals, producing a `symbol`-indexed object.
+
+Misc:
+* `file_watcher=edenfs` now falls back to DFind instead of Watchman
+
+Parser:
+* ESTree `ObjectTypeAnnotation` has a `separator` property, `'comma'` or `'semicolon'`, naming the first separator in the object type.
+* Allow omitting `,` or `;` between newline-separated members in object types, interfaces, and `declare class` bodies.
+* Disallow line terminators before type-reference type arguments, conditional/`infer` `extends`, and component type `renders`.
+* Attach comments on lines between ASI-separated object type members as leading comments on the next member.
+
+Library Definitions:
+* Convert `React.CSSProperties` in `tslib/react-dom.d.ts` to an `interface` and allow `null` in `React.Attributes.key`.
+* Add `Snapshot` type param, `contextType`, and `getSnapshotBeforeUpdate` to `React.Component`/`PureComponent`, make `PropsWithoutRef` unbounded/distributive, and add 2nd type param `R extends T = T` to `useImperativeHandle`.
+* Export `React.ProfilerProps` and `React.ProfilerOnRenderCallback` (adding `"nested-update"` phase and dropping the removed 7th `interactions` parameter).
+* Align `ProviderExoticComponent`, `ActionDispatch`, `useReducer` (0-arg reducers), `useImperativeHandle` (`deps?: DependencyList`), and `useTransition`/`startTransition` with `@types/react`.
+* Remove the deprecated `calculateChangedBits` parameter from `React.createContext`.
+* Add `bigint` to `React.Key` (`React$Key`) to match `@types/react`.
+* Update the TypeScript DOM library definitions to TypeScript 7.0.
+* Mark `PromiseLike<out T>` covariant in builtin libdefs.
+* `RegExp.escape` now comes from TypeScript's `lib.es2025.regexp.d.ts` instead of a Flow-only declaration.
+* `Map#getOrInsert`, `Map#getOrInsertComputed` and their `WeakMap` versions now come from TypeScript's `lib.esnext.collection.d.ts` (parameters `defaultValue` and `callback`).
+* Require non-null `deps` in `useCallback`/`useMemo` and reject `null` `deps` in `useEffect`/`useLayoutEffect`/`useInsertionEffect` to match `@types/react`.
+* Remove `...rest: {...}` from `React.Suspense` so unexpected props are rejected, matching `@types/react`.
+* Remove `propTypes` from `React$AbstractComponentStatics`.
+* Add DOM `React.FragmentInstance` members from `@types/react-dom` 19.3.0 to `tslib/react-dom.d.ts`.
+* Add `useRef<T>(initialValue: T | null)` and `useRef<T>(initialValue: T | undefined)` overloads matching `@types/react`.
+* Export `React.Usable`, `ReactPromise`, `PendingReactPromise`, `FulfilledReactPromise`, `RejectedReactPromise`, and `RendererUsable` matching `@types/react` 19.3.0.
+
 ### 0.348.0
 
 Likely to cause new Flow errors:
