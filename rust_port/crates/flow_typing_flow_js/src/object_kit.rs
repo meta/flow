@@ -795,6 +795,46 @@ impl DefaultPropOutcomes {
     }
 }
 
+/// Probe each branch of a nominal type's `upper_t` separately (splitting unions and nested nominal
+/// upper bounds) so a stuck conditional or filtered opaque union lets each branch independently
+/// take the default.
+fn probe_nominal_upper_branches<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    memo: &mut HashMap<*const TypeInner, (Type, DefaultPropOutcomes)>,
+    seen: &mut HashMap<*const TypeInner, Type>,
+) -> Result<DefaultPropOutcomes, FlowJsException> {
+    let mut outcomes = DefaultPropOutcomes::default();
+    for r in FlowJs::reached_concrete_types_for_seal_generic_with_env(cx, env, trace, reason, t)? {
+        match r.t.deref() {
+            TypeInner::UnionT(_, rep) => {
+                for member in rep.members_iter() {
+                    outcomes.include(probe_nominal_upper_branches(
+                        cx, &r.env, r.trace, reason, member, memo, seen,
+                    )?);
+                }
+            }
+            TypeInner::NominalT { nominal_type, .. } if let Some(upper) = &nominal_type.upper_t => {
+                let key = std::ptr::from_ref(r.t.deref());
+                if seen.contains_key(&key) {
+                    continue;
+                }
+                seen.insert(key, r.t.dupe());
+                outcomes.include(probe_nominal_upper_branches(
+                    cx, &r.env, r.trace, reason, upper, memo, seen,
+                )?);
+            }
+            _ => outcomes.include(default_prop_outcomes(
+                cx, &r.env, r.trace, reason, &r.t, memo,
+            )?),
+        }
+    }
+    Ok(outcomes)
+}
+
 /// Can a defaulted prop take the default, and can it keep its supplied value? Inspect members
 /// where they were reached, without expanding a shared union for every intersection member.
 fn default_prop_outcomes<'cx>(
@@ -848,7 +888,7 @@ fn default_prop_outcomes<'cx>(
                 }
                 outcomes.include(intersection);
             }
-            TypeInner::NominalT { nominal_type, .. } if nominal_type.upper_t.is_some() => {
+            TypeInner::NominalT { nominal_type, .. } if let Some(upper) = &nominal_type.upper_t => {
                 // An ordinary opaque bound can itself be a union. A stuck conditional instead
                 // has separate branches, each of which can independently take the default.
                 if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, &r.t)
@@ -862,15 +902,10 @@ fn default_prop_outcomes<'cx>(
                         )?);
                     }
                 } else {
-                    for bound in FlowJs::possible_concrete_types_for_default_props_with_env(
-                        cx,
-                        &r.env,
-                        Some(r.trace),
-                        reason,
-                        &r.t,
-                    )? {
-                        outcomes.include(probe(cx, &bound)?);
-                    }
+                    let mut seen = HashMap::from([(std::ptr::from_ref(r.t.deref()), r.t.dupe())]);
+                    outcomes.include(probe_nominal_upper_branches(
+                        cx, &r.env, r.trace, reason, upper, memo, &mut seen,
+                    )?);
                 }
             }
             _ => outcomes.use_value = true,
@@ -915,21 +950,10 @@ fn defaulted_prop<'cx>(
             }
             // A top-level opaque bound has already been filtered. Each remaining branch,
             // including an opaque value narrowed to `empty`, contributes separately.
-            _ if needs_probe(&t) => {
+            TypeInner::NominalT { nominal_type, .. } if let Some(upper) = &nominal_type.upper_t => {
                 let mut memo = HashMap::new();
-                let mut outcomes = DefaultPropOutcomes::default();
-                for bound in FlowJs::possible_concrete_types_for_default_props_with_env(
-                    cx,
-                    env,
-                    Some(trace),
-                    reason,
-                    &t,
-                )? {
-                    outcomes.include(default_prop_outcomes(
-                        cx, env, trace, reason, &bound, &mut memo,
-                    )?);
-                }
-                outcomes
+                let mut seen = HashMap::from([(std::ptr::from_ref(t.deref()), t.dupe())]);
+                probe_nominal_upper_branches(cx, env, trace, reason, upper, &mut memo, &mut seen)?
             }
             _ => {
                 collector.add(t);

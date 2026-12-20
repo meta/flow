@@ -5587,69 +5587,6 @@ pub(super) fn possible_concrete_types_keep_poly<'cx>(
     )
 }
 
-pub(super) fn possible_concrete_types_for_default_props<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    fn default_props_head<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        match l.deref() {
-            TypeInner::UnionT(_, rep) => {
-                for member in rep.members_iter() {
-                    recur(cx, env, trace, member)?;
-                }
-                Ok(true)
-            }
-            TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
-                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                Ok(true)
-            }
-            TypeInner::NominalT { nominal_type, .. } => {
-                if flow_js_utils::visible_underlying_t(cx, nominal_type).is_some() {
-                    return Ok(false);
-                }
-                if let Some(upper) = &nominal_type.upper_t {
-                    FlowJs::flow_upper_bound_unless_cycle(
-                        cx,
-                        env,
-                        l,
-                        || Narrowing::Concretize(Rc::new(u.clone())),
-                        |cx| recur(cx, env, trace, upper),
-                    )?;
-                    return Ok(true);
-                }
-                Ok(false)
-            }
-            _ => concretize_bound(cx, env, trace, l, u, recur),
-        }
-    }
-    let out = type_collector::TypeCollector::create();
-    for_each_reached_concrete_type(
-        &&default_props_head,
-        None,
-        ConcretizationKind::WholeType,
-        cx,
-        env,
-        trace.unwrap_or_else(DepthTrace::dummy_trace),
-        reason,
-        t,
-        |_, reached| {
-            out.add_including_empty(reached.t);
-            Ok(())
-        },
-    )?;
-    Ok(out.collect_to_vec())
-}
-
 pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
