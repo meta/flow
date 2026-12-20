@@ -2119,6 +2119,7 @@ pub(super) fn elem_access<'cx>(
             reason,
             key_loc,
             key,
+            false,
             obj,
             action,
         ) {
@@ -2140,12 +2141,17 @@ pub(super) fn elem_access<'cx>(
         reason,
         key_loc,
         key,
+        false,
         obj,
         action,
     )
 }
 
 /// `elem_access` at the depth `trace`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "threads the element access context across receiver concretization"
+)]
 fn elem_access_in_trace<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2154,6 +2160,7 @@ fn elem_access_in_trace<'cx>(
     reason: &Reason,
     key_loc: Option<&ALoc>,
     key: &Type,
+    key_is_concrete: bool,
     obj: &Type,
     action: &ElemAction<Cx>,
 ) -> Result<(), FlowJsException> {
@@ -2164,7 +2171,7 @@ fn elem_access_in_trace<'cx>(
     helpers::for_each_reached_concrete_type(
         action,
         elem_object_use_op(action, use_op),
-        ConcretizationKind::ElemReceiver,
+        ConcretizationKind::ValueReceiver,
         cx,
         env,
         trace,
@@ -2180,6 +2187,7 @@ fn elem_access_in_trace<'cx>(
                 reason,
                 key_loc,
                 key,
+                key_is_concrete,
                 &reached.t,
                 action,
             )
@@ -2187,7 +2195,6 @@ fn elem_access_in_trace<'cx>(
     )
 }
 
-// These transformations apply to each member before a kept intersection is rebuilt.
 impl<'cx> Concretizer<'cx> for ElemAction<Cx> {
     fn intercept(
         &self,
@@ -2198,6 +2205,9 @@ impl<'cx> Concretizer<'cx> for ElemAction<Cx> {
         u: &ConcretizeTData,
         recur: &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException> {
+        if !matches!(l.deref(), GenericT(_) | NominalT { .. }) {
+            return Ok(false);
+        }
         with_bound(
             cx,
             env,
@@ -2223,19 +2233,32 @@ impl<'cx> Concretizer<'cx> for ElemAction<Cx> {
 
     fn object_like_op(&self, l: &Type) -> bool {
         match self {
-            // A string read indexes the characters of the string itself.
-            ElemAction::ReadElem(..) => !matches!(
-                l.deref(),
-                DefT(_, deref!(StrGeneralT(_) | SingletonStrT { .. }))
-            ),
-            // Writes follow statics without boxing; calls box primitives but keep the callee.
+            // A string read indexes the characters of the string itself; arrays and
+            // deep read-only collections are handled directly in `elem_access_at`.
+            ElemAction::ReadElem(..) => {
+                has_statics(l)
+                    || matches!(
+                        l.deref(),
+                        DefT(_, def)
+                            if !matches!(def.deref(), StrGeneralT(_) | SingletonStrT { .. })
+                                && flow_js_utils::primitive_wrapper(def).is_some()
+                    )
+            }
+            // Writes follow statics without boxing; calls box primitives without reading statics.
             ElemAction::WriteElem(..) => has_statics(l),
-            ElemAction::CallElem(..) => !has_statics(l),
+            ElemAction::CallElem(..) => matches!(
+                l.deref(),
+                DefT(_, def) if flow_js_utils::primitive_wrapper(def).is_some()
+            ),
         }
     }
 }
 
 /// `elem_access` on `l`, a possible type of the object, under the env where it was reached.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "threads the element access context across receiver concretization"
+)]
 fn elem_access_at<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2244,6 +2267,7 @@ fn elem_access_at<'cx>(
     reason: &Reason,
     key_loc: Option<&ALoc>,
     key: &Type,
+    key_is_concrete: bool,
     l: &Type,
     action: &ElemAction<Cx>,
 ) -> Result<(), FlowJsException> {
@@ -2289,12 +2313,25 @@ fn elem_access_at<'cx>(
                 )
             });
             elem_access_in_trace(
-                cx, env, trace, &use_op, reason, key_loc, key, &read_only, action,
+                cx,
+                env,
+                trace,
+                &use_op,
+                reason,
+                key_loc,
+                key,
+                key_is_concrete,
+                &read_only,
+                action,
             )?;
         }
         (DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_))) | AnyT(_, _) | PlaceholderT(_), _)
         | (DefT(_, deref!(ClassT(_))), ElemAction::CallElem(..)) => {
-            elem(cx, env, trace, use_op, reason, key_loc, key, l, action)?;
+            if key_is_concrete {
+                elem_at_key(cx, env, trace, use_op, reason, key_loc, key, l, action)?;
+            } else {
+                elem(cx, env, trace, use_op, reason, key_loc, key, l, action)?;
+            }
         }
         (
             DefT(_, deref!(EnumObjectT { enum_info, .. })),
@@ -2345,19 +2382,32 @@ fn elem_access_at<'cx>(
         }
         // An element of an intersection is read key by key, so a union key such as
         // `keyof (A & B)` reads each of its keys from the members that have it.
-        (IntersectionT(_, _), ElemAction::ReadElem(..)) => {
-            elem(cx, env, trace, use_op, reason, key_loc, key, l, action)?;
+        (IntersectionT(_, rep), ElemAction::ReadElem(..)) => {
+            if key_is_concrete {
+                elem_access_on_members(
+                    cx, env, trace, use_op, reason, key_loc, key, true, l, rep, action,
+                )?;
+            } else {
+                elem(cx, env, trace, use_op, reason, key_loc, key, l, action)?;
+            }
         }
         (IntersectionT(_, rep), _) => {
-            elem_access_on_members(cx, env, trace, use_op, reason, key_loc, key, l, rep, action)?;
+            elem_access_on_members(
+                cx,
+                env,
+                trace,
+                use_op,
+                reason,
+                key_loc,
+                key,
+                key_is_concrete,
+                l,
+                rep,
+                action,
+            )?;
         }
-        // A member of a kept intersection that concretized to nothing, such as one cut off where it
-        // expands back into its intersection, has no element to access.
-        (DefT(_, deref!(EmptyT)), _) => {}
-        // A union here is a union of literals kept whole, or a member of a kept intersection, whose
-        // own kept intersections have their members concretized already. Of a union of literals
-        // that would all fail alike, a single member is tried first, and if it fails only its error
-        // is reported.
+        // A union here is an optimized union of literals whose members would all fail alike:
+        // a single member is tried first, and if it fails only its error is reported.
         (UnionT(_, rep), _) => {
             flow_union_members(
                 cx,
@@ -2367,14 +2417,18 @@ fn elem_access_at<'cx>(
                 elem_object_use_op(action, use_op).as_ref(),
                 &|cx, env, member, op| {
                     let use_op = op.as_ref().unwrap_or(use_op);
-                    match member.deref() {
-                        IntersectionT(..) => elem_access_at(
-                            cx, env, trace, use_op, reason, key_loc, key, member, action,
-                        ),
-                        _ => elem_access_in_trace(
-                            cx, env, trace, use_op, reason, key_loc, key, member, action,
-                        ),
-                    }
+                    elem_access_in_trace(
+                        cx,
+                        env,
+                        trace,
+                        use_op,
+                        reason,
+                        key_loc,
+                        key,
+                        key_is_concrete,
+                        member,
+                        action,
+                    )
                 },
             )?;
         }
@@ -2414,9 +2468,13 @@ fn elem_access_at<'cx>(
     Ok(())
 }
 
-/// `elem_access` on the intersection `obj`, kept whole with its members `rep` concretized where it
-/// stands: the access holds for `obj` if it holds for one of its members, and goes through the
-/// first that it holds for. What a member reads is kept only if the access holds for that member.
+/// `elem_access` on the intersection `obj`: the access holds for `obj` if it holds for one of its
+/// members, and goes through the first that it holds for. What a member reads is kept only if the
+/// access holds for that member.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "threads the element access context across intersection speculation"
+)]
 fn elem_access_on_members<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2425,6 +2483,7 @@ fn elem_access_on_members<'cx>(
     reason: &Reason,
     key_loc: Option<&ALoc>,
     key: &Type,
+    key_is_concrete: bool,
     obj: &Type,
     rep: &InterRep,
     action: &ElemAction<Cx>,
@@ -2432,7 +2491,6 @@ fn elem_access_on_members<'cx>(
     let spec_use_op = map_elem_object_use_op(action, use_op, |use_op| {
         UseOp::op(RootUseOp::Speculation(Arc::new(use_op)))
     });
-    let member_trace = DepthTrace::rec_trace(trace);
     let cases: Vec<
         Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
     > = rep
@@ -2440,7 +2498,7 @@ fn elem_access_on_members<'cx>(
         .map(|member| {
             let spec_use_op = spec_use_op.dupe();
             Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                recursion_check::check(cx, member_trace)?;
+                recursion_check::check(cx, trace)?;
                 match action {
                     ElemAction::ReadElem(
                         deref!(ReadElemData {
@@ -2463,28 +2521,30 @@ fn elem_access_on_members<'cx>(
                             tout: member_tout.dupe(),
                             strictness_kind: *strictness_kind,
                         }));
-                        elem_access_at(
+                        elem_access_in_trace(
                             cx,
                             env,
-                            member_trace,
+                            trace,
                             &spec_use_op,
                             reason,
                             key_loc,
                             key,
+                            key_is_concrete,
                             member,
                             &member_action,
                         )?;
                         (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
                         Ok(())
                     }
-                    ElemAction::WriteElem(_) | ElemAction::CallElem(..) => elem_access_at(
+                    ElemAction::WriteElem(_) | ElemAction::CallElem(..) => elem_access_in_trace(
                         cx,
                         env,
-                        member_trace,
+                        trace,
                         &spec_use_op,
                         reason,
                         key_loc,
                         key,
+                        key_is_concrete,
                         member,
                         action,
                     ),
@@ -2928,7 +2988,9 @@ fn elem_at_key<'cx>(
         // A union key has been split by now, and each of its keys is read from the
         // members of the intersection.
         (_, IntersectionT(_, rep), ElemAction::ReadElem(..)) => {
-            elem_access_on_members(cx, env, trace, use_op, reason, key_loc, l, obj, rep, action)?;
+            elem_access_on_members(
+                cx, env, trace, use_op, reason, key_loc, l, true, obj, rep, action,
+            )?;
         }
         (_, AnyT(_, _) | PlaceholderT(_), _) => {
             let value = flow_js_utils::any_result(obj, reason.dupe());
@@ -9129,7 +9191,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::Instantiate
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ResolveMembers
-                    | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::Whole
@@ -9674,16 +9735,6 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind: ConcretizationKind::ElemReceiver,
-                collector,
-                ..
-            },
-        ) if rep.is_direct_enum_with_tag() => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        (
-            UnionT(_, rep),
-            ConcretizeTData {
                 kind: ConcretizationKind::ValueReceiver,
                 collector,
                 ..
@@ -9730,20 +9781,6 @@ fn __flow_impl<'cx>(
                 data.collector.add(t);
             } else {
                 record_enum_cutoff(data, r);
-            }
-        }
-        // An element access keeps an intersection whole too, and goes on from it where it was
-        // reached.
-        (
-            IntersectionT(r, rep),
-            data @ ConcretizeTData {
-                kind: ConcretizationKind::ElemReceiver,
-                ..
-            },
-        ) => {
-            if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data, visitor)?
-            {
-                env.add_reached_type(&data.collector, t, trace, u.use_op.dupe());
             }
         }
         // NullProtoT is necessary as an upper bound, to distinguish between
@@ -9825,8 +9862,7 @@ fn __flow_impl<'cx>(
                 ..
             })))),
             _,
-        ) if matches!(u.kind, ConcretizationKind::ElemReceiver) || visitor.object_like_op(l) =>
-        {
+        ) if visitor.object_like_op(l) => {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
             let use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
             let ids = Vec1::try_from_vec(ids.to_vec()).unwrap();
@@ -9946,7 +9982,7 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(ReactAbstractComponentT(deref!(_)))),
             ConcretizeTData {
-                kind: ConcretizationKind::ElemReceiver | ConcretizationKind::ValueReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if visitor.object_like_op(l) => {
@@ -10362,7 +10398,7 @@ fn __flow_impl<'cx>(
         (
             DefT(reason, def),
             ConcretizeTData {
-                kind: ConcretizationKind::ElemReceiver | ConcretizationKind::ValueReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if let Some(name) = flow_js_utils::primitive_wrapper(def)
@@ -10404,7 +10440,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForObjRest
-                    | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::AppliedDefinition,
                 collector,

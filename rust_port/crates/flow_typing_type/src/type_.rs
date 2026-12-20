@@ -6340,9 +6340,7 @@ pub enum ConcretizationKind {
     /// Resolve evaluations and key sets before handing a union to the caller. Map
     /// intersection members in place and distribute bounded identities over union bounds.
     ResolveMembers,
-    /// The receiver of an element access. Keep intersections and direct literal unions whole.
-    ElemReceiver,
-    /// A field access, lookup, call, construction or method call. Keep intersections and
+    /// A field, element, lookup, call, construction or method receiver. Keep intersections and
     /// optimized literal unions whole where reached, unless a property test needs each literal.
     ValueReceiver,
     /// Keep opaque keys, direct literal unions and intersections with their members
@@ -12802,7 +12800,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
         ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
         ConcretizationKind::ResolveMembers => "ConcretizeT ResolveMembers".to_string(),
-        ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
         ConcretizationKind::ValueReceiver => "ConcretizeT ValueReceiver".to_string(),
         ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
