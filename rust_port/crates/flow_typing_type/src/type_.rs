@@ -6412,14 +6412,9 @@ pub enum ConcretizationKind {
     /// would all fail alike. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForCall,
-    /// For the polymorphic type that a type application compared with another one applies: keeps
-    /// polymorphic types and intersections whole. The types are recorded with where they were
-    /// reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForTypeApps,
-    /// For specializing a polymorphic definition or a class-like value: keeps definitions,
-    /// `any`, placeholders and intersections whole. The types
-    /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForSpecialize,
+    /// Resolve the definition an application names, splitting raw unions and keeping
+    /// polymorphic definitions and intersections whole where they were reached.
+    AppliedDefinition,
     /// Follow bounds and split unions, keeping intersections with their members
     /// concretized in place. A caller may keep a type before it expands or is fixed.
     ConcretizeAll,
@@ -12866,12 +12861,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
         ConcretizationKind::ConcretizeForCall => "ConcretizeT ConcretizeForCall".to_string(),
-        ConcretizationKind::ConcretizeForTypeApps => {
-            "ConcretizeT ConcretizeForTypeApps".to_string()
-        }
-        ConcretizationKind::ConcretizeForSpecialize => {
-            "ConcretizeT ConcretizeForSpecialize".to_string()
-        }
+        ConcretizationKind::AppliedDefinition => "ConcretizeT AppliedDefinition".to_string(),
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
         ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
         ConcretizationKind::ObjectSurface => "ConcretizeT ObjectSurface".to_string(),

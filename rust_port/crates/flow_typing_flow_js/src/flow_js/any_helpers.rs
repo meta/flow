@@ -11,10 +11,7 @@ use super::*;
 /// Returns false if `u` needs to be handled by `__flow` (for example, uses with an
 /// output collector or types that check/expand `any` specially).
 pub(super) fn any_short_circuits(u: &ConcretizeTData) -> bool {
-    matches!(
-        u.kind,
-        ConcretizationKind::ConcretizeForSuperCheck | ConcretizationKind::ConcretizeForTypeApps
-    )
+    matches!(u.kind, ConcretizationKind::ConcretizeForSuperCheck)
 }
 
 /// `any_short_circuits` for checking `any` against the type `t`.

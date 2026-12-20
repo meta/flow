@@ -512,7 +512,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
             kind:
                 ConcretizationKind::Instantiate
                 | ConcretizationKind::Whole
-                | ConcretizationKind::ConcretizeForSpecialize,
+                | ConcretizationKind::AppliedDefinition,
             ..
         } => false,
         _ => true,
@@ -1407,7 +1407,7 @@ pub(super) fn handle_placeholder<'cx>(
         // the react kit itself.
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForSpecialize
+                ConcretizationKind::AppliedDefinition
                 | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
                 | ConcretizationKind::DistributeBeforePoly

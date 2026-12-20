@@ -3861,9 +3861,9 @@ pub(super) fn specialize<'cx>(
     c: &Type,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        spec,
         Some(spec.use_op.dupe()),
-        ConcretizationKind::ConcretizeForSpecialize,
+        ConcretizationKind::AppliedDefinition,
         cx,
         env,
         trace.unwrap_or_else(DepthTrace::dummy_trace),
@@ -3887,6 +3887,26 @@ pub(super) fn specialize<'cx>(
             _ => specialize_concrete(cx, &env, trace, spec, &t),
         },
     )
+}
+
+impl<'cx> Concretizer<'cx> for Specialization {
+    fn intercept(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        // Specialize the class before fixing its `this`, and blame a render type
+        // itself rather than what it renders.
+        if matches!(l.deref(), DefT(_, deref!(ClassT(_) | RendersT(..)))) {
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            return Ok(true);
+        }
+        concretize_bound(cx, env, trace, l, u, recur)
+    }
 }
 
 /// Specializes `l`, a possible type of what [specialize] specializes, as `spec` says. A
@@ -6594,10 +6614,28 @@ fn for_each_applied_poly<'cx>(
         &PolyTData,
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
+    // `any` and `empty` have no type arguments to compare. A class or render
+    // type still goes through its usual expansion, which can itself fail.
+    fn applied_poly_head<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        _u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        match l.deref() {
+            AnyT(..) | PlaceholderT(_) | DefT(_, deref!(EmptyT)) => Ok(true),
+            GenericT(_) | NominalT { .. } => {
+                with_bound(cx, env, trace, l, true, recur, |_, _, _, _| Ok(false))
+            }
+            _ => Ok(false),
+        }
+    }
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        &&applied_poly_head,
         None,
-        ConcretizationKind::ConcretizeForTypeApps,
+        ConcretizationKind::AppliedDefinition,
         cx,
         env,
         trace,
@@ -9208,13 +9246,12 @@ fn __flow_impl<'cx>(
                 DepthTrace::rec_trace(trace),
             )));
         }
-        // The polymorphic types that two type applications compared with each other apply are
-        // compared where they were reached, and the members of an intersection one at a time:
-        // see `compare_type_apps`.
+        // Both comparison and specialization take the definition or overloads
+        // where they were reached, before instantiating a bare polymorphic type.
         (
             DefT(_, deref!(PolyT(_))) | IntersectionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForTypeApps,
+                kind: ConcretizationKind::AppliedDefinition,
                 collector,
                 ..
             },
@@ -9615,8 +9652,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ConcretizeForCall
-                    | ConcretizationKind::ConcretizeForSpecialize,
+                    | ConcretizationKind::ConcretizeForCall,
                 collector,
                 ..
             },
@@ -9752,18 +9788,17 @@ fn __flow_impl<'cx>(
         // * generic function may be specialized *
         // ***************************************
 
-        // A definition, `any` or a placeholder is specialized as a whole: see
-        // `specialize_concrete`.
+        // The comparison skips bottom and permissive inputs. Specialization
+        // keeps the original class and render type before they expand.
         (
-            DefT(..) | AnyT(_, _) | PlaceholderT(_),
+            DefT(_, deref!(EmptyT | ClassT(deref!(ThisInstanceT(..))) | RendersT(..)))
+            | AnyT(..)
+            | PlaceholderT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSpecialize,
-                collector,
+                kind: ConcretizationKind::AppliedDefinition,
                 ..
             },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         // A caller can keep or instantiate a polymorphic definition or inspect
         // a placeholder's bound before collecting it.
         (
@@ -10288,7 +10323,9 @@ fn __flow_impl<'cx>(
                 trace,
                 r,
                 renders_structural_type,
-                any_short_circuits(u),
+                // Only comparison reaches a render payload: specialization took
+                // the definition itself. `any` contributes no application to compare.
+                any_short_circuits(u) || matches!(u.kind, ConcretizationKind::AppliedDefinition),
                 move |cx, env, trace, t| rec_flow(cx, env, trace, (t, u)),
             )?;
         }
@@ -10555,8 +10592,7 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::FieldReceiver
-                    | ConcretizationKind::ConcretizeForTypeApps
-                    | ConcretizationKind::ConcretizeForSpecialize
+                    | ConcretizationKind::AppliedDefinition
                     | ConcretizationKind::MethodReceiver
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup,
