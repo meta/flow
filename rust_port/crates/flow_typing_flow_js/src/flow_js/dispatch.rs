@@ -9361,10 +9361,9 @@ fn __flow_impl<'cx>(
                 DepthTrace::rec_trace(trace),
             )));
         }
-        // Both comparison and specialization take the definition or overloads
-        // where they were reached, before instantiating a bare polymorphic type.
+        // Take the polymorphic definition before it is instantiated.
         (
-            DefT(_, deref!(PolyT(_))) | IntersectionT(..),
+            DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
                 kind: ConcretizationKind::AppliedDefinition,
                 collector,
@@ -9718,50 +9717,9 @@ fn __flow_impl<'cx>(
         (UnionT(_, rep), _) => {
             flow_all_in_union(cx, env, trace, rep, u)?;
         }
-        // special treatment for some operations on intersections: these
-        // rules fire for particular UBs whose constraints can (or must)
-        // be resolved against intersection LBs as a whole, instead of
-        // by decomposing the intersection into its parts.
 
-        // These kinds take an intersection whole, from where it was reached. Cases of an
-        // intersection need to produce errors on non-existent properties instead of a default,
-        // so that other cases may be tried instead and succeed (see `get_prop`). A method call
-        // and a call go through the members of an intersection one at a time (see `method` and
-        // `call`). A conditional type checks the whole intersection against its extends type: it
-        // distributes over unions only. An intersection is repositioned and specialized as a
-        // whole (see `specialize_concrete`).
-        (
-            IntersectionT(_, _),
-            ConcretizeTData {
-                kind:
-                    ConcretizationKind::Whole
-                    | ConcretizationKind::ConcretizeForObjRest
-                    | ConcretizationKind::ConcretizeForObjectKit
-                    | ConcretizationKind::FieldReceiver
-                    | ConcretizationKind::ConcretizeForConditional
-                    | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::Callee,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // `match` inspects each member where the intersection was reached, but retains the
-        // intersection as written for bindings.
-        (
-            IntersectionT(_, _),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMatchArg,
-                collector,
-                ..
-            },
-        ) => {
-            if collector.add_if_new(l.dupe()) {
-                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-            }
-        }
-        // A caller can take the intersection as written, before its members are rebuilt.
+        // An intersection that needs no work here reaches the operation's usual stop as written.
+        // For example, a call tries the original overloads and `match` retains them for bindings.
         (
             IntersectionT(..),
             ConcretizeTData {
@@ -9772,17 +9730,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        (
-            IntersectionT(_, _),
-            ConcretizeTData {
-                kind: ConcretizationKind::Filter,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
-        // These kinds keep an intersection whole, and their callers go through its members.
+        // These traversals concretize the members in place unless the caller took the intersection above.
         (
             IntersectionT(r, rep),
             data @ ConcretizeTData {
