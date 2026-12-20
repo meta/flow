@@ -2033,31 +2033,6 @@ pub fn opaque_type<'a>(
                 Option<ast::types::Type<ALoc, (ALoc, Type)>>,
             ) = type_annotation::convert_opt(cx, &tparams_map, otype.legacy_upper_bound.as_ref())?;
             let upper_bound_t = upper_bound_t.or(legacy_upper_bound_t);
-            if let Some((_tparams_loc, tps)) = &tparams {
-                let tparams_map_for_check: BTreeMap<SubstName, TypeParam> =
-                    tps.iter().map(|tp| (tp.name.dupe(), tp.dupe())).collect();
-                if let Some(ref ut) = underlying_t {
-                    cx.add_post_inference_polarity_check(
-                        tparams_map_for_check.clone(),
-                        Polarity::Positive,
-                        ut.dupe(),
-                    );
-                }
-                if let Some(ref lt) = lower_bound_t {
-                    cx.add_post_inference_polarity_check(
-                        tparams_map_for_check.clone(),
-                        Polarity::Positive,
-                        lt.dupe(),
-                    );
-                }
-                if let Some(ref ubt) = upper_bound_t {
-                    cx.add_post_inference_polarity_check(
-                        tparams_map_for_check,
-                        Polarity::Positive,
-                        ubt.dupe(),
-                    );
-                }
-            }
             let nominal_type_args: Vec<(SubstName, Reason, Type, Option<Polarity>)> =
                 type_params::to_list(&tparams)
                     .into_iter()
@@ -5264,19 +5239,6 @@ pub fn type_alias<'a>(
     } else {
         normal_type_alias()
     };
-    if let Some((_, tps)) = &tparams {
-        // TODO: use tparams_map
-        let tparams_map: std::collections::BTreeMap<
-            flow_common::subst_name::SubstName,
-            type_::TypeParam,
-        > = tps
-            .iter()
-            .fold(std::collections::BTreeMap::new(), |mut acc, tp| {
-                acc.insert(tp.name.dupe(), tp.dupe());
-                acc
-            });
-        cx.add_post_inference_polarity_check(tparams_map, Polarity::Positive, t);
-    }
     let type_alias_ast = statement::TypeAlias {
         id: ast::Identifier::new(ast::IdentifierInner {
             loc: (name_loc.dupe(), type_.dupe()),

@@ -1544,13 +1544,11 @@ fn detect_non_voidable_properties<'cx>(cx: &mut Context<'cx>) {
     }
 }
 
-fn check_polarity_fn<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
-    for (tparams, polarity, t) in cx.post_inference_polarity_checks().clone().iter() {
-        flow_js_utils::flow_js_result_to_job_error(check_polarity::check_polarity(
-            cx, tparams, *polarity, t,
-        ))?;
-    }
-    Ok(())
+fn check_polarity_fn<'cx>(
+    cx: &mut Context<'cx>,
+    tast: &ast::Program<ALoc, (ALoc, Type)>,
+) -> Result<(), JobError> {
+    flow_js_utils::flow_js_result_to_job_error(check_polarity::check_program(cx, tast))
 }
 
 fn check_general_post_inference_validations<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
@@ -2303,7 +2301,7 @@ pub fn post_merge_checks<'cx>(
     if !cx.is_lib_context() {
         check_multiplatform_conformance(cx, ast, tast)?;
     }
-    check_polarity_fn(cx)?;
+    check_polarity_fn(cx, tast)?;
     check_general_post_inference_validations(cx)?;
     check_interface_merge_conflicts(cx)?;
     detect_sketchy_null_checks(cx, tast)?;

@@ -7,14 +7,21 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::subst_name::SubstName;
+use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_parser::ast;
+use flow_parser::ast_visitor;
+use flow_parser::ast_visitor::AstVisitor;
+use flow_parser::loc_sig::LocSig;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::EPolarityMismatchData;
 use flow_typing_errors::error_message::ErrorMessage;
@@ -60,16 +67,1095 @@ use crate::distribute_union_intersection;
 use crate::flow_js::FlowJs;
 use crate::speculation_kit;
 
-pub fn check_polarity<'cx>(
-    cx: &mut Context<'cx>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+#[derive(Clone)]
+struct TParamInfo {
+    loc: ALoc,
+    name: FlowSmolStr,
     polarity: Polarity,
-    t: &Type,
+    is_this: bool,
+}
+
+fn ast_variance(v: Option<&ast::Variance<ALoc>>) -> Polarity {
+    match v.map(|v| &v.kind) {
+        Some(ast::VarianceKind::Plus | ast::VarianceKind::Readonly | ast::VarianceKind::Out) => {
+            Polarity::Positive
+        }
+        Some(ast::VarianceKind::Minus | ast::VarianceKind::Writeonly | ast::VarianceKind::In) => {
+            Polarity::Negative
+        }
+        Some(ast::VarianceKind::InOut) | None => Polarity::Neutral,
+    }
+}
+
+fn tparams_of_ast(
+    tparams: Option<&ast::types::TypeParams<ALoc, (ALoc, Type)>>,
+    include_this: bool,
+) -> BTreeMap<SubstName, TParamInfo> {
+    let mut map = BTreeMap::new();
+    if let Some(tps) = tparams {
+        for tp in tps.params.iter() {
+            map.insert(
+                SubstName::name(tp.name.name.dupe()),
+                TParamInfo {
+                    loc: tp.name.loc.0.dupe(),
+                    name: tp.name.name.dupe(),
+                    polarity: ast_variance(tp.variance.as_ref()),
+                    is_this: false,
+                },
+            );
+        }
+    }
+    if include_this {
+        map.insert(
+            SubstName::name(FlowSmolStr::new_inline("this")),
+            TParamInfo {
+                loc: ALoc::none(),
+                name: FlowSmolStr::new_inline("this"),
+                polarity: Polarity::Positive,
+                is_this: true,
+            },
+        );
+    }
+    map
+}
+
+fn generic_id_type(id: &ast::types::generic::Identifier<ALoc, (ALoc, Type)>) -> &Type {
+    match id {
+        ast::types::generic::Identifier::Unqualified(ident) => &ident.loc.1,
+        ast::types::generic::Identifier::Qualified(q) => &q.id.loc.1,
+        ast::types::generic::Identifier::ImportTypeAnnot(imp) => &imp.loc.1,
+    }
+}
+
+fn unwrap_ignore_literal_indexer_keys(mut t: &Type) -> &Type {
+    while let TypeInner::EvalT {
+        type_: inner,
+        defer_use_t,
+        ..
+    } = t.deref()
+        && let type_::TypeDestructorTInner(_, _, d) = defer_use_t.deref()
+        && matches!(d.deref(), Destructor::IgnoreLiteralIndexerKeys(_))
+    {
+        t = inner;
+    }
+    t
+}
+
+pub fn check_program<'cx>(
+    cx: &mut Context<'cx>,
+    tast: &ast::Program<ALoc, (ALoc, Type)>,
 ) -> Result<(), FlowJsException> {
     if flow_common::files::has_ts_ext(cx.file()) {
         return Ok(());
     }
-    check_polarity_with_env(cx, &FlowJsEnv::entry(), None, tparams, polarity, t)
+    let env = FlowJsEnv::entry();
+    let mut checker = PolarityChecker {
+        cx,
+        env: &env,
+        scopes: vec![HashMap::new()],
+    };
+    checker.program(tast)
+}
+
+struct PolarityChecker<'a, 'cx> {
+    cx: &'a mut Context<'cx>,
+    env: &'a FlowJsEnv,
+    /// Per-scope map from merged interface / declare-class name to its first
+    /// declaration's explicit per-position variance (`interface_merging_libdefs`).
+    scopes: Vec<HashMap<FlowSmolStr, Vec<Option<TParamInfo>>>>,
+}
+
+impl<'a, 'cx> PolarityChecker<'a, 'cx> {
+    fn merged_tparams(
+        &mut self,
+        name: &FlowSmolStr,
+        tparams: Option<&ast::types::TypeParams<ALoc, (ALoc, Type)>>,
+    ) -> BTreeMap<SubstName, TParamInfo> {
+        let mut map = tparams_of_ast(tparams, true);
+        let Some(tps) = tparams else {
+            return map;
+        };
+        let scope = self.scopes.last_mut().unwrap();
+        if let Some(canonical) = scope.get(name) {
+            if canonical.len() == tps.params.len() {
+                for (tp, canon_opt) in tps.params.iter().zip(canonical.iter()) {
+                    if tp.variance.is_none()
+                        && let Some(canon) = canon_opt
+                    {
+                        map.insert(SubstName::name(tp.name.name.dupe()), canon.clone());
+                    }
+                }
+            }
+        } else {
+            let entry = tps
+                .params
+                .iter()
+                .map(|tp| {
+                    tp.variance.as_ref().map(|v| TParamInfo {
+                        loc: tp.name.loc.0.dupe(),
+                        name: tp.name.name.dupe(),
+                        polarity: ast_variance(Some(v)),
+                        is_this: false,
+                    })
+                })
+                .collect();
+            scope.insert(name.dupe(), entry);
+        }
+        map
+    }
+
+    fn with_new_scope(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> Result<(), FlowJsException>,
+    ) -> Result<(), FlowJsException> {
+        self.scopes.push(HashMap::new());
+        let res = f(self);
+        self.scopes.pop();
+        res
+    }
+
+    fn check_generic_app(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        id: &ast::types::generic::Identifier<ALoc, (ALoc, Type)>,
+        targs: Option<&ast::types::TypeArgs<ALoc, (ALoc, Type)>>,
+    ) -> Result<(), FlowJsException> {
+        if let Some(targs) = targs {
+            self.check_app(tparams, pol, generic_id_type(id), &targs.arguments)?;
+        }
+        Ok(())
+    }
+
+    fn check_implements(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        impls: Option<&ast::class::Implements<ALoc, (ALoc, Type)>>,
+    ) -> Result<(), FlowJsException> {
+        if let Some(impls) = impls {
+            for iface in impls.interfaces.iter() {
+                self.check_generic_app(
+                    tparams,
+                    Polarity::Positive,
+                    &iface.id,
+                    iface.targs.as_ref(),
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn check_class_field(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        annot: &ast::types::AnnotationOrHint<ALoc, (ALoc, Type)>,
+        value: &ast::class::property::Value<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        match annot {
+            ast::types::AnnotationOrHint::Available(a) => {
+                self.check_type(tparams, pol, false, &a.annotation)
+            }
+            ast::types::AnnotationOrHint::Missing(_) => {
+                if let ast::class::property::Value::Initialized(expr) = value
+                    && let ast::expression::ExpressionInner::ArrowFunction { inner, .. }
+                    | ast::expression::ExpressionInner::Function { inner, .. } = expr.deref()
+                {
+                    self.check_fn_value(tparams, pol, inner)?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn check_nested_tparams(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        nested: Option<&ast::types::TypeParams<ALoc, (ALoc, Type)>>,
+    ) -> Result<BTreeMap<SubstName, TParamInfo>, FlowJsException> {
+        let mut acc = tparams.clone();
+        if let Some(tps) = nested {
+            for tp in tps.params.iter() {
+                let tp_pol = ast_variance(tp.variance.as_ref());
+                let mult = Polarity::mult(pol, tp_pol);
+                if let ast::types::AnnotationOrHint::Available(bound) = &tp.bound {
+                    self.check_type(&acc, mult, false, &bound.annotation)?;
+                }
+                if let Some(default) = &tp.default {
+                    self.check_type(&acc, mult, false, default)?;
+                }
+                acc.insert(
+                    SubstName::name(tp.name.name.dupe()),
+                    TParamInfo {
+                        loc: tp.name.loc.0.dupe(),
+                        name: tp.name.name.dupe(),
+                        polarity: tp_pol,
+                        is_this: false,
+                    },
+                );
+            }
+        }
+        Ok(acc)
+    }
+
+    fn check_pattern_annot(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        pat: &ast::pattern::Pattern<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let annot = match pat {
+            ast::pattern::Pattern::Identifier { inner, .. } => Some(&inner.annot),
+            ast::pattern::Pattern::Object { inner, .. } => Some(&inner.annot),
+            ast::pattern::Pattern::Array { inner, .. } => Some(&inner.annot),
+            ast::pattern::Pattern::Expression { .. } => None,
+        };
+        if let Some(ast::types::AnnotationOrHint::Available(a)) = annot {
+            self.check_type(tparams, pol, false, &a.annotation)?;
+        }
+        Ok(())
+    }
+
+    fn check_fn_value(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        func: &ast::function::Function<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let scoped = self.check_nested_tparams(tparams, pol, func.tparams.as_ref())?;
+        let inv = Polarity::inv(pol);
+        for p in func.params.params.iter() {
+            if let ast::function::Param::RegularParam { argument, .. } = p {
+                self.check_pattern_annot(&scoped, inv, argument)?;
+            }
+        }
+        if let Some(rest) = &func.params.rest {
+            self.check_pattern_annot(&scoped, inv, &rest.argument)?;
+        }
+        match &func.return_ {
+            ast::function::ReturnAnnot::Available(a) => {
+                self.check_type(&scoped, pol, false, &a.annotation)?;
+            }
+            ast::function::ReturnAnnot::TypeGuard(tg) => {
+                if let Some(t) = &tg.guard.guard.1 {
+                    self.check_type(&scoped, pol, false, t)?;
+                }
+            }
+            ast::function::ReturnAnnot::Missing(_) => {}
+        }
+        Ok(())
+    }
+
+    fn check_fn_param_kind(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        kind: &ast::types::function::ParamKind<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        match kind {
+            ast::types::function::ParamKind::Anonymous(t)
+            | ast::types::function::ParamKind::Labeled { annot: t, .. } => {
+                self.check_type(tparams, pol, false, t)
+            }
+            ast::types::function::ParamKind::Destructuring(pat) => {
+                self.check_pattern_annot(tparams, pol, pat)
+            }
+        }
+    }
+
+    fn check_fn_type(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        func: &ast::types::Function<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let scoped = self.check_nested_tparams(tparams, pol, func.tparams.as_ref())?;
+        let inv = Polarity::inv(pol);
+        for p in func.params.params.iter() {
+            self.check_fn_param_kind(&scoped, inv, &p.param)?;
+        }
+        if let Some(rest) = &func.params.rest {
+            self.check_fn_param_kind(&scoped, inv, &rest.argument.param)?;
+        }
+        match &func.return_ {
+            ast::types::function::ReturnAnnotation::Available(a) => {
+                self.check_type(&scoped, pol, false, &a.annotation)?;
+            }
+            ast::types::function::ReturnAnnotation::TypeGuard(tg) => {
+                if let Some(t) = &tg.guard.1 {
+                    self.check_type(&scoped, pol, false, t)?;
+                }
+            }
+            ast::types::function::ReturnAnnotation::Missing(_) => {}
+        }
+        Ok(())
+    }
+
+    fn check_object(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        readonly: bool,
+        is_interface: bool,
+        obj: &ast::types::Object<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let strictness = self.cx.type_strictness_kind();
+        let has_spread = obj
+            .properties
+            .iter()
+            .any(|p| matches!(p, ast::types::object::Property::SpreadProperty(_)));
+        if has_spread && !readonly {
+            return Ok(());
+        }
+        for prop in obj.properties.iter() {
+            match prop {
+                ast::types::object::Property::NormalProperty(np) => {
+                    if is_interface
+                        && np.method
+                        && !np.static_
+                        && let ast::expression::object::Key::Identifier(id) = &np.key
+                        && id.name.as_str() == "constructor"
+                    {
+                        continue;
+                    }
+                    match &np.value {
+                        ast::types::object::PropertyValue::Init(Some(v)) => {
+                            let eff = if np.method {
+                                pol
+                            } else if readonly {
+                                Polarity::Positive
+                            } else {
+                                Polarity::mult(
+                                    pol,
+                                    slot_polarity(ast_variance(np.variance.as_ref()), strictness),
+                                )
+                            };
+                            self.check_type(tparams, eff, false, v)?;
+                        }
+                        ast::types::object::PropertyValue::Init(None) => {}
+                        ast::types::object::PropertyValue::Get(_, f)
+                        | ast::types::object::PropertyValue::Set(_, f) => {
+                            self.check_fn_type(tparams, pol, f)?;
+                        }
+                    }
+                }
+                ast::types::object::Property::Indexer(idx) => {
+                    self.check_type(tparams, Polarity::Neutral, false, &idx.key)?;
+                    let eff = if readonly {
+                        Polarity::Positive
+                    } else {
+                        Polarity::mult(
+                            pol,
+                            slot_polarity(ast_variance(idx.variance.as_ref()), strictness),
+                        )
+                    };
+                    self.check_type(tparams, eff, false, &idx.value)?;
+                }
+                ast::types::object::Property::CallProperty(call) => {
+                    self.check_fn_type(tparams, pol, &call.value.1)?;
+                }
+                ast::types::object::Property::InternalSlot(slot)
+                    if slot.id.name.as_str() == "call" =>
+                {
+                    self.check_type(tparams, pol, false, &slot.value)?;
+                }
+                ast::types::object::Property::MappedType(mt) if readonly => {
+                    match mt.source_type.deref() {
+                        ast::types::TypeInner::Keyof { inner, .. } => {
+                            self.check_type(tparams, Polarity::Positive, false, &inner.argument)?;
+                        }
+                        _ => {
+                            self.check_type(tparams, Polarity::Neutral, false, &mt.source_type)?;
+                        }
+                    }
+                    let mut scoped = tparams.clone();
+                    scoped.remove(&SubstName::name(mt.key_tparam.name.name.dupe()));
+                    if let Some(nt) = &mt.name_type {
+                        self.check_type(&scoped, Polarity::Neutral, false, nt)?;
+                    }
+                    self.check_type(
+                        &scoped,
+                        Polarity::mult(pol, Polarity::Positive),
+                        false,
+                        &mt.prop_type,
+                    )?;
+                }
+                ast::types::object::Property::SpreadProperty(_)
+                | ast::types::object::Property::MappedType(_)
+                | ast::types::object::Property::InternalSlot(_)
+                | ast::types::object::Property::PrivateField(_) => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn check_app(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        callee: &Type,
+        targs: &[ast::types::Type<ALoc, (ALoc, Type)>],
+    ) -> Result<(), FlowJsException> {
+        let env = self.env;
+        distribute_union_intersection::distribute(
+            self.cx,
+            env,
+            None,
+            &|cx, reason, t| {
+                FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, t)
+            },
+            &|_, reason| reason.loc().dupe(),
+            &|cx, env, l| {
+                let mut sub = PolarityChecker {
+                    cx,
+                    env,
+                    scopes: Vec::new(),
+                };
+                let check_tps = |sub: &mut PolarityChecker<'_, '_>,
+                                 tps: &[TypeParam],
+                                 strictness: TypeStrictnessKind| {
+                    for (tp, targ) in tps.iter().zip(targs.iter()) {
+                        let tp_pol = match tp.polarity {
+                            None if strictness.is_typescript_loose() => Polarity::Positive,
+                            p => p.unwrap_or(Polarity::Neutral),
+                        };
+                        sub.check_type(tparams, Polarity::mult(pol, tp_pol), false, targ)?;
+                    }
+                    Ok(())
+                };
+                match l.deref() {
+                    TypeInner::DefT(_, d) => {
+                        if let DefTInner::PolyT(
+                            deref!(PolyTData {
+                                tparams: tps,
+                                strictness_kind,
+                                ..
+                            }),
+                        ) = d.deref()
+                        {
+                            return check_tps(&mut sub, tps, *strictness_kind);
+                        }
+                        if matches!(d.deref(), DefTInner::InstanceT(_)) {
+                            let concretize = |cx: &mut Context<'_>, t: &Type| {
+                                FlowJs::possible_concrete_types_for_inspection_with_env(
+                                    cx,
+                                    env,
+                                    None,
+                                    reason_of_t(t),
+                                    t,
+                                )
+                            };
+                            let construct_ts =
+                                flow_js_utils::collect_construct_ts(&concretize, sub.cx, l)?;
+                            if let Some(construct_t) =
+                                flow_js_utils::construct_ts_for_targs(&construct_ts, targs.len())
+                                    .into_iter()
+                                    .next()
+                                    .or_else(|| flow_js_utils::combine_construct_ts(construct_ts))
+                                && let TypeInner::DefT(_, cdef) = construct_t.deref()
+                                && let DefTInner::PolyT(
+                                    deref!(PolyTData {
+                                        tparams: tps,
+                                        strictness_kind,
+                                        ..
+                                    }),
+                                ) = cdef.deref()
+                            {
+                                return check_tps(&mut sub, tps, *strictness_kind);
+                            }
+                        }
+                    }
+                    TypeInner::NominalT { nominal_type, .. } => {
+                        for ((_, _, _, p), targ) in
+                            nominal_type.nominal_type_args.iter().zip(targs.iter())
+                        {
+                            sub.check_type(
+                                tparams,
+                                Polarity::mult(pol, p.unwrap_or(Polarity::Neutral)),
+                                false,
+                                targ,
+                            )?;
+                        }
+                    }
+                    _ => {}
+                }
+                Ok(())
+            },
+            callee,
+        )
+    }
+
+    fn check_readonly(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        readonly_t: &Type,
+        arg: &ast::types::Type<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let ro_pol = match pol {
+            Polarity::Neutral => Polarity::Positive,
+            p => p,
+        };
+        let is_syntactic = match arg.deref() {
+            ast::types::TypeInner::Object { .. }
+            | ast::types::TypeInner::Tuple { .. }
+            | ast::types::TypeInner::Array { .. }
+            | ast::types::TypeInner::Interface { .. }
+            | ast::types::TypeInner::Union { .. }
+            | ast::types::TypeInner::Intersection { .. }
+            | ast::types::TypeInner::Nullable { .. }
+            | ast::types::TypeInner::ReadOnly { .. } => true,
+            ast::types::TypeInner::Generic {
+                loc: (_, inner_t),
+                inner,
+            } if inner.targs.is_some() => {
+                matches!(inner_t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::ArrT(_)))
+                    || matches!(
+                        inner_t.deref(),
+                        TypeInner::EvalT { defer_use_t, .. }
+                            if matches!(defer_use_t.deref(), type_::TypeDestructorTInner(_, _, d) if matches!(d.deref(), Destructor::ReadOnlyType))
+                    )
+            }
+            _ => false,
+        };
+        if is_syntactic {
+            return self.check_type(tparams, ro_pol, true, arg);
+        }
+        // Non-syntactic `Readonly<Alias<T>>`: evaluate `ReadOnlyType` to inspect
+        // the resulting variance, anchoring any mismatch at the AST loc inside `arg`.
+        let concrete_types = FlowJs::possible_concrete_types_for_inspection_with_env(
+            self.cx,
+            self.env,
+            None,
+            reason_of_t(readonly_t),
+            readonly_t,
+        )?;
+        let ast_locs = collect_tparam_ast_locs(tparams, arg);
+        let fallback_loc = arg.loc().0.dupe();
+        let tparams_for_impl: BTreeMap<SubstName, TypeParam> = tparams
+            .iter()
+            .map(|(k, v)| {
+                let reason = flow_common::reason::mk_reason(
+                    flow_common::reason::VirtualReasonDesc::RType(v.name.dupe()),
+                    v.loc.dupe(),
+                );
+                (
+                    k.dupe(),
+                    TypeParam::new(TypeParamInner {
+                        reason: reason.dupe(),
+                        name: SubstName::name(v.name.dupe()),
+                        bound: type_::mixed_t::why(reason),
+                        polarity: Some(v.polarity),
+                        default: None,
+                        is_this: v.is_this,
+                        is_const: false,
+                        recursive: false,
+                    }),
+                )
+            })
+            .collect();
+        let mut seen = CheckSeen {
+            seen: HashSet::new(),
+            loc_map: Some((&ast_locs, &fallback_loc)),
+        };
+        for ct in &concrete_types {
+            check_polarity_impl(
+                self.cx,
+                self.env,
+                None,
+                &mut seen,
+                &tparams_for_impl,
+                ro_pol,
+                ct,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn check_type(
+        &mut self,
+        tparams: &BTreeMap<SubstName, TParamInfo>,
+        pol: Polarity,
+        readonly: bool,
+        ty: &ast::types::Type<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let strictness = self.cx.type_strictness_kind();
+        match ty.deref() {
+            ast::types::TypeInner::Generic {
+                loc: (loc, t),
+                inner,
+            } => {
+                let Some(targs) = &inner.targs else {
+                    if let TypeInner::GenericT(deref!(GenericTData { name, .. })) = t.deref()
+                        && let Some(tp) = tparams.get(name)
+                        && !Polarity::compat(tp.polarity, pol)
+                    {
+                        flow_js_utils::add_output_with_env(
+                            self.cx,
+                            self.env,
+                            ErrorMessage::EPolarityMismatch(Box::new(EPolarityMismatchData {
+                                loc: loc.dupe(),
+                                type_param_loc: if tp.is_this {
+                                    loc.dupe()
+                                } else {
+                                    tp.loc.dupe()
+                                },
+                                name: tp.name.dupe(),
+                                expected_polarity: tp.polarity,
+                                actual_polarity: pol,
+                            })),
+                        )?;
+                    }
+                    return Ok(());
+                };
+                let t = unwrap_ignore_literal_indexer_keys(t);
+                let first_arg = targs.arguments.first();
+                match t.deref() {
+                    TypeInner::TypeAppT(deref!(TypeAppTData { type_: callee, .. }))
+                    | TypeInner::ThisTypeAppT(deref!(ThisTypeAppTData { type_: callee, .. })) => {
+                        self.check_app(tparams, pol, callee, &targs.arguments)
+                    }
+                    TypeInner::NominalT { nominal_type, .. } => {
+                        for ((_, _, _, p), targ) in nominal_type
+                            .nominal_type_args
+                            .iter()
+                            .zip(targs.arguments.iter())
+                        {
+                            self.check_type(
+                                tparams,
+                                Polarity::mult(pol, p.unwrap_or(Polarity::Neutral)),
+                                false,
+                                targ,
+                            )?;
+                        }
+                        Ok(())
+                    }
+                    TypeInner::EvalT { defer_use_t, .. }
+                        if matches!(
+                            defer_use_t.deref(),
+                            type_::TypeDestructorTInner(_, _, d) if matches!(d.deref(), Destructor::ReadOnlyType)
+                        ) =>
+                    {
+                        if let Some(arg) = first_arg {
+                            self.check_readonly(tparams, pol, t, arg)?;
+                        }
+                        Ok(())
+                    }
+                    TypeInner::EvalT { .. } => Ok(()),
+                    TypeInner::KeysT(_, _) => {
+                        if let Some(arg) = first_arg {
+                            self.check_type(tparams, Polarity::Positive, false, arg)?;
+                        }
+                        Ok(())
+                    }
+                    TypeInner::DefT(_, d) if let DefTInner::ArrT(arr) = d.deref() => {
+                        match arr.deref() {
+                            ArrType::ArrayAT(_) => {
+                                let eff = if readonly {
+                                    Polarity::Positive
+                                } else {
+                                    Polarity::mult(
+                                        pol,
+                                        slot_polarity(Polarity::Neutral, strictness),
+                                    )
+                                };
+                                if let Some(arg) = first_arg {
+                                    self.check_type(tparams, eff, false, arg)?;
+                                }
+                            }
+                            ArrType::ROArrayAT(_) => {
+                                if let Some(arg) = first_arg {
+                                    self.check_type(tparams, pol, false, arg)?;
+                                }
+                            }
+                            ArrType::TupleAT(_) => {}
+                        }
+                        Ok(())
+                    }
+                    TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::ClassT(_)) => {
+                        if let Some(arg) = first_arg {
+                            self.check_type(tparams, pol, false, arg)?;
+                        }
+                        Ok(())
+                    }
+                    TypeInner::StringMappingT { .. } => {
+                        if let Some(arg) = first_arg {
+                            self.check_type(tparams, pol, false, arg)?;
+                        }
+                        Ok(())
+                    }
+                    _ => {
+                        if let Some(arg) = first_arg
+                            && targs.arguments.len() == 1
+                            && let ast::types::generic::Identifier::Unqualified(id) = &inner.id
+                            && matches!(id.name.as_str(), "NoInfer" | "$Flow$EnforceOptimized")
+                        {
+                            self.check_type(tparams, pol, readonly, arg)?;
+                        }
+                        Ok(())
+                    }
+                }
+            }
+            ast::types::TypeInner::Nullable { inner, .. } => {
+                self.check_type(tparams, pol, readonly, &inner.argument)
+            }
+            ast::types::TypeInner::Union { inner, .. } => {
+                self.check_type(tparams, pol, readonly, &inner.types.0)?;
+                self.check_type(tparams, pol, readonly, &inner.types.1)?;
+                for t in &inner.types.2 {
+                    self.check_type(tparams, pol, readonly, t)?;
+                }
+                Ok(())
+            }
+            ast::types::TypeInner::Intersection { inner, .. } => {
+                self.check_type(tparams, pol, readonly, &inner.types.0)?;
+                self.check_type(tparams, pol, readonly, &inner.types.1)?;
+                for t in &inner.types.2 {
+                    self.check_type(tparams, pol, readonly, t)?;
+                }
+                Ok(())
+            }
+            ast::types::TypeInner::Array { inner, .. } => {
+                let eff = if readonly {
+                    Polarity::Positive
+                } else {
+                    Polarity::mult(pol, slot_polarity(Polarity::Neutral, strictness))
+                };
+                self.check_type(tparams, eff, false, &inner.argument)
+            }
+            ast::types::TypeInner::ReadOnly {
+                loc: (_, ro_t),
+                inner,
+            } => match inner.argument.deref() {
+                ast::types::TypeInner::Array { inner: arr, .. } => {
+                    self.check_type(tparams, pol, false, &arr.argument)
+                }
+                _ => self.check_readonly(tparams, pol, ro_t, &inner.argument),
+            },
+            ast::types::TypeInner::Tuple { inner, .. } => {
+                for elem in inner.elements.iter() {
+                    match elem {
+                        ast::types::tuple::Element::UnlabeledElement { annot, .. } => {
+                            let eff = if readonly {
+                                Polarity::Positive
+                            } else {
+                                Polarity::mult(pol, slot_polarity(Polarity::Neutral, strictness))
+                            };
+                            self.check_type(tparams, eff, false, annot)?;
+                        }
+                        ast::types::tuple::Element::LabeledElement { element, .. } => {
+                            let eff = if readonly {
+                                Polarity::Positive
+                            } else {
+                                Polarity::mult(
+                                    pol,
+                                    slot_polarity(
+                                        ast_variance(element.variance.as_ref()),
+                                        strictness,
+                                    ),
+                                )
+                            };
+                            self.check_type(tparams, eff, false, &element.annot)?;
+                        }
+                        ast::types::tuple::Element::SpreadElement { element, .. } => {
+                            let (eff, ro) = if readonly {
+                                (Polarity::Positive, true)
+                            } else {
+                                (Polarity::Neutral, false)
+                            };
+                            self.check_type(tparams, eff, ro, &element.annot)?;
+                        }
+                    }
+                }
+                Ok(())
+            }
+            ast::types::TypeInner::Keyof { inner, .. } => {
+                self.check_type(tparams, Polarity::Positive, false, &inner.argument)
+            }
+            ast::types::TypeInner::Renders { inner, .. } => {
+                self.check_type(tparams, pol, false, &inner.argument)
+            }
+            ast::types::TypeInner::TemplateLiteral { inner, .. } => {
+                for t in inner.types.iter() {
+                    self.check_type(tparams, pol, false, t)?;
+                }
+                Ok(())
+            }
+            ast::types::TypeInner::Typeof { loc: (_, t), inner } => {
+                if let Some(targs) = &inner.targs
+                    && let TypeInner::TypeAppT(deref!(TypeAppTData { type_: callee, .. })) =
+                        t.deref()
+                {
+                    self.check_app(tparams, pol, callee, &targs.arguments)?;
+                }
+                Ok(())
+            }
+            ast::types::TypeInner::Function { inner, .. }
+            | ast::types::TypeInner::ConstructorType { inner, .. } => {
+                self.check_fn_type(tparams, pol, inner)
+            }
+            ast::types::TypeInner::Component { inner, .. } => {
+                let scoped = self.check_nested_tparams(tparams, pol, inner.tparams.as_ref())?;
+                if let ast::types::ComponentRendersAnnotation::AvailableRenders(_, r) =
+                    &inner.renders
+                {
+                    self.check_type(&scoped, pol, false, &r.argument)?;
+                }
+                Ok(())
+            }
+            ast::types::TypeInner::Object { inner, .. } => {
+                self.check_object(tparams, pol, readonly, false, inner)
+            }
+            ast::types::TypeInner::Interface { inner, .. } => {
+                let mut scoped = tparams.clone();
+                scoped.remove(&SubstName::name(FlowSmolStr::new_inline("this")));
+                for (_, ext) in inner.extends.iter() {
+                    self.check_generic_app(&scoped, pol, &ext.id, ext.targs.as_ref())?;
+                }
+                self.check_object(&scoped, pol, false, true, &inner.body.1)
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, FlowJsException>
+    for PolarityChecker<'_, '_>
+{
+    fn normalize_loc(loc: &'ast ALoc) -> &'ast ALoc {
+        loc
+    }
+    fn normalize_type(type_: &'ast (ALoc, Type)) -> &'ast ALoc {
+        &type_.0
+    }
+
+    fn block(
+        &mut self,
+        loc: &'ast ALoc,
+        stmt: &'ast ast::statement::Block<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        self.with_new_scope(|this| ast_visitor::block_default(this, loc, stmt))
+    }
+
+    fn declare_module(
+        &mut self,
+        loc: &'ast ALoc,
+        m: &'ast ast::statement::DeclareModule<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        self.with_new_scope(|this| ast_visitor::declare_module_default(this, loc, m))
+    }
+
+    fn declare_namespace(
+        &mut self,
+        loc: &'ast ALoc,
+        m: &'ast ast::statement::DeclareNamespace<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        self.with_new_scope(|this| ast_visitor::declare_namespace_default(this, loc, m))
+    }
+
+    fn type_alias(
+        &mut self,
+        _loc: &'ast ALoc,
+        alias: &'ast ast::statement::TypeAlias<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        if alias.tparams.is_some() {
+            let tparams = tparams_of_ast(alias.tparams.as_ref(), false);
+            self.check_type(&tparams, Polarity::Positive, false, &alias.right)?;
+        }
+        Ok(())
+    }
+
+    fn opaque_type(
+        &mut self,
+        _loc: &'ast ALoc,
+        otype: &'ast ast::statement::OpaqueType<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        if otype.tparams.is_some() {
+            let tparams = tparams_of_ast(otype.tparams.as_ref(), false);
+            for ty in otype
+                .impl_type
+                .iter()
+                .chain(&otype.lower_bound)
+                .chain(&otype.upper_bound)
+                .chain(&otype.legacy_upper_bound)
+            {
+                self.check_type(&tparams, Polarity::Positive, false, ty)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn interface(
+        &mut self,
+        _loc: &'ast ALoc,
+        iface: &'ast ast::statement::Interface<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let tparams = self.merged_tparams(&iface.id.name, iface.tparams.as_ref());
+        for (_, ext) in iface.extends.iter() {
+            self.check_generic_app(&tparams, Polarity::Positive, &ext.id, ext.targs.as_ref())?;
+        }
+        self.check_object(&tparams, Polarity::Positive, false, true, &iface.body.1)
+    }
+
+    fn declare_class(
+        &mut self,
+        _loc: &'ast ALoc,
+        decl: &'ast ast::statement::DeclareClass<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let tparams = self.merged_tparams(&decl.id.name, decl.tparams.as_ref());
+        if let Some((_, ast::statement::DeclareClassExtends::ExtendsIdent(ext))) = &decl.extends {
+            self.check_generic_app(&tparams, Polarity::Positive, &ext.id, ext.targs.as_ref())?;
+        }
+        for (_, mixin) in decl.mixins.iter() {
+            self.check_generic_app(
+                &tparams,
+                Polarity::Positive,
+                &mixin.id,
+                mixin.targs.as_ref(),
+            )?;
+        }
+        self.check_implements(&tparams, decl.implements.as_ref())?;
+        self.check_object(&tparams, Polarity::Positive, false, true, &decl.body.1)
+    }
+
+    fn class_(
+        &mut self,
+        loc: &'ast ALoc,
+        cls: &'ast ast::class::Class<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let tparams = tparams_of_ast(cls.tparams.as_ref(), true);
+        if let Some(ext) = &cls.extends
+            && let Some(targs) = &ext.targs
+        {
+            self.check_app(
+                &tparams,
+                Polarity::Positive,
+                &ext.expr.loc().1,
+                &targs.arguments,
+            )?;
+        }
+        self.check_implements(&tparams, cls.implements.as_ref())?;
+        let strictness = self.cx.type_strictness_kind();
+        for elem in cls.body.body.iter() {
+            match elem {
+                ast::class::BodyElement::Method(m) => {
+                    if matches!(m.kind, ast::class::MethodKind::Constructor)
+                        || (m.static_
+                            && matches!(m.key, ast::expression::object::Key::PrivateName(_)))
+                    {
+                        continue;
+                    }
+                    self.check_fn_value(&tparams, Polarity::Positive, &m.value.1)?;
+                }
+                ast::class::BodyElement::Property(p) => {
+                    let pol = slot_polarity(ast_variance(p.variance.as_ref()), strictness);
+                    self.check_class_field(&tparams, pol, &p.annot, &p.value)?;
+                }
+                ast::class::BodyElement::PrivateField(p) if !p.static_ => {
+                    let pol = slot_polarity(ast_variance(p.variance.as_ref()), strictness);
+                    self.check_class_field(&tparams, pol, &p.annot, &p.value)?;
+                }
+                ast::class::BodyElement::DeclareMethod(m) => {
+                    if let ast::types::TypeInner::Function { inner, .. } =
+                        m.annot.annotation.deref()
+                    {
+                        self.check_fn_type(&tparams, Polarity::Positive, inner)?;
+                    }
+                }
+                ast::class::BodyElement::AbstractMethod(m) => {
+                    self.check_fn_type(&tparams, Polarity::Positive, &m.annot.1)?;
+                }
+                ast::class::BodyElement::AbstractProperty(p) => {
+                    let pol = slot_polarity(ast_variance(p.variance.as_ref()), strictness);
+                    if let ast::types::AnnotationOrHint::Available(a) = &p.annot {
+                        self.check_type(&tparams, pol, false, &a.annotation)?;
+                    }
+                }
+                ast::class::BodyElement::IndexSignature(idx) => {
+                    self.check_type(&tparams, Polarity::Neutral, false, &idx.key)?;
+                    let pol = slot_polarity(ast_variance(idx.variance.as_ref()), strictness);
+                    self.check_type(&tparams, pol, false, &idx.value)?;
+                }
+                ast::class::BodyElement::PrivateField(_)
+                | ast::class::BodyElement::StaticBlock(_) => {}
+            }
+        }
+        ast_visitor::class_default(self, loc, cls)
+    }
+
+    fn record_declaration(
+        &mut self,
+        loc: &'ast ALoc,
+        record: &'ast ast::statement::RecordDeclaration<ALoc, (ALoc, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let tparams = tparams_of_ast(record.tparams.as_ref(), true);
+        self.check_implements(&tparams, record.implements.as_ref())?;
+        for elem in record.body.body.iter() {
+            match elem {
+                ast::statement::record_declaration::BodyElement::Property(p) => {
+                    self.check_type(&tparams, Polarity::Positive, false, &p.annot.annotation)?;
+                }
+                ast::statement::record_declaration::BodyElement::StaticProperty(p) => {
+                    self.check_type(&tparams, Polarity::Positive, false, &p.annot.annotation)?;
+                }
+                ast::statement::record_declaration::BodyElement::Method(m) => {
+                    self.check_fn_value(&tparams, Polarity::Positive, &m.value.1)?;
+                }
+            }
+        }
+        ast_visitor::record_declaration_default(self, loc, record)
+    }
+}
+
+fn collect_tparam_ast_locs(
+    tparams: &BTreeMap<SubstName, TParamInfo>,
+    ty: &ast::types::Type<ALoc, (ALoc, Type)>,
+) -> BTreeMap<SubstName, ALoc> {
+    struct Collector<'a> {
+        tparams: &'a BTreeMap<SubstName, TParamInfo>,
+        out: BTreeMap<SubstName, ALoc>,
+    }
+    impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, !> for Collector<'_> {
+        fn normalize_loc(loc: &'ast ALoc) -> &'ast ALoc {
+            loc
+        }
+        fn normalize_type(type_: &'ast (ALoc, Type)) -> &'ast ALoc {
+            &type_.0
+        }
+        fn type_(&mut self, ty: &'ast ast::types::Type<ALoc, (ALoc, Type)>) -> Result<(), !> {
+            if let ast::types::TypeInner::Generic {
+                loc: (loc, t),
+                inner,
+            } = ty.deref()
+                && inner.targs.is_none()
+                && let TypeInner::GenericT(deref!(GenericTData { name, .. })) = t.deref()
+                && self.tparams.contains_key(name)
+            {
+                self.out.entry(name.dupe()).or_insert_with(|| loc.dupe());
+                return Ok(());
+            }
+            ast_visitor::type_default(self, ty)
+        }
+    }
+    let mut c = Collector {
+        tparams,
+        out: BTreeMap::new(),
+    };
+    let Ok(()) = c.type_(ty);
+    c.out
+}
+
+#[derive(Clone)]
+struct CheckSeen<'a> {
+    seen: HashSet<(eval::Id, Polarity)>,
+    loc_map: Option<(&'a BTreeMap<SubstName, ALoc>, &'a ALoc)>,
+}
+
+impl CheckSeen<'_> {
+    fn insert(&mut self, k: (eval::Id, Polarity)) -> bool {
+        self.seen.insert(k)
+    }
 }
 
 /// The type parameters of a TypeScript type alias that declare no variance and occur other than
@@ -155,7 +1241,11 @@ fn check_polarity_with_env<'cx>(
     polarity: Polarity,
     t: &Type,
 ) -> Result<(), FlowJsException> {
-    check_polarity_impl(cx, env, trace, &mut HashSet::new(), tparams, polarity, t)
+    let mut seen = CheckSeen {
+        seen: HashSet::new(),
+        loc_map: None,
+    };
+    check_polarity_impl(cx, env, trace, &mut seen, tparams, polarity, t)
 }
 
 // TODO: flesh this out
@@ -164,7 +1254,7 @@ fn check_polarity_impl<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut HashSet<(eval::Id, Polarity)>,
+    seen: &mut CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     t: &Type,
@@ -183,17 +1273,23 @@ fn check_polarity_impl<'cx>(
             Some(tp) => {
                 let tp_polarity = tp.polarity.unwrap_or(Polarity::Neutral);
                 if !Polarity::compat(tp_polarity, polarity) {
+                    let err_loc = match seen.loc_map {
+                        Some((use_locs, fallback_loc)) => {
+                            use_locs.get(name).unwrap_or(fallback_loc).dupe()
+                        }
+                        None => reason.loc().dupe(),
+                    };
                     flow_js_utils::add_output_with_env(
                         cx,
                         env,
                         ErrorMessage::EPolarityMismatch(Box::new(EPolarityMismatchData {
-                            loc: reason.loc().dupe(),
+                            loc: err_loc.dupe(),
                             type_param_loc: if tp.is_this {
-                                reason.loc().dupe()
+                                err_loc
                             } else {
                                 tp.reason.loc().dupe()
                             },
-                            name: name.string_of_subst_name().dupe(),
+                            name: tp.name.string_of_subst_name().dupe(),
                             expected_polarity: tp_polarity,
                             actual_polarity: polarity,
                         })),
@@ -825,7 +1921,7 @@ fn check_polarity_propmap<'cx>(
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     skip_ctor: bool,
-    seen: &mut HashSet<(eval::Id, Polarity)>,
+    seen: &mut CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     strictness_kind: TypeStrictnessKind,
@@ -854,7 +1950,7 @@ fn check_polarity_prop<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut HashSet<(eval::Id, Polarity)>,
+    seen: &mut CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     strictness_kind: TypeStrictnessKind,
@@ -904,7 +2000,7 @@ fn check_polarity_dict<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut HashSet<(eval::Id, Polarity)>,
+    seen: &mut CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     strictness_kind: TypeStrictnessKind,
@@ -934,7 +2030,7 @@ fn check_polarity_call<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut HashSet<(eval::Id, Polarity)>,
+    seen: &mut CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     id: i32,
@@ -947,7 +2043,7 @@ fn check_polarity_typeparam<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut HashSet<(eval::Id, Polarity)>,
+    seen: &mut CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     tp: &TypeParam,
@@ -979,7 +2075,7 @@ fn check_tuple_spread_polarity<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut HashSet<(eval::Id, Polarity)>,
+    seen: &mut CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     elem_polarity: Polarity,
@@ -1029,7 +2125,7 @@ fn check_spread_argument_polarity<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut HashSet<(eval::Id, Polarity)>,
+    seen: &mut CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     elem_polarity: Polarity,
     t: &Type,
@@ -1062,7 +2158,7 @@ fn variance_check<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &HashSet<(eval::Id, Polarity)>,
+    seen: &CheckSeen<'_>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     tps: &[TypeParam],

@@ -714,26 +714,6 @@ fn this_or_mixed<C: ConfigTypes>(loc: ALoc, x: &class_types::Class<C>) -> Type {
         .unwrap_or_else(|| dummy_this(loc))
 }
 
-fn tparams_with_this(tparams: &TypeParams, this_tp: TypeParam) -> TypeParams {
-    // Use the loc for the original tparams,
-    // or just the loc for the this type if there are no tparams
-    let loc = match tparams {
-        Some((loc, _)) => loc.dupe(),
-        None => this_tp.reason.loc().dupe(),
-    };
-    // Add the type of `this` to the end of the list of type
-    // parameters. Remember, order is important, since we don't have recursive
-    // bounds (aka F-bounds): the bound of This refers to all the other type
-    // parameters!
-    let mut tparams_lst: Vec<TypeParam> = match tparams {
-        Some((_, nel)) => nel.iter().cloned().collect(),
-        None => Vec::new(),
-    };
-    tparams_lst.push(this_tp);
-    let tparams_nel = vec1::Vec1::try_from_vec(tparams_lst).expect("tparams_lst is non-empty");
-    Some((loc, tparams_nel))
-}
-
 fn to_field<C: ConfigTypes>(entry: &class_types::FieldPrime<C>) -> Property {
     let (key_loc, polarity, field, optional) = entry;
     let type_ = match field {
@@ -2594,7 +2574,7 @@ fn merge_tparam_polarities(cx: &mut Context, name_loc: &ALoc, tparams: &TypePara
 // flipped off for interface/declare class currently.
 pub fn classtype<'a, C: crate::func_params_intf::Config>(
     cx: &mut Context<'a>,
-    check_polarity_flag: bool,
+    _check_polarity_flag: bool,
     inst_kind: InstanceKind,
     x: &class_types::Class<C>,
 ) -> (
@@ -2628,24 +2608,7 @@ pub fn classtype<'a, C: crate::func_params_intf::Config>(
         DefT::new(DefTInner::InstanceT(Rc::new(this_instance_t.dupe()))),
     ));
     let this_tp = this_tparam(x);
-    let tparams_with_this_val: TypeParams = match this_tp {
-        Some(tp) => tparams_with_this(&x.tparams, tp.dupe()),
-        None => x.tparams.clone(),
-    };
     let this_name = SubstName::name(FlowSmolStr::new("this"));
-    match &tparams_with_this_val {
-        Some((_, tps)) if check_polarity_flag => {
-            // TODO: use tparams_map instead of calculating this here
-            let mut tparams_map = BTreeMap::new();
-            for tp in tps {
-                tparams_map.insert(tp.name.dupe(), tp.dupe());
-            }
-            // Check delayed so that we don't have to force the currently unresolved OpenT
-            // with implicit this tparam.
-            cx.add_post_inference_polarity_check(tparams_map, Polarity::Positive, this.dupe());
-        }
-        _ => {}
-    }
     let (t_inner, t_outer) = if structural(x) {
         match this_tp {
             Some(_) => {

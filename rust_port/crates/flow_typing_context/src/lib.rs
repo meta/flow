@@ -508,11 +508,6 @@ pub struct ComponentT {
     /// Root ids of tvars that passed full cyclic validation without touching an `EvalT` or cycle,
     /// so subsequent `force_all` validations can skip re-walking them.
     validated_cyclic_tvars: IntHashSet<i32>,
-    post_inference_polarity_checks: Vec<(
-        BTreeMap<SubstName, type_::TypeParam>,
-        flow_common::polarity::Polarity,
-        Type,
-    )>,
     post_inference_validation_flows: VecDeque<(Type, UseOp, Type)>,
     /// Arbitrary deferred validation thunks. Run after main inference (when
     /// Flow_js is fully available), so a thunk can concretize types and emit
@@ -1220,7 +1215,6 @@ fn make_ccx() -> ComponentT {
         active_this_specializations: BTreeSet::new(),
         fully_forced_tvars: IntHashSet::default(),
         validated_cyclic_tvars: IntHashSet::default(),
-        post_inference_polarity_checks: Vec::new(),
         post_inference_validation_flows: VecDeque::new(),
         post_inference_validation_callbacks: Vec::new(),
         merging_interface_field_types: HashMap::new(),
@@ -2172,16 +2166,6 @@ impl<'a> Context<'a> {
             .any(|active| active.ptr_eq(state))
     }
 
-    pub fn post_inference_polarity_checks(
-        &self,
-    ) -> &Vec<(
-        BTreeMap<SubstName, type_::TypeParam>,
-        flow_common::polarity::Polarity,
-        Type,
-    )> {
-        &self.ccx().post_inference_polarity_checks
-    }
-
     /// The flows queued for the post-inference validation, which runs them once.
     pub fn take_post_inference_validation_flows(&mut self) -> VecDeque<(Type, UseOp, Type)> {
         std::mem::take(&mut self.ccx_mut().post_inference_validation_flows)
@@ -2818,17 +2802,6 @@ impl<'a> Context<'a> {
         let ccx = self.ccx_mut();
         ccx.delayed_forcing_tvars.insert(id);
         ccx.post_component_tvar_forcing_states.push_front(state);
-    }
-
-    pub fn add_post_inference_polarity_check(
-        &mut self,
-        tparams: BTreeMap<SubstName, type_::TypeParam>,
-        polarity: flow_common::polarity::Polarity,
-        t: Type,
-    ) {
-        self.ccx_mut()
-            .post_inference_polarity_checks
-            .push((tparams, polarity, t));
     }
 
     pub fn add_post_inference_subtyping_check(&mut self, l: Type, use_op: UseOp, u: Type) {
