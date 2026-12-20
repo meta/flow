@@ -945,29 +945,90 @@ pub(super) fn get_keys<'cx>(
     keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
-    let ts = concretize_object(
+    struct KeysVisitor {
+        include_symbols: bool,
+    }
+    impl<'cx> Concretizer<'cx> for KeysVisitor {
+        fn object_like_op(&self, _l: &Type) -> bool {
+            true
+        }
+
+        fn intercept(
+            &self,
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            l: &Type,
+            u: &ConcretizeTData,
+            recur: &TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException> {
+            match l.deref() {
+                // Only runtime enumeration splits an optional slot. `keyof` needs the
+                // keys shared with `undefined`, even when this slot is a union member.
+                // Key sets and evaluations inside a union are resolved before flattening
+                // its members into one kept union.
+                UnionT(r, rep) => {
+                    if !self.include_symbols
+                        && rep.union_kind() == union_rep::UnionKind::OptionalKind
+                    {
+                        for member in rep.members_iter() {
+                            recur(cx, env, trace, member)?;
+                        }
+                    } else if resolve_union_if_resolvable(cx, env, trace, (l, r, rep), u, recur)? {
+                    } else {
+                        let t = concretize_kept_union(
+                            cx,
+                            env,
+                            trace,
+                            (l, r, rep),
+                            u,
+                            self,
+                            flatten_all_union_members,
+                        )?;
+                        u.collector.add(t);
+                    }
+                    Ok(true)
+                }
+                DefT(r, deref!(InstanceT(instance)))
+                    if let Some(dro) = instance.inst.inst_react_dro.as_ref()
+                        && let Some(ro) =
+                            read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro) =>
+                {
+                    let new_u = type_util::mod_use_op_of_use_t(
+                        |use_op: &UseOp| {
+                            UseOp::frame(
+                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                                    dro.0.dupe(),
+                                    dro.1.clone(),
+                                ))),
+                                use_op.dupe(),
+                            )
+                        },
+                        u,
+                    );
+                    __flow(cx, env, (&ro, &new_u), DepthTrace::rec_trace(trace), self)?;
+                    Ok(true)
+                }
+                GenericT(_) | NominalT { .. } => {
+                    if self.include_symbols {
+                        key_source(cx, env, trace, l, u, recur, &u.reason)
+                    } else {
+                        concretize_bound(cx, env, trace, l, u, recur)
+                    }
+                }
+                _ => Ok(false),
+            }
+        }
+    }
+    let ts = collect_concrete_types(
         Some(use_op.dupe()),
-        ConcretizationKind::ConcretizeForKeys,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,
         reason_op,
         t,
-        &|cx, env, trace, l, u, recur| match l.deref() {
-            // Only runtime enumeration splits an optional slot. `keyof` needs the
-            // keys shared with `undefined`, even when this slot is a union member.
-            UnionT(_, rep) => {
-                if include_symbols || rep.union_kind() != union_rep::UnionKind::OptionalKind {
-                    return Ok(false);
-                }
-                for member in rep.members_iter() {
-                    recur(cx, env, trace, member)?;
-                }
-                Ok(true)
-            }
-            _ if include_symbols => key_source(cx, env, trace, l, u, recur, &u.reason),
-            _ => concretize_bound(cx, env, trace, l, u, recur),
-        },
+        &KeysVisitor { include_symbols },
     )?;
     for l in &ts {
         match flow_js_utils::concrete_keys_of_t(
@@ -3847,12 +3908,7 @@ pub(super) fn concretize_super<'cx>(
 
 /// Deep read-only and element access keep a nested union or its alias as one member,
 /// so it keeps what is known of it, such as being an enum.
-pub(super) fn keep_union_member(
-    _: &ConcretizationKind,
-    member: &Type,
-    ts: Vec<Type>,
-    add: &mut dyn FnMut(Type),
-) -> bool {
+pub(super) fn keep_union_member(member: &Type, ts: Vec<Type>, add: &mut dyn FnMut(Type)) -> bool {
     let Some(t) = type_util::union_of_ts_opt(reason_of_t(member).dupe(), ts, None) else {
         return true;
     };
@@ -3870,7 +3926,7 @@ pub(super) fn transform_union<'cx>(
     (l, r, rep): (&Type, &Reason, &union_rep::UnionRep),
     data: &ConcretizeTData,
     visitor: &dyn Concretizer<'cx>,
-    emit: impl Fn(&ConcretizationKind, &Type, Vec<Type>, &mut dyn FnMut(Type)) -> bool,
+    emit: impl Fn(&Type, Vec<Type>, &mut dyn FnMut(Type)) -> bool,
 ) -> Result<(), FlowJsException> {
     let slot = type_util::optional_slot_type(l).is_some();
     if !slot && !rep.is_optimized_finally() {
@@ -3894,20 +3950,11 @@ pub(super) fn transform_union<'cx>(
     Ok(())
 }
 
-/// A hook-like union keeps optional slots intact. Runtime key enumeration already split
-/// them; a slot left for `keyof` contributes all its members to the outer union.
-pub(super) fn flatten_union_member(
-    kind: &ConcretizationKind,
-    _: &Type,
-    ts: Vec<Type>,
-    add: &mut dyn FnMut(Type),
-) -> bool {
+/// A hook-like union keeps optional slots intact.
+pub(super) fn flatten_union_member(_: &Type, ts: Vec<Type>, add: &mut dyn FnMut(Type)) -> bool {
     for t in ts {
         match t.deref() {
-            UnionT(_, inner)
-                if matches!(kind, ConcretizationKind::ConcretizeForKeys)
-                    || type_util::optional_slot_type(&t).is_none() =>
-            {
+            UnionT(_, inner) if type_util::optional_slot_type(&t).is_none() => {
                 inner.members_iter().for_each(|t| add(t.dupe()));
             }
             _ => add(t),
@@ -3916,8 +3963,20 @@ pub(super) fn flatten_union_member(
     true
 }
 
+/// Key sets flatten every nested union, including optional slots left for `keyof`.
+fn flatten_all_union_members(_: &Type, ts: Vec<Type>, add: &mut dyn FnMut(Type)) -> bool {
+    for t in ts {
+        match t.deref() {
+            UnionT(_, inner) => inner.members_iter().for_each(|t| add(t.dupe())),
+            _ => add(t),
+        }
+    }
+    true
+}
+
 /// Concretize each member where the union stands. `emit` adds the types replacing
 /// that member, returning whether it changed.
+#[inline(never)]
 pub(super) fn concretize_kept_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3925,7 +3984,7 @@ pub(super) fn concretize_kept_union<'cx>(
     (l, reason, rep): (&Type, &Reason, &union_rep::UnionRep),
     data: &ConcretizeTData,
     visitor: &dyn Concretizer<'cx>,
-    emit: impl Fn(&ConcretizationKind, &Type, Vec<Type>, &mut dyn FnMut(Type)) -> bool,
+    emit: impl Fn(&Type, Vec<Type>, &mut dyn FnMut(Type)) -> bool,
 ) -> Result<Type, FlowJsException> {
     let mut members: Vec<Type> = vec![];
     let mut identities = HashSet::new();
@@ -3941,7 +4000,7 @@ pub(super) fn concretize_kept_union<'cx>(
             [t] if Type::ptr_eq(t, member) && !matches!(t.deref(), UnionT(..)) => {
                 add_member(t.dupe())
             }
-            _ => changed |= emit(&data.kind, member, ts, &mut add_member),
+            _ => changed |= emit(member, ts, &mut add_member),
         }
     }
     if !changed && members.len() == rep.members_iter().count() {
@@ -9241,7 +9300,7 @@ fn __flow_impl<'cx>(
                 env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
         }
-        // Concretizing for `get_keys`, the key or the object of an element access, the object of a
+        // Concretizing for the key or the object of an element access, the object of a
         // private member access, of a property read in a conditional test, of a property write, of
         // a lookup or of a method call, an index signature key, a conversion to a string, a React
         // tool, an object
@@ -9256,7 +9315,6 @@ fn __flow_impl<'cx>(
                 data.kind,
                 ConcretizationKind::Expose
                     | ConcretizationKind::Instantiate
-                    | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::Whole
@@ -9315,7 +9373,7 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForKeys | ConcretizationKind::ValueReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if let inst = &instance.inst
@@ -9327,9 +9385,7 @@ fn __flow_impl<'cx>(
             let (_, _, key_t, _) = &inst.type_args[0];
             let (_, _, val_t, _) = &inst.type_args[1];
 
-            if matches!(u.kind, ConcretizationKind::ValueReceiver)
-                && visitor.intercept(cx, env, trace, l, u, &recur)?
-            {
+            if visitor.intercept(cx, env, trace, l, u, &recur)? {
                 return Ok(None);
             }
             let key_t = mk_react_dro(
@@ -9365,7 +9421,7 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForKeys | ConcretizationKind::ValueReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if let inst = &instance.inst
@@ -9375,9 +9431,7 @@ fn __flow_impl<'cx>(
             && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx) =>
         {
             let (_, _, elem_t, _) = &inst.type_args[0];
-            if matches!(u.kind, ConcretizationKind::ValueReceiver)
-                && visitor.intercept(cx, env, trace, l, u, &recur)?
-            {
+            if visitor.intercept(cx, env, trace, l, u, &recur)? {
                 return Ok(None);
             }
             let elem_t = mk_react_dro(
@@ -9414,9 +9468,7 @@ fn __flow_impl<'cx>(
             if rep.union_kind() == union_rep::UnionKind::OptionalKind
                 && matches!(
                     u.kind,
-                    ConcretizationKind::ConcretizeForKeys
-                        | ConcretizationKind::Whole
-                        | ConcretizationKind::ConcretizeForUnionResolution
+                    ConcretizationKind::Whole | ConcretizationKind::ConcretizeForUnionResolution
                 )
                 && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (UnionT(_, rep), _)
@@ -9425,7 +9477,6 @@ fn __flow_impl<'cx>(
                 ConcretizationKind::Instantiate
                     | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForUnionResolution
-                    | ConcretizationKind::ConcretizeForKeys
             ) && rep.union_kind() == union_rep::UnionKind::OptionalKind =>
         {
             for t in rep.members_iter() {
@@ -9724,21 +9775,24 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // `get_keys` flattens nested members. An element access goes through each
-        // member union on its own, as each member flowed into it before.
+        // An element access goes through each member union on its own, as each member flowed into
+        // it before.
         (
             UnionT(r, rep),
             data @ ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForKeys | ConcretizationKind::ResolveMembers,
+                kind: ConcretizationKind::ResolveMembers,
                 ..
             },
         ) => {
-            let union = (l, r, rep);
-            let t = if matches!(data.kind, ConcretizationKind::ConcretizeForKeys) {
-                concretize_kept_union(cx, env, trace, union, data, visitor, flatten_union_member)?
-            } else {
-                concretize_kept_union(cx, env, trace, union, data, visitor, keep_union_member)?
-            };
+            let t = concretize_kept_union(
+                cx,
+                env,
+                trace,
+                (l, r, rep),
+                data,
+                visitor,
+                keep_union_member,
+            )?;
             data.collector.add(t);
         }
         // A union of literals of one kind can report one failure for the whole union.
@@ -9775,7 +9829,6 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForEnumExhaustiveCheck
                     | ConcretizationKind::Operand
-                    | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::ConcretizeAll,
                 ..
@@ -10394,9 +10447,7 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeTData {
                 reason: _,
-                kind:
-                    ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ConcretizeAll,
+                kind: ConcretizationKind::ConcretizeAll,
                 collector,
                 ..
             },

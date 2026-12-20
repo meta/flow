@@ -1371,7 +1371,6 @@ pub(super) fn handle_placeholder<'cx>(
         ConcretizeTData {
             kind:
                 ConcretizationKind::AppliedDefinition
-                | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ResolveMembers
                 | ConcretizationKind::ValueReceiver,
             ..
@@ -3765,7 +3764,7 @@ pub(super) fn concretize_object<'cx>(
     collect_concrete_types(use_op, kind, cx, env, trace, reason, t, &Properties(read))
 }
 
-fn collect_concrete_types<'cx>(
+pub(super) fn collect_concrete_types<'cx>(
     use_op: Option<UseOp>,
     kind: ConcretizationKind,
     cx: &mut Context<'cx>,

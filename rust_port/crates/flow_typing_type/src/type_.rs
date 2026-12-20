@@ -6334,8 +6334,6 @@ pub enum ConcretizationKind {
     /// Split unions and map intersection members unless the caller takes them whole.
     /// Stop before converting values to their statics.
     Operand,
-    /// The operand of `keyof` or runtime key enumeration.
-    ConcretizeForKeys,
     /// Resolve evaluations and key sets before handing a union to the caller. Map
     /// intersection members in place and distribute bounded identities over union bounds.
     ResolveMembers,
@@ -12788,7 +12786,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
         ConcretizationKind::AppliedDefinition => "ConcretizeT AppliedDefinition".to_string(),
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
-        ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
         ConcretizationKind::ResolveMembers => "ConcretizeT ResolveMembers".to_string(),
         ConcretizationKind::ValueReceiver => "ConcretizeT ValueReceiver".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
