@@ -7,14 +7,7 @@
 
 use super::*;
 
-/// Returns true if flowing `any` into `u` succeeds trivially and can short-circuit.
-/// Returns false if `u` needs to be handled by `__flow` (for example, uses with an
-/// output collector or types that check/expand `any` specially).
-pub(super) fn any_short_circuits(u: &ConcretizeTData) -> bool {
-    matches!(u.kind, ConcretizationKind::ConcretizeForSuperCheck)
-}
-
-/// `any_short_circuits` for checking `any` against the type `t`.
+/// Whether checking `any` against the type `t` succeeds immediately.
 pub(super) fn any_short_circuits_into(t: &Type) -> bool {
     match t.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {

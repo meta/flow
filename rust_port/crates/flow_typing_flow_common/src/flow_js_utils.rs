@@ -2239,7 +2239,6 @@ pub fn object_like_op(u: &ConcretizeTData) -> bool {
             | ConcretizationKind::ConcretizeForKeys
             | ConcretizationKind::ConcretizeForObjRest
             | ConcretizationKind::ConcretizeForLookup
-            | ConcretizationKind::ConcretizeForSuperCheck
     )
 }
 

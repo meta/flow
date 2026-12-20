@@ -3598,7 +3598,7 @@ fn concretize_intersection_members<'cx>(
 /// concretized where that type stands: under the current depth trace and type application
 /// expansions, with the concretization's memo of kept intersections. A kind whose caller goes on
 /// with each type where it was reached gives the types it reached.
-fn concretize_where_it_stands<'cx>(
+pub(super) fn concretize_where_it_stands<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -8601,7 +8601,6 @@ fn __flow_impl<'cx>(
     // Expect that l is a def type. On the other hand, u may be a use type or a
     // def type: the latter typically when we have annotations.
     if match (l.deref(), &u.kind) {
-        (AnyT(_, _), _) => any_short_circuits(u),
         (GenericT(_) | NominalT { .. }, _)
         | (ThisInstanceT(_) | TypeAppT(_), ConcretizationKind::ConcretizeForInspection) => {
             visitor.intercept(cx, env, trace, l, u, &recur)?
@@ -9659,26 +9658,6 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // The override check compares the derived class with each member of an intersection on
-        // its own.
-        (
-            IntersectionT(_, rep),
-            data @ ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSuperCheck,
-                seen,
-                ..
-            },
-        ) => {
-            if let KeptIntersection::New = seen.start_kept_intersection(rep) {
-                let walked = rep.members_iter().try_for_each(|member| {
-                    let types = concretize_where_it_stands(cx, env, trace, member, data, visitor)?;
-                    seen.record_member(member.dupe(), types);
-                    Ok::<(), FlowJsException>(())
-                });
-                seen.finish_kept_intersection(rep, walked.is_ok().then(|| l.dupe()));
-                walked?;
-            }
-        }
         // `match` inspects each member where the intersection was reached, but retains the
         // intersection as written for bindings.
         (
@@ -9693,11 +9672,14 @@ fn __flow_impl<'cx>(
                 env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
         }
-        // A predicate or a hook-like function can take an intersection as written.
+        // A caller can take the intersection as written, before its members are rebuilt.
         (
             IntersectionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::Operand | ConcretizationKind::Transform,
+                kind:
+                    ConcretizationKind::Operand
+                    | ConcretizationKind::Transform
+                    | ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -10261,17 +10243,6 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // The super check only involves non-strict lookups, which end at either prototype.
-        (
-            DefT(_, deref!(NullT(_))) | ObjProtoT(_) | FunProtoT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSuperCheck,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
         // Unwrap deep readonly
         (
             _,
@@ -10283,9 +10254,9 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // Inspect the instance, prototype or render payload before following its builtin view.
+        // Let a caller skip `any` or inspect a value before following its builtin view.
         (
-            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(InstanceT(_) | RendersT(..))),
+            AnyT(..) | ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(InstanceT(_) | RendersT(..))),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeAll,
                 ..
@@ -10325,7 +10296,7 @@ fn __flow_impl<'cx>(
                 renders_structural_type,
                 // Only comparison reaches a render payload: specialization took
                 // the definition itself. `any` contributes no application to compare.
-                any_short_circuits(u) || matches!(u.kind, ConcretizationKind::AppliedDefinition),
+                matches!(u.kind, ConcretizationKind::AppliedDefinition),
                 move |cx, env, trace, t| rec_flow(cx, env, trace, (t, u)),
             )?;
         }
@@ -10573,8 +10544,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 reason: _,
                 kind:
-                    ConcretizationKind::ConcretizeForSuperCheck
-                    | ConcretizationKind::ConcretizeForKeys
+                    ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ObjectSurface
                     | ConcretizationKind::ConcretizeAll,
                 collector,

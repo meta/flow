@@ -6402,8 +6402,6 @@ pub enum ConcretizationKind {
     ConcretizeForConditional,
     /// Probes the upper bound of an opaque prop for `empty`, keeping intersections whole.
     ConcretizeForDefaultProps,
-    /// The override check keeps the concrete types of each intersection member separate.
-    ConcretizeForSuperCheck,
     /// Keep unions, intersections, bounded identities, bare polymorphic definitions and
     /// `empty` whole, together with the expansion scope and depth where they were reached.
     Whole,
@@ -12855,9 +12853,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeForDefaultProps => {
             "ConcretizeT ConcretizeForDefaultProps".to_string()
-        }
-        ConcretizationKind::ConcretizeForSuperCheck => {
-            "ConcretizeT ConcretizeForSuperCheck".to_string()
         }
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
         ConcretizationKind::ConcretizeForCall => "ConcretizeT ConcretizeForCall".to_string(),

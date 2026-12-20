@@ -92,7 +92,6 @@ use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
 use flow_typing_type::type_::symbol_t;
 
-use super::any_helpers::any_short_circuits;
 use super::any_helpers::any_short_circuits_into;
 use super::dispatch::__flow;
 use super::dispatch::TailCall;
@@ -1399,7 +1398,7 @@ pub(super) fn handle_placeholder<'cx>(
     recur: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     match u {
-        _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
+        _ if !env.restrictive_placeholders() => Ok(false),
         // A restrictive check sees a placeholder as `mixed`. A property read would otherwise be
         // caught by the cases for `any` in __flow.
         // These would otherwise be caught by wildcard cases in __flow. A generic
