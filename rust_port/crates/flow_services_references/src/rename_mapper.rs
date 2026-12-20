@@ -18,11 +18,11 @@ use flow_parser::ast::pattern;
 use flow_parser::ast::statement;
 use flow_parser::ast::statement::export_named_declaration;
 use flow_parser::ast::statement::import_declaration;
+use flow_parser::ast_builder;
 use flow_parser::ast_visitor;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::loc::Loc;
 use flow_parser::loc_sig::LocSig;
-use flow_parser_utils::ast_builder;
 
 use crate::find_refs_types::RefKind;
 

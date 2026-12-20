@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_parser_utils::ast_builder;
+use flow_parser::ast_builder;
 
 use crate::js_layout_generator;
 use crate::layout::LayoutNode;

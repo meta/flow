@@ -5,7 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-pub mod ast_builder;
 pub mod ast_loc_utils;
 pub mod enum_validate;
 pub mod export_condition_map;

@@ -9,11 +9,11 @@ use flow_parser::ast;
 use flow_parser::ast::class;
 use flow_parser::ast::expression::object;
 use flow_parser::ast::types;
+use flow_parser::ast_builder;
 use flow_parser::ast_visitor;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
-use flow_parser_utils::ast_builder;
 
 pub enum Node {
     Method(class::Method<Loc, Loc>),

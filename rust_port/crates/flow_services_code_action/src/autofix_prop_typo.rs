@@ -13,12 +13,12 @@ use flow_parser::ast;
 use flow_parser::ast::IdentifierInner;
 use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::ast::expression::member;
+use flow_parser::ast_builder;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::ast_visitor::map_expression_default;
 use flow_parser::ast_visitor::map_program_default;
 use flow_parser::ast_visitor::map_statement_default;
 use flow_parser::loc::Loc;
-use flow_parser_utils::ast_builder;
 
 use crate::contains_mapper::ContainsMapper;
 

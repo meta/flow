@@ -5,10 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_parser_utils::ast_builder::expressions as E;
-use flow_parser_utils::ast_builder::patterns;
-use flow_parser_utils::ast_builder::statements as S;
-use flow_parser_utils::ast_builder::types as T;
+use flow_parser::ast_builder::expressions as E;
+use flow_parser::ast_builder::patterns;
+use flow_parser::ast_builder::statements as S;
+use flow_parser::ast_builder::types as T;
 
 use crate::js_layout_generator;
 use crate::layout::LayoutNode;

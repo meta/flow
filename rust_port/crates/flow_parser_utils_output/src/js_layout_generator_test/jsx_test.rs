@@ -6,12 +6,12 @@
  */
 
 use dupe::Dupe;
+use flow_parser::ast_builder;
+use flow_parser::ast_builder::expressions as E;
+use flow_parser::ast_builder::jsxs as J;
+use flow_parser::ast_builder::statements as S;
 use flow_parser::loc::Loc;
 use flow_parser::loc::Position;
-use flow_parser_utils::ast_builder;
-use flow_parser_utils::ast_builder::expressions as E;
-use flow_parser_utils::ast_builder::jsxs as J;
-use flow_parser_utils::ast_builder::statements as S;
 
 use crate::js_layout_generator;
 use crate::layout_generator_test_utils::*;

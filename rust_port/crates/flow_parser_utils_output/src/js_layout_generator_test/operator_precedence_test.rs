@@ -7,7 +7,7 @@
 
 use dupe::Dupe;
 use flow_parser::ast::expression;
-use flow_parser_utils::ast_builder::expressions as E;
+use flow_parser::ast_builder::expressions as E;
 
 use crate::layout_generator_test_utils::*;
 use crate::layout_test_utils::layout_builder as L;

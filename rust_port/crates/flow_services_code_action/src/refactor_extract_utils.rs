@@ -1307,7 +1307,7 @@ pub mod type_synthesizer {
         > = Box::new(
             move |cx, tparam| -> Result<ast::types::TypeParam<Loc, Loc>, insert_type::Expected> {
                 use flow_common::polarity::Polarity;
-                use flow_parser_utils::ast_builder;
+                use flow_parser::ast_builder;
 
                 let name = &tparam.name;
                 let name_str = name.string_of_subst_name();

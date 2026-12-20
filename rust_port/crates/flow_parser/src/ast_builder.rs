@@ -9,16 +9,17 @@ use std::sync::Arc;
 
 use dupe::Dupe;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
-use flow_parser::ast;
-use flow_parser::ast::expression;
-use flow_parser::ast::expression::ExpressionInner;
-use flow_parser::ast::function;
-use flow_parser::ast::pattern;
-use flow_parser::ast::statement;
-use flow_parser::ast::statement::StatementInner;
-use flow_parser::ast_utils;
-use flow_parser::loc::Loc;
-use flow_parser::loc_sig::LocSig;
+
+use crate::ast;
+use crate::ast::expression;
+use crate::ast::expression::ExpressionInner;
+use crate::ast::function;
+use crate::ast::pattern;
+use crate::ast::statement;
+use crate::ast::statement::StatementInner;
+use crate::ast_utils;
+use crate::loc::Loc;
+use crate::loc_sig::LocSig;
 
 pub mod identifiers {
     use super::*;
@@ -2765,26 +2766,21 @@ pub fn mk_program(
     }
 }
 
-pub fn test_ast_of_string<T>(
-    parser: impl FnOnce(&mut flow_parser::ParserEnv) -> T,
-    str: &str,
-) -> T {
+pub fn test_ast_of_string<T>(parser: impl FnOnce(&mut crate::ParserEnv) -> T, str: &str) -> T {
     test_ast_of_string_with_filename(parser, None, str)
 }
 
 pub fn test_ast_of_string_with_filename<T>(
-    parser: impl FnOnce(&mut flow_parser::ParserEnv) -> T,
+    parser: impl FnOnce(&mut crate::ParserEnv) -> T,
     filename: Option<&str>,
     str: &str,
 ) -> T {
-    let parse_options = Some(flow_parser::PERMISSIVE_PARSE_OPTIONS);
+    let parse_options = Some(crate::PERMISSIVE_PARSE_OPTIONS);
     let source = filename.map(|f| {
-        flow_parser::file_key::FileKey::new(flow_parser::file_key::FileKeyInner::SourceFile(
-            f.to_string(),
-        ))
+        crate::file_key::FileKey::new(crate::file_key::FileKeyInner::SourceFile(f.to_string()))
     });
-    let env = flow_parser::init_env::<()>(None, parse_options, source, Ok(str));
-    let (ast, _) = flow_parser::do_parse(env, false, |env| {
+    let env = crate::init_env::<()>(None, parse_options, source, Ok(str));
+    let (ast, _) = crate::do_parse(env, false, |env| {
         if env.is_d_ts() {
             env.with_ambient_context(true, parser)
         } else {
@@ -2796,7 +2792,7 @@ pub fn test_ast_of_string_with_filename<T>(
 }
 
 pub fn test_expression_of_string(str: &str) -> expression::Expression<Loc, Loc> {
-    test_ast_of_string(|env| flow_parser::parse_expression(env).ok().unwrap(), str)
+    test_ast_of_string(|env| crate::parse_expression(env).ok().unwrap(), str)
 }
 
 pub fn test_statement_of_string(str: &str) -> statement::Statement<Loc, Loc> {
@@ -2808,11 +2804,7 @@ pub fn test_statement_of_string_with_filename(
     str: &str,
 ) -> statement::Statement<Loc, Loc> {
     let ast_list = test_ast_of_string_with_filename(
-        |env| {
-            flow_parser::parse_module_body_with_directives(env)
-                .ok()
-                .unwrap()
-        },
+        |env| crate::parse_module_body_with_directives(env).ok().unwrap(),
         filename,
         str,
     );
@@ -2824,11 +2816,7 @@ pub fn test_statement_of_string_with_filename(
 
 pub fn test_program_of_string(str: &str) -> ast::Program<Loc, Loc> {
     let stmts = test_ast_of_string(
-        |env| {
-            flow_parser::parse_module_body_with_directives(env)
-                .ok()
-                .unwrap()
-        },
+        |env| crate::parse_module_body_with_directives(env).ok().unwrap(),
         str,
     );
     ast::Program {

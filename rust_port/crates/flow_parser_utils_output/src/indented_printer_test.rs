@@ -6,11 +6,11 @@
  */
 
 use dupe::Dupe;
+use flow_parser::ast_builder;
 use flow_parser::estree_translator;
 use flow_parser::file_key::FileKey;
 use flow_parser::file_key::FileKeyInner;
 use flow_parser::offset_utils::OffsetTable;
-use flow_parser_utils::ast_builder;
 
 use crate::indented_printer;
 

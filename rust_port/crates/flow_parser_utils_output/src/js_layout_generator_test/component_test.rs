@@ -10,12 +10,12 @@ use std::sync::Arc;
 use flow_parser::ast;
 use flow_parser::ast::statement;
 use flow_parser::ast::types as at;
+use flow_parser::ast_builder;
+use flow_parser::ast_builder::expressions as E;
+use flow_parser::ast_builder::statements as S;
+use flow_parser::ast_builder::types as T;
 use flow_parser::loc::Loc;
 use flow_parser::loc_sig::LocSig;
-use flow_parser_utils::ast_builder;
-use flow_parser_utils::ast_builder::expressions as E;
-use flow_parser_utils::ast_builder::statements as S;
-use flow_parser_utils::ast_builder::types as T;
 
 use crate::layout_generator_test_utils::*;
 

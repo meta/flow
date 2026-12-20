@@ -9,6 +9,7 @@ use dupe::Dupe;
 use flow_parser::ast;
 use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::ast::types::TypeInner;
+use flow_parser::ast_builder;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::ast_visitor::TypeParamsContext;
 use flow_parser::ast_visitor::map_expression_default;
@@ -19,7 +20,6 @@ use flow_parser::ast_visitor::map_type_param_default;
 use flow_parser::ast_visitor::map_variance_default;
 use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
-use flow_parser_utils::ast_builder;
 
 use crate::contains_mapper::ContainsMapper;
 

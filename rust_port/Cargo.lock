@@ -1345,7 +1345,6 @@ dependencies = [
  "dupe",
  "flow_data_structure_wrapper",
  "flow_parser",
- "flow_parser_utils",
  "flow_parser_utils_output",
  "prettyplease",
  "proc-macro2",

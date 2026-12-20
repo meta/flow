@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod assertion_loc_test;
 pub mod ast;
+pub mod ast_builder;
 pub mod ast_utils;
 pub mod ast_visitor;
 pub mod comment_attachment;

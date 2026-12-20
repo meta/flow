@@ -19,10 +19,10 @@ use flow_parser::ast::pattern;
 use flow_parser::ast::statement;
 use flow_parser::ast::statement::StatementInner;
 use flow_parser::ast::types;
+use flow_parser::ast_builder;
 use flow_parser::ast_visitor;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::loc::Loc;
-use flow_parser_utils::ast_builder;
 
 use super::ReactRuntimeTarget;
 use super::builders;

@@ -10,10 +10,10 @@ use std::sync::Arc;
 use flow_common::reason;
 use flow_parser::ast;
 use flow_parser::ast::types::TypeInner;
+use flow_parser::ast_builder;
 use flow_parser::ast_visitor;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::loc::Loc;
-use flow_parser_utils::ast_builder;
 
 use crate::jsdoc_stub;
 

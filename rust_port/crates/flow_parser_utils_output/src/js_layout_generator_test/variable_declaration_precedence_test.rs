@@ -5,9 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_parser_utils::ast_builder::expressions as E;
-use flow_parser_utils::ast_builder::statements as S;
-use flow_parser_utils::ast_builder::*;
+use flow_parser::ast_builder::expressions as E;
+use flow_parser::ast_builder::statements as S;
+use flow_parser::ast_builder::*;
 
 use crate::layout_test_utils::layout_builder as L;
 use crate::layout_test_utils::*;

@@ -474,6 +474,6 @@ pub fn assert_layout_of_statement(
 }
 
 pub fn assert_layout_of_statement_string(expected: LayoutNode, source: &str) {
-    let ast = flow_parser_utils::ast_builder::test_statement_of_string(source);
+    let ast = flow_parser::ast_builder::test_statement_of_string(source);
     assert_layout_of_statement(None, expected, &ast);
 }

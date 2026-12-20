@@ -6,15 +6,15 @@
  */
 
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
-use flow_parser_utils::ast_builder;
-use flow_parser_utils::ast_builder::classes;
-use flow_parser_utils::ast_builder::expressions as E;
-use flow_parser_utils::ast_builder::expressions;
-use flow_parser_utils::ast_builder::functions as F;
-use flow_parser_utils::ast_builder::identifiers as I;
-use flow_parser_utils::ast_builder::jsxs as J;
-use flow_parser_utils::ast_builder::patterns;
-use flow_parser_utils::ast_builder::statements as S;
+use flow_parser::ast_builder;
+use flow_parser::ast_builder::classes;
+use flow_parser::ast_builder::expressions as E;
+use flow_parser::ast_builder::expressions;
+use flow_parser::ast_builder::functions as F;
+use flow_parser::ast_builder::identifiers as I;
+use flow_parser::ast_builder::jsxs as J;
+use flow_parser::ast_builder::patterns;
+use flow_parser::ast_builder::statements as S;
 
 use crate::js_layout_generator;
 use crate::layout::LayoutNode;

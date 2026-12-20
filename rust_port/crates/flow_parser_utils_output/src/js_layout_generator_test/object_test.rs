@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_parser_utils::ast_builder::expressions as E;
+use flow_parser::ast_builder::expressions as E;
 
 use crate::js_layout_generator;
 use crate::layout::LayoutNode;
@@ -383,7 +383,7 @@ fn preserve_blank_lines_between_properties() {
         None,
         None,
         "{\n  a: 1,\n  \n  b: 2,\n}",
-        &flow_parser_utils::ast_builder::test_expression_of_string("{\n  a: 1,\n  \n  \n b: 2,\n}"),
+        &flow_parser::ast_builder::test_expression_of_string("{\n  a: 1,\n  \n  \n b: 2,\n}"),
     );
     // Comments are not treated as blank lines
     assert_expression_string(true, None, None, "{\n  a: 1,\n  //L\n  b: 2,\n}");
