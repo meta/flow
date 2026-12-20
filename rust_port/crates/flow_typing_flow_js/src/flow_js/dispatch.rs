@@ -4340,34 +4340,8 @@ fn specialize_concrete<'cx>(
         strictness_kind,
     } = spec;
     match (l.deref(), mode) {
-        (TemplateLiteralT { reason, quasis, .. }, _) => {
-            let reason = reason.dupe().replace_desc(None);
-            let literal_kind = if quasis.iter().any(|q| !q.is_empty()) {
-                Literal::Truthy
-            } else {
-                Literal::AnyLiteral
-            };
-            let str_t = Type::new(DefT(reason, DefT::new(StrGeneralT(literal_kind))));
-            specialize_concrete(cx, env, trace, spec, &str_t)
-        }
         (PlaceholderT(data), _) if env.restrictive_placeholders() => {
             specialize(cx, env, Some(trace), spec, &env.placeholder_bound(data))
-        }
-        (ObjProtoT(reason), _) => {
-            let obj_proto =
-                helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
-            specialize(cx, env, Some(trace), spec, &obj_proto)
-        }
-        (FunProtoT(reason), _) => {
-            let fun_proto = helpers::get_builtin_type(
-                cx,
-                env,
-                Some(trace),
-                reason,
-                Some(true),
-                "CallableFunction",
-            )?;
-            specialize(cx, env, Some(trace), spec, &fun_proto)
         }
         // As in TypeScript, type arguments apply to the overloads that take that many.
         (IntersectionT(_, rep), _) if let Some(num_targs) = mode.targs_len() => {
@@ -6985,6 +6959,22 @@ pub(super) fn compare_type_apps<'cx>(
     )
 }
 
+/// Keep polymorphic definitions intact for callers that instantiate or compare them directly.
+fn keep_poly<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    if matches!(l.deref(), DefT(_, deref!(PolyT(_)))) {
+        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+        return Ok(true);
+    }
+    concretize_bound(cx, env, trace, l, u, recur)
+}
+
 /// Goes on with `k` from each polymorphic type that `c`, the type that the type application with
 /// the reason `reason` and the use `op` applies, concretizes to, where it was reached. The members
 /// of an intersection are tried in turn, as for any other use of an intersection. Applying a type
@@ -7005,111 +6995,10 @@ fn for_each_applied_poly<'cx>(
         &PolyTData,
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
-    struct AppliedPolyHead;
-    impl<'cx> Concretizer<'cx> for AppliedPolyHead {
-        fn intercept(
-            &self,
-            cx: &mut Context<'cx>,
-            env: &FlowJsEnv,
-            trace: DepthTrace,
-            l: &Type,
-            u: &ConcretizeTData,
-            recur: &TypeCont<'cx, '_>,
-        ) -> Result<bool, FlowJsException> {
-            match l.deref() {
-                UnionT(_, rep) => {
-                    helpers::flow_all_in_union(cx, env, trace, rep, u, self)?;
-                    Ok(true)
-                }
-                DefT(
-                    renders_reason,
-                    deref!(RendersT(
-                        deref!(
-                            CanonicalRendersForm::IntrinsicRenders(_)
-                                | CanonicalRendersForm::NominalRenders { .. }
-                        ),
-                        _,
-                    )),
-                ) => {
-                    let mixed_element = FlowJs::get_builtin_react_type_with_env(
-                        cx,
-                        env,
-                        Some(trace),
-                        renders_reason,
-                        None,
-                        flow_typing_errors::intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactMixedElementType,
-                    )?;
-                    recur(cx, env, trace, &mixed_element)?;
-                    Ok(true)
-                }
-                DefT(
-                    r,
-                    deref!(RendersT(
-                        deref!(CanonicalRendersForm::StructuralRenders {
-                            renders_variant: RendersVariant::RendersNormal,
-                            renders_structural_type,
-                        }),
-                        _,
-                    )),
-                ) => {
-                    helpers::exit_renders(
-                        cx,
-                        env,
-                        trace,
-                        r,
-                        renders_structural_type,
-                        true,
-                        |cx, env, trace, t| recur(cx, env, trace, t),
-                    )?;
-                    Ok(true)
-                }
-                DefT(_, deref!(PolyT(_))) => {
-                    env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                    Ok(true)
-                }
-                GenericT(g) => {
-                    if with_bound(cx, env, trace, l, true, recur, |cx, _, bound, _| {
-                        recur(cx, env, trace, bound)?;
-                        Ok(true)
-                    })? {
-                        return Ok(true);
-                    }
-                    recur(cx, env, trace, &g.bound)?;
-                    Ok(true)
-                }
-                NominalT {
-                    reason: opaque_t_reason,
-                    nominal_type,
-                } => {
-                    if with_bound(cx, env, trace, l, true, recur, |_, _, _, _| Ok(false))? {
-                        return Ok(true);
-                    }
-                    if flow_js_utils::visible_underlying_t(cx, nominal_type).is_some() {
-                        return Ok(false);
-                    }
-                    if let Some(bound) = &nominal_type.upper_t {
-                        flow_opaque_upper_bound(
-                            cx,
-                            env,
-                            trace,
-                            l,
-                            opaque_t_reason,
-                            bound,
-                            u,
-                            self,
-                        )?;
-                        return Ok(true);
-                    }
-                    Ok(false)
-                }
-                _ => Ok(false),
-            }
-        }
-    }
     helpers::for_each_reached_concrete_type(
-        &AppliedPolyHead,
+        &&keep_poly,
         None,
-        ConcretizationKind::WholeType,
+        ConcretizationKind::ValueReceiver,
         cx,
         env,
         trace,
@@ -7143,22 +7032,6 @@ fn for_each_applied_poly<'cx>(
                     reason.loc().dupe(),
                     cases,
                 )
-            }
-            ObjProtoT(r) => {
-                let obj_proto =
-                    helpers::get_builtin_type(cx, &env, Some(trace), r, Some(true), "Object")?;
-                for_each_applied_poly(cx, &env, trace, reason, op, &obj_proto, k)
-            }
-            FunProtoT(r) => {
-                let fun_proto = helpers::get_builtin_type(
-                    cx,
-                    &env,
-                    Some(trace),
-                    r,
-                    Some(true),
-                    "CallableFunction",
-                )?;
-                for_each_applied_poly(cx, &env, trace, reason, op, &fun_proto, k)
             }
             _ => Ok(()),
         },
@@ -7595,11 +7468,7 @@ impl<'cx> Concretizer<'cx> for CallTData<Cx> {
         recur: &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException> {
         // The arguments and return hint determine the instantiation in `call_concrete`.
-        if matches!(l.deref(), DefT(_, deref!(PolyT(_)))) {
-            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-            return Ok(true);
-        }
-        concretize_bound(cx, env, trace, l, u, recur)
+        keep_poly(cx, env, trace, l, u, recur)
     }
 }
 
@@ -10160,10 +10029,9 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&statics, u))?;
         }
 
-        // The object kit concretizes an instance's super where the instance stands;
-        // type-app comparison unwraps render types under the same concretization `seen`.
+        // The object kit concretizes an instance's super where the instance stands.
         (
-            DefT(_, deref!(InstanceT(_) | RendersT(..))),
+            DefT(_, deref!(InstanceT(_))),
             ConcretizeTData {
                 kind: ConcretizationKind::WholeType,
                 ..
