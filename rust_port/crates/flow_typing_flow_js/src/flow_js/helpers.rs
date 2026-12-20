@@ -506,10 +506,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
             ..
         } => false,
         ConcretizeTData {
-            kind:
-                ConcretizationKind::Instantiate
-                | ConcretizationKind::Whole
-                | ConcretizationKind::AppliedDefinition,
+            kind: ConcretizationKind::Instantiate | ConcretizationKind::Whole,
             ..
         } => false,
         _ => true,
@@ -1384,7 +1381,7 @@ pub(super) fn handle_placeholder<'cx>(
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
         ConcretizeTData {
-            kind: ConcretizationKind::AppliedDefinition | ConcretizationKind::ValueReceiver,
+            kind: ConcretizationKind::ValueReceiver,
             ..
         } => {
             let bound = env.placeholder_bound(tvar);

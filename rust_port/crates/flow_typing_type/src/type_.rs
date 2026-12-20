@@ -6345,11 +6345,8 @@ pub enum ConcretizationKind {
     Resolve,
     /// Keep unions, intersections, bounded identities and `empty` whole, together with
     /// the expansion scope and depth where they were reached. Callers choose whether to
-    /// keep polymorphic definitions, distribute union bounds or concretize supers.
+    /// split unions, keep polymorphic definitions, follow bounds or concretize supers.
     Whole,
-    /// Resolve the definition an application names, splitting raw unions and keeping
-    /// polymorphic definitions and intersections whole where they were reached.
-    AppliedDefinition,
     /// Follow bounds and split unions, keeping intersections with their members
     /// concretized in place. A caller may keep a type before it expands or is fixed.
     ConcretizeAll,
@@ -12774,7 +12771,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::Resolve => "ConcretizeT Resolve".to_string(),
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
-        ConcretizationKind::AppliedDefinition => "ConcretizeT AppliedDefinition".to_string(),
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
         ConcretizationKind::ValueReceiver => "ConcretizeT ValueReceiver".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
