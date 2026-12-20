@@ -2028,8 +2028,14 @@ fn convert_inner<'a>(
                     strictness_kind,
                     true,
                 );
-                let (t, targs_ast) =
-                    mk_nominal_type_inner(cx, env, reason, t_unapplied.dupe(), targs.as_ref())?;
+                let (t, targs_ast) = mk_nominal_type_inner(
+                    cx,
+                    env,
+                    reason,
+                    None,
+                    t_unapplied.dupe(),
+                    targs.as_ref(),
+                )?;
                 ast::types::Type::new(TypeInner::Generic {
                     loc: (loc.dupe(), t),
                     inner: (ast::types::Generic {
@@ -2067,7 +2073,7 @@ fn convert_inner<'a>(
                         reason::VirtualReasonDesc::RType(FlowSmolStr::new(&import_id_name)),
                         loc.dupe(),
                     );
-                    mk_nominal_type_inner(cx, env, reason, m.dupe(), targs.as_ref())?
+                    mk_nominal_type_inner(cx, env, reason, None, m.dupe(), targs.as_ref())?
                 };
                 let id_ast = match import_ast {
                     ast::types::generic::Identifier::ImportTypeAnnot(import_type_ast) => {
@@ -2148,32 +2154,34 @@ fn convert_inner<'a>(
                         type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
                     })
                 };
-                let local_generic_type =
-                    |cx: &mut Context<'a>,
-                     env: &mut ConvertEnv,
-                     name: &FlowSmolStr,
-                     name_loc: ALoc,
-                     loc: ALoc,
-                     targs: Option<&ast::types::TypeArgs<ALoc, ALoc>>,
-                     reconstruct_ast: &dyn Fn(
-                        Type,
-                        Option<Type>,
-                        Option<ast::types::TypeArgs<ALoc, (ALoc, Type)>>,
-                    )
-                        -> ast::types::Type<ALoc, (ALoc, Type)>|
-                     -> Result<
-                        ast::types::Type<ALoc, (ALoc, Type)>,
-                        flow_utils_concurrency::job_error::JobError,
-                    > {
-                        let reason = reason::mk_reason(
-                            reason::VirtualReasonDesc::RType(name.dupe()),
-                            loc.dupe(),
-                        );
-                        let c = type_identifier(cx, name, name_loc)?;
-                        let (t, targs_ast) =
-                            mk_nominal_type_inner(cx, env, reason, c.dupe(), targs)?;
-                        Ok(reconstruct_ast(t, Some(c), targs_ast))
-                    };
+                let local_generic_type = |cx: &mut Context<'a>,
+                                          env: &mut ConvertEnv,
+                                          name: &FlowSmolStr,
+                                          name_loc: ALoc,
+                                          loc: ALoc,
+                                          targs: Option<&ast::types::TypeArgs<ALoc, ALoc>>,
+                                          reconstruct_ast: &dyn Fn(
+                    Type,
+                    Option<Type>,
+                    Option<ast::types::TypeArgs<ALoc, (ALoc, Type)>>,
+                )
+                    -> ast::types::Type<
+                    ALoc,
+                    (ALoc, Type),
+                >|
+                 -> Result<
+                    ast::types::Type<ALoc, (ALoc, Type)>,
+                    flow_utils_concurrency::job_error::JobError,
+                > {
+                    let reason = reason::mk_reason(
+                        reason::VirtualReasonDesc::RType(name.dupe()),
+                        loc.dupe(),
+                    );
+                    let c = type_identifier(cx, name, name_loc.dupe())?;
+                    let (t, targs_ast) =
+                        mk_nominal_type_inner(cx, env, reason, Some(name_loc), c.dupe(), targs)?;
+                    Ok(reconstruct_ast(t, Some(c), targs_ast))
+                };
                 let mod_tparam_t_annot_loc = |annot_loc: ALoc, tp: &Type| -> Type {
                     type_util::mod_reason_of_t(
                         &|r: Reason| {
@@ -6687,6 +6695,7 @@ fn mk_nominal_type_inner<'a>(
     cx: &mut Context<'a>,
     env: &mut ConvertEnv,
     reason: Reason,
+    c_loc: Option<ALoc>,
     c: Type,
     targs: Option<&ast::types::TypeArgs<ALoc, ALoc>>,
 ) -> Result<
@@ -6718,7 +6727,12 @@ fn mk_nominal_type_inner<'a>(
             let (targs_ts, targs_ast) = convert_list_inner(cx, env, &targs_node.arguments)?;
             // As for a reference without type arguments, what is applied is looked into once its
             // component is resolved.
-            let c_reason = type_util::reason_of_t(&c).dupe();
+            let c_reason = match c_loc {
+                Some(loc) => {
+                    reason::mk_reason(type_util::reason_of_t(&c).desc(false).cloned(), loc)
+                }
+                None => type_util::reason_of_t(&c).dupe(),
+            };
             let c =
                 flow_js_utils::map_on_resolved_type(cx, c_reason.dupe(), true, c, move |cx, t| {
                     flow_js_utils::flow_js_result_to_job_error(
@@ -7003,11 +7017,7 @@ fn type_identifier<'a>(
     name: &FlowSmolStr,
     loc: ALoc,
 ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
-    let t = type_env::lookup_type_identifier(type_env::LookupMode::ForType, cx, name, loc.dupe())?;
-    Ok(type_util::mod_reason_of_t(
-        &|r: Reason| r.reposition(loc.dupe()),
-        &t,
-    ))
+    type_env::lookup_type_identifier(type_env::LookupMode::ForType, cx, name, loc)
 }
 
 /// The unapplied generic named by an annotation head that desugars to a
@@ -10210,7 +10220,7 @@ pub fn mk_nominal_type<'a>(
     flow_utils_concurrency::job_error::JobError,
 > {
     let mut env = ConvertEnv::new(None, None, None, tparams_map, BindsSingleValue::No);
-    mk_nominal_type_inner(cx, &mut env, reason, c, targs)
+    mk_nominal_type_inner(cx, &mut env, reason, None, c, targs)
 }
 
 pub fn mk_type_param<'a>(
