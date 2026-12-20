@@ -1322,9 +1322,9 @@ fn values_of_type<'cx>(
     t: &Type,
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    for l in concretize_with(
+    for l in concretize_object(
         None,
-        ConcretizationKind::ObjectSurface,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         Some(trace),

@@ -6348,9 +6348,6 @@ pub enum ConcretizationKind {
     /// Distribute over unions and concretize intersection members in place. Stop before
     /// following generic and opaque upper bounds, keeping the bounded type's identity.
     Distribute,
-    /// Follow bounds and statics, distributing unions and concretizing intersection members
-    /// in place. The caller decides which object view to take before collecting it.
-    ObjectSurface,
     /// The operand of `keyof` or runtime key enumeration.
     ConcretizeForKeys,
     /// Resolve evaluations and key sets before handing a union to the caller. Map
@@ -12833,7 +12830,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::AppliedDefinition => "ConcretizeT AppliedDefinition".to_string(),
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
         ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
-        ConcretizationKind::ObjectSurface => "ConcretizeT ObjectSurface".to_string(),
         ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
         ConcretizationKind::ResolveMembers => "ConcretizeT ResolveMembers".to_string(),
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),

@@ -1151,8 +1151,8 @@ pub(crate) trait Concretizer<'cx> {
 
     /// Whether this operation uses the public object view of `l` (statics, primitive
     /// wrappers, collection library types or module exports) rather than `l` itself.
-    fn object_like_op(&self, _l: &Type, u: &ConcretizeTData) -> bool {
-        flow_js_utils::object_like_op(u)
+    fn object_like_op(&self, _l: &Type) -> bool {
+        false
     }
 
     fn instantiated(
@@ -1387,7 +1387,6 @@ pub(super) fn handle_placeholder<'cx>(
                 ConcretizationKind::AppliedDefinition
                 | ConcretizationKind::Callee
                 | ConcretizationKind::DistributeBeforePoly
-                | ConcretizationKind::ObjectSurface
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ResolveMembers
                 | ConcretizationKind::FieldReceiver
@@ -3653,9 +3652,62 @@ pub(super) fn concretize_with<'cx>(
         &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException>,
 ) -> Result<Vec<Type>, FlowJsException> {
+    collect_concrete_types(use_op, kind, cx, env, trace, reason, t, &intercept)
+}
+
+/// Property queries operate on a function or class's statics. Only the caller
+/// knows whether to take a bound, a prototype or a collection as it stands.
+pub(super) fn concretize_object<'cx>(
+    use_op: Option<UseOp>,
+    kind: ConcretizationKind,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    read: &impl Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+        &ConcretizeTData,
+        &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException>,
+) -> Result<Vec<Type>, FlowJsException> {
+    struct Properties<F>(F);
+    impl<'cx, F: Concretizer<'cx>> Concretizer<'cx> for Properties<F> {
+        fn object_like_op(&self, _l: &Type) -> bool {
+            true
+        }
+
+        fn intercept(
+            &self,
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            l: &Type,
+            u: &ConcretizeTData,
+            recur: &TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException> {
+            self.0.intercept(cx, env, trace, l, u, recur)
+        }
+    }
+    collect_concrete_types(use_op, kind, cx, env, trace, reason, t, &Properties(read))
+}
+
+fn collect_concrete_types<'cx>(
+    use_op: Option<UseOp>,
+    kind: ConcretizationKind,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    visitor: &dyn Concretizer<'cx>,
+) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(use_op, kind, reason, &collector);
-    dispatch::flow_in_trace(cx, env, trace, (t, &u), &intercept)?;
+    dispatch::flow_in_trace(cx, env, trace, (t, &u), visitor)?;
     Ok(collector.collect_to_vec())
 }
 
@@ -4111,15 +4163,16 @@ pub(crate) fn inspect<'cx>(
     t: &Type,
     visitor: &dyn Concretizer<'cx>,
 ) -> Result<Vec<Type>, FlowJsException> {
-    let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(
+    collect_concrete_types(
         None,
         ConcretizationKind::ConcretizeForInspection,
+        cx,
+        env,
+        trace,
         reason,
-        &collector,
-    );
-    dispatch::flow_in_trace(cx, env, trace, (t, &u), visitor)?;
-    Ok(collector.collect_to_vec())
+        t,
+        visitor,
+    )
 }
 
 pub(crate) fn inspect_reached<'cx>(
@@ -4471,6 +4524,12 @@ pub(super) fn obj_rest<'cx>(
     obj_rest_impl(cx, env, trace, reason_op, t, rest, tout, false)
 }
 
+impl<'cx> Concretizer<'cx> for ObjRest {
+    fn object_like_op(&self, _l: &Type) -> bool {
+        true
+    }
+}
+
 fn obj_rest_impl<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -4503,7 +4562,7 @@ fn obj_rest_impl<'cx>(
         };
     };
     for_each_reached_concrete_type(
-        &FlowJs,
+        rest,
         None,
         ConcretizationKind::ConcretizeForObjRest,
         cx,
@@ -4798,9 +4857,9 @@ pub(super) fn get_proto<'cx>(
     t: &Type,
     protos: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
-    for l in concretize_with(
+    for l in concretize_object(
         None,
-        ConcretizationKind::ObjectSurface,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,

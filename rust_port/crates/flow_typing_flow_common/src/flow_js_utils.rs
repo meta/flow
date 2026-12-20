@@ -65,7 +65,6 @@ use flow_typing_type::type_::ChainLink;
 use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::ComponentRestParamCompatibilityData;
-use flow_typing_type::type_::ConcretizationKind;
 use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
@@ -2230,15 +2229,6 @@ pub fn primitive_wrapper(def: &DefTInner) -> Option<&'static str> {
         DefTInner::SymbolT | DefTInner::UniqueSymbolT(_) => Some("Symbol"),
         _ => None,
     }
-}
-
-pub fn object_like_op(u: &ConcretizeTData) -> bool {
-    matches!(
-        u.kind,
-        ConcretizationKind::ObjectSurface
-            | ConcretizationKind::ConcretizeForKeys
-            | ConcretizationKind::ConcretizeForObjRest
-    )
 }
 
 pub fn is_union_resolvable(t: &Type) -> bool {

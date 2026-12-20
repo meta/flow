@@ -1632,7 +1632,7 @@ pub(super) fn check_super_type<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for DerivedType {
-    fn object_like_op(&self, _l: &Type, _u: &ConcretizeTData) -> bool {
+    fn object_like_op(&self, _l: &Type) -> bool {
         true
     }
 
