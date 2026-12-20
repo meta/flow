@@ -1268,8 +1268,7 @@ fn handle_bounded<'cx>(
     match u {
         // Take the bound before a catch-all can capture the bounded type itself.
         ConcretizeTData {
-            kind:
-                ConcretizationKind::DistributeBeforePoly | ConcretizationKind::ConcretizeForTestProp,
+            kind: ConcretizationKind::DistributeBeforePoly,
             ..
         } => {
             cont(cx, env, trace, bound)?;
@@ -1431,7 +1430,6 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::FieldReceiver
                 | ConcretizationKind::ConcretizeForPrivateMethod
                 | ConcretizationKind::ConcretizeForObjRest
-                | ConcretizationKind::ConcretizeForTestProp
                 | ConcretizationKind::ConcretizeForCall
                 | ConcretizationKind::ConcretizeForLookup
                 | ConcretizationKind::ConcretizeForMethod,

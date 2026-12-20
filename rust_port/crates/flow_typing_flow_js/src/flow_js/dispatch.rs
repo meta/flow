@@ -1514,9 +1514,9 @@ pub(super) fn test_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        data,
         Some(data.use_op.dupe()),
-        ConcretizationKind::ConcretizeForTestProp,
+        ConcretizationKind::FieldReceiver,
         cx,
         env,
         trace,
@@ -1527,6 +1527,49 @@ pub(super) fn test_prop<'cx>(
             test_prop_at(cx, &reached.env, reached.trace, use_op, &reached.t, data)
         },
     )
+}
+
+impl<'cx> Concretizer<'cx> for TestPropData<Cx> {
+    fn object_like_op(&self, _u: &ConcretizeTData) -> bool {
+        true
+    }
+
+    fn intercept(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        // A non-strict test records hits per member, even for a union of literals.
+        if let UnionT(_, rep) = l.deref() {
+            helpers::flow_all_in_union(cx, env, trace, rep, u, self)?;
+            return Ok(true);
+        }
+        if matches!(l.deref(), GenericT(_) | NominalT { .. }) {
+            let handled = with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |cx, _, bound, _| {
+                    recur(cx, env, trace, bound)?;
+                    Ok(true)
+                },
+            )?;
+            // Opaque types still go through the visibility and upper-bound rules.
+            // A generic left intact (a placeholder bound) goes straight to the lookup.
+            if handled || matches!(l.deref(), NominalT { .. }) {
+                return Ok(handled);
+            }
+        }
+        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+        Ok(true)
+    }
 }
 
 /// `test_prop` on `l`, a possible type of the object, under the env where it was reached and the
@@ -8868,7 +8911,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
-                    | ConcretizationKind::ConcretizeForTestProp
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod
@@ -9549,6 +9591,11 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
+            if matches!(u.kind, ConcretizationKind::FieldReceiver)
+                && visitor.intercept(cx, env, trace, l, u, &recur)?
+            {
+                return Ok(None);
+            }
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (UnionT(_, rep), _) => {
@@ -9579,7 +9626,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
-                    | ConcretizationKind::ConcretizeForTestProp
                     | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForSpecialize,
@@ -9957,7 +10003,6 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ElemReceiver
-                    | ConcretizationKind::ConcretizeForTestProp
                     | ConcretizationKind::FieldReceiver,
                 ..
             },
@@ -10128,17 +10173,17 @@ fn __flow_impl<'cx>(
                 rec_flow(cx, env, trace, (&static_, u))?;
             }
         }
-        // A property read in a conditional test (`test_prop`) takes the object from here on.
+        // A non-strict property test lets the lookup handle these conversions.
         (
-            _,
+            ObjProtoT(_)
+            | FunProtoT(_)
+            | TemplateLiteralT { .. }
+            | DefT(_, deref!(RendersT(..) | MixedT(MixedFlavor::MixedFunction, _))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForTestProp,
-                collector,
+                kind: ConcretizationKind::FieldReceiver,
                 ..
             },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             _,
             ConcretizeTData {

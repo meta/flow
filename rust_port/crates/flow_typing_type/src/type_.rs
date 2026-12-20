@@ -6367,8 +6367,8 @@ pub enum ConcretizationKind {
     ConcretizeForElem,
     /// The receiver of an element access. Keep intersections and direct literal unions whole.
     ElemReceiver,
-    /// Private field accesses and public property writes keep intersections and optimized
-    /// literal unions whole where reached. Only public writes follow object statics.
+    /// Private fields, property writes and conditional property reads keep intersections
+    /// whole where reached. Tests inspect each literal; other accesses keep optimized unions.
     FieldReceiver,
     /// For the object of a private method call. Intersections and unions of literals are kept
     /// whole, type applications are taken as method calls take them, and so is a type known only
@@ -6388,10 +6388,6 @@ pub enum ConcretizationKind {
     /// bound as it is, for the rest to narrow its bound. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForObjRest,
-    /// For the object of a property read in a conditional test: keeps an
-    /// intersection whole, for the read to look the property up in its members in turn. The types
-    /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForTestProp,
     /// The receiver of a property read or a step up its prototype chain. Keep intersections
     /// and optimized literal unions whole where they were reached.
     ConcretizeForLookup,
@@ -12916,9 +12912,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
-        ConcretizationKind::ConcretizeForTestProp => {
-            "ConcretizeT ConcretizeForTestProp".to_string()
-        }
         ConcretizationKind::ConcretizeForLookup => "ConcretizeT ConcretizeForLookup".to_string(),
         ConcretizationKind::ConcretizeForMethod => "ConcretizeT ConcretizeForMethod".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
