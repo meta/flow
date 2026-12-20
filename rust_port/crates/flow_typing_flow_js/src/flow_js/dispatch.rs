@@ -1645,32 +1645,16 @@ impl<'cx> Concretizer<'cx> for TestPropData<Cx> {
             helpers::flow_all_in_union(cx, env, trace, rep, u, self)?;
             return Ok(true);
         }
-        if matches!(l.deref(), GenericT(_) | NominalT { .. }) {
-            let handled = with_bound(
-                cx,
-                env,
-                trace,
-                l,
-                empty_success(u),
-                recur,
-                |cx, _, bound, _| {
-                    recur(cx, env, trace, bound)?;
-                    Ok(true)
-                },
-            )?;
-            // Opaque types still go through the visibility and upper-bound rules.
-            // A generic left intact (a placeholder bound) goes straight to the lookup.
-            if handled || matches!(l.deref(), NominalT { .. }) {
-                return Ok(handled);
-            }
-        } else if !matches!(
+        // Leave these intact so `test_prop_at` records their original type/reason in `test_info`
+        // for `[prop-missing]` instead of flowlib's `ExactReactElement_DEPRECATED` or `Object`.
+        if matches!(
             l.deref(),
             ObjProtoT(_) | FunProtoT(_) | TemplateLiteralT { .. } | DefT(_, deref!(RendersT(..)))
         ) {
-            return Ok(false);
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            return Ok(true);
         }
-        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-        Ok(true)
+        concretize_bound(cx, env, trace, l, u, recur)
     }
 }
 
@@ -9598,9 +9582,6 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
-            if visitor.intercept(cx, env, trace, l, u, &recur)? {
-                return Ok(None);
-            }
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (UnionT(_, rep), _) => {
