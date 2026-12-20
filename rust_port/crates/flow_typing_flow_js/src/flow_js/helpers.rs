@@ -1664,40 +1664,102 @@ pub(super) fn deep_read_only<'cx>(
     dro: &ReactDro,
     tout: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let ts = concretize_with(
+    struct DeepReadOnlyVisitor<'a> {
+        reason: &'a Reason,
+        dro: &'a ReactDro,
+    }
+    impl<'cx> Concretizer<'cx> for DeepReadOnlyVisitor<'_> {
+        fn intercept(
+            &self,
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            l: &Type,
+            u: &ConcretizeTData,
+            recur: &TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException> {
+            match l.deref() {
+                TypeInner::UnionT(r, rep) => {
+                    dispatch::transform_union(
+                        cx,
+                        env,
+                        trace,
+                        (l, r, rep),
+                        u,
+                        self,
+                        dispatch::keep_union_member,
+                    )?;
+                    return Ok(true);
+                }
+                TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
+                    u.collector.add(l.dupe());
+                    return Ok(true);
+                }
+                TypeInner::PlaceholderT(data) if env.restrictive_placeholders() => {
+                    recur(cx, env, trace, &env.placeholder_bound(data))?;
+                    return Ok(true);
+                }
+                TypeInner::GenericT(_) | TypeInner::NominalT { .. } => {
+                    if with_bound(
+                        cx,
+                        env,
+                        trace,
+                        l,
+                        empty_success(u),
+                        recur,
+                        |cx, bound_reason, bound, id| {
+                            narrow_bound(
+                                cx,
+                                env,
+                                trace,
+                                bound_reason,
+                                bound,
+                                id,
+                                &|| Narrowing::DeepReadOnly(self.reason.dupe(), self.dro.dupe()),
+                                &|cx, bound_env, bound, narrowed| {
+                                    deep_read_only(
+                                        cx,
+                                        bound_env,
+                                        trace,
+                                        self.reason,
+                                        bound,
+                                        self.dro,
+                                        narrowed,
+                                    )
+                                },
+                                Cont::Collect(u.collector.dupe()),
+                            )?;
+                            Ok(true)
+                        },
+                    )? {
+                        return Ok(true);
+                    }
+                    match l.deref() {
+                        TypeInner::NominalT { .. } => {
+                            u.collector.add(l.dupe());
+                            return Ok(true);
+                        }
+                        TypeInner::GenericT(deref!(GenericTData { bound, .. })) => {
+                            recur(cx, env, trace, bound)?;
+                            return Ok(true);
+                        }
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+            Ok(false)
+        }
+    }
+    let ts = collect_concrete_types(
         None,
-        ConcretizationKind::Transform,
+        ConcretizationKind::Operand,
         cx,
         env,
         Some(trace),
         reason,
         t,
-        &|cx, env, trace, l, u, recur| {
-            with_bound(
-                cx,
-                env,
-                trace,
-                l,
-                empty_success(u),
-                recur,
-                |cx, bound_reason, bound, id| {
-                    narrow_bound(
-                        cx,
-                        env,
-                        trace,
-                        bound_reason,
-                        bound,
-                        id,
-                        &|| Narrowing::DeepReadOnly(reason.dupe(), dro.dupe()),
-                        &|cx, bound_env, bound, narrowed| {
-                            deep_read_only(cx, bound_env, trace, reason, bound, dro, narrowed)
-                        },
-                        Cont::Collect(u.collector.dupe()),
-                    )?;
-                    Ok(true)
-                },
-            )
-        },
+        &DeepReadOnlyVisitor { reason, dro },
     )?;
     for l in ts {
         let read_only = deep_read_only_of_concrete(cx, env, trace, reason, &l, dro)?;
@@ -1832,19 +1894,29 @@ pub(super) fn make_hooklike<'cx>(
         recur: &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException> {
         match l.deref() {
-            TypeInner::IntersectionT(..) => u.collector.add(l.dupe()),
-            TypeInner::UnionT(r, rep) => u.collector.add(dispatch::concretize_kept_union(
-                cx,
-                env,
-                trace,
-                (l, r, rep),
-                u,
-                &&hooklike_head,
-                dispatch::flatten_union_member,
-            )?),
+            TypeInner::IntersectionT(..) | TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            TypeInner::UnionT(r, rep) => {
+                dispatch::transform_union(
+                    cx,
+                    env,
+                    trace,
+                    (l, r, rep),
+                    u,
+                    &&hooklike_head,
+                    dispatch::flatten_union_member,
+                )?;
+                return Ok(true);
+            }
+            TypeInner::PlaceholderT(data) if env.restrictive_placeholders() => {
+                recur(cx, env, trace, &env.placeholder_bound(data))?;
+                return Ok(true);
+            }
             // A direct `empty` produces nothing, but an `empty` bound still narrows.
-            _ => {
-                return with_bound(cx, env, trace, l, false, recur, |cx, reason, bound, id| {
+            TypeInner::GenericT(_) | TypeInner::NominalT { .. } => {
+                if with_bound(cx, env, trace, l, false, recur, |cx, reason, bound, id| {
                     narrow_bound(
                         cx,
                         env,
@@ -1859,14 +1931,28 @@ pub(super) fn make_hooklike<'cx>(
                         Cont::Collect(u.collector.dupe()),
                     )?;
                     Ok(true)
-                });
+                })? {
+                    return Ok(true);
+                }
+                match l.deref() {
+                    TypeInner::NominalT { .. } => {
+                        u.collector.add(l.dupe());
+                        return Ok(true);
+                    }
+                    TypeInner::GenericT(deref!(GenericTData { bound, .. })) => {
+                        recur(cx, env, trace, bound)?;
+                        return Ok(true);
+                    }
+                    _ => {}
+                }
             }
+            _ => {}
         }
-        Ok(true)
+        Ok(false)
     }
     let ts = concretize_with(
         None,
-        ConcretizationKind::Transform,
+        ConcretizationKind::Operand,
         cx,
         env,
         trace,

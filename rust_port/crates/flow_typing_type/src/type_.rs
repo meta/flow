@@ -6327,10 +6327,6 @@ pub enum ConcretizationKind {
     /// Keep intersections and polymorphic values intact. A filter may narrow a bound
     /// or inspect it for `empty`, which is distinct from reaching no type at all.
     Filter,
-    /// Transform a type without expanding opaque or polymorphic values. The caller narrows
-    /// bounds and decides how to rebuild unions and intersections. Optional slots and
-    /// unions of literals stay intact.
-    Transform,
     ConcretizeForEnumExhaustiveCheck,
     /// Split unions and map intersection members unless the caller takes them whole.
     /// Stop before converting values to their statics.
@@ -12786,7 +12782,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForInspection".to_string()
         }
         ConcretizationKind::Filter => "ConcretizeT Filter".to_string(),
-        ConcretizationKind::Transform => "ConcretizeT Transform".to_string(),
         ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
             "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
         }

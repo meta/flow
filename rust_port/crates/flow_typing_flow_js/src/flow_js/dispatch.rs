@@ -3783,7 +3783,7 @@ pub(super) fn concretize_super<'cx>(
 
 /// Deep read-only and element access keep a nested union or its alias as one member,
 /// so it keeps what is known of it, such as being an enum.
-fn keep_union_member(
+pub(super) fn keep_union_member(
     _: &ConcretizationKind,
     member: &Type,
     ts: Vec<Type>,
@@ -3795,6 +3795,39 @@ fn keep_union_member(
     let changed = !Type::ptr_eq(member, &t);
     add(t);
     changed
+}
+
+/// Transform optional slots and literal unions intact; otherwise concretize each member with
+/// `emit` deciding how nested members combine.
+pub(super) fn transform_union<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    (l, r, rep): (&Type, &Reason, &union_rep::UnionRep),
+    data: &ConcretizeTData,
+    visitor: &dyn Concretizer<'cx>,
+    emit: impl Fn(&ConcretizationKind, &Type, Vec<Type>, &mut dyn FnMut(Type)) -> bool,
+) -> Result<(), FlowJsException> {
+    let slot = type_util::optional_slot_type(l).is_some();
+    if !slot && !rep.is_optimized_finally() {
+        rep.optimize_enum_only(cx, |cx, ts| {
+            flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
+        });
+    }
+    if slot || rep.check_enum().is_some() {
+        data.collector.add(l.dupe());
+    } else {
+        data.collector.add(concretize_kept_union(
+            cx,
+            env,
+            trace,
+            (l, r, rep),
+            data,
+            visitor,
+            emit,
+        )?);
+    }
+    Ok(())
 }
 
 /// A hook-like union keeps optional slots intact. Runtime key enumeration already split
@@ -9091,35 +9124,6 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // Transform optional slots and literal unions intact. Otherwise a caller may
-        // flatten the union one level, or keep each member as one member.
-        (
-            UnionT(r, rep),
-            data @ ConcretizeTData {
-                kind: ConcretizationKind::Transform,
-                ..
-            },
-        ) => {
-            let slot = type_util::optional_slot_type(l).is_some();
-            if !slot && !rep.is_optimized_finally() {
-                rep.optimize_enum_only(cx, |cx, ts| {
-                    flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
-                });
-            }
-            if slot || rep.check_enum().is_some() {
-                data.collector.add(l.dupe());
-            } else if !visitor.intercept(cx, env, trace, l, u, &recur)? {
-                data.collector.add(concretize_kept_union(
-                    cx,
-                    env,
-                    trace,
-                    (l, r, rep),
-                    data,
-                    visitor,
-                    keep_union_member,
-                )?);
-            }
-        }
         // Some callers handle a direct union of literals before it is split.
         (
             UnionT(_, rep),
@@ -9245,20 +9249,6 @@ fn __flow_impl<'cx>(
             } else {
                 collector.add(l.dupe());
             }
-        }
-        // ********************
-        // * DRO and hooklike *
-        // ********************
-        // Deep read-only and hook-like keep opaque and polymorphic types as they are.
-        (
-            NominalT { .. } | DefT(_, deref!(PolyT(deref!(_)))),
-            ConcretizeTData {
-                kind: ConcretizationKind::Transform,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         (
             DefT(r, deref!(InstanceT(instance))),
@@ -9754,10 +9744,7 @@ fn __flow_impl<'cx>(
         (
             IntersectionT(..),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::Operand
-                    | ConcretizationKind::Transform
-                    | ConcretizationKind::ConcretizeAll,
+                kind: ConcretizationKind::Operand | ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9771,8 +9758,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::PropertyKey
-                    | ConcretizationKind::ConcretizeAll
-                    | ConcretizationKind::Transform,
+                    | ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) => {
@@ -10138,17 +10124,6 @@ fn __flow_impl<'cx>(
             },
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // Unwrap deep readonly
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::Transform,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         // Let a caller skip `any` or inspect a value before following its builtin view.
         (
