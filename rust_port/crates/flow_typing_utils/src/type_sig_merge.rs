@@ -6602,7 +6602,10 @@ fn merge_fun<'cx>(
                 {
                     this.dupe()
                 }
-                _ => type_::mixed_t::make(reason2.dupe()),
+                _ => type_::mixed_t::make_with_source(
+                    reason2.dupe(),
+                    type_::MixedSource::ImplicitThis,
+                ),
             },
             Some(t) => merge_impl(env, cx, file, t, false, false),
         };

@@ -3213,12 +3213,12 @@ fn extract_explicit_contextual_this<'cx>(
                             let is_implicit_dummy = matches!(
                                 this_t.deref(),
                                 TypeInner::DefT(
-                                    r,
+                                    _,
                                     deref!(DefTInner::MixedT(
                                         type_::MixedFlavor::MixedEverything,
-                                        _
+                                        type_::MixedSource::ImplicitThis,
                                     ))
-                                ) if r.annot_loc().is_none() || r.loc() == ft.def_reason.loc()
+                                )
                             );
                             (!is_implicit_dummy).then_some(this_t)
                         }

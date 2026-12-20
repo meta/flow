@@ -743,10 +743,11 @@ impl DefT {
                 from_annot: true,
                 value: true,
             } => 23,
+            DefTInner::MixedT(MixedFlavor::MixedEverything, MixedSource::ImplicitThis) => 24,
             _ => return Self(Rc::new(inner)),
         };
         thread_local! {
-            static PRIMITIVES: [DefT; 24] = [
+            static PRIMITIVES: [DefT; 25] = [
                 DefT(Rc::new(DefTInner::NumGeneralT(Literal::Truthy))),
                 DefT(Rc::new(DefTInner::NumGeneralT(Literal::AnyLiteral))),
                 DefT(Rc::new(DefTInner::StrGeneralT(Literal::Truthy))),
@@ -771,6 +772,7 @@ impl DefT {
                 DefT(Rc::new(DefTInner::SingletonBoolT { from_annot: false, value: true })),
                 DefT(Rc::new(DefTInner::SingletonBoolT { from_annot: true, value: false })),
                 DefT(Rc::new(DefTInner::SingletonBoolT { from_annot: true, value: true })),
+                DefT(Rc::new(DefTInner::MixedT(MixedFlavor::MixedEverything, MixedSource::ImplicitThis))),
             ];
         }
         PRIMITIVES.with(|p| p[idx].dupe())
@@ -4285,6 +4287,7 @@ pub enum MixedSource {
     Normal,
     TupleUnknownElementFromInexact,
     UnknownUnspecifiedProperty,
+    ImplicitThis,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -7655,7 +7658,7 @@ pub mod properties {
                 let mut new_ft = (**ft).clone();
                 new_ft.this_t = (
                     if use_mixed_this && ft.this_t.1 == ThisStatus::ThisMethod {
-                        mixed_t::make(r.dupe())
+                        mixed_t::make_with_source(r.dupe(), MixedSource::ImplicitThis)
                     } else {
                         new_ft.this_t.0.dupe()
                     },
@@ -12990,7 +12993,7 @@ pub fn bound_function_dummy_this(loc: ALoc) -> Type {
 pub fn dummy_this(loc: ALoc) -> Type {
     use flow_common::reason::mk_reason;
     let r = mk_reason(None, loc);
-    mixed_t::make(r)
+    mixed_t::make_with_source(r, MixedSource::ImplicitThis)
 }
 
 pub fn global_this(reason: Reason) -> Type {
