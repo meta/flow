@@ -2612,7 +2612,7 @@ fn elem<'cx>(
     };
     for l in concretize_with(
         Some(use_op.dupe()),
-        ConcretizationKind::ConcretizeForElem,
+        ConcretizationKind::ResolveMembers,
         cx,
         env,
         Some(trace),
@@ -6821,10 +6821,59 @@ pub(super) fn react_kit<'cx>(
             result => result,
         };
     };
-    for l in possible_concrete_types_for_react_kit(cx, env, Some(trace), reason_op, component)? {
+    for l in concretize_with(
+        None,
+        ConcretizationKind::ResolveMembers,
+        cx,
+        env,
+        Some(trace),
+        reason_op,
+        component,
+        &react_component,
+    )? {
         react_kit_concrete(cx, env, trace, use_op, reason_op, &l, tool)?;
     }
     Ok(())
+}
+
+/// Keep polymorphic components for the React tool, including the polymorphic
+/// call of a callable object. A component's upper bound precedes its local representation.
+fn react_component<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    match l.deref() {
+        UnionT(_, rep) if !rep.is_direct_enum_with_tag() => {
+            helpers::flow_all_in_union(cx, env, trace, rep, u, &&react_component)?;
+        }
+        UnionT(..) | DefT(_, deref!(PolyT(_))) => u.collector.add(l.dupe()),
+        DefT(r, def)
+            if let Some(id) = def.callable_object_signature()
+                && let call = cx.find_call(id)
+                && let DefT(_, deref!(PolyT(poly))) = call.deref()
+                && matches!(poly.t_out.deref(), DefT(_, deref!(FunT(..)))) =>
+        {
+            let component = type_util::mod_reason_of_t(&|_| r.dupe(), &call);
+            recur(cx, env, trace, &component)?;
+        }
+        NominalT { nominal_type, .. } if let Some(bound) = &nominal_type.upper_t => {
+            if !concretize_bound(cx, env, trace, l, u, recur)? {
+                FlowJs::flow_upper_bound_unless_cycle(
+                    cx,
+                    env,
+                    l,
+                    || Narrowing::Concretize(Rc::new(u.clone())),
+                    |cx| recur(cx, env, trace, bound),
+                )?;
+            }
+        }
+        _ => return concretize_bound(cx, env, trace, l, u, recur),
+    }
+    Ok(true)
 }
 
 /// Runs the React tool `tool` on `l`, a possible type of a component. A polymorphic component is
@@ -8956,11 +9005,10 @@ fn __flow_impl<'cx>(
                 ConcretizationKind::Expose
                     | ConcretizationKind::Instantiate
                     | ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ConcretizeForElem
+                    | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::PropertyKey
-                    | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForUnionResolution
@@ -9431,21 +9479,6 @@ fn __flow_impl<'cx>(
                 |cx| rec_flow(cx, env, trace, (t, u)),
             )?;
         }
-        (
-            NominalT { nominal_type, .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReactKit,
-                ..
-            },
-        ) if let Some(t) = nominal_type.upper_t.as_ref() => {
-            FlowJs::flow_upper_bound_unless_cycle(
-                cx,
-                env,
-                l,
-                || Narrowing::Concretize(Rc::new(u.clone())),
-                |cx| rec_flow(cx, env, trace, (t, u)),
-            )?;
-        }
         // If the type is still in the same file it was defined, we allow it to
         // expose its underlying type information
         (NominalT { nominal_type, .. }, _)
@@ -9555,11 +9588,12 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // An element read may keep the resolved key before rebuilding it loses its identity.
+        // React handles the resolved union here. An element read can keep a matching
+        // indexer key before rebuilding its members loses its identity.
         (
             UnionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForElem,
+                kind: ConcretizationKind::ResolveMembers,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9568,7 +9602,7 @@ fn __flow_impl<'cx>(
         (
             UnionT(r, rep),
             data @ ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForKeys | ConcretizationKind::ConcretizeForElem,
+                kind: ConcretizationKind::ConcretizeForKeys | ConcretizationKind::ResolveMembers,
                 ..
             },
         ) => {
@@ -9585,7 +9619,7 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind: ConcretizationKind::PropertyKey | ConcretizationKind::ConcretizeForReactKit,
+                kind: ConcretizationKind::PropertyKey,
                 collector,
                 ..
             },
@@ -9703,11 +9737,10 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::Distribute
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ObjectSurface
-                    | ConcretizationKind::ConcretizeForElem
+                    | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeAll
-                    | ConcretizationKind::Transform
-                    | ConcretizationKind::ConcretizeForReactKit,
+                    | ConcretizationKind::Transform,
                 ..
             },
         ) => {
@@ -9781,8 +9814,16 @@ fn __flow_impl<'cx>(
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         // A caller can keep or instantiate a polymorphic definition or inspect
-        // a placeholder's bound before collecting it.
+        // a placeholder's bound before collecting it. A polymorphic component
+        // can also be the call signature of an object or interface.
         (
+            DefT(_, deref!(PolyT(_) | ObjT(_) | InstanceT(_))),
+            ConcretizeTData {
+                kind: ConcretizationKind::ResolveMembers,
+                ..
+            },
+        )
+        | (
             DefT(_, deref!(PolyT(_))) | PlaceholderT(_),
             ConcretizeTData {
                 kind:
@@ -9795,7 +9836,7 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::Filter | ConcretizationKind::ConcretizeForReactKit,
+                kind: ConcretizationKind::Filter,
                 collector,
                 ..
             },
@@ -9867,29 +9908,6 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // A callable object whose call is polymorphic is a polymorphic component, which the react
-        // kit instantiates.
-        (
-            DefT(r, callable_def),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReactKit,
-                ..
-            },
-        ) if let Some(id) = callable_def.callable_object_signature()
-            && {
-                let found = cx.find_call(id);
-                match found.deref() {
-                    #[rustfmt::skip]
-                DefT(_, deref!(PolyT(deref!(PolyTData {
-                    t_out: deref!(DefT(_, deref!(FunT(_, _)))), ..
-                })))) => {
-                    let fun_t_repos = type_util::mod_reason_of_t(&|_| r.dupe(), &found);
-                    rec_flow(cx, env, trace, (&fun_t_repos, u))?;
-                    true
-                }
-                    _ => false,
-                }
-            } => {}
 
         // ******************************
         // * functions statics - part A *
@@ -10012,17 +10030,6 @@ fn __flow_impl<'cx>(
             )?;
             rec_flow(cx, env, trace, (&statics, u))?;
         }
-        // The react kit runs its tool on the component from here on.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReactKit,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
 
         // *********************************************************
         // * class types derive instance types (with constructors) *
@@ -10042,7 +10049,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::Distribute | ConcretizationKind::ConcretizeForElem,
+                kind: ConcretizationKind::Distribute | ConcretizationKind::ResolveMembers,
                 collector,
                 ..
             },

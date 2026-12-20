@@ -6334,12 +6334,6 @@ pub enum ConcretizationKind {
     /// bounds and decides how to rebuild unions and intersections. Optional slots and
     /// unions of literals stay intact.
     Transform,
-    /// For a React tool on a component, which instantiates a polymorphic component itself and
-    /// picks among the members of an intersection. Polymorphic types and unions of literals of one
-    /// kind are kept whole, and intersections whole with their members concretized where they
-    /// stand. A type known only through its bound keeps its identity, over each member of a union
-    /// bound.
-    ConcretizeForReactKit,
     /// For the object kit, which goes through the members of a union or an intersection and the
     /// supers of an instance itself, where they were reached: these are kept, a union whole, and
     /// the members of an intersection and a super that is not yet concrete each concretized where
@@ -6359,9 +6353,9 @@ pub enum ConcretizationKind {
     ObjectSurface,
     /// The operand of `keyof` or runtime key enumeration.
     ConcretizeForKeys,
-    /// For the key of an element access. Unions and intersections are kept whole. A union that
-    /// is, as written, the indexer key a read of the access takes its value from is kept as it is.
-    ConcretizeForElem,
+    /// Resolve evaluations and key sets before handing a union to the caller. Map
+    /// intersection members in place and distribute bounded identities over union bounds.
+    ResolveMembers,
     /// The receiver of an element access. Keep intersections and direct literal unions whole.
     ElemReceiver,
     /// Private fields, property writes and conditional property reads keep intersections
@@ -12834,9 +12828,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForObjectKit => {
             "ConcretizeT ConcretizeForObjectKit".to_string()
         }
-        ConcretizationKind::ConcretizeForReactKit => {
-            "ConcretizeT ConcretizeForReactKit".to_string()
-        }
         ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
             "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
         }
@@ -12855,7 +12846,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
         ConcretizationKind::ObjectSurface => "ConcretizeT ObjectSurface".to_string(),
         ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
-        ConcretizationKind::ConcretizeForElem => "ConcretizeT ConcretizeForElem".to_string(),
+        ConcretizationKind::ResolveMembers => "ConcretizeT ResolveMembers".to_string(),
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
         ConcretizationKind::FieldReceiver => "ConcretizeT FieldReceiver".to_string(),
         ConcretizationKind::MethodReceiver => "ConcretizeT MethodReceiver".to_string(),

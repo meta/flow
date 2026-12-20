@@ -1305,10 +1305,7 @@ fn handle_bounded<'cx>(
             Ok(true)
         }
         ConcretizeTData {
-            kind:
-                ConcretizationKind::ConcretizeForReactKit
-                | ConcretizationKind::ConcretizeForObjectKit
-                | ConcretizationKind::ConcretizeForElem,
+            kind: ConcretizationKind::ConcretizeForObjectKit | ConcretizationKind::ResolveMembers,
             ..
         } => {
             if is_concrete(bound) {
@@ -1407,12 +1404,11 @@ pub(super) fn handle_placeholder<'cx>(
         ConcretizeTData {
             kind:
                 ConcretizationKind::AppliedDefinition
-                | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
                 | ConcretizationKind::DistributeBeforePoly
                 | ConcretizationKind::ObjectSurface
                 | ConcretizationKind::ConcretizeForKeys
-                | ConcretizationKind::ConcretizeForElem
+                | ConcretizationKind::ResolveMembers
                 | ConcretizationKind::FieldReceiver
                 | ConcretizationKind::MethodReceiver
                 | ConcretizationKind::ConcretizeForObjRest
@@ -4193,24 +4189,6 @@ pub(super) fn reached_concrete_types<'cx>(
             ReachedItem::Union(_) => None,
         })
         .collect())
-}
-
-pub(super) fn possible_concrete_types_for_react_kit<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForReactKit,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
 }
 
 pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
