@@ -499,11 +499,11 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
     match u {
         // Work has to happen when Empty flows to these types
         ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForMatchArg | ConcretizationKind::Resolve,
+            kind: ConcretizationKind::MatchArg | ConcretizationKind::EvalHead,
             ..
         } => false,
         ConcretizeTData {
-            kind: ConcretizationKind::Instantiate | ConcretizationKind::Whole,
+            kind: ConcretizationKind::ExpandedHead | ConcretizationKind::WholeType,
             ..
         } => false,
         _ => true,
@@ -662,7 +662,7 @@ pub(super) fn seal_generic<'cx>(
     for_each_reached_concrete_type(
         &&seal_head,
         None,
-        ConcretizationKind::Whole,
+        ConcretizationKind::WholeType,
         cx,
         env,
         trace,
@@ -1307,7 +1307,7 @@ fn handle_bounded<'cx>(
         // A match argument keeps its identity. The exhaustiveness check takes its bound apart and
         // puts the identity back on what the patterns leave of it.
         ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForMatchArg,
+            kind: ConcretizationKind::MatchArg,
             collector,
             ..
         } => {
@@ -1320,12 +1320,12 @@ fn handle_bounded<'cx>(
         // A resumed caller takes the bounded type itself. A caller collecting the
         // resolved operands of a destructor needs each bound concrete first.
         ConcretizeTData {
-            kind: ConcretizationKind::Resolve,
+            kind: ConcretizationKind::EvalHead,
             collector,
             ..
         } if env.is_reaching_collector(collector) => Ok(false),
         ConcretizeTData {
-            kind: ConcretizationKind::Resolve,
+            kind: ConcretizationKind::EvalHead,
             ..
         } if !is_concrete(bound) => {
             wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
@@ -1513,7 +1513,7 @@ pub(super) fn filter_nullish<'cx>(
     }
     let ts = concretize_with(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         trace,
@@ -1763,7 +1763,7 @@ pub(super) fn deep_read_only<'cx>(
     }
     let ts = collect_concrete_types(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         Some(trace),
@@ -1962,7 +1962,7 @@ pub(super) fn make_hooklike<'cx>(
     }
     let ts = concretize_with(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         trace,
@@ -2796,7 +2796,7 @@ pub(super) fn get_statics<'cx>(
     let statics = type_collector::TypeCollector::create();
     let instances = concretize_with(
         None,
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
@@ -4027,7 +4027,7 @@ pub(super) fn flow_repositioned_lower<'cx>(
     for_each_reached_concrete_type(
         &&reposition_head,
         None,
-        ConcretizationKind::Whole,
+        ConcretizationKind::WholeType,
         cx,
         env,
         trace,
@@ -4079,7 +4079,7 @@ pub(super) fn flow_to_resolved_upper<'cx>(
     for_each_reached_concrete_type(
         &FlowJs,
         None,
-        ConcretizationKind::Resolve,
+        ConcretizationKind::EvalHead,
         cx,
         env,
         trace,
@@ -4212,7 +4212,7 @@ pub(super) fn possible_concrete_types_for_optional_chain<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         trace,
@@ -4259,7 +4259,7 @@ pub(crate) fn inspect<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     collect_concrete_types(
         None,
-        ConcretizationKind::ConcretizeForInspection,
+        ConcretizationKind::ShallowInspection,
         cx,
         env,
         trace,
@@ -4278,7 +4278,7 @@ pub(crate) fn inspect_reached<'cx>(
     visitor: &dyn Concretizer<'cx>,
 ) -> Result<Vec<Reached>, FlowJsException> {
     reached_concrete_types(
-        ConcretizationKind::ConcretizeForInspection,
+        ConcretizationKind::ShallowInspection,
         cx,
         env,
         trace,
@@ -4351,7 +4351,7 @@ pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(
         None,
-        ConcretizationKind::ConcretizeForEnumExhaustiveCheck,
+        ConcretizationKind::ExhaustiveOperand,
         reason,
         &collector,
     );
@@ -4432,7 +4432,7 @@ pub(super) fn expose<'cx>(
     }
 
     let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, ConcretizationKind::Instantiate, reason, &collector);
+    let u = concretization_use(None, ConcretizationKind::ExpandedHead, reason, &collector);
     dispatch::flow_in_trace(cx, env, None, (t, &u), &ExposeHead)?;
     Ok(type_util::union_of_ts(
         reason.dupe(),
@@ -4508,7 +4508,7 @@ pub(super) fn expose_cjs_export<'cx>(
 
     let env = FlowJsEnv::entry();
     let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, ConcretizationKind::Instantiate, reason, &collector);
+    let u = concretization_use(None, ConcretizationKind::ExpandedHead, reason, &collector);
     dispatch::flow_in_trace(cx, &env, None, (t, &u), &ExposeCjsExport)?;
     Ok(type_util::union_of_ts(
         reason.dupe(),
@@ -4537,7 +4537,7 @@ fn instantiate<'cx>(
     on_head: OnHead,
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, ConcretizationKind::Instantiate, reason, &collector);
+    let u = concretization_use(None, ConcretizationKind::ExpandedHead, reason, &collector);
     dispatch::flow_in_trace(cx, env, trace, (t, &u), &on_head)?;
     Ok(collector.collect_to_vec())
 }
@@ -4593,7 +4593,7 @@ pub(super) fn singleton_concrete_type_for_inspection<'cx>(
     t: &Type,
 ) -> Result<Type, FlowJsException> {
     singleton_concrete_type(
-        ConcretizationKind::ConcretizeForInspection,
+        ConcretizationKind::ShallowInspection,
         cx,
         env,
         trace,
@@ -4644,7 +4644,7 @@ pub(super) fn all_possible_concrete_types<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         None,
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
@@ -4662,7 +4662,7 @@ pub(super) fn possible_concrete_types_for_mixin<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
@@ -5184,7 +5184,7 @@ pub(super) fn get_proto<'cx>(
 ) -> Result<(), FlowJsException> {
     for l in concretize_object(
         None,
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
@@ -5284,7 +5284,7 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
@@ -5326,7 +5326,7 @@ pub(super) fn possible_concrete_types_for_extends<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
@@ -5382,7 +5382,7 @@ pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         trace,
@@ -5401,7 +5401,7 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         trace,
@@ -5488,7 +5488,7 @@ pub(super) fn possible_concrete_types_for_union_resolution<'cx>(
     }
 
     let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, ConcretizationKind::Whole, reason, &collector);
+    let u = concretization_use(None, ConcretizationKind::WholeType, reason, &collector);
     let reached = env.reaching_types(&collector, false);
     dispatch::flow_in_trace(cx, &reached, trace, (t, &u), &&union_resolution_head)?;
     for item in reached.take_reached_types() {
@@ -5610,7 +5610,7 @@ pub(super) fn possible_concrete_types_for_object_assign<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         trace,
@@ -5630,7 +5630,7 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         Some(use_op),
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
@@ -5658,7 +5658,7 @@ pub(super) fn possible_concrete_types_keep_poly<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         trace,
@@ -5723,7 +5723,7 @@ pub(super) fn possible_concrete_types_for_default_props<'cx>(
     for_each_reached_concrete_type(
         &&default_props_head,
         None,
-        ConcretizationKind::Whole,
+        ConcretizationKind::WholeType,
         cx,
         env,
         trace.unwrap_or_else(DepthTrace::dummy_trace),
@@ -5746,7 +5746,7 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Operand,
+        ConcretizationKind::ValueOperand,
         cx,
         env,
         trace,
@@ -5795,7 +5795,7 @@ pub(super) fn reached_concrete_types_for_match_arg<'cx>(
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(
         None,
-        ConcretizationKind::ConcretizeForMatchArg,
+        ConcretizationKind::MatchArg,
         reason_of_t(t),
         &collector,
     );

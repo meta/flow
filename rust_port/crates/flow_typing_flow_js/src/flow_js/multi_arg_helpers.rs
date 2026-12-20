@@ -2005,7 +2005,7 @@ pub(super) fn arr_rest<'cx>(
     let i = index as usize;
     let arrays = concretize_with(
         None,
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         trace,

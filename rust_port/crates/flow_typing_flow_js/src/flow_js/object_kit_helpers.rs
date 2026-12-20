@@ -135,7 +135,7 @@ pub(super) fn object_kit<'cx>(
     for_each_reached_concrete_type(
         &&object_kit_head,
         None,
-        ConcretizationKind::Whole,
+        ConcretizationKind::WholeType,
         cx,
         env,
         trace,

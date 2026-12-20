@@ -1691,7 +1691,7 @@ fn check_against_super_type<'cx>(
 ) -> Result<(), FlowJsException> {
     let trace = DepthTrace::unit_trace();
     let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, ConcretizationKind::ConcretizeAll, reason, &collector);
+    let u = concretization_use(None, ConcretizationKind::FullValue, reason, &collector);
     dispatch::flow_in_trace(cx, env, Some(trace), (super_t, &u), derived)?;
     for t in collector.collect_to_vec() {
         check_concrete_super(cx, env, trace, use_op.dupe(), reason, derived, &t)?;

@@ -831,7 +831,7 @@ impl FlowJs {
         t: &Type,
     ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
         helpers::reached_concrete_types(
-            ConcretizationKind::Whole,
+            ConcretizationKind::WholeType,
             cx,
             env,
             Some(trace),
@@ -1486,7 +1486,7 @@ impl FlowJs {
         // would let a prefix of the union stand for the entire input.
         helpers::concretize_with(
             None,
-            ConcretizationKind::Operand,
+            ConcretizationKind::ValueOperand,
             cx,
             env,
             Some(DepthTrace::dummy_trace()),
@@ -1575,7 +1575,7 @@ impl FlowJs {
         }
         let u = ConcretizeTData {
             reason: reason.dupe(),
-            kind: ConcretizationKind::Operand,
+            kind: ConcretizationKind::ValueOperand,
             use_op: None,
             seen,
             collector: type_collector::TypeCollector::create(),
@@ -2083,7 +2083,8 @@ impl FlowJs {
     ) -> Result<(Type, bool), FlowJsException> {
         let collector = type_collector::TypeCollector::create();
         let reason = reason_of_t(t);
-        let u = helpers::concretization_use(None, ConcretizationKind::Operand, reason, &collector);
+        let u =
+            helpers::concretization_use(None, ConcretizationKind::ValueOperand, reason, &collector);
         helpers::flow(
             cx,
             &FlowJsEnv::entry(),

@@ -288,7 +288,7 @@ fn eval_destructor_on_possible_types<'cx>(
 ) -> Result<(), FlowJsException> {
     let ts = possible_concrete_types(
         None,
-        ConcretizationKind::Resolve,
+        ConcretizationKind::EvalHead,
         cx,
         env,
         Some(trace),
@@ -1324,7 +1324,7 @@ fn values_of_type<'cx>(
 ) -> Result<(), FlowJsException> {
     for l in concretize_object(
         None,
-        ConcretizationKind::ConcretizeAll,
+        ConcretizationKind::FullValue,
         cx,
         env,
         Some(trace),

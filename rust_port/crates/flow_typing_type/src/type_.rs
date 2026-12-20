@@ -6318,34 +6318,46 @@ pub struct ObjRest {
     pub strictness_kind: TypeStrictnessKind,
 }
 
+/// How far `__flow_impl` concretizes a lower bound, ordered from shallowest to deepest.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConcretizationKind {
-    /// Resolve evaluations and type variables, reposition annotations, and expand type
-    /// applications (unless the visitor stops before them), leaving namespaces, abstract `this`
-    /// and unions for the caller while the expansions are still active.
-    Instantiate,
-    ConcretizeForInspection,
-    ConcretizeForEnumExhaustiveCheck,
-    /// Split unions and map intersection members unless the caller takes them whole.
-    /// Stop before converting values to their statics.
-    Operand,
-    /// A field, element, lookup, call, construction, method or object-rest receiver. Keep
-    /// intersections and optimized literal unions whole where reached, unless the caller needs each literal.
-    ValueReceiver,
-    /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
-    ConcretizeForMatchArg,
-    /// Resolve evaluations and type variables without expanding annotations, applications,
-    /// `this`, unions or intersections. A resumable traversal hands implicit arguments and
-    /// bounded types back to its caller. A collected result follows implicit arguments and
+    /// Stop after resolving `OpenT` and `EvalT`, without expanding annotations, applications,
+    /// `this`, unions, or intersections. A resumable traversal hands implicit arguments and
+    /// bounded types back to its caller; a collected result follows implicit arguments and
     /// waits for a non-concrete bound, retaining `empty`.
-    Resolve,
-    /// Keep unions, intersections, bounded identities and `empty` whole, together with
-    /// the expansion scope and depth where they were reached. Callers choose whether to
-    /// split unions, keep polymorphic definitions, follow bounds or concretize supers.
-    Whole,
-    /// Follow bounds and split unions, keeping intersections with their members
-    /// concretized in place. A caller may keep a type before it expands or is fixed.
-    ConcretizeAll,
+    EvalHead,
+    /// Stop after peeling annotations and expanding `TypeAppT`/`ThisTypeAppT` (unless the
+    /// visitor stops before applications), leaving namespaces, abstract `this`, and unions
+    /// for the caller while the expansions are still active.
+    ExpandedHead,
+    /// Stop after unwrapping namespaces (preserving TS enum namespaces), local opaques, and
+    /// `KeysT`, keeping active tvar and `TypeAppT` cycles intact for shallow inspection.
+    ShallowInspection,
+    /// Stop after `PolyT` and `ClassT(ThisInstanceT)`, keeping unions, intersections,
+    /// bounded identities, and `empty` whole alongside their expansion scope and depth.
+    /// Callers choose whether to split unions, keep polymorphic definitions, follow bounds,
+    /// or concretize supers.
+    WholeType,
+    /// Split unions, concretize intersection members in place, and follow opaque `upper_t`;
+    /// stop before converting values to statics or unwrapping generic bounds.
+    ValueOperand,
+    /// Like `ValueOperand`, but also follow generic and restrictive placeholder bounds and
+    /// substitute `mixed` on any cycle or non-speculative intersection recursion-limit cutoff;
+    /// stop before `RendersT` and prototype builtins.
+    ExhaustiveOperand,
+    /// Split unions and unwrap prototype builtins and structural `RendersT`, keeping bounded
+    /// identities, intersections, nominal/intrinsic `RendersT`, cycles, and explicit `empty`
+    /// intact for `match` exhaustiveness and binding refinement.
+    MatchArg,
+    /// Split unions, concretize intersection members in place, and follow statics, generic
+    /// bounds, `RendersT`, prototype builtins, and template literals; stop before
+    /// receiver-only array, primitive, and deep-read-only conversions.
+    FullValue,
+    /// Full operation receiver for field, element, lookup, call, construction, method, and
+    /// object-rest operations: includes deep-read-only collections, array/primitive boxing,
+    /// `MixedFunction`, and `ReactAbstractComponentT`, keeping intersections and optimized
+    /// literal unions whole where reached.
+    ValueReceiver,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -12754,21 +12766,15 @@ pub fn string_of_use_op_rec(op: &UseOp) -> String {
 
 pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
     match kind {
-        ConcretizationKind::Instantiate => "ConcretizeT Instantiate".to_string(),
-        ConcretizationKind::ConcretizeForInspection => {
-            "ConcretizeT ConcretizeForInspection".to_string()
-        }
-        ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
-            "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
-        }
-        ConcretizationKind::Operand => "ConcretizeT Operand".to_string(),
-        ConcretizationKind::Resolve => "ConcretizeT Resolve".to_string(),
-        ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
-        ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
+        ConcretizationKind::EvalHead => "ConcretizeT EvalHead".to_string(),
+        ConcretizationKind::ExpandedHead => "ConcretizeT ExpandedHead".to_string(),
+        ConcretizationKind::ShallowInspection => "ConcretizeT ShallowInspection".to_string(),
+        ConcretizationKind::WholeType => "ConcretizeT WholeType".to_string(),
+        ConcretizationKind::ValueOperand => "ConcretizeT ValueOperand".to_string(),
+        ConcretizationKind::ExhaustiveOperand => "ConcretizeT ExhaustiveOperand".to_string(),
+        ConcretizationKind::MatchArg => "ConcretizeT MatchArg".to_string(),
+        ConcretizationKind::FullValue => "ConcretizeT FullValue".to_string(),
         ConcretizationKind::ValueReceiver => "ConcretizeT ValueReceiver".to_string(),
-        ConcretizationKind::ConcretizeForMatchArg => {
-            "ConcretizeT ConcretizeForMatchArg".to_string()
-        }
     }
 }
 
