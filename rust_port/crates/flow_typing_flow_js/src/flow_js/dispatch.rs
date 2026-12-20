@@ -669,9 +669,15 @@ fn flow_concrete_dict_key_to_keys<'cx>(
         UnionT(_, rep) => flow_union_members(cx, env, key, rep, use_op, &|cx, env, member, op| {
             member_keys(cx, env, member, op.as_ref().or(use_op))
         }),
-        IntersectionT(_, rep) => {
-            flow_intersection_members(cx, env, rep, reason_op, use_op, &member_keys)
-        }
+        IntersectionT(_, rep) => helpers::try_intersection_members(
+            cx,
+            env,
+            rep,
+            reason_op.loc().dupe(),
+            use_op,
+            None,
+            &member_keys,
+        ),
         // A generic or opaque key comes back with the keys its bound adds.
         _ if helpers::is_narrowed_bounded(cx, key) => keys(cx, env, inner_trace, use_op, key),
         _ => to_string(cx, env, inner_trace, reason_op, None, key, use_op, keys),
@@ -767,9 +773,15 @@ fn concrete_to_string<'cx>(
         UnionT(_, rep) => flow_union_members(cx, env, l, rep, use_op, &|cx, env, member, op| {
             member_to_string(cx, env, member, op.as_ref().or(use_op))
         }),
-        IntersectionT(_, rep) => {
-            flow_intersection_members(cx, env, rep, reason, use_op, &member_to_string)
-        }
+        IntersectionT(_, rep) => helpers::try_intersection_members(
+            cx,
+            env,
+            rep,
+            reason.loc().dupe(),
+            use_op,
+            None,
+            &member_to_string,
+        ),
         _ if helpers::is_narrowed_bounded(cx, l) => out(cx, env, inner_trace, use_op, l),
         NominalT { nominal_type, .. }
             if let Some(t) = flow_js_utils::visible_underlying_t(cx, nominal_type) =>
@@ -857,45 +869,6 @@ pub(super) fn flow_literal_union_members<'cx>(
             .try_for_each(|member| flow_member(cx, env, member, None)),
         Err(e) => Err(e),
     }
-}
-
-/// Runs `flow_member` with the members of the intersection `rep` in turn, until it succeeds for
-/// one, as an intersection flowing into a use with the use op `use_op` does.
-fn flow_intersection_members<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    rep: &InterRep,
-    reason_op: &Reason,
-    use_op: Option<&UseOp>,
-    flow_member: &dyn Fn(
-        &mut Context<'cx>,
-        &FlowJsEnv,
-        &Type,
-        Option<&UseOp>,
-    ) -> Result<(), FlowJsException>,
-) -> Result<(), FlowJsException> {
-    let spec_use_op =
-        use_op.map(|use_op| UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))));
-    let cases: Vec<
-        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
-    > = rep
-        .members_iter()
-        .map(|member| {
-            let spec_use_op = spec_use_op.dupe();
-            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                flow_member(cx, env, member, spec_use_op.as_ref())
-            }) as _
-        })
-        .collect();
-    speculation_kit::try_custom(
-        cx,
-        env,
-        use_op.duped(),
-        None,
-        None,
-        reason_op.loc().dupe(),
-        cases,
-    )
 }
 
 /// Check against `keyof T` rather than the keys of T's bound when the key set
@@ -1401,29 +1374,24 @@ pub(super) fn has_own_prop<'cx>(
             AnyT(_, _) | PlaceholderT(_) => {}
             // A member of an intersection that has the key is enough.
             IntersectionT(_, rep) => {
-                let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
-                let cases: Vec<
-                    Box<
-                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
-                            + '_,
-                    >,
-                > = rep
-                    .members_iter()
-                    .map(|member| {
-                        let spec_use_op = spec_use_op.dupe();
-                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            has_own_prop(cx, env, trace, &spec_use_op, reason_op, member, key)
-                        }) as _
-                    })
-                    .collect();
-                speculation_kit::try_custom(
+                helpers::try_intersection_members(
                     cx,
                     env,
-                    Some(use_op.dupe()),
-                    None,
-                    None,
+                    rep,
                     reason_op.loc().dupe(),
-                    cases,
+                    Some(use_op),
+                    None,
+                    &|cx, env, member, spec_use_op| {
+                        has_own_prop(
+                            cx,
+                            env,
+                            trace,
+                            spec_use_op.unwrap_or(use_op),
+                            reason_op,
+                            member,
+                            key,
+                        )
+                    },
                 )?;
             }
             // A key is a key of a generic whose keys are a generic of their own if it is one of
@@ -2059,43 +2027,36 @@ fn set_prop_on_members<'cx>(
     rep: &InterRep,
     data: &SetPropData,
 ) -> Result<(), FlowJsException> {
-    let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(data.use_op.dupe())));
-    let cases: Vec<
-        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
-    > = rep
-        .members_iter()
-        .map(|member| {
+    let resolve_loc = reason_of_t(obj).loc().dupe();
+    helpers::try_intersection_members(
+        cx,
+        env,
+        rep,
+        data.reason.loc().dupe(),
+        Some(&data.use_op),
+        Some(helpers::IntersectionFallback {
+            specialized_callees: None,
+            on_no_match: Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+                default_resolve::default_resolve_set_prop(resolve_loc, data);
+                Ok(())
+            }),
+        }),
+        &|cx, env, member, spec_use_op| {
             let member_data = SetPropData {
-                use_op: spec_use_op.dupe(),
+                use_op: spec_use_op.unwrap_or(&data.use_op).dupe(),
                 prop_tout: data
                     .prop_tout
                     .as_ref()
                     .map(|_| type_collector::TypeCollector::create()),
                 ..data.clone()
             };
-            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                set_prop(cx, env, Some(trace), member, &member_data)?;
-                if let (Some(member_tout), Some(prop_tout)) =
-                    (&member_data.prop_tout, &data.prop_tout)
-                {
-                    (member_tout.collect_to_vec().into_iter()).for_each(|t| prop_tout.add(t));
-                }
-                Ok(())
-            }) as _
-        })
-        .collect();
-    let resolve_loc = reason_of_t(obj).loc().dupe();
-    speculation_kit::try_custom(
-        cx,
-        env,
-        Some(data.use_op.dupe()),
-        None,
-        Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
-            default_resolve::default_resolve_set_prop(resolve_loc, data);
+            set_prop(cx, env, Some(trace), member, &member_data)?;
+            if let (Some(member_tout), Some(prop_tout)) = (&member_data.prop_tout, &data.prop_tout)
+            {
+                (member_tout.collect_to_vec().into_iter()).for_each(|t| prop_tout.add(t));
+            }
             Ok(())
-        })),
-        data.reason.loc().dupe(),
-        cases,
+        },
     )
 }
 
@@ -2467,70 +2428,6 @@ fn elem_access_on_members<'cx>(
     rep: &InterRep,
     action: &ElemAction<Cx>,
 ) -> Result<(), FlowJsException> {
-    let spec_use_op = map_elem_object_use_op(action, use_op, |use_op| {
-        UseOp::op(RootUseOp::Speculation(Arc::new(use_op)))
-    });
-    let cases: Vec<
-        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
-    > = rep
-        .members_iter()
-        .map(|member| {
-            let spec_use_op = spec_use_op.dupe();
-            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                recursion_check::check(cx, trace)?;
-                match action {
-                    ElemAction::ReadElem(
-                        deref!(ReadElemData {
-                            id,
-                            from_annot,
-                            skip_optional,
-                            access_iterables,
-                            fallback_loc,
-                            tout,
-                            strictness_kind,
-                        }),
-                    ) => {
-                        let member_tout = type_collector::TypeCollector::create();
-                        let member_action = ElemAction::ReadElem(Box::new(ReadElemData {
-                            id: *id,
-                            from_annot: *from_annot,
-                            skip_optional: *skip_optional,
-                            access_iterables: *access_iterables,
-                            fallback_loc: fallback_loc.dupe(),
-                            tout: member_tout.dupe(),
-                            strictness_kind: *strictness_kind,
-                        }));
-                        elem_access_in_trace(
-                            cx,
-                            env,
-                            trace,
-                            &spec_use_op,
-                            reason,
-                            key_loc,
-                            key,
-                            key_is_concrete,
-                            member,
-                            &member_action,
-                        )?;
-                        (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
-                        Ok(())
-                    }
-                    ElemAction::WriteElem(_) | ElemAction::CallElem(..) => elem_access_in_trace(
-                        cx,
-                        env,
-                        trace,
-                        &spec_use_op,
-                        reason,
-                        key_loc,
-                        key,
-                        key_is_concrete,
-                        member,
-                        action,
-                    ),
-                }
-            }) as _
-        })
-        .collect();
     let obj_reason = reason_of_t(obj);
     let resolve_callee = (obj_reason.dupe(), rep.members_iter().duped().collect());
     let resolve_loc = obj_reason.loc().dupe();
@@ -2538,22 +2435,79 @@ fn elem_access_on_members<'cx>(
         ElemAction::CallElem(reason_call, _) => reason_call.loc().dupe(),
         ElemAction::ReadElem(..) | ElemAction::WriteElem(..) => reason.loc().dupe(),
     };
-    speculation_kit::try_custom(
+    let object_use_op = elem_object_use_op(action, use_op);
+    helpers::try_intersection_members(
         cx,
         env,
-        elem_object_use_op(action, use_op),
-        None,
-        Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
-            default_resolve::default_resolve_elem_action(
-                env,
-                Some(&resolve_callee),
-                resolve_loc,
-                action,
-            );
-            Ok(())
-        })),
+        rep,
         no_match_error_loc,
-        cases,
+        object_use_op.as_ref(),
+        Some(helpers::IntersectionFallback {
+            specialized_callees: None,
+            on_no_match: Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
+                default_resolve::default_resolve_elem_action(
+                    env,
+                    Some(&resolve_callee),
+                    resolve_loc,
+                    action,
+                );
+                Ok(())
+            }),
+        }),
+        &|cx, env, member, spec_use_op| {
+            recursion_check::check(cx, trace)?;
+            let member_use_op = spec_use_op.unwrap_or(use_op);
+            match action {
+                ElemAction::ReadElem(
+                    deref!(ReadElemData {
+                        id,
+                        from_annot,
+                        skip_optional,
+                        access_iterables,
+                        fallback_loc,
+                        tout,
+                        strictness_kind,
+                    }),
+                ) => {
+                    let member_tout = type_collector::TypeCollector::create();
+                    let member_action = ElemAction::ReadElem(Box::new(ReadElemData {
+                        id: *id,
+                        from_annot: *from_annot,
+                        skip_optional: *skip_optional,
+                        access_iterables: *access_iterables,
+                        fallback_loc: fallback_loc.dupe(),
+                        tout: member_tout.dupe(),
+                        strictness_kind: *strictness_kind,
+                    }));
+                    elem_access_in_trace(
+                        cx,
+                        env,
+                        trace,
+                        member_use_op,
+                        reason,
+                        key_loc,
+                        key,
+                        key_is_concrete,
+                        member,
+                        &member_action,
+                    )?;
+                    (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
+                    Ok(())
+                }
+                ElemAction::WriteElem(_) | ElemAction::CallElem(..) => elem_access_in_trace(
+                    cx,
+                    env,
+                    trace,
+                    member_use_op,
+                    reason,
+                    key_loc,
+                    key,
+                    key_is_concrete,
+                    member,
+                    action,
+                ),
+            }
+        },
     )
 }
 
@@ -2563,18 +2517,6 @@ fn elem_object_use_op(action: &ElemAction<Cx>, use_op: &UseOp) -> Option<UseOp> 
     match action {
         ElemAction::ReadElem(..) | ElemAction::WriteElem(..) => Some(use_op.dupe()),
         ElemAction::CallElem(..) => None,
-    }
-}
-
-/// `use_op` changed by `f` where `elem_object_use_op` sees it, and as it is elsewhere.
-fn map_elem_object_use_op(
-    action: &ElemAction<Cx>,
-    use_op: &UseOp,
-    f: impl FnOnce(UseOp) -> UseOp,
-) -> UseOp {
-    match elem_object_use_op(action, use_op) {
-        Some(use_op) => f(use_op),
-        None => use_op.dupe(),
     }
 }
 
@@ -6721,31 +6663,22 @@ fn this_specialize_concrete<'cx>(
                 if flow_js_utils::is_inheritable(&concretize, cx, &l)? {
                     this_specialize_constructor(cx, env, trace, &l, this, resume)?;
                 } else {
-                    let members: Vec<Type> = rep.members_iter().duped().collect();
-                    let cases: Vec<
-                        Box<
-                            dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
-                                + '_,
-                        >,
-                    > = members
-                        .iter()
-                        .map(|member| {
-                            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                this_specialize(cx, env, trace, r, this, member, k, resume)
-                            }) as _
-                        })
-                        .collect();
                     let loc = reason_of_t(&l).loc().dupe();
-                    speculation_kit::try_custom(
+                    helpers::try_intersection_members(
                         cx,
                         env,
-                        None,
-                        None,
-                        Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
-                            default_resolve::default_resolve_cont(loc, k)
-                        })),
+                        rep,
                         r.loc().dupe(),
-                        cases,
+                        None,
+                        Some(helpers::IntersectionFallback {
+                            specialized_callees: None,
+                            on_no_match: Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+                                default_resolve::default_resolve_cont(loc, k)
+                            }),
+                        }),
+                        &|cx, env, member, _| {
+                            this_specialize(cx, env, trace, r, this, member, k, resume)
+                        },
                     )?;
                 }
             }
@@ -6860,33 +6793,25 @@ fn for_each_applied_poly<'cx>(
         c,
         |cx, Reached { t, env, trace, .. }| match t.deref() {
             DefT(_, deref!(PolyT(poly))) => k(cx, &env, trace, op, poly),
-            IntersectionT(_, rep) => {
-                let member_op =
-                    VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(op.dupe())));
-                let cases: Vec<
-                    Box<
-                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
-                            + '_,
-                    >,
-                > = rep
-                    .members_iter()
-                    .map(|member| {
-                        let member_op = member_op.dupe();
-                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            for_each_applied_poly(cx, env, trace, reason, &member_op, member, k)
-                        }) as _
-                    })
-                    .collect();
-                speculation_kit::try_custom(
-                    cx,
-                    &env,
-                    Some(op.dupe()),
-                    None,
-                    None,
-                    reason.loc().dupe(),
-                    cases,
-                )
-            }
+            IntersectionT(_, rep) => helpers::try_intersection_members(
+                cx,
+                &env,
+                rep,
+                reason.loc().dupe(),
+                Some(op),
+                None,
+                &|cx, env, member, member_op| {
+                    for_each_applied_poly(
+                        cx,
+                        env,
+                        trace,
+                        reason,
+                        member_op.unwrap_or(op),
+                        member,
+                        k,
+                    )
+                },
+            ),
             _ => Ok(()),
         },
     )
@@ -7196,18 +7121,6 @@ fn react_kit_concrete<'cx>(
             react_kit(cx, env, Some(trace), use_op, reason_op, &t_, tool)
         }
         (IntersectionT(_, rep), _) => {
-            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
-            let cases: Vec<
-                Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
-            > = rep
-                .members_iter()
-                .map(|member| {
-                    let spec_use_op = spec_use_op.dupe();
-                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                        react_kit_concrete(cx, env, trace, &spec_use_op, reason_op, member, tool)
-                    }) as _
-                })
-                .collect();
             let specialized_callees: Vec<SpecializedCallee> = match tool {
                 react::Tool::CreateElement(data) => (data.specialized_component.iter())
                     .chain(&data.specialized_props)
@@ -7216,23 +7129,36 @@ fn react_kit_concrete<'cx>(
                 react::Tool::ConfigCheck { .. } | react::Tool::GetConfig { .. } => vec![],
             };
             let loc = reason_of_t(l).loc().dupe();
-            speculation_kit::try_custom(
+            helpers::try_intersection_members(
                 cx,
                 env,
-                Some(use_op.dupe()),
-                Some(&specialized_callees),
-                Some(Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                    default_resolve::default_resolve_react_tool(
+                rep,
+                reason_op.loc().dupe(),
+                Some(use_op),
+                Some(helpers::IntersectionFallback {
+                    specialized_callees: Some(&specialized_callees),
+                    on_no_match: Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        default_resolve::default_resolve_react_tool(
+                            cx,
+                            &|cx: &mut Context<'cx>, l_inner, u_inner| {
+                                FlowJs::flow_t_with_env(cx, env, unknown_use(), l_inner, u_inner)
+                            },
+                            loc,
+                            tool,
+                        )
+                    }),
+                }),
+                &|cx, env, member, spec_use_op| {
+                    react_kit_concrete(
                         cx,
-                        &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                            FlowJs::flow_t_with_env(cx, env, unknown_use(), l_inner, u_inner)
-                        },
-                        loc,
+                        env,
+                        trace,
+                        spec_use_op.unwrap_or(use_op),
+                        reason_op,
+                        member,
                         tool,
                     )
-                })),
-                reason_op.loc().dupe(),
-                cases,
+                },
             )
         }
         (UnionT(_, rep), _) => {
@@ -8350,41 +8276,36 @@ fn construct_concrete<'cx>(
         // Each member of an intersection is constructed in turn, until one is constructed without
         // errors. Where none is, the instance is `any`.
         IntersectionT(r, rep) => {
-            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(ctor.use_op.dupe())));
-            let cases = rep
-                .members_iter()
-                .map(|member| {
-                    let spec_use_op = spec_use_op.dupe();
-                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                        let member_tout = type_collector::TypeCollector::create();
-                        construct(
-                            cx,
-                            env,
-                            Some(trace),
-                            member,
-                            &Construct {
-                                use_op: spec_use_op,
-                                tout: member_tout.dupe(),
-                                ..ctor.clone()
-                            },
-                        )?;
-                        (member_tout.collect_to_vec().into_iter()).for_each(|t| ctor.tout.add(t));
-                        Ok(())
-                    }) as _
-                })
-                .collect();
             let any = any_t::at(AnySource::AnyError(None), r.loc().dupe());
-            speculation_kit::try_custom(
+            helpers::try_intersection_members(
                 cx,
                 env,
-                Some(ctor.use_op.dupe()),
-                None,
-                Some(Box::new(move |_, _| {
-                    ctor.tout.add(any);
-                    Ok(())
-                })),
+                rep,
                 ctor.reason.loc().dupe(),
-                cases,
+                Some(&ctor.use_op),
+                Some(helpers::IntersectionFallback {
+                    specialized_callees: None,
+                    on_no_match: Box::new(move |_, _| {
+                        ctor.tout.add(any);
+                        Ok(())
+                    }),
+                }),
+                &|cx, env, member, spec_use_op| {
+                    let member_tout = type_collector::TypeCollector::create();
+                    construct(
+                        cx,
+                        env,
+                        Some(trace),
+                        member,
+                        &Construct {
+                            use_op: spec_use_op.unwrap_or(&ctor.use_op).dupe(),
+                            tout: member_tout.dupe(),
+                            ..ctor.clone()
+                        },
+                    )?;
+                    (member_tout.collect_to_vec().into_iter()).for_each(|t| ctor.tout.add(t));
+                    Ok(())
+                },
             )
         }
         // Of a union of literals that would all fail alike, a single member is tried first, and if

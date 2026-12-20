@@ -25,7 +25,6 @@ use flow_typing_type::type_::type_collector::TypeCollector;
 use super::helpers::*;
 use super::*;
 use crate::default_resolve;
-use crate::speculation_kit;
 
 impl flow_js_utils::GetPropHelper for FlowJs {
     type R =
@@ -763,80 +762,73 @@ fn private_member_access_on_members<'cx>(
     rep: &inter_rep::InterRep,
     access: &PrivateMemberAccess<Cx>,
 ) -> Result<(), FlowJsException> {
-    let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(access.use_op.dupe())));
-    let cases: Vec<
-        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
-    > = rep
-        .members_iter()
-        .map(|member| {
-            let spec_use_op = spec_use_op.dupe();
-            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                let (action, tout, member_tout) = match &access.action {
-                    PrivateMemberAction::Get(tout) => {
-                        let member_tout = TypeCollector::create();
-                        (
-                            PrivateMemberAction::Get(member_tout.dupe()),
-                            Some(tout),
-                            Some(member_tout),
-                        )
-                    }
-                    PrivateMemberAction::Set {
-                        set_mode,
-                        write_ctx,
-                        tin,
-                        tout,
-                    } => {
-                        let member_tout = tout.as_ref().map(|_| TypeCollector::create());
-                        (
-                            PrivateMemberAction::Set {
-                                set_mode: *set_mode,
-                                write_ctx: *write_ctx,
-                                tin: tin.dupe(),
-                                tout: member_tout.as_ref().duped(),
-                            },
-                            tout.as_ref(),
-                            member_tout,
-                        )
-                    }
-                    PrivateMemberAction::Method { .. } => (access.action.clone(), None, None),
-                };
-                private_member_access(
-                    cx,
-                    env,
-                    Some(trace),
-                    member,
-                    &PrivateMemberAccess {
-                        use_op: spec_use_op,
-                        action,
-                        ..access.clone()
-                    },
-                )?;
-                if let (Some(tout), Some(member_tout)) = (tout, member_tout) {
-                    (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
-                }
-                Ok(())
-            }) as _
-        })
-        .collect();
     let obj_reason = reason_of_t(obj);
     let resolve_callee = (obj_reason.dupe(), rep.members_iter().duped().collect());
     let resolve_loc = obj_reason.loc().dupe();
-    speculation_kit::try_custom(
+    helpers::try_intersection_members(
         cx,
         env,
-        Some(access.use_op.dupe()),
-        None,
-        Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
-            default_resolve::default_resolve_private_member_action(
-                env,
-                Some(&resolve_callee),
-                resolve_loc,
-                &access.action,
-            );
-            Ok(())
-        })),
+        rep,
         access.reason.loc().dupe(),
-        cases,
+        Some(&access.use_op),
+        Some(helpers::IntersectionFallback {
+            specialized_callees: None,
+            on_no_match: Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
+                default_resolve::default_resolve_private_member_action(
+                    env,
+                    Some(&resolve_callee),
+                    resolve_loc,
+                    &access.action,
+                );
+                Ok(())
+            }),
+        }),
+        &|cx, env, member, spec_use_op| {
+            let (action, tout, member_tout) = match &access.action {
+                PrivateMemberAction::Get(tout) => {
+                    let member_tout = TypeCollector::create();
+                    (
+                        PrivateMemberAction::Get(member_tout.dupe()),
+                        Some(tout),
+                        Some(member_tout),
+                    )
+                }
+                PrivateMemberAction::Set {
+                    set_mode,
+                    write_ctx,
+                    tin,
+                    tout,
+                } => {
+                    let member_tout = tout.as_ref().map(|_| TypeCollector::create());
+                    (
+                        PrivateMemberAction::Set {
+                            set_mode: *set_mode,
+                            write_ctx: *write_ctx,
+                            tin: tin.dupe(),
+                            tout: member_tout.as_ref().duped(),
+                        },
+                        tout.as_ref(),
+                        member_tout,
+                    )
+                }
+                PrivateMemberAction::Method { .. } => (access.action.clone(), None, None),
+            };
+            private_member_access(
+                cx,
+                env,
+                Some(trace),
+                member,
+                &PrivateMemberAccess {
+                    use_op: spec_use_op.unwrap_or(&access.use_op).dupe(),
+                    action,
+                    ..access.clone()
+                },
+            )?;
+            if let (Some(tout), Some(member_tout)) = (tout, member_tout) {
+                (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
+            }
+            Ok(())
+        },
     )
 }
 

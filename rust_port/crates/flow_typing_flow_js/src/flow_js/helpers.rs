@@ -79,6 +79,7 @@ use flow_typing_type::type_::RecordCreateData;
 use flow_typing_type::type_::SetPropertyData;
 use flow_typing_type::type_::Specialization;
 use flow_typing_type::type_::SpecializeMode;
+use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::SwitchRefinementCheckData;
 use flow_typing_type::type_::TypeApplicationTarget;
 use flow_typing_type::type_::TypeArgCompatibilityData;
@@ -1124,6 +1125,60 @@ pub(super) fn handle_bounded_sub_t<'cx>(
         }
         _ => Ok(false),
     }
+}
+
+pub(super) struct IntersectionFallback<'a, 'cx> {
+    pub(super) specialized_callees: Option<&'a [SpecializedCallee]>,
+    pub(super) on_no_match:
+        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>,
+}
+
+/// Speculates `flow_member` over each member of the intersection `rep` in turn until one succeeds,
+/// wrapping `use_op` in `RootUseOp::Speculation`. Runs `fallback.on_no_match` when every member
+/// fails.
+pub(super) fn try_intersection_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    rep: &inter_rep::InterRep,
+    reason_loc: ALoc,
+    use_op: Option<&UseOp>,
+    fallback: Option<IntersectionFallback<'_, 'cx>>,
+    flow_member: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &Type,
+        Option<&UseOp>,
+    ) -> Result<(), FlowJsException>,
+) -> Result<(), FlowJsException> {
+    let spec_use_op =
+        use_op.map(|use_op| UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))));
+    let cases: Vec<
+        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
+    > = rep
+        .members_iter()
+        .map(|member| {
+            let spec_use_op = spec_use_op.dupe();
+            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                flow_member(cx, env, member, spec_use_op.as_ref())
+            }) as _
+        })
+        .collect();
+    let (specialized_callees, on_no_match) = match fallback {
+        Some(IntersectionFallback {
+            specialized_callees,
+            on_no_match,
+        }) => (specialized_callees, Some(on_no_match)),
+        None => (None, None),
+    };
+    speculation_kit::try_custom(
+        cx,
+        env,
+        use_op.duped(),
+        specialized_callees,
+        on_no_match,
+        reason_loc,
+        cases,
+    )
 }
 
 /// The action borrowed by one traversal. An intercepted head may resume it synchronously;
@@ -2811,38 +2866,33 @@ pub(super) fn get_statics<'cx>(
                 statics.add(l.dupe());
             }
             TypeInner::IntersectionT(_, rep) => {
-                let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
-                let cases: Vec<
-                    Box<
-                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
-                            + '_,
-                    >,
-                > = rep
-                    .members_iter()
-                    .map(|member| {
-                        let statics = statics.dupe();
-                        let spec_use_op = spec_use_op.dupe();
-                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            get_statics(cx, env, trace, &spec_use_op, reason_op, member)?
-                                .into_iter()
-                                .for_each(|t| statics.add(t));
-                            Ok(())
-                        }) as _
-                    })
-                    .collect();
                 let no_match_statics = statics.dupe();
                 let any = any_t::at(AnySource::AnyError(None), reason_of_t(l).loc().dupe());
-                speculation_kit::try_custom(
+                try_intersection_members(
                     cx,
                     env,
-                    Some(use_op.dupe()),
-                    None,
-                    Some(Box::new(move |_, _| {
-                        no_match_statics.add(any);
-                        Ok(())
-                    })),
+                    rep,
                     reason_op.loc().dupe(),
-                    cases,
+                    Some(use_op),
+                    Some(IntersectionFallback {
+                        specialized_callees: None,
+                        on_no_match: Box::new(move |_, _| {
+                            no_match_statics.add(any);
+                            Ok(())
+                        }),
+                    }),
+                    &|cx, env, member, spec_use_op| {
+                        let member_statics = get_statics(
+                            cx,
+                            env,
+                            trace,
+                            spec_use_op.unwrap_or(use_op),
+                            reason_op,
+                            member,
+                        )?;
+                        member_statics.into_iter().for_each(|t| statics.add(t));
+                        Ok(())
+                    },
                 )?;
             }
             _ => {
@@ -2959,35 +3009,24 @@ pub(super) fn exit_renders<'cx>(
                 )?;
             }
             TypeInner::IntersectionT(_, rep) => {
-                let cases: Vec<
-                    Box<
-                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
-                            + '_,
-                    >,
-                > = rep
-                    .members_iter()
-                    .map(|member| {
-                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            exit_renders(
-                                cx,
-                                env,
-                                DepthTrace::rec_trace(trace),
-                                renders_reason,
-                                member,
-                                short_circuits_any,
-                                flow,
-                            )
-                        }) as _
-                    })
-                    .collect();
-                speculation_kit::try_custom(
+                try_intersection_members(
                     cx,
                     env,
-                    None,
-                    None,
-                    None,
+                    rep,
                     renders_reason.loc().dupe(),
-                    cases,
+                    None,
+                    None,
+                    &|cx, env, member, _| {
+                        exit_renders(
+                            cx,
+                            env,
+                            DepthTrace::rec_trace(trace),
+                            renders_reason,
+                            member,
+                            short_circuits_any,
+                            flow,
+                        )
+                    },
                 )?;
             }
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) if short_circuits_any => {}
