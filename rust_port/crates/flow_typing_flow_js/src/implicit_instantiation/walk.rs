@@ -1481,29 +1481,10 @@ impl<'e> Walker<'e> {
     /// function, class or other definition it stands for, which flows out of the annotated site.
     fn resolve_lower<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
         let first = cx.find_resolved_open_t(t).into_type();
-        let TypeInner::AnnotT(r, inner, use_desc) = first.deref() else {
+        let TypeInner::AnnotT(_r, inner, _use_desc) = first.deref() else {
             return first;
         };
-        let t = cx.find_resolved(inner);
-        let repositioned = match t.deref() {
-            TypeInner::DefT(..) => true,
-            // `typeof f<T>`, which instantiation then repositions at the application.
-            TypeInner::TypeAppT(a) => a.from_value,
-            _ => false,
-        };
-        if !repositioned {
-            return t;
-        }
-        let loc = r.loc().dupe();
-        let annot_loc = r.annot_loc().map(|l| l.dupe());
-        let desc = (*use_desc).then(|| r.desc(false).cloned());
-        type_util::mod_reason_of_t(
-            &|reason: Reason| match &desc {
-                Some(desc) => Reason::new(desc.clone(), loc.dupe()),
-                None => reason.reposition_and_opt_annotate(loc.dupe(), annot_loc.dupe()),
-            },
-            &t,
-        )
+        cx.find_resolved(inner)
     }
 
     /// Walks a position of the given variance. An invariant one is unified, as subtyping does.

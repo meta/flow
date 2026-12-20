@@ -325,12 +325,12 @@ fn multiflow_args<'cx>(
 
             Ok(Vec::from(unused_parlist))
         }
-        Some(FunRestParam(_, loc, rest_param_t)) => {
+        Some(FunRestParam(_, _loc, rest_param_t)) => {
             for (tin, use_op, tout) in &used_pairs {
                 rec_flow_t(cx, env, trace, use_op.dupe(), (tin, tout))?;
             }
             let rest_reason = reason_of_t(rest_param_t);
-            let orig_rest_reason = rest_reason.dupe().reposition(loc.dupe());
+            let orig_rest_reason = rest_reason.dupe();
 
             let mut rev_elems: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam> =
                 flow_data_structure_wrapper::list::FlowOcamlList::new();

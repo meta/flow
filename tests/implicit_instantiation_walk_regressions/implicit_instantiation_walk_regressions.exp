@@ -1208,9 +1208,9 @@ Cannot call `check` because in type argument `TModel`: properties `lineCount` an
        ^^^^^
 
 References:
-   intersection_props.js:3:31
-    3| type Base = {model(): Model | PairModel | null, focus(): void, ...};
-                                     ^^^^^^^^^ [1]
+   intersection_props.js:2:18
+    2| type PairModel = {left: Model, right: Model};
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    intersection_props.js:6:11
     6| interface Lines {
                  ^^^^^ [2]

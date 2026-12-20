@@ -4350,7 +4350,7 @@ fn instantiate_param_type_view(
         .collect();
     match targs {
         Some(targs) => {
-            let reason = type_util::reason_of_t(&view).dupe().reposition(loc.dupe());
+            let reason = type_util::reason_of_t(&view).dupe();
             type_util::typeapp(true, false, reason, view, targs, cx.type_strictness_kind())
         }
         None => {
