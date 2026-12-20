@@ -4313,16 +4313,17 @@ pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
     Ok(collector.collect_to_vec())
 }
 
-/// Resolve evaluations and type variables and reposition annotations, leaving type applications,
-/// unions, intersections and abstract `this` intact.
-pub(super) fn expose<'cx>(
+/// Like `instantiate`, but stops before expanding `TypeAppT`/`ThisTypeAppT` so callers that
+/// recurse over the exposed head without a constraint cache do not loop on recursive applications.
+fn expose_with<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     reason: &Reason,
     t: &Type,
+    on_head: OnHead,
 ) -> Result<Type, FlowJsException> {
-    struct ExposeHead;
-    impl<'cx> Concretizer<'cx> for ExposeHead {
+    struct Expose(OnHead);
+    impl<'cx> Concretizer<'cx> for Expose {
         fn intercept(
             &self,
             cx: &mut Context<'cx>,
@@ -4345,29 +4346,77 @@ pub(super) fn expose<'cx>(
         fn instantiated(
             &self,
             cx: &mut Context<'cx>,
-            _trace: DepthTrace,
+            trace: DepthTrace,
             t: &Type,
             collector: &type_collector::TypeCollector,
         ) -> Option<TailCall> {
-            if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, t)
-                && matches!(bound.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
-                && !leaves_bounded(&bound, &id)
-            {
-                return None;
-            }
-            collector.add(t.dupe());
-            None
+            (self.0)(cx, trace, t, collector)
         }
     }
 
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(None, ConcretizationKind::ExpandedHead, reason, &collector);
-    dispatch::flow_in_trace(cx, env, None, (t, &u), &ExposeHead)?;
+    dispatch::flow_in_trace(cx, env, None, (t, &u), &Expose(on_head))?;
     Ok(type_util::union_of_ts(
         reason.dupe(),
         collector.collect_to_vec(),
         None,
     ))
+}
+
+fn import_export_head<'cx>(
+    cx: &mut Context<'cx>,
+    trace: DepthTrace,
+    t: &Type,
+    collector: &type_collector::TypeCollector,
+) -> Option<TailCall> {
+    match t.deref() {
+        TypeInner::UnionT(_, rep) => {
+            Some(TailCall::Members(rep.dupe(), DepthTrace::rec_trace(trace)))
+        }
+        TypeInner::ThisInstanceT(data) => {
+            let fixed = flow_js_utils::fix_this_instance(
+                cx,
+                data.reason.dupe(),
+                data.reason.dupe(),
+                &data.instance,
+                data.is_this,
+                data.subst_name.dupe(),
+            );
+            Some(TailCall::RecFlow(fixed, None, DepthTrace::rec_trace(trace)))
+        }
+        // Like `empty` itself, a type known only through an empty bound contributes no export.
+        _ if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, t)
+            && matches!(bound.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
+            && !leaves_bounded(&bound, &id) =>
+        {
+            None
+        }
+        _ => {
+            collector.add(t.dupe());
+            None
+        }
+    }
+}
+
+/// Resolve evaluations and type variables and reposition annotations, leaving type applications,
+/// unions, intersections and abstract `this` intact.
+pub(super) fn expose<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Type, FlowJsException> {
+    expose_with(cx, env, reason, t, |cx, _, t, collector| {
+        if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, t)
+            && matches!(bound.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
+            && !leaves_bounded(&bound, &id)
+        {
+            return None;
+        }
+        collector.add(t.dupe());
+        None
+    })
 }
 
 /// CommonJS extracts names from a single export type. Visit the alternatives first: a
@@ -4377,73 +4426,7 @@ pub(super) fn expose_cjs_export<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    struct ExposeCjsExport;
-    impl<'cx> Concretizer<'cx> for ExposeCjsExport {
-        fn intercept(
-            &self,
-            cx: &mut Context<'cx>,
-            env: &FlowJsEnv,
-            trace: DepthTrace,
-            l: &Type,
-            u: &ConcretizeTData,
-            recur: &TypeCont<'cx, '_>,
-        ) -> Result<bool, FlowJsException> {
-            if matches!(
-                l.deref(),
-                TypeInner::ThisTypeAppT(..) | TypeInner::TypeAppT(..)
-            ) {
-                u.collector.add(l.dupe());
-                return Ok(true);
-            }
-            concretize_bound(cx, env, trace, l, u, recur)
-        }
-
-        fn instantiated(
-            &self,
-            cx: &mut Context<'cx>,
-            trace: DepthTrace,
-            t: &Type,
-            collector: &type_collector::TypeCollector,
-        ) -> Option<TailCall> {
-            match t.deref() {
-                TypeInner::UnionT(_, rep) => {
-                    Some(TailCall::Members(rep.dupe(), DepthTrace::rec_trace(trace)))
-                }
-                TypeInner::ThisInstanceT(data) => {
-                    let fixed = flow_js_utils::fix_this_instance(
-                        cx,
-                        data.reason.dupe(),
-                        data.reason.dupe(),
-                        &data.instance,
-                        data.is_this,
-                        data.subst_name.dupe(),
-                    );
-                    Some(TailCall::RecFlow(fixed, None, DepthTrace::rec_trace(trace)))
-                }
-                // Like `empty` itself, a type known only through an empty bound contributes no export.
-                _ if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, t)
-                    && matches!(bound.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
-                    && !leaves_bounded(&bound, &id) =>
-                {
-                    None
-                }
-                _ => {
-                    collector.add(t.dupe());
-                    None
-                }
-            }
-        }
-    }
-
-    let env = FlowJsEnv::entry();
-    let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, ConcretizationKind::ExpandedHead, reason, &collector);
-    dispatch::flow_in_trace(cx, &env, None, (t, &u), &ExposeCjsExport)?;
-    Ok(type_util::union_of_ts(
-        reason.dupe(),
-        collector.collect_to_vec(),
-        None,
-    ))
+    expose_with(cx, &FlowJsEnv::entry(), reason, t, import_export_head)
 }
 
 pub(super) fn singleton_concretize_type_for_imports_exports<'cx>(
@@ -4478,40 +4461,7 @@ pub(super) fn possible_concrete_types_for_imports_exports<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    instantiate(
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-        |cx, trace, t, collector| match t.deref() {
-            TypeInner::UnionT(_, rep) => {
-                Some(TailCall::Members(rep.dupe(), DepthTrace::rec_trace(trace)))
-            }
-            TypeInner::ThisInstanceT(data) => {
-                let fixed = flow_js_utils::fix_this_instance(
-                    cx,
-                    data.reason.dupe(),
-                    data.reason.dupe(),
-                    &data.instance,
-                    data.is_this,
-                    data.subst_name.dupe(),
-                );
-                Some(TailCall::RecFlow(fixed, None, DepthTrace::rec_trace(trace)))
-            }
-            // Like `empty` itself, a type known only through an empty bound contributes no export.
-            _ if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, t)
-                && matches!(bound.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
-                && !leaves_bounded(&bound, &id) =>
-            {
-                None
-            }
-            _ => {
-                collector.add(t.dupe());
-                None
-            }
-        },
-    )
+    instantiate(cx, env, trace, reason, t, import_export_head)
 }
 
 pub(super) fn singleton_concrete_type_for_inspection<'cx>(
