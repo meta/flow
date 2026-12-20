@@ -1018,6 +1018,7 @@ fn eval_mk_non_generic_render_type<'cx>(
     }
     flow_js_utils::render_types::mk_non_generic_render_type(
         cx,
+        type_util::loc_of_t(&t).dupe(),
         reason,
         renders_variant,
         false,

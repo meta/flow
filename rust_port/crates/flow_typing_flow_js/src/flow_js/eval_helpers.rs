@@ -2036,7 +2036,7 @@ fn eval_destructor_inner<'cx>(
                         from_annot: true,
                         skip_optional: false,
                         access_iterables: false,
-                        fallback_loc: element_type_fallback_loc(&use_op, index_type),
+                        fallback_loc: element_type_fallback_loc(&use_op, reason, index_type),
                         tout: tout.dupe(),
                         strictness_kind: cx.type_strictness_kind(),
                     })),
@@ -2519,7 +2519,7 @@ fn eval_optional_indexed_access<'cx>(
                             from_annot: true,
                             skip_optional: false,
                             access_iterables: false,
-                            fallback_loc: element_type_fallback_loc(use_op, key_t),
+                            fallback_loc: element_type_fallback_loc(use_op, reason, key_t),
                             tout: tout.dupe(),
                             strictness_kind: cx.type_strictness_kind(),
                         })),
@@ -2531,7 +2531,7 @@ fn eval_optional_indexed_access<'cx>(
     Ok(())
 }
 
-fn element_type_fallback_loc(use_op: &UseOp, index_type: &Type) -> Option<ALoc> {
+fn element_type_fallback_loc(use_op: &UseOp, reason: &Reason, index_type: &Type) -> Option<ALoc> {
     let mut cur = index_type;
     while let TypeInner::AnnotT(_, inner, _) = cur.deref() {
         cur = inner;
@@ -2549,7 +2549,7 @@ fn element_type_fallback_loc(use_op: &UseOp, index_type: &Type) -> Option<ALoc> 
         match flow_typing_type::type_::root_of_use_op(cur_op) {
             VirtualRootUseOp::Speculation(inner) => cur_op = inner,
             VirtualRootUseOp::IndexedTypeAccess(data) => return Some(data.index_loc.dupe()),
-            _ => return None,
+            _ => return Some(reason.loc().dupe()),
         }
     }
 }

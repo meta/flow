@@ -4623,6 +4623,7 @@ fn convert_render_type_inner<'a>(
                 let is_iterable_for_better_error = is_iterable_fn;
                 let renders_t = flow_js_utils::render_types::mk_non_generic_render_type(
                     cx,
+                    t_ast.loc().0.dupe(),
                     reason,
                     renders_variant,
                     true,

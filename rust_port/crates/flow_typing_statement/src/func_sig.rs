@@ -766,7 +766,12 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
 
     // build return type for void funcs
     let (init_ast, exhaust) = if maybe_implicit_void_return {
-        let loc = type_util::loc_of_t(&return_t).dupe();
+        let loc = if has_return_annot {
+            ret_annot_loc.dupe()
+        } else {
+            type_util::loc_of_t(&return_t).dupe()
+        };
+        let upper_reason = reason::mk_reason(None, loc.dupe());
         let (use_op, void_t, init_ast): (
             UseOp,
             Type,
@@ -782,7 +787,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::Normal,
-                        upper: type_util::reason_of_t(&return_t).dupe(),
+                        upper: upper_reason.dupe(),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: false,
                     },
@@ -810,7 +815,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::Async,
-                        upper: type_util::reason_of_t(&return_t).dupe(),
+                        upper: upper_reason.dupe(),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: false,
                     },
@@ -838,7 +843,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::Generator,
-                        upper: type_util::reason_of_t(&return_t).dupe(),
+                        upper: upper_reason.dupe(),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: false,
                     },
@@ -866,7 +871,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::AsyncGenerator,
-                        upper: type_util::reason_of_t(&return_t).dupe(),
+                        upper: upper_reason.dupe(),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: false,
                     },
@@ -914,7 +919,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::Normal,
-                        upper: type_util::reason_of_t(&return_t).dupe(),
+                        upper: upper_reason.dupe(),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: true,
                     },

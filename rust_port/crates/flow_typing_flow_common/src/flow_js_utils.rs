@@ -12576,7 +12576,6 @@ pub mod render_types {
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::any_t;
     use flow_typing_type::type_::type_collector::TypeCollector;
-    use flow_typing_type::type_util::loc_of_t;
     use flow_typing_type::type_util::union_of_ts;
     use flow_utils_concurrency::job_error::JobError;
     use vec1::Vec1;
@@ -13122,6 +13121,7 @@ pub mod render_types {
 
     pub fn mk_non_generic_render_type<'cx, F, G>(
         cx: &mut Context<'cx>,
+        arg_loc: ALoc,
         reason: Reason,
         renders_variant: RendersVariant,
         force_post_component: bool,
@@ -13141,7 +13141,6 @@ pub mod render_types {
             force_post_component,
             move |cx: &mut Context<'_>| {
                 cx.run_in_signature_tvar_env(|cx| {
-                    let arg_loc = loc_of_t(&t).dupe();
                     normalize_render_type_argument(
                         cx,
                         arg_loc,
