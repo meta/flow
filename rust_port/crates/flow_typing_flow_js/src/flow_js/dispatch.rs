@@ -4848,36 +4848,6 @@ impl<'cx> Concretizer<'cx> for LookupData {
     }
 }
 
-/// Repositions each possible type of `obj` to `reason`, where it is used, and looks the property
-/// of the lookup `data` up in it where it was reached, as `flow_repositioned_lower` flows each into
-/// a use.
-pub(super) fn lookup_repositioned<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    reason: &Reason,
-    obj: &Type,
-    data: &LookupData,
-) -> Result<(), FlowJsException> {
-    helpers::for_each_reached_concrete_type(
-        &&helpers::reposition_head,
-        None,
-        ConcretizationKind::WholeType,
-        cx,
-        env,
-        trace,
-        reason,
-        obj,
-        |cx, Reached { t, env, trace, .. }| match t.deref() {
-            OpenT(tvar) => {
-                let t = cx.resolve_tvar(tvar.id() as i32);
-                lookup_repositioned(cx, &env, trace, reason, &t, data)
-            }
-            _ => lookup(cx, &env, trace, &t, data),
-        },
-    )
-}
-
 /// `lookup` in `l`, a possible type of the object, under the env where it was reached.
 ///
 /// Lookups can be strict or non-strict, as denoted by the presence or absence of strict_obj in
@@ -5818,9 +5788,9 @@ fn method_at<'cx>(
         // * functions statics - part A *
         // ******************************
         #[rustfmt::skip]
-        DefT(reason, deref!(FunT(static_, _)))
+        DefT(_, deref!(FunT(static_, _)))
         | DefT(_, deref!(PolyT(deref!(PolyTData {
-            t_out: deref!(DefT(reason, deref!(FunT(static_, _)))), ..
+            t_out: deref!(DefT(_, deref!(FunT(static_, _)))), ..
         })))) => {
             let method_type = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
@@ -5837,7 +5807,7 @@ fn method_at<'cx>(
                         hint: hint_unavailable(),
                         strictness_kind: cx.type_strictness_kind(),
                     };
-                    get_prop_repositioned(cx, env, trace, reason, static_, &data)
+                    get_prop(cx, env, Some(trace), static_, &data)
                 },
             )?;
             apply_method_action(
@@ -6099,7 +6069,7 @@ fn method_at<'cx>(
                         strictness_kind: cx.type_strictness_kind(),
                     };
                     for static_ in &statics {
-                        get_prop_repositioned(cx, env, trace, reason, static_, &data)?;
+                        get_prop(cx, env, Some(trace), static_, &data)?;
                     }
                     Ok::<(), FlowJsException>(())
                 },
@@ -6453,43 +6423,6 @@ fn collection_property<'cx>(
         _ => return Ok(false),
     }
     Ok(true)
-}
-
-/// Repositions each possible type of `obj` to `reason`, where it is used, and reads the property
-/// of `data` from it where it was reached, as `flow_repositioned_lower` flows each into a use.
-pub(super) fn get_prop_repositioned<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    reason: &Reason,
-    obj: &Type,
-    data: &GetPropTData<Cx>,
-) -> Result<(), FlowJsException> {
-    helpers::for_each_reached_concrete_type(
-        &&helpers::reposition_head,
-        None,
-        ConcretizationKind::WholeType,
-        cx,
-        env,
-        trace,
-        reason,
-        obj,
-        |cx, Reached { t, env, trace, .. }| match t.deref() {
-            // The read of an implicitly instantiated type argument is under its frame.
-            OpenT(tvar) => {
-                let data = GetPropTData {
-                    use_op: UseOp::frame(
-                        VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
-                        data.use_op.dupe(),
-                    ),
-                    ..data.clone()
-                };
-                let t = cx.resolve_tvar(tvar.id() as i32);
-                get_prop_repositioned(cx, &env, trace, reason, &t, &data)
-            }
-            _ => get_prop(cx, &env, Some(trace), &t, data),
-        },
-    )
 }
 
 /// `get_prop` on `l`, a possible type of the object, under the env where it was reached.
@@ -9420,11 +9353,11 @@ fn __flow_impl<'cx>(
         // ******************
         // * process Y ~> U *
         // ******************
-        // Spread and repositioning supply their own implicit type argument frame.
+        // Spread supplies its own implicit type argument frame.
         (
             OpenT(tvar),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueOperand | ConcretizationKind::WholeType,
+                kind: ConcretizationKind::ValueOperand,
                 ..
             },
         ) if tvar.implicit_type_param().is_some()
@@ -9788,7 +9721,7 @@ fn __flow_impl<'cx>(
             }
         }
         (
-            TypeAppT(..) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(..))))),
+            DefT(_, deref!(ClassT(deref!(ThisInstanceT(..))))),
             ConcretizeTData {
                 kind: ConcretizationKind::WholeType,
                 ..
@@ -10276,16 +10209,8 @@ fn __flow_impl<'cx>(
         // ******************************
         // * functions statics - part B *
         // ******************************
-        (DefT(reason, deref!(FunT(static_, _))), _) if visitor.object_like_op(l) => {
-            helpers::flow_repositioned_lower(
-                cx,
-                env,
-                trace,
-                reason,
-                static_,
-                &Cont::Concretize(Rc::new(u.clone())),
-                visitor,
-            )?;
+        (DefT(_, deref!(FunT(static_, _))), _) if visitor.object_like_op(l) => {
+            rec_flow(cx, env, trace, (static_, u))?;
         }
 
         // *****************

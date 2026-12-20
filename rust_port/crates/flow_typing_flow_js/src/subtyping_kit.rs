@@ -7769,10 +7769,9 @@ pub fn rec_sub_t<'cx>(
                             } else {
                                 LookupKind::Strict(l.dupe())
                             };
-                            FlowJs::lookup_repositioned_with_env(
+                            FlowJs::lookup_with_env(
                                 cx, env,
                                 trace,
-                                lreason,
                                 super_,
                                 &LookupData {
                                     reason: ureason.dupe(),
@@ -7805,10 +7804,9 @@ pub fn rec_sub_t<'cx>(
             };
             if let Some((first_propref, _)) = missing_props.first() {
                 let propref = first_propref.clone();
-                FlowJs::lookup_repositioned_with_env(
+                FlowJs::lookup_with_env(
                     cx, env,
                     trace,
-                    lreason,
                     super_,
                     &LookupData {
                         reason: ureason.dupe(),
@@ -8711,18 +8709,10 @@ pub fn rec_sub_t<'cx>(
         // functions statics
         // *********************
         (
-            DefT(reason, deref!(FunT(static_, _))),
+            DefT(_, deref!(FunT(static_, _))),
             AnyT(_, _)
             | PlaceholderT(_),
-        ) => {
-            FlowJs::flow_repositioned_lower_with_env(
-                cx, env,
-                trace,
-                reason,
-                static_,
-                &Cont::Upper(use_op, u.dupe()),
-            )
-        }
+        ) => FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, static_, u),
 
         // *****************
         // class statics

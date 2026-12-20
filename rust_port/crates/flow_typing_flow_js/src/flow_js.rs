@@ -293,17 +293,6 @@ impl FlowJs {
         helpers::flow_t(cx, env, use_op, (t1, t2))
     }
 
-    pub(super) fn flow_repositioned_lower_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        reason: &Reason,
-        t: &Type,
-        cont: &Cont,
-    ) -> Result<(), FlowJsException> {
-        helpers::flow_repositioned_lower(cx, env, trace, reason, t, cont, &FlowJs)
-    }
-
     pub(super) fn flow_to_repositioned_upper_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -327,19 +316,6 @@ impl FlowJs {
         data: &LookupData,
     ) -> Result<(), FlowJsException> {
         dispatch::lookup(cx, env, trace, obj, data)
-    }
-
-    /// Repositions each possible type of `obj` to `reason` and looks the property of the lookup
-    /// `data` up in it (see `dispatch::lookup_repositioned`).
-    pub(super) fn lookup_repositioned_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        reason: &Reason,
-        obj: &Type,
-        data: &LookupData,
-    ) -> Result<(), FlowJsException> {
-        dispatch::lookup_repositioned(cx, env, trace, reason, obj, data)
     }
 
     pub(super) fn rec_flow_t_with_env<'cx>(
