@@ -13,24 +13,23 @@ use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::CommentSyntaxMode;
 use flow_parser::ParseOptions;
 use flow_parser::ast;
+use flow_parser::babel_adapter;
+use flow_parser::babel_adapter::BabelLoweringError;
+use flow_parser::babel_adapter::BabelLoweringOptions;
+use flow_parser::babel_adapter::EnumRuntime;
+pub use flow_parser::babel_adapter::ReactRuntimeTarget;
 use flow_parser::file_key::FileKey;
 use flow_parser::file_key::FileKeyInner;
 use flow_parser::loc::Loc;
 use flow_parser::loc::Position;
 use flow_parser::offset_utils::OffsetTable;
+use flow_parser::strip_flow;
 use flow_parser_utils_output::indented_printer;
 use flow_parser_utils_output::source_map::SourceMap;
 use flow_parser_utils_output::source_map::SourceMapError;
 use serde::Deserialize;
 use serde::Serialize;
 use thiserror::Error;
-
-use crate::babel_adapter;
-use crate::babel_adapter::BabelLoweringError;
-use crate::babel_adapter::BabelLoweringOptions;
-use crate::babel_adapter::EnumRuntime;
-pub use crate::babel_adapter::ReactRuntimeTarget;
-use crate::strip_flow;
 
 /// The module system used to load the emitted code and enum runtime.
 #[derive(Debug, Clone, Copy, Default)]

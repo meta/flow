@@ -30,25 +30,24 @@ use flow_parser::ast::function;
 use flow_parser::ast::statement;
 use flow_parser::ast::statement::StatementInner;
 use flow_parser::ast_visitor::AstVisitor;
+use flow_parser::babel_adapter::BabelLoweringError;
+use flow_parser::babel_adapter::BabelLoweringOptions;
+use flow_parser::babel_adapter::COMPONENT_FUNCTION_FLAG;
+use flow_parser::babel_adapter::COMPONENT_PATTERN_OPTIONAL_FLAG;
+use flow_parser::babel_adapter::COMPONENT_REST_TYPE_ANNOTATION_FLAG;
+use flow_parser::babel_adapter::EnumRuntime;
+use flow_parser::babel_adapter::HOOK_FUNCTION_FLAG;
+use flow_parser::babel_adapter::ReactRuntimeTarget;
+use flow_parser::babel_adapter::component_lowering;
+use flow_parser::babel_adapter::enum_lowering;
+use flow_parser::babel_adapter::match_lowering;
+use flow_parser::babel_adapter::record_lowering;
+use flow_parser::babel_adapter::strip_flow;
 use flow_parser::estree_translator;
 use flow_parser::loc::Loc;
 use flow_parser::offset_utils::OffsetTable;
 use flow_parser_utils_output::js_layout_generator;
 use flow_parser_utils_output::pretty_printer;
-
-use super::BabelLoweringError;
-use super::BabelLoweringOptions;
-use super::COMPONENT_FUNCTION_FLAG;
-use super::COMPONENT_PATTERN_OPTIONAL_FLAG;
-use super::COMPONENT_REST_TYPE_ANNOTATION_FLAG;
-use super::EnumRuntime;
-use super::HOOK_FUNCTION_FLAG;
-use super::ReactRuntimeTarget;
-use super::component_lowering;
-use super::enum_lowering;
-use super::match_lowering;
-use super::record_lowering;
-use super::strip_flow;
 
 type Program = ast::Program<Loc, Loc>;
 
@@ -462,7 +461,7 @@ fn component_lowering_handles_declarations_exports_and_metadata() {
             hook_loc.clone(),
         )
     };
-    let lowered = super::lower_program(
+    let lowered = flow_parser::babel_adapter::lower_program(
         source,
         &program,
         &BabelLoweringOptions {
@@ -694,7 +693,7 @@ fn babel_adapter_honors_enum_option_and_runs_the_complete_pipeline() {
     let source = "enum E {A}\nrecord R {value: number}\ncomponent Foo(value: R) { const record = R {value}; }";
     let program = parse(source);
     let lower = |lower_enums: bool| {
-        super::lower_program(
+        flow_parser::babel_adapter::lower_program(
             source,
             &program,
             &BabelLoweringOptions {
@@ -743,8 +742,8 @@ function Foo({value}: $ReadOnly<{ value: R }>): React.Node {
 fn runnable_erasure_runs_after_existing_runtime_lowerings() {
     let source = "enum E {A}\nrecord R {value: number}\ncomponent Foo(value: R) { return match (value) { const x => R {value: x} }; }";
     assert_eq!(
-        print(&crate::strip_flow::lower_program(
-            &super::lower_program(
+        print(&flow_parser::strip_flow::lower_program(
+            &flow_parser::babel_adapter::lower_program(
                 source,
                 &parse(source),
                 &BabelLoweringOptions {
@@ -808,7 +807,7 @@ fn a_pass_that_lower_program_leaves_out_would_change_nothing() {
             enum_runtime: EnumRuntime::Default,
             react_runtime_target: ReactRuntimeTarget::React19,
         };
-        let ours = super::lower_program(source, &program, &options)
+        let ours = flow_parser::babel_adapter::lower_program(source, &program, &options)
             .unwrap_or_else(|_| panic!("lowering {source}"));
         assert_eq!(
             print_estree(source, &ours.program),

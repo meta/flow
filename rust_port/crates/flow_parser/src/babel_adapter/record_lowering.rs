@@ -10,21 +10,21 @@ use std::sync::Arc;
 
 use dupe::Dupe;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
-use flow_parser::ast;
-use flow_parser::ast::class;
-use flow_parser::ast::expression;
-use flow_parser::ast::expression::ExpressionInner;
-use flow_parser::ast::pattern;
-use flow_parser::ast::statement;
-use flow_parser::ast::statement::StatementInner;
-use flow_parser::ast_builder;
-use flow_parser::ast_visitor;
-use flow_parser::ast_visitor::AstVisitor;
-use flow_parser::loc::Loc;
 
 use super::builders;
 use super::error::BabelLoweringError;
 use super::gen_id::GenId;
+use crate::ast;
+use crate::ast::class;
+use crate::ast::expression;
+use crate::ast::expression::ExpressionInner;
+use crate::ast::pattern;
+use crate::ast::statement;
+use crate::ast::statement::StatementInner;
+use crate::ast_builder;
+use crate::ast_visitor;
+use crate::ast_visitor::AstVisitor;
+use crate::loc::Loc;
 
 type Expr = expression::Expression<Loc, Loc>;
 type Stmt = statement::Statement<Loc, Loc>;
@@ -450,7 +450,7 @@ impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, RecordFound> for RecordFinder {
 }
 
 /// Whether `program` holds anything [`lower_program`] replaces.
-pub(crate) fn holds_record(program: &ast::Program<Loc, Loc>) -> bool {
+pub fn holds_record(program: &ast::Program<Loc, Loc>) -> bool {
     RecordFinder.program(program).is_err()
 }
 

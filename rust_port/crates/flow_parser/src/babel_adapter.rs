@@ -6,22 +6,25 @@
  */
 
 mod builders;
-mod component_lowering;
-mod enum_lowering;
+#[doc(hidden)]
+pub mod component_lowering;
+#[doc(hidden)]
+pub mod enum_lowering;
 mod error;
 mod gen_id;
-mod match_lowering;
-mod record_lowering;
-mod strip_flow;
-
-#[cfg(test)]
-mod tests;
+#[doc(hidden)]
+pub mod match_lowering;
+#[doc(hidden)]
+pub mod record_lowering;
+#[doc(hidden)]
+pub mod strip_flow;
 
 use dupe::Dupe;
 pub use enum_lowering::EnumRuntime;
 pub use error::BabelLoweringError;
-use flow_parser::ast;
-use flow_parser::loc::Loc;
+
+use crate::ast;
+use crate::loc::Loc;
 
 pub struct BabelLoweringOptions {
     pub lower_enums: bool,

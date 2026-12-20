@@ -8,12 +8,13 @@
 use std::sync::Arc;
 
 use dupe::Dupe;
-use flow_parser::ast;
-use flow_parser::ast::expression;
-use flow_parser::ast::expression::ExpressionInner;
-use flow_parser::ast::pattern;
-use flow_parser::ast_builder;
-use flow_parser::loc::Loc;
+
+use crate::ast;
+use crate::ast::expression;
+use crate::ast::expression::ExpressionInner;
+use crate::ast::pattern;
+use crate::ast_builder;
+use crate::loc::Loc;
 
 pub fn identifier(loc: &Loc, name: &str) -> expression::Expression<Loc, Loc> {
     ast_builder::expressions::identifier(Some(loc.dupe()), None, name)

@@ -61,7 +61,7 @@ const [first]: Array<number> = array;
 const instance = new Box<number>(first);
 const result = choose<number>(first) satisfies number;
 "#;
-    let lowered = super::lower_program(&parse(source));
+    let lowered = flow_parser::strip_flow::lower_program(&parse(source));
     assert_eq!(
         print(&lowered),
         r#""use strict";
@@ -108,7 +108,7 @@ export * from "values";
 export default local;
 "#;
     assert_eq!(
-        print(&super::lower_program(&parse(source))),
+        print(&flow_parser::strip_flow::lower_program(&parse(source))),
         r#"import "effects";
 import {} from "empty";
 
@@ -142,7 +142,7 @@ const d = fn!<number>(1);
 const e = obj?.method!<number>(1);
 "#;
     assert_eq!(
-        print(&super::lower_program(&parse(source))),
+        print(&flow_parser::strip_flow::lower_program(&parse(source))),
         r#"class Box
   extends Base {
   empty;
@@ -173,7 +173,7 @@ class Box {
 }
 "#;
     assert_eq!(
-        print(&super::lower_program(&parse(source))),
+        print(&flow_parser::strip_flow::lower_program(&parse(source))),
         r#"let a;
 class Box {
   value;
@@ -199,7 +199,7 @@ export {type T} from "types";
 export = A as Object;
 "#;
     assert_eq!(
-        print(&super::lower_program(&parse(source))),
+        print(&flow_parser::strip_flow::lower_program(&parse(source))),
         r#"const A = require("values");
 var B = A.member;
 export const C = require("exported");
@@ -213,7 +213,7 @@ module.exports = A;
 fn runnable_erasure_removes_jsx_type_arguments_and_erases_nested_values() {
     let source = "const element = <Foo<number> value={value as number} />;";
     assert_eq!(
-        print(&super::lower_program(&parse(source))),
+        print(&flow_parser::strip_flow::lower_program(&parse(source))),
         "const element = <Foo value={value} />;\n"
     );
 }

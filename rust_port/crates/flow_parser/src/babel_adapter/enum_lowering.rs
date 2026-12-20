@@ -10,18 +10,18 @@ use std::sync::Arc;
 
 use dupe::Dupe;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
-use flow_parser::ast;
-use flow_parser::ast::expression;
-use flow_parser::ast::expression::ExpressionInner;
-use flow_parser::ast::statement;
-use flow_parser::ast::statement::StatementInner;
-use flow_parser::ast_builder;
-use flow_parser::ast_visitor;
-use flow_parser::ast_visitor::AstVisitor;
-use flow_parser::loc::Loc;
 
 use super::builders;
 use super::gen_id::GenId;
+use crate::ast;
+use crate::ast::expression;
+use crate::ast::expression::ExpressionInner;
+use crate::ast::statement;
+use crate::ast::statement::StatementInner;
+use crate::ast_builder;
+use crate::ast_visitor;
+use crate::ast_visitor::AstVisitor;
+use crate::loc::Loc;
 
 #[derive(Clone, Dupe)]
 pub enum EnumRuntime {

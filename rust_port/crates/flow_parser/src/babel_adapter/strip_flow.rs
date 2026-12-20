@@ -8,21 +8,21 @@
 use std::sync::Arc;
 
 use dupe::Dupe;
-use flow_parser::ast;
-use flow_parser::ast::class;
-use flow_parser::ast::expression;
-use flow_parser::ast::function;
-use flow_parser::ast::pattern;
-use flow_parser::ast::statement;
-use flow_parser::ast::statement::StatementInner;
-use flow_parser::ast::types;
-use flow_parser::ast_builder;
-use flow_parser::ast_utils;
-use flow_parser::ast_visitor;
-use flow_parser::ast_visitor::AstVisitor;
-use flow_parser::loc::Loc;
 
 use super::builders;
+use crate::ast;
+use crate::ast::class;
+use crate::ast::expression;
+use crate::ast::function;
+use crate::ast::pattern;
+use crate::ast::statement;
+use crate::ast::statement::StatementInner;
+use crate::ast::types;
+use crate::ast_builder;
+use crate::ast_utils;
+use crate::ast_visitor;
+use crate::ast_visitor::AstVisitor;
+use crate::loc::Loc;
 
 struct StripFlow {
     // Import-equals declarations and export assignments do not record whether they are inside a

@@ -5,21 +5,26 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+//! Full Flow type erasure for runnable JavaScript emission (distinct from
+//! `babel_adapter`, which lowers Flow syntax while keeping Babel-representable
+//! Flow types).
+
 use std::sync::Arc;
 
 use dupe::Dupe;
-use flow_parser::ast;
-use flow_parser::ast::class;
-use flow_parser::ast::expression;
-use flow_parser::ast::function;
-use flow_parser::ast::pattern;
-use flow_parser::ast::statement;
-use flow_parser::ast::statement::StatementInner;
-use flow_parser::ast::types;
-use flow_parser::ast_builder;
-use flow_parser::ast_visitor;
-use flow_parser::ast_visitor::AstVisitor;
-use flow_parser::loc::Loc;
+
+use crate::ast;
+use crate::ast::class;
+use crate::ast::expression;
+use crate::ast::function;
+use crate::ast::pattern;
+use crate::ast::statement;
+use crate::ast::statement::StatementInner;
+use crate::ast::types;
+use crate::ast_builder;
+use crate::ast_visitor;
+use crate::ast_visitor::AstVisitor;
+use crate::loc::Loc;
 
 struct StripFlow;
 
@@ -529,7 +534,3 @@ impl<'ast> AstVisitor<'ast, Loc> for StripFlow {
 pub fn lower_program(program: &ast::Program<Loc, Loc>) -> ast::Program<Loc, Loc> {
     StripFlow.map_program(program)
 }
-
-#[cfg(test)]
-#[path = "strip_flow_tests.rs"]
-mod tests;

@@ -5,14 +5,24 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_parser::loc::Loc;
-use thiserror::Error;
+use std::fmt;
 
-#[derive(Debug, Error)]
+use crate::loc::Loc;
+
+#[derive(Debug)]
 pub enum BabelLoweringError {
-    #[error("{message}")]
     Syntax { message: String, loc: Loc },
 }
+
+impl fmt::Display for BabelLoweringError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Syntax { message, .. } => write!(f, "{message}"),
+        }
+    }
+}
+
+impl std::error::Error for BabelLoweringError {}
 
 impl BabelLoweringError {
     pub(crate) fn syntax(loc: &Loc, message: impl Into<String>) -> Self {
