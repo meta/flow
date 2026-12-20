@@ -6342,12 +6342,9 @@ pub enum ConcretizationKind {
     /// kept as they are.
     ConcretizeForObjectKit,
     ConcretizeForEnumExhaustiveCheck,
-    /// An operand of an operator or refinement. Split unions and map intersection members
-    /// unless the caller takes them whole. Stop before converting values to their statics.
+    /// Split unions and map intersection members unless the caller takes them whole.
+    /// Stop before converting values to their statics.
     Operand,
-    /// Distribute over unions and concretize intersection members in place. Stop before
-    /// following generic and opaque upper bounds, keeping the bounded type's identity.
-    Distribute,
     /// The operand of `keyof` or runtime key enumeration.
     ConcretizeForKeys,
     /// Resolve evaluations and key sets before handing a union to the caller. Map
@@ -12826,7 +12823,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
         ConcretizationKind::AppliedDefinition => "ConcretizeT AppliedDefinition".to_string(),
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
-        ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
         ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
         ConcretizationKind::ResolveMembers => "ConcretizeT ResolveMembers".to_string(),
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),

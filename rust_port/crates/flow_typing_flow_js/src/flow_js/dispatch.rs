@@ -9763,7 +9763,6 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::DistributeBeforePoly
                     | ConcretizationKind::ConcretizeForEnumExhaustiveCheck
                     | ConcretizationKind::Operand
-                    | ConcretizationKind::Distribute
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::PropertyKey
@@ -9856,7 +9855,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::Operand
-                    | ConcretizationKind::Distribute
                     | ConcretizationKind::ConcretizeAll,
                 ..
             },
@@ -10050,7 +10048,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::Distribute | ConcretizationKind::ResolveMembers,
+                kind: ConcretizationKind::ResolveMembers,
                 collector,
                 ..
             },
@@ -10127,9 +10125,7 @@ fn __flow_impl<'cx>(
                 |cx| rec_flow(cx, env, trace, (t, &u_mod)),
             )?;
         }
-        // ***************************************************************************************
-        // * final shared concretization point for operators, predicates and sentinel prop tests *
-        // ***************************************************************************************
+        // Collect the operand before converting functions and classes to their statics.
         (
             _,
             ConcretizeTData {

@@ -1488,20 +1488,15 @@ impl FlowJs {
                 if intercept(cx, env, trace, l, u, recur)? {
                     return Ok(true);
                 }
-                // Refine an intersection or a polymorphic value as written. A local opaque
-                // still exposes its representation; otherwise refine the opaque itself.
-                let keep = match l.deref() {
-                    TypeInner::IntersectionT(..)
-                    | TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => true,
-                    TypeInner::NominalT { nominal_type, .. } => {
-                        flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
-                    }
-                    _ => false,
-                };
-                if keep {
+                // Refine an intersection or a polymorphic value as written.
+                if matches!(
+                    l.deref(),
+                    TypeInner::IntersectionT(..) | TypeInner::DefT(_, deref!(DefTInner::PolyT(_)))
+                ) {
                     u.collector.add(l.dupe());
+                    return Ok(true);
                 }
-                Ok(keep)
+                Ok(helpers::keep_nominal_operand(cx, l, u))
             },
         )
     }

@@ -5207,6 +5207,29 @@ pub fn add_lower_bound<'cx>(
     }
 }
 
+/// After handling the bound, keep a nominal operand unless its representation
+/// is visible. Local opaque types and custom errors still unwrap in dispatch.
+pub(super) fn keep_nominal_operand(cx: &Context<'_>, l: &Type, u: &ConcretizeTData) -> bool {
+    if let TypeInner::NominalT { nominal_type, .. } = l.deref()
+        && flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
+    {
+        u.collector.add(l.dupe());
+        return true;
+    }
+    false
+}
+
+fn object_operand<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    Ok(concretize_bound(cx, env, trace, l, u, recur)? || keep_nominal_operand(cx, l, u))
+}
+
 pub(super) fn possible_concrete_types_for_object_assign<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -5214,14 +5237,15 @@ pub(super) fn possible_concrete_types_for_object_assign<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::Distribute,
+        ConcretizationKind::Operand,
         cx,
         env,
         trace,
         reason,
         t,
+        &object_operand,
     )
 }
 
@@ -5261,7 +5285,7 @@ pub(super) fn possible_concrete_types_keep_poly<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Distribute,
+        ConcretizationKind::Operand,
         cx,
         env,
         trace,
@@ -5272,7 +5296,7 @@ pub(super) fn possible_concrete_types_keep_poly<'cx>(
                 u.collector.add(l.dupe());
                 return Ok(true);
             }
-            concretize_bound(cx, env, trace, l, u, recur)
+            object_operand(cx, env, trace, l, u, recur)
         },
     )
 }
@@ -5296,7 +5320,7 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Distribute,
+        ConcretizationKind::Operand,
         cx,
         env,
         trace,
@@ -5311,7 +5335,7 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
             }
             // Keep the key's identity over each member of a union bound, but don't
             // distribute an intersection bound.
-            with_bound(
+            let handled = with_bound(
                 cx,
                 env,
                 trace,
@@ -5327,7 +5351,8 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
                         wait_for_concrete_bound(cx, env, trace, reason, bound, id, recur)
                     }
                 },
-            )
+            )?;
+            Ok(handled || keep_nominal_operand(cx, l, u))
         },
     )
 }
