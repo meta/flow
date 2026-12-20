@@ -1806,33 +1806,11 @@ pub(super) fn set_prop<'cx>(
     )
 }
 
-// A public write follows statics, array library types, and the function prototype. A private field
-// needs the class itself to look up the field in the declaring scope.
+// A public write follows statics. A private field needs the class itself to look up the field
+// in the declaring scope.
 impl<'cx> Concretizer<'cx> for SetPropData {
     fn object_like_op(&self, l: &Type) -> bool {
         has_statics(l)
-            || matches!(
-                l.deref(),
-                DefT(_, deref!(ArrT(_) | MixedT(MixedFlavor::MixedFunction, _)))
-            )
-    }
-
-    fn intercept(
-        &self,
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        if matches!(l.deref(), DefT(_, deref!(ArrT(_))))
-            && matches!(&*self.propref, PropRef::Named { name, .. } if name.matches_str("constructor"))
-        {
-            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-            return Ok(true);
-        }
-        concretize_bound(cx, env, trace, l, u, recur)
     }
 }
 
@@ -1947,6 +1925,33 @@ fn set_prop_at<'cx>(
         }
         DefT(_, deref!(ArrT(_))) if matches!(&**propref, PropRef::Named { name, .. } if name.matches_str("constructor")) => {
             Ok(())
+        }
+        DefT(reason, deref!(ArrT(arr))) => {
+            let (arr_t, mod_use_op) = array_library_view(cx, env, reason, arr, Some(use_op));
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => set_prop(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &arr_t,
+                    &SetPropData {
+                        use_op,
+                        ..data.clone()
+                    },
+                ),
+                None => set_prop(cx, env, Some(next_trace), &arr_t, data),
+            }
+        }
+        DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))) => {
+            let fun_proto = Type::new(FunProtoT(lreason.dupe()));
+            set_prop(
+                cx,
+                env,
+                Some(DepthTrace::rec_trace(trace)),
+                &fun_proto,
+                data,
+            )
         }
         DefT(_, deref!(EnumObjectT { enum_info, .. })) => {
             flow_js_utils::add_output_with_env(
@@ -2199,23 +2204,8 @@ impl<'cx> Concretizer<'cx> for ElemAction<Cx> {
 
     fn object_like_op(&self, l: &Type) -> bool {
         match self {
-            // A string read indexes the characters of the string itself; arrays and
-            // deep read-only collections are handled directly in `elem_access_at`.
-            ElemAction::ReadElem(..) => {
-                has_statics(l)
-                    || matches!(
-                        l.deref(),
-                        DefT(_, def)
-                            if !matches!(def.deref(), StrGeneralT(_) | SingletonStrT { .. })
-                                && flow_js_utils::primitive_wrapper(def).is_some()
-                    )
-            }
-            // Writes follow statics without boxing; calls box primitives without reading statics.
-            ElemAction::WriteElem(..) => has_statics(l),
-            ElemAction::CallElem(..) => matches!(
-                l.deref(),
-                DefT(_, def) if flow_js_utils::primitive_wrapper(def).is_some()
-            ),
+            ElemAction::ReadElem(..) | ElemAction::WriteElem(..) => has_statics(l),
+            ElemAction::CallElem(..) => false,
         }
     }
 }
@@ -2370,6 +2360,27 @@ fn elem_access_at<'cx>(
                         action,
                     )
                 },
+            )?;
+        }
+        // A string read indexes the characters of the string itself (handled above); other
+        // primitive reads and primitive element calls box to their builtin wrapper.
+        (DefT(lreason, def), ElemAction::ReadElem(..) | ElemAction::CallElem(..))
+            if let Some(name) = flow_js_utils::primitive_wrapper(def)
+                && (!matches!(action, ElemAction::ReadElem(..))
+                    || !matches!(def.deref(), StrGeneralT(_) | SingletonStrT { .. })) =>
+        {
+            let boxed = helpers::get_builtin_type(cx, env, Some(trace), lreason, None, name)?;
+            elem_access_in_trace(
+                cx,
+                env,
+                DepthTrace::rec_trace(trace),
+                use_op,
+                reason,
+                key_loc,
+                key,
+                key_is_concrete,
+                &boxed,
+                action,
             )?;
         }
         _ => {
@@ -4957,6 +4968,15 @@ fn lookup_at<'cx>(
                 }
             }
         }
+        (DefT(reason, deref!(ArrT(arr))), _) => {
+            let (arr_t, _) = array_library_view(cx, env, reason, arr, None);
+            lookup(cx, env, DepthTrace::rec_trace(trace), &arr_t, data)?;
+        }
+        (DefT(reason, def), _)
+            if let Some(boxed) = primitive_or_mixed_fn_view(cx, env, trace, reason, def)? =>
+        {
+            lookup(cx, env, DepthTrace::rec_trace(trace), &boxed, data)?;
+        }
         // At the end of a prototype chain, when the property is not found, we always try to look
         // it up in the next element in the list try_ts_on_failure. (`__proto__` is a getter/setter
         // on Object.prototype.)
@@ -5505,16 +5525,9 @@ impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
                 Ok(true)
             }
             // A forbidden method is blamed on the property, not the whole call.
-            DefT(_, deref!(ArrT(_) | InstanceT(_))) => collection_property(
-                cx,
-                env,
-                trace,
-                l,
-                u,
-                recur,
-                &self.propref,
-                &self.prop_reason,
-            ),
+            DefT(_, deref!(InstanceT(_))) => {
+                collection_property(cx, env, l, u, &self.propref, &self.prop_reason)
+            }
             _ => Ok(false),
         }
     }
@@ -5989,6 +6002,29 @@ fn method_at<'cx>(
                 },
             )?;
         }
+        DefT(reason, deref!(ArrT(arr))) if !has_constructor_name(propref) => {
+            let (arr_t, mod_use_op) =
+                array_receiver_view(cx, env, reason, arr, Some((reason_lookup, propref, use_op)))?;
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => method(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &arr_t,
+                    &MethodTData {
+                        use_op,
+                        ..data.clone()
+                    },
+                )?,
+                None => method(cx, env, Some(next_trace), &arr_t, data)?,
+            }
+        }
+        DefT(reason, def)
+            if let Some(boxed) = primitive_or_mixed_fn_view(cx, env, trace, reason, def)? =>
+        {
+            method(cx, env, Some(DepthTrace::rec_trace(trace)), &boxed, data)?;
+        }
         _ => {
             flow_js_utils::add_output_with_env(
                 cx,
@@ -6102,10 +6138,8 @@ impl<'cx> Concretizer<'cx> for GetPropTData<Cx> {
             }
             (DefT(_, deref!(ClassT(_))), PropRef::Named { name, .. })
                 if name.matches_str("prototype") => {}
-            (DefT(_, deref!(ArrT(deref!(TupleAT(_))))), PropRef::Named { name, .. })
-                if name.matches_str("length") => {}
-            (DefT(_, deref!(ArrT(_) | InstanceT(_))), _) => {
-                return collection_property(cx, env, trace, l, u, recur, propref, &u.reason);
+            (DefT(_, deref!(InstanceT(_))), _) => {
+                return collection_property(cx, env, l, u, propref, &u.reason);
             }
             _ => return Ok(false),
         }
@@ -6123,26 +6157,179 @@ fn has_constructor_name(propref: &PropRef) -> bool {
     }
 }
 
-/// Properties handled before converting a collection to its library type. A forbidden array
-/// mutator still gets its ordinary type, but only if reporting the error did not fail speculation.
-fn collection_property<'cx>(
+/// Builtin `Array` / `ReadonlyArray` view of an array or tuple type for property and method access.
+fn array_library_view<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    arr: &ArrType,
+    use_op: Option<&UseOp>,
+) -> (Type, Option<UseOp>) {
+    let dro_frame = |dro: &ReactDro| {
+        use_op.map(|use_op| {
+            VirtualUseOp::frame(
+                FrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
+                use_op.dupe(),
+            )
+        })
+    };
+    match arr {
+        ArrayAT(
+            deref!(ArrayATData {
+                elem_t,
+                react_dro: Some(dro),
+                ..
+            }),
+        )
+        | TupleAT(
+            deref!(TupleATData {
+                elem_t,
+                react_dro: Some(dro),
+                ..
+            }),
+        )
+        | ROArrayAT(
+            deref!(ROArrayATData {
+                elem_t,
+                react_dro: Some(dro),
+                ..
+            }),
+        ) => {
+            let dro_elem = mk_react_dro(cx, unknown_use(), dro.clone(), elem_t.dupe());
+            let ro_arr =
+                get_builtin_typeapp(cx, env, reason, Some(true), "ReadonlyArray", vec![dro_elem]);
+            (ro_arr, dro_frame(dro))
+        }
+        ArrayAT(
+            deref!(ArrayATData {
+                elem_t,
+                strictness_kind,
+                ..
+            }),
+        ) => {
+            // The members are those of the builtin `Array` instance, with `this` being the array
+            // type `T[]` of the receiver.
+            let this_t = Type::new(DefT(
+                reason.dupe(),
+                DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
+                    react_dro: None,
+                    elem_t: elem_t.dupe(),
+                    tuple_view: None,
+                    strictness_kind: *strictness_kind,
+                    literal: ArrLiteral::NonLiteral,
+                    fresh: false,
+                }))))),
+            ));
+            let arr_t = Type::new(ThisTypeAppT(Box::new(ThisTypeAppTData {
+                reason: reason.dupe(),
+                this_t,
+                type_: flow_js_utils::lookup_builtin_type_with_env(cx, env, "Array", reason.dupe()),
+                targs: Some(Rc::from([elem_t.dupe()])),
+                kind: ThisTypeAppKind::Value,
+            })));
+            (arr_t, None)
+        }
+        TupleAT(..) | ROArrayAT(..) => {
+            let t = elemt_of_arrtype(arr);
+            let ro_arr = get_builtin_typeapp(cx, env, reason, None, "ReadonlyArray", vec![t]);
+            (ro_arr, None)
+        }
+    }
+}
+
+/// Like [`array_library_view`], but when reading or calling a mutating method on a deep read-only
+/// array, reports `EPropNotReadable` and still exposes the ordinary `Array` view (if reporting did
+/// not fail speculation).
+fn array_receiver_view<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    arr: &ArrType,
+    mutator_check: Option<(&Reason, &PropRef, &UseOp)>,
+) -> Result<(Type, Option<UseOp>), FlowJsException> {
+    if let Some((prop_reason, PropRef::Named { name, .. }, use_op)) = mutator_check
+        && let ArrayAT(arr_data) = arr
+        && let Some(dro) = &arr_data.react_dro
+        && matches!(
+            name.as_str_opt(),
+            Some("fill" | "pop" | "push" | "reverse" | "shift" | "sort" | "splice" | "unshift")
+        )
+    {
+        add_output_with_env(
+            cx,
+            env,
+            ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
+                prop_loc: prop_reason.loc().dupe(),
+                prop_name: Some(name.dupe()),
+                use_op: UseOp::frame(
+                    VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
+                    use_op.dupe(),
+                ),
+            })),
+        )?;
+        let mut unwrapped = arr_data.clone();
+        unwrapped.react_dro = None;
+        return Ok(array_library_view(
+            cx,
+            env,
+            reason,
+            &ArrayAT(unwrapped),
+            Some(use_op),
+        ));
+    }
+    Ok(array_library_view(
+        cx,
+        env,
+        reason,
+        arr,
+        mutator_check.map(|(_, _, use_op)| use_op),
+    ))
+}
+
+/// Builtin wrapper view for primitive values (`String`, `Number`, ...) and `MixedFunction`.
+fn primitive_or_mixed_fn_view<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    reason: &Reason,
+    def: &DefT,
+) -> Result<Option<Type>, FlowJsException> {
+    if let Some(name) = flow_js_utils::primitive_wrapper(def) {
+        return Ok(Some(helpers::get_builtin_type(
+            cx,
+            env,
+            Some(trace),
+            reason,
+            None,
+            name,
+        )?));
+    }
+    if matches!(def.deref(), MixedT(MixedFlavor::MixedFunction, _)) {
+        return Ok(Some(Type::new(FunProtoT(reason.dupe()))));
+    }
+    Ok(None)
+}
+
+/// Reports forbidden mutator accesses on deep read-only Map/Set before converting to the read-only
+/// library type.
+fn collection_property<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
     l: &Type,
     u: &ConcretizeTData,
-    recur: &TypeCont<'cx, '_>,
     propref: &PropRef,
     reason: &Reason,
 ) -> Result<bool, FlowJsException> {
-    if matches!(l.deref(), DefT(_, deref!(ArrT(_)))) && has_constructor_name(propref) {
-        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-        return Ok(true);
-    }
     let (PropRef::Named { name, .. }, Some(use_op)) = (propref, &u.use_op) else {
         return Ok(false);
     };
-    let report = |cx: &mut Context<'cx>, dro: &ReactDro| {
+    if let DefT(_, deref!(InstanceT(instance))) = l.deref()
+        && let Some(dro) = &instance.inst.inst_react_dro
+        && matches!(
+            (&instance.inst.type_args[..], name.as_str_opt()),
+            ([_, _], Some("clear" | "delete" | "set")) | ([_], Some("add" | "clear" | "delete"))
+        )
+    {
         add_output_with_env(
             cx,
             env,
@@ -6154,45 +6341,10 @@ fn collection_property<'cx>(
                     use_op.dupe(),
                 ),
             })),
-        )
-    };
-    match l.deref() {
-        // Only the builtin Map<K, V> and Set<T> arms intercept instances here.
-        DefT(_, deref!(InstanceT(instance)))
-            if let Some(dro) = &instance.inst.inst_react_dro
-                && matches!(
-                    (&instance.inst.type_args[..], name.as_str_opt()),
-                    ([_, _], Some("clear" | "delete" | "set"))
-                        | ([_], Some("add" | "clear" | "delete"))
-                ) =>
-        {
-            report(cx, dro)?
-        }
-        DefT(r, deref!(ArrT(deref!(ArrayAT(arr)))))
-            if let Some(dro) = &arr.react_dro
-                && matches!(
-                    name.as_str_opt(),
-                    Some(
-                        "fill"
-                            | "pop"
-                            | "push"
-                            | "reverse"
-                            | "shift"
-                            | "sort"
-                            | "splice"
-                            | "unshift"
-                    )
-                ) =>
-        {
-            report(cx, dro)?;
-            let mut arr = arr.clone();
-            arr.react_dro = None;
-            let t = Type::new(DefT(r.dupe(), DefT::new(ArrT(Rc::new(ArrayAT(arr))))));
-            recur(cx, env, trace, &t)?;
-        }
-        _ => return Ok(false),
+        )?;
+        return Ok(true);
     }
-    Ok(true)
+    Ok(false)
 }
 
 /// `get_prop` on `l`, a possible type of the object, under the env where it was reached.
@@ -6450,6 +6602,34 @@ fn get_prop_at<'cx>(
                     None => get_prop(cx, env, Some(trace), member, data),
                 },
             )?;
+        }
+        DefT(reason, deref!(ArrT(arr))) => {
+            let (arr_t, mod_use_op) = array_receiver_view(
+                cx,
+                env,
+                reason,
+                arr,
+                Some((&data.reason, &data.propref, &data.use_op)),
+            )?;
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => get_prop(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &arr_t,
+                    &GetPropTData {
+                        use_op,
+                        ..data.clone()
+                    },
+                )?,
+                None => get_prop(cx, env, Some(next_trace), &arr_t, data)?,
+            }
+        }
+        DefT(reason, def)
+            if let Some(boxed) = primitive_or_mixed_fn_view(cx, env, trace, reason, def)? =>
+        {
+            get_prop(cx, env, Some(DepthTrace::rec_trace(trace)), &boxed, data)?;
         }
         _ => {
             flow_js_utils::add_output_with_env(
@@ -9694,7 +9874,7 @@ fn __flow_impl<'cx>(
             ObjProtoT(_)
             | FunProtoT(_)
             | TemplateLiteralT { .. }
-            | DefT(_, deref!(ArrT(_) | ClassT(_) | ReactAbstractComponentT(_) | RendersT(..))),
+            | DefT(_, deref!(ClassT(_) | ReactAbstractComponentT(_) | RendersT(..))),
             ConcretizeTData {
                 kind: ConcretizationKind::ValueReceiver,
                 ..
@@ -9914,143 +10094,6 @@ fn __flow_impl<'cx>(
             };
             let str_t = Type::new(DefT(reason, DefT::new(StrGeneralT(literal_kind))));
             rec_flow(cx, env, trace, (&str_t, u))?;
-        }
-        // **********************
-        // * Array library call *
-        // **********************
-        #[rustfmt::skip]
-        (
-            DefT(reason, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
-                elem_t,
-                react_dro: Some(ReactDro(dro_loc, dro_type)),
-                ..
-            })))))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if visitor.object_like_op(l) => {
-            let dro_elem = mk_react_dro(
-                cx,
-                unknown_use(),
-                ReactDro(dro_loc.dupe(), dro_type.clone()),
-                elem_t.dupe(),
-            );
-            let ro_arr = get_builtin_typeapp(cx, env, reason, Some(true), "ReadonlyArray", vec![dro_elem]);
-            let u_mod = type_util::mod_use_op_of_use_t(
-                |use_op: &UseOp| {
-                    VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
-                        dro_loc.dupe(),
-                        dro_type.clone(),
-                    ))), use_op.dupe())
-                },
-                u,
-            );
-            rec_flow(cx, env, trace, (&ro_arr, &u_mod))?;
-        }
-        #[rustfmt::skip]
-        (
-            DefT(reason, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
-                elem_t, strictness_kind, ..
-            })))))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if visitor.object_like_op(l) => {
-            // The members are those of the builtin `Array` instance, with `this` being the array
-            // type `T[]` of the receiver.
-            let this_t = Type::new(DefT(
-                reason.dupe(),
-                DefT::new(ArrT(Rc::new(ArrayAT(Box::new(
-                    ArrayATData {
-                        react_dro: None,
-                        elem_t: elem_t.dupe(),
-                        tuple_view: None,
-                        strictness_kind: *strictness_kind,
-                        literal: ArrLiteral::NonLiteral,
-                        fresh: false,
-                    },
-                ))))),
-            ));
-            let arr_t = Type::new(ThisTypeAppT(Box::new(ThisTypeAppTData {
-                reason: reason.dupe(),
-                this_t,
-                type_: flow_js_utils::lookup_builtin_type_with_env(cx, env, "Array", reason.dupe()),
-                targs: Some(Rc::from([elem_t.dupe()])),
-                kind: ThisTypeAppKind::Value,
-            })));
-            rec_flow(cx, env, trace, (&arr_t, u))?;
-        }
-        #[rustfmt::skip]
-        (
-            DefT(reason, deref!(ArrT(deref!(
-                TupleAT(deref!(TupleATData {
-                    elem_t, react_dro: Some(ReactDro(dro_loc, dro_type)), ..
-                }))
-                | ROArrayAT(deref!(ROArrayATData {
-                    elem_t, react_dro: Some(ReactDro(dro_loc, dro_type)), ..
-                }))
-            )))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if visitor.object_like_op(l) => {
-            let u_mod = type_util::mod_use_op_of_use_t(
-                |use_op: &UseOp| {
-                    VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
-                            dro_loc.dupe(),
-                            dro_type.clone(),
-                        ))), use_op.dupe())
-                },
-                u,
-            );
-            let dro_elem = mk_react_dro(
-                cx,
-                unknown_use(),
-                ReactDro(dro_loc.dupe(), dro_type.clone()),
-                elem_t.dupe(),
-            );
-            let ro_arr =
-                get_builtin_typeapp(cx, env, reason, Some(true), "ReadonlyArray", vec![dro_elem]);
-            rec_flow(cx, env, trace, (&ro_arr, &u_mod))?;
-        }
-        (
-            DefT(reason, deref!(ArrT(arr @ deref!(TupleAT(..) | ROArrayAT(..))))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if visitor.object_like_op(l) => {
-            let t = elemt_of_arrtype(arr);
-            let ro_arr = get_builtin_typeapp(cx, env, reason, None, "ReadonlyArray", vec![t]);
-            rec_flow(cx, env, trace, (&ro_arr, u))?;
-        }
-        (
-            DefT(reason, def),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if let Some(name) = flow_js_utils::primitive_wrapper(def)
-            && visitor.object_like_op(l) =>
-        {
-            let boxed = helpers::get_builtin_type(cx, env, Some(trace), reason, None, name)?;
-            rec_flow(cx, env, trace, (&boxed, u))?;
-        }
-        // *****************************************************
-        // * Nice error messages for mixed function refinement *
-        // *****************************************************
-        (
-            DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if visitor.object_like_op(l) => {
-            let fun_proto = Type::new(FunProtoT(lreason.dupe()));
-            rec_flow(cx, env, trace, (&fun_proto, u))?;
         }
         (
             _,
