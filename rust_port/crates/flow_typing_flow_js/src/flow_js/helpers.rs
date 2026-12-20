@@ -1245,6 +1245,32 @@ pub(super) fn with_bound<'cx>(
     f(cx, reason, &bound, &id)
 }
 
+/// Distribute a bounded type over a union bound, or wait for a non-concrete bound to resolve.
+pub(super) fn distribute_or_wait_bound<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    cont: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    with_bound(
+        cx,
+        env,
+        trace,
+        l,
+        empty_success(u),
+        cont,
+        |cx, reason, bound, bounded_id| {
+            if is_concrete(bound) {
+                distribute_union(cx, env, trace, reason, bound, bounded_id, cont)
+            } else {
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
+            }
+        },
+    )
+}
+
 pub(super) fn concretize_bound<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1296,16 +1322,6 @@ fn handle_bounded<'cx>(
                 env.add_reached_type(collector, t, trace, u.use_op.dupe());
             }
             Ok(true)
-        }
-        ConcretizeTData {
-            kind: ConcretizationKind::ResolveMembers,
-            ..
-        } => {
-            if is_concrete(bound) {
-                distribute_union(cx, env, trace, reason, bound, bounded_id, cont)
-            } else {
-                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
-            }
         }
         // A resumed caller takes the bounded type itself. A caller collecting the
         // resolved operands of a destructor needs each bound concrete first.
@@ -1368,10 +1384,7 @@ pub(super) fn handle_placeholder<'cx>(
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
         ConcretizeTData {
-            kind:
-                ConcretizationKind::AppliedDefinition
-                | ConcretizationKind::ResolveMembers
-                | ConcretizationKind::ValueReceiver,
+            kind: ConcretizationKind::AppliedDefinition | ConcretizationKind::ValueReceiver,
             ..
         } => {
             let bound = env.placeholder_bound(tvar);

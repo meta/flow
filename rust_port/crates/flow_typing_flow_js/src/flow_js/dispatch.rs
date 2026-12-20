@@ -2792,25 +2792,83 @@ fn elem<'cx>(
         },
         _ => None,
     };
-    for l in concretize_with(
+    struct ElemKeyVisitor<'a> {
+        indexer_key: Option<&'a Type>,
+    }
+    impl<'cx> Concretizer<'cx> for ElemKeyVisitor<'_> {
+        fn intercept(
+            &self,
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            l: &Type,
+            u: &ConcretizeTData,
+            recur: &TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException> {
+            match l.deref() {
+                UnionT(r, rep) => {
+                    if rep.union_kind() == union_rep::UnionKind::OptionalKind {
+                        for member in rep.members_iter() {
+                            recur(cx, env, trace, member)?;
+                        }
+                        return Ok(true);
+                    }
+                    if resolve_union_if_resolvable(cx, env, trace, (l, r, rep), u, recur)? {
+                        return Ok(true);
+                    }
+                    if self
+                        .indexer_key
+                        .is_some_and(|key| concrete_type_eq::eq_with_env(cx, env, l, key))
+                    {
+                        u.collector.add(l.dupe());
+                        return Ok(true);
+                    }
+                    let t = concretize_kept_union(
+                        cx,
+                        env,
+                        trace,
+                        (l, r, rep),
+                        u,
+                        self,
+                        keep_union_member,
+                    )?;
+                    u.collector.add(t);
+                    Ok(true)
+                }
+                PlaceholderT(tvar) if env.restrictive_placeholders() => {
+                    let bound = env.placeholder_bound(tvar);
+                    recur(cx, env, trace, &bound)?;
+                    Ok(true)
+                }
+                GenericT(_) | NominalT { .. } => {
+                    if helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur)? {
+                        return Ok(true);
+                    }
+                    // Keep imported opaque keys intact rather than following `upper_t` at the
+                    // shared `Operand` rule; `elem_at_key` falls back to the bound only when needed.
+                    if let NominalT { nominal_type, .. } = l.deref()
+                        && flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
+                    {
+                        u.collector.add(l.dupe());
+                        return Ok(true);
+                    }
+                    Ok(false)
+                }
+                _ => Ok(false),
+            }
+        }
+    }
+
+    let visitor = ElemKeyVisitor { indexer_key };
+    for l in helpers::collect_concrete_types(
         Some(use_op.dupe()),
-        ConcretizationKind::ResolveMembers,
+        ConcretizationKind::Operand,
         cx,
         env,
         Some(trace),
         reason,
         key,
-        &|cx, env, trace, l, u, recur| match l.deref() {
-            UnionT(..) => {
-                let keep =
-                    indexer_key.is_some_and(|key| concrete_type_eq::eq_with_env(cx, env, l, key));
-                if keep {
-                    u.collector.add(l.dupe());
-                }
-                Ok(keep)
-            }
-            _ => concretize_bound(cx, env, trace, l, u, recur),
-        },
+        &visitor,
     )? {
         elem_at_key(cx, env, trace, use_op, reason, key_loc, &l, obj, action)?;
     }
@@ -7099,7 +7157,7 @@ pub(super) fn react_kit<'cx>(
     };
     for l in concretize_with(
         None,
-        ConcretizationKind::ResolveMembers,
+        ConcretizationKind::Operand,
         cx,
         env,
         Some(trace),
@@ -7123,10 +7181,19 @@ fn react_component<'cx>(
     recur: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     match l.deref() {
-        UnionT(_, rep) if !rep.is_direct_enum_with_tag() => {
-            helpers::flow_all_in_union(cx, env, trace, rep, u, &&react_component)?;
+        UnionT(r, rep) => {
+            if rep.union_kind() == union_rep::UnionKind::OptionalKind {
+                for member in rep.members_iter() {
+                    recur(cx, env, trace, member)?;
+                }
+            } else if resolve_union_if_resolvable(cx, env, trace, (l, r, rep), u, recur)? {
+            } else if !rep.is_direct_enum_with_tag() {
+                helpers::flow_all_in_union(cx, env, trace, rep, u, &&react_component)?;
+            } else {
+                u.collector.add(l.dupe());
+            }
         }
-        UnionT(..) | DefT(_, deref!(PolyT(_))) => u.collector.add(l.dupe()),
+        DefT(_, deref!(PolyT(_))) => u.collector.add(l.dupe()),
         DefT(r, def)
             if let Some(id) = def.callable_object_signature()
                 && let call = cx.find_call(id)
@@ -7136,8 +7203,12 @@ fn react_component<'cx>(
             let component = type_util::mod_reason_of_t(&|_| r.dupe(), &call);
             recur(cx, env, trace, &component)?;
         }
+        PlaceholderT(tvar) if env.restrictive_placeholders() => {
+            let bound = env.placeholder_bound(tvar);
+            recur(cx, env, trace, &bound)?;
+        }
         NominalT { nominal_type, .. } if let Some(bound) = &nominal_type.upper_t => {
-            if !concretize_bound(cx, env, trace, l, u, recur)? {
+            if !helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur)? {
                 FlowJs::flow_upper_bound_unless_cycle(
                     cx,
                     env,
@@ -7147,7 +7218,10 @@ fn react_component<'cx>(
                 )?;
             }
         }
-        _ => return concretize_bound(cx, env, trace, l, u, recur),
+        GenericT(_) | NominalT { .. } => {
+            return helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur);
+        }
+        _ => return Ok(false),
     }
     Ok(true)
 }
@@ -9306,7 +9380,6 @@ fn __flow_impl<'cx>(
             if !matches!(
                 data.kind,
                 ConcretizationKind::Instantiate
-                    | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForUnionResolution
@@ -9747,35 +9820,6 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // React handles the resolved union here. An element read can keep a matching
-        // indexer key before rebuilding its members loses its identity.
-        (
-            UnionT(..),
-            ConcretizeTData {
-                kind: ConcretizationKind::ResolveMembers,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // An element access goes through each member union on its own, as each member flowed into
-        // it before.
-        (
-            UnionT(r, rep),
-            data @ ConcretizeTData {
-                kind: ConcretizationKind::ResolveMembers,
-                ..
-            },
-        ) => {
-            let t = concretize_kept_union(
-                cx,
-                env,
-                trace,
-                (l, r, rep),
-                data,
-                visitor,
-                keep_union_member,
-            )?;
-            data.collector.add(t);
-        }
         // A union of literals of one kind can report one failure for the whole union.
         (
             UnionT(_, rep),
@@ -9810,7 +9854,6 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForEnumExhaustiveCheck
                     | ConcretizationKind::Operand
-                    | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::ConcretizeAll,
                 ..
             },
@@ -9849,13 +9892,14 @@ fn __flow_impl<'cx>(
         // a placeholder's bound before collecting it. A polymorphic component
         // can also be the call signature of an object or interface.
         (
-            DefT(_, deref!(PolyT(_) | ObjT(_) | InstanceT(_))),
+            DefT(_, def),
             ConcretizeTData {
-                kind: ConcretizationKind::ResolveMembers,
+                kind: ConcretizationKind::Operand,
                 ..
             },
-        )
-        | (
+        ) if def.callable_object_signature().is_some()
+            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
+        (
             DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(_))))) | PlaceholderT(_),
             ConcretizeTData {
                 kind: ConcretizationKind::Operand,
@@ -10024,18 +10068,6 @@ fn __flow_impl<'cx>(
                 "React$AbstractComponentStatics",
             )?;
             rec_flow(cx, env, trace, (&statics, u))?;
-        }
-
-        // Keep the type itself before following an opaque upper bound or a generic bound.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ResolveMembers,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
 
         // The object kit concretizes an instance's super where the instance stands.
