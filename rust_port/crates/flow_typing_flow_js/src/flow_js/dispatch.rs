@@ -7072,7 +7072,7 @@ pub(super) fn call<'cx>(
     helpers::for_each_reached_concrete_type(
         &FlowJs,
         Some(call.use_op.dupe()),
-        ConcretizationKind::ConcretizeForCall,
+        ConcretizationKind::Callee,
         cx,
         env,
         trace,
@@ -7603,9 +7603,9 @@ pub(super) fn construct<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        ctor,
         Some(ctor.use_op.dupe()),
-        ConcretizationKind::ConcretizeForConstructor,
+        ConcretizationKind::Callee,
         cx,
         env,
         trace,
@@ -7631,6 +7631,48 @@ pub(super) fn construct<'cx>(
             None => construct_concrete(cx, &env, trace, &l, ctor),
         },
     )
+}
+
+impl<'cx> Concretizer<'cx> for Construct<Cx> {
+    fn intercept(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        // A visible representation is constructed instead of the opaque type.
+        if let NominalT { nominal_type, .. } = l.deref()
+            && flow_js_utils::visible_underlying_t(cx, nominal_type).is_some()
+        {
+            return Ok(false);
+        }
+        // Wait for the bound, but leave it to `construct_concrete` to decide
+        // whether to narrow it or report a non-constructible receiver.
+        if matches!(l.deref(), GenericT(_) | NominalT { .. })
+            && with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |cx, reason, bound, id| {
+                    if is_concrete(bound) {
+                        Ok(false)
+                    } else {
+                        wait_for_concrete_bound(cx, env, trace, reason, bound, id, recur)
+                    }
+                },
+            )?
+        {
+            return Ok(true);
+        }
+        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+        Ok(true)
+    }
 }
 
 enum ConstructorReturn {
@@ -9037,8 +9079,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::ConcretizeForConditional
-                    | ConcretizationKind::ConcretizeForConstructor
-                    | ConcretizationKind::ConcretizeForCall
+                    | ConcretizationKind::Callee
                     | ConcretizationKind::MethodReceiver
             ) =>
         {
@@ -9665,8 +9706,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::FieldReceiver
-                    | ConcretizationKind::ConcretizeForConstructor
-                    | ConcretizationKind::ConcretizeForCall
+                    | ConcretizationKind::Callee
                     | ConcretizationKind::MethodReceiver
                     | ConcretizationKind::ConcretizeForConditional,
                 collector,
@@ -9704,9 +9744,8 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForConditional
-                    | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ConcretizeForCall,
+                    | ConcretizationKind::Callee,
                 collector,
                 ..
             },
@@ -9922,8 +9961,7 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForCall | ConcretizationKind::ConcretizeForConstructor,
+                kind: ConcretizationKind::Callee,
                 collector,
                 ..
             },
@@ -10024,6 +10062,13 @@ fn __flow_impl<'cx>(
             },
         )
         | (
+            ObjProtoT(_) | FunProtoT(_) | TemplateLiteralT { .. } | DefT(_, deref!(RendersT(..))),
+            ConcretizeTData {
+                kind: ConcretizationKind::Callee,
+                ..
+            },
+        )
+        | (
             DefT(_, deref!(ArrT(_))),
             ConcretizeTData {
                 kind: ConcretizationKind::MethodReceiver,
@@ -10049,20 +10094,6 @@ fn __flow_impl<'cx>(
                 "React$AbstractComponentStatics",
             )?;
             rec_flow(cx, env, trace, (&statics, u))?;
-        }
-
-        // *********************************************************
-        // * class types derive instance types (with constructors) *
-        // *********************************************************
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForConstructor,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // Keep the type itself before following an opaque upper bound or a generic bound.
@@ -10573,7 +10604,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::AppliedDefinition
                     | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ConcretizeForCall,
+                    | ConcretizationKind::Callee,
                 collector,
                 ..
             },

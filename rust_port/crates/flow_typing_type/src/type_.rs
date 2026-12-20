@@ -6364,11 +6364,9 @@ pub enum ConcretizationKind {
     /// Public and private method calls take type applications with their original description,
     /// keep bounded receivers as `this`, and try intersections and literal unions where reached.
     MethodReceiver,
-    /// For the class of a construction (`new`). Intersections and unions of literals of one kind
-    /// are kept whole, and so is a type known only through a bound with a construct signature,
-    /// for the construction to narrow its bound. The types are recorded with where they were
-    /// reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForConstructor,
+    /// Calls and constructions instantiate their own polymorphic callees and try intersections
+    /// and optimized literal unions whole, where they were reached.
+    Callee,
     /// Keep opaque keys, direct literal unions and intersections with their members
     /// concretized in place. The conversion narrows bounds and decides whether to
     /// expand key sets and template literals.
@@ -6395,11 +6393,6 @@ pub enum ConcretizationKind {
     /// Keep unions, intersections, bounded identities, bare polymorphic definitions and
     /// `empty` whole, together with the expansion scope and depth where they were reached.
     Whole,
-    /// For the callee of a call, which the call goes on with (`call`): keeps intersections whole,
-    /// with their members as they are, to be called in turn, and unions of literals, whose members
-    /// would all fail alike. The types are recorded with where they
-    /// were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForCall,
     /// Resolve the definition an application names, splitting raw unions and keeping
     /// polymorphic definitions and intersections whole where they were reached.
     AppliedDefinition,
@@ -12837,7 +12830,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForConditional".to_string()
         }
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
-        ConcretizationKind::ConcretizeForCall => "ConcretizeT ConcretizeForCall".to_string(),
         ConcretizationKind::AppliedDefinition => "ConcretizeT AppliedDefinition".to_string(),
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
         ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
@@ -12847,9 +12839,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
         ConcretizationKind::FieldReceiver => "ConcretizeT FieldReceiver".to_string(),
         ConcretizationKind::MethodReceiver => "ConcretizeT MethodReceiver".to_string(),
-        ConcretizationKind::ConcretizeForConstructor => {
-            "ConcretizeT ConcretizeForConstructor".to_string()
-        }
+        ConcretizationKind::Callee => "ConcretizeT Callee".to_string(),
         ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {

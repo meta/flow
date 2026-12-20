@@ -1322,23 +1322,6 @@ fn handle_bounded<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             Ok(true)
         }
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForConstructor,
-            collector,
-            ..
-        } => {
-            if is_concrete(bound) {
-                // `construct` narrows the bound itself, where it runs.
-                if construction_narrows_bound(bound, bounded_id) {
-                    env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-                    Ok(true)
-                } else {
-                    Ok(false)
-                }
-            } else {
-                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
-            }
-        }
         // A resumed caller takes the bounded type itself. A caller collecting the
         // resolved operands of a destructor needs each bound concrete first.
         ConcretizeTData {
@@ -1402,15 +1385,14 @@ pub(super) fn handle_placeholder<'cx>(
         ConcretizeTData {
             kind:
                 ConcretizationKind::AppliedDefinition
-                | ConcretizationKind::ConcretizeForConstructor
+                | ConcretizationKind::Callee
                 | ConcretizationKind::DistributeBeforePoly
                 | ConcretizationKind::ObjectSurface
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ResolveMembers
                 | ConcretizationKind::FieldReceiver
                 | ConcretizationKind::MethodReceiver
-                | ConcretizationKind::ConcretizeForObjRest
-                | ConcretizationKind::ConcretizeForCall,
+                | ConcretizationKind::ConcretizeForObjRest,
             ..
         } => {
             let bound = env.placeholder_bound(tvar);
