@@ -445,10 +445,10 @@ pub(super) fn private_member_access<'cx>(
         PrivateMemberAction::Get(_) | PrivateMemberAction::Set { .. } => {
             ConcretizationKind::FieldReceiver
         }
-        PrivateMemberAction::Method { .. } => ConcretizationKind::ConcretizeForPrivateMethod,
+        PrivateMemberAction::Method { .. } => ConcretizationKind::MethodReceiver,
     };
     for_each_reached_concrete_type(
-        &FlowJs,
+        access,
         Some(access.use_op.dupe()),
         kind,
         cx,
@@ -476,6 +476,29 @@ pub(super) fn private_member_access<'cx>(
             None => private_member_access_of_concrete(cx, &env, trace, &l, access),
         },
     )
+}
+
+impl<'cx> Concretizer<'cx> for PrivateMemberAccess<Cx> {
+    fn intercept(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        // A private method needs a class instance, not the array's library view.
+        if matches!(l.deref(), TypeInner::DefT(_, deref!(DefTInner::ArrT(_)))) {
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            return Ok(true);
+        }
+        concretize_bound(cx, env, trace, l, u, recur)
+    }
+
+    fn primitive_wrapper(&self, _def: &DefTInner) -> Option<&'static str> {
+        None
+    }
 }
 
 /// `private_member_access` on `l`, a possible type of the object, under the env where it was

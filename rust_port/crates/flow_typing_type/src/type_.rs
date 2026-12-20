@@ -6366,11 +6366,9 @@ pub enum ConcretizationKind {
     /// Private fields, property writes and conditional property reads keep intersections
     /// whole where reached. Tests inspect each literal; other accesses keep optimized unions.
     FieldReceiver,
-    /// For the object of a private method call. Intersections and unions of literals are kept
-    /// whole, type applications are taken as method calls take them, and so is a type known only
-    /// through its bound, which the call takes as `this`. The types are recorded with where they
-    /// were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForPrivateMethod,
+    /// Public and private method calls take type applications with their original description,
+    /// keep bounded receivers as `this`, and try intersections and literal unions where reached.
+    MethodReceiver,
     /// For the class of a construction (`new`). Intersections and unions of literals of one kind
     /// are kept whole, and so is a type known only through a bound with a construct signature,
     /// for the construction to narrow its bound. The types are recorded with where they were
@@ -6387,9 +6385,6 @@ pub enum ConcretizationKind {
     /// The receiver of a property read or a step up its prototype chain. Keep intersections
     /// and optimized literal unions whole where they were reached.
     ConcretizeForLookup,
-    /// For the receiver of a method call ([MethodTData]). Keep intersections and unions of
-    /// literals of one kind whole where they were reached, and bounded receivers as `this`.
-    ConcretizeForMethod,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
     /// Keep unions and intersections whole. Collecting the members of a union stops at
@@ -12884,16 +12879,13 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForElem => "ConcretizeT ConcretizeForElem".to_string(),
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
         ConcretizationKind::FieldReceiver => "ConcretizeT FieldReceiver".to_string(),
-        ConcretizationKind::ConcretizeForPrivateMethod => {
-            "ConcretizeT ConcretizeForPrivateMethod".to_string()
-        }
+        ConcretizationKind::MethodReceiver => "ConcretizeT MethodReceiver".to_string(),
         ConcretizationKind::ConcretizeForConstructor => {
             "ConcretizeT ConcretizeForConstructor".to_string()
         }
         ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
         ConcretizationKind::ConcretizeForLookup => "ConcretizeT ConcretizeForLookup".to_string(),
-        ConcretizationKind::ConcretizeForMethod => "ConcretizeT ConcretizeForMethod".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
             "ConcretizeT ConcretizeForMatchArg".to_string()
         }

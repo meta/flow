@@ -1321,10 +1321,7 @@ fn handle_bounded<'cx>(
         // A method takes the bounded type as `this`. The call and the object rest operate on
         // the bound themselves, where the type was reached.
         ConcretizeTData {
-            kind:
-                ConcretizationKind::ConcretizeForObjRest
-                | ConcretizationKind::ConcretizeForMethod
-                | ConcretizationKind::ConcretizeForPrivateMethod,
+            kind: ConcretizationKind::ConcretizeForObjRest | ConcretizationKind::MethodReceiver,
             collector,
             ..
         } => {
@@ -1418,11 +1415,10 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ConcretizeForElem
                 | ConcretizationKind::FieldReceiver
-                | ConcretizationKind::ConcretizeForPrivateMethod
+                | ConcretizationKind::MethodReceiver
                 | ConcretizationKind::ConcretizeForObjRest
                 | ConcretizationKind::ConcretizeForCall
-                | ConcretizationKind::ConcretizeForLookup
-                | ConcretizationKind::ConcretizeForMethod,
+                | ConcretizationKind::ConcretizeForLookup,
             ..
         } => {
             let bound = env.placeholder_bound(tvar);
