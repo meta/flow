@@ -3524,6 +3524,7 @@ pub(super) fn type_app_variance_check<'cx>(
             env,
             ErrorMessage::ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
                 reason_tapp: flow_js_utils::instantiation_kit::type_arg_arity_target(
+                    reason_tapp.loc().dupe(),
                     reason_tapp,
                     t_out,
                 ),
@@ -3585,6 +3586,7 @@ pub(super) fn type_app_variance_check<'cx>(
                         env,
                         ErrorMessage::ETooFewTypeArgs(Box::new(ETooFewTypeArgsData {
                             reason_tapp: flow_js_utils::instantiation_kit::type_arg_arity_target(
+                                reason_tapp.loc().dupe(),
                                 reason_tapp,
                                 t_out,
                             ),

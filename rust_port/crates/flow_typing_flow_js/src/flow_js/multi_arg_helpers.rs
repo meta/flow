@@ -838,10 +838,13 @@ fn resolve_concrete_spread<'cx>(
     }
     let reason = reason_of_t(l);
     let spread_reason = match &resolve_spread_type.rrt_spread_loc {
-        Some(loc) => reason.dupe().reposition(loc.dupe()),
+        Some(loc) => flow_common::reason::mk_reason(reason.desc(false).cloned(), loc.dupe()),
         None => {
             match flow_js_utils::primary_reason_of_use_op(&strip_spread_anchor(use_op.dupe())) {
-                Some(op_reason) => reason.dupe().reposition(op_reason.loc().dupe()),
+                Some(op_reason) => flow_common::reason::mk_reason(
+                    reason.desc(false).cloned(),
+                    op_reason.loc().dupe(),
+                ),
                 None => reason.dupe(),
             }
         }

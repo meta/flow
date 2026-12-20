@@ -4973,7 +4973,8 @@ pub mod instantiation_kit {
             check_type_arg_count(
                 cx,
                 env,
-                &reason_tapp.dupe().reposition(reason_op.loc().dupe()),
+                reason_op.loc().dupe(),
+                reason_tapp,
                 Some(&t),
                 tparams_loc,
                 xs,
@@ -5009,6 +5010,7 @@ pub mod instantiation_kit {
     }
 
     pub fn type_arg_arity_target(
+        loc: ALoc,
         reason_tapp: &Reason,
         t_out: Option<&Type>,
     ) -> flow_common::error_ref::TypeArgArityTarget<ALoc> {
@@ -5028,26 +5030,23 @@ pub mod instantiation_kit {
                 ComponentKind::Nominal(_, name, _) => Some(name.dupe()),
                 ComponentKind::Structural => None,
             };
-            return TypeArgArityTarget::Component(reason_tapp.loc().dupe(), name);
+            return TypeArgArityTarget::Component(loc, name);
         }
-        if reason_tapp.desc(false).is_some() {
-            return TypeArgArityTarget::Reference(reason_tapp.to_error_reference());
+        if let Some(desc) = reason_tapp.desc(false) {
+            return TypeArgArityTarget::Reference(ErrorReference::new(loc, Some(desc.clone())));
         }
         if let Some(t_out) = t_out {
             if let TypeInner::DefT(_, def_t) = t_out.deref()
                 && matches!(def_t.deref(), DefTInner::FunT(..))
             {
-                return TypeArgArityTarget::FunctionType(reason_tapp.loc().dupe());
+                return TypeArgArityTarget::FunctionType(loc);
             }
             if let Some(desc) = type_util::reason_of_t(t_out).desc(false) {
-                return TypeArgArityTarget::Reference(ErrorReference::new(
-                    reason_tapp.loc().dupe(),
-                    Some(desc.clone()),
-                ));
+                return TypeArgArityTarget::Reference(ErrorReference::new(loc, Some(desc.clone())));
             }
-            return TypeArgArityTarget::Type(reason_tapp.loc().dupe());
+            return TypeArgArityTarget::Type(loc);
         }
-        TypeArgArityTarget::FunctionType(reason_tapp.loc().dupe())
+        TypeArgArityTarget::FunctionType(loc)
     }
 
     /// Checks the type arguments of a type application where it is written: their number, and
@@ -5067,6 +5066,7 @@ pub mod instantiation_kit {
         check_type_arg_count(
             cx,
             env,
+            reason_tapp.loc().dupe(),
             reason_tapp,
             t_out,
             tparams_loc,
@@ -5079,11 +5079,12 @@ pub mod instantiation_kit {
         check_bounds::<H>(cx, env, trace, &use_op, &TypeArgCheck::Subtype, xs, &map)
     }
 
-    /// Reports a wrong number of type arguments where they are written, at `reason_tapp`. With
+    /// Reports a wrong number of type arguments where they are written, at `loc`. With
     /// `missing_inferred`, the missing ones are inferred, so only extra ones are reported.
     pub fn check_type_arg_count<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        loc: ALoc,
         reason_tapp: &Reason,
         t_out: Option<&Type>,
         tparams_loc: ALoc,
@@ -5098,7 +5099,7 @@ pub mod instantiation_kit {
                 cx,
                 env,
                 ErrorMessage::ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
-                    reason_tapp: type_arg_arity_target(reason_tapp, t_out),
+                    reason_tapp: type_arg_arity_target(loc, reason_tapp, t_out),
                     arity_loc: tparams_loc,
                     maximum_arity: xs.len() as i32,
                 })),
@@ -5113,7 +5114,7 @@ pub mod instantiation_kit {
                 cx,
                 env,
                 ErrorMessage::ETooFewTypeArgs(Box::new(ETooFewTypeArgsData {
-                    reason_tapp: type_arg_arity_target(reason_tapp, t_out),
+                    reason_tapp: type_arg_arity_target(loc, reason_tapp, t_out),
                     arity_loc: tparams_loc,
                     minimum_arity: poly_minimum_arity(xs) as i32,
                 })),
@@ -11112,7 +11113,7 @@ pub fn propref_for_elem_t_with_env<'cx>(
     use flow_typing_type::type_util::mk_named_prop;
 
     let key_reason = |reason: &Reason| match &key_loc {
-        Some(loc) => reason.dupe().reposition(loc.dupe()),
+        Some(loc) => flow_common::reason::mk_reason(reason.desc(false).cloned(), loc.dupe()),
         None => reason.dupe(),
     };
     let computed = || PropRef::Computed {

@@ -16539,7 +16539,7 @@ fn mk_class<'a>(
     reason: Reason,
     c: &ast::class::Class<ALoc, ALoc>,
 ) -> Result<(Type, ast::class::Class<ALoc, (ALoc, Type)>), CheckExprError> {
-    let def_reason = reason.dupe().reposition(class_loc.dupe());
+    let def_reason = mk_reason(reason.desc(false).cloned(), class_loc.dupe());
     let (class_t, _, class_sig, class_ast_f) =
         mk_class_sig(cx, name_loc, class_loc, InstanceKind::ClassKind, reason, c)?;
     let public_property_map =
@@ -20824,7 +20824,7 @@ fn mk_record<'a>(
     reason: Reason,
     record: &statement::RecordDeclaration<ALoc, ALoc>,
 ) -> Result<(Type, statement::RecordDeclaration<ALoc, (ALoc, Type)>), CheckExprError> {
-    let def_reason = reason.dupe().reposition(record_loc.dupe());
+    let def_reason = mk_reason(reason.desc(false).cloned(), record_loc.dupe());
     let defaulted_props = flow_parser_utils::record_utils::defaulted_props_of_record(record);
     let (t, _, class_sig, record_ast_f) = mk_record_sig(
         cx,
@@ -22069,7 +22069,7 @@ pub fn mk_func_sig<'a>(
         (ast::function::ReturnAnnot::Missing(loc), _)
             if has_nonvoid_return && require_return_annot =>
         {
-            let reason = ret_reason.dupe().reposition(ret_loc.dupe());
+            let reason = mk_reason(ret_reason.desc(false).cloned(), ret_loc.dupe());
             flow_js::add_output_non_speculating(
                 cx,
                 ErrorMessage::EMissingLocalAnnotation {

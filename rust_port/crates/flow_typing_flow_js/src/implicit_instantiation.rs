@@ -863,6 +863,7 @@ fn check_instantiation<'cx>(
                 env,
                 ErrorMessage::ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
                     reason_tapp: flow_js_utils::instantiation_kit::type_arg_arity_target(
+                        reason_tapp.loc().dupe(),
                         reason_tapp,
                         Some(t_out),
                     ),
@@ -882,6 +883,7 @@ fn check_instantiation<'cx>(
                             ErrorMessage::ETooFewTypeArgs(Box::new(ETooFewTypeArgsData {
                                 reason_tapp:
                                     flow_js_utils::instantiation_kit::type_arg_arity_target(
+                                        reason_tapp.loc().dupe(),
                                         reason_tapp,
                                         Some(t_out),
                                     ),
@@ -2090,7 +2092,8 @@ pub mod kit {
             flow_js_utils::instantiation_kit::check_type_arg_count(
                 cx,
                 env,
-                &reason_tapp.dupe().reposition(reason_op.loc().dupe()),
+                reason_op.loc().dupe(),
+                reason_tapp,
                 Some(t_out),
                 tparams_loc.dupe(),
                 tparams,

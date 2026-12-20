@@ -10798,6 +10798,7 @@ fn solve_targs_in_snapshot<'cx>(
             env,
             ErrorMessage::ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
                 reason_tapp: flow_js_utils::instantiation_kit::type_arg_arity_target(
+                    reason_tapp.loc().dupe(),
                     &reason_tapp,
                     Some(poly_body),
                 ),
