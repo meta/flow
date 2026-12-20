@@ -37,3 +37,17 @@ declare opaque type Missing: undefined;
 declare opaque type Wrapped: Missing | number;
 declare const wrapped: Wrapped;
 <Bar baz={wrapped} />; // Error: `Missing` takes the string default
+
+type RecSame<T> = T extends string ? RecSame<T> | RecSame<T> : number;
+function withRecSame<T>(x: RecSame<T>) {
+  <Foo bar={x} />; // OK
+}
+
+type RecBranch<T> = T extends string ? RecBranch<T | null> | RecBranch<T | boolean> : number;
+function withRecBranch<T>(x: RecBranch<T>) {
+  <Foo bar={x} />; // OK
+}
+
+opaque type LocalNonVoid: ?number = number;
+declare const localNonVoid: LocalNonVoid;
+<Bar baz={localNonVoid} />; // OK: local opaque's underlying type is non-void

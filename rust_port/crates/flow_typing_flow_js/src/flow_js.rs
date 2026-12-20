@@ -817,6 +817,16 @@ impl FlowJs {
         )
     }
 
+    pub(super) fn possible_concrete_types_for_default_props_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        reason: &Reason,
+        t: &Type,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        helpers::possible_concrete_types_for_default_props(cx, env, trace, reason, t)
+    }
+
     pub(crate) fn object_spread_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
