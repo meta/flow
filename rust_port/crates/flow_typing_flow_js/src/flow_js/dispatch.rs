@@ -5304,7 +5304,7 @@ pub(super) fn method<'cx>(
     helpers::for_each_reached_concrete_type(
         data,
         Some(data.use_op.dupe()),
-        ConcretizationKind::MethodReceiver,
+        ConcretizationKind::ValueReceiver,
         cx,
         env,
         trace,
@@ -5335,8 +5335,11 @@ pub(super) fn method<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
-    fn object_like_op(&self, _l: &Type) -> bool {
-        true
+    fn object_like_op(&self, l: &Type) -> bool {
+        !matches!(
+            l.deref(),
+            NamespaceT(_) | DefT(_, deref!(FunT(..) | ClassT(_) | ReactAbstractComponentT(_)))
+        )
     }
 
     fn intercept(
@@ -5349,14 +5352,20 @@ impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
         recur: &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException> {
         match l.deref() {
-            GenericT(_) | NominalT { .. } => concretize_bound(cx, env, trace, l, u, recur),
+            // A method keeps a bounded receiver as `this` and distributes its bound in `method_at`.
+            GenericT(_) | NominalT { .. } => {
+                with_bound(cx, env, trace, l, empty_success(u), recur, |_, _, _, _| {
+                    env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                    Ok(true)
+                })
+            }
             // Public calls instantiate their own polymorphic callees in `method_at`.
             DefT(_, deref!(PolyT(_))) => {
                 env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
                 Ok(true)
             }
             // A forbidden method is blamed on the property, not the whole call.
-            _ => collection_property(
+            DefT(_, deref!(ArrT(_) | InstanceT(_))) => collection_property(
                 cx,
                 env,
                 trace,
@@ -5366,6 +5375,7 @@ impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
                 &self.propref,
                 &self.prop_reason,
             ),
+            _ => Ok(false),
         }
     }
 }
@@ -9124,7 +9134,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForUnionResolution
-                    | ConcretizationKind::MethodReceiver
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -9195,7 +9204,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::MethodReceiver
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::ConcretizeForObjRest,
                 ..
@@ -9209,10 +9217,8 @@ fn __flow_impl<'cx>(
             let (_, _, key_t, _) = &inst.type_args[0];
             let (_, _, val_t, _) = &inst.type_args[1];
 
-            if matches!(
-                u.kind,
-                ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver
-            ) && visitor.intercept(cx, env, trace, l, u, &recur)?
+            if matches!(u.kind, ConcretizationKind::ValueReceiver)
+                && visitor.intercept(cx, env, trace, l, u, &recur)?
             {
                 return Ok(None);
             }
@@ -9251,7 +9257,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::MethodReceiver
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::ConcretizeForObjRest,
                 ..
@@ -9263,10 +9268,8 @@ fn __flow_impl<'cx>(
             && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx) =>
         {
             let (_, _, elem_t, _) = &inst.type_args[0];
-            if matches!(
-                u.kind,
-                ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver
-            ) && visitor.intercept(cx, env, trace, l, u, &recur)?
+            if matches!(u.kind, ConcretizationKind::ValueReceiver)
+                && visitor.intercept(cx, env, trace, l, u, &recur)?
             {
                 return Ok(None);
             }
@@ -9369,43 +9372,6 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        (
-            TypeAppT(
-                deref!(TypeAppTData {
-                    reason: reason_tapp,
-                    use_op,
-                    type_,
-                    targs,
-                    from_value,
-                    use_desc,
-                    strictness_kind,
-                }),
-            ),
-            ConcretizeTData {
-                reason: reason_op,
-                kind: ConcretizationKind::MethodReceiver,
-                ..
-            },
-        ) => {
-            let t = mk_typeapp_instance_annot(
-                cx,
-                env,
-                Some(trace),
-                use_op.dupe(),
-                reason_op,
-                reason_tapp,
-                *from_value,
-                Some(*use_desc),
-                type_,
-                targs.dupe(),
-                *strictness_kind,
-            )?;
-            return Ok(Some(TailCall::RecFlow(
-                t,
-                None,
-                DepthTrace::rec_trace(trace),
-            )));
-        }
         // Take the polymorphic definition before it is instantiated.
         (
             DefT(_, deref!(PolyT(_))),
@@ -9718,14 +9684,12 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 collector,
                 ..
             },
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
-            if matches!(u.kind, ConcretizationKind::ValueReceiver)
-                && visitor.intercept(cx, env, trace, l, u, &recur)?
-            {
+            if visitor.intercept(cx, env, trace, l, u, &recur)? {
                 return Ok(None);
             }
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
@@ -9897,10 +9861,7 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::Whole,
+                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::Whole,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9908,16 +9869,6 @@ fn __flow_impl<'cx>(
         // ******************************
         // * functions statics - part A *
         // ******************************
-        (
-            DefT(_, deref!(FunT(..))),
-            ConcretizeTData {
-                kind: ConcretizationKind::MethodReceiver,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
         // As above, the statics of a polymorphic function do not depend on its type
         // parameters, so the function is not instantiated to read them.
         #[rustfmt::skip]
@@ -9994,13 +9945,6 @@ fn __flow_impl<'cx>(
             | DefT(_, deref!(ArrT(_) | ClassT(_) | ReactAbstractComponentT(_) | RendersT(..))),
             ConcretizeTData {
                 kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        )
-        | (
-            DefT(_, deref!(ArrT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::MethodReceiver,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -10117,16 +10061,6 @@ fn __flow_impl<'cx>(
         // *****************
         // * class statics *
         // *****************
-        (
-            DefT(_, deref!(ClassT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::MethodReceiver,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
         (DefT(reason, deref!(ClassT(instance))), _) if visitor.object_like_op(l) => {
             let statics_use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
             for static_ in
@@ -10332,7 +10266,7 @@ fn __flow_impl<'cx>(
                 ..
             })))))),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if visitor.object_like_op(l) => {
@@ -10360,7 +10294,7 @@ fn __flow_impl<'cx>(
                 elem_t, strictness_kind, ..
             })))))),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if visitor.object_like_op(l) => {
@@ -10399,7 +10333,7 @@ fn __flow_impl<'cx>(
                 }))
             )))),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if visitor.object_like_op(l) => {
@@ -10425,7 +10359,7 @@ fn __flow_impl<'cx>(
         (
             DefT(reason, deref!(ArrT(arr @ deref!(TupleAT(..) | ROArrayAT(..))))),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if visitor.object_like_op(l) => {
@@ -10436,10 +10370,7 @@ fn __flow_impl<'cx>(
         (
             DefT(reason, def),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ElemReceiver
-                    | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ValueReceiver,
+                kind: ConcretizationKind::ElemReceiver | ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if let Some(name) = flow_js_utils::primitive_wrapper(def)
@@ -10454,7 +10385,7 @@ fn __flow_impl<'cx>(
         (
             DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if visitor.object_like_op(l) => {
@@ -10483,8 +10414,7 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::AppliedDefinition
-                    | ConcretizationKind::MethodReceiver,
+                    | ConcretizationKind::AppliedDefinition,
                 collector,
                 ..
             },

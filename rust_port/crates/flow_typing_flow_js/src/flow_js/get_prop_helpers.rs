@@ -441,16 +441,34 @@ pub(super) fn private_member_access<'cx>(
             result => result,
         };
     };
-    let kind = match &access.action {
-        PrivateMemberAction::Get(_) | PrivateMemberAction::Set { .. } => {
-            ConcretizationKind::ValueReceiver
+    /// A private method keeps a bounded receiver as `this`, without object-like conversions.
+    fn private_method_head<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        if matches!(
+            l.deref(),
+            TypeInner::GenericT(_) | TypeInner::NominalT { .. }
+        ) {
+            return with_bound(cx, env, trace, l, empty_success(u), recur, |_, _, _, _| {
+                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                Ok(true)
+            });
         }
-        PrivateMemberAction::Method { .. } => ConcretizationKind::MethodReceiver,
+        Ok(false)
+    }
+    let visitor: &dyn Concretizer<'cx> = match &access.action {
+        PrivateMemberAction::Get(_) | PrivateMemberAction::Set { .. } => &FlowJs,
+        PrivateMemberAction::Method { .. } => &&private_method_head,
     };
     for_each_reached_concrete_type(
-        &FlowJs,
+        visitor,
         Some(access.use_op.dupe()),
-        kind,
+        ConcretizationKind::ValueReceiver,
         cx,
         env,
         trace,

@@ -1315,10 +1315,9 @@ fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
             }
         }
-        // A method takes the bounded type as `this`. The call and the object rest operate on
-        // the bound themselves, where the type was reached.
+        // An object rest operates on the bound itself, where the type was reached.
         ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForObjRest | ConcretizationKind::MethodReceiver,
+            kind: ConcretizationKind::ConcretizeForObjRest,
             collector,
             ..
         } => {
@@ -1392,7 +1391,6 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ResolveMembers
                 | ConcretizationKind::ValueReceiver
-                | ConcretizationKind::MethodReceiver
                 | ConcretizationKind::ConcretizeForObjRest,
             ..
         } => {

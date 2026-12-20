@@ -6345,12 +6345,9 @@ pub enum ConcretizationKind {
     ResolveMembers,
     /// The receiver of an element access. Keep intersections and direct literal unions whole.
     ElemReceiver,
-    /// A field access, lookup, call or construction. Keep intersections and optimized
-    /// literal unions whole where reached, unless a property test needs each literal.
+    /// A field access, lookup, call, construction or method call. Keep intersections and
+    /// optimized literal unions whole where reached, unless a property test needs each literal.
     ValueReceiver,
-    /// Public and private method calls take type applications with their original description,
-    /// keep bounded receivers as `this`, and try intersections and literal unions where reached.
-    MethodReceiver,
     /// Keep opaque keys, direct literal unions and intersections with their members
     /// concretized in place. The conversion narrows bounds and decides whether to
     /// expand key sets and template literals.
@@ -12811,7 +12808,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ResolveMembers => "ConcretizeT ResolveMembers".to_string(),
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
         ConcretizationKind::ValueReceiver => "ConcretizeT ValueReceiver".to_string(),
-        ConcretizationKind::MethodReceiver => "ConcretizeT MethodReceiver".to_string(),
         ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
