@@ -5115,13 +5115,6 @@ pub(super) fn get_proto<'cx>(
                 u.collector.add(l.dupe());
                 Ok(true)
             }
-            TypeInner::DefT(reason, def)
-                if let Some(name) = flow_js_utils::primitive_wrapper(def) =>
-            {
-                let boxed = get_builtin_type(cx, env, Some(trace), reason, None, name)?;
-                recur(cx, env, trace, &boxed)?;
-                Ok(true)
-            }
             _ => concretize_bound(cx, env, trace, l, u, recur),
         },
     )? {
@@ -5134,6 +5127,12 @@ pub(super) fn get_proto<'cx>(
             }
             TypeInner::DefT(_, deref!(DefTInner::ObjT(obj))) => {
                 protos.add(obj.proto_t.dupe());
+            }
+            TypeInner::DefT(reason, def)
+                if let Some(name) = flow_js_utils::primitive_wrapper(def) =>
+            {
+                let boxed = get_builtin_type(cx, env, trace, reason, None, name)?;
+                get_proto(cx, env, trace, reason_op, &boxed, protos)?;
             }
             TypeInner::ObjProtoT(_) => protos.add(null::why(reason_op.dupe())),
             TypeInner::FunProtoT(reason) => {
@@ -5547,7 +5546,7 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    concretize_with(
+    concretize_object(
         Some(use_op),
         ConcretizationKind::FullValue,
         cx,

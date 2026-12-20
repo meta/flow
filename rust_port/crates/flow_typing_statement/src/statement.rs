@@ -15958,18 +15958,6 @@ fn get_dict_values<'cx>(
             {
                 flow_js::add_lower_bound(cx, env, None, &mixed_t::why(reason.dupe()), result)?;
             }
-            TypeInner::DefT(_, def_t) if let DefTInner::FunT(statics, _) = def_t.deref() => {
-                get_dict_values(cx, env, reason, use_op, statics, result)?;
-            }
-            TypeInner::DefT(class_reason, def_t)
-                if let DefTInner::ClassT(instance) = def_t.deref() =>
-            {
-                for static_t in
-                    FlowJs::get_statics_with_env(cx, env, None, use_op, class_reason, instance)?
-                {
-                    get_dict_values(cx, env, reason, use_op, &static_t, result)?;
-                }
-            }
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
                 let any = flow_js_utils::any_result(&t, reason.dupe());
                 flow_js::add_lower_bound(cx, env, None, &any, result)?;

@@ -7083,8 +7083,8 @@ pub(super) fn react_kit<'cx>(
     Ok(())
 }
 
-/// Keep polymorphic components for the React tool, including the polymorphic
-/// call of a callable object. A component's upper bound precedes its local representation.
+/// Keep polymorphic components for the React tool. A component's upper bound precedes its local
+/// representation.
 fn react_component<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -7107,15 +7107,6 @@ fn react_component<'cx>(
             }
         }
         DefT(_, deref!(PolyT(_))) => u.collector.add(l.dupe()),
-        DefT(r, def)
-            if let Some(id) = def.callable_object_signature()
-                && let call = cx.find_call(id)
-                && let DefT(_, deref!(PolyT(poly))) = call.deref()
-                && matches!(poly.t_out.deref(), DefT(_, deref!(FunT(..)))) =>
-        {
-            let component = type_util::mod_reason_of_t(&|_| r.dupe(), &call);
-            recur(cx, env, trace, &component)?;
-        }
         PlaceholderT(tvar) if env.restrictive_placeholders() => {
             let bound = env.placeholder_bound(tvar);
             recur(cx, env, trace, &bound)?;
@@ -7153,6 +7144,15 @@ fn react_kit_concrete<'cx>(
     tool: &react::Tool<Cx>,
 ) -> Result<(), FlowJsException> {
     match (l.deref(), tool) {
+        (DefT(r, def), _)
+            if let Some(id) = def.callable_object_signature()
+                && let call = cx.find_call(id)
+                && let DefT(_, deref!(PolyT(poly))) = call.deref()
+                && matches!(poly.t_out.deref(), DefT(_, deref!(FunT(..)))) =>
+        {
+            let component = type_util::mod_reason_of_t(&|_| r.dupe(), &call);
+            react_kit_concrete(cx, env, trace, use_op, reason_op, &component, tool)
+        }
         #[rustfmt::skip]
         (
             DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
@@ -9669,16 +9669,7 @@ fn __flow_impl<'cx>(
         // ***************************************
 
         // A caller can keep or instantiate a polymorphic definition or inspect
-        // a placeholder's bound before collecting it. A polymorphic component
-        // can also be the call signature of an object or interface.
-        (
-            DefT(_, def),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueOperand,
-                ..
-            },
-        ) if def.callable_object_signature().is_some()
-            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
+        // a placeholder's bound before collecting it.
         (
             DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(_))))) | PlaceholderT(_),
             ConcretizeTData {
@@ -9981,15 +9972,6 @@ fn __flow_impl<'cx>(
         // ***********************
         // * Object library call *
         // ***********************
-        // `get_proto` may box a primitive before collecting it.
-        (
-            DefT(_, def),
-            ConcretizeTData {
-                kind: ConcretizationKind::FullValue,
-                ..
-            },
-        ) if flow_js_utils::primitive_wrapper(def).is_some()
-            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (ObjProtoT(reason), _) => {
             let obj_proto =
                 helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
