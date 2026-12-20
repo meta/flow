@@ -4307,6 +4307,30 @@ pub(super) fn reached_concrete_types<'cx>(
         .collect())
 }
 
+pub(super) fn is_non_exhaustive<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> Result<bool, FlowJsException> {
+    match possible_concrete_types_for_inspection(
+        cx,
+        env,
+        Some(DepthTrace::dummy_trace()),
+        reason_of_t(t),
+        t,
+    ) {
+        Ok(ts) => Ok(!ts.is_empty()),
+        Err(FlowJsException::LimitExceeded) => {
+            let rl = reason_of_t(t);
+            let loc = pick_recursion_limit_loc(cx, rl, rl);
+            add_recursion_limit_error(cx, env, loc, None)?;
+            // A branch truncated at the recursion limit cannot prove the type is empty.
+            Ok(true)
+        }
+        Err(e) => Err(e),
+    }
+}
+
 pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -4314,15 +4338,40 @@ pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(
         None,
         ConcretizationKind::ConcretizeForEnumExhaustiveCheck,
-        cx,
-        env,
-        trace,
         reason,
-        t,
-    )
+        &collector,
+    );
+    match trace {
+        Some(trace) => {
+            dispatch::flow_in_trace(cx, env, Some(trace), (t, &u), &&concretize_bound)?;
+        }
+        None => {
+            if let Err(err) = dispatch::flow_in_trace(
+                cx,
+                env,
+                Some(DepthTrace::dummy_trace()),
+                (t, &u),
+                &&concretize_bound,
+            ) {
+                match err {
+                    FlowJsException::LimitExceeded => {
+                        let rl = reason_of_t(t).dupe();
+                        let loc = pick_recursion_limit_loc(cx, &rl, &rl);
+                        add_recursion_limit_error(cx, env, loc, None)?;
+                        // A branch stopped at the recursion limit could be anything; dropping it
+                        // would make `E | DeepType` look exhaustively covered by `E`.
+                        collector.add(mixed_t::make(reason.dupe()));
+                    }
+                    other => return Err(other),
+                }
+            }
+        }
+    }
+    Ok(collector.collect_to_vec())
 }
 
 /// CommonJS extracts names from a single export type. Visit the alternatives first: a

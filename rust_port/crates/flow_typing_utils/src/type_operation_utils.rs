@@ -2455,16 +2455,7 @@ pub mod type_assertions {
     pub fn non_exhaustive<'cx>(cx: &mut Context<'cx>, ts: &[Type]) -> Result<bool, JobError> {
         let env = &FlowJsEnv::entry();
         for t in ts {
-            let concrete_types = flow_js_utils::flow_js_result_to_job_error(
-                FlowJs::possible_concrete_types_for_inspection_with_env(
-                    cx,
-                    env,
-                    None,
-                    reason_of_t(t),
-                    t,
-                ),
-            )?;
-            if !concrete_types.is_empty() {
+            if flow_js_utils::flow_js_result_to_job_error(FlowJs::is_non_exhaustive(cx, env, t))? {
                 return Ok(true);
             }
         }

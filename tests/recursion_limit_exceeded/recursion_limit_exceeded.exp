@@ -320,6 +320,133 @@ References:
                  ^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:164:33
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   164| function enumSwitchDefaultLimit(x: LimitEnum | L17): number {
+                                        ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:175:36
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   175| function enumSwitchIncompleteLimit(x: LimitEnum | L17): number { // error: missing return
+                                           ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:175:57
+
+Cannot expect `number` as the return type of function because `number` [1] is incompatible with `undefined` [1].
+[incompatible-type]
+
+   175| function enumSwitchIncompleteLimit(x: LimitEnum | L17): number { // error: missing return
+                                                                ^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:176:3
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+          v-----------
+   176|   switch (x) {
+   177|     case LimitEnum.A:
+   178|       return 1;
+   179|     case LimitEnum.B:
+   180|       return 2;
+   181|   }
+          ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:184:35
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   184| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+                                          ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:184:56
+
+Cannot expect `number` as the return type of function because `number` [1] is incompatible with `undefined` [1].
+[incompatible-type]
+
+   184| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+                                                               ^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:185:3
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+          v-----------
+   185|   switch (x) {
+   186|     case LimitEnum.A:
+   187|       return 1;
+   188|     case LimitEnum.B:
+   189|       return 2;
+   190|   }
+          ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:186:5
+
+Cannot compare `L17 | LimitEnum` [1] to `LimitEnum` [2], because `empty` [1] is empty.  [invalid-compare]
+
+   test.js:186:5
+   186|     case LimitEnum.A:
+            ^^^^^^^^^^^^^^^^
+
+References:
+   test.js:184:35
+   184| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+                                          ^ [1]
+   test.js:186:10
+   186|     case LimitEnum.A:
+                 ^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:188:5
+
+Cannot compare `L17 | LimitEnum` [1] to `LimitEnum` [2], because `empty` [1] is empty.  [invalid-compare]
+
+   test.js:188:5
+   188|     case LimitEnum.B:
+            ^^^^^^^^^^^^^^^^
+
+References:
+   test.js:184:35
+   184| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+                                          ^ [1]
+   test.js:188:10
+   188|     case LimitEnum.B:
+                 ^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:202:31
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   202| function enumSwitchInterLimit(x: LimitEnum & U7): number { // ok: exhaustive over LimitEnum
+                                      ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:202:46
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   202| function enumSwitchInterLimit(x: LimitEnum & U7): number { // ok: exhaustive over LimitEnum
+                                                     ^^
+
+
 Warning --------------------------------------------------------------------------------------------------- test.js:14:1
 
 Unused suppression comment. [InferError]
@@ -329,4 +456,4 @@ Unused suppression comment. [InferError]
 
 
 
-Found 29 errors and 1 warning
+Found 40 errors and 1 warning

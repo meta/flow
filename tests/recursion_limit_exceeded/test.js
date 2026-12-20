@@ -155,3 +155,55 @@ function limitedOverload(x: DeepA | number) {
     x.a; // ok
   }
 }
+
+enum LimitEnum {
+  A,
+  B,
+}
+
+function enumSwitchDefaultLimit(x: LimitEnum | L17): number {
+  switch (x) {
+    case LimitEnum.A:
+      return 1;
+    case LimitEnum.B:
+      return 2;
+    default: // ok: L17 hit recursion limit, so default is not redundant
+      return 3;
+  }
+}
+
+function enumSwitchIncompleteLimit(x: LimitEnum | L17): number { // error: missing return
+  switch (x) {
+    case LimitEnum.A:
+      return 1;
+    case LimitEnum.B:
+      return 2;
+  }
+}
+
+function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+  switch (x) {
+    case LimitEnum.A:
+      return 1;
+    case LimitEnum.B:
+      return 2;
+  }
+}
+
+type U0 = unknown;
+type U1 = U0;
+type U2 = U1;
+type U3 = U2;
+type U4 = U3;
+type U5 = U4;
+type U6 = U5;
+type U7 = U6;
+
+function enumSwitchInterLimit(x: LimitEnum & U7): number { // ok: exhaustive over LimitEnum
+  switch (x) {
+    case LimitEnum.A:
+      return 1;
+    case LimitEnum.B:
+      return 2;
+  }
+}

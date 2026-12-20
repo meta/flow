@@ -3713,7 +3713,21 @@ fn concretize_intersection_members<'cx>(
     };
     let mut changed = false;
     for member in rep.members_iter() {
-        let ts = concretize_where_it_stands(cx, env, trace, member, data, visitor)?;
+        let ts = match concretize_where_it_stands(cx, env, trace, member, data, visitor) {
+            Ok(ts) => ts,
+            Err(FlowJsException::LimitExceeded)
+                if matches!(
+                    data.kind,
+                    ConcretizationKind::ConcretizeForEnumExhaustiveCheck
+                ) && !env.speculating() =>
+            {
+                let rl = reason_of_t(member);
+                let loc = helpers::pick_recursion_limit_loc(cx, rl, rl);
+                helpers::add_recursion_limit_error(cx, env, loc, None)?;
+                vec![mixed_t::make(rl.dupe())]
+            }
+            Err(e) => return Err(e),
+        };
         match ts.as_slice() {
             [t] if let IntersectionT(_, inner) = t.deref() => {
                 changed = true;

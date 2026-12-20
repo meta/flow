@@ -727,6 +727,14 @@ impl FlowJs {
         helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
     }
 
+    pub fn is_non_exhaustive<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        t: &Type,
+    ) -> Result<bool, FlowJsException> {
+        helpers::is_non_exhaustive(cx, env, t)
+    }
+
     pub fn reached_concrete_types_for_inspection_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
