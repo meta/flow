@@ -554,9 +554,9 @@ incompatible with `En` [3]. [incompatible-type]
       ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   union_representative.js:3:18
+   union_representative.js:3:22
    3| declare var src: {a: 'A' | 'B'};
-                       ^^^^^^^^^^^^^^ [1]
+                           ^^^^^^^^^ [1]
    union_representative.js:3:22
    3| declare var src: {a: 'A' | 'B'};
                            ^^^ [2]

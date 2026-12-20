@@ -1268,10 +1268,10 @@ fn interface_extends_type<'a>(
             ThisTypeAppKind::Type(cx.type_strictness_kind()),
         ),
         (None, None) => {
-            let reason = type_util::reason_of_t(c)
-                .dupe()
-                .reposition(annot_loc.dupe())
-                .annotate(annot_loc.dupe());
+            let reason = flow_common::reason::mk_reason(
+                type_util::reason_of_t(c).desc(false).cloned(),
+                annot_loc.dupe(),
+            );
             type_annotation_cons_gen::mk_instance(
                 cx,
                 reason,
@@ -1457,10 +1457,10 @@ fn this_instance_type<'a, C: crate::func_params_intf::Config>(
             .map(
                 |(annot_loc, c, targs_opt)| match targs_types(targs_opt.as_deref()) {
                     None => {
-                        let reason = type_util::reason_of_t(c)
-                            .dupe()
-                            .reposition(annot_loc.dupe())
-                            .annotate(annot_loc.dupe());
+                        let reason = flow_common::reason::mk_reason(
+                            type_util::reason_of_t(c).desc(false).cloned(),
+                            annot_loc.dupe(),
+                        );
                         type_annotation_cons_gen::mk_instance(
                             cx,
                             reason,
@@ -1618,9 +1618,10 @@ fn validate_heritage_typeapp<'a>(
     type_annotation_cons_gen::validate_type_args(
         cx,
         unknown_use(),
-        type_util::reason_of_t(c)
-            .dupe()
-            .reposition_and_annotate(annot_loc.dupe()),
+        flow_common::reason::mk_reason(
+            type_util::reason_of_t(c).desc(false).cloned(),
+            annot_loc.dupe(),
+        ),
         c.dupe(),
         targs_opt.as_ref().map(|ts| Rc::from(ts.as_slice())),
         from_value,

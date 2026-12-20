@@ -218,7 +218,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- bigint.js:85:3
 
-Cannot cast `y` to `-1n` because `-2n` [1] is incompatible with `-1n` [2]. [incompatible-type]
+Cannot cast `y` to `-1n` because in at least one member of `-2n | -1n` [1]: `-2n` [1] is incompatible with `-1n` [2].
+[incompatible-type]
 
    bigint.js:85:3
    85|   y as -1n; // ERROR
@@ -252,7 +253,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- bigint.js:97:3
 
-Cannot cast `y` to `-1n` because `-2n` [1] is incompatible with `-1n` [2]. [incompatible-type]
+Cannot cast `y` to `-1n` because in at least one member of `-2n | -1n` [1]: `-2n` [1] is incompatible with `-1n` [2].
+[incompatible-type]
 
    bigint.js:97:3
    97|   y as -1n; // ERROR

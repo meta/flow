@@ -11900,9 +11900,7 @@ pub fn unary_negate_lit(
     reason: Reason,
     value_raw: (f64, FlowSmolStr),
 ) -> (Reason, (f64, FlowSmolStr)) {
-    let reason = reason
-        .reposition(annot_loc.dupe())
-        .annotate(annot_loc.dupe());
+    let reason = flow_common::reason::mk_reason(reason.desc(false).cloned(), annot_loc);
     let (value, raw) = flow_parser::ast_utils::negate_number_literal(value_raw);
     (reason, (value, raw))
 }
@@ -11912,9 +11910,7 @@ pub fn unary_negate_bigint_lit(
     reason: Reason,
     value_raw: (Option<i64>, FlowSmolStr),
 ) -> (Reason, (Option<i64>, FlowSmolStr)) {
-    let reason = reason
-        .reposition(annot_loc.dupe())
-        .annotate(annot_loc.dupe());
+    let reason = flow_common::reason::mk_reason(reason.desc(false).cloned(), annot_loc);
     let (value, raw) = flow_parser::ast_utils::negate_bigint_literal(value_raw);
     (reason, (value, raw))
 }

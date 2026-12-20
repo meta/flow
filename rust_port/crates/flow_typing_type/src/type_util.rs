@@ -2021,7 +2021,7 @@ pub fn class_type(t: Type, annot_loc: Option<ALoc>) -> Type {
 
     let reason = reason_of_t(&t).dupe();
     let reason = match annot_loc {
-        Some(loc) => reason.reposition_and_annotate(loc),
+        Some(loc) => flow_common::reason::mk_reason(reason.desc(false).cloned(), loc),
         None => reason,
     };
     Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::ClassT(t))))
@@ -2160,7 +2160,7 @@ pub fn implicit_typeapp(
 ) -> Type {
     let reason = reason_of_t(&t).dupe();
     let reason = match annot_loc {
-        Some(loc) => reason.reposition_and_annotate(loc),
+        Some(loc) => flow_common::reason::mk_reason(reason.desc(false).cloned(), loc),
         None => reason,
     };
     let use_op = UseOp::op(RootUseOp::TypeApplication {
@@ -2186,7 +2186,7 @@ pub fn this_typeapp(
 ) -> Type {
     let reason = reason_of_t(&t).dupe();
     let reason = match annot_loc {
-        Some(loc) => reason.reposition_and_annotate(loc),
+        Some(loc) => flow_common::reason::mk_reason(reason.desc(false).cloned(), loc),
         None => reason,
     };
     Type::new(TypeInner::ThisTypeAppT(Box::new(ThisTypeAppTData {

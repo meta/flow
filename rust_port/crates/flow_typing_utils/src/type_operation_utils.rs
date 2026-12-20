@@ -1123,10 +1123,8 @@ pub mod special_cased_functions {
                     let mapr = obj.props_tmap.dupe();
                     let flags = &obj.flags;
                     cx.try_iter_props(mapr.dupe(), |cx, name, p| -> Result<(), FlowJsException> {
-                        let reason_prop = lreason
-                            .dupe()
-                            .replace_desc(None)
-                            .reposition(reason_op.loc().dupe());
+                        let reason_prop =
+                            flow_common::reason::mk_reason(None, reason_op.loc().dupe());
                         match type_::property::read_t(p) {
                             Some(prop_t) => {
                                 let propref = flow_typing_type::type_util::mk_named_prop(
@@ -1137,7 +1135,7 @@ pub mod special_cased_functions {
                                 let prop_t = flow_js::filter_optional_with_env(
                                     cx,
                                     env,
-                                    &reason_prop,
+                                    type_util::reason_of_t(&prop_t),
                                     &prop_t,
                                 )?;
                                 let set_prop = SetPropData {
