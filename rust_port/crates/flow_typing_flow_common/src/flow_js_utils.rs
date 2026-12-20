@@ -3736,21 +3736,9 @@ pub fn generic_of_tparam<'cx, F>(cx: &mut Context<'cx>, f: F, tparam: &TypeParam
 where
     F: FnOnce(&mut Context<'cx>, &Type) -> Type,
 {
-    use flow_typing_type::type_util::mod_reason_of_t;
-
     let param_loc = tparam.reason.loc().dupe();
     let bound = f(cx, &tparam.bound);
     let id = cx.make_generic_id(tparam.name.dupe(), &param_loc, tparam.recursive);
-
-    let bound = mod_reason_of_t(
-        &|bound_reason: Reason| {
-            let annot_loc = bound_reason.annot_loc().map(|l| l.dupe());
-            let desc = bound_reason.desc(false).cloned();
-            let base_reason = Reason::new(desc, param_loc.dupe());
-            base_reason.opt_annotate(annot_loc)
-        },
-        &bound,
-    );
 
     Type::new(TypeInner::GenericT(Box::new(GenericTData {
         reason: tparam.reason.dupe(),

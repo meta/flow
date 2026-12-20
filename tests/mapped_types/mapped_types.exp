@@ -2537,9 +2537,9 @@ incompatible with `"foo"` [2]. [incompatible-type]
                                                                     ^^^
 
 References:
-   reasons.js:10:28
+   reasons.js:10:35
    10|   type MappedFooBarObj = {[key in keyof FooBarObj]: TakesFoo<key>}; // ERROR
-                                  ^^^ [1]
+                                         ^^^^^^^^^^^^^^^ [1]
    reasons.js:7:27
     7|   type TakesFoo<T extends 'foo'> = T;
                                  ^^^^^ [2]

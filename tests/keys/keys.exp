@@ -503,9 +503,9 @@ Cannot get `o[k]` because `number` [1] is incompatible with `keyof T` [2]. [inco
                 ^^^^
 
 References:
-   keys.js:78:49
+   keys.js:78:59
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
-                                                       ^ [1]
+                                                                 ^^^^^^^ [1]
    keys.js:78:75
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
                                                                                  ^^^^^^^ [2]
@@ -520,9 +520,9 @@ Cannot get `o[k]` because `string` [1] is incompatible with `keyof T` [2]. [inco
                 ^^^^
 
 References:
-   keys.js:78:49
+   keys.js:78:59
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
-                                                       ^ [1]
+                                                                 ^^^^^^^ [1]
    keys.js:78:75
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
                                                                                  ^^^^^^^ [2]
@@ -537,9 +537,9 @@ Cannot get `o[k]` because `symbol` [1] is incompatible with `keyof T` [2]. [inco
                 ^^^^
 
 References:
-   keys.js:78:49
+   keys.js:78:59
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
-                                                       ^ [1]
+                                                                 ^^^^^^^ [1]
    keys.js:78:75
    78| function testIndexByOtherKeysBoundedParam<T, S, K extends keyof S>(o: Rec<keyof T, number>, k: K): number {
                                                                                  ^^^^^^^ [2]
