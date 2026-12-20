@@ -5384,7 +5384,9 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
         t,
         &|cx, env, trace, l, u, recur| {
             // No literal is an object. Report the error once for the whole literal union.
-            if matches!(l.deref(), TypeInner::UnionT(..)) {
+            if let TypeInner::UnionT(_, rep) = l.deref()
+                && rep.is_direct_enum_with_tag()
+            {
                 u.collector.add(l.dupe());
                 return Ok(true);
             }

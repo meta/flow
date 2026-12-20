@@ -469,6 +469,34 @@ pub type FlowOut<'a, 'cx> = dyn Fn(
     ) -> Result<(), FlowJsException>
     + 'a;
 
+/// Resolve `KeysT` and `EvalT` members inside `rep` before splitting or inspecting the union.
+fn resolve_union_if_resolvable<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    (l, r, rep): (&Type, &Reason, &union_rep::UnionRep),
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    if !rep.members_iter().any(flow_js_utils::is_union_resolvable) {
+        return Ok(false);
+    }
+    let resolve = |cx: &mut Context<'cx>| {
+        let (unresolved, resolved): (Vec<Type>, Vec<Type>) = rep
+            .members_iter()
+            .duped()
+            .partition(flow_js_utils::is_union_resolvable);
+        let union_t = resolve_union(cx, env, Some(trace), r, &unresolved, &resolved)?;
+        recur(cx, env, trace, &union_t)
+    };
+    if rep.members_iter().any(|t| matches!(t.deref(), KeysT(..))) {
+        unless_keys_flowing(cx, l, u, resolve)?;
+    } else {
+        resolve(cx)?;
+    }
+    Ok(true)
+}
+
 /// A bounded key keeps its identity, with the keys its bound contributes as its new bound.
 fn narrow_key<'cx>(
     cx: &mut Context<'cx>,
@@ -485,7 +513,7 @@ fn narrow_key<'cx>(
         &FlowOut<'_, 'cx>,
     ) -> Result<(), FlowJsException>,
 ) -> Result<bool, FlowJsException> {
-    with_bound(
+    if with_bound(
         cx,
         env,
         trace,
@@ -511,7 +539,15 @@ fn narrow_key<'cx>(
             )?;
             Ok(true)
         },
-    )
+    )? {
+        return Ok(true);
+    }
+    // Keep opaque identities (including local ones) while the caller converts their representation.
+    if matches!(l.deref(), NominalT { .. }) {
+        u.collector.add(l.dupe());
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 /// Sends to `keys`, as into a use with the use op `use_op`, what the index signature key
@@ -531,7 +567,7 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
 ) -> Result<(), FlowJsException> {
     let ts = concretize_with(
         None,
-        ConcretizationKind::PropertyKey,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,
@@ -540,6 +576,16 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
         &|cx, env, trace, l, u, recur| {
             match l.deref() {
                 KeysT(..) if !include_symbols => return Ok(false),
+                UnionT(r, rep) => {
+                    if resolve_union_if_resolvable(cx, env, trace, (l, r, rep), u, recur)? {
+                        return Ok(true);
+                    }
+                    if rep.is_direct_enum_with_tag() {
+                        u.collector.add(l.dupe());
+                        return Ok(true);
+                    }
+                    return Ok(false);
+                }
                 KeysT(..) | TemplateLiteralT { .. } => {
                     u.collector.add(l.dupe());
                     return Ok(true);
@@ -652,7 +698,7 @@ pub(super) fn to_string<'cx>(
 ) -> Result<(), FlowJsException> {
     let ts = concretize_with(
         None,
-        ConcretizationKind::PropertyKey,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,
@@ -662,6 +708,16 @@ pub(super) fn to_string<'cx>(
             match l.deref() {
                 // A key set already classifies its members. Expanding it here can
                 // repeatedly flatten large dictionary key sets.
+                UnionT(r, rep) => {
+                    if resolve_union_if_resolvable(cx, env, trace, (l, r, rep), u, recur)? {
+                        return Ok(true);
+                    }
+                    if rep.is_direct_enum_with_tag() {
+                        u.collector.add(l.dupe());
+                        return Ok(true);
+                    }
+                    return Ok(false);
+                }
                 KeysT(..) => {
                     u.collector.add(l.dupe());
                     return Ok(true);
@@ -9124,15 +9180,14 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // Some callers handle a direct union of literals before it is split.
+        // Some callers handle unions before raw splitting.
         (
-            UnionT(_, rep),
+            UnionT(..),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeAll,
                 ..
             },
-        ) if rep.is_direct_enum_with_tag()
-            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             DefT(reason, deref!(RendersT(form, _))),
             ConcretizeTData {
@@ -9196,7 +9251,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::PropertyKey
                     | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForUnionResolution
             ) =>
@@ -9554,18 +9608,6 @@ fn __flow_impl<'cx>(
         // *    opaque types    *
         // **********************
 
-        // Keep the opaque identity while the caller converts its representation.
-        (
-            NominalT { .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::PropertyKey,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
-
         // If the type is still in the same file it was defined, we allow it to
         // expose its underlying type information
         (NominalT { nominal_type, .. }, _)
@@ -9598,7 +9640,7 @@ fn __flow_impl<'cx>(
         (
             KeysT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::PropertyKey,
+                kind: ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9642,21 +9684,8 @@ fn __flow_impl<'cx>(
         ) if !env.is_reaching_collector(collector) => {
             collector.add(l.dupe());
         }
-        (UnionT(reason, rep), _) if rep.members_iter().any(flow_js_utils::is_union_resolvable) => {
-            let resolve = |cx: &mut Context<'cx>| {
-                let (unresolved, resolved): (Vec<Type>, Vec<Type>) = rep
-                    .members_iter()
-                    .duped()
-                    .partition(flow_js_utils::is_union_resolvable);
-                let union_t = resolve_union(cx, env, Some(trace), reason, &unresolved, &resolved)?;
-                rec_flow(cx, env, trace, (&union_t, u))
-            };
-            if rep.members_iter().any(|t| matches!(t.deref(), KeysT(..))) {
-                unless_keys_flowing(cx, l, u, resolve)?;
-            } else {
-                resolve(cx)?;
-            }
-        }
+        (UnionT(reason, rep), _)
+            if resolve_union_if_resolvable(cx, env, trace, (l, reason, rep), u, &recur)? => {}
         // A distributive conditional type visits resolved union members separately,
         // except for optimized literal unions which stay whole for representative probing.
         (
@@ -9710,18 +9739,7 @@ fn __flow_impl<'cx>(
             };
             data.collector.add(t);
         }
-        // A union of literals of one kind can report one failure for the whole union. Operations
-        // that consume raw members need those members themselves to be literals, not aliases.
-        (
-            UnionT(_, rep),
-            ConcretizeTData {
-                kind: ConcretizationKind::PropertyKey,
-                collector,
-                ..
-            },
-        ) if rep.is_direct_enum_with_tag() => {
-            collector.add(l.dupe());
-        }
+        // A union of literals of one kind can report one failure for the whole union.
         (
             UnionT(_, rep),
             ConcretizeTData {
@@ -9757,7 +9775,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::Operand
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ResolveMembers
-                    | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeAll,
                 ..
             },
@@ -10231,7 +10248,7 @@ fn __flow_impl<'cx>(
         (
             TemplateLiteralT { .. },
             ConcretizeTData {
-                kind: ConcretizationKind::PropertyKey,
+                kind: ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -10244,19 +10261,6 @@ fn __flow_impl<'cx>(
             };
             let str_t = Type::new(DefT(reason, DefT::new(StrGeneralT(literal_kind))));
             rec_flow(cx, env, trace, (&str_t, u))?;
-        }
-        // ***********************************************************
-        // * ToString abstract operation and the indexer of a key set *
-        // ***********************************************************
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::PropertyKey,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         // **********************
         // * Array library call *
