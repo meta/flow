@@ -8,7 +8,7 @@ edition = "2024"
 [dependencies]
 flow_daemon = { path = "../flow_daemon" }
 flow_hh_logger = { path = "../flow_hh_logger" }
-notify = "9.0.0"
+notify = "9.0.1"
 regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 tokio = { version = "1.54.2", features = ["full", "test-util", "tracing"] }
