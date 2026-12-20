@@ -9112,8 +9112,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData { kind, .. },
         ) if !matches!(
             kind,
-            ConcretizationKind::Expose
-                | ConcretizationKind::ConcretizeForUnionResolution
+            ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::Instantiate
                 | ConcretizationKind::Resolve
         ) =>
@@ -9306,8 +9305,7 @@ fn __flow_impl<'cx>(
         (UnionT(_, urep), data)
             if !matches!(
                 data.kind,
-                ConcretizationKind::Expose
-                    | ConcretizationKind::Instantiate
+                ConcretizationKind::Instantiate
                     | ConcretizationKind::ResolveMembers
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::Whole
@@ -9348,21 +9346,6 @@ fn __flow_impl<'cx>(
             )));
         }
 
-        // Expose peels annotations, but leaves the decision to visit a union to the caller.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::Expose,
-                collector,
-                ..
-            },
-        ) => {
-            if env.is_reaching_collector(collector) {
-                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-            } else {
-                collector.add(l.dupe());
-            }
-        }
         (
             DefT(r, deref!(InstanceT(instance))),
             ConcretizeTData {
@@ -9476,6 +9459,14 @@ fn __flow_impl<'cx>(
         // *********************
         // * type applications *
         // *********************
+        // Callers that only expose the head stop before expanding type applications.
+        (
+            ThisTypeAppT(..) | TypeAppT(..),
+            ConcretizeTData {
+                kind: ConcretizationKind::Instantiate,
+                ..
+            },
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             ThisTypeAppT(
                 deref!(ThisTypeAppTData {
@@ -9595,7 +9586,7 @@ fn __flow_impl<'cx>(
                 record_enum_cutoff(u, reason_tapp);
             }
         }
-        // Unlike Expose, Instantiate also expands applications, but stops before a namespace.
+        // Instantiate stops before unwrapping namespaces, leaving the head to the caller.
         (
             _,
             ConcretizeTData {

@@ -1623,14 +1623,7 @@ impl FlowJs {
         env: &FlowJsEnv,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type(
-            ConcretizationKind::Expose,
-            cx,
-            env,
-            None,
-            reason_of_t(t),
-            t,
-        )
+        helpers::expose(cx, env, reason_of_t(t), t)
     }
 
     fn all_possible_concrete_types_with_env<'cx>(

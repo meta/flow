@@ -3065,15 +3065,6 @@ pub(super) fn call_args_iter<E, F: FnMut(&Type) -> Result<(), E>>(
 // "pushed" when recursing into the subconstraints, so that when we finally hit
 // an error and walk back, we can know why the particular constraints that
 // caused the immediate error were generated.
-pub(super) fn rec_flow<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    (t1, t2): (&Type, &ConcretizeTData),
-) -> Result<(), FlowJsException> {
-    __flow(cx, env, (t1, t2), DepthTrace::rec_trace(trace), &FlowJs)
-}
-
 pub(super) fn rec_flow_t<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -4386,6 +4377,63 @@ pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
     Ok(collector.collect_to_vec())
 }
 
+/// Resolve evaluations and type variables and reposition annotations, leaving type applications,
+/// unions, intersections and abstract `this` intact.
+pub(super) fn expose<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Type, FlowJsException> {
+    struct ExposeHead;
+    impl<'cx> Concretizer<'cx> for ExposeHead {
+        fn intercept(
+            &self,
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            l: &Type,
+            u: &ConcretizeTData,
+            recur: &TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException> {
+            if matches!(
+                l.deref(),
+                TypeInner::ThisTypeAppT(..) | TypeInner::TypeAppT(..)
+            ) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        }
+
+        fn instantiated(
+            &self,
+            cx: &mut Context<'cx>,
+            _trace: DepthTrace,
+            t: &Type,
+            collector: &type_collector::TypeCollector,
+        ) -> Option<TailCall> {
+            if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, t)
+                && matches!(bound.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
+                && !leaves_bounded(&bound, &id)
+            {
+                return None;
+            }
+            collector.add(t.dupe());
+            None
+        }
+    }
+
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(None, ConcretizationKind::Instantiate, reason, &collector);
+    dispatch::flow_in_trace(cx, env, None, (t, &u), &ExposeHead)?;
+    Ok(type_util::union_of_ts(
+        reason.dupe(),
+        collector.collect_to_vec(),
+        None,
+    ))
+}
+
 /// CommonJS extracts names from a single export type. Visit the alternatives first: a
 /// union can reduce to one object after discarding `empty` and duplicate alternatives.
 pub(super) fn expose_cjs_export<'cx>(
@@ -4393,25 +4441,37 @@ pub(super) fn expose_cjs_export<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    fn visit<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        t: &Type,
-        u: &ConcretizeTData,
-    ) -> Result<(), FlowJsException> {
-        let reached = env.reaching_types(&u.collector, false);
-        let result = rec_flow(cx, &reached, trace, (t, u));
-        // Keep the prefix already reached if a later branch hits the recursion limit.
-        for item in reached.take_reached_types() {
-            let ReachedItem::Type(Reached { t, env, trace, .. }) = item else {
-                continue;
-            };
+    struct ExposeCjsExport;
+    impl<'cx> Concretizer<'cx> for ExposeCjsExport {
+        fn intercept(
+            &self,
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            l: &Type,
+            u: &ConcretizeTData,
+            recur: &TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException> {
+            if matches!(
+                l.deref(),
+                TypeInner::ThisTypeAppT(..) | TypeInner::TypeAppT(..)
+            ) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        }
+
+        fn instantiated(
+            &self,
+            cx: &mut Context<'cx>,
+            trace: DepthTrace,
+            t: &Type,
+            collector: &type_collector::TypeCollector,
+        ) -> Option<TailCall> {
             match t.deref() {
                 TypeInner::UnionT(_, rep) => {
-                    for member in rep.members_iter() {
-                        visit(cx, &env, trace, member, u)?;
-                    }
+                    Some(TailCall::Members(rep.dupe(), DepthTrace::rec_trace(trace)))
                 }
                 TypeInner::ThisInstanceT(data) => {
                     let fixed = flow_js_utils::fix_this_instance(
@@ -4422,24 +4482,27 @@ pub(super) fn expose_cjs_export<'cx>(
                         data.is_this,
                         data.subst_name.dupe(),
                     );
-                    visit(cx, &env, trace, &fixed, u)?;
+                    Some(TailCall::RecFlow(fixed, None, DepthTrace::rec_trace(trace)))
                 }
-                _ => u.collector.add(t),
+                // Like `empty` itself, a type known only through an empty bound contributes no export.
+                _ if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, t)
+                    && matches!(bound.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
+                    && !leaves_bounded(&bound, &id) =>
+                {
+                    None
+                }
+                _ => {
+                    collector.add(t.dupe());
+                    None
+                }
             }
         }
-        result
     }
 
     let env = FlowJsEnv::entry();
     let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, ConcretizationKind::Expose, reason, &collector);
-    match visit(cx, &env, DepthTrace::dummy_trace(), t, &u) {
-        Err(FlowJsException::LimitExceeded) => {
-            let loc = pick_recursion_limit_loc(cx, reason_of_t(t), reason_of_t(t));
-            add_recursion_limit_error(cx, &env, loc, None)?;
-        }
-        result => result?,
-    }
+    let u = concretization_use(None, ConcretizationKind::Instantiate, reason, &collector);
+    dispatch::flow_in_trace(cx, &env, None, (t, &u), &ExposeCjsExport)?;
     Ok(type_util::union_of_ts(
         reason.dupe(),
         collector.collect_to_vec(),

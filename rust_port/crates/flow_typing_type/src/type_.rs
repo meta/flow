@@ -6320,10 +6320,8 @@ pub struct ObjRest {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConcretizationKind {
-    /// Resolve evaluations and type variables and reposition annotations, leaving applications,
-    /// unions, intersections and abstract `this` intact.
-    Expose,
-    /// Expose the head and expand type applications, leaving namespaces, abstract `this`
+    /// Resolve evaluations and type variables, reposition annotations, and expand type
+    /// applications (unless the visitor stops before them), leaving namespaces, abstract `this`
     /// and unions for the caller while the expansions are still active.
     Instantiate,
     ConcretizeForInspection,
@@ -12767,7 +12765,6 @@ pub fn string_of_use_op_rec(op: &UseOp) -> String {
 pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
     match kind {
         ConcretizationKind::Instantiate => "ConcretizeT Instantiate".to_string(),
-        ConcretizationKind::Expose => "ConcretizeT Expose".to_string(),
         ConcretizationKind::ConcretizeForInspection => {
             "ConcretizeT ConcretizeForInspection".to_string()
         }
