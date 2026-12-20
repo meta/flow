@@ -704,7 +704,7 @@ pub fn get_config<'cx>(
             env,
             Some(trace),
             // References to the config point at the class, not into the libdef.
-            &reason_op.dupe().annotate(reason_component.def_loc().dupe()),
+            &reason_component.dupe().replace_desc(None),
             None,
             ExpectedModulePurpose::ReactModuleForReactManagedAttributesType,
             vec![component.dupe(), props],
