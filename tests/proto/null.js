@@ -13,3 +13,7 @@ declare const o_nonstrict: { __proto__: null, ... };
 if (o_nonstrict.p) { // Error - property p is unknown
   o_nonstrict.p as empty; // error: mixed ~> empty
 }
+
+const null_proto = Object.getPrototypeOf(o_null);
+declare const non_maybe_null_proto: NonNullable<typeof null_proto>;
+non_maybe_null_proto as empty; // OK, NullProtoT is filtered out as null

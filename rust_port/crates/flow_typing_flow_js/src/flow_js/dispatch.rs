@@ -3346,8 +3346,7 @@ pub(super) fn conditional_type<'cx>(
 /// A distributive conditional type splits optional slots before union resolution,
 /// keeps an optimized literal union whole to try one representative first, and
 /// distributes over every other resolved union.
-/// Keep `this`-abstracted instances, null prototypes and polymorphic definitions intact for
-/// conditional types.
+/// Keep `this`-abstracted instances and polymorphic definitions intact for conditional types.
 fn conditional_head<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3357,9 +3356,7 @@ fn conditional_head<'cx>(
     recur: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     match l.deref() {
-        ThisInstanceT(_)
-        | NullProtoT(_)
-        | DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(..))))) => {
+        ThisInstanceT(_) | DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(..))))) => {
             env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
             Ok(true)
         }
@@ -9192,8 +9189,7 @@ fn __flow_impl<'cx>(
         // A union or an annotation reached again in the same concretization, such as a shared alias
         // in the members of a union, adds nothing: its first concretization collected all it gives.
         (UnionT(..) | AnnotT(..), ConcretizeTData { seen, .. }) if !seen.insert_shared(l) => {}
-        // Some callers handle unions before raw splitting; nullish filters also keep the
-        // original null prototype before normalization.
+        // Some callers handle unions before raw splitting.
         (
             UnionT(..),
             ConcretizeTData {
@@ -9202,13 +9198,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::FullValue
                     | ConcretizationKind::WholeType,
-                ..
-            },
-        )
-        | (
-            NullProtoT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueOperand | ConcretizationKind::WholeType,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}

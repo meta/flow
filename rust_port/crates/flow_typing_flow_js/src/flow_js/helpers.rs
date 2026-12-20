@@ -1526,8 +1526,7 @@ pub(super) fn filter_nullish<'cx>(
                 }
                 Ok(filter.maybe)
             }
-            TypeInner::NullProtoT(_)
-            | TypeInner::IntersectionT(..)
+            TypeInner::IntersectionT(..)
             | TypeInner::DefT(
                 _,
                 deref!(
@@ -5391,7 +5390,6 @@ pub(super) fn possible_concrete_types_for_union_resolution<'cx>(
         match l.deref() {
             TypeInner::UnionT(..)
             | TypeInner::ThisInstanceT(_)
-            | TypeInner::NullProtoT(_)
             | TypeInner::DefT(
                 _,
                 deref!(
