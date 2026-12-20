@@ -6368,19 +6368,15 @@ pub enum ConcretizationKind {
     ConcretizeForObjRest,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
-    /// Keep unions and intersections whole. Collecting the members of a union stops at
-    /// nested unions; a caller continuing from the whole union first resolves its key sets
-    /// and evaluations. Both leave this-abstracted instances alone.
+    /// Keep unions and intersections whole unless a caller distributes over a resolved
+    /// union. Collecting union members stops at nested unions; a reaching caller resolves
+    /// key sets and evaluations first. Both leave this-abstracted instances alone.
     ConcretizeForUnionResolution,
     /// Resolve evaluations and type variables without expanding annotations, applications,
     /// `this`, unions or intersections. A resumable traversal hands implicit arguments and
     /// bounded types back to its caller. A collected result follows implicit arguments and
     /// waits for a non-concrete bound, retaining `empty`.
     Resolve,
-    /// For a distributive conditional type. Like `ConcretizeForUnionResolution`, but visits
-    /// union members separately except for unions of literals of one kind, whose first
-    /// member the caller tries on behalf of the whole union.
-    ConcretizeForConditional,
     /// Keep unions, intersections, bounded identities, bare polymorphic definitions and
     /// `empty` whole, together with the expansion scope and depth where they were reached.
     Whole,
@@ -12817,9 +12813,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForUnionResolution".to_string()
         }
         ConcretizationKind::Resolve => "ConcretizeT Resolve".to_string(),
-        ConcretizationKind::ConcretizeForConditional => {
-            "ConcretizeT ConcretizeForConditional".to_string()
-        }
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
         ConcretizationKind::AppliedDefinition => "ConcretizeT AppliedDefinition".to_string(),
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),

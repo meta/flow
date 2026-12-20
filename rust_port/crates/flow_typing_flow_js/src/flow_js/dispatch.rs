@@ -3228,6 +3228,33 @@ pub(super) fn conditional_type<'cx>(
     conditional_type_impl(cx, env, trace, use_op, reason, t, conditional, tout, false)
 }
 
+/// A distributive conditional type splits optional slots before union resolution,
+/// keeps an optimized literal union whole to try one representative first, and
+/// distributes over every other resolved union.
+fn distribute_conditional<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    if let UnionT(_, rep) = l.deref() {
+        if rep.union_kind() == union_rep::UnionKind::OptionalKind {
+            for member in rep.members_iter() {
+                recur(cx, env, trace, member)?;
+            }
+            return Ok(true);
+        }
+        if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) {
+            return Ok(false);
+        }
+        helpers::flow_all_in_union(cx, env, trace, rep, u, &&distribute_conditional)?;
+        return Ok(true);
+    }
+    concretize_bound(cx, env, trace, l, u, recur)
+}
+
 fn conditional_type_impl<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3239,14 +3266,15 @@ fn conditional_type_impl<'cx>(
     tout: &type_collector::TypeCollector,
     for_constraint: bool,
 ) -> Result<(), FlowJsException> {
+    let visitor: &dyn Concretizer<'cx> = if conditional.distributive_tparam_name.is_some() {
+        &&distribute_conditional
+    } else {
+        &FlowJs
+    };
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        visitor,
         Some(use_op.dupe()),
-        if conditional.distributive_tparam_name.is_some() {
-            ConcretizationKind::ConcretizeForConditional
-        } else {
-            ConcretizationKind::ConcretizeForUnionResolution
-        },
+        ConcretizationKind::ConcretizeForUnionResolution,
         cx,
         env,
         trace,
@@ -8859,7 +8887,6 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::Instantiate
                 | ConcretizationKind::Resolve
-                | ConcretizationKind::ConcretizeForConditional
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -8972,14 +8999,11 @@ fn __flow_impl<'cx>(
         // A union or an annotation reached again in the same concretization, such as a shared alias
         // in the members of a union, adds nothing: its first concretization collected all it gives.
         (UnionT(..) | AnnotT(..), ConcretizeTData { seen, .. }) if !seen.insert_shared(l) => {}
-        // Filters and predicates can take a union whole. Sealing and runtime key enumeration
-        // split an optional slot before resolving the union.
+        // Filters and predicates can take a union whole before raw splitting.
         (
             UnionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::Whole
-                    | ConcretizationKind::Operand,
+                kind: ConcretizationKind::Operand,
                 ..
             },
         )
@@ -9100,7 +9124,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForUnionResolution
-                    | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::MethodReceiver
             ) =>
         {
@@ -9289,6 +9312,15 @@ fn __flow_impl<'cx>(
         // The values of an optional slot: `undefined` and the slot's type flow on their own,
         // except where the values are repositioned or resolved whole, meet a type-level `keyof`,
         // or meet a conditional type that does not distribute over them.
+        (UnionT(_, rep), _)
+            if rep.union_kind() == union_rep::UnionKind::OptionalKind
+                && matches!(
+                    u.kind,
+                    ConcretizationKind::ConcretizeForKeys
+                        | ConcretizationKind::Whole
+                        | ConcretizationKind::ConcretizeForUnionResolution
+                )
+                && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (UnionT(_, rep), _)
             if !matches!(
                 u.kind,
@@ -9655,6 +9687,15 @@ fn __flow_impl<'cx>(
                 resolve(cx)?;
             }
         }
+        // A distributive conditional type visits resolved union members separately,
+        // except for optimized literal unions which stay whole for representative probing.
+        (
+            UnionT(..),
+            ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForUnionResolution,
+                ..
+            },
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             _,
             ConcretizeTData {
@@ -9724,10 +9765,7 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ConcretizeForConditional,
+                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver,
                 collector,
                 ..
             },
@@ -9803,19 +9841,6 @@ fn __flow_impl<'cx>(
             },
         ) => {
             collector.add(l.dupe());
-        }
-        // ********************
-        // * conditional type *
-        // ********************
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForConditional,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // NullProtoT is necessary as an upper bound, to distinguish between
         // ObjT ~> NullProtoT constraints and ObjT ~> NullT ones, but as a lower
