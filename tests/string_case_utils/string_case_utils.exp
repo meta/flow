@@ -49,9 +49,9 @@ Cannot cast `'foo'` to `C6` because `"foo"` [1] is incompatible with `C6` [2]. [
        ^^^^^ [1]
 
 References:
-   capitalize.js:34:10
-   34| 'foo' as C6; // ERROR
-                ^^ [2]
+   capitalize.js:31:11
+   31| type C6 = Capitalize<'foo' | 'bar'>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- capitalize.js:41:1
@@ -443,9 +443,9 @@ Cannot cast `'BAR'` to `L5` because `"BAR"` [1] is incompatible with `L5` [2]. [
        ^^^^^ [1]
 
 References:
-   lowercase.js:28:10
-   28| 'BAR' as L5; // ERROR
-                ^^ [2]
+   lowercase.js:25:11
+   25| type L5 = Lowercase<'FOO' | 'bar'>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ lowercase.js:34:1
@@ -623,9 +623,9 @@ Cannot cast `'FOO'` to `U6` because `"FOO"` [1] is incompatible with `U6` [2]. [
        ^^^^^ [1]
 
 References:
-   uncapitalize.js:40:10
-   40| 'FOO' as U6; // ERROR
-                ^^ [2]
+   uncapitalize.js:37:11
+   37| type U6 = Uncapitalize<'FOO' | 'BAR'>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- uncapitalize.js:47:1
@@ -779,9 +779,9 @@ Cannot cast `'foo'` to `U5` because `"foo"` [1] is incompatible with `U5` [2]. [
        ^^^^^ [1]
 
 References:
-   uppercase.js:29:10
-   29| 'foo' as U5; // ERROR
-                ^^ [2]
+   uppercase.js:26:11
+   26| type U5 = Uppercase<'foo' | 'bar'>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:30:1
@@ -793,9 +793,9 @@ Cannot cast `'baz'` to `U5` because `"baz"` [1] is incompatible with `U5` [2]. [
        ^^^^^ [1]
 
 References:
-   uppercase.js:30:10
-   30| 'baz' as U5; // ERROR
-                ^^ [2]
+   uppercase.js:26:11
+   26| type U5 = Uppercase<'foo' | 'bar'>;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ uppercase.js:41:3
@@ -897,9 +897,9 @@ Cannot cast `'V3'` to `U12` because `"V3"` [1] is incompatible with `U12` [2]. [
        ^^^^ [1]
 
 References:
-   uppercase.js:89:9
-   89| 'V3' as U12; // ERROR
-               ^^^ [2]
+   uppercase.js:86:12
+   86| type U12 = Uppercase<`v${1 | 2}`>;
+                  ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- uppercase.js:93:13

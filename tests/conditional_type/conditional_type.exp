@@ -545,9 +545,9 @@ Cannot cast `2` to `one_or_three` because `2` [1] is incompatible with `empty` [
          ^ [1]
 
 References:
-   distributive.js:24:23
-   24|   type one_or_three = Exclude<1|2|3,2>;
-                             ^^^^^^^^^^^^^^^^ [2]
+   distributive.js:13:24
+   13|   type Exclude<T, U> = T extends U ? empty : T;
+                              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- distributive.js:28:3
@@ -559,9 +559,9 @@ Cannot cast `4` to `one_or_three` because `4` [1] is incompatible with `empty` [
          ^ [1]
 
 References:
-   distributive.js:24:23
-   24|   type one_or_three = Exclude<1|2|3,2>;
-                             ^^^^^^^^^^^^^^^^ [2]
+   distributive.js:13:24
+   13|   type Exclude<T, U> = T extends U ? empty : T;
+                              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- distributive_bound.js:7:3

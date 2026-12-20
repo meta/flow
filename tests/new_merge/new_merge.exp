@@ -741,9 +741,9 @@ References:
    147|   | 'Spades'
    148|   | 'Extra Suite';
           --------------^ [1]
-   main.js:151:22
-   151| frozenSuitevalues as IndirectFrozenSuiteValues; // error = 'Extra Suite' missing
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   frozen_obj.js:18:41
+    18| export type IndirectFrozenSuiteValues = Values<typeof IndirectFrozenSuite>;
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- main.js:157:1

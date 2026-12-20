@@ -4062,10 +4062,10 @@ pub(super) fn mod_use_op_of_cont(f: impl Fn(&UseOp) -> UseOp, cont: &Cont) -> Co
     }
 }
 
-/// Flows `l` into each possible type of `t`, an upper bound, repositioned to `reason`, where it is
-/// used, where that type was reached. The members of a union keep their own positions, each to be
-/// repositioned as an annotation when `l` flows into it.
-pub(super) fn flow_to_repositioned_upper<'cx>(
+/// Flows `l` into each possible type of `t`, an upper bound, where that type was reached. The
+/// members of a union keep their own positions, each to be checked as an annotation when `l` flows
+/// into it.
+pub(super) fn flow_to_resolved_upper<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -4092,37 +4092,33 @@ pub(super) fn flow_to_repositioned_upper<'cx>(
                     use_op.dupe(),
                 );
                 let t = cx.resolve_tvar(tvar.id() as i32);
-                flow_to_repositioned_upper(cx, &env, trace, reason, use_desc, use_op, l, &t)
+                flow_to_resolved_upper(cx, &env, trace, reason, use_desc, use_op, l, &t)
             }
             _ => {
-                let u = repositioned_upper(&env, reason, use_desc, &t);
+                let u = resolve_upper_union(&env, reason, use_desc, &t);
                 rec_flow_t(cx, &env, trace, use_op.dupe(), (l, &u))
             }
         },
     )
 }
 
-/// `t`, a possible type of an upper bound, repositioned to `reason` as `flow_to_repositioned_upper`
-/// does. Kept out of line, so that its frame is not on the stack while the lower bound flows into
-/// the result.
+/// `t`, a possible type of an upper bound, prepared as `flow_to_resolved_upper` does. Kept out of
+/// line so its frame is not on the stack while the lower bound flows into the result.
 #[inline(never)]
-fn repositioned_upper(env: &FlowJsEnv, reason: &Reason, use_desc: bool, t: &Type) -> Type {
-    let repos_union = |r: &Reason, rep: &union_rep::UnionRep| {
+fn resolve_upper_union(env: &FlowJsEnv, reason: &Reason, use_desc: bool, t: &Type) -> Type {
+    let wrap_union = |r: &Reason, rep: &union_rep::UnionRep| {
         let in_implicit = env.in_implicit_instantiation();
         let rep = rep.ident_map(false, |t| annot(in_implicit, use_desc, t));
-        let r = r
-            .dupe()
-            .reposition_and_opt_annotate(reason.loc().dupe(), reason.annot_loc().map(|l| l.dupe()));
         let r = if use_desc {
-            r.replace_desc(reason.desc(true).cloned())
+            reason.dupe().replace_desc(reason.desc(true).cloned())
         } else {
-            r
+            r.dupe()
         };
         (r, rep)
     };
     match t.deref() {
         TypeInner::UnionT(r, rep) => {
-            let (r, rep) = repos_union(r, rep);
+            let (r, rep) = wrap_union(r, rep);
             Type::new(TypeInner::UnionT(r, rep))
         }
         TypeInner::DefT(r, def_t)
@@ -4133,7 +4129,7 @@ fn repositioned_upper(env: &FlowJsEnv, reason: &Reason, use_desc: bool, t: &Type
                 } = form.deref()
                 && let TypeInner::UnionT(_, rep) = renders_structural_type.deref() =>
         {
-            let (r, rep) = repos_union(r, rep);
+            let (r, rep) = wrap_union(r, rep);
             Type::new(TypeInner::DefT(
                 r.dupe(),
                 DefT::new(DefTInner::RendersT(

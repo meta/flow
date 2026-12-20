@@ -3154,9 +3154,9 @@ Cannot cast object literal to `X` because object literal [1] is incompatible wit
         ^^^^^^^^^^^ [1]
 
 References:
-   sentinel.js:10:18
-   10| ({type: 'D'}) as X;
-                        ^ [2]
+   sentinel.js:7:3
+    7|   {type: 'A', p: number} | {type: 'B', p: string} | {type: 'C', p: boolean};
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- union.js:18:1

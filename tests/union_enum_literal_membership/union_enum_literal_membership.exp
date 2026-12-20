@@ -7,9 +7,9 @@ Cannot cast `5` to `Nums` because `5` [1] is incompatible with `Nums` [2]. [inco
        ^ [1]
 
 References:
-   test.js:11:6
-   11| 5 as Nums; // error
-            ^^^^ [2]
+   test.js:3:13
+    3| type Nums = 1 | 2 | 3 | 4.5 | -1;
+                   ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:16:1
@@ -21,9 +21,9 @@ Cannot cast `3n` to `BigInts` because `3n` [1] is incompatible with `BigInts` [2
        ^^ [1]
 
 References:
-   test.js:16:7
-   16| 3n as BigInts; // error
-             ^^^^^^^ [2]
+   test.js:5:16
+    5| type BigInts = 1n | 2n;
+                      ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:21:1
@@ -35,9 +35,9 @@ Cannot cast `2` to `Mixed` because `2` [1] is incompatible with `Mixed` [2]. [in
        ^ [1]
 
 References:
-   test.js:21:6
-   21| 2 as Mixed; // error
-            ^^^^^ [2]
+   test.js:6:14
+    6| type Mixed = 1 | 'a' | true | 1n | null | undefined;
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:22:1
@@ -49,9 +49,9 @@ Cannot cast `false` to `Mixed` because `false` [1] is incompatible with `Mixed` 
        ^^^^^ [1]
 
 References:
-   test.js:22:10
-   22| false as Mixed; // error
-                ^^^^^ [2]
+   test.js:6:14
+    6| type Mixed = 1 | 'a' | true | 1n | null | undefined;
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:27:1

@@ -11,9 +11,9 @@ References:
    bound_needs_literal_of_other.js:4:20
     4| type EntryPoint<in TParams, out TComponent> = Readonly<{
                           ^^^^^^^ [1]
-   bound_needs_literal_of_other.js:15:49
-   15| declare const ep: EntryPoint<Readonly<{surface: Surface, id: string}>, component(x: number)>;
-                                                       ^^^^^^^ [2]
+   bound_needs_literal_of_other.js:3:16
+    3| type Surface = 'asset_details' | 'other';
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    bound_needs_literal_of_other.js:17:30
    17| loadEntryPoint(ep, {surface: 'nope', id: '1'}); // error
                                     ^^^^^^ [3]
@@ -1026,9 +1026,9 @@ Cannot cast object literal to `Item` because in property `path`: `1` [1] is inco
                                         ^ [1]
 
 References:
-   indexer_before_properties.js:3:43
-    3| type Item = {[key: string]: Metric, path: Path};
-                                                 ^^^^ [2]
+   indexer_before_properties.js:2:13
+    2| type Path = 'A' | 'B';
+                   ^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- indexer_invariant.js:5:6
@@ -1280,9 +1280,9 @@ Cannot call `e.emit` because in type argument `TArgs` > index `0`: `"nope"` [1] 
                          ^^^^^^ [1]
 
 References:
-   literal_bound_mentions_other.js:23:26
-   23|   type Events = {enter: [Kind], leave: []};
-                                ^^^^ [2]
+   literal_bound_mentions_other.js:22:15
+   22|   type Kind = 'in_play' | 'start';
+                     ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ literal_bound_pinned_after.js:15:52
@@ -1310,9 +1310,9 @@ value: `Impl` [1] is incompatible with `"other"` [2]. [incompatible-type]
                 ^^^
 
 References:
-   literal_in_function_return.js:5:41
-   5| type Handle = Readonly<{getImpl: () => ?Impl}>;
-                                              ^^^^ [1]
+   literal_in_function_return.js:4:13
+   4| type Impl = 'native' | 'hybrid';
+                  ^^^^^^^^^^^^^^^^^^^ [1]
    literal_in_function_return.js:9:39
    9| useHandle(set, () => ({getImpl: () => 'other'})); // error
                                             ^^^^^^^ [2]
@@ -1590,9 +1590,9 @@ References:
    optional_generic_bound.js:16:43
    16| function outerNull<TColor extends Color | null>(props: Readonly<{color?: TColor}>) {
                                                  ^^^^ [1]
-   optional_generic_bound.js:4:34
-    4| declare function inner<T extends Color>(props: Readonly<{color?: T}>): void;
-                                        ^^^^^ [2]
+   optional_generic_bound.js:3:14
+    3| type Color = 'blue' | 'red';
+                    ^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- optional_props_component.js:10:5

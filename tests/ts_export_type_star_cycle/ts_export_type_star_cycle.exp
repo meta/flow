@@ -152,9 +152,9 @@ Cannot cast `'c'` to `Mode` because `"c"` [1] is incompatible with `Mode` [2]. [
        ^^^ [1]
 
 References:
-   test.js:64:8
-   64| 'c' as Mode; // ERROR
-              ^^^^ [2]
+   mode.d.ts:9:20
+    9| export type Mode = 'a' | 'b';
+                          ^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:65:1
@@ -166,9 +166,9 @@ Cannot cast `'c'` to `Mode` because `"c"` [1] is incompatible with `Mode` [2]. [
        ^^^ [1]
 
 References:
-   test.js:65:8
-   65| 'c' as ModeNS.Mode; // ERROR
-              ^^^^^^^^^^^ [2]
+   mode.d.ts:9:20
+    9| export type Mode = 'a' | 'b';
+                          ^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:70:1
@@ -214,9 +214,9 @@ Cannot cast `'c'` to `Mode` because `"c"` [1] is incompatible with `Mode` [2]. [
        ^^^ [1]
 
 References:
-   test.js:79:8
-   79| 'c' as ReexportedMode; // ERROR
-              ^^^^^^^^^^^^^^ [2]
+   mode.d.ts:9:20
+    9| export type Mode = 'a' | 'b';
+                          ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:84:27

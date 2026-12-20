@@ -68,9 +68,9 @@ Cannot call `bar` with `1` bound to `x` because `1` [1] is incompatible with `My
            ^ [1]
 
 References:
-   boolean.js:19:17
-   19| function bar(x: MyOwnBooleanLOL): false {
-                       ^^^^^^^^^^^^^^^ [2]
+   boolean.js:17:24
+   17| type MyOwnBooleanLOL = true | false
+                              ^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- number.js:8:12
@@ -96,9 +96,9 @@ Cannot call `bar` with `3` bound to `num` because `3` [1] is incompatible with `
            ^ [1]
 
 References:
-   number.js:13:19
-   13| function bar(num: Foo): number {
-                         ^^^ [2]
+   number.js:11:12
+   11| type Foo = 1 | 2
+                  ^^^^^ [2]
 
 
 

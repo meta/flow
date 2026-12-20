@@ -851,9 +851,9 @@ References:
    cond_prop.js:7:16
     7| type BadType = {...};
                       ^^^^^ [1]
-   cond_prop.js:9:34
-    9| function getTypeASTName(typeAST: Type): string {
-                                        ^^^^ [2]
+   cond_prop.js:3:13
+    3| type Type = Name | ListType | NonNullType;
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- cond_prop.js:11:25
@@ -10946,9 +10946,9 @@ References:
    number.js:91:15
    91|   function(s: number): ?Mode {
                      ^^^^^^ [1]
-   number.js:91:25
-   91|   function(s: number): ?Mode {
-                               ^^^^ [2]
+   number.js:1:13
+    1| type Mode = 0 | 1 | 2;
+                   ^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- number.js:95:14
@@ -13269,9 +13269,9 @@ References:
    string.js:92:15
    92|   function(s: string): ?Mode {
                      ^^^^^^ [1]
-   string.js:92:25
-   92|   function(s: string): ?Mode {
-                               ^^^^ [2]
+   string.js:1:13
+    1| type Mode = "a" | "b" | "c";
+                   ^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- string.js:96:14

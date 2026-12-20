@@ -7,9 +7,9 @@ Cannot cast `'a'` to `B<1 | 2 | 3 | 4 | 5>` because `"a"` [1] is incompatible wi
        ^^^ [1]
 
 References:
-   sibling_expansions.js:10:8
-   10| 'a' as B<1 | 2 | 3 | 4 | 5>; // error
-              ^^^^^^^^^^^^^^^^^^^^ [2]
+   sibling_expansions.js:8:13
+    8| type B<T> = T extends unknown ? Id<Exclude2<'a' | 'b', 'a'>> : empty;
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- sibling_expansions.js:18:2

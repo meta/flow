@@ -87,9 +87,9 @@ Cannot cast `'x'` to `Encoding` because `"x"` [1] is incompatible with `Encoding
        ^^^ [1]
 
 References:
-   test.js:26:8
-   26| 'x' as Encodings.Encoding; // ERROR
-              ^^^^^^^^^^^^^^^^^^ [2]
+   lib/modules.d.ts:6:21
+    6|     type Encoding = "ascii" | "utf8";
+                           ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:28:14

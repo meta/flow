@@ -265,9 +265,9 @@ Cannot assign object literal to `o1` because object literal [1] is incompatible 
                       ^^^^^^^^^ [1]
 
 References:
-   nested_unions.js:17:11
-   17| const o1: BC = { ...x1 }; // errors
-                 ^^ [2]
+   nested_unions.js:12:12
+   12| type BC  = { t: 'b', ... } | { t: 'c', ... };
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- nested_unions.js:18:16
@@ -279,9 +279,9 @@ Cannot assign object literal to `o2` because object literal [1] is incompatible 
                       ^^^^^^^^^ [1]
 
 References:
-   nested_unions.js:18:11
-   18| const o2: BC = { ...x2 }; // errors
-                 ^^ [2]
+   nested_unions.js:12:12
+   12| type BC  = { t: 'b', ... } | { t: 'c', ... };
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- nested_unions.js:26:2

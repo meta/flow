@@ -8773,7 +8773,7 @@ fn sub_t_prelude<'cx>(
                 d,
                 id.dupe(),
             )?;
-            helpers::flow_to_repositioned_upper(
+            helpers::flow_to_resolved_upper(
                 cx,
                 env,
                 trace,

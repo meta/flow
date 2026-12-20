@@ -215,9 +215,11 @@ Cannot return object literal because object literal [1] is incompatible with `Ac
                ^^^^^^^^^^^^^^^ [1]
 
 References:
-   e2.js:5:15
-   5| const f = (): Action => {
-                    ^^^^^^ [2]
+   e1.js:4:3
+        v---------------------
+   4|   | { type: 'FOO', ... }
+   5|   | { type: 'BAR', ... }
+        ---------------------^ [2]
 
 
 

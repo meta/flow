@@ -434,13 +434,13 @@ Cannot cast `3` to `React.ElementRef<component(bar: number, foo?: number, ref?: 
 `3` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    destructors.js:14:1
-     14| 3 as React.ElementRef<typeof C>; // Error, 3 is not undefined.
-         ^ [1]
+    14| 3 as React.ElementRef<typeof C>; // Error, 3 is not undefined.
+        ^ [1]
 
 References:
-   <BUILTINS>/react.js:1911:89
-   1911|     type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = globalThis.React.ElementRef<C>;
-                                                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:107:19
+   107|     | ((instance: T | null) => void | (() => void))
+                          ^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- destructors.js:19:2

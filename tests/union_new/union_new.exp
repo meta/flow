@@ -66,9 +66,9 @@ Cannot call `length` with object literal bound to `list` because object literal 
               ^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   test11.js:5:23
-    5| function length(list: List): number {
-                             ^^^^ [2]
+   test11.js:16:13
+   16| type List = Nil | Cons;
+                   ^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test16.js:11:5

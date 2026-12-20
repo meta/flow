@@ -8,9 +8,9 @@ Cannot assign `"Stegosaurus"` to `dino` because `"Stegosaurus"` [1] is incompati
                               ^^^^^^^^^^^^^ [1]
 
 References:
-   libtest.js:2:14
-   2| const dino : Dinosaur = "Stegosaurus"
-                   ^^^^^^^^ [2]
+   flow-typed/dino.js:1:25
+   1| declare type Dinosaur = "T-Rex" | "Apatosaurus";
+                              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 

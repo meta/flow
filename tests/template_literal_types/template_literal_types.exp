@@ -397,9 +397,9 @@ Cannot cast `"big_2"` to `Big` because `"big_2"` [1] is incompatible with `Big` 
        ^^^^^^^ [1]
 
 References:
-   basic.js:34:12
-   34| "big_2" as Big; // ERROR
-                  ^^^ [2]
+   basic.js:31:12
+   31| type Big = `big_${0n | 1n}`;
+                  ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:38:1
@@ -538,9 +538,9 @@ Cannot cast `'b'` to `EmptyInterp` because `"b"` [1] is incompatible with `Empty
        ^^^ [1]
 
 References:
-   basic.js:87:8
-   87| 'b' as EmptyInterp; // ERROR
-              ^^^^^^^^^^^ [2]
+   basic.js:84:20
+   84| type EmptyInterp = `${'' | 'a'}`;
+                          ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:98:1
@@ -567,9 +567,9 @@ Cannot cast `'quxChanged'` to `E1` because `"quxChanged"` [1] is incompatible wi
         ^^^^^^^^^^^^ [1]
 
 References:
-   basic.js:104:17
-   104| 'quxChanged' as E1; // ERROR
-                        ^^ [2]
+   basic.js:100:11
+   100| type E1 = `${'foo' | 'bar' | 'baz'}Changed`;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:105:1
@@ -581,9 +581,9 @@ Cannot cast `'foo'` to `E1` because `"foo"` [1] is incompatible with `E1` [2]. [
         ^^^^^ [1]
 
 References:
-   basic.js:105:10
-   105| 'foo' as E1; // ERROR
-                 ^^ [2]
+   basic.js:100:11
+   100| type E1 = `${'foo' | 'bar' | 'baz'}Changed`;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:114:1
@@ -609,9 +609,9 @@ Cannot cast `"value_3"` to `Num` because `"value_3"` [1] is incompatible with `N
         ^^^^^^^^^ [1]
 
 References:
-   basic.js:121:14
-   121| "value_3" as Num; // ERROR
-                     ^^^ [2]
+   basic.js:118:12
+   118| type Num = `value_${1 | 2}`;
+                   ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:127:1
@@ -623,9 +623,9 @@ Cannot cast `'3,0'` to `Coord` because `"3,0"` [1] is incompatible with `Coord` 
         ^^^^^ [1]
 
 References:
-   basic.js:127:10
-   127| '3,0' as Coord; // ERROR
-                 ^^^^^ [2]
+   basic.js:123:14
+   123| type Coord = `${0 | 1 | 2},${0 | 1 | 2}`;
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:137:1
@@ -651,9 +651,9 @@ Cannot cast `'acg'` to `Adjacent3` because `"acg"` [1] is incompatible with `Adj
         ^^^^^ [1]
 
 References:
-   basic.js:150:10
-   150| 'acg' as Adjacent3; // ERROR
-                 ^^^^^^^^^ [2]
+   basic.js:145:18
+   145| type Adjacent3 = `${'a' | 'b'}${'c' | 'd'}${'e' | 'f'}`;
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:158:1
@@ -665,9 +665,9 @@ Cannot cast `'a-c-e-i'` to `Deep3` because `"a-c-e-i"` [1] is incompatible with 
         ^^^^^^^^^ [1]
 
 References:
-   basic.js:158:14
-   158| 'a-c-e-i' as Deep3; // ERROR
-                     ^^^^^ [2]
+   basic.js:154:14
+   154| type Deep3 = `${'a' | 'b'}-${'c' | 'd'}-${'e' | 'f'}-${'g' | 'h'}`;
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:166:1
@@ -709,9 +709,9 @@ Cannot cast `'cx_end'` to `Deep` because `"cx_end"` [1] is incompatible with `De
         ^^^^^^^^ [1]
 
 References:
-   basic.js:174:13
-   174| 'cx_end' as Deep; // ERROR
-                    ^^^^ [2]
+   basic.js:169:13
+   169| type Deep = `${`${'a' | 'b'}${'x' | 'y'}`}_end`;
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:183:1
@@ -738,9 +738,9 @@ Cannot cast `'item_c_1'` to `MixedInterp` because `"item_c_1"` [1] is incompatib
         ^^^^^^^^^^ [1]
 
 References:
-   basic.js:192:15
-   192| 'item_c_1' as MixedInterp; // ERROR
-                      ^^^^^^^^^^^ [2]
+   basic.js:187:20
+   187| type MixedInterp = `item_${'a' | 'b'}_${1 | 2}`;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:193:1
@@ -753,9 +753,9 @@ Cannot cast `'item_a_3'` to `MixedInterp` because `"item_a_3"` [1] is incompatib
         ^^^^^^^^^^ [1]
 
 References:
-   basic.js:193:15
-   193| 'item_a_3' as MixedInterp; // ERROR
-                      ^^^^^^^^^^^ [2]
+   basic.js:187:20
+   187| type MixedInterp = `item_${'a' | 'b'}_${1 | 2}`;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:227:1
@@ -1071,9 +1071,9 @@ Cannot cast `'y'` to `MixedNullable` because `"y"` [1] is incompatible with `Mix
         ^^^ [1]
 
 References:
-   basic.js:289:8
-   289| 'y' as MixedNullable; // ERROR
-               ^^^^^^^^^^^^^ [2]
+   basic.js:285:22
+   285| type MixedNullable = `${null | undefined | 'x'}`;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:379:1
@@ -1100,9 +1100,9 @@ Cannot cast `'https://ex...'` to `LongQuasi` because `"https://example.com/api/v
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   basic.js:386:42
-   386| 'https://example.com/api/v1/comments' as LongQuasi; // ERROR
-                                                 ^^^^^^^^^ [2]
+   basic.js:383:18
+   383| type LongQuasi = `https://${'example.com' | 'test.org'}/api/v1/${'users' | 'posts'}`;
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:387:1
@@ -1115,9 +1115,9 @@ Cannot cast `'http://exa...'` to `LongQuasi` because `"http://example.com/api/v1
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   basic.js:387:38
-   387| 'http://example.com/api/v1/users' as LongQuasi; // ERROR
-                                             ^^^^^^^^^ [2]
+   basic.js:383:18
+   383| type LongQuasi = `https://${'example.com' | 'test.org'}/api/v1/${'users' | 'posts'}`;
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:393:1

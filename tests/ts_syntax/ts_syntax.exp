@@ -658,9 +658,9 @@ Cannot assign `3` to `b` because `3` [1] is incompatible with `exportedValuesTyp
                                    ^ [1]
 
 References:
-   deprecated/readonly_type.js:10:8
-   10| let b: exportedValuesType = 3; // ERROR
-              ^^^^^^^^^^^^^^^^^^ [2]
+   deprecated/values.js:11:34
+   11| export type exportedValuesType = Values<O>; // OK
+                                        ^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- deprecated/readonlyarray.js:1:10

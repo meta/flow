@@ -181,9 +181,9 @@ Cannot cast `3` to `T1` because `3` [1] is incompatible with `T1` [2]. [incompat
       ^ [1]
 
 References:
-   import.js:4:6
-   4| 3 as T1; // error 3 ~> 1 | 2
-           ^^ [2]
+   export.js:1:41
+   1| export type T1 = $Flow$EnforceOptimized<1 | 2>;
+                                              ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- import.js:6:2
@@ -195,9 +195,9 @@ Cannot cast object literal to `T2` because object literal [1] is incompatible wi
        ^^^^^^ [1]
 
 References:
-   import.js:6:12
-   6| ({f: 3} as T2); // error {f: 3} ~> {f: 1} | {f: 2}
-                 ^^ [2]
+   export.js:2:41
+   2| export type T2 = $Flow$EnforceOptimized<{f: 1} | {f: 2}>;
+                                              ^^^^^^^^^^^^^^^ [2]
 
 
 

@@ -609,9 +609,9 @@ Cannot yield object literal because object literal [1] is incompatible with `Yie
                 ^^^^^^^^^^^^^^^ [1]
 
 References:
-   generators.js:133:35
-   133| function *yield_hint(): Generator<YieldResult, void, void> {
-                                          ^^^^^^^^^^^ [2]
+   generators.js:131:20
+   131| type YieldResult = {readonly type: "PENDING"} | {readonly type: "DONE", value: number};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- generators.js:161:11
@@ -623,9 +623,9 @@ Cannot yield array literal because object literal [1] is incompatible with `Yiel
                   ^^^^^^^^^^^^^^^ [1]
 
 References:
-   generators.js:159:38
-   159| function *delegate_hint(): Generator<YieldResult, void, void> {
-                                             ^^^^^^^^^^^ [2]
+   generators.js:131:20
+   131| type YieldResult = {readonly type: "PENDING"} | {readonly type: "DONE", value: number};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- infer_next.js:9:10

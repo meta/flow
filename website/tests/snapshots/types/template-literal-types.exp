@@ -28,9 +28,9 @@ Cannot cast `'a-z'` to `Name` because `"a-z"` [1] is incompatible with `Name` [2
       ^^^^^ [1]
 
 References:
-   -:6:10
-   6| 'a-z' as Name; // ERROR
-               ^^^^ [2]
+   -:2:13
+   2| type Name = `${'a' | 'b'}-${'x' | 'y'}`;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -200,9 +200,9 @@ Cannot cast `'onclick'` to `EventName` because `"onclick"` [1] is incompatible w
       ^^^^^^^^^ [1]
 
 References:
-   -:6:14
-   6| 'onclick' as EventName; // ERROR
-                   ^^^^^^^^^ [2]
+   -:2:18
+   2| type EventName = `on${Capitalize<'click' | 'change'>}`;
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error

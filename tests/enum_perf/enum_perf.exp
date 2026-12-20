@@ -3,13 +3,44 @@ Error --------------------------------------------------------------------------
 Cannot cast empty string to `ErrorCode` because `""` [1] is incompatible with `ErrorCode` [2]. [incompatible-type]
 
    yuge.js:23:5
-   23|     '' as ErrorCode; // also, error pos omits this line completely
-           ^^ [1]
+     23|     '' as ErrorCode; // also, error pos omits this line completely
+             ^^ [1]
 
 References:
-   yuge.js:23:11
-   23|     '' as ErrorCode; // also, error pos omits this line completely
-                 ^^^^^^^^^ [2]
+   yuge.js:28:3
+           v--
+     28|   | 0
+     29|   | 1
+     30|   | 2
+     31|   | 3
+     32|   | 4
+     33|   | 5
+     34|   | 6
+     35|   | 7
+     36|   | 8
+     37|   | 9
+     38|   | 10
+     39|   | 11
+     40|   | 12
+     41|   | 13
+     42|   | 14
+       :
+   5013|   | 4985
+   5014|   | 4986
+   5015|   | 4987
+   5016|   | 4988
+   5017|   | 4989
+   5018|   | 4990
+   5019|   | 4991
+   5020|   | 4992
+   5021|   | 4993
+   5022|   | 4994
+   5023|   | 4995
+   5024|   | 4996
+   5025|   | 4997
+   5026|   | 4998
+   5027|   | 4999;
+           -----^ [2]
 
 
 

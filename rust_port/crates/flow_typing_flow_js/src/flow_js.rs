@@ -314,7 +314,7 @@ impl FlowJs {
         l: &Type,
         t: &Type,
     ) -> Result<(), FlowJsException> {
-        helpers::flow_to_repositioned_upper(cx, env, trace, reason, use_desc, use_op, l, t)
+        helpers::flow_to_resolved_upper(cx, env, trace, reason, use_desc, use_op, l, t)
     }
 
     /// Looks the property of the lookup `data` up in `obj` and the prototype chains it inherits

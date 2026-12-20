@@ -565,9 +565,9 @@ Cannot cast `'DIAMONDS'` to `SuiteEnum` because `"DIAMONDS"` [1] is incompatible
        ^^^^^^^^^^ [1]
 
 References:
-   object_types.js:69:15
-   69| 'DIAMONDS' as SuiteEnum; // Error: 'DIAMONDS' is a key, but not a value.
-                     ^^^^^^^^^ [2]
+   object_types.js:58:18
+   58| type SuiteEnum = Values<typeof Suite>;
+                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- object_types.js:70:1
@@ -580,9 +580,9 @@ Cannot cast `'Magic'` to `SuiteEnum` because `"Magic"` [1] is incompatible with
        ^^^^^^^ [1]
 
 References:
-   object_types.js:70:12
-   70| 'Magic' as SuiteEnum; // Error: 'Magic' is not a value.
-                  ^^^^^^^^^ [2]
+   object_types.js:58:18
+   58| type SuiteEnum = Values<typeof Suite>;
+                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- object_types.js:71:15
@@ -595,9 +595,9 @@ Cannot cast `'Diamonds'` to `SuiteEnum` because `string` [1] is incompatible wit
                      ^^^^^^ [1]
 
 References:
-   object_types.js:71:25
-   71| 'Diamonds' as string as SuiteEnum; // Error: the `string` type is to general and
-                               ^^^^^^^^^ [2]
+   object_types.js:58:18
+   58| type SuiteEnum = Values<typeof Suite>;
+                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- object_types.js:77:12
@@ -610,9 +610,9 @@ Cannot call `magicTrick` with `'DIAMONDS'` bound to `suite` because `"DIAMONDS"`
                   ^^^^^^^^^^ [1]
 
 References:
-   object_types.js:62:28
-   62| function magicTrick(suite: SuiteEnum) {
-                                  ^^^^^^^^^ [2]
+   object_types.js:58:18
+   58| type SuiteEnum = Values<typeof Suite>;
+                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- object_types.js:78:12
@@ -625,9 +625,9 @@ Cannot call `magicTrick` with `'Magic'` bound to `suite` because `"Magic"` [1] i
                   ^^^^^^^ [1]
 
 References:
-   object_types.js:62:28
-   62| function magicTrick(suite: SuiteEnum) {
-                                  ^^^^^^^^^ [2]
+   object_types.js:58:18
+   58| type SuiteEnum = Values<typeof Suite>;
+                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- object_types.js:79:26
@@ -640,9 +640,9 @@ Cannot call `magicTrick` with `'Diamonds'` bound to `suite` because `string` [1]
                                 ^^^^^^ [1]
 
 References:
-   object_types.js:62:28
-   62| function magicTrick(suite: SuiteEnum) {
-                                  ^^^^^^^^^ [2]
+   object_types.js:58:18
+   58| type SuiteEnum = Values<typeof Suite>;
+                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- object_types.js:93:1
@@ -655,9 +655,9 @@ Cannot cast `'DIAMONDS'` to `FrozenSuiteEnum` because `"DIAMONDS"` [1] is incomp
        ^^^^^^^^^^ [1]
 
 References:
-   object_types.js:93:15
-   93| 'DIAMONDS' as FrozenSuiteEnum; // Error: 'DIAMONDS' is a key, but not a value.
-                     ^^^^^^^^^^^^^^^ [2]
+   object_types.js:90:24
+   90| type FrozenSuiteEnum = Values<typeof FrozenSuite>
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- object_types.js:94:1
@@ -670,9 +670,9 @@ Cannot cast `'Magic'` to `FrozenSuiteEnum` because `"Magic"` [1] is incompatible
        ^^^^^^^ [1]
 
 References:
-   object_types.js:94:12
-   94| 'Magic' as FrozenSuiteEnum; // Error: 'Magic' is not a value.
-                  ^^^^^^^^^^^^^^^ [2]
+   object_types.js:90:24
+   90| type FrozenSuiteEnum = Values<typeof FrozenSuite>
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- object_types.js:95:15
@@ -685,9 +685,9 @@ Cannot cast `'Diamonds'` to `FrozenSuiteEnum` because `string` [1] is incompatib
                      ^^^^^^ [1]
 
 References:
-   object_types.js:95:25
-   95| 'Diamonds' as string as FrozenSuiteEnum; // Error: `string` is too general
-                               ^^^^^^^^^^^^^^^ [2]
+   object_types.js:90:24
+   90| type FrozenSuiteEnum = Values<typeof FrozenSuite>
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- object_types.js:105:1
@@ -699,9 +699,9 @@ Cannot cast `1` to `NumbersEnum` because `1` [1] is incompatible with `empty` [2
         ^ [1]
 
 References:
-   object_types.js:105:6
-   105| 1 as NumbersEnum; // error, NumbersEnum = -1 | 2
-             ^^^^^^^^^^^ [2]
+   object_types.js:102:20
+   102| type NumbersEnum = Values<typeof Numbers>
+                           ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- object_types.js:120:1

@@ -534,9 +534,9 @@ References:
    unions.js:1:13
    1| type nums = 1 | 2
                   ^ [2]
-   unions.js:4:22
-   4| function f(x: nums): bigints {
-                           ^^^^^^^ [3]
+   unions.js:2:16
+   2| type bigints = 1n | 2n
+                     ^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- unions.js:9:10
@@ -555,9 +555,9 @@ References:
    unions.js:2:16
    2| type bigints = 1n | 2n
                      ^^ [2]
-   unions.js:8:25
-   8| function g(x: bigints): nums {
-                              ^^^^ [3]
+   unions.js:1:13
+   1| type nums = 1 | 2
+                  ^^^^^ [3]
 
 
 

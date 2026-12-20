@@ -119,9 +119,9 @@ References:
    short_enum_error.js:6:15
     6|     type T1 = 'a1' | 'b1' | 'c1';
                      ^^^^^^^^^^^^^^^^^^ [1]
-   short_enum_error.js:10:28
-   10|     declare function t2(x: T2): void;
-                                  ^^ [2]
+   short_enum_error.js:7:15
+    7|     type T2 = 'a2' | 'b2' | 'b3';
+                     ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:12:5
@@ -138,9 +138,9 @@ References:
    short_enum_error.js:6:15
     6|     type T1 = 'a1' | 'b1' | 'c1';
                      ^^^^^^^^^^^^^^^^^^ [1]
-   short_enum_error.js:12:11
-   12|     t1 as T2; // error (cast)
-                 ^^ [2]
+   short_enum_error.js:7:15
+    7|     type T2 = 'a2' | 'b2' | 'b3';
+                     ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:22:5
@@ -155,9 +155,9 @@ References:
    short_enum_error.js:16:22
    16|     const obj = { a: 'a', b: 'b', c: 'c' };
                             ^^^ [1]
-   short_enum_error.js:22:16
-   22|     _ as T2 as T1; // error fails quick_subtype and slow path
-                      ^^ [2]
+   short_enum_error.js:18:15
+   18|     type T1 = 'a1' | 'b1' | 'c1';
+                     ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:22:5
@@ -172,9 +172,9 @@ References:
    short_enum_error.js:16:30
    16|     const obj = { a: 'a', b: 'b', c: 'c' };
                                     ^^^ [1]
-   short_enum_error.js:22:16
-   22|     _ as T2 as T1; // error fails quick_subtype and slow path
-                      ^^ [2]
+   short_enum_error.js:18:15
+   18|     type T1 = 'a1' | 'b1' | 'c1';
+                     ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:22:5
@@ -189,9 +189,9 @@ References:
    short_enum_error.js:16:38
    16|     const obj = { a: 'a', b: 'b', c: 'c' };
                                             ^^^ [1]
-   short_enum_error.js:22:16
-   22|     _ as T2 as T1; // error fails quick_subtype and slow path
-                      ^^ [2]
+   short_enum_error.js:18:15
+   18|     type T1 = 'a1' | 'b1' | 'c1';
+                     ^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:41:5
@@ -235,9 +235,9 @@ References:
    short_enum_error.js:36:22
    36|     const obj = { a: 1, b: 2, c: 3 };
                             ^ [1]
-   short_enum_error.js:42:16
-   42|     _ as T2 as T1; // error -- folded into a single error
-                      ^^ [2]
+   short_enum_error.js:38:15
+   38|     type T1 = 'a' | 'b' | 'c';
+                     ^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:42:5
@@ -252,9 +252,9 @@ References:
    short_enum_error.js:36:28
    36|     const obj = { a: 1, b: 2, c: 3 };
                                   ^ [1]
-   short_enum_error.js:42:16
-   42|     _ as T2 as T1; // error -- folded into a single error
-                      ^^ [2]
+   short_enum_error.js:38:15
+   38|     type T1 = 'a' | 'b' | 'c';
+                     ^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:42:5
@@ -269,9 +269,9 @@ References:
    short_enum_error.js:36:34
    36|     const obj = { a: 1, b: 2, c: 3 };
                                         ^ [1]
-   short_enum_error.js:42:16
-   42|     _ as T2 as T1; // error -- folded into a single error
-                      ^^ [2]
+   short_enum_error.js:38:15
+   38|     type T1 = 'a' | 'b' | 'c';
+                     ^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:49:5
@@ -288,9 +288,9 @@ References:
    short_enum_error.js:46:15
    46|     type T1 = 'a' | 'b' | 'c' | 'a1' | 'b1' | 'c1' | 'd1' | 'e1' | 'f1' | 'g1' | 'h1';
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   short_enum_error.js:49:16
-   49|     _ as T1 as T2; // error
-                      ^^ [2]
+   short_enum_error.js:47:15
+   47|     type T2 = 'a' | 'b' | 'c' | 'a2' | 'b2' | 'c2';
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- short_enum_error.js:50:5
@@ -307,9 +307,9 @@ References:
    short_enum_error.js:47:15
    47|     type T2 = 'a' | 'b' | 'c' | 'a2' | 'b2' | 'c2';
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   short_enum_error.js:50:16
-   50|     _ as T2 as T1; // error
-                      ^^ [2]
+   short_enum_error.js:46:15
+   46|     type T1 = 'a' | 'b' | 'c' | 'a1' | 'b1' | 'c1' | 'd1' | 'e1' | 'f1' | 'g1' | 'h1';
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:8:23
