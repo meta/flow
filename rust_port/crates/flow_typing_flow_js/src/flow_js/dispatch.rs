@@ -8913,7 +8913,7 @@ fn __flow_impl<'cx>(
         (
             OpenT(tvar),
             ConcretizeTData {
-                kind: ConcretizationKind::DistributeBeforePoly | ConcretizationKind::Whole,
+                kind: ConcretizationKind::Operand | ConcretizationKind::Whole,
                 ..
             },
         ) if tvar.implicit_type_param().is_some()
@@ -9062,7 +9062,7 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeAll | ConcretizationKind::DistributeBeforePoly,
+                kind: ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) if rep.is_direct_enum_with_tag()
@@ -9715,8 +9715,7 @@ fn __flow_impl<'cx>(
             IntersectionT(r, rep),
             data @ ConcretizeTData {
                 kind:
-                    ConcretizationKind::DistributeBeforePoly
-                    | ConcretizationKind::ConcretizeForEnumExhaustiveCheck
+                    ConcretizationKind::ConcretizeForEnumExhaustiveCheck
                     | ConcretizationKind::Operand
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ResolveMembers
@@ -9746,18 +9745,6 @@ fn __flow_impl<'cx>(
             {
                 env.add_reached_type(&data.collector, t, trace, u.use_op.dupe());
             }
-        }
-        // An optional chain takes the type from here on, and so does a spread element, which
-        // `resolve_spread` resolves.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::DistributeBeforePoly,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         // NullProtoT is necessary as an upper bound, to distinguish between
         // ObjT ~> NullProtoT constraints and ObjT ~> NullT ones, but as a lower
@@ -9793,11 +9780,16 @@ fn __flow_impl<'cx>(
             },
         )
         | (
+            DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(_))))) | PlaceholderT(_),
+            ConcretizeTData {
+                kind: ConcretizationKind::Operand,
+                ..
+            },
+        )
+        | (
             DefT(_, deref!(PolyT(_))) | PlaceholderT(_),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::Operand
-                    | ConcretizationKind::ConcretizeAll,
+                kind: ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}

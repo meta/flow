@@ -6323,9 +6323,6 @@ pub enum ConcretizationKind {
     /// Expose the head and expand type applications, leaving namespaces, abstract `this`
     /// and unions for the caller while the expansions are still active.
     Instantiate,
-    /// Distribute over unions and concretize intersection members in place, stopping
-    /// before instantiating bare polymorphic definitions or fixing class values.
-    DistributeBeforePoly,
     ConcretizeForInspection,
     /// Keep intersections and polymorphic values intact. A filter may narrow a bound
     /// or inspect it for `empty`, which is distinct from reaching no type at all.
@@ -12787,7 +12784,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
     match kind {
         ConcretizationKind::Instantiate => "ConcretizeT Instantiate".to_string(),
         ConcretizationKind::Expose => "ConcretizeT Expose".to_string(),
-        ConcretizationKind::DistributeBeforePoly => "ConcretizeT DistributeBeforePoly".to_string(),
         ConcretizationKind::ConcretizeForInspection => {
             "ConcretizeT ConcretizeForInspection".to_string()
         }

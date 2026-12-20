@@ -1284,14 +1284,6 @@ fn handle_bounded<'cx>(
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
 
     match u {
-        // Take the bound before a catch-all can capture the bounded type itself.
-        ConcretizeTData {
-            kind: ConcretizationKind::DistributeBeforePoly,
-            ..
-        } => {
-            cont(cx, env, trace, bound)?;
-            Ok(true)
-        }
         // A match argument keeps its identity. The exhaustiveness check takes its bound apart and
         // puts the identity back on what the patterns leave of it.
         ConcretizeTData {
@@ -1387,7 +1379,6 @@ pub(super) fn handle_placeholder<'cx>(
         ConcretizeTData {
             kind:
                 ConcretizationKind::AppliedDefinition
-                | ConcretizationKind::DistributeBeforePoly
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ResolveMembers
                 | ConcretizationKind::ValueReceiver
@@ -4134,14 +4125,32 @@ pub(super) fn possible_concrete_types_for_optional_chain<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::DistributeBeforePoly,
+        ConcretizationKind::Operand,
         cx,
         env,
         trace,
         reason,
         t,
+        &|cx, env, trace, l, u, recur| {
+            // Optional chains keep bare polymorphic callees and unfixed class values
+            // for the chain operation itself.
+            if matches!(
+                l.deref(),
+                TypeInner::DefT(
+                    _,
+                    deref!(
+                        DefTInner::PolyT(_)
+                            | DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(_)))
+                    )
+                )
+            ) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            Ok(operator_operand(cx, env, trace, l, u, recur)? || keep_nominal_operand(cx, l, u))
+        },
     )
 }
 
@@ -5076,7 +5085,7 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::DistributeBeforePoly,
+        ConcretizationKind::Operand,
         cx,
         env,
         trace,
@@ -5084,15 +5093,33 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
         t,
         &|cx, env, trace, l, u, recur| {
             // `resolve_concrete_spread` supplies the implicit argument's frame and
-            // tries one literal on behalf of the union, except for optional slots.
-            if matches!(l.deref(), TypeInner::OpenT(_))
-                || (matches!(l.deref(), TypeInner::UnionT(..))
-                    && type_util::optional_slot_type(l).is_none())
-            {
-                u.collector.add(l.dupe());
-                return Ok(true);
+            // tries one literal on behalf of a direct literal union, except for optional slots.
+            match l.deref() {
+                TypeInner::OpenT(_)
+                | TypeInner::DefT(
+                    _,
+                    deref!(
+                        DefTInner::PolyT(_)
+                            | DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(_)))
+                    ),
+                ) => {
+                    u.collector.add(l.dupe());
+                    return Ok(true);
+                }
+                TypeInner::UnionT(_, rep)
+                    if rep.is_direct_enum_with_tag()
+                        && type_util::optional_slot_type(l).is_none() =>
+                {
+                    u.collector.add(l.dupe());
+                    return Ok(true);
+                }
+                TypeInner::PlaceholderT(data) if env.restrictive_placeholders() => {
+                    recur(cx, env, trace, &env.placeholder_bound(data))?;
+                    return Ok(true);
+                }
+                _ => {}
             }
-            with_bound(
+            let handled = with_bound(
                 cx,
                 env,
                 trace,
@@ -5106,7 +5133,8 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
                         wait_for_concrete_bound(cx, env, trace, reason, bound, id, recur)
                     }
                 },
-            )
+            )?;
+            Ok(handled || keep_nominal_operand(cx, l, u))
         },
     )
 }
