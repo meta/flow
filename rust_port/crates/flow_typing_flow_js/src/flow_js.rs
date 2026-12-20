@@ -823,13 +823,13 @@ impl FlowJs {
         t: &Type,
     ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
         helpers::reached_concrete_types(
-            ConcretizationKind::ConcretizeForSealGeneric,
+            ConcretizationKind::Whole,
             cx,
             env,
             Some(trace),
             reason,
             t,
-            &FlowJs,
+            &&helpers::seal_head,
         )
     }
 

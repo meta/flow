@@ -511,8 +511,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
         ConcretizeTData {
             kind:
                 ConcretizationKind::Instantiate
-                | ConcretizationKind::ConcretizeForSealGeneric
-                | ConcretizationKind::ConcretizeForReposLower
+                | ConcretizationKind::Whole
                 | ConcretizationKind::ConcretizeForSpecialize,
             ..
         } => false,
@@ -626,6 +625,26 @@ pub(super) fn construction_narrows_bound(bound: &Type, bounded_id: &BoundedId) -
         )
 }
 
+/// A generic seals the values of an optional slot separately, before resolving a union.
+pub(super) fn seal_head<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    if let TypeInner::UnionT(_, rep) = l.deref()
+        && rep.union_kind() == union_rep::UnionKind::OptionalKind
+    {
+        for member in rep.members_iter() {
+            recur(cx, env, trace, member)?;
+        }
+        return Ok(true);
+    }
+    concretize_bound(cx, env, trace, l, u, recur)
+}
+
 /// Gives each possible type of `t` the identity `bounded_id`, as the bound of a type with that
 /// identity, and goes on with `cont` from the result where that type was reached: under the type
 /// application expansions that produced it, which cut off a type that expands back into `t`.
@@ -644,9 +663,9 @@ pub(super) fn seal_generic<'cx>(
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
-        &FlowJs,
+        &&seal_head,
         None,
-        ConcretizationKind::ConcretizeForSealGeneric,
+        ConcretizationKind::Whole,
         cx,
         env,
         trace,
@@ -3855,6 +3874,32 @@ fn reach_deferred_member<'cx>(
     (env.take_reached_types(), result)
 }
 
+/// Reposition before expanding applications, opening an opaque, or fixing a class's
+/// `this`. The continuation supplies the frame of an implicit type argument.
+pub(super) fn reposition_head<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    if concretize_bound(cx, env, trace, l, u, recur)? {
+        return Ok(true);
+    }
+    if matches!(
+        l.deref(),
+        TypeInner::OpenT(_)
+            | TypeInner::TypeAppT(_)
+            | TypeInner::NominalT { .. }
+            | TypeInner::DefT(_, deref!(DefTInner::ClassT(_)))
+    ) {
+        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 /// Repositions each possible type of `t` to `reason`, where it is used, and flows it into `u`
 /// where it was reached, as a use flowing in its place would have.
 pub(super) fn flow_repositioned_lower<'cx>(
@@ -3867,9 +3912,9 @@ pub(super) fn flow_repositioned_lower<'cx>(
     visitor: &dyn Concretizer<'cx>,
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
-        &FlowJs,
+        &&reposition_head,
         None,
-        ConcretizationKind::ConcretizeForReposLower,
+        ConcretizationKind::Whole,
         cx,
         env,
         trace,

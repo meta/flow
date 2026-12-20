@@ -6409,15 +6409,9 @@ pub enum ConcretizationKind {
     ConcretizeForDefaultProps,
     /// The override check keeps the concrete types of each intersection member separate.
     ConcretizeForSuperCheck,
-    /// For the type that `seal_generic` gives the identity of a generic or an opaque type: keeps
-    /// unions, intersections, opaque types and polymorphic types whole, and `empty`. The types are
-    /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForSealGeneric,
-    /// For a type repositioned to where it is used before a use flows into it
-    /// (`repositioned_lower`): keeps unions, intersections, type applications, opaque types,
-    /// polymorphic types, singletons and this-abstracted classes whole. The types are recorded with
-    /// where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForReposLower,
+    /// Keep unions, intersections, bounded identities, bare polymorphic definitions and
+    /// `empty` whole, together with the expansion scope and depth where they were reached.
+    Whole,
     /// For the callee of a call, which the call goes on with (`call`): keeps intersections whole,
     /// with their members as they are, to be called in turn, and unions of literals, whose members
     /// would all fail alike. The types are recorded with where they
@@ -12875,12 +12869,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForSuperCheck => {
             "ConcretizeT ConcretizeForSuperCheck".to_string()
         }
-        ConcretizationKind::ConcretizeForSealGeneric => {
-            "ConcretizeT ConcretizeForSealGeneric".to_string()
-        }
-        ConcretizationKind::ConcretizeForReposLower => {
-            "ConcretizeT ConcretizeForReposLower".to_string()
-        }
+        ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
         ConcretizationKind::ConcretizeForCall => "ConcretizeT ConcretizeForCall".to_string(),
         ConcretizationKind::ConcretizeForTypeApps => {
             "ConcretizeT ConcretizeForTypeApps".to_string()

@@ -4396,9 +4396,9 @@ pub(super) fn lookup_repositioned<'cx>(
     data: &LookupData,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        &&helpers::reposition_head,
         None,
-        ConcretizationKind::ConcretizeForReposLower,
+        ConcretizationKind::Whole,
         cx,
         env,
         trace,
@@ -5979,9 +5979,9 @@ pub(super) fn get_prop_repositioned<'cx>(
     data: &GetPropTData<Cx>,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        &&helpers::reposition_head,
         None,
-        ConcretizationKind::ConcretizeForReposLower,
+        ConcretizationKind::Whole,
         cx,
         env,
         trace,
@@ -8688,12 +8688,11 @@ fn __flow_impl<'cx>(
         // ******************
         // * process Y ~> U *
         // ******************
-        // A spread of an implicitly instantiated type argument is resolved under the frame of
-        // the type argument, as a use flows into it below.
+        // Spread and repositioning supply their own implicit type argument frame.
         (
             OpenT(tvar),
             ConcretizeTData {
-                kind: ConcretizationKind::DistributeBeforePoly,
+                kind: ConcretizationKind::DistributeBeforePoly | ConcretizationKind::Whole,
                 ..
             },
         ) if tvar.implicit_type_param().is_some()
@@ -8702,15 +8701,11 @@ fn __flow_impl<'cx>(
         (
             OpenT(tvar),
             ConcretizeTData {
-                kind:
-                    kind @ (ConcretizationKind::ConcretizeForReposLower | ConcretizationKind::Resolve),
+                kind: ConcretizationKind::Resolve,
                 collector,
                 ..
             },
-        ) if tvar.implicit_type_param().is_some()
-            && (matches!(kind, ConcretizationKind::ConcretizeForReposLower)
-                || env.is_reaching_collector(collector)) =>
-        {
+        ) if tvar.implicit_type_param().is_some() && env.is_reaching_collector(collector) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (OpenT(tvar), _) => {
@@ -8794,13 +8789,15 @@ fn __flow_impl<'cx>(
         // A union or an annotation reached again in the same concretization, such as a shared alias
         // in the members of a union, adds nothing: its first concretization collected all it gives.
         (UnionT(..) | AnnotT(..), ConcretizeTData { seen, .. }) if !seen.insert_shared(l) => {}
-        // Filters and predicates can take a union whole. Runtime key enumeration splits a slot.
+        // Filters and predicates can take a union whole. Sealing and runtime key enumeration
+        // split an optional slot before resolving the union.
         (
             UnionT(..),
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForNullishFilter
                     | ConcretizationKind::ConcretizeForKeys
+                    | ConcretizationKind::Whole
                     | ConcretizationKind::Operand,
                 ..
             },
@@ -8910,9 +8907,8 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeForReactKit
-                    | ConcretizationKind::ConcretizeForSealGeneric
+                    | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForObjectKit
-                    | ConcretizationKind::ConcretizeForReposLower
                     | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
@@ -8989,7 +8985,7 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(PolyT(deref!(_)))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSealGeneric,
+                kind: ConcretizationKind::Whole,
                 collector,
                 ..
             },
@@ -9108,7 +9104,7 @@ fn __flow_impl<'cx>(
             if !matches!(
                 u.kind,
                 ConcretizationKind::Instantiate
-                    | ConcretizationKind::ConcretizeForReposLower
+                    | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::ConcretizeForKeys
@@ -9159,15 +9155,12 @@ fn __flow_impl<'cx>(
             }
         }
         (
-            TypeAppT(..),
+            TypeAppT(..) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(..))))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReposLower,
-                collector,
+                kind: ConcretizationKind::Whole,
                 ..
             },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             TypeAppT(
                 deref!(TypeAppTData {
@@ -9338,19 +9331,6 @@ fn __flow_impl<'cx>(
         // **********************
         // *    opaque types    *
         // **********************
-
-        // Repositioning should happen before opaque types are considered so that we can
-        // have the "most recent" location when we do look at the opaque type
-        (
-            NominalT { .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReposLower,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
 
         // Keep the opaque identity while the caller converts its representation.
         (
@@ -9525,10 +9505,7 @@ fn __flow_impl<'cx>(
         | (
             UnionT(..),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForReposLower
-                    | ConcretizationKind::ConcretizeForSealGeneric
-                    | ConcretizationKind::ConcretizeForObjectKit,
+                kind: ConcretizationKind::Whole | ConcretizationKind::ConcretizeForObjectKit,
                 collector,
                 ..
             },
@@ -9624,8 +9601,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForReposLower
-                    | ConcretizationKind::ConcretizeForSealGeneric
+                    | ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::FieldReceiver
@@ -9776,16 +9752,6 @@ fn __flow_impl<'cx>(
             DefT(..) | AnyT(_, _) | PlaceholderT(_),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForSpecialize,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        (
-            DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(..))))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReposLower,
                 collector,
                 ..
             },
@@ -10093,7 +10059,7 @@ fn __flow_impl<'cx>(
         (
             NominalT { .. },
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSealGeneric,
+                kind: ConcretizationKind::Whole,
                 collector,
                 ..
             },
@@ -10210,9 +10176,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForReposLower
-                    | ConcretizationKind::ConcretizeForSealGeneric,
+                kind: ConcretizationKind::Whole,
                 collector,
                 ..
             },
