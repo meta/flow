@@ -495,8 +495,14 @@ Error --------------------------------------------------------------------------
 Cannot use `T` [1] as the type argument of renders type. Generic render types are not allowed with `renders*`.
 [invalid-render]
 
+   poly_component_type.js:20:89
    20| declare const Poly3: component<T extends React.Node = undefined>(children?: T) renders* T; // banned
-                                                                                               ^ [1]
+                                                                                               ^
+
+References:
+   poly_component_type.js:20:32
+   20| declare const Poly3: component<T extends React.Node = undefined>(children?: T) renders* T; // banned
+                                      ^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- poly_no_args.js:4:10
@@ -2180,9 +2186,9 @@ of component syntax components, and only one or a union of generic types are per
                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   validation/validation.js:19:78
+   validation/validation.js:19:33
    19| component BannedGenericRenders2<T extends React.Node>(children: T) renders? (T | GoodComponentRenders) { return children } // error
-                                                                                    ^ [1]
+                                       ^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:22:37

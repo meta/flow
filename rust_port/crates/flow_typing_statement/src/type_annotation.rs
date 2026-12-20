@@ -2182,15 +2182,6 @@ fn convert_inner<'a>(
                         mk_nominal_type_inner(cx, env, reason, Some(name_loc), c.dupe(), targs)?;
                     Ok(reconstruct_ast(t, Some(c), targs_ast))
                 };
-                let mod_tparam_t_annot_loc = |annot_loc: ALoc, tp: &Type| -> Type {
-                    type_util::mod_reason_of_t(
-                        &|r: Reason| {
-                            r.reposition(loc.dupe())
-                                .opt_annotate(Some(annot_loc.dupe()))
-                        },
-                        tp,
-                    )
-                };
                 match name.as_str() {
                     "this" => {
                         if env
@@ -2213,8 +2204,7 @@ fn convert_inner<'a>(
                                         .get(&SubstName::name(FlowSmolStr::new_inline("this")))
                                         .unwrap()
                                         .dupe();
-                                    let tp = mod_tparam_t_annot_loc(loc.dupe(), &tparam_t);
-                                    Ok(reconstruct_ast(tp, None, None))
+                                    Ok(reconstruct_ast(tparam_t, None, None))
                                 },
                             )?
                         } else {
@@ -2279,7 +2269,6 @@ fn convert_inner<'a>(
                                     )));
                                 }
                             }
-                            let tp = mod_tparam_t_annot_loc(loc.dupe(), &tp);
                             Ok(reconstruct_ast(tp, None, None))
                         })?
                     }

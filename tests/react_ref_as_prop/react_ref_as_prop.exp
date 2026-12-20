@@ -415,9 +415,9 @@ in `{foo: string}` [1] but exists in `{foo: string, ref: React.RefSetter<any>}` 
        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:89:64
+   <BUILTINS>/react.js:89:25
    89|   type ComponentType<in P extends interface {}> = component(...P);
-                                                                      ^ [1]
+                               ^ [1]
    fn_components.js:3:54
     3| declare export function FnWithRequiredRefProp(props: {foo: string, ref: React.RefSetter<HTMLElement>}): React.Node;
                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]

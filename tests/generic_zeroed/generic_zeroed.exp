@@ -7,9 +7,9 @@ Cannot return `"A" + x` because `string` [1] is incompatible with `S` [2]. [inco
                ^^^^^^^ [1]
 
 References:
-   add1arg.js:3:43
+   add1arg.js:3:18
    3| function corrupt<S extends string>(x: S): S {
-                                                ^ [2]
+                       ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- logic.js:3:15
@@ -24,9 +24,9 @@ References:
    logic.js:2:40
    2| function f<A extends string, B extends string>(a: A, b: B): A {
                                              ^^^^^^ [1]
-   logic.js:2:61
+   logic.js:2:12
    2| function f<A extends string, B extends string>(a: A, b: B): A {
-                                                                  ^ [2]
+                 ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- logic2.js:3:15
@@ -41,9 +41,9 @@ References:
    logic2.js:2:15
    2| function f<A, B>(a: A, b: B): A {
                     ^ [1]
-   logic2.js:2:31
+   logic2.js:2:12
    2| function f<A, B>(a: A, b: B): A {
-                                    ^ [2]
+                 ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ num.js:3:10
@@ -55,9 +55,9 @@ Cannot return `a + b` because `number` [1] is incompatible with `A` [2]. [incomp
                ^^^^^ [1]
 
 References:
-   num.js:2:61
+   num.js:2:12
    2| function f<A extends number, B extends number>(a: A, b: B): A {
-                                                                  ^ [2]
+                 ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- reduce.js:7:15
@@ -96,9 +96,9 @@ Cannot return `"BAD_" + s` because `string` [1] is incompatible with `S` [2]. [i
                  ^^^^^^^^^^ [1]
 
 References:
-   wc.js:5:45
+   wc.js:5:20
    5|   function corrupt<S extends string>(s: S): S {
-                                                  ^ [2]
+                         ^ [2]
 
 
 

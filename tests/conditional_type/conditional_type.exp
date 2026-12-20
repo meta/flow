@@ -1402,9 +1402,9 @@ References:
    generic.js:116:47
    116| function narrowsOnlyTheCheckTypeOfTheSameName<T>(b: StringIfString<T>) {
                                                       ^ [1]
-   generic.js:117:28
+   generic.js:117:18
    117|   function inner<T>(x: T): T | string {
-                                   ^ [2]
+                         ^ [2]
    generic.js:117:32
    117|   function inner<T>(x: T): T | string {
                                        ^^^^^^ [3]
@@ -1998,6 +1998,20 @@ References:
 
 Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:205:11
 
+Cannot call `box.set` because in the first argument: `42` [1] is incompatible with `U` [2]. [incompatible-type]
+
+   indexed_access_narrowing_defs.js:205:11
+   205|   box.set(42); // error
+                  ^^ [1]
+
+References:
+   indexed_access_narrowing_defs.js:198:3
+   198|   U extends string,
+          ^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:205:11
+
 Cannot call `box.set` because in the first argument: `42` [1] is incompatible with `string` [2]. [incompatible-type]
 
    indexed_access_narrowing_defs.js:205:11
@@ -2008,20 +2022,6 @@ References:
    indexed_access_narrowing_defs.js:199:26
    199|   T extends {readonly k: string | number},
                                  ^^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:205:11
-
-Cannot call `box.set` because in the first argument: `42` [1] is incompatible with `U` [2]. [incompatible-type]
-
-   indexed_access_narrowing_defs.js:205:11
-   205|   box.set(42); // error
-                  ^^ [1]
-
-References:
-   indexed_access_narrowing_defs.js:201:23
-   201|   box: T['k'] extends U
-                              ^ [2]
 
 
 Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:215:36
@@ -3074,9 +3074,9 @@ References:
    stuck_bound.js:17:16
    17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
                       ^ [2]
-   stuck_bound.js:17:42
+   stuck_bound.js:17:19
    17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
-                                                ^ [3]
+                         ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- stuck_bound.js:18:10
@@ -3094,9 +3094,9 @@ References:
    stuck_bound.js:17:19
    17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
                          ^ [2]
-   stuck_bound.js:17:31
+   stuck_bound.js:17:16
    17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
-                                     ^ [3]
+                      ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------------- subst.js:4:3

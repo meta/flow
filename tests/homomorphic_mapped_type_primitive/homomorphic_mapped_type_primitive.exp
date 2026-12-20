@@ -87,9 +87,9 @@ References:
    test.js:48:29
    48| function deferred<T extends string>(t: T): ToNumber<T> {
                                    ^^^^^^ [1]
-   test.js:6:33
-    6| type ToNumber<T> = {[K in keyof T]: number};
-                                       ^ [2]
+   test.js:48:19
+   48| function deferred<T extends string>(t: T): ToNumber<T> {
+                         ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:54:18

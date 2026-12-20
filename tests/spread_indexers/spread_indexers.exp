@@ -91,9 +91,9 @@ track. Try spreading `{[string]: number, ...T}` [2] first or remove the indexer.
                   ^^^^^^^^^^^^ [1]
 
 References:
-   named_operands.js:8:50
+   named_operands.js:8:12
    8| function f<T extends {[key: string]: number}>(x: T) {
-                                                       ^ [2]
+                 ^ [2]
    named_operands.js:8:29
    8| function f<T extends {[key: string]: number}>(x: T) {
                                   ^^^^^^ [3]

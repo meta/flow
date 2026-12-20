@@ -10,9 +10,9 @@ References:
    poly.js:3:15
    3| function foo2<T,S>(x:T):S { return x; }
                     ^ [1]
-   poly.js:3:25
+   poly.js:3:17
    3| function foo2<T,S>(x:T):S { return x; }
-                              ^ [2]
+                      ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ poly.js:9:5
@@ -40,9 +40,9 @@ References:
    poly.js:9:5
     9| var x = [];
            ^ [1]
-   poly.js:10:26
+   poly.js:10:15
    10| function foo5<T>():Array<T> { return x; }
-                                ^ [2]
+                     ^ [2]
    poly.js:10:20
    10| function foo5<T>():Array<T> { return x; }
                           ^^^^^^^^ [3]
@@ -60,9 +60,9 @@ References:
    poly.js:10:20
    10| function foo5<T>():Array<T> { return x; }
                           ^^^^^^^^ [1]
-   poly.js:20:23
+   poly.js:20:15
    20| function foo7<R>(x:R):R { return foo5(); }
-                             ^ [2]
+                     ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- poly.js:24:3

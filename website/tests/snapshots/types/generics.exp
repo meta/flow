@@ -44,9 +44,9 @@ Cannot return `"foo"` because `"foo"` [1] is incompatible with `T` [2]. [incompa
                ^^^^^ [1]
 
 References:
-   -:2:33
+   -:2:19
    2| function identity<T>(value: T): T {
-                                      ^ [2]
+                        ^ [2]
 
 
 Found 1 error
@@ -61,9 +61,9 @@ Cannot assign `"foo"` to `value` because `"foo"` [1] is incompatible with `T` [2
                 ^^^^^ [1]
 
 References:
-   -:2:29
+   -:2:19
    2| function identity<T>(value: T): T {
-                                  ^ [2]
+                        ^ [2]
 
 Error ----------------------------------------------------------------------------- -:4:10
 
@@ -77,9 +77,9 @@ References:
    -:3:11
    3|   value = "foo"; // Error!
                 ^^^^^ [1]
-   -:2:33
+   -:2:19
    2| function identity<T>(value: T): T {
-                                      ^ [2]
+                        ^ [2]
 
 
 Found 2 errors

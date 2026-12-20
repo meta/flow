@@ -672,9 +672,9 @@ References:
    polymorphic_this_extends.js:9:28
     9|   declare export interface NSCloneable {
                                   ^^^^^^^^^^^ [2]
-   polymorphic_this_extends.js:10:14
-   10|     clone(): this;
-                    ^^^^ [3]
+   polymorphic_this_extends.js:27:7
+   27| class NSBadImpl implements NS.NSCloneable {
+             ^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------- self_qualified_extends.js:25:1

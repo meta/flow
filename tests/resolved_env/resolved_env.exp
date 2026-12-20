@@ -951,9 +951,9 @@ References:
    tparams.js:21:41
    21| function removex<A extends {readonly p: unknown, ...}, B>(a: A): [Omit<A, 'p'>, B] {
                                                ^^^^^^^ [1]
-   tparams.js:21:81
+   tparams.js:21:56
    21| function removex<A extends {readonly p: unknown, ...}, B>(a: A): [Omit<A, 'p'>, B] {
-                                                                                       ^ [2]
+                                                              ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- tparams.js:45:18

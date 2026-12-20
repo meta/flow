@@ -27,9 +27,9 @@ References:
    test.js:8:19
    8|     bar<U extends number>(x: U): T {
                         ^^^^^^ [1]
-   test.js:8:34
-   8|     bar<U extends number>(x: U): T {
-                                       ^ [2]
+   test.js:7:9
+   7| class C<T extends number> {
+              ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:13:25

@@ -586,9 +586,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
                ^^^^^^^^^^^^^^^^^ [4]
 
 References:
-   -:3:25
-   3| type Dynamic<T> = {tag: T, data: number};
-                              ^ [1]
+   -:6:18
+   6| function isKnown<T>(x: Item<T>): x is Known {
+                       ^ [1]
    -:2:20
    2| type Known = {tag: 'known', value: string};
                          ^^^^^^^ [2]

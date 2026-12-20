@@ -488,9 +488,9 @@ with `T` [2]. [incompatible-type]
                 ^^^^^^ [1]
 
 References:
-   inexact.js:66:48
+   inexact.js:66:12
    66| function g<T, X extends [T, ...]>(x: X): Array<T> { // ERROR - unknown elements due to inexactness
-                                                      ^ [2]
+                  ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- inexact.js:79:3
@@ -677,9 +677,9 @@ References:
    inexact.js:139:5
    139|     f(0, ...args); // ERROR
             ^^^^^^^^^^^^^ [1]
-   inexact.js:137:53
+   inexact.js:137:14
    137|   const a = <T extends [...]>(args: T, f: (...rest: T) => void) => {
-                                                            ^ [2]
+                     ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- inexact.js:140:5
@@ -694,9 +694,9 @@ References:
    inexact.js:140:5
    140|     f(...args, 0); // ERROR
             ^^^^^^^^^^^^^ [1]
-   inexact.js:137:53
+   inexact.js:137:14
    137|   const a = <T extends [...]>(args: T, f: (...rest: T) => void) => {
-                                                            ^ [2]
+                     ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- inexact.js:158:6

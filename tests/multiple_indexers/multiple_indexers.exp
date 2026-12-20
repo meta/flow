@@ -2065,9 +2065,9 @@ References:
    test.js:371:42
    371|   function readUnresolved<K>(o: {[index: number]: number, [k: K]: string}) {
                                                  ^^^^^^ [2]
-   test.js:371:63
+   test.js:371:27
    371|   function readUnresolved<K>(o: {[index: number]: number, [k: K]: string}) {
-                                                                      ^ [3]
+                                  ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:379:3

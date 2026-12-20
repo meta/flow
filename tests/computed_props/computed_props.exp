@@ -19,9 +19,9 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                              ^^^ [1]
 
 References:
-   boolean_key.js:13:8
-   13|   key: T,
-              ^ [2]
+   boolean_key.js:12:16
+   12| const test1 = <T extends boolean>(
+                      ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- boolean_key.js:21:23
@@ -35,9 +35,9 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                              ^^^ [1]
 
 References:
-   boolean_key.js:19:8
-   19|   key: T,
-              ^ [2]
+   boolean_key.js:18:16
+   18| const test2 = <T extends true>(
+                      ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- generic_key.js:48:32
@@ -607,9 +607,9 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                                       ^ [1]
 
 References:
-   poly.js:4:19
+   poly.js:4:13
    4| function f2<T>(x: T) { return {[x]: x} } // error. mixed can't be used as a computed prop
-                        ^ [2]
+                  ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1

@@ -3428,7 +3428,8 @@ fn merge_annot<'cx>(
         }
         Annot::Bound(inner) => {
             let AnnotBound { ref_loc, name } = inner.as_ref();
-            let t = match env.infer_tps.get(name) {
+
+            match env.infer_tps.get(name) {
                 Some((name_loc, t)) if name_loc == ref_loc => t.dupe(),
                 _ => {
                     let t = env
@@ -3461,8 +3462,7 @@ fn merge_annot<'cx>(
                         t
                     }
                 }
-            };
-            type_util::mod_reason_of_t(&|r| r.dupe().reposition(ref_loc.dupe()), &t)
+            }
         }
         Annot::NoInfer(t) => {
             let mut new_env = env.dupe();

@@ -530,9 +530,9 @@ References:
    recursive.js:10:45
    10| function arrayToSelf<T extends Array<T>>(x: Array<T>): T {
                                                    ^^^^^^^^ [1]
-   recursive.js:10:56
+   recursive.js:10:22
    10| function arrayToSelf<T extends Array<T>>(x: Array<T>): T {
-                                                              ^ [2]
+                            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- recursive.js:20:10
@@ -547,9 +547,9 @@ References:
    recursive.js:19:30
    19| function mutualBad<A extends ReadonlyArray<B>, B extends ReadonlyArray<A>>(a: A): B {
                                     ^^^^^^^^^^^^^^^^ [1]
-   recursive.js:19:83
+   recursive.js:19:48
    19| function mutualBad<A extends ReadonlyArray<B>, B extends ReadonlyArray<A>>(a: A): B {
-                                                                                         ^ [2]
+                                                      ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ recursive.js:34:1
@@ -589,9 +589,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
                    ^ [1]
 
 References:
-   recursive.js:36:67
+   recursive.js:36:51
    36| type RecordOf<K extends string | number | symbol, V> = {[P in K]: V};
-                                                                         ^ [2]
+                                                         ^ [2]
    recursive.js:39:9
    39| strings({a: 1}); // ERROR
                ^^^^^^ [3]
@@ -731,9 +731,9 @@ Cannot return `'next'` because `"next"` [1] is incompatible with `keyof T` [2]. 
                  ^^^^^^ [1]
 
 References:
-   recursive.js:100:51
+   recursive.js:100:21
    100| function keyOfBound<T extends {next: T}>(): keyof T {
-                                                          ^ [2]
+                            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:22:57

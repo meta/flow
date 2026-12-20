@@ -96,8 +96,8 @@ References:
    generic_tuple.ts:20:60
    20| function relate<S extends ReadonlyArray<number>, U extends ReadonlyArray<string>>(
                                                                   ^^^^^^^^^^^^^^^^^^^^^ [1]
-   generic_tuple.ts:29:17
-   29|   const a5: [...S, number] = u; // ERROR
+   generic_tuple.ts:20:17
+   20| function relate<S extends ReadonlyArray<number>, U extends ReadonlyArray<string>>(
                        ^ [2]
 
 
@@ -113,9 +113,9 @@ References:
    generic_tuple.ts:21:6
    21|   x: [...S, number],
             ^^^^^^^^^^^^^^ [1]
-   generic_tuple.ts:30:13
-   30|   const a6: S = x; // ERROR
-                   ^ [2]
+   generic_tuple.ts:20:17
+   20| function relate<S extends ReadonlyArray<number>, U extends ReadonlyArray<string>>(
+                       ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- generic_tuple.ts:31:24
@@ -507,9 +507,9 @@ Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
             ^^^^^^^^^^^
 
 References:
-   variadic_spread.js:18:10
-   18|   x: [...A, ...], // ERROR
-                ^ [1]
+   variadic_spread.js:17:23
+   17| function inexactArray<A extends Array<number>>(
+                             ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- variadic_spread.ts:13:36
@@ -555,9 +555,9 @@ References:
    variadic_spread.ts:33:3
    33|   f(1, ...a, 2); // ERROR
          ^^^^^^^^^^^^^ [1]
-   variadic_spread.ts:31:66
+   variadic_spread.ts:31:22
    31| export function call<A extends number[]>(f: (n: number, ...args: A) => void, ...a: A) {
-                                                                        ^ [2]
+                            ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- variadic_spread.ts:39:36
@@ -586,9 +586,9 @@ Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
             ^^^^^^^^^^^^^^
 
 References:
-   variadic_spread.ts:44:10
-   44|   x: [...A, string], // ERROR
-                ^ [1]
+   variadic_spread.ts:43:31
+   43| export function notArrayFirst<A extends number>(
+                                     ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ variadic_spread.ts:49:6
@@ -600,9 +600,9 @@ Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
             ^^^^^^^^^^^^^^
 
 References:
-   variadic_spread.ts:49:18
-   49|   x: [string, ...A], // ERROR
-                        ^ [1]
+   variadic_spread.ts:48:30
+   48| export function notArrayLast<A extends number>(
+                                    ^ [1]
 
 
 

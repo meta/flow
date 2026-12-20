@@ -1230,9 +1230,9 @@ References:
    <BUILTINS>/react.js:57:21
    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   jsx_element_errors.js:37:30
+   jsx_element_errors.js:37:24
    37| function returnGeneric<T>(): T {
-                                    ^ [2]
+                              ^ [2]
 
 
 Error --------------------------------------------------------------------------------------- jsx_element_errors.js:42:2

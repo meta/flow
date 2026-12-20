@@ -1288,56 +1288,41 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                     bound,
                     id: gen_id,
                 }),
-            ) => {
-                let annot_loc = tp_reason.loc();
-                match map.get(name) {
-                    None => type_mapper::type_default(self, cx, map_cx, t.dupe()),
-                    Some(Replacement::TypeSubst(..)) if self.restrictive => {
-                        match restrictive_generic(&t, tp_reason, name, bound, gen_id, *no_infer) {
-                            Some(stripped) => {
-                                self.change_id = true;
-                                stripped
-                            }
-                            None => t.dupe(),
+            ) => match map.get(name) {
+                None => type_mapper::type_default(self, cx, map_cx, t.dupe()),
+                Some(Replacement::TypeSubst(..)) if self.restrictive => {
+                    match restrictive_generic(&t, tp_reason, name, bound, gen_id, *no_infer) {
+                        Some(stripped) => {
+                            self.change_id = true;
+                            stripped
                         }
-                    }
-                    Some(Replacement::TypeSubst(param_t, _)) => {
-                        self.change_id = true;
-                        match (*placeholder_no_infer, *no_infer, &**param_t) {
-                            (true, true, TypeInner::PlaceholderT(data)) => cx.mk_placeholder(
-                                reason_of_t(param_t).dupe(),
-                                data.bound.dupe(),
-                                false,
-                            ),
-                            (true, true, _) => {
-                                let reason = reason_of_t(param_t);
-                                cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), false)
-                            }
-                            _ => match &**param_t {
-                                TypeInner::GenericT(..) => mod_reason_of_t(
-                                    &|param_reason| {
-                                        param_reason
-                                            .reposition(annot_loc.dupe())
-                                            .annotate(annot_loc.dupe())
-                                    },
-                                    param_t,
-                                ),
-                                _ => param_t.dupe(),
-                            },
-                        }
-                    }
-                    Some(Replacement::AlphaRename(name_prime)) => {
-                        let t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
-                            reason: tp_reason.dupe(),
-                            name: name_prime.dupe(),
-                            bound: bound.dupe(),
-                            no_infer: *no_infer,
-                            id: gen_id.clone(),
-                        })));
-                        type_mapper::type_default(self, cx, map_cx, t)
+                        None => t.dupe(),
                     }
                 }
-            }
+                Some(Replacement::TypeSubst(param_t, _)) => {
+                    self.change_id = true;
+                    match (*placeholder_no_infer, *no_infer, &**param_t) {
+                        (true, true, TypeInner::PlaceholderT(data)) => {
+                            cx.mk_placeholder(reason_of_t(param_t).dupe(), data.bound.dupe(), false)
+                        }
+                        (true, true, _) => {
+                            let reason = reason_of_t(param_t);
+                            cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), false)
+                        }
+                        _ => param_t.dupe(),
+                    }
+                }
+                Some(Replacement::AlphaRename(name_prime)) => {
+                    let t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
+                        reason: tp_reason.dupe(),
+                        name: name_prime.dupe(),
+                        bound: bound.dupe(),
+                        no_infer: *no_infer,
+                        id: gen_id.clone(),
+                    })));
+                    type_mapper::type_default(self, cx, map_cx, t)
+                }
+            },
             TypeInner::DefT(reason, def_t) => {
                 if let DefTInner::PolyT(
                     deref!(PolyTData {

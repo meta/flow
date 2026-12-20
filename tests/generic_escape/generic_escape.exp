@@ -73,9 +73,9 @@ References:
    class.js:14:9
    14| var y = 22;
                ^^ [1]
-   class.js:17:6
-   17|   s: X;
-            ^ [2]
+   class.js:16:9
+   16| class B<X> {
+               ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- class.js:39:11
@@ -205,9 +205,9 @@ References:
    func.js:10:38
    10| declare function ng(value: unknown): unknown;
                                             ^^^^^^^ [1]
-   func.js:12:51
+   func.js:12:21
    12|   static stableCopy<T extends unknown>(value: T): T {
-                                                         ^ [2]
+                           ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- func.js:25:20
@@ -478,7 +478,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `e` because: [incompatible-type]
  - Either class `e` [1] is incompatible with `X` [2].
- - Or `e` [1] is incompatible with `this` [3].
+ - Or `e` [1] is incompatible with `this` [1].
 
    misc.js:17:12
    17|     return e;
@@ -488,12 +488,9 @@ References:
    misc.js:12:15
    12| var c = class e {
                      ^ [1]
-   misc.js:13:32
+   misc.js:13:5
    13|   f<X>(x: X, escape: boolean): X | Class<this> {
-                                      ^ [2]
-   misc.js:13:42
-   13|   f<X>(x: X, escape: boolean): X | Class<this> {
-                                                ^^^^ [3]
+           ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:34:13
@@ -550,9 +547,9 @@ References:
    misc.js:40:3
    40|   function g<X>(x: X): X | ((a: boolean, b: number) => undefined) {
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   misc.js:40:24
+   misc.js:40:14
    40|   function g<X>(x: X): X | ((a: boolean, b: number) => undefined) {
-                              ^ [4]
+                    ^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- misc.js:52:5
@@ -595,9 +592,9 @@ References:
    misc.js:57:7
    57| class D {
              ^ [1]
-   misc.js:58:32
+   misc.js:58:5
    58|   f<X>(x: X, escape: boolean): X {
-                                      ^ [2]
+           ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- misc.js:66:5

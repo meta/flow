@@ -34,9 +34,9 @@ References:
    test.js:23:32
      23| type SerializedMyNode = {type: string};
                                         ^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1596:15
-   1596|     [P in K]: T;
-                       ^ [2]
+   <BUILTINS>/lib.es5.js:1595:36
+   1595| type Record<K extends PropertyKey, T> = {
+                                            ^ [2]
    test.js:23:25
      23| type SerializedMyNode = {type: string};
                                  ^^^^^^^^^^^^^^ [3]

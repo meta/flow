@@ -71,9 +71,9 @@ method, or bind it to its receiver before calling it. [incompatible-type]
                        ^
 
 References:
-   class_methods.js:24:7
-   24| class D {
-             ^ [1]
+   class_methods.js:28:17
+   28|         let m = this.m; // ok: receiver type is preserved
+                       ^^^^^^ [1]
 
 
 

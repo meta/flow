@@ -343,9 +343,9 @@ References:
    <BUILTINS>/lib.es5.js:1557:43
    1557| type Awaited<T> = T extends Promise<infer U> ? U : T;
                                                    ^ [2]
-   any.js:33:41
+   any.js:33:16
      33| function test6<X>(a: Array<X>): Promise<X> {
-                                                 ^ [3]
+                        ^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- covariance.js:23:3

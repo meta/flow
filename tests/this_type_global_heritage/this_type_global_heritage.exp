@@ -17,9 +17,9 @@ References:
    18|   ref(): number; // ERROR
    19| }
        ^ [2]
-   lib/globals.d.ts:3:12
-    3|     ref(): this;
-                  ^^^^ [4]
+   test.ts:17:11
+   17| interface WrongTimer extends Runtime.RefCounted {
+                 ^^^^^^^^^^ [4]
 
 
 

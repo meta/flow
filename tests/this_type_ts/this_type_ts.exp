@@ -288,9 +288,9 @@ References:
    module.ts:1:18
     1| export interface I { clone(): this; }
                         ^ [2]
-   module.ts:1:31
-    1| export interface I { clone(): this; }
-                                     ^^^^ [3]
+   import_type_ts.ts:9:7
+    9| class BadCMT implements I {
+             ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------ import_value_ts.ts:14:3
@@ -309,9 +309,9 @@ References:
    module.ts:1:18
     1| export interface I { clone(): this; }
                         ^ [2]
-   module.ts:1:31
-    1| export interface I { clone(): this; }
-                                     ^^^^ [3]
+   import_value_ts.ts:13:7
+   13| class BadCM implements I {
+             ^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------ import_value_ts.ts:24:3
@@ -330,9 +330,9 @@ References:
    module.ts:2:18
     2| export interface IBox<T> { value(): T; clone(): this; }
                         ^^^^ [2]
-   module.ts:2:49
-    2| export interface IBox<T> { value(): T; clone(): this; }
-                                                       ^^^^ [3]
+   import_value_ts.ts:22:7
+   22| class BadGen implements IBox<number> {
+             ^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------- namespace_interface_merge.d.ts:15:19

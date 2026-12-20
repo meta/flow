@@ -402,9 +402,9 @@ References:
    classes.js.flow:54:10
    54|   foo(): number;
                 ^^^^^^ [2]
-   classes.ios.js:57:10
-   57|   foo(): T1;
-                ^^ [3]
+   classes.ios.js:56:42
+   56| declare export class GenericVsNonGeneric<T1> { // error
+                                                ^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- classes.ios.js:60:22
@@ -423,9 +423,9 @@ References:
    classes.ios.js:60:49
    60| declare export class GenericSwitchedTparams<T1, T2> { // error
                                                        ^^ [2]
-   classes.js.flow:59:10
-   59|   bar(): T1;
-                ^^ [3]
+   classes.ios.js:60:45
+   60| declare export class GenericSwitchedTparams<T1, T2> { // error
+                                                   ^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- classes.ios.js:60:22
@@ -447,9 +447,9 @@ References:
    classes.ios.js:60:45
    60| declare export class GenericSwitchedTparams<T1, T2> { // error
                                                    ^^ [2]
-   classes.ios.js:62:10
-   62|   bar(): T2;
-                ^^ [3]
+   classes.ios.js:60:49
+   60| declare export class GenericSwitchedTparams<T1, T2> { // error
+                                                       ^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- classes.ios.js:60:22
@@ -468,9 +468,9 @@ References:
    classes.ios.js:60:45
    60| declare export class GenericSwitchedTparams<T1, T2> { // error
                                                    ^^ [2]
-   classes.js.flow:58:10
-   58|   foo(): T2;
-                ^^ [3]
+   classes.ios.js:60:49
+   60| declare export class GenericSwitchedTparams<T1, T2> { // error
+                                                       ^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- classes.ios.js:60:22
@@ -492,9 +492,9 @@ References:
    classes.ios.js:60:49
    60| declare export class GenericSwitchedTparams<T1, T2> { // error
                                                        ^^ [2]
-   classes.ios.js:61:10
-   61|   foo(): T1;
-                ^^ [3]
+   classes.ios.js:60:45
+   60| declare export class GenericSwitchedTparams<T1, T2> { // error
+                                                   ^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- component.ios.js:1:26

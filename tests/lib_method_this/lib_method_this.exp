@@ -27,8 +27,8 @@ References:
    test.js:10:11
    10| interface I<This> {
                  ^ [2]
-   test.js:11:13
-   11|   get(this: This): void; // error: `I` is incompatible with `This`
+   test.js:10:13
+   10| interface I<This> {
                    ^^^^ [3]
 
 

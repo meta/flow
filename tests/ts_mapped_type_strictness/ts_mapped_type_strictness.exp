@@ -99,9 +99,9 @@ References:
    test.js:15:42
    15| declare const flowNodes: {[key: string]: Node};
                                                 ^^^^ [1]
-   test.js:45:54
+   test.js:45:38
    45| type FlowDict<K extends PropertyKey, T> = {[P in K]: T};
-                                                            ^ [2]
+                                            ^ [2]
    test.js:15:26
    15| declare const flowNodes: {[key: string]: Node};
                                 ^^^^^^^^^^^^^^^^^^^^^ [3]

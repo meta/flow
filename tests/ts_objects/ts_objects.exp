@@ -322,16 +322,16 @@ Error --------------------------------------------------------------------------
 Cannot return `o` because in the indexer property's key: `string` [1] is incompatible with `K` [2]. [incompatible-type]
 
    index_signature_relations.ts:27:10
-     27|   return o; // ERROR: `string` is not `K`
-                  ^
+   27|   return o; // ERROR: `string` is not `K`
+                ^
 
 References:
    index_signature_relations.ts:26:46
-     26| function toGeneric<K extends string>(o: {[k: string]: number}): Record<K, number> {
-                                                      ^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1596:11
-   1596|     [P in K]: T;
-                   ^ [2]
+   26| function toGeneric<K extends string>(o: {[k: string]: number}): Record<K, number> {
+                                                    ^^^^^^ [1]
+   index_signature_relations.ts:26:20
+   26| function toGeneric<K extends string>(o: {[k: string]: number}): Record<K, number> {
+                          ^ [2]
 
 
 Error -------------------------------------------------------------------------------- index_signature_relations.ts:42:1

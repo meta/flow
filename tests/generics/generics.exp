@@ -15,9 +15,9 @@ References:
    detect_literal_subtypes.js:15:15
    15|     if (a === 'b'){ } // error 'b' not compatible with 'a'
                      ^^^ [2]
-   detect_literal_subtypes.js:14:33
+   detect_literal_subtypes.js:14:15
    14|   function a1<A extends 'a'>(a: A): void {
-                                       ^ [3]
+                     ^ [3]
 
 
 Error ---------------------------------------------------------------------------------- detect_literal_subtypes.js:19:9
@@ -37,9 +37,9 @@ References:
    detect_literal_subtypes.js:19:15
    19|     if (b === 'b'){ } // error 'b' not compatible with 'a'
                      ^^^ [2]
-   detect_literal_subtypes.js:18:46
+   detect_literal_subtypes.js:18:30
    18|   function b1<A extends 'a', B extends A>(b: B): void {
-                                                    ^ [3]
+                                    ^ [3]
 
 
 Error ---------------------------------------------------------------------------------- detect_literal_subtypes.js:37:7

@@ -1692,9 +1692,9 @@ Cannot get `m.Literal` because property `Literal` is missing in `{}` [1]. [prop-
                    ^^^^^^^
 
 References:
-   mapped_type_as.js:186:47
-   186| type GenericRemap<N extends ASTNode> = {[K in N as K['type']]: K};
-                                                      ^ [1]
+   mapped_type_as.js:187:25
+   187| function badGenericRead<N extends ASTNode>(m: GenericRemap<N>): N {
+                                ^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- mapped_type_as.js:189:10
@@ -1706,9 +1706,9 @@ Cannot return `m.Literal` because `undefined` [1] is incompatible with `N` [2]. 
                  ^^^^^^^^^ [1]
 
 References:
-   mapped_type_as.js:187:65
+   mapped_type_as.js:187:25
    187| function badGenericRead<N extends ASTNode>(m: GenericRemap<N>): N {
-                                                                        ^ [2]
+                                ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ mapped_type_as.js:193:8

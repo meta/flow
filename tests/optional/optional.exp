@@ -22,9 +22,9 @@ Cannot assign `0` to `x` because `0` [1] is incompatible with `T` [2]. [incompat
                            ^ [1]
 
 References:
-   generic.js:1:18
+   generic.js:1:12
    1| function x<T>(x: T = 0) {}
-                       ^ [2]
+                 ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- generic.js:4:15
@@ -36,9 +36,9 @@ Cannot assign `0` to `x` because `0` [1] is incompatible with `T` [2]. [incompat
                     ^ [1]
 
 References:
-   generic.js:4:11
+   generic.js:4:5
    4|   x<T>(x: T = 0) {}
-                ^ [2]
+          ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- maybe.js:6:5

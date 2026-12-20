@@ -210,9 +210,9 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^
 
 References:
-   function_typeof.js:42:35
+   function_typeof.js:42:20
    42| export function r8<X>(...x: Array<X>): typeof x { return x; }
-                                         ^ [1]
+                          ^ [1]
    function_typeof.js:66:36
    66| r8 as <X>(...x: Array<X>) => Array<empty>; // error
                                           ^^^^^ [2]
@@ -462,9 +462,9 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^
 
 References:
-   function_typeof.js:42:35
+   function_typeof.js:42:20
    42| export function r8<X>(...x: Array<X>): typeof x { return x; }
-                                         ^ [1]
+                          ^ [1]
    function_typeof_import.js:58:36
    58| r8 as <X>(...x: Array<X>) => Array<empty>; // TODO error
                                           ^^^^^ [2]

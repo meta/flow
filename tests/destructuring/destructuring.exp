@@ -1661,9 +1661,9 @@ References:
    object_rest.js:94:16
    94|   const {a, ...rest} = x;
                       ^^^^ [1]
-   object_rest.js:93:14
-   93| >(x: T & U): U {
-                    ^ [2]
+   object_rest.js:92:3
+   92|   U extends {b: string, ...},
+         ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- object_rest.js:101:10
@@ -1678,9 +1678,9 @@ References:
    object_rest.js:100:16
    100|   const {b, ...rest} = x;
                        ^^^^ [1]
-   object_rest.js:99:4
-    99| ): T {
-           ^ [2]
+   object_rest.js:97:32
+    97| function restObjAndGenericOmit<T extends {a: number, ...}>(
+                                       ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- poly_concretize.js:64:11

@@ -253,9 +253,9 @@ References:
    subtyping.js:8:16
    8|   (o: <T>() => unknown): (<S>() => S) => o; // should error
                      ^^^^^^^ [1]
-   subtyping.js:8:36
+   subtyping.js:8:8
    8|   (o: <T>() => unknown): (<S>() => S) => o; // should error
-                                         ^ [2]
+             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:11:48
@@ -270,9 +270,9 @@ References:
    subtyping.js:10:19
    10|   function coerce<A, B>(x: A): B {
                          ^ [1]
-   subtyping.js:11:42
+   subtyping.js:11:20
    11|     const g = (o: <T>() => A): (<S>() => S) => o; // should error
-                                                ^ [2]
+                          ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:21:56
@@ -284,9 +284,9 @@ Cannot return `f` because in the first parameter: `T` [1] is incompatible with `
                                                               ^
 
 References:
-   subtyping.js:21:14
+   subtyping.js:21:8
    21|   (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
-                    ^ [1]
+              ^ [1]
    subtyping.js:21:38
    21|   (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
                                             ^^^^^^^ [2]
@@ -304,9 +304,9 @@ References:
    subtyping.js:21:20
    21|   (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
                           ^^^^^^^ [1]
-   subtyping.js:21:50
+   subtyping.js:21:8
    21|   (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
-                                                        ^ [2]
+              ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:24:68
@@ -318,9 +318,9 @@ Cannot return `f` because in the first parameter: `T` [1] is incompatible with `
                                                                           ^
 
 References:
-   subtyping.js:24:26
+   subtyping.js:24:20
    24|     const g = (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
-                                ^ [1]
+                          ^ [1]
    subtyping.js:24:50
    24|     const g = (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
                                                         ^^^^^^^ [2]
@@ -338,9 +338,9 @@ References:
    subtyping.js:24:32
    24|     const g = (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
                                       ^^^^^^^ [1]
-   subtyping.js:24:62
+   subtyping.js:24:20
    24|     const g = (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
-                                                                    ^ [2]
+                          ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:37:68
@@ -355,9 +355,9 @@ References:
    subtyping.js:37:51
    37|   const g = (f: <S, T extends S>(x: T) => T): <S, T>(x: T) => S => f; // should error
                                                          ^ [1]
-   subtyping.js:37:31
+   subtyping.js:37:18
    37|   const g = (f: <S, T extends S>(x: T) => T): <S, T>(x: T) => S => f; // should error
-                                     ^ [2]
+                        ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:49:54
@@ -369,9 +369,9 @@ Cannot return `f` because in the first parameter: `T` [1] is incompatible with `
                                                             ^
 
 References:
-   subtyping.js:49:14
+   subtyping.js:49:8
    49|   (f: <T>(x: T) => T): (<S>(x: number) => number) => f; // should be ok, currently isn't
-                    ^ [1]
+              ^ [1]
    subtyping.js:49:32
    49|   (f: <T>(x: T) => T): (<S>(x: number) => number) => f; // should be ok, currently isn't
                                       ^^^^^^ [2]
@@ -403,9 +403,9 @@ Cannot return `f` because in the first parameter: `T` [1] is incompatible with `
                                                       ^
 
 References:
-   subtyping.js:57:14
+   subtyping.js:57:8
    57|   (f: <T>(x: T) => T): (<S>(x: S[]) => S[]) => f; // should be ok, currently isn't
-                    ^ [1]
+              ^ [1]
    subtyping.js:57:32
    57|   (f: <T>(x: T) => T): (<S>(x: S[]) => S[]) => f; // should be ok, currently isn't
                                       ^^^ [2]
@@ -457,9 +457,9 @@ References:
    subtyping.js:66:36
    66| (f: <R>(x: R, y: unknown) => R): (<S, T>(x: S, y: T) => T) => f; // error
                                           ^ [1]
-   subtyping.js:66:57
+   subtyping.js:66:39
    66| (f: <R>(x: R, y: unknown) => R): (<S, T>(x: S, y: T) => T) => f; // error
-                                                               ^ [2]
+                                             ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:73:65
@@ -565,9 +565,9 @@ References:
    subtyping.js:78:31
    78| (f: (x: number, y: number) => number): (<T>(x: T, y: T) => T) => f; // error
                                      ^^^^^^ [1]
-   subtyping.js:78:60
+   subtyping.js:78:42
    78| (f: (x: number, y: number) => number): (<T>(x: T, y: T) => T) => f; // error
-                                                                  ^ [2]
+                                                ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:80:66
@@ -636,9 +636,9 @@ References:
    11|   qux<X>(x: X): X { return x; } // OK (generalization)
    12| }
        ^ [2]
-   test.js:2:17
+   test.js:2:7
     2|   foo<X>(x: X): X { return x; }
-                       ^ [4]
+             ^ [4]
 
 
 

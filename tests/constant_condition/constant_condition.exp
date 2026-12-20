@@ -1832,9 +1832,9 @@ References:
    typed_check.js:389:5
    389|     tn: TNull,
             ^^ [2]
-   typed_check.js:389:9
-   389|     tn: TNull,
-                ^^^^^ [3]
+   typed_check.js:381:5
+   381|     TNull extends null,
+            ^^^^^ [3]
    typed_check.js:376:23
    376|   declare opaque type OpqStr: string;
                               ^^^^^^ [4]

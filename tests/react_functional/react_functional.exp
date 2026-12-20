@@ -23,9 +23,9 @@ Cannot cast `StringRest` to `React.ComponentType<{foo: string}>` because `{foo: 
         ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:727:79
+   <BUILTINS>/react.js:727:40
    727|   declare export type ComponentType<in P extends interface {}> = component(...P);
-                                                                                      ^ [1]
+                                               ^ [1]
    rest_param.js:15:51
     15| declare const StringRest: (...args: ReadonlyArray<string>) => null;
                                                           ^^^^^^ [2]

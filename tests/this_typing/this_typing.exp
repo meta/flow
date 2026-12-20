@@ -536,7 +536,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------- class_poly_method.js:28:5
 
-Cannot define method `foo` [1] on `B` because in type argument `T` [2]: `unknown` [2] is incompatible with `X` [2].
+Cannot define method `foo` [1] on `B` because in type argument `T` [2]: `unknown` [2] is incompatible with `X` [3].
 [incompatible-type]
 
    class_poly_method.js:28:5
@@ -547,6 +547,9 @@ References:
    class_poly_method.js:27:17
    27| declare class B<T> {
                        ^ [2]
+   class_poly_method.js:28:9
+   28|     foo<X>(this: B<X>) : void
+               ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------- class_poly_method.js:28:5

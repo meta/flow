@@ -463,9 +463,9 @@ Cannot call `a` with object literal bound to `t` because object literal [1] is i
                        ^^^^^^^^^^^^^ [1]
 
 References:
-   tvar4.js:27:46
+   tvar4.js:27:14
    27| function fn3<T extends {p: any, ...}>(a: (t: T) => void): (t: Omit<T, 'p'>) => void {
-                                                    ^ [2]
+                    ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- tvar4.js:33:53
@@ -508,9 +508,9 @@ Cannot call `a` with object literal bound to `t` because object literal [1] is i
                        ^^^ [1]
 
 References:
-   tvar4.js:37:41
+   tvar4.js:37:14
    37| function fn4<T extends {p: any}>(a: (t: T) => void): (p: T['p']) => void {
-                                               ^ [2]
+                    ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- tvar4.js:44:29

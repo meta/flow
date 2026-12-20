@@ -637,8 +637,14 @@ Error --------------------------------------------------------------------------
 
 Cannot expect `T` as the return type of function because `T` [1] is incompatible with `void` [1]. [incompatible-type]
 
+   missing_return.js:18:20
    18| function gen<T>(): T {} // ERROR
-                          ^ [1]
+                          ^
+
+References:
+   missing_return.js:18:14
+   18| function gen<T>(): T {} // ERROR
+                    ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ missing_return.js:19:21

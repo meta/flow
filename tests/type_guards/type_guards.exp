@@ -732,9 +732,9 @@ References:
    consistency.js:124:36
    124| function is_array_poly_error<A>(x: unknown): x is ReadonlyArray<A> { // error ROArray<mixed> ~> ROArray<A>
                                            ^^^^^^^ [1]
-   consistency.js:124:65
+   consistency.js:124:30
    124| function is_array_poly_error<A>(x: unknown): x is ReadonlyArray<A> { // error ROArray<mixed> ~> ROArray<A>
-                                                                        ^ [2]
+                                     ^ [2]
    consistency.js:124:33
    124| function is_array_poly_error<A>(x: unknown): x is ReadonlyArray<A> { // error ROArray<mixed> ~> ROArray<A>
                                         ^ [3]
@@ -5574,9 +5574,9 @@ References:
    this_generics.js:46:9
    46|   class C<X> {
                ^ [1]
-   this_generics.js:56:23
+   this_generics.js:56:9
    56|     isY<Y>(): this is Y {
-                             ^ [2]
+               ^ [2]
    this_generics.js:56:15
    56|     isY<Y>(): this is Y {
                      ^^^^ [3]
@@ -6119,9 +6119,9 @@ References:
    type_guard_compatibility.js:19:53
    19| declare function error_poly_1<X>(x: Array<X>): x is Array<unknown>; // error unknown ~> X
                                                            ^^^^^^^^^^^^^^ [1]
-   type_guard_compatibility.js:19:43
+   type_guard_compatibility.js:19:31
    19| declare function error_poly_1<X>(x: Array<X>): x is Array<unknown>; // error unknown ~> X
-                                                 ^ [3]
+                                     ^ [3]
    type_guard_compatibility.js:19:37
    19| declare function error_poly_1<X>(x: Array<X>): x is Array<unknown>; // error unknown ~> X
                                            ^^^^^^^^ [4]
@@ -6163,9 +6163,9 @@ References:
    type_guard_compatibility.js:29:48
    29| type F_error_poly_1 = <X>(x: Array<X>) => x is Array<unknown>; // error unknown ~> X
                                                       ^^^^^^^^^^^^^^ [1]
-   type_guard_compatibility.js:29:36
+   type_guard_compatibility.js:29:24
    29| type F_error_poly_1 = <X>(x: Array<X>) => x is Array<unknown>; // error unknown ~> X
-                                          ^ [3]
+                              ^ [3]
    type_guard_compatibility.js:29:30
    29| type F_error_poly_1 = <X>(x: Array<X>) => x is Array<unknown>; // error unknown ~> X
                                     ^^^^^^^^ [4]
@@ -6189,9 +6189,9 @@ References:
    type_guard_compatibility.js:30:48
    30| type F_error_poly_2<X> = (x: Array<X>) => x is Array<unknown>; // error unknown ~> X
                                                       ^^^^^^^^^^^^^^ [1]
-   type_guard_compatibility.js:30:36
+   type_guard_compatibility.js:30:21
    30| type F_error_poly_2<X> = (x: Array<X>) => x is Array<unknown>; // error unknown ~> X
-                                          ^ [3]
+                           ^ [3]
    type_guard_compatibility.js:30:30
    30| type F_error_poly_2<X> = (x: Array<X>) => x is Array<unknown>; // error unknown ~> X
                                     ^^^^^^^^ [4]

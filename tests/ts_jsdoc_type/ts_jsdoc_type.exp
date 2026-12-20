@@ -1838,9 +1838,9 @@ Cannot assign `'ok'` to `outerCheck` because `"ok"` [1] is incompatible with `T`
                                 ^^^^ [1]
 
 References:
-   generators_this_and_closure.js:188:21
-   188|   const outerCheck: T = 'ok'; // ERROR: T is function's generic T, not outer string
-                            ^ [2]
+   generators_this_and_closure.js:186:13
+   186| /** @type {<T>(x: T) => T} */
+                    ^ [2]
 
 
 Error ---------------------------------------------------------------------------- generators_this_and_closure.js:193:30

@@ -910,9 +910,9 @@ References:
    generic_callback.js:4:25
     4| declare class Schema<C, M> {}
                                ^ [1]
-   generic_callback.js:9:39
+   generic_callback.js:9:18
     9|   then<R>(f: <C, M>(schema: Schema<C, M>) => R | Promise<R>): Promise<R>;
-                                             ^ [2]
+                        ^ [2]
 
 
 Error ----------------------------------------------------------------------------- generic_value_call_signature.js:28:1

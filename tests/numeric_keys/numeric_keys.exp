@@ -729,8 +729,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:42:5
 
-Cannot cast `x` to `number` because in at least one member of `"1" | "2"` [1]: `"1"` [2] is incompatible with
-`number` [3]. [incompatible-type]
+Cannot cast `x` to `number` because in at least one member of `"1" | "2"` [1]: `"1"` [1] is incompatible with
+`number` [2]. [incompatible-type]
 
    test.js:42:5
    42|     x as number; // ERROR
@@ -740,18 +740,15 @@ References:
    test.js:39:23
    39|     declare const f: <Key, Value>(o: {[key: Key]: Value}) => Key;
                              ^^^ [1]
-   test.js:39:45
-   39|     declare const f: <Key, Value>(o: {[key: Key]: Value}) => Key;
-                                                   ^^^ [2]
    test.js:42:10
    42|     x as number; // ERROR
-                ^^^^^^ [3]
+                ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:47:15
 
-Cannot call `f` because in type argument `Key` > at least one member of `"1" | "2"` [1]: `"1"` [2] is incompatible with
-`number` [3]. [incompatible-type]
+Cannot call `f` because in type argument `Key` > at least one member of `"1" | "2"` [1]: `"1"` [1] is incompatible with
+`number` [2]. [incompatible-type]
 
    test.js:47:15
    47|     const x = f(o); // ERROR
@@ -761,12 +758,9 @@ References:
    test.js:46:23
    46|     declare const f: <Key extends number, Value>(o: {[key: Key]: Value}) => Key;
                              ^^^ [1]
-   test.js:46:60
-   46|     declare const f: <Key extends number, Value>(o: {[key: Key]: Value}) => Key;
-                                                                  ^^^ [2]
    test.js:46:35
    46|     declare const f: <Key extends number, Value>(o: {[key: Key]: Value}) => Key;
-                                         ^^^^^^ [3]
+                                         ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:62:5

@@ -150,9 +150,9 @@ Cannot call `setLayout` with object literal bound to `value` because object lite
                      ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   -:8:22
-    8|   setLayout: (value: T) => void,
-                            ^ [2]
+   -:6:23
+    6| function updateLayout<T extends Layout>(
+                             ^ [2]
 
 
 Found 1 error

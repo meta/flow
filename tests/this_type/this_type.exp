@@ -14,9 +14,9 @@ References:
    barrel_base.js:2:18
     2| export interface IBarrel {
                         ^^^^^^^ [2]
-   barrel_base.js:3:12
-    3|   clone(): this;
-                  ^^^^ [3]
+   barrel_consumer.js:25:7
+   25| class BadBarrel implements IBarrel {
+             ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------- barrel_ns_consumer.js:30:1
@@ -53,9 +53,9 @@ References:
    barrel_base.js:2:18
     2| export interface IBarrel {
                         ^^^^^^^ [2]
-   barrel_base.js:3:12
-    3|   clone(): this;
-                  ^^^^ [3]
+   barrel_two_step.js:18:7
+   18| class BadTwoStep implements IBarrel {
+             ^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- class_expr.js:6:10
@@ -279,9 +279,9 @@ References:
    default_export.js:6:15
     6| declare class CDefault {
                      ^^^^^^^^ [3]
-   default_export.js:7:12
-    7|   clone(): this;
-                  ^^^^ [4]
+   default_import.js:25:7
+   25| class BadCloneSub extends CDefaultV {
+             ^^^^^^^^^^^ [4]
 
 
 Error -------------------------------------------------------------------------------------------------- export.js:26:13
@@ -335,7 +335,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- import.js:8:3
 
 Cannot extend `A1` [1] with `B1` [2] because in property `foo` > the return value: `B1` [3] is incompatible with
-`this` [4]. [incompatible-type]
+`this` [3]. [incompatible-type]
 
    import.js:8:3
    8|   foo(): B1 { return new B1(); } // ERROR
@@ -354,15 +354,12 @@ References:
    import.js:7:7
    7| class B1 extends A1 {
             ^^ [3]
-   export.js:2:10
-   2|   foo(): this { return this; }
-               ^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------------------- import.js:14:3
 
 Cannot extend `A3<X>` [1] with `B3<X>` [2] because in property `foo` > the return value: `B3<X>` [3] is incompatible
-with `this` [4]. [incompatible-type]
+with `this` [3]. [incompatible-type]
 
    import.js:14:3
    14|   foo(): B3<X> { return new B3(); } // ERROR
@@ -381,9 +378,6 @@ References:
    import.js:13:7
    13| class B3<X> extends A3<X> {
              ^^ [3]
-   export.js:7:10
-    7|   foo(): this { return this; }
-                ^^^^ [4]
 
 
 Error -------------------------------------------------------------------------------------------------- import.js:18:22
@@ -456,9 +450,9 @@ References:
    export.js:37:18
    37| export interface ICloneable { clone(): this; }
                         ^^^^^^^^^^ [2]
-   export.js:37:40
-   37| export interface ICloneable { clone(): this; }
-                                              ^^^^ [3]
+   import.js:56:7
+   56| class BadCloneCM implements ICloneable {
+             ^^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- import.js:78:1
@@ -527,15 +521,15 @@ References:
    interface.js:47:11
     47| interface Cloneable {
                   ^^^^^^^^^ [2]
-   interface.js:48:12
-    48|   clone(): this;
-                   ^^^^ [3]
+   interface.js:102:7
+   102| class BadCloneChild implements MyBox {
+              ^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- interface.js:109:3
 
 Cannot implement `Cloneable` [1] with `BadCloneSelf` because in property `clone` > the return value: `BadCloneSelf` [2]
-is incompatible with `this` [3]. [incompatible-type]
+is incompatible with `this` [2]. [incompatible-type]
 
    interface.js:109:3
    109|   clone(): BadCloneSelf { return this; } // ERROR
@@ -548,15 +542,12 @@ References:
    interface.js:108:7
    108| class BadCloneSelf implements Cloneable {
               ^^^^^^^^^^^^ [2]
-   interface.js:48:12
-    48|   clone(): this;
-                   ^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- interface.js:115:3
 
 Cannot implement `MyBox` [1] with `BadInherited` because in property `clone` > the return value: `BadInherited` [2] is
-incompatible with `this` [3]. [incompatible-type]
+incompatible with `this` [2]. [incompatible-type]
 
    interface.js:115:3
    115|   clone(): BadInherited { return this; } // ERROR
@@ -569,15 +560,12 @@ References:
    interface.js:113:7
    113| class BadInherited implements MyBox {
               ^^^^^^^^^^^^ [2]
-   interface.js:48:12
-    48|   clone(): this;
-                   ^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------------- interface.js:123:3
 
 Cannot implement `Cloneable` [1] with `LeakBase` because in property `clone` > the return value: `LeakBase` [2] is
-incompatible with `this` [3]. [incompatible-type]
+incompatible with `this` [2]. [incompatible-type]
 
    interface.js:123:3
    123|   clone(): LeakBase { return this; } // ERROR
@@ -590,9 +578,6 @@ References:
    interface.js:122:7
    122| class LeakBase implements Cloneable {
               ^^^^^^^^ [2]
-   interface.js:48:12
-    48|   clone(): this;
-                   ^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------- interface.js:147:37
@@ -769,7 +754,7 @@ Cannot use `this` [1] in an input position because `this` [1] is expected to occ
 Error ----------------------------------------------------------------------------------------------------- test.js:20:3
 
 Cannot extend `Base` [1] with `Override` [2] because in property `bar` > the return value: `Override` [3] is
-incompatible with `this` [4]. [incompatible-type]
+incompatible with `this` [3]. [incompatible-type]
 
    test.js:20:3
    20|   bar(): Override { return new Override; } // error (cf. OK above)
@@ -796,19 +781,16 @@ References:
    test.js:16:7
    16| class Override extends Base {
              ^^^^^^^^ [3]
-   test.js:7:10
-    7|   bar(): this { return this; }
-                ^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:25:16
+Error ----------------------------------------------------------------------------------------------------- test.js:25:3
 
 Cannot extend `Base` [1] with `Override` [2] because in property `grault` > the first parameter: `this` [3] is
 incompatible with `Base` [4]. [incompatible-type]
 
-   test.js:25:16
+   test.js:25:3
    25|   grault(that: this) { } // error, too (only variance error with new-generics)
-                      ^^^^ [3]
+         ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    test.js:16:24
@@ -828,6 +810,9 @@ References:
    25|   grault(that: this) { } // error, too (only variance error with new-generics)
    26| }
        ^ [2]
+   test.js:16:7
+   16| class Override extends Base {
+             ^^^^^^^^ [3]
    test.js:3:7
     3| class Base {
              ^^^^ [4]

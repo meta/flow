@@ -10,9 +10,9 @@ References:
    class.js:2:5
    2|   a<A>(x:T, a:A) {
           ^ [1]
-   class.js:7:7
-   7|   b(x:T) {}
-            ^ [2]
+   class.js:1:9
+   1| class C<T> {
+              ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- default_params.js:6:7
@@ -80,9 +80,9 @@ References:
    method_shadow.js:50:7
    50|     m<T>(x:T) {
              ^ [1]
-   method_shadow.js:49:7
-   49|     x:T;
-             ^ [2]
+   method_shadow.js:48:9
+   48| class H<T> {
+               ^ [2]
 
 
 

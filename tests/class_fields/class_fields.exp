@@ -1061,9 +1061,9 @@ Cannot initialize property `invalid` with `42` because `42` [1] is incompatible 
                       ^^ [1]
 
 References:
-   generic_class.js:24:12
-   24|   invalid: T = 42; // Error: number ~> Generic<T>
-                  ^ [2]
+   generic_class.js:23:31
+   23| class ClassGenericInitialized<T, U> {
+                                     ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- generic_class.js:27:19
