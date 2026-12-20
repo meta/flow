@@ -1149,12 +1149,10 @@ pub(crate) trait Concretizer<'cx> {
         concretize_bound(cx, env, trace, l, u, recur)
     }
 
-    fn object_like_op(&self, u: &ConcretizeTData) -> bool {
+    /// Whether this operation uses the public object view of `l` (statics, primitive
+    /// wrappers, collection library types or module exports) rather than `l` itself.
+    fn object_like_op(&self, _l: &Type, u: &ConcretizeTData) -> bool {
         flow_js_utils::object_like_op(u)
-    }
-
-    fn primitive_wrapper(&self, def: &DefTInner) -> Option<&'static str> {
-        flow_js_utils::primitive_wrapper(def)
     }
 
     fn instantiated(
@@ -1412,8 +1410,7 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::FieldReceiver
                 | ConcretizationKind::MethodReceiver
                 | ConcretizationKind::ConcretizeForObjRest
-                | ConcretizationKind::ConcretizeForCall
-                | ConcretizationKind::ConcretizeForLookup,
+                | ConcretizationKind::ConcretizeForCall,
             ..
         } => {
             let bound = env.placeholder_bound(tvar);

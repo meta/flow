@@ -6358,8 +6358,8 @@ pub enum ConcretizationKind {
     ResolveMembers,
     /// The receiver of an element access. Keep intersections and direct literal unions whole.
     ElemReceiver,
-    /// Private fields, property writes and conditional property reads keep intersections
-    /// whole where reached. Tests inspect each literal; other accesses keep optimized unions.
+    /// Named property reads, prototype lookups, tests, writes and private fields keep
+    /// intersections whole where reached. Only tests split optimized literal unions.
     FieldReceiver,
     /// Public and private method calls take type applications with their original description,
     /// keep bounded receivers as `this`, and try intersections and literal unions where reached.
@@ -6377,9 +6377,6 @@ pub enum ConcretizationKind {
     /// bound as it is, for the rest to narrow its bound. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForObjRest,
-    /// The receiver of a property read or a step up its prototype chain. Keep intersections
-    /// and optimized literal unions whole where they were reached.
-    ConcretizeForLookup,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
     /// Keep unions and intersections whole. Collecting the members of a union stops at
@@ -12855,7 +12852,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
-        ConcretizationKind::ConcretizeForLookup => "ConcretizeT ConcretizeForLookup".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
             "ConcretizeT ConcretizeForMatchArg".to_string()
         }

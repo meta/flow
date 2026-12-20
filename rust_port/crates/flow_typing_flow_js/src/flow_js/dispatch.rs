@@ -1529,9 +1529,20 @@ pub(super) fn test_prop<'cx>(
     )
 }
 
+fn has_statics(l: &Type) -> bool {
+    matches!(
+        l.deref(),
+        DefT(
+            _,
+            deref!(PolyT(_) | FunT(..) | ClassT(_) | ReactAbstractComponentT(_))
+        )
+    )
+}
+
 impl<'cx> Concretizer<'cx> for TestPropData<Cx> {
-    fn object_like_op(&self, _u: &ConcretizeTData) -> bool {
-        true
+    fn object_like_op(&self, l: &Type, _u: &ConcretizeTData) -> bool {
+        // The non-strict lookup handles any further conversions.
+        has_statics(l)
     }
 
     fn intercept(
@@ -1566,6 +1577,11 @@ impl<'cx> Concretizer<'cx> for TestPropData<Cx> {
             if handled || matches!(l.deref(), NominalT { .. }) {
                 return Ok(handled);
             }
+        } else if !matches!(
+            l.deref(),
+            ObjProtoT(_) | FunProtoT(_) | TemplateLiteralT { .. } | DefT(_, deref!(RendersT(..)))
+        ) {
+            return Ok(false);
         }
         env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
         Ok(true)
@@ -1755,8 +1771,12 @@ pub(super) fn set_prop<'cx>(
 // A public write follows statics and the function prototype. A private field needs
 // the class itself to look up the field in the declaring scope.
 impl<'cx> Concretizer<'cx> for SetPropData {
-    fn object_like_op(&self, _u: &ConcretizeTData) -> bool {
-        true
+    fn object_like_op(&self, l: &Type, _u: &ConcretizeTData) -> bool {
+        has_statics(l)
+            || matches!(
+                l.deref(),
+                DefT(_, deref!(MixedT(MixedFlavor::MixedFunction, _)))
+            )
     }
 }
 
@@ -2206,20 +2226,16 @@ impl<'cx> Concretizer<'cx> for ElemAction<Cx> {
         )
     }
 
-    fn object_like_op(&self, _u: &ConcretizeTData) -> bool {
-        matches!(self, ElemAction::ReadElem(..) | ElemAction::WriteElem(..))
-    }
-
-    fn primitive_wrapper(&self, def: &DefTInner) -> Option<&'static str> {
+    fn object_like_op(&self, l: &Type, _u: &ConcretizeTData) -> bool {
         match self {
-            ElemAction::WriteElem(..) => None,
             // A string read indexes the characters of the string itself.
-            ElemAction::ReadElem(..) if matches!(def, StrGeneralT(_) | SingletonStrT { .. }) => {
-                None
-            }
-            ElemAction::ReadElem(..) | ElemAction::CallElem(..) => {
-                flow_js_utils::primitive_wrapper(def)
-            }
+            ElemAction::ReadElem(..) => !matches!(
+                l.deref(),
+                DefT(_, deref!(StrGeneralT(_) | SingletonStrT { .. }))
+            ),
+            // Writes follow statics without boxing; calls box primitives but keep the callee.
+            ElemAction::WriteElem(..) => has_statics(l),
+            ElemAction::CallElem(..) => !has_statics(l),
         }
     }
 }
@@ -4371,7 +4387,7 @@ pub(super) fn lookup<'cx>(
     helpers::for_each_reached_concrete_type(
         data,
         None,
-        ConcretizationKind::ConcretizeForLookup,
+        ConcretizationKind::FieldReceiver,
         cx,
         env,
         trace,
@@ -4382,6 +4398,10 @@ pub(super) fn lookup<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for LookupData {
+    fn object_like_op(&self, _l: &Type, _u: &ConcretizeTData) -> bool {
+        true
+    }
+
     fn intercept(
         &self,
         cx: &mut Context<'cx>,
@@ -5291,7 +5311,7 @@ pub(super) fn method<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
-    fn object_like_op(&self, _u: &ConcretizeTData) -> bool {
+    fn object_like_op(&self, _l: &Type, _u: &ConcretizeTData) -> bool {
         true
     }
 
@@ -5838,7 +5858,7 @@ pub(super) fn get_prop<'cx>(
     helpers::for_each_reached_concrete_type(
         data,
         Some(data.use_op.dupe()),
-        ConcretizationKind::ConcretizeForLookup,
+        ConcretizationKind::FieldReceiver,
         cx,
         env,
         trace,
@@ -5869,6 +5889,10 @@ pub(super) fn get_prop<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for GetPropTData<Cx> {
+    fn object_like_op(&self, _l: &Type, _u: &ConcretizeTData) -> bool {
+        true
+    }
+
     fn intercept(
         &self,
         cx: &mut Context<'cx>,
@@ -9015,7 +9039,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::ConcretizeForCall
-                    | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::MethodReceiver
             ) =>
         {
@@ -9100,14 +9123,14 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ConcretizeForLookup
+                    | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForObjRest,
                 ..
             },
         ) if let inst = &instance.inst
             && let Some(ReactDro(dro_loc, dro_type)) = inst.inst_react_dro.as_ref()
             && inst.type_args.len() == 2
-            && visitor.object_like_op(u)
+            && visitor.object_like_op(l, u)
             && flow_js_utils::is_builtin_class_id("Map", inst.class_id.dupe(), cx) =>
         {
             let (_, _, key_t, _) = &inst.type_args[0];
@@ -9115,7 +9138,7 @@ fn __flow_impl<'cx>(
 
             if matches!(
                 u.kind,
-                ConcretizationKind::ConcretizeForLookup | ConcretizationKind::MethodReceiver
+                ConcretizationKind::FieldReceiver | ConcretizationKind::MethodReceiver
             ) && visitor.intercept(cx, env, trace, l, u, &recur)?
             {
                 return Ok(None);
@@ -9156,20 +9179,20 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ConcretizeForLookup
+                    | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForObjRest,
                 ..
             },
         ) if let inst = &instance.inst
             && let Some(ReactDro(dro_loc, dro_type)) = inst.inst_react_dro.as_ref()
             && inst.type_args.len() == 1
-            && visitor.object_like_op(u)
+            && visitor.object_like_op(l, u)
             && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx) =>
         {
             let (_, _, elem_t, _) = &inst.type_args[0];
             if matches!(
                 u.kind,
-                ConcretizationKind::ConcretizeForLookup | ConcretizationKind::MethodReceiver
+                ConcretizationKind::FieldReceiver | ConcretizationKind::MethodReceiver
             ) && visitor.intercept(cx, env, trace, l, u, &recur)?
             {
                 return Ok(None);
@@ -9394,13 +9417,14 @@ fn __flow_impl<'cx>(
         (
             NamespaceT(ns),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
+                kind: ConcretizationKind::FieldReceiver,
                 use_op: Some(use_op),
                 ..
             },
         ) if ns.namespace_symbol.kind() == flow_common::flow_symbol::SymbolKind::SymbolModule
             && let VirtualUseOpInner::Op(VirtualRootUseOp::GetProperty(prop_reason)) =
-                use_op.deref() =>
+                use_op.deref()
+            && visitor.object_like_op(l, u) =>
         {
             let new_u = type_util::mod_use_op_of_use_t(
                 |_| UseOp::op(VirtualRootUseOp::GetExport(prop_reason.clone())),
@@ -9643,7 +9667,6 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::ConcretizeForCall
-                    | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::MethodReceiver
                     | ConcretizationKind::ConcretizeForConditional,
                 collector,
@@ -9676,8 +9699,7 @@ fn __flow_impl<'cx>(
             IntersectionT(_, _),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::Whole
+                    ConcretizationKind::Whole
                     | ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::FieldReceiver
@@ -9865,7 +9887,7 @@ fn __flow_impl<'cx>(
                 ..
             })))),
             _,
-        ) if matches!(u.kind, ConcretizationKind::ElemReceiver) || visitor.object_like_op(u) =>
+        ) if matches!(u.kind, ConcretizationKind::ElemReceiver) || visitor.object_like_op(l, u) =>
         {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
             let use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
@@ -9930,7 +9952,7 @@ fn __flow_impl<'cx>(
                 t_out: t_out @ deref!(DefT(_, deref!(FunT(_, _)))), ..
             })))),
             _,
-        ) if visitor.object_like_op(u) => {
+        ) if visitor.object_like_op(l, u) => {
             rec_flow(cx, env, trace, (t_out, u))?;
         }
         #[rustfmt::skip]
@@ -9994,9 +10016,10 @@ fn __flow_impl<'cx>(
         (
             ObjProtoT(_)
             | FunProtoT(_)
-            | DefT(_, deref!(ArrT(_) | ClassT(_) | ReactAbstractComponentT(_))),
+            | TemplateLiteralT { .. }
+            | DefT(_, deref!(ArrT(_) | ClassT(_) | ReactAbstractComponentT(_) | RendersT(..))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
+                kind: ConcretizationKind::FieldReceiver,
                 ..
             },
         )
@@ -10013,13 +10036,10 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(ReactAbstractComponentT(deref!(_)))),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ElemReceiver
-                    | ConcretizationKind::FieldReceiver,
+                kind: ConcretizationKind::ElemReceiver | ConcretizationKind::FieldReceiver,
                 ..
             },
-        ) if visitor.object_like_op(u) => {
+        ) if visitor.object_like_op(l, u) => {
             let statics = FlowJs::get_builtin_type_with_env(
                 cx,
                 env,
@@ -10142,7 +10162,7 @@ fn __flow_impl<'cx>(
         // ******************************
         // * functions statics - part B *
         // ******************************
-        (DefT(reason, deref!(FunT(static_, _))), _) if visitor.object_like_op(u) => {
+        (DefT(reason, deref!(FunT(static_, _))), _) if visitor.object_like_op(l, u) => {
             helpers::flow_repositioned_lower(
                 cx,
                 env,
@@ -10167,7 +10187,7 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        (DefT(reason, deref!(ClassT(instance))), _) if visitor.object_like_op(u) => {
+        (DefT(reason, deref!(ClassT(instance))), _) if visitor.object_like_op(l, u) => {
             let statics_use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
             for static_ in
                 helpers::get_statics(cx, env, Some(trace), &statics_use_op, reason, instance)?
@@ -10175,17 +10195,6 @@ fn __flow_impl<'cx>(
                 rec_flow(cx, env, trace, (&static_, u))?;
             }
         }
-        // A non-strict property test lets the lookup handle these conversions.
-        (
-            ObjProtoT(_)
-            | FunProtoT(_)
-            | TemplateLiteralT { .. }
-            | DefT(_, deref!(RendersT(..) | MixedT(MixedFlavor::MixedFunction, _))),
-            ConcretizeTData {
-                kind: ConcretizationKind::FieldReceiver,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             _,
             ConcretizeTData {
@@ -10410,11 +10419,10 @@ fn __flow_impl<'cx>(
                 ..
             })))))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::FieldReceiver | ConcretizationKind::MethodReceiver,
                 ..
             },
-        ) => {
+        ) if visitor.object_like_op(l, u) => {
             let dro_elem = mk_react_dro(
                 cx,
                 unknown_use(),
@@ -10439,11 +10447,10 @@ fn __flow_impl<'cx>(
                 elem_t, strictness_kind, ..
             })))))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::FieldReceiver | ConcretizationKind::MethodReceiver,
                 ..
             },
-        ) => {
+        ) if visitor.object_like_op(l, u) => {
             // The members are those of the builtin `Array` instance, with `this` being the array
             // type `T[]` of the receiver.
             let this_t = Type::new(DefT(
@@ -10479,11 +10486,10 @@ fn __flow_impl<'cx>(
                 }))
             )))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::FieldReceiver | ConcretizationKind::MethodReceiver,
                 ..
             },
-        ) => {
+        ) if visitor.object_like_op(l, u) => {
             let u_mod = type_util::mod_use_op_of_use_t(
                 |use_op: &UseOp| {
                     VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
@@ -10506,10 +10512,10 @@ fn __flow_impl<'cx>(
         (
             DefT(reason, deref!(ArrT(arr @ deref!(TupleAT(..) | ROArrayAT(..))))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::FieldReceiver | ConcretizationKind::MethodReceiver,
                 ..
             },
-        ) => {
+        ) if visitor.object_like_op(l, u) => {
             let t = elemt_of_arrtype(arr);
             let ro_arr = get_builtin_typeapp(cx, env, reason, None, "ReadonlyArray", vec![t]);
             rec_flow(cx, env, trace, (&ro_arr, u))?;
@@ -10520,10 +10526,12 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ElemReceiver
                     | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ConcretizeForLookup,
+                    | ConcretizationKind::FieldReceiver,
                 ..
             },
-        ) if let Some(name) = visitor.primitive_wrapper(def) => {
+        ) if let Some(name) = flow_js_utils::primitive_wrapper(def)
+            && visitor.object_like_op(l, u) =>
+        {
             let boxed = helpers::get_builtin_type(cx, env, Some(trace), reason, None, name)?;
             rec_flow(cx, env, trace, (&boxed, u))?;
         }
@@ -10533,13 +10541,10 @@ fn __flow_impl<'cx>(
         (
             DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::FieldReceiver
-                    | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::MethodReceiver,
+                kind: ConcretizationKind::FieldReceiver | ConcretizationKind::MethodReceiver,
                 ..
             },
-        ) if visitor.object_like_op(u) => {
+        ) if visitor.object_like_op(l, u) => {
             let fun_proto = Type::new(FunProtoT(lreason.dupe()));
             rec_flow(cx, env, trace, (&fun_proto, u))?;
         }
@@ -10568,8 +10573,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::AppliedDefinition
                     | ConcretizationKind::MethodReceiver
-                    | ConcretizationKind::ConcretizeForCall
-                    | ConcretizationKind::ConcretizeForLookup,
+                    | ConcretizationKind::ConcretizeForCall,
                 collector,
                 ..
             },
