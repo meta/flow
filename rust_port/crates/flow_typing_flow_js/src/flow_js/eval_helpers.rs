@@ -1330,17 +1330,7 @@ fn values_of_type<'cx>(
         Some(trace),
         reason,
         t,
-        &|cx, env, trace, l, u, recur| {
-            if let TypeInner::DefT(r, deref!(DefTInner::InstanceT(instance))) = l.deref()
-                && let Some(dro) = &instance.inst.inst_react_dro
-                && let Some(read_only) =
-                    dispatch::read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro)
-            {
-                recur(cx, env, trace, &read_only)?;
-                return Ok(true);
-            }
-            concretize_bound(cx, env, trace, l, u, recur)
-        },
+        &concretize_bound,
     )? {
         match l.deref() {
             TypeInner::DefT(_, deref!(DefTInner::ObjT(o))) => {

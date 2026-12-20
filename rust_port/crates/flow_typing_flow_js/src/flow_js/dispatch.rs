@@ -989,26 +989,6 @@ pub(super) fn get_keys<'cx>(
                     }
                     Ok(true)
                 }
-                DefT(r, deref!(InstanceT(instance)))
-                    if let Some(dro) = instance.inst.inst_react_dro.as_ref()
-                        && let Some(ro) =
-                            read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro) =>
-                {
-                    let new_u = type_util::mod_use_op_of_use_t(
-                        |use_op: &UseOp| {
-                            UseOp::frame(
-                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                                    dro.0.dupe(),
-                                    dro.1.clone(),
-                                ))),
-                                use_op.dupe(),
-                            )
-                        },
-                        u,
-                    );
-                    __flow(cx, env, (&ro, &new_u), DepthTrace::rec_trace(trace), self)?;
-                    Ok(true)
-                }
                 GenericT(_) | NominalT { .. } => {
                     if self.include_symbols {
                         key_source(cx, env, trace, l, u, recur, &u.reason)
@@ -1874,15 +1854,33 @@ pub(super) fn set_prop<'cx>(
     )
 }
 
-// A public write follows statics and the function prototype. A private field needs
-// the class itself to look up the field in the declaring scope.
+// A public write follows statics, array library types, and the function prototype. A private field
+// needs the class itself to look up the field in the declaring scope.
 impl<'cx> Concretizer<'cx> for SetPropData {
     fn object_like_op(&self, l: &Type) -> bool {
         has_statics(l)
             || matches!(
                 l.deref(),
-                DefT(_, deref!(MixedT(MixedFlavor::MixedFunction, _)))
+                DefT(_, deref!(ArrT(_) | MixedT(MixedFlavor::MixedFunction, _)))
             )
+    }
+
+    fn intercept(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        if matches!(l.deref(), DefT(_, deref!(ArrT(_))))
+            && matches!(&*self.propref, PropRef::Named { name, .. } if name.matches_str("constructor"))
+        {
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            return Ok(true);
+        }
+        concretize_bound(cx, env, trace, l, u, recur)
     }
 }
 
@@ -1911,15 +1909,6 @@ fn set_prop_at<'cx>(
         ..data.clone()
     };
     match l.deref() {
-        // A deep read-only map or set is written as a read-only one, under the frame of its deep
-        // read-only.
-        DefT(r, deref!(InstanceT(instance)))
-            if let Some(dro) = instance.inst.inst_react_dro.as_ref()
-                && let Some(read_only) =
-                    read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro) =>
-        {
-            set_prop(cx, env, Some(trace), &read_only, &under_react_dro(dro))
-        }
         DefT(_, deref!(InstanceT(inst_t)))
             if let Some(dro) = inst_t.inst.inst_react_dro.as_ref()
                 && !flow_js_utils::is_exception_to_react_dro(propref) =>
@@ -2006,85 +1995,6 @@ fn set_prop_at<'cx>(
         }
         DefT(_, deref!(ArrT(_))) if matches!(&**propref, PropRef::Named { name, .. } if name.matches_str("constructor")) => {
             Ok(())
-        }
-        // The members of an array are those of the builtin `Array` instance, with `this` being the
-        // array type `T[]` of the receiver, and those of a tuple or a read-only array are those of
-        // a `ReadonlyArray`. A deep read-only array is written as a `ReadonlyArray` of deep
-        // read-only elements, under the frame of its deep read-only.
-        DefT(reason, deref!(ArrT(arr))) => {
-            let (members, data) = match arr.deref() {
-                ArrayAT(
-                    deref!(ArrayATData {
-                        elem_t,
-                        react_dro: Some(dro),
-                        ..
-                    }),
-                )
-                | TupleAT(
-                    deref!(TupleATData {
-                        elem_t,
-                        react_dro: Some(dro),
-                        ..
-                    }),
-                )
-                | ROArrayAT(
-                    deref!(ROArrayATData {
-                        elem_t,
-                        react_dro: Some(dro),
-                        ..
-                    }),
-                ) => {
-                    let elem_t = mk_react_dro(cx, unknown_use(), dro.clone(), elem_t.dupe());
-                    let ro_arr = get_builtin_typeapp(
-                        cx,
-                        env,
-                        reason,
-                        Some(true),
-                        "ReadonlyArray",
-                        vec![elem_t],
-                    );
-                    (ro_arr, under_react_dro(dro))
-                }
-                ArrayAT(
-                    deref!(ArrayATData {
-                        elem_t,
-                        strictness_kind,
-                        ..
-                    }),
-                ) => {
-                    let this_t = Type::new(DefT(
-                        reason.dupe(),
-                        DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
-                            react_dro: None,
-                            elem_t: elem_t.dupe(),
-                            tuple_view: None,
-                            strictness_kind: *strictness_kind,
-                            literal: ArrLiteral::NonLiteral,
-                            fresh: false,
-                        }))))),
-                    ));
-                    let arr_t = Type::new(ThisTypeAppT(Box::new(ThisTypeAppTData {
-                        reason: reason.dupe(),
-                        this_t,
-                        type_: flow_js_utils::lookup_builtin_type_with_env(
-                            cx,
-                            env,
-                            "Array",
-                            reason.dupe(),
-                        ),
-                        targs: Some(Rc::from([elem_t.dupe()])),
-                        kind: ThisTypeAppKind::Value,
-                    })));
-                    (arr_t, data.clone())
-                }
-                TupleAT(..) | ROArrayAT(..) => {
-                    let t = elemt_of_arrtype(arr);
-                    let ro_arr =
-                        get_builtin_typeapp(cx, env, reason, None, "ReadonlyArray", vec![t]);
-                    (ro_arr, data.clone())
-                }
-            };
-            set_prop(cx, env, Some(trace), &members, &data)
         }
         DefT(_, deref!(EnumObjectT { enum_info, .. })) => {
             flow_js_utils::add_output_with_env(
@@ -2410,32 +2320,6 @@ fn elem_access_at<'cx>(
             )?;
             tout.add(str_module_t::why(reason.dupe()));
         }
-        // A deep read-only map or set is accessed as a read-only one, under the frame of its deep
-        // read-only.
-        (DefT(r, deref!(InstanceT(instance))), _)
-            if let Some(dro) = instance.inst.inst_react_dro.as_ref()
-                && let Some(read_only) =
-                    read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro) =>
-        {
-            let use_op = map_elem_object_use_op(action, use_op, |use_op| {
-                UseOp::frame(
-                    VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
-                    use_op,
-                )
-            });
-            elem_access_in_trace(
-                cx,
-                env,
-                trace,
-                &use_op,
-                reason,
-                key_loc,
-                key,
-                key_is_concrete,
-                &read_only,
-                action,
-            )?;
-        }
         (DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_))) | AnyT(_, _) | PlaceholderT(_), _)
         | (DefT(_, deref!(ClassT(_))), ElemAction::CallElem(..)) => {
             if key_is_concrete {
@@ -2712,7 +2596,7 @@ fn map_elem_object_use_op(
 
 /// The read-only map or set that the instance `inst` of a deep read-only `Map` or `Set` is used
 /// as, with its type arguments deep read-only too.
-pub(super) fn read_only_collection_of_react_dro<'cx>(
+fn read_only_collection_of_react_dro<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     r: &Reason,
@@ -7485,19 +7369,6 @@ fn call_concrete<'cx>(
         ..call.clone()
     };
     match (l.deref(), call.call_action.as_ref()) {
-        // A deep read-only map or set is called as a read-only one, under the frame of its deep
-        // read-only.
-        (DefT(r, deref!(InstanceT(instance))), _)
-            if let Some(dro) = instance.inst.inst_react_dro.as_ref()
-                && let Some(read_only) =
-                    read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro) =>
-        {
-            let call = with_use_op(UseOp::frame(
-                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
-                call.use_op.dupe(),
-            ));
-            self::call(cx, env, Some(trace), &call, &read_only)?;
-        }
         // A union here is a union of literals, kept whole. Of its members, which would all fail
         // alike, a single member is tried first, and if it fails only its error is reported.
         (UnionT(_, rep), _) => {
@@ -9440,89 +9311,39 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
+                kind: kind @ (ConcretizationKind::ValueReceiver | ConcretizationKind::FullValue),
                 ..
             },
         ) if let inst = &instance.inst
-            && let Some(ReactDro(dro_loc, dro_type)) = inst.inst_react_dro.as_ref()
-            && inst.type_args.len() == 2
-            && visitor.object_like_op(l)
-            && flow_js_utils::is_builtin_class_id("Map", inst.class_id.dupe(), cx) =>
+            && let Some(dro) = inst.inst_react_dro.as_ref()
+            && (matches!(kind, ConcretizationKind::ValueReceiver) || visitor.object_like_op(l))
+            && ((inst.type_args.len() == 2
+                && flow_js_utils::is_builtin_class_id("Map", inst.class_id.dupe(), cx))
+                || (inst.type_args.len() == 1
+                    && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx))) =>
         {
-            let (_, _, key_t, _) = &inst.type_args[0];
-            let (_, _, val_t, _) = &inst.type_args[1];
-
-            if visitor.intercept(cx, env, trace, l, u, &recur)? {
+            if matches!(kind, ConcretizationKind::ValueReceiver)
+                && visitor.intercept(cx, env, trace, l, u, &recur)?
+            {
                 return Ok(None);
             }
-            let key_t = mk_react_dro(
-                cx,
-                unknown_use(),
-                ReactDro(dro_loc.dupe(), dro_type.clone()),
-                key_t.dupe(),
-            );
-            let val_t = mk_react_dro(
-                cx,
-                unknown_use(),
-                ReactDro(dro_loc.dupe(), dro_type.clone()),
-                val_t.dupe(),
-            );
-            let ro_map =
-                get_builtin_typeapp(cx, env, r, Some(true), "$ReadOnlyMap", vec![key_t, val_t]);
-            let dro_loc = dro_loc.dupe();
-            let dro_type = dro_type.clone();
-            let new_u = type_util::mod_use_op_of_use_t(
-                |use_op: &UseOp| {
-                    UseOp::frame(
-                        VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                            dro_loc.dupe(),
-                            dro_type.clone(),
-                        ))),
-                        use_op.dupe(),
-                    )
-                },
-                u,
-            );
-            rec_flow(cx, env, trace, (&ro_map, &new_u))?;
-        }
-        (
-            DefT(r, deref!(InstanceT(instance))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if let inst = &instance.inst
-            && let Some(ReactDro(dro_loc, dro_type)) = inst.inst_react_dro.as_ref()
-            && inst.type_args.len() == 1
-            && visitor.object_like_op(l)
-            && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx) =>
-        {
-            let (_, _, elem_t, _) = &inst.type_args[0];
-            if visitor.intercept(cx, env, trace, l, u, &recur)? {
-                return Ok(None);
+            if let Some(read_only) = read_only_collection_of_react_dro(cx, env, r, inst, dro) {
+                let dro_loc = dro.0.dupe();
+                let dro_type = dro.1.clone();
+                let new_u = type_util::mod_use_op_of_use_t(
+                    |use_op: &UseOp| {
+                        UseOp::frame(
+                            VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                                dro_loc.dupe(),
+                                dro_type.clone(),
+                            ))),
+                            use_op.dupe(),
+                        )
+                    },
+                    u,
+                );
+                rec_flow(cx, env, trace, (&read_only, &new_u))?;
             }
-            let elem_t = mk_react_dro(
-                cx,
-                unknown_use(),
-                ReactDro(dro_loc.dupe(), dro_type.clone()),
-                elem_t.dupe(),
-            );
-            let ro_set = get_builtin_typeapp(cx, env, r, Some(true), "$ReadOnlySet", vec![elem_t]);
-            let dro_loc = dro_loc.dupe();
-            let dro_type = dro_type.clone();
-            let new_u = type_util::mod_use_op_of_use_t(
-                |use_op: &UseOp| {
-                    UseOp::frame(
-                        VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                            dro_loc.dupe(),
-                            dro_type.clone(),
-                        ))),
-                        use_op.dupe(),
-                    )
-                },
-                u,
-            );
-            rec_flow(cx, env, trace, (&ro_set, &new_u))?;
         }
         // ******************
         // * optional types *

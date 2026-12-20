@@ -4669,12 +4669,7 @@ impl<'cx> Concretizer<'cx> for ObjRest {
             l.deref(),
             TypeInner::DefT(
                 _,
-                deref!(
-                    DefTInner::PolyT(_)
-                        | DefTInner::FunT(..)
-                        | DefTInner::ClassT(_)
-                        | DefTInner::InstanceT(_)
-                )
+                deref!(DefTInner::PolyT(_) | DefTInner::FunT(..) | DefTInner::ClassT(_))
             )
         )
     }
