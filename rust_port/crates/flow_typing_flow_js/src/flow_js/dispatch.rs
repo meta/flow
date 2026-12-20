@@ -9228,30 +9228,23 @@ fn __flow_impl<'cx>(
         // A union or an annotation reached again in the same concretization, such as a shared alias
         // in the members of a union, adds nothing: its first concretization collected all it gives.
         (UnionT(..) | AnnotT(..), ConcretizeTData { seen, .. }) if !seen.insert_shared(l) => {}
-        // Filters, predicates and object rest can handle a union before raw splitting.
+        // Some callers handle unions before raw splitting; nullish filters also keep the
+        // original null prototype before normalization.
         (
             UnionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::Operand | ConcretizationKind::ValueReceiver,
+                kind:
+                    ConcretizationKind::Operand
+                    | ConcretizationKind::ValueReceiver
+                    | ConcretizationKind::ConcretizeAll
+                    | ConcretizationKind::Whole,
                 ..
             },
         )
-        // A nullish filter also sees the original class and null prototype before
-        // normalization, and drops `empty` rather than probing for it.
         | (
-            UnionT(..)
-            | NullProtoT(_)
-            | DefT(_, deref!(EmptyT | ClassT(deref!(ThisInstanceT(..))))),
+            NullProtoT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::Filter,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // Some callers handle unions before raw splitting.
-        (
-            UnionT(..),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeAll,
+                kind: ConcretizationKind::Operand,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9466,10 +9459,7 @@ fn __flow_impl<'cx>(
         // or meet a conditional type that does not distribute over them.
         (UnionT(_, rep), _)
             if rep.union_kind() == union_rep::UnionKind::OptionalKind
-                && matches!(
-                    u.kind,
-                    ConcretizationKind::Whole | ConcretizationKind::ConcretizeForUnionResolution
-                )
+                && matches!(u.kind, ConcretizationKind::ConcretizeForUnionResolution)
                 && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (UnionT(_, rep), _)
             if !matches!(
@@ -9888,16 +9878,6 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        (
-            DefT(_, deref!(PolyT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::Filter,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
 
         // The rules below are hit when a polymorphic type appears outside a
         // type application expression - i.e. not followed by a type argument list
@@ -10154,16 +10134,6 @@ fn __flow_impl<'cx>(
             {
                 rec_flow(cx, env, trace, (&static_, u))?;
             }
-        }
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::Filter,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add_including_empty(l.dupe());
         }
 
         // ***********************************************************

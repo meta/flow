@@ -6327,9 +6327,6 @@ pub enum ConcretizationKind {
     /// and unions for the caller while the expansions are still active.
     Instantiate,
     ConcretizeForInspection,
-    /// Keep intersections and polymorphic values intact. A filter may narrow a bound
-    /// or inspect it for `empty`, which is distinct from reaching no type at all.
-    Filter,
     ConcretizeForEnumExhaustiveCheck,
     /// Split unions and map intersection members unless the caller takes them whole.
     /// Stop before converting values to their statics.
@@ -12774,7 +12771,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForInspection => {
             "ConcretizeT ConcretizeForInspection".to_string()
         }
-        ConcretizationKind::Filter => "ConcretizeT Filter".to_string(),
         ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
             "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
         }

@@ -500,8 +500,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
         // Work has to happen when Empty flows to these types
         ConcretizeTData {
             kind:
-                ConcretizationKind::Filter
-                | ConcretizationKind::ConcretizeForUnionResolution
+                ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForMatchArg
                 | ConcretizationKind::Resolve,
             ..
@@ -1507,53 +1506,67 @@ pub(super) fn filter_nullish<'cx>(
     }
     let ts = concretize_with(
         None,
-        ConcretizationKind::Filter,
+        ConcretizationKind::Operand,
         cx,
         env,
         trace,
         reason,
         t,
-        &|cx, env, trace, l, u, recur| {
-            if matches!(l.deref(), TypeInner::UnionT(..)) {
+        &|cx, env, trace, l, u, recur| match l.deref() {
+            TypeInner::UnionT(..) => {
                 if filter.maybe {
                     u.collector.add(l.dupe());
                 }
-                return Ok(filter.maybe);
+                Ok(filter.maybe)
             }
-            // An empty bound still carries the type's identity through a maybe filter.
-            if with_bound(
-                cx,
-                env,
-                trace,
-                l,
-                !filter.maybe,
-                recur,
-                |cx, bound_reason, bound, id| {
-                    filter_bound(
-                        cx,
-                        env,
-                        trace,
-                        bound_reason,
-                        bound,
-                        id,
-                        reason,
-                        filter,
-                        Cont::Collect(u.collector.dupe()),
-                    )?;
-                    Ok(true)
-                },
-            )? {
-                return Ok(true);
+            TypeInner::NullProtoT(_)
+            | TypeInner::IntersectionT(..)
+            | TypeInner::DefT(
+                _,
+                deref!(
+                    DefTInner::PolyT(_) | DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(..)))
+                ),
+            ) => {
+                u.collector.add(l.dupe());
+                Ok(true)
             }
-            // Only a visible representation is filtered in place of the nominal
-            // type. In particular, don't follow a stuck conditional's branches.
-            if let TypeInner::NominalT { nominal_type, .. } = l.deref()
-                && flow_js_utils::visible_underlying_t(cx, nominal_type).is_some()
-            {
-                return Ok(false);
+            TypeInner::GenericT(_) | TypeInner::NominalT { .. } => {
+                // An empty bound still carries the type's identity through a maybe filter.
+                if with_bound(
+                    cx,
+                    env,
+                    trace,
+                    l,
+                    !filter.maybe,
+                    recur,
+                    |cx, bound_reason, bound, id| {
+                        filter_bound(
+                            cx,
+                            env,
+                            trace,
+                            bound_reason,
+                            bound,
+                            id,
+                            reason,
+                            filter,
+                            Cont::Collect(u.collector.dupe()),
+                        )?;
+                        Ok(true)
+                    },
+                )? {
+                    return Ok(true);
+                }
+                // Only a visible representation is filtered in place of the nominal
+                // type. In particular, don't follow a stuck conditional's branches.
+                if let TypeInner::NominalT { nominal_type, .. } = l.deref()
+                    && flow_js_utils::visible_underlying_t(cx, nominal_type).is_some()
+                {
+                    return Ok(false);
+                }
+                u.collector.add(l.dupe());
+                Ok(true)
             }
-            u.collector.add(l.dupe());
-            Ok(true)
+            _ => Ok(false),
         },
     )?;
     for l in ts {
@@ -5572,7 +5585,60 @@ pub(super) fn possible_concrete_types_for_default_props<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(None, ConcretizationKind::Filter, cx, env, trace, reason, t)
+    fn default_props_head<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        match l.deref() {
+            TypeInner::UnionT(_, rep) => {
+                for member in rep.members_iter() {
+                    recur(cx, env, trace, member)?;
+                }
+                Ok(true)
+            }
+            TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
+                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                Ok(true)
+            }
+            TypeInner::NominalT { nominal_type, .. } => {
+                if flow_js_utils::visible_underlying_t(cx, nominal_type).is_some() {
+                    return Ok(false);
+                }
+                if let Some(upper) = &nominal_type.upper_t {
+                    FlowJs::flow_upper_bound_unless_cycle(
+                        cx,
+                        env,
+                        l,
+                        || Narrowing::Concretize(Rc::new(u.clone())),
+                        |cx| recur(cx, env, trace, upper),
+                    )?;
+                    return Ok(true);
+                }
+                Ok(false)
+            }
+            _ => concretize_bound(cx, env, trace, l, u, recur),
+        }
+    }
+    let out = type_collector::TypeCollector::create();
+    for_each_reached_concrete_type(
+        &&default_props_head,
+        None,
+        ConcretizationKind::Whole,
+        cx,
+        env,
+        trace.unwrap_or_else(DepthTrace::dummy_trace),
+        reason,
+        t,
+        |_, reached| {
+            out.add_including_empty(reached.t);
+            Ok(())
+        },
+    )?;
+    Ok(out.collect_to_vec())
 }
 
 pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
