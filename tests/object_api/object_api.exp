@@ -78,10 +78,10 @@ References:
 Error ------------------------------------------------------------------------------------------- object_entries.js:29:1
 
 Cannot cast `Object.entries(...)` to `Array<[string, empty]>` because in array element:
-`[key: "a" | string, value: unknown]` [1] is not exactly the same as `[string, empty]` [2]. [incompatible-type]
+`[key: string | "a", value: unknown]` [1] is not exactly the same as `[string, empty]` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
-- Either make `Array<[key: "a" | string, value: unknown]>` [1] and `Array<[string, empty]>` [3] exactly the same
+- Either make `Array<[key: string | "a", value: unknown]>` [1] and `Array<[string, empty]>` [3] exactly the same
 - Or make `Array<[string, empty]>` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
@@ -480,21 +480,24 @@ Cannot cast `Object.keys(...)` to `Array<"bye">` because in array element: `` `$
 the same as `"bye"` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
-- Either make ``Array<`${"hi_"}${string}`>`` [1] and `Array<"bye">` [3] exactly the same
-- Or make `Array<"bye">` [3] a `ReadonlyArray`.
+- Either make ``Array<`${"hi_"}${string}`>`` [3] and `Array<"bye">` [4] exactly the same
+- Or make `Array<"bye">` [4] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
    object_keys.js:37:5
    37|     Object.keys(dict) as Array<'bye'>; // error
-           ^^^^^^^^^^^^^^^^^ [1]
+           ^^^^^^^^^^^^^^^^^ [3]
 
 References:
+   <BUILTINS>/misc.js:86:74
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                                                                                ^^^^^^^^^^ [1]
    object_keys.js:37:32
    37|     Object.keys(dict) as Array<'bye'>; // error
                                       ^^^^^ [2]
    object_keys.js:37:26
    37|     Object.keys(dict) as Array<'bye'>; // error
-                                ^^^^^^^^^^^^ [3]
+                                ^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------- object_keys.js:43:5
@@ -652,7 +655,7 @@ Cannot cast `Object.keys(...)[0]` to `empty` because `string` [1] is incompatibl
 
    object_keys.js:86:3
    86|   Object.keys(opaqueDict)[0] as empty; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^^
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    object_keys.js:82:46

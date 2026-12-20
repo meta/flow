@@ -658,14 +658,12 @@ fn flow_concrete_dict_key_to_keys<'cx>(
     match key.deref() {
         DefT(_, deref!(UniqueSymbolT(_) | SymbolT)) => {
             if include_symbols {
-                let key = dict_key_at_key_set(reason_op, key);
-                keys(cx, env, inner_trace, use_op, &key)?;
+                keys(cx, env, inner_trace, use_op, key)?;
             }
             Ok(())
         }
         DefT(_, deref!(StrGeneralT(_) | SingletonStrT { .. })) | TemplateLiteralT { .. } => {
-            let key = dict_key_at_key_set(reason_op, key);
-            keys(cx, env, inner_trace, use_op, &key)
+            keys(cx, env, inner_trace, use_op, key)
         }
         KeysT(_, _) => keys(cx, env, inner_trace, use_op, key),
         UnionT(_, rep) => flow_union_members(cx, env, key, rep, use_op, &|cx, env, member, op| {
@@ -1481,12 +1479,6 @@ fn flow_keys_to_use<'cx>(
             true,
         )
     })
-}
-
-/// An indexer key in the key set, positioned at the key set like the named keys
-/// are. Its own definition stays as its provenance.
-fn dict_key_at_key_set(keys_reason: &Reason, key: &Type) -> Type {
-    type_util::mod_reason_of_t(&|r: Reason| r.reposition(keys_reason.loc().dupe()), key)
 }
 
 /// Whether the concrete type `t` is not an object to `keyof`: a primitive, `mixed`, an array, an

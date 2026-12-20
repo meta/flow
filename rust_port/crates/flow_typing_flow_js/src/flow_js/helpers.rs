@@ -664,6 +664,7 @@ pub(super) fn seal_generic<'cx>(
         &Type,
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
+    let seal_reason = reason_of_t(t);
     for_each_reached_concrete_type(
         &&seal_head,
         None,
@@ -674,7 +675,7 @@ pub(super) fn seal_generic<'cx>(
         reason,
         t,
         |cx, Reached { t, env, trace, .. }| {
-            let sealed = bounded_id.with_bound(reason_of_t(&t).dupe(), t.dupe());
+            let sealed = bounded_id.with_bound(seal_reason.dupe(), t.dupe());
             cont(cx, &env, trace, &sealed)
         },
     )

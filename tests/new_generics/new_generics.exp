@@ -1548,13 +1548,9 @@ References:
    react.js:65:12
    65|     return <Component {...props} commentsConfig={42} />;
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   react.js:56:20
-                          v
-   56| export type PCCP = {
-   57|   commentsConfig: number,
-   58|   ...
-   59| };
-       ^ [2]
+   react.js:61:51
+   61| export function withCommentsConfig<TProps extends PCCP>(
+                                                         ^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ recursive_bound.js:15:3
