@@ -6329,14 +6329,10 @@ pub enum ConcretizationKind {
     ConcretizeForInspection,
     /// A nullish filter narrows bounds in place and takes a union whole only for a maybe type.
     ConcretizeForNullishFilter,
-    /// For making a type deep read-only, which takes unions apart itself and keeps intersections
-    /// whole. A type known only through its bound comes back with its bound made deep read-only.
-    ConcretizeForDeepReadOnly,
-    /// Making a type hook-like keeps a union whole, with its members concretized where it stands
-    /// unless it is an optional slot or a union of literals, and keeps intersections, opaque types
-    /// and polymorphic types whole. A type known only through its bound comes back with its bound
-    /// made hook-like.
-    ConcretizeForHooklike,
+    /// Transform a type without expanding opaque or polymorphic values. The caller narrows
+    /// bounds and decides how to rebuild unions and intersections. Optional slots and
+    /// unions of literals stay intact.
+    Transform,
     /// For a React tool on a component, which instantiates a polymorphic component itself and
     /// picks among the members of an intersection. Polymorphic types and unions of literals of one
     /// kind are kept whole, and intersections whole with their members concretized where they
@@ -12855,12 +12851,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForNullishFilter => {
             "ConcretizeT ConcretizeForNullishFilter".to_string()
         }
-        ConcretizationKind::ConcretizeForDeepReadOnly => {
-            "ConcretizeT ConcretizeForDeepReadOnly".to_string()
-        }
-        ConcretizationKind::ConcretizeForHooklike => {
-            "ConcretizeT ConcretizeForHooklike".to_string()
-        }
+        ConcretizationKind::Transform => "ConcretizeT Transform".to_string(),
         ConcretizationKind::ConcretizeForObjectKit => {
             "ConcretizeT ConcretizeForObjectKit".to_string()
         }

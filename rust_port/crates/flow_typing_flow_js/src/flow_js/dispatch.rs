@@ -3679,28 +3679,58 @@ fn concretize_super<'cx>(
         .collect())
 }
 
-/// The union `l` that the concretization `data` keeps whole, with its members concretized where
-/// it stands, as for a kept intersection. Deep read-only and element access keep each member
-/// as one member, so a nested union or its alias keeps what is known of it, such as being an
-/// enum. Otherwise a member that gives several types, or a union other than an optional slot,
-/// gives them in its place.
-fn concretize_kept_union<'cx>(
+/// Deep read-only and element access keep a nested union or its alias as one member,
+/// so it keeps what is known of it, such as being an enum.
+fn keep_union_member(
+    _: &ConcretizationKind,
+    member: &Type,
+    ts: Vec<Type>,
+    add: &mut dyn FnMut(Type),
+) -> bool {
+    let Some(t) = type_util::union_of_ts_opt(reason_of_t(member).dupe(), ts, None) else {
+        return true;
+    };
+    let changed = !Type::ptr_eq(member, &t);
+    add(t);
+    changed
+}
+
+/// A hook-like union keeps optional slots intact. Runtime key enumeration already split
+/// them; a slot left for `keyof` contributes all its members to the outer union.
+pub(super) fn flatten_union_member(
+    kind: &ConcretizationKind,
+    _: &Type,
+    ts: Vec<Type>,
+    add: &mut dyn FnMut(Type),
+) -> bool {
+    for t in ts {
+        match t.deref() {
+            UnionT(_, inner)
+                if matches!(kind, ConcretizationKind::ConcretizeForKeys)
+                    || type_util::optional_slot_type(&t).is_none() =>
+            {
+                inner.members_iter().for_each(|t| add(t.dupe()));
+            }
+            _ => add(t),
+        }
+    }
+    true
+}
+
+/// Concretize each member where the union stands. `emit` adds the types replacing
+/// that member, returning whether it changed.
+pub(super) fn concretize_kept_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    l: &Type,
-    reason: &Reason,
-    rep: &union_rep::UnionRep,
+    (l, reason, rep): (&Type, &Reason, &union_rep::UnionRep),
     data: &ConcretizeTData,
     visitor: &dyn Concretizer<'cx>,
+    emit: impl Fn(&ConcretizationKind, &Type, Vec<Type>, &mut dyn FnMut(Type)) -> bool,
 ) -> Result<Type, FlowJsException> {
-    let nested = matches!(
-        data.kind,
-        ConcretizationKind::ConcretizeForDeepReadOnly | ConcretizationKind::ConcretizeForElem
-    );
     let mut members: Vec<Type> = vec![];
     let mut identities = HashSet::new();
-    let mut add_member = |members: &mut Vec<Type>, t: Type| {
+    let mut add_member = |t: Type| {
         if identities.insert(std::ptr::from_ref(t.deref()) as usize) {
             members.push(t);
         }
@@ -3709,36 +3739,10 @@ fn concretize_kept_union<'cx>(
     for member in rep.members_iter() {
         let ts = concretize_where_it_stands(cx, env, trace, member, data, visitor)?;
         match ts.as_slice() {
-            [t] if Type::ptr_eq(t, member) && (nested || !matches!(t.deref(), UnionT(..))) => {
-                add_member(&mut members, t.dupe())
+            [t] if Type::ptr_eq(t, member) && !matches!(t.deref(), UnionT(..)) => {
+                add_member(t.dupe())
             }
-            _ if nested => {
-                changed = true;
-                if !ts.is_empty() {
-                    add_member(
-                        &mut members,
-                        type_util::union_of_ts(reason_of_t(member).dupe(), ts, None),
-                    );
-                }
-            }
-            _ => {
-                changed = true;
-                for t in ts {
-                    match t.deref() {
-                        // Runtime key enumeration already split optional slots. Any slot
-                        // left for `keyof` contributes all its members to the outer union.
-                        UnionT(_, inner)
-                            if matches!(data.kind, ConcretizationKind::ConcretizeForKeys)
-                                || type_util::optional_slot_type(&t).is_none() =>
-                        {
-                            inner
-                                .members_iter()
-                                .for_each(|t| add_member(&mut members, t.dupe()))
-                        }
-                        _ => add_member(&mut members, t),
-                    }
-                }
-            }
+            _ => changed |= emit(&data.kind, member, ts, &mut add_member),
         }
     }
     if !changed && members.len() == rep.members_iter().count() {
@@ -8801,33 +8805,34 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // Deep read-only and making a type hook-like take a union apart themselves: an optional
-        // slot and a union of literals as they are, and any other union with its members
-        // concretized where it stands. Deep read-only keeps each member as one member.
+        // Transform optional slots and literal unions intact. Otherwise a caller may
+        // flatten the union one level, or keep each member as one member.
         (
             UnionT(r, rep),
             data @ ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForDeepReadOnly
-                    | ConcretizationKind::ConcretizeForHooklike,
+                kind: ConcretizationKind::Transform,
                 ..
             },
         ) => {
-            let t = if type_util::optional_slot_type(l).is_some() {
-                l.dupe()
-            } else {
-                if !rep.is_optimized_finally() {
-                    rep.optimize_enum_only(cx, |cx, ts| {
-                        flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
-                    });
-                }
-                if rep.check_enum().is_some() {
-                    l.dupe()
-                } else {
-                    concretize_kept_union(cx, env, trace, l, r, rep, data, visitor)?
-                }
-            };
-            data.collector.add(t);
+            let slot = type_util::optional_slot_type(l).is_some();
+            if !slot && !rep.is_optimized_finally() {
+                rep.optimize_enum_only(cx, |cx, ts| {
+                    flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
+                });
+            }
+            if slot || rep.check_enum().is_some() {
+                data.collector.add(l.dupe());
+            } else if !visitor.intercept(cx, env, trace, l, u, &recur)? {
+                data.collector.add(concretize_kept_union(
+                    cx,
+                    env,
+                    trace,
+                    (l, r, rep),
+                    data,
+                    visitor,
+                    keep_union_member,
+                )?);
+            }
         }
         // Some callers handle a direct union of literals before it is split.
         (
@@ -8972,9 +8977,7 @@ fn __flow_impl<'cx>(
         (
             NominalT { .. } | DefT(_, deref!(PolyT(deref!(_)))),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForDeepReadOnly
-                    | ConcretizationKind::ConcretizeForHooklike,
+                kind: ConcretizationKind::Transform,
                 collector,
                 ..
             },
@@ -9540,9 +9543,8 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // `get_keys` takes the keys of a union, and an element access accesses a union of keys,
-        // from the union as a whole, with its members concretized where it stands. An element
-        // access goes through each member union on its own, as each member flowed into it before.
+        // `get_keys` flattens nested members. An element access goes through each
+        // member union on its own, as each member flowed into it before.
         (
             UnionT(r, rep),
             data @ ConcretizeTData {
@@ -9550,9 +9552,13 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            data.collector.add(concretize_kept_union(
-                cx, env, trace, l, r, rep, data, visitor,
-            )?);
+            let union = (l, r, rep);
+            let t = if matches!(data.kind, ConcretizationKind::ConcretizeForKeys) {
+                concretize_kept_union(cx, env, trace, union, data, visitor, flatten_union_member)?
+            } else {
+                concretize_kept_union(cx, env, trace, union, data, visitor, keep_union_member)?
+            };
+            data.collector.add(t);
         }
         // A union of literals of one kind can report one failure for the whole union. Operations
         // that consume raw members need those members themselves to be literals, not aliases.
@@ -9669,20 +9675,18 @@ fn __flow_impl<'cx>(
                 env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
         }
-        // A predicate refines an intersection as written, before inspecting its members.
+        // A predicate or a hook-like function can take an intersection as written.
         (
             IntersectionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::Operand,
+                kind: ConcretizationKind::Operand | ConcretizationKind::Transform,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             IntersectionT(_, _),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForHooklike
-                    | ConcretizationKind::ConcretizeForDefaultProps,
+                kind: ConcretizationKind::ConcretizeForDefaultProps,
                 collector,
                 ..
             },
@@ -9703,7 +9707,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeAll
-                    | ConcretizationKind::ConcretizeForDeepReadOnly
+                    | ConcretizationKind::Transform
                     | ConcretizationKind::ConcretizeForReactKit,
                 ..
             },
@@ -10262,9 +10266,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForDeepReadOnly
-                    | ConcretizationKind::ConcretizeForHooklike,
+                kind: ConcretizationKind::Transform,
                 collector,
                 ..
             },

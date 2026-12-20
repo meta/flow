@@ -510,8 +510,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
         } => false,
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForHooklike
-                | ConcretizationKind::Instantiate
+                ConcretizationKind::Instantiate
                 | ConcretizationKind::ConcretizeForSealGeneric
                 | ConcretizationKind::ConcretizeForReposLower
                 | ConcretizationKind::ConcretizeForSpecialize,
@@ -1300,34 +1299,6 @@ fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
             }
         }
-        ConcretizeTData {
-            reason: hooklike_reason,
-            kind: ConcretizationKind::ConcretizeForHooklike,
-            collector,
-            ..
-        } => {
-            narrow_bound(
-                cx,
-                env,
-                trace,
-                reason,
-                bound,
-                bounded_id,
-                &|| Narrowing::Hooklike(hooklike_reason.dupe()),
-                &|cx, bound_env, repos_bound, narrowed| {
-                    make_hooklike(
-                        cx,
-                        bound_env,
-                        Some(trace),
-                        hooklike_reason,
-                        repos_bound,
-                        narrowed,
-                    )
-                },
-                Cont::Collect(collector.dupe()),
-            )?;
-            Ok(true)
-        }
         // A method takes the bounded type as `this`. The call and the object rest operate on
         // the bound themselves, where the type was reached.
         ConcretizeTData {
@@ -1705,7 +1676,7 @@ pub(super) fn deep_read_only<'cx>(
 ) -> Result<(), FlowJsException> {
     let ts = concretize_with(
         None,
-        ConcretizationKind::ConcretizeForDeepReadOnly,
+        ConcretizationKind::Transform,
         cx,
         env,
         Some(trace),
@@ -1862,7 +1833,58 @@ pub(super) fn make_hooklike<'cx>(
     t: &Type,
     tout: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
-    for l in possible_concrete_types_for_hooklike(cx, env, trace, reason, t)? {
+    fn hooklike_head<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        match l.deref() {
+            TypeInner::IntersectionT(..) => u.collector.add(l.dupe()),
+            TypeInner::UnionT(r, rep) => u.collector.add(dispatch::concretize_kept_union(
+                cx,
+                env,
+                trace,
+                (l, r, rep),
+                u,
+                &&hooklike_head,
+                dispatch::flatten_union_member,
+            )?),
+            // A direct `empty` produces nothing, but an `empty` bound still narrows.
+            _ => {
+                return with_bound(cx, env, trace, l, false, recur, |cx, reason, bound, id| {
+                    narrow_bound(
+                        cx,
+                        env,
+                        trace,
+                        reason,
+                        bound,
+                        id,
+                        &|| Narrowing::Hooklike(u.reason.dupe()),
+                        &|cx, bound_env, bound, narrowed| {
+                            make_hooklike(cx, bound_env, Some(trace), &u.reason, bound, narrowed)
+                        },
+                        Cont::Collect(u.collector.dupe()),
+                    )?;
+                    Ok(true)
+                });
+            }
+        }
+        Ok(true)
+    }
+    let ts = concretize_with(
+        None,
+        ConcretizationKind::Transform,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        &hooklike_head,
+    )?;
+    for l in ts {
         let hooklike = hooklike_of_concrete(cx, env, trace, reason, &l)?;
         tout.add(hooklike);
     }
@@ -4132,24 +4154,6 @@ pub(super) fn possible_concrete_types_for_react_kit<'cx>(
     possible_concrete_types(
         None,
         ConcretizationKind::ConcretizeForReactKit,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_hooklike<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForHooklike,
         cx,
         env,
         trace,
