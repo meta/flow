@@ -443,7 +443,7 @@ pub(super) fn private_member_access<'cx>(
     };
     let kind = match &access.action {
         PrivateMemberAction::Get(_) | PrivateMemberAction::Set { .. } => {
-            ConcretizationKind::FieldReceiver
+            ConcretizationKind::ValueReceiver
         }
         PrivateMemberAction::Method { .. } => ConcretizationKind::MethodReceiver,
     };

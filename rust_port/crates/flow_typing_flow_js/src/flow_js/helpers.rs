@@ -1385,11 +1385,10 @@ pub(super) fn handle_placeholder<'cx>(
         ConcretizeTData {
             kind:
                 ConcretizationKind::AppliedDefinition
-                | ConcretizationKind::Callee
                 | ConcretizationKind::DistributeBeforePoly
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ResolveMembers
-                | ConcretizationKind::FieldReceiver
+                | ConcretizationKind::ValueReceiver
                 | ConcretizationKind::MethodReceiver
                 | ConcretizationKind::ConcretizeForObjRest,
             ..
