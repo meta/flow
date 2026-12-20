@@ -1261,11 +1261,11 @@ pub(super) fn concretize_bound<'cx>(
         l,
         empty_success(u),
         cont,
-        |cx, reason, bound, id| handle_bounded(cx, env, trace, l, reason, bound, id, u, cont),
+        |cx, reason, bound, id| handle_bounded(cx, env, trace, reason, bound, id, u, cont),
     )
 }
 
-/// A type `l` that is known only through its bound `bound` and has the identity `bounded_id`,
+/// A type that is known only through its bound `bound` and has the identity `bounded_id`,
 /// such as a type parameter, is concretized for `u`. Concretizations that can narrow the bound
 /// give the type with the same identity and the narrowed bound; concretizations that distribute
 /// over a union see the type distributed over a union bound, or over the union an intersection
@@ -1276,7 +1276,6 @@ fn handle_bounded<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    l: &Type,
     reason: &Reason,
     bound: &Type,
     bounded_id: &BoundedId,
@@ -1308,15 +1307,6 @@ fn handle_bounded<'cx>(
             } else {
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
             }
-        }
-        // An object rest operates on the bound itself, where the type was reached.
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForObjRest,
-            collector,
-            ..
-        } => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-            Ok(true)
         }
         // A resumed caller takes the bounded type itself. A caller collecting the
         // resolved operands of a destructor needs each bound concrete first.
@@ -1383,8 +1373,7 @@ pub(super) fn handle_placeholder<'cx>(
                 ConcretizationKind::AppliedDefinition
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ResolveMembers
-                | ConcretizationKind::ValueReceiver
-                | ConcretizationKind::ConcretizeForObjRest,
+                | ConcretizationKind::ValueReceiver,
             ..
         } => {
             let bound = env.placeholder_bound(tvar);
@@ -4620,8 +4609,51 @@ pub(super) fn obj_rest<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for ObjRest {
-    fn object_like_op(&self, _l: &Type) -> bool {
-        true
+    fn object_like_op(&self, l: &Type) -> bool {
+        matches!(
+            l.deref(),
+            TypeInner::DefT(
+                _,
+                deref!(
+                    DefTInner::PolyT(_)
+                        | DefTInner::FunT(..)
+                        | DefTInner::ClassT(_)
+                        | DefTInner::InstanceT(_)
+                )
+            )
+        )
+    }
+
+    fn intercept(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        match l.deref() {
+            // An object rest narrows bounded types itself in `obj_rest_of_concrete`.
+            TypeInner::GenericT(_) | TypeInner::NominalT { .. } => {
+                with_bound(cx, env, trace, l, empty_success(u), recur, |_, _, _, _| {
+                    env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                    Ok(true)
+                })
+            }
+            // An object rest takes Object.prototype as is.
+            TypeInner::ObjProtoT(_) => {
+                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                Ok(true)
+            }
+            // Object rest defers union members directly without resolving `KeysT`/`EvalT`
+            // up front or keeping literal unions whole.
+            TypeInner::UnionT(_, rep) => {
+                flow_all_in_union(cx, env, trace, rep, u, self)?;
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
     }
 }
 
@@ -4659,7 +4691,7 @@ fn obj_rest_impl<'cx>(
     for_each_reached_concrete_type(
         rest,
         None,
-        ConcretizationKind::ConcretizeForObjRest,
+        ConcretizationKind::ValueReceiver,
         cx,
         env,
         trace,

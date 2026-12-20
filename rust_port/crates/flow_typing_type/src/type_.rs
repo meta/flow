@@ -6339,13 +6339,9 @@ pub enum ConcretizationKind {
     /// Resolve evaluations and key sets before handing a union to the caller. Map
     /// intersection members in place and distribute bounded identities over union bounds.
     ResolveMembers,
-    /// A field, element, lookup, call, construction or method receiver. Keep intersections and
-    /// optimized literal unions whole where reached, unless a property test needs each literal.
+    /// A field, element, lookup, call, construction, method or object-rest receiver. Keep
+    /// intersections and optimized literal unions whole where reached, unless the caller needs each literal.
     ValueReceiver,
-    /// For the rest of an object: keeps an intersection whole, and a type known only through its
-    /// bound as it is, for the rest to narrow its bound. The types are recorded with where they
-    /// were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForObjRest,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
     /// Keep unions and intersections whole unless a caller distributes over a resolved
@@ -12795,7 +12791,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
         ConcretizationKind::ResolveMembers => "ConcretizeT ResolveMembers".to_string(),
         ConcretizationKind::ValueReceiver => "ConcretizeT ValueReceiver".to_string(),
-        ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
             "ConcretizeT ConcretizeForMatchArg".to_string()
         }

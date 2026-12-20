@@ -1598,7 +1598,9 @@ impl<'cx> Concretizer<'cx> for TestPropData<Cx> {
         recur: &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException> {
         // A non-strict test records hits per member, even for a union of literals.
-        if let UnionT(_, rep) = l.deref() {
+        if let UnionT(_, rep) = l.deref()
+            && matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1)
+        {
             helpers::flow_all_in_union(cx, env, trace, rep, u, self)?;
             return Ok(true);
         }
@@ -9153,11 +9155,11 @@ fn __flow_impl<'cx>(
         // A union or an annotation reached again in the same concretization, such as a shared alias
         // in the members of a union, adds nothing: its first concretization collected all it gives.
         (UnionT(..) | AnnotT(..), ConcretizeTData { seen, .. }) if !seen.insert_shared(l) => {}
-        // Filters and predicates can take a union whole before raw splitting.
+        // Filters, predicates and object rest can handle a union before raw splitting.
         (
             UnionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::Operand,
+                kind: ConcretizationKind::Operand | ConcretizationKind::ValueReceiver,
                 ..
             },
         )
@@ -9299,10 +9301,7 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::ConcretizeForObjRest,
+                kind: ConcretizationKind::ConcretizeForKeys | ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if let inst = &instance.inst
@@ -9352,10 +9351,7 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::ConcretizeForObjRest,
+                kind: ConcretizationKind::ConcretizeForKeys | ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if let inst = &instance.inst
@@ -10123,17 +10119,6 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // An object rest takes Object.prototype as is.
-        (
-            ObjProtoT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjRest,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
         // Let a caller skip `any` or inspect a value before following its builtin view.
         (
             AnyT(..) | ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(InstanceT(_) | RendersT(..))),
@@ -10409,10 +10394,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForObjRest
-                    | ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::AppliedDefinition,
+                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::AppliedDefinition,
                 collector,
                 ..
             },
