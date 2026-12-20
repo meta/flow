@@ -502,8 +502,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
                 ConcretizationKind::Filter
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForMatchArg
-                | ConcretizationKind::Resolve
-                | ConcretizationKind::ConcretizeForObjectKit,
+                | ConcretizationKind::Resolve,
             ..
         } => false,
         ConcretizeTData {
@@ -623,7 +622,8 @@ pub(super) fn construction_narrows_bound(bound: &Type, bounded_id: &BoundedId) -
         )
 }
 
-/// A generic seals the values of an optional slot separately, before resolving a union.
+/// A generic seals the values of an optional slot separately, before resolving a union,
+/// and keeps bare polymorphic definitions intact.
 pub(super) fn seal_head<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -632,15 +632,19 @@ pub(super) fn seal_head<'cx>(
     u: &ConcretizeTData,
     recur: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
-    if let TypeInner::UnionT(_, rep) = l.deref()
-        && rep.union_kind() == union_rep::UnionKind::OptionalKind
-    {
-        for member in rep.members_iter() {
-            recur(cx, env, trace, member)?;
+    match l.deref() {
+        TypeInner::UnionT(_, rep) if rep.union_kind() == union_rep::UnionKind::OptionalKind => {
+            for member in rep.members_iter() {
+                recur(cx, env, trace, member)?;
+            }
+            Ok(true)
         }
-        return Ok(true);
+        TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            Ok(true)
+        }
+        _ => concretize_bound(cx, env, trace, l, u, recur),
     }
-    concretize_bound(cx, env, trace, l, u, recur)
 }
 
 /// Gives each possible type of `t` the identity `bounded_id`, as the bound of a type with that
@@ -885,7 +889,7 @@ pub(super) fn wait_for_concrete_bound<'cx>(
 
 /// The type with the identity `bounded_id` distributed over its union bound, if it has one, going
 /// on to `cont`. Returns whether it was distributed.
-fn distribute_union<'cx>(
+pub(super) fn distribute_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -1302,7 +1306,7 @@ fn handle_bounded<'cx>(
             Ok(true)
         }
         ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForObjectKit | ConcretizationKind::ResolveMembers,
+            kind: ConcretizationKind::ResolveMembers,
             ..
         } => {
             if is_concrete(bound) {
@@ -3923,7 +3927,7 @@ pub(super) fn reposition_head<'cx>(
         TypeInner::OpenT(_)
             | TypeInner::TypeAppT(_)
             | TypeInner::NominalT { .. }
-            | TypeInner::DefT(_, deref!(DefTInner::ClassT(_)))
+            | TypeInner::DefT(_, deref!(DefTInner::ClassT(_) | DefTInner::PolyT(_)))
     ) {
         env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
         return Ok(true);

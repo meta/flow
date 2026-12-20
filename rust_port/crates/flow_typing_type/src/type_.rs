@@ -6334,13 +6334,6 @@ pub enum ConcretizationKind {
     /// bounds and decides how to rebuild unions and intersections. Optional slots and
     /// unions of literals stay intact.
     Transform,
-    /// For the object kit, which goes through the members of a union or an intersection and the
-    /// supers of an instance itself, where they were reached: these are kept, a union whole, and
-    /// the members of an intersection and a super that is not yet concrete each concretized where
-    /// it stands. A type known only through its bound keeps its identity, over each member of a
-    /// union bound. Empty, a placeholder, an exact object type and a stuck spread of a tuple are
-    /// kept as they are.
-    ConcretizeForObjectKit,
     ConcretizeForEnumExhaustiveCheck,
     /// Split unions and map intersection members unless the caller takes them whole.
     /// Stop before converting values to their statics.
@@ -6377,8 +6370,9 @@ pub enum ConcretizationKind {
     /// bounded types back to its caller. A collected result follows implicit arguments and
     /// waits for a non-concrete bound, retaining `empty`.
     Resolve,
-    /// Keep unions, intersections, bounded identities, bare polymorphic definitions and
-    /// `empty` whole, together with the expansion scope and depth where they were reached.
+    /// Keep unions, intersections, bounded identities and `empty` whole, together with
+    /// the expansion scope and depth where they were reached. Callers choose whether to
+    /// keep polymorphic definitions, distribute union bounds or concretize supers.
     Whole,
     /// Resolve the definition an application names, splitting raw unions and keeping
     /// polymorphic definitions and intersections whole where they were reached.
@@ -12802,9 +12796,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::Filter => "ConcretizeT Filter".to_string(),
         ConcretizationKind::Transform => "ConcretizeT Transform".to_string(),
-        ConcretizationKind::ConcretizeForObjectKit => {
-            "ConcretizeT ConcretizeForObjectKit".to_string()
-        }
         ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
             "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
         }

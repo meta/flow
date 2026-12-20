@@ -3675,7 +3675,7 @@ pub(super) fn concretize_where_it_stands<'cx>(
 /// toward the recursion limit. There is one instance for each type its super concretizes to, and a
 /// super that is cut off is `empty`, as a member of a kept intersection is. A super that is already
 /// concrete, such as an intersection, is left for the object kit to reach.
-fn concretize_super<'cx>(
+pub(super) fn concretize_super<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -3683,11 +3683,12 @@ fn concretize_super<'cx>(
     reason: &Reason,
     instance: &InstanceT,
     data: &ConcretizeTData,
+    visitor: &dyn Concretizer<'cx>,
 ) -> Result<Vec<Type>, FlowJsException> {
     if helpers::is_concrete(&instance.super_) {
         return Ok(vec![l.dupe()]);
     }
-    let supers = concretize_where_it_stands(cx, env, trace, &instance.super_, data, &FlowJs)?;
+    let supers = concretize_where_it_stands(cx, env, trace, &instance.super_, data, visitor)?;
     if let [t] = supers.as_slice()
         && Type::ptr_eq(t, &instance.super_)
     {
@@ -9122,7 +9123,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::Whole
-                    | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::MethodReceiver
             ) =>
@@ -9189,18 +9189,6 @@ fn __flow_impl<'cx>(
             },
         ) => {
             collector.add(l.dupe());
-        }
-        // A polymorphic type becomes the bound of a generic or opaque type as it is, without
-        // being instantiated.
-        (
-            DefT(_, deref!(PolyT(deref!(_)))),
-            ConcretizeTData {
-                kind: ConcretizationKind::Whole,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             DefT(r, deref!(InstanceT(instance))),
@@ -9326,7 +9314,6 @@ fn __flow_impl<'cx>(
                 u.kind,
                 ConcretizationKind::Instantiate
                     | ConcretizationKind::Whole
-                    | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::ConcretizeForKeys
             ) && rep.union_kind() == union_rep::UnionKind::OptionalKind =>
@@ -9562,40 +9549,6 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
 
-        // The object kit maps the elements of a stuck spread of a tuple itself for some tools,
-        // and resolves an `ExactObjectType` itself, to keep it exact. Any other opaque type with
-        // an upper bound is its upper bound.
-        (
-            NominalT { nominal_type, .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjectKit,
-                collector,
-                ..
-            },
-        ) if matches!(
-            nominal_type.nominal_id,
-            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
-        ) =>
-        {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        (
-            NominalT { nominal_type, .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjectKit,
-                ..
-            },
-        ) if let Some(t) = nominal_type.upper_t.as_ref()
-            && nominal_type.nominal_id != nominal::Id::ExactObjectType =>
-        {
-            FlowJs::flow_upper_bound_unless_cycle(
-                cx,
-                env,
-                l,
-                || Narrowing::Concretize(Rc::new(u.clone())),
-                |cx| rec_flow(cx, env, trace, (t, u)),
-            )?;
-        }
         // If the type is still in the same file it was defined, we allow it to
         // expose its underlying type information
         (NominalT { nominal_type, .. }, _)
@@ -9707,7 +9660,7 @@ fn __flow_impl<'cx>(
         | (
             UnionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::Whole | ConcretizationKind::ConcretizeForObjectKit,
+                kind: ConcretizationKind::Whole,
                 collector,
                 ..
             },
@@ -9940,11 +9893,14 @@ fn __flow_impl<'cx>(
             )?;
             rec_flow(cx, env, trace, (&t_, u))?;
         }
-        // Calls and constructions instantiate their own polymorphic callees.
+        // Calls, constructions, sealing and repositioning keep polymorphic definitions intact.
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::MethodReceiver,
+                kind:
+                    ConcretizationKind::ValueReceiver
+                    | ConcretizationKind::MethodReceiver
+                    | ConcretizationKind::Whole,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -10081,27 +10037,19 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
 
-        // **************
-        // * object kit *
-        // **************
-        // The object kit goes through the supers of an instance: a super that is not yet concrete
-        // is concretized where the instance stands.
+        // The object kit concretizes an instance's super where the instance stands.
         (
-            DefT(r, deref!(InstanceT(instance))),
-            data @ ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjectKit,
+            DefT(_, deref!(InstanceT(_))),
+            ConcretizeTData {
+                kind: ConcretizationKind::Whole,
                 ..
             },
-        ) => {
-            for t in concretize_super(cx, env, trace, l, r, instance, data)? {
-                env.add_reached_type(&data.collector, t, trace, u.use_op.dupe());
-            }
-        }
-        // The object kit goes on with every other type where it was reached.
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
+        // Stop before following opaque upper bounds, statics or generic bounds.
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjectKit,
+                kind: ConcretizationKind::Whole,
                 collector,
                 ..
             },
@@ -10112,16 +10060,6 @@ fn __flow_impl<'cx>(
         // ***********************
         // * opaque types part 2 *
         // ***********************
-        (
-            NominalT { .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::Whole,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
         // Opaque types may be treated as their supertype when they are a lower bound for a use
         (
             NominalT {
@@ -10206,25 +10144,6 @@ fn __flow_impl<'cx>(
             },
         ) => {
             collector.add_including_empty(l.dupe());
-        }
-
-        // *****************
-        // * repositioning *
-        // *****************
-
-        // A lower bound is repositioned to where it is used, usually the location of the use,
-        // once it is concrete; the lower bound's location (which is being overwritten) is where
-        // it was defined (`flow_repositioned_lower`). The type that `seal_generic` gives the
-        // identity of a generic is taken where it was reached too.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::Whole,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // ***********************************************************

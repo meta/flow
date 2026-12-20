@@ -25,6 +25,71 @@ use crate::object_kit;
 use crate::slice_utils;
 use crate::speculation_kit;
 
+/// Distribute bounded identities over union bounds, keep `ExactObjectType` and stuck tuple
+/// spreads intact, follow any other opaque upper bound before local representations, and
+/// concretize instance supers where the instance stands.
+fn object_kit_head<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    match l.deref() {
+        DefT(r, deref!(InstanceT(instance))) => {
+            for t in
+                dispatch::concretize_super(cx, env, trace, l, r, instance, u, &&object_kit_head)?
+            {
+                env.add_reached_type(&u.collector, t, trace, u.use_op.dupe());
+            }
+            Ok(true)
+        }
+        GenericT(_) | NominalT { .. } => {
+            if with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |cx, reason, bound, id| {
+                    if is_concrete(bound) {
+                        distribute_union(cx, env, trace, reason, bound, id, recur)
+                    } else {
+                        wait_for_concrete_bound(cx, env, trace, reason, bound, id, recur)
+                    }
+                },
+            )? {
+                return Ok(true);
+            }
+            if let NominalT { nominal_type, .. } = l.deref() {
+                if matches!(
+                    nominal_type.nominal_id,
+                    nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
+                ) {
+                    env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                    return Ok(true);
+                }
+                if let Some(t) = nominal_type.upper_t.as_ref()
+                    && nominal_type.nominal_id != nominal::Id::ExactObjectType
+                {
+                    FlowJs::flow_upper_bound_unless_cycle(
+                        cx,
+                        env,
+                        l,
+                        || Narrowing::Concretize(Rc::new(u.clone())),
+                        |cx| recur(cx, env, trace, t),
+                    )?;
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        _ => Ok(false),
+    }
+}
+
 /// Runs the object kit tool `tool`, at the stage `resolve_tool`, on each possible type of `t`,
 /// into `tout`, under the env and at the depth where the type was reached, as a flow into the
 /// object kit went on. A super of an instance and the members of a union or an intersection are
@@ -68,9 +133,9 @@ pub(super) fn object_kit<'cx>(
         };
     };
     for_each_reached_concrete_type(
-        &FlowJs,
+        &&object_kit_head,
         None,
-        ConcretizationKind::ConcretizeForObjectKit,
+        ConcretizationKind::Whole,
         cx,
         env,
         trace,
