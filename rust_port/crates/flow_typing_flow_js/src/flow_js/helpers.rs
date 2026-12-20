@@ -1538,7 +1538,7 @@ pub(super) fn filter_nullish<'cx>(
             }
             TypeInner::GenericT(_) | TypeInner::NominalT { .. } => {
                 // An empty bound still carries the type's identity through a maybe filter.
-                if with_bound(
+                with_bound(
                     cx,
                     env,
                     trace,
@@ -1559,18 +1559,7 @@ pub(super) fn filter_nullish<'cx>(
                         )?;
                         Ok(true)
                     },
-                )? {
-                    return Ok(true);
-                }
-                // Only a visible representation is filtered in place of the nominal
-                // type. In particular, don't follow a stuck conditional's branches.
-                if let TypeInner::NominalT { nominal_type, .. } = l.deref()
-                    && flow_js_utils::visible_underlying_t(cx, nominal_type).is_some()
-                {
-                    return Ok(false);
-                }
-                u.collector.add(l.dupe());
-                Ok(true)
+                )
             }
             _ => Ok(false),
         },
@@ -4157,7 +4146,24 @@ pub(super) fn possible_concrete_types_for_optional_chain<'cx>(
                 u.collector.add(l.dupe());
                 return Ok(true);
             }
-            Ok(operator_operand(cx, env, trace, l, u, recur)? || keep_nominal_operand(cx, l, u))
+            if let TypeInner::PlaceholderT(data) = l.deref()
+                && env.restrictive_placeholders()
+            {
+                recur(cx, env, trace, &env.placeholder_bound(data))?;
+                return Ok(true);
+            }
+            with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |cx, _, bound, _| {
+                    recur(cx, env, trace, bound)?;
+                    Ok(true)
+                },
+            )
         },
     )
 }
@@ -5260,8 +5266,8 @@ pub(super) fn possible_concrete_types_for_extends<'cx>(
     )
 }
 
-/// Operators inspect the bound of a generic or opaque type, and see a restrictive
-/// placeholder as `mixed` rather than keeping it for a refinement.
+/// Operators inspect the bound of a generic or opaque type (including a stuck conditional's
+/// branches), and see a restrictive placeholder as `mixed` rather than keeping it for a refinement.
 pub(super) fn operator_operand<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -5276,7 +5282,7 @@ pub(super) fn operator_operand<'cx>(
         recur(cx, env, trace, &env.placeholder_bound(data))?;
         return Ok(true);
     }
-    with_bound(
+    if with_bound(
         cx,
         env,
         trace,
@@ -5287,7 +5293,23 @@ pub(super) fn operator_operand<'cx>(
             recur(cx, env, trace, bound)?;
             Ok(true)
         },
-    )
+    )? {
+        return Ok(true);
+    }
+    if let TypeInner::NominalT { nominal_type, .. } = l.deref()
+        && flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
+        && let Some(bound) = &nominal_type.upper_t
+    {
+        FlowJs::flow_upper_bound_unless_cycle(
+            cx,
+            env,
+            l,
+            || Narrowing::Concretize(Rc::new(u.clone())),
+            |cx| recur(cx, env, trace, bound),
+        )?;
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
@@ -5352,7 +5374,7 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
                 }
                 _ => {}
             }
-            let handled = with_bound(
+            with_bound(
                 cx,
                 env,
                 trace,
@@ -5366,8 +5388,7 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
                         wait_for_concrete_bound(cx, env, trace, reason, bound, id, recur)
                     }
                 },
-            )?;
-            Ok(handled || keep_nominal_operand(cx, l, u))
+            )
         },
     )
 }
@@ -5494,29 +5515,6 @@ pub fn add_lower_bound<'cx>(
     }
 }
 
-/// After handling the bound, keep a nominal operand unless its representation
-/// is visible. Local opaque types and custom errors still unwrap in dispatch.
-pub(super) fn keep_nominal_operand(cx: &Context<'_>, l: &Type, u: &ConcretizeTData) -> bool {
-    if let TypeInner::NominalT { nominal_type, .. } = l.deref()
-        && flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
-    {
-        u.collector.add(l.dupe());
-        return true;
-    }
-    false
-}
-
-fn object_operand<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    l: &Type,
-    u: &ConcretizeTData,
-    recur: &TypeCont<'cx, '_>,
-) -> Result<bool, FlowJsException> {
-    Ok(concretize_bound(cx, env, trace, l, u, recur)? || keep_nominal_operand(cx, l, u))
-}
-
 pub(super) fn possible_concrete_types_for_object_assign<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -5524,7 +5522,7 @@ pub(super) fn possible_concrete_types_for_object_assign<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    concretize_with(
+    possible_concrete_types(
         None,
         ConcretizationKind::ValueOperand,
         cx,
@@ -5532,7 +5530,6 @@ pub(super) fn possible_concrete_types_for_object_assign<'cx>(
         trace,
         reason,
         t,
-        &object_operand,
     )
 }
 
@@ -5585,7 +5582,7 @@ pub(super) fn possible_concrete_types_keep_poly<'cx>(
                 u.collector.add(l.dupe());
                 return Ok(true);
             }
-            object_operand(cx, env, trace, l, u, recur)
+            concretize_bound(cx, env, trace, l, u, recur)
         },
     )
 }
@@ -5677,7 +5674,7 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
             }
             // Keep the key's identity over each member of a union bound, but don't
             // distribute an intersection bound.
-            let handled = with_bound(
+            with_bound(
                 cx,
                 env,
                 trace,
@@ -5693,8 +5690,7 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
                         wait_for_concrete_bound(cx, env, trace, reason, bound, id, recur)
                     }
                 },
-            )?;
-            Ok(handled || keep_nominal_operand(cx, l, u))
+            )
         },
     )
 }

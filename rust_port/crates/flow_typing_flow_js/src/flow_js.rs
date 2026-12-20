@@ -1480,7 +1480,7 @@ impl FlowJs {
                     u.collector.add(l.dupe());
                     return Ok(true);
                 }
-                Ok(helpers::keep_nominal_operand(cx, l, u))
+                Ok(false)
             },
         )
     }
@@ -1543,11 +1543,26 @@ impl FlowJs {
             u: &ConcretizeTData,
             recur: &helpers::TypeCont<'cx, '_>,
         ) -> Result<bool, FlowJsException> {
-            if matches!(l.deref(), TypeInner::UnionT(..)) {
-                u.collector.add(l.dupe());
-                return Ok(true);
+            match l.deref() {
+                TypeInner::UnionT(..) => {
+                    u.collector.add(l.dupe());
+                    Ok(true)
+                }
+                TypeInner::NominalT { nominal_type, .. }
+                    if flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
+                        && let Some(bound) = &nominal_type.upper_t =>
+                {
+                    FlowJs::flow_upper_bound_unless_cycle(
+                        cx,
+                        env,
+                        l,
+                        || Narrowing::Concretize(Rc::new(u.clone())),
+                        |cx| recur(cx, env, trace, bound),
+                    )?;
+                    Ok(true)
+                }
+                _ => helpers::concretize_bound(cx, env, trace, l, u, recur),
             }
-            helpers::concretize_bound(cx, env, trace, l, u, recur)
         }
         let u = ConcretizeTData {
             reason: reason.dupe(),

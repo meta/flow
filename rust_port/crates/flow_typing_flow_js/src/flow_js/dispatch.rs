@@ -2725,18 +2725,7 @@ fn elem<'cx>(
                     Ok(true)
                 }
                 GenericT(_) | NominalT { .. } => {
-                    if helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur)? {
-                        return Ok(true);
-                    }
-                    // Keep imported opaque keys intact rather than following `upper_t` at the
-                    // shared `ValueOperand` rule; `elem_at_key` falls back to the bound only when needed.
-                    if let NominalT { nominal_type, .. } = l.deref()
-                        && flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
-                    {
-                        u.collector.add(l.dupe());
-                        return Ok(true);
-                    }
-                    Ok(false)
+                    helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur)
                 }
                 _ => Ok(false),
             }
@@ -9850,6 +9839,18 @@ fn __flow_impl<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
+        // Collect the operand before following opaque upper bounds, statics, or generic bounds.
+        (
+            _,
+            ConcretizeTData {
+                kind: ConcretizationKind::ValueOperand,
+                collector,
+                ..
+            },
+        ) => {
+            collector.add(l.dupe());
+        }
+
         // ***********************
         // * opaque types part 2 *
         // ***********************
@@ -9863,17 +9864,6 @@ fn __flow_impl<'cx>(
         ) if opaque.upper_t.is_some() => {
             let t = opaque.upper_t.as_ref().unwrap();
             flow_opaque_upper_bound(cx, env, trace, l, opaque_t_reason, t, u, visitor)?;
-        }
-        // Collect the operand before converting functions and classes to their statics.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueOperand,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         // ******************************
         // * functions statics - part B *

@@ -6338,12 +6338,12 @@ pub enum ConcretizationKind {
     /// Callers choose whether to split unions, keep polymorphic definitions, follow bounds,
     /// or concretize supers.
     WholeType,
-    /// Split unions, concretize intersection members in place, and follow opaque `upper_t`;
-    /// stop before converting values to statics or unwrapping generic bounds.
+    /// Split unions and concretize intersection members in place; stop before following opaque
+    /// `upper_t`, converting values to statics, or unwrapping generic bounds.
     ValueOperand,
-    /// Like `ValueOperand`, but also follow generic and restrictive placeholder bounds and
-    /// substitute `mixed` on any cycle or non-speculative intersection recursion-limit cutoff;
-    /// stop before `RendersT` and prototype builtins.
+    /// Like `ValueOperand`, but also follow opaque `upper_t`, generic, and restrictive placeholder
+    /// bounds and substitute `mixed` on any cycle or non-speculative intersection recursion-limit
+    /// cutoff; stop before `RendersT` and prototype builtins.
     ExhaustiveOperand,
     /// Split unions and unwrap prototype builtins and structural `RendersT`, keeping bounded
     /// identities, intersections, nominal/intrinsic `RendersT`, cycles, and explicit `empty`
