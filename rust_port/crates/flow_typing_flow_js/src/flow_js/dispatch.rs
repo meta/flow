@@ -3462,6 +3462,29 @@ pub(super) fn conditional_type<'cx>(
 /// A distributive conditional type splits optional slots before union resolution,
 /// keeps an optimized literal union whole to try one representative first, and
 /// distributes over every other resolved union.
+/// Keep `this`-abstracted instances, null prototypes and polymorphic definitions intact for
+/// conditional types.
+fn conditional_head<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    match l.deref() {
+        ThisInstanceT(_)
+        | NullProtoT(_)
+        | DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(..))))) => {
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            Ok(true)
+        }
+        _ => concretize_bound(cx, env, trace, l, u, recur),
+    }
+}
+
+/// Split optional slots and resolved non-literal unions for a distributive conditional type,
+/// while keeping optimized literal unions whole to probe a representative first.
 fn distribute_conditional<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3470,20 +3493,24 @@ fn distribute_conditional<'cx>(
     u: &ConcretizeTData,
     recur: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
-    if let UnionT(_, rep) = l.deref() {
+    if let UnionT(r, rep) = l.deref() {
         if rep.union_kind() == union_rep::UnionKind::OptionalKind {
             for member in rep.members_iter() {
                 recur(cx, env, trace, member)?;
             }
             return Ok(true);
         }
+        if resolve_union_if_resolvable(cx, env, trace, (l, r, rep), u, recur)? {
+            return Ok(true);
+        }
         if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) {
-            return Ok(false);
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            return Ok(true);
         }
         helpers::flow_all_in_union(cx, env, trace, rep, u, &&distribute_conditional)?;
         return Ok(true);
     }
-    concretize_bound(cx, env, trace, l, u, recur)
+    conditional_head(cx, env, trace, l, u, recur)
 }
 
 fn conditional_type_impl<'cx>(
@@ -3500,12 +3527,12 @@ fn conditional_type_impl<'cx>(
     let visitor: &dyn Concretizer<'cx> = if conditional.distributive_tparam_name.is_some() {
         &&distribute_conditional
     } else {
-        &FlowJs
+        &&conditional_head
     };
     helpers::for_each_reached_concrete_type(
         visitor,
         Some(use_op.dupe()),
-        ConcretizationKind::ConcretizeForUnionResolution,
+        ConcretizationKind::Whole,
         cx,
         env,
         trace,
@@ -9268,7 +9295,11 @@ fn __flow_impl<'cx>(
     // def type: the latter typically when we have annotations.
     if match (l.deref(), &u.kind) {
         (GenericT(_) | NominalT { .. }, _)
-        | (ThisInstanceT(_) | TypeAppT(_), ConcretizationKind::ConcretizeForInspection) => {
+        | (
+            ThisInstanceT(_),
+            ConcretizationKind::ConcretizeForInspection | ConcretizationKind::Whole,
+        )
+        | (TypeAppT(_), ConcretizationKind::ConcretizeForInspection) => {
             visitor.intercept(cx, env, trace, l, u, &recur)?
         }
         // No solve infers a placeholder.
@@ -9384,9 +9415,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData { kind, .. },
         ) if !matches!(
             kind,
-            ConcretizationKind::ConcretizeForUnionResolution
-                | ConcretizationKind::Instantiate
-                | ConcretizationKind::Resolve
+            ConcretizationKind::Instantiate | ConcretizationKind::Resolve
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -9515,7 +9544,7 @@ fn __flow_impl<'cx>(
         | (
             NullProtoT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::Operand,
+                kind: ConcretizationKind::Operand | ConcretizationKind::Whole,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9580,7 +9609,6 @@ fn __flow_impl<'cx>(
                 ConcretizationKind::Instantiate
                     | ConcretizationKind::ValueReceiver
                     | ConcretizationKind::Whole
-                    | ConcretizationKind::ConcretizeForUnionResolution
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -9712,15 +9740,9 @@ fn __flow_impl<'cx>(
         // except where the values are repositioned or resolved whole, meet a type-level `keyof`,
         // or meet a conditional type that does not distribute over them.
         (UnionT(_, rep), _)
-            if rep.union_kind() == union_rep::UnionKind::OptionalKind
-                && matches!(u.kind, ConcretizationKind::ConcretizeForUnionResolution)
-                && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        (UnionT(_, rep), _)
             if !matches!(
                 u.kind,
-                ConcretizationKind::Instantiate
-                    | ConcretizationKind::Whole
-                    | ConcretizationKind::ConcretizeForUnionResolution
+                ConcretizationKind::Instantiate | ConcretizationKind::Whole
             ) && rep.union_kind() == union_rep::UnionKind::OptionalKind =>
         {
             for t in rep.members_iter() {
@@ -9966,38 +9988,9 @@ fn __flow_impl<'cx>(
         // ********************************
         // * union and intersection types *
         // ********************************
-        // Collect a resolved member as it stands, even if it is itself a union. A caller
-        // continuing with the whole union needs its key sets and evaluations resolved first.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForUnionResolution,
-                collector,
-                ..
-            },
-        ) if !env.is_reaching_collector(collector) => {
-            collector.add(l.dupe());
-        }
         (UnionT(reason, rep), _)
             if resolve_union_if_resolvable(cx, env, trace, (l, reason, rep), u, &recur)? => {}
-        // A distributive conditional type visits resolved union members separately,
-        // except for optimized literal unions which stay whole for representative probing.
         (
-            UnionT(..),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForUnionResolution,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForUnionResolution,
-                collector,
-                ..
-            },
-        )
-        | (
             UnionT(..),
             ConcretizeTData {
                 kind: ConcretizationKind::Whole,

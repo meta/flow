@@ -6334,10 +6334,6 @@ pub enum ConcretizationKind {
     ValueReceiver,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
-    /// Keep unions and intersections whole unless a caller distributes over a resolved
-    /// union. Collecting union members stops at nested unions; a reaching caller resolves
-    /// key sets and evaluations first. Both leave this-abstracted instances alone.
-    ConcretizeForUnionResolution,
     /// Resolve evaluations and type variables without expanding annotations, applications,
     /// `this`, unions or intersections. A resumable traversal hands implicit arguments and
     /// bounded types back to its caller. A collected result follows implicit arguments and
@@ -12766,9 +12762,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
         }
         ConcretizationKind::Operand => "ConcretizeT Operand".to_string(),
-        ConcretizationKind::ConcretizeForUnionResolution => {
-            "ConcretizeT ConcretizeForUnionResolution".to_string()
-        }
         ConcretizationKind::Resolve => "ConcretizeT Resolve".to_string(),
         ConcretizationKind::Whole => "ConcretizeT Whole".to_string(),
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),

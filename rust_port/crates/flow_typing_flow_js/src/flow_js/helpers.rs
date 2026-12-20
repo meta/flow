@@ -499,10 +499,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
     match u {
         // Work has to happen when Empty flows to these types
         ConcretizeTData {
-            kind:
-                ConcretizationKind::ConcretizeForUnionResolution
-                | ConcretizationKind::ConcretizeForMatchArg
-                | ConcretizationKind::Resolve,
+            kind: ConcretizationKind::ConcretizeForMatchArg | ConcretizationKind::Resolve,
             ..
         } => false,
         ConcretizeTData {
@@ -5465,15 +5462,41 @@ pub(super) fn possible_concrete_types_for_union_resolution<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForUnionResolution,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
+    fn union_resolution_head<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        match l.deref() {
+            TypeInner::UnionT(..)
+            | TypeInner::ThisInstanceT(_)
+            | TypeInner::NullProtoT(_)
+            | TypeInner::DefT(
+                _,
+                deref!(
+                    DefTInner::PolyT(_) | DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(..)))
+                ),
+            ) => {
+                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                Ok(true)
+            }
+            _ => concretize_bound(cx, env, trace, l, u, recur),
+        }
+    }
+
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(None, ConcretizationKind::Whole, reason, &collector);
+    let reached = env.reaching_types(&collector, false);
+    dispatch::flow_in_trace(cx, &reached, trace, (t, &u), &&union_resolution_head)?;
+    for item in reached.take_reached_types() {
+        if let ReachedItem::Type(reached) = item {
+            collector.add(reached.t);
+        }
+    }
+    Ok(collector.collect_to_vec())
 }
 
 /// Record an immediate output, including `empty`. Run a direct evaluation or fix `this`,
