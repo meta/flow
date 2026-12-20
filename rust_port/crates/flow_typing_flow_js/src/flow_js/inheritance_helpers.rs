@@ -1631,56 +1631,6 @@ pub(super) fn check_super_type<'cx>(
     }
 }
 
-impl<'cx> Concretizer<'cx> for DerivedType {
-    fn object_like_op(&self, _l: &Type) -> bool {
-        true
-    }
-
-    fn intercept(
-        &self,
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        match l.deref() {
-            TypeInner::IntersectionT(_, rep) => {
-                // A derived member must agree with every base. Keep the original
-                // member alongside its concrete types for the extends location.
-                if let concretize_seen::KeptIntersection::New = u.seen.start_kept_intersection(rep)
-                {
-                    let walked = rep.members_iter().try_for_each(|member| {
-                        let types =
-                            dispatch::concretize_where_it_stands(cx, env, trace, member, u, self)?;
-                        u.seen.record_member(member.dupe(), types);
-                        Ok::<(), FlowJsException>(())
-                    });
-                    u.seen
-                        .finish_kept_intersection(rep, walked.is_ok().then(|| l.dupe()));
-                    walked?;
-                }
-            }
-            // Non-strict lookups end at either prototype. There is no override to check on `any`.
-            TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => u.collector.add(l.dupe()),
-            TypeInner::AnyT(..) => {}
-            TypeInner::PlaceholderT(_) if !env.restrictive_placeholders() => {}
-            TypeInner::DefT(r, deref!(DefTInner::RendersT(form, _)))
-                if let CanonicalRendersForm::StructuralRenders {
-                    renders_variant: RendersVariant::RendersNormal,
-                    renders_structural_type,
-                } = form.deref() =>
-            {
-                // A render payload of `any` also has no members to check.
-                exit_renders(cx, env, trace, r, renders_structural_type, true, recur)?;
-            }
-            _ => return concretize_bound(cx, env, trace, l, u, recur),
-        }
-        Ok(true)
-    }
-}
-
 fn check_against_super_type<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1689,14 +1639,69 @@ fn check_against_super_type<'cx>(
     derived: &DerivedType,
     super_t: &Type,
 ) -> Result<(), FlowJsException> {
+    struct SuperVisitor {
+        members: std::cell::RefCell<Vec<(Type, Vec<Type>)>>,
+    }
+    impl<'cx> Concretizer<'cx> for SuperVisitor {
+        fn object_like_op(&self, _l: &Type) -> bool {
+            true
+        }
+
+        fn intercept(
+            &self,
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            l: &Type,
+            u: &ConcretizeTData,
+            recur: &TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException> {
+            match l.deref() {
+                TypeInner::IntersectionT(_, rep) => {
+                    // A derived member must agree with every base. Keep the original
+                    // member alongside its concrete types for the extends location.
+                    if let concretize_seen::KeptIntersection::New =
+                        u.seen.start_kept_intersection(rep)
+                    {
+                        let walked = rep.members_iter().try_for_each(|member| {
+                            let types = dispatch::concretize_where_it_stands(
+                                cx, env, trace, member, u, self,
+                            )?;
+                            self.members.borrow_mut().push((member.dupe(), types));
+                            Ok::<(), FlowJsException>(())
+                        });
+                        u.seen
+                            .finish_kept_intersection(rep, walked.is_ok().then(|| l.dupe()));
+                        walked?;
+                    }
+                }
+                // Non-strict lookups end at either prototype.
+                TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => u.collector.add(l.dupe()),
+                TypeInner::DefT(r, deref!(DefTInner::RendersT(form, _)))
+                    if let CanonicalRendersForm::StructuralRenders {
+                        renders_variant: RendersVariant::RendersNormal,
+                        renders_structural_type,
+                    } = form.deref() =>
+                {
+                    // A render payload of `any` has no members to check.
+                    exit_renders(cx, env, trace, r, renders_structural_type, true, recur)?;
+                }
+                _ => return concretize_bound(cx, env, trace, l, u, recur),
+            }
+            Ok(true)
+        }
+    }
     let trace = DepthTrace::unit_trace();
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(None, ConcretizationKind::FullValue, reason, &collector);
-    dispatch::flow_in_trace(cx, env, Some(trace), (super_t, &u), derived)?;
+    let visitor = SuperVisitor {
+        members: std::cell::RefCell::new(Vec::new()),
+    };
+    dispatch::flow_in_trace(cx, env, Some(trace), (super_t, &u), &visitor)?;
     for t in collector.collect_to_vec() {
         check_concrete_super(cx, env, trace, use_op.dupe(), reason, derived, &t)?;
     }
-    for (member, ts) in u.seen.take_members() {
+    for (member, ts) in visitor.members.into_inner() {
         let use_op = match use_op.deref() {
             VirtualUseOpInner::Op(VirtualRootUseOp::ClassExtendsCheck(
                 deref!(ClassExtendsCheckData { def_loc, def, .. }),
@@ -1874,7 +1879,10 @@ fn check_concrete_super<'cx>(
             }
         }
         TypeInner::DefT(_, def_t) if let DefTInner::NullT(_) = def_t.deref() => {}
-        TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => {}
+        TypeInner::ObjProtoT(_)
+        | TypeInner::FunProtoT(_)
+        | TypeInner::AnyT(..)
+        | TypeInner::PlaceholderT(_) => {}
         _ => {
             flow_js_utils::add_output_with_env(
                 cx,

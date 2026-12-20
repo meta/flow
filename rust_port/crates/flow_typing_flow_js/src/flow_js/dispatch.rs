@@ -9925,9 +9925,9 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // Let a caller skip `any` or inspect a value before following its builtin view.
+        // Let a caller inspect a value before following its builtin view.
         (
-            AnyT(..) | ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(InstanceT(_) | RendersT(..))),
+            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(InstanceT(_) | RendersT(..))),
             ConcretizeTData {
                 kind: ConcretizationKind::FullValue,
                 ..

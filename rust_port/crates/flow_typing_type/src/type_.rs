@@ -10230,13 +10230,7 @@ pub mod concretize_seen {
         }
     }
 
-    #[derive(Debug, Default)]
-    struct KeptIntersections {
-        by_id: HashMap<usize, (InterRep, Option<Type>)>,
-        /// For a traversal that keeps members separate: each original member with its
-        /// concrete types, in completion order (nested members before their parent).
-        members: Vec<(Type, Vec<Type>)>,
-    }
+    type KeptIntersections = HashMap<usize, (InterRep, Option<Type>)>;
 
     #[derive(Debug)]
     pub struct ConcretizeSeen {
@@ -10380,31 +10374,17 @@ pub mod concretize_seen {
             }
         }
 
-        pub fn record_member(&self, member: Type, types: Vec<Type>) {
-            self.kept_intersections()
-                .borrow_mut()
-                .members
-                .push((member, types));
-        }
-
-        pub fn take_members(&self) -> Vec<(Type, Vec<Type>)> {
-            self.kept_intersections
-                .get()
-                .map(|kept| std::mem::take(&mut kept.borrow_mut().members))
-                .unwrap_or_default()
-        }
-
         /// Whether this walk mapped an intersection, even if repeated members
         /// collapsed into a single result.
         pub fn mapped_intersection(&self) -> bool {
             self.kept_intersections
                 .get()
-                .is_some_and(|kept| !kept.borrow().by_id.is_empty())
+                .is_some_and(|kept| !kept.borrow().is_empty())
         }
 
         /// Marks the intersection as being concretized, unless it was reached before.
         pub fn start_kept_intersection(&self, rep: &InterRep) -> KeptIntersection {
-            let kept_intersections = &mut self.kept_intersections().borrow_mut().by_id;
+            let mut kept_intersections = self.kept_intersections().borrow_mut();
             match kept_intersections.get(&rep.ptr_id()) {
                 Some((_, Some(t))) => KeptIntersection::Done(t.dupe()),
                 Some((_, None)) => KeptIntersection::InProgress,
@@ -10417,7 +10397,7 @@ pub mod concretize_seen {
 
         /// Records the intersection concretized, or forgets it when its concretization failed.
         pub fn finish_kept_intersection(&self, rep: &InterRep, t: Option<Type>) {
-            let kept_intersections = &mut self.kept_intersections().borrow_mut().by_id;
+            let mut kept_intersections = self.kept_intersections().borrow_mut();
             match t {
                 Some(t) => {
                     kept_intersections.insert(rep.ptr_id(), (rep.dupe(), Some(t)));
