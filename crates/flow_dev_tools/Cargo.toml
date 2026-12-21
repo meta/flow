@@ -17,7 +17,7 @@ regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 similar = { version = "3.3.0", features = ["bytes", "inline", "unicode"] }
-tokio = { version = "1.54.2", features = ["full", "test-util", "tracing"] }
+tokio = { version = "1.55.0", features = ["full", "test-util", "tracing"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 tempfile = "3.27.0"
