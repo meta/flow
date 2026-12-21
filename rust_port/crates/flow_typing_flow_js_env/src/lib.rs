@@ -162,6 +162,9 @@ enum StackEntry {
     /// lazy tvars or repositioned copies expand to the same `TemplateLiteralT` (e.g.
     /// `type K = 'a' | `${Id<K>}${Id<K>}``).
     TemplateLiteral(Type),
+    /// Where structural unification of `(t1, t2)` started, so recursive aliases unified directly
+    /// without going through `naive_unify` terminate coinductively.
+    Unify(Type, Type),
 }
 
 /// One check of a generic value against a type (`PolyT ~> u`), holding the checks it is nested in.
@@ -718,6 +721,31 @@ impl FlowJsEnv {
             frame.enclosing.as_deref()
         })
         .any(|frame| matches!(&frame.entry, StackEntry::Eval(prev_id) if prev_id == id))
+    }
+
+    /// Detect whether structurally unifying `(t1, t2)` again would loop on recursive type aliases.
+    /// Returns the env to unify under, or [`None`] if `(t1, t2)` (in this order) is already on
+    /// the stack.
+    pub fn push_unify_unless_loop(&self, t1: &Type, t2: &Type) -> Option<Self> {
+        let active = std::iter::successors(self.instantiation_stack.as_deref(), |frame| {
+            frame.enclosing.as_deref()
+        })
+        .any(|frame| {
+            matches!(
+                &frame.entry,
+                StackEntry::Unify(a, b) if a.ptr_eq(t1) && b.ptr_eq(t2)
+            )
+        });
+        if active {
+            return None;
+        }
+        Some(Self {
+            instantiation_stack: Some(Rc::new(TypeAppFrame {
+                entry: StackEntry::Unify(t1.dupe(), t2.dupe()),
+                enclosing: self.instantiation_stack.dupe(),
+            })),
+            ..self.dupe()
+        })
     }
 
     /// Detect whether evaluating the destructor `id` again would loop on a cached cyclic `EvalT`.

@@ -209,9 +209,6 @@ Error --------------------------------------------------------------------------
 Cannot extend `C<{bar: string, foo: number, ...}>` [1] with `D` [2] because in property `x` > the indexer property's
 key: property `qux` is missing in `{bar: string, foo: number, ...}` [3]. [prop-missing]
 
-This property is invariantly typed. See
-https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
-
    test.js:19:1
        v---------------------------------------------------
    19| class D extends C<{foo: number, bar: string, ...}> {

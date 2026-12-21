@@ -297,7 +297,17 @@ fn __unify_inner<'cx>(
             resolve_constraint_node(cx, env, trace, use_op, tvar.id() as i32, t2)?;
         }
         (_, TypeInner::OpenT(tvar)) if ok_unify(unify_any, t1) => {
-            resolve_constraint_node(cx, env, trace, unify_flip(use_op), tvar.id() as i32, t1)?;
+            let t2 = cx.resolve_tvar(tvar.id() as i32);
+            rec_unify(
+                cx,
+                env,
+                trace,
+                use_op,
+                UnifyCause::Uncategorized,
+                None,
+                t1,
+                &t2,
+            )?;
         }
         (TypeInner::DefT(r1, def1), TypeInner::DefT(r2, def2)) => {
             match (def1.deref(), def2.deref()) {
@@ -325,6 +335,10 @@ fn __unify_inner<'cx>(
                                 }),
                             ),
                         ) => {
+                            let Some(env) = env.push_unify_unless_loop(t1, t2) else {
+                                return Ok(());
+                            };
+                            let env = &env;
                             let ts1 = tv1
                                 .as_ref()
                                 .map(|tv| tuple_ts_of_elements(&tv.elements))
@@ -362,6 +376,10 @@ fn __unify_inner<'cx>(
                                 }),
                             ),
                         ) => {
+                            let Some(env) = env.push_unify_unless_loop(t1, t2) else {
+                                return Ok(());
+                            };
+                            let env = &env;
                             let (num_req1, num_total1) = lower_arity;
                             let (num_req2, num_total2) = upper_arity;
                             if lower_inexact != upper_inexact
@@ -463,7 +481,20 @@ fn __unify_inner<'cx>(
                         }
                     }
                 }
-                (DefTInner::ObjT(l_obj), DefTInner::ObjT(u_obj)) => {
+                (DefTInner::ObjT(l_obj), DefTInner::ObjT(u_obj))
+                    if l_obj.call_t.is_none()
+                        && u_obj.call_t.is_none()
+                        && matches!(
+                            (l_obj.proto_t.deref(), u_obj.proto_t.deref()),
+                            (TypeInner::ObjProtoT(_), TypeInner::ObjProtoT(_))
+                                | (TypeInner::NullProtoT(_), TypeInner::NullProtoT(_))
+                                | (TypeInner::FunProtoT(_), TypeInner::FunProtoT(_))
+                        ) =>
+                {
+                    let Some(env) = env.push_unify_unless_loop(t1, t2) else {
+                        return Ok(());
+                    };
+                    let env = &env;
                     let lreason = r1;
                     let ureason = r2;
                     let lflds = l_obj.props_tmap.dupe();
@@ -582,8 +613,14 @@ fn __unify_inner<'cx>(
                 (DefTInner::FunT(_, funtype1), DefTInner::FunT(_, funtype2))
                     if funtype1.type_guard.is_none()
                         && funtype2.type_guard.is_none()
+                        && funtype1.rest_param.is_some() == funtype2.rest_param.is_some()
+                        && funtype1.effect_ == funtype2.effect_
                         && funtype1.params.len() == funtype2.params.len() =>
                 {
+                    let Some(env) = env.push_unify_unless_loop(t1, t2) else {
+                        return Ok(());
+                    };
+                    let env = &env;
                     let this1 = this_for_unification(funtype1);
                     let this2 = this_for_unification(funtype2);
                     rec_unify(
@@ -605,6 +642,19 @@ fn __unify_inner<'cx>(
                             UnifyCause::Uncategorized,
                             (&param1.t, param1.optional),
                             (&param2.t, param2.optional),
+                        )?;
+                    }
+                    if let (Some(rest1), Some(rest2)) = (&funtype1.rest_param, &funtype2.rest_param)
+                    {
+                        rec_unify(
+                            cx,
+                            env,
+                            trace,
+                            use_op.dupe(),
+                            UnifyCause::Uncategorized,
+                            None,
+                            &rest1.2,
+                            &rest2.2,
                         )?;
                     }
                     return rec_unify(
@@ -646,6 +696,10 @@ fn __unify_inner<'cx>(
                 }),
             ),
         ) if c1 == c2 && ts1.len() == ts2.len() && fv1 == fv2 => {
+            let Some(env) = env.push_unify_unless_loop(t1, t2) else {
+                return Ok(());
+            };
+            let env = &env;
             for (t1_elem, t2_elem) in ts1.iter().zip(ts2.iter()) {
                 rec_unify(
                     cx,

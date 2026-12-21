@@ -467,11 +467,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `unionArr` to `ToArray<string | number>` because: [incompatible-type]
  - Either in array element: `number` [1] is incompatible with `string` [2].
-    - Arrays are invariantly typed. See
-      https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
  - Or in array element: `string` [3] is incompatible with `number` [4].
-    - Arrays are invariantly typed. See
-      https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
    distributive.js:9:3
    9|   unionArr as ToArray<string | number>; // error

@@ -221,11 +221,7 @@ Error --------------------------------------------------------------------------
 
 Cannot call `g` with `xs` bound to `x` because: [incompatible-type]
  - Either in array element: `string` [1] is incompatible with `number` [2].
-    - Arrays are invariantly typed. See
-      https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
  - Or in array element: `number` [2] is incompatible with `string` [1].
-    - Arrays are invariantly typed. See
-      https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
    conditional_type_without_infer.js:12:3
    12| g(xs); // error
