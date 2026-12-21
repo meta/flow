@@ -783,10 +783,13 @@ fn instantiate_callee<'cx>(
                                         };
                                         (0..param_count)
                                             .map(|_| {
-                                                CallArg::arg(placeholder_t::why(
-                                                    reason.dupe(),
-                                                    mixed_t::why(reason.dupe()),
-                                                ))
+                                                CallArg::arg(
+                                                    placeholder_t::why(
+                                                        reason.dupe(),
+                                                        mixed_t::why(reason.dupe()),
+                                                    ),
+                                                    None,
+                                                )
                                             })
                                             .collect()
                                     } else {
@@ -812,9 +815,12 @@ fn instantiate_callee<'cx>(
                                                     call_arg.clone()
                                                 } else {
                                                     match call_arg.deref() {
-                                                        CallArgInner::Arg(t) => CallArg::arg(
-                                                            checked_t(cx, t, loc.dupe()),
-                                                        ),
+                                                        CallArgInner::Arg(t, arg_loc) => {
+                                                            CallArg::arg(
+                                                                checked_t(cx, t, loc.dupe()),
+                                                                arg_loc.dupe(),
+                                                            )
+                                                        }
                                                         CallArgInner::SpreadArg(spread) => {
                                                             CallArg::spread_arg(
                                                                 checked_t(

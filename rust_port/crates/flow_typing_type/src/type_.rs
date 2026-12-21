@@ -4686,7 +4686,7 @@ pub struct OptMethodCallType {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CallArgInner {
-    Arg(Type),
+    Arg(Type, Option<ALoc>),
     SpreadArg(Box<(Type, Option<ALoc>)>),
 }
 
@@ -4706,8 +4706,8 @@ impl CallArg {
         Self(Rc::new(inner))
     }
 
-    pub fn arg(t: Type) -> Self {
-        Self::new(CallArgInner::Arg(t))
+    pub fn arg(t: Type, loc: Option<ALoc>) -> Self {
+        Self::new(CallArgInner::Arg(t, loc))
     }
 
     pub fn spread_arg(t: Type, loc: Option<ALoc>) -> Self {

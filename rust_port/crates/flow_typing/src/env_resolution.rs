@@ -479,7 +479,7 @@ fn synth_arg_list<'cx>(
                         synthesize_expression_for_instantiation(cx, target_loc.dupe(), e),
                     )?;
                     let (loc, t) = result.loc().dupe();
-                    Ok((loc, type_::CallArg::arg(t)))
+                    Ok((loc.dupe(), type_::CallArg::arg(t, Some(loc))))
                 }
                 ExpressionOrSpread::Spread(spread) => {
                     let e = &spread.argument;

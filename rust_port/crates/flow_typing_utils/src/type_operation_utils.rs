@@ -1414,7 +1414,7 @@ pub mod special_cased_functions {
         let mut result = target_t.dupe();
         for that in rest_arg_ts {
             let (that, kind) = match that.deref() {
-                CallArgInner::Arg(t) => (t.dupe(), type_::default_obj_assign_kind()),
+                CallArgInner::Arg(t, _) => (t.dupe(), type_::default_obj_assign_kind()),
                 CallArgInner::SpreadArg(spread) => {
                     (spread.0.dupe(), ObjAssignKind::ObjSpreadAssign)
                 }

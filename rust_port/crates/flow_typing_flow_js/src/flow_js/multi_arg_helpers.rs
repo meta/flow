@@ -24,8 +24,6 @@ use flow_typing_type::type_::ResolvedSpreadArgData;
 use flow_typing_type::type_::TupleViewKind;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UnresolvedArgData;
-use flow_typing_type::type_::ValueReference;
-use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::type_collector::TypeCollector;
 
 use super::helpers::*;
@@ -35,37 +33,6 @@ use crate::speculation_kit;
 // subtyping a sequence of arguments with a sequence of parameters
 
 type FlattenedCallArg = (Type, Option<GenericId>, Option<ALoc>);
-
-fn call_arg_locs<'a>(use_op: &'a UseOp, reason_op: &Reason) -> &'a [ValueReference<ALoc>] {
-    let mut op_cur = use_op;
-    loop {
-        match op_cur.deref() {
-            VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(inner)) => {
-                op_cur = inner;
-            }
-            VirtualUseOpInner::Frame(
-                VirtualFrameUseOp::ReactDeepReadOnly(..)
-                | VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
-                | VirtualFrameUseOp::ImplicitTypeParam(..)
-                | VirtualFrameUseOp::UnionRepresentative(..),
-                inner,
-            ) => {
-                op_cur = inner;
-            }
-            VirtualUseOpInner::Op(VirtualRootUseOp::FunCall(d))
-                if d.op.loc() == reason_op.loc() =>
-            {
-                return &d.args;
-            }
-            VirtualUseOpInner::Op(VirtualRootUseOp::FunCallMethod(d))
-                if d.op.loc() == reason_op.loc() =>
-            {
-                return &d.args;
-            }
-            _ => return &[],
-        }
-    }
-}
 
 pub(super) fn multiflow_call<'cx>(
     cx: &mut Context<'cx>,
@@ -304,8 +271,10 @@ fn multiflow_args<'cx>(
                         cx,
                         env,
                         ErrorMessage::EFunctionCallExtraArg(Box::new(EFunctionCallExtraArgData {
-                            loc: reason_of_t(first_unused_arg).loc().dupe(),
-                            fallback_loc: arg_loc.dupe(),
+                            loc: arg_loc
+                                .as_ref()
+                                .unwrap_or_else(|| reason_of_t(first_unused_arg).loc())
+                                .dupe(),
                             function_reference: FunctionReferenceData {
                                 loc: def_reason.loc().dupe(),
                                 kind: ft.function_reference_kind,
@@ -431,22 +400,11 @@ pub(super) fn resolve_call_list<'cx>(
     args: Vec<CallArg>,
     resolve_to: SpreadResolve,
 ) -> Result<(), FlowJsException> {
-    let direct_arg_count = args
-        .iter()
-        .take_while(|a| matches!(&***a, CallArgInner::Arg(_)))
-        .count();
-    let arg_locs = call_arg_locs(&use_op, reason_op);
-    let valid_arg_locs = arg_locs.len() == direct_arg_count;
     let unresolved: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam> = args
         .iter()
-        .enumerate()
-        .map(|(index, arg)| match arg.deref() {
-            CallArgInner::Arg(t) => {
-                let arg_loc = if valid_arg_locs && index < direct_arg_count {
-                    arg_locs[index].loc().dupe()
-                } else {
-                    loc_of_t(t).dupe()
-                };
+        .map(|arg| match arg.deref() {
+            CallArgInner::Arg(t, arg_loc) => {
+                let arg_loc = arg_loc.dupe().unwrap_or_else(|| loc_of_t(t).dupe());
                 let reason = flow_common::reason::mk_reason(None, arg_loc);
                 UnresolvedParam::UnresolvedArg(Box::new(UnresolvedArgData(
                     flow_typing_type::type_util::mk_tuple_element(
@@ -3058,7 +3016,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
     fn flatten_call_arg<'cx>(
         cx: &mut Context<'cx>,
         r: &Reason,
-        direct_arg_locs: &[ValueReference<ALoc>],
         resolved: flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
     ) -> Result<
         (
@@ -3070,7 +3027,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         fn flatten<'cx>(
             cx: &mut Context<'cx>,
             mut args: Vec<FlattenedCallArg>,
-            direct_arg_locs: &[ValueReference<ALoc>],
             spread: Option<(type_ex_set::TypeExSet, Option<ArrType>, array_spread::T)>,
             resolved: flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
         ) -> (
@@ -3095,16 +3051,14 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 generic,
                             )),
                         ) => {
-                            let arg_loc =
-                                (args.len() < direct_arg_locs.len()).then(|| reason.loc().dupe());
                             args.push((
                                 type_util::slot_value_t(t, *optional),
                                 generic.clone(),
-                                arg_loc,
+                                Some(reason.loc().dupe()),
                             ));
                             let mut rest = resolved.dupe();
                             rest.drop_first();
-                            flatten(cx, args, direct_arg_locs, None, rest)
+                            flatten(cx, args, None, rest)
                         }
                         // The fixed elements of a tuple with a rest element are arguments, and the
                         // remaining arguments have the rest element's type.
@@ -3156,7 +3110,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                             );
                             let mut rest = resolved.dupe();
                             rest.drop_first();
-                            flatten(cx, args, &[], Some((tset, None, generic)), rest)
+                            flatten(cx, args, Some((tset, None, generic)), rest)
                         }
                         ResolvedParam::ResolvedSpreadArg(
                             deref!(ResolvedSpreadArgData(
@@ -3202,11 +3156,11 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                             if inexact {
                                 let spread =
                                     Some((type_ex_set::empty(), None, array_spread::T::Bottom));
-                                flatten(cx, args, &[], spread, resolved)
+                                flatten(cx, args, spread, resolved)
                             } else {
                                 let mut rest = resolved.dupe();
                                 rest.drop_first();
-                                flatten(cx, args, &[], None, rest)
+                                flatten(cx, args, None, rest)
                             }
                         }
                         ResolvedParam::ResolvedSpreadArg(
@@ -3219,7 +3173,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                             // unknown arity.
                             let spread =
                                 Some((type_ex_set::empty(), None, array_spread::T::Bottom));
-                            flatten(cx, args, &[], spread, resolved)
+                            flatten(cx, args, spread, resolved)
                         }
                     }
                 }
@@ -3314,18 +3268,12 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                         g_prime,
                         ro,
                     );
-                    flatten(
-                        cx,
-                        args,
-                        &[],
-                        Some((tset_new, lit_new, merged_generic)),
-                        rest,
-                    )
+                    flatten(cx, args, Some((tset_new, lit_new, merged_generic)), rest)
                 }
             }
         }
 
-        let (args, spread) = flatten(cx, Vec::new(), direct_arg_locs, None, resolved);
+        let (args, spread) = flatten(cx, Vec::new(), None, resolved);
         let spread = if let Some((tset, last_inexact_tuple, generic)) = spread {
             let generic = array_spread::to_option(&generic).cloned();
             let r = flow_common::reason::mk_reason(None, r.loc().dupe());
@@ -3462,7 +3410,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                     .take(parlist.len())
                     .cloned()
                     .collect();
-                let (args, _) = flatten_call_arg(cx, reason_op, &[], fixed)?;
+                let (args, _) = flatten_call_arg(cx, reason_op, fixed)?;
                 multiflow_full(
                     cx,
                     env,
@@ -3502,8 +3450,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 return rec_flow_t(cx, env, trace, use_op, (&rest_args, rest_t));
             }
         }
-        let direct_arg_locs = call_arg_locs(&use_op, reason_op);
-        let (args, spread_arg) = flatten_call_arg(cx, reason_op, direct_arg_locs, resolved)?;
+        let (args, spread_arg) = flatten_call_arg(cx, reason_op, resolved)?;
         multiflow_full(
             cx,
             env,

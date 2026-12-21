@@ -1156,7 +1156,7 @@ fn funt_to_funt_check_params_contravariant<'cx>(
     let mut args: Vec<CallArg> = ft2
         .params
         .iter()
-        .map(|p| CallArg::arg(type_util::slot_value_t(&p.t, p.optional)))
+        .map(|p| CallArg::arg(type_util::slot_value_t(&p.t, p.optional), None))
         .collect();
     if let Some(FunRestParam(_, _, rest)) = &ft2.rest_param {
         args.push(CallArg::spread_arg(rest.dupe(), None));

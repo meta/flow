@@ -7525,9 +7525,12 @@ pub fn expression_or_spread<'a>(
     Ok(match expr {
         ExpressionOrSpread::Expression(e) => {
             let e_prime = expression(None, None, None, cx, e)?;
-            let (_, t) = e_prime.loc();
-            let t = t.dupe();
-            (CallArg::arg(t), ExpressionOrSpread::Expression(e_prime))
+            let (arg_loc, t) = e_prime.loc();
+            let (arg_loc, t) = (arg_loc.dupe(), t.dupe());
+            (
+                CallArg::arg(t, Some(arg_loc)),
+                ExpressionOrSpread::Expression(e_prime),
+            )
         }
         ExpressionOrSpread::Spread(expression::SpreadElement {
             loc,
@@ -8298,7 +8301,7 @@ fn expression_<'a>(
                     use_op,
                     constructor_t,
                     targts,
-                    vec![CallArg::arg(props_t)],
+                    vec![CallArg::arg(props_t, None)],
                 )?;
                 cx.set_ctor_callee(loc.dupe(), ctor_t);
                 expression::Expression::new(ExpressionInner::Record {
@@ -8531,7 +8534,7 @@ fn expression_<'a>(
                     let str_t = str_module_t::at(loc.dupe());
                     for (i, argt) in argts.iter().enumerate() {
                         let t = match argt.deref() {
-                            CallArgInner::Arg(t) => t,
+                            CallArgInner::Arg(t, _) => t,
                             CallArgInner::SpreadArg(spread) => &spread.0,
                         };
                         let arg_use_op = UseOp::frame(
@@ -8648,19 +8651,21 @@ fn expression_<'a>(
             let result: Result<
                 (
                     Option<(expression::CallTypeArgs<ALoc, (ALoc, Type)>, Targ)>,
-                    Type,
+                    (Type, Option<ALoc>),
                 ),
                 ErrorMessage<ALoc>,
             > = match (targts, &argts[..]) {
                 (Some((targs_vec, call_targs)), [argt])
                     if targs_vec.len() == 1
                         && call_targs.arguments.len() == 1
-                        && let CallArgInner::Arg(t) = argt.deref() =>
+                        && let CallArgInner::Arg(t, arg_loc) = argt.deref() =>
                 {
                     let targ = targs_vec.into_iter().next().unwrap();
-                    Ok((Some((call_targs, targ)), t.dupe()))
+                    Ok((Some((call_targs, targ)), (t.dupe(), arg_loc.dupe())))
                 }
-                (None, [argt]) if let CallArgInner::Arg(t) = argt.deref() => Ok((None, t.dupe())),
+                (None, [argt]) if let CallArgInner::Arg(t, arg_loc) = argt.deref() => {
+                    Ok((None, (t.dupe(), arg_loc.dupe())))
+                }
                 (None, _) => Err(ErrorMessage::EUseArrayLiteral(loc.dupe())),
                 (Some(_), _) => Err(ErrorMessage::ECallTypeArity(Box::new(ECallTypeArityData {
                     call_loc: loc.dupe(),
@@ -8670,7 +8675,7 @@ fn expression_<'a>(
                 }))),
             };
             match result {
-                Ok((targ_t, arg_t)) => {
+                Ok((targ_t, (arg_t, arg_loc))) => {
                     let reason = mk_reason(None, loc.dupe());
                     let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
                         op: reason.dupe(),
@@ -8722,7 +8727,7 @@ fn expression_<'a>(
                         use_op,
                         id_t.dupe(),
                         targ_ts,
-                        vec![CallArg::arg(arg_t)],
+                        vec![CallArg::arg(arg_t, arg_loc)],
                     )?;
                     cx.set_ctor_callee(loc.dupe(), ctor_t);
                     expression::Expression::new(ExpressionInner::New {
@@ -9140,9 +9145,10 @@ fn expression_<'a>(
                 None,
                 "TemplateStringsArray",
             )?;
-            let mut args: Vec<CallArg> = vec![CallArg::arg(quasi_t)];
+            let mut args: Vec<CallArg> = vec![CallArg::arg(quasi_t, None)];
             for e in &expressions {
-                args.push(CallArg::arg(e.loc().1.dupe()));
+                let (e_loc, e_t) = e.loc();
+                args.push(CallArg::arg(e_t.dupe(), Some(e_loc.dupe())));
             }
             let ft = type_::mk_functioncalltype(
                 reason.dupe(),
@@ -12067,7 +12073,7 @@ fn call_arg_list<'a>(
                 FlowSmolStr::new(code_desc_of_expression(false, callee)),
                 t,
             )?;
-            argts.push(CallArg::arg(t.dupe()));
+            argts.push(CallArg::arg(t.dupe(), Some(argument_ast.loc().0.dupe())));
             arg_asts.push(expression::ExpressionOrSpread::Expression(argument_ast));
         } else {
             let (argt, arg_ast) = expression_or_spread(cx, argument)?;
@@ -15041,7 +15047,7 @@ pub fn jsx_mk_props<'a>(
                 let app = type_::mk_functioncalltype(
                     call_reason_clone.dupe(),
                     None,
-                    vec![CallArg::arg(elem_t_clone.dupe())].into(),
+                    vec![CallArg::arg(elem_t_clone.dupe(), None)].into(),
                     true,
                     tout.dupe(),
                 );
@@ -15279,14 +15285,16 @@ fn react_jsx_desugar<'a>(
     )));
     let (tout, instantiated_component, inferred_props, use_op) = if cx.react_custom_jsx_typing() {
         let tout = TypeCollector::create();
-        let mut argts: Vec<CallArg> =
-            vec![CallArg::arg(component_t.dupe()), CallArg::arg(props.dupe())];
+        let mut argts: Vec<CallArg> = vec![
+            CallArg::arg(component_t.dupe(), None),
+            CallArg::arg(props.dupe(), None),
+        ];
         for child in &children {
             match child {
                 type_::UnresolvedParam::UnresolvedArg(
                     deref!(type_::UnresolvedArgData(elem, _)),
                 ) => {
-                    argts.push(CallArg::arg(elem.t.dupe()));
+                    argts.push(CallArg::arg(elem.t.dupe(), None));
                 }
                 type_::UnresolvedParam::UnresolvedSpreadArg(spread) => {
                     argts.push(CallArg::spread_arg(spread.0.dupe(), spread.1.dupe()));
@@ -15423,11 +15431,14 @@ fn non_react_jsx_desugar<'a>(
     } else {
         props
     };
-    let mut argts: Vec<CallArg> = vec![CallArg::arg(component_t.dupe()), CallArg::arg(props)];
+    let mut argts: Vec<CallArg> = vec![
+        CallArg::arg(component_t.dupe(), None),
+        CallArg::arg(props, None),
+    ];
     for child in &children {
         match child {
             type_::UnresolvedParam::UnresolvedArg(deref!(type_::UnresolvedArgData(elem, _))) => {
-                argts.push(CallArg::arg(elem.t.dupe()));
+                argts.push(CallArg::arg(elem.t.dupe(), None));
             }
             type_::UnresolvedParam::UnresolvedSpreadArg(spread) => {
                 argts.push(CallArg::spread_arg(spread.0.dupe(), spread.1.dupe()));
@@ -16144,7 +16155,7 @@ fn static_method_call_object<'a>(
             let (rest_arg_ts, rest_args): (Vec<_>, Vec<_>) =
                 try_map_pair_vecs(rest_args, |a| expression_or_spread(cx, a))?;
             let target_t = match (first_arg, &*first_arg_t) {
-                (_, CallArgInner::Arg(t)) => t.dupe(),
+                (_, CallArgInner::Arg(t, _)) => t.dupe(),
                 (expression::ExpressionOrSpread::Spread(s), CallArgInner::SpreadArg(spread)) => {
                     let reason = reason_of_t(&spread.0).dupe();
                     flow_js_utils::add_output_non_speculating(
@@ -16388,7 +16399,7 @@ fn static_method_call_object<'a>(
                 &o.properties,
             )?;
             let e_ast = expression::Expression::new(expression::ExpressionInner::Object {
-                loc: (arg_loc, obj_t_inner.dupe()),
+                loc: (arg_loc.dupe(), obj_t_inner.dupe()),
                 inner: (expression::Object {
                     properties: properties_typed.into(),
                     comments: o.comments.dupe(),
@@ -16408,7 +16419,7 @@ fn static_method_call_object<'a>(
                 obj_t,
                 m,
                 method_targts,
-                vec![CallArg::arg(arg_t)],
+                vec![CallArg::arg(arg_t, Some(arg_loc))],
                 type_::hint_unavailable(),
             )?;
             let result_targs = typed_targs.map(|(_, targs_ast)| targs_ast);

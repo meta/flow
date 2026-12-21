@@ -1447,7 +1447,7 @@ pub mod instantiation_solver {
                 let call = flow_typing_implicit_instantiation_check::Call {
                     call_this_t: unsoundness::bound_fn_this_any(reason.dupe()),
                     call_targs: None,
-                    call_args_tlist: Rc::from([CallArg::arg(check_t.dupe())]),
+                    call_args_tlist: Rc::from([CallArg::arg(check_t.dupe(), None)]),
                     call_strict_arity: false,
                     call_speculation_hint_state: None,
                     call_specialized_callee: None,
@@ -1912,7 +1912,7 @@ pub mod kit {
         };
         args.iter().any(|arg| {
             let t = match &**arg {
-                CallArgInner::Arg(t) => t,
+                CallArgInner::Arg(t, _) => t,
                 CallArgInner::SpreadArg(spread) => &spread.0,
             };
             matches!(

@@ -61,7 +61,6 @@ use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedParam;
 use flow_typing_type::type_::ResolvedSpreadArgData;
-use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::TupleATData;
@@ -73,8 +72,6 @@ use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::UnsoundnessKind;
-use flow_typing_type::type_::ValueReference;
-use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::dummy_prototype;
 use flow_typing_type::type_::empty_tuple_view;
 use flow_typing_type::type_::inter_rep;
@@ -3092,7 +3089,6 @@ impl<'e> Walker<'e> {
         reason_op: &Reason,
         this_t: &Type,
         args: &[CallArg],
-        arg_locs: &[ValueReference<ALoc>],
         signature: &Signature<'_>,
         return_hint: &Option<(Type, flow_common::hint::HintKind)>,
     ) -> Result<(), FlowJsException> {
@@ -3109,7 +3105,7 @@ impl<'e> Walker<'e> {
             // A spread of something else: the arguments before it, and the rest gets no evidence.
             let before: Vec<CallArg> = raw_args
                 .iter()
-                .take_while(|a| matches!(&***a, CallArgInner::Arg(_)))
+                .take_while(|a| matches!(&***a, CallArgInner::Arg(..)))
                 .cloned()
                 .collect();
             let n = before.len();
@@ -3120,31 +3116,17 @@ impl<'e> Walker<'e> {
                 this_param: signature.this_param,
                 return_t: signature.return_t,
             };
-            return self.walk_call(
-                cx,
-                reason_op,
-                this_t,
-                &before,
-                arg_locs,
-                &truncated,
-                return_hint,
-            );
+            return self.walk_call(cx, reason_op, this_t, &before, &truncated, return_hint);
         };
-        let direct_arg_count = raw_args
-            .iter()
-            .take_while(|a| matches!(&***a, CallArgInner::Arg(_)))
-            .count();
-        let valid_arg_locs = arg_locs.len() == direct_arg_count;
         // An argument and the parameter it is passed to, which is optional or not.
         let mut pairs: Vec<(Type, Type, bool, Option<ALoc>)> = Vec::new();
         let mut rest_args: Vec<(Type, Option<ALoc>)> = Vec::new();
-        for (index, t) in args.iter().enumerate() {
-            let arg_loc = (valid_arg_locs && index < direct_arg_count)
-                .then(|| arg_locs.get(index).map(|r| r.loc().dupe()))
-                .flatten();
+        for (index, (t, arg_loc)) in args.iter().enumerate() {
             match params.get(index) {
-                Some(param) => pairs.push((t.dupe(), param.t.dupe(), param.optional, arg_loc)),
-                None => rest_args.push((t.dupe(), arg_loc)),
+                Some(param) => {
+                    pairs.push((t.dupe(), param.t.dupe(), param.optional, arg_loc.dupe()))
+                }
+                None => rest_args.push((t.dupe(), arg_loc.dupe())),
             }
         }
         if let Some(tail) = &tail {
@@ -3344,17 +3326,17 @@ impl<'e> Walker<'e> {
         &mut self,
         cx: &mut Context<'cx>,
         args: &[CallArg],
-    ) -> Result<Option<(Vec<Type>, Option<Tail>)>, FlowJsException> {
-        let mut out = Vec::new();
+    ) -> Result<Option<(Vec<(Type, Option<ALoc>)>, Option<Tail>)>, FlowJsException> {
+        let mut out: Vec<(Type, Option<ALoc>)> = Vec::new();
         let mut tail: Option<Tail> = None;
         for arg in args.iter() {
-            let ts = match arg.deref() {
-                CallArgInner::Arg(t) => vec![t.dupe()],
+            let ts: Vec<(Type, Option<ALoc>)> = match arg.deref() {
+                CallArgInner::Arg(t, loc) => vec![(t.dupe(), loc.dupe())],
                 CallArgInner::SpreadArg(spread) => {
                     let t = &spread.0;
                     let t = self.evaluated(cx, t)?;
                     if let Some(elements) = tuple_elements(&t) {
-                        elements
+                        elements.into_iter().map(|e| (e, None)).collect()
                     } else {
                         let (elem, array) = match t.deref() {
                             TypeInner::DefT(_, d) if let DefTInner::ArrT(a) = d.deref() => {
@@ -3414,7 +3396,7 @@ impl<'e> Walker<'e> {
                 None => out.extend(ts),
                 Some(tail) => {
                     tail.array = None;
-                    tail.elems.extend(ts);
+                    tail.elems.extend(ts.into_iter().map(|(t, _)| t));
                 }
             }
         }
@@ -3763,7 +3745,7 @@ impl<'e> Walker<'e> {
         args: &[CallArg],
     ) -> Result<bool, FlowJsException> {
         for (i, arg) in args.iter().enumerate() {
-            let CallArgInner::Arg(arg) = arg.deref() else {
+            let CallArgInner::Arg(arg, _) = arg.deref() else {
                 break;
             };
             let param = match f.params.get(i) {
@@ -5656,7 +5638,7 @@ impl<'e> Walker<'e> {
                 continue;
             }
             match arg.deref() {
-                CallArgInner::Arg(_) => out.push(arg.dupe()),
+                CallArgInner::Arg(..) => out.push(arg.dupe()),
                 CallArgInner::SpreadArg(spread) => {
                     let resolved = self.resolve(cx, &spread.0);
                     let TypeInner::DefT(_, d) = resolved.deref() else {
@@ -5679,10 +5661,10 @@ impl<'e> Walker<'e> {
                         _ => return None,
                     };
                     for elem in elems.iter() {
-                        out.push(CallArg::arg(type_util::slot_value_t(
-                            &elem.t,
-                            elem.optional,
-                        )));
+                        out.push(CallArg::arg(
+                            type_util::slot_value_t(&elem.t, elem.optional),
+                            None,
+                        ));
                     }
                 }
             }
@@ -5817,7 +5799,7 @@ impl<'e> Walker<'e> {
         let mut items = Vec::new();
         for arg in args {
             match arg.deref() {
-                CallArgInner::Arg(t) => {
+                CallArgInner::Arg(t, _) => {
                     items.push((
                         G::Element {
                             name: None,
@@ -10872,28 +10854,6 @@ fn solve_targs_in_snapshot<'cx>(
             break $label;
         }};
     }
-    let call_arg_locs: &[ValueReference<ALoc>] = {
-        let mut op_cur = use_op;
-        loop {
-            match op_cur.deref() {
-                VirtualUseOpInner::Op(RootUseOp::Speculation(inner)) => {
-                    op_cur = inner;
-                }
-                VirtualUseOpInner::Frame(VirtualFrameUseOp::ReactDeepReadOnly(..), inner) => {
-                    op_cur = inner;
-                }
-                VirtualUseOpInner::Op(RootUseOp::FunCall(d)) if d.op.loc() == reason_op.loc() => {
-                    break &d.args;
-                }
-                VirtualUseOpInner::Op(RootUseOp::FunCallMethod(d))
-                    if d.op.loc() == reason_op.loc() =>
-                {
-                    break &d.args;
-                }
-                _ => break &[],
-            }
-        }
-    };
     'op: {
         match op {
             Operation::Call(call) => {
@@ -10916,7 +10876,6 @@ fn solve_targs_in_snapshot<'cx>(
                     reason_op,
                     &call.call_this_t,
                     &call.call_args_tlist,
-                    call_arg_locs,
                     &signature,
                     return_hint,
                 )?;
@@ -10968,15 +10927,7 @@ fn solve_targs_in_snapshot<'cx>(
                         return_t: &instance,
                     },
                 };
-                walker.walk_call(
-                    cx,
-                    reason_op,
-                    &instance,
-                    args,
-                    call_arg_locs,
-                    &signature,
-                    return_hint,
-                )?;
+                walker.walk_call(cx, reason_op, &instance, args, &signature, return_hint)?;
                 return_t = Some(instance.dupe());
             }
             // `o.m(args)` on a generic receiver: the arguments against the method's parameters.
@@ -10996,7 +10947,7 @@ fn solve_targs_in_snapshot<'cx>(
                     let f = f.dupe();
                     let args = &call.meth_args_tlist;
                     let this_arg = match args.first().map(|a| a.deref()) {
-                        Some(CallArgInner::Arg(t)) => t.dupe(),
+                        Some(CallArgInner::Arg(t, _)) => t.dupe(),
                         Some(CallArgInner::SpreadArg(_)) => {
                             give_up!('op, "spread argument");
                         }
@@ -11015,7 +10966,6 @@ fn solve_targs_in_snapshot<'cx>(
                                 reason_op,
                                 &this_arg,
                                 args.get(1..).unwrap_or(&[]),
-                                call_arg_locs.get(1..).unwrap_or(&[]),
                                 &signature,
                                 return_hint,
                             )?;
@@ -11025,7 +10975,7 @@ fn solve_targs_in_snapshot<'cx>(
                             Some(CallArgInner::SpreadArg(_)) => Err("spread argument"),
                             arr => {
                                 walker.walk(cx, &this_arg, &f.this_t.0)?;
-                                if let Some(CallArgInner::Arg(arr)) = arr {
+                                if let Some(CallArgInner::Arg(arr, _)) = arr {
                                     let params =
                                     reverse_resolve_spread_multiflow_subtype_full_no_resolution(
                                         cx,
@@ -11070,7 +11020,6 @@ fn solve_targs_in_snapshot<'cx>(
                                 reason_op,
                                 &receiver,
                                 &call.meth_args_tlist,
-                                call_arg_locs,
                                 &signature,
                                 return_hint,
                             )?;
