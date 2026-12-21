@@ -5510,9 +5510,15 @@ pub mod value_to_type_reference_transform {
 
         let builtin_t =
             lookup_builtin_type_with_env(cx, env, "React$RendersExactly", elem_reason.dupe());
-        let t = flow_typing_tvar::mk_fully_resolved(cx, elem_reason.dupe(), builtin_t);
 
-        type_util::typeapp(false, false, elem_reason, t, vec![l], strictness_kind)
+        type_util::typeapp(
+            false,
+            false,
+            elem_reason,
+            builtin_t,
+            vec![l],
+            strictness_kind,
+        )
     }
 
     pub fn run_on_concrete_type<'cx>(

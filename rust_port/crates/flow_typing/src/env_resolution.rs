@@ -619,12 +619,13 @@ fn resolve_hint<'cx>(
                     react_node_reason.dupe(),
                     false,
                     move |cx: &mut Context<'_>| {
-                        flow_js::get_builtin_react_type_non_speculating(
+                        let t = flow_js::get_builtin_react_type_non_speculating(
                             cx,
                             &react_node_reason,
                             None,
                             ExpectedModulePurpose::ReactModuleForReactNodeType,
-                        )
+                        )?;
+                        flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)
                     },
                 )
             }
@@ -706,7 +707,7 @@ fn resolve_hint<'cx>(
                     obj_reason.dupe(),
                     false,
                     move |cx: &mut Context<'_>| {
-                        acc.mk_object_from_spread_acc(
+                        let t = acc.mk_object_from_spread_acc(
                             cx,
                             obj_reason.dupe(),
                             type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
@@ -717,7 +718,8 @@ fn resolve_hint<'cx>(
                             false,
                             default_proto,
                             ObjLiteral::NonLiteral,
-                        )
+                        )?;
+                        flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)
                     },
                 )
             }

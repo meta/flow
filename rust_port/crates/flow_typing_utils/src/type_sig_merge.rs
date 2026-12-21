@@ -435,22 +435,17 @@ fn unwrap_open_t_head<'cx>(
     cx: &mut Context<'cx>,
     t: &Type,
 ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
-    let mut curr = t.dupe();
-    let mut seen = BTreeSet::new();
-    while let type_::TypeInner::OpenT(tvar) = &*curr {
+    if let type_::TypeInner::OpenT(tvar) = &**t {
         let id = tvar.id() as i32;
-        if !seen.insert(id) {
-            break;
-        }
-        curr = match cx.find_constraints(id) {
+        return match cx.find_constraints(id) {
             type_::constraint::Constraints::FullyResolved(s) => {
                 let s = s.clone();
-                cx.try_force_fully_resolved_tvar(&s)?
+                cx.try_force_fully_resolved_tvar(&s)
             }
-            type_::constraint::Constraints::Resolved(resolved_t) => resolved_t.dupe(),
+            type_::constraint::Constraints::Resolved(resolved_t) => Ok(resolved_t.dupe()),
         };
     }
-    Ok(curr)
+    Ok(t.dupe())
 }
 
 fn mk_sig_lazy_tvar_result<'cx, F>(cx: &mut Context<'cx>, reason: Reason, f: F) -> Type
@@ -4972,11 +4967,11 @@ fn merge_obj_spread_lit<'cx>(
             cx,
             reason.dupe(),
             false,
-            move |_cx: &mut Context<'_>| {
-                Ok(cell_c
+            move |cx: &mut Context<'_>| {
+                let t = cell_c
                     .get()
-                    .expect("ObjSpreadLit rec_type should be populated before force")
-                    .dupe())
+                    .expect("ObjSpreadLit rec_type should be populated before force");
+                flow_js_utils::unwrap_fully_resolved_open_t(cx, t, true)
             },
         );
         let mut env = env.dupe();

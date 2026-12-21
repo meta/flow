@@ -1622,13 +1622,13 @@ fn perform_type_cast_with_env<'cx>(
 ) -> Result<(), FlowJsException> {
     let (use_op, l) = match l.deref() {
         TypeInner::OpenT(tvar)
-            if tvar.is_call_result()
+            if let Some(call_loc) = tvar.call_result_loc()
                 && !matches!(type_::root_of_use_op(&use_op), RootUseOp::UnknownUse) =>
         {
             (
                 UseOp::frame(
                     type_::VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
-                        tvar.reason().loc().dupe(),
+                        call_loc.dupe(),
                     )))),
                     use_op,
                 ),

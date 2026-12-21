@@ -2554,18 +2554,18 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
 ) -> Result<Type, FlowJsException> {
     let tout = TypeCollector::create();
     eval_destructor(cx, env, trace, use_op.dupe(), reason, t, d, &tout)?;
-    let result = tout
-        .union_opt(reason.dupe())
-        .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason));
     if !type_subst::free_var_finder(cx, None, t).is_empty()
         || !type_subst::free_var_finder_in_destructor(cx, None, d).is_empty()
     {
-        Ok(crate::tvar_resolver::mk_fully_resolved_of_type(
+        Ok(crate::tvar_resolver::mk_fully_resolved_of_collector(
             cx,
             reason.dupe(),
-            result,
+            &tout,
         ))
     } else {
+        let result = tout
+            .union_opt(reason.dupe())
+            .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason));
         singleton_concrete_type_for_inspection(cx, env, Some(trace), reason, &result)
     }
 }

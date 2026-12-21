@@ -9310,18 +9310,17 @@ fn sub_t_prelude<'cx>(
                     VirtualFrameUseOp::ImplicitTypeParam(tvar1.implicit_type_param_targ_loc()),
                     use_op,
                 );
-            } else if (tvar1.is_call_result() || tvar2.is_call_result())
-                && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
-            {
-                if tvar1.is_call_result() {
+            }
+            if !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse) {
+                if let Some(call_loc) = tvar1.call_result_loc() {
                     use_op = UseOp::frame(
                         VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
-                            tvar1.reason().loc().dupe(),
+                            call_loc.dupe(),
                         )))),
                         use_op,
                     );
                 }
-                if tvar2.is_call_result() {
+                if tvar2.call_result_loc().is_some() {
                     use_op =
                         UseOp::frame(VirtualFrameUseOp::CallResult(CallResultLoc(None)), use_op);
                 }
@@ -9335,23 +9334,21 @@ fn sub_t_prelude<'cx>(
         // * process Y ~> U *
         // ******************
         (OpenT(tvar), _) => {
-            let use_op = if tvar.implicit_type_param().is_some() {
-                UseOp::frame(
+            let mut use_op = use_op.dupe();
+            if tvar.implicit_type_param().is_some() {
+                use_op = UseOp::frame(
                     VirtualFrameUseOp::ImplicitTypeParam(tvar.implicit_type_param_targ_loc()),
-                    use_op.dupe(),
-                )
-            } else if tvar.is_call_result()
-                && !matches!(root_of_use_op(use_op), VirtualRootUseOp::UnknownUse)
+                    use_op,
+                );
+            }
+            if let Some(call_loc) = tvar.call_result_loc()
+                && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
             {
-                UseOp::frame(
-                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
-                        tvar.reason().loc().dupe(),
-                    )))),
-                    use_op.dupe(),
-                )
-            } else {
-                use_op.dupe()
-            };
+                use_op = UseOp::frame(
+                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(call_loc.dupe())))),
+                    use_op,
+                );
+            }
             let l = cx.resolve_tvar(tvar.id() as i32);
             return Ok(SubStep::Tail(
                 l,
@@ -9364,7 +9361,7 @@ fn sub_t_prelude<'cx>(
         // * process L ~> X *
         // ******************
         (_, OpenT(tvar)) => {
-            let use_op = if tvar.is_call_result()
+            let use_op = if tvar.call_result_loc().is_some()
                 && !matches!(root_of_use_op(use_op), VirtualRootUseOp::UnknownUse)
             {
                 UseOp::frame(

@@ -3477,7 +3477,7 @@ fn flow_obj_to_obj<'cx>(
         [] => {}
         [(name, l_prop_t, u_prop_t)] => {
             let lower_loc = match l_prop_t.deref() {
-                OpenT(tvar) if tvar.is_call_result() => tvar.reason().loc().dupe(),
+                OpenT(tvar) if let Some(call_loc) = tvar.call_result_loc() => call_loc.dupe(),
                 OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
                     Some(t) => type_util::loc_of_t(&t).dupe(),
                     None => tvar.reason().loc().dupe(),

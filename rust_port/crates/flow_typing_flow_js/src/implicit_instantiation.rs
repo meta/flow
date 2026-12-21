@@ -1938,14 +1938,19 @@ pub mod kit {
         t: &Type,
     ) -> Type {
         let reason = flow_common::reason::mk_reason(None, reason_op.loc().dupe());
+        let call_result_loc = match t.deref() {
+            TypeInner::OpenT(tvar) => tvar.call_result_loc().map(Dupe::dupe),
+            _ => None,
+        };
         let implicit = Rc::new(flow_typing_type::type_::ImplicitTypeParam {
             name: tparam.name.dupe(),
             loc_op: reason_op.loc().dupe(),
             tapp_def_loc: reason_tapp.loc().dupe(),
             targ_loc,
+            call_result_loc: flow_typing_type::type_::CallResultOptLoc(call_result_loc),
         });
         let id = match t.deref() {
-            TypeInner::OpenT(tvar) if !tvar.is_call_result() => tvar.id(),
+            TypeInner::OpenT(tvar) => tvar.id(),
             _ => {
                 let tvar =
                     crate::tvar_resolver::mk_fully_resolved_of_type(cx, reason.dupe(), t.dupe());

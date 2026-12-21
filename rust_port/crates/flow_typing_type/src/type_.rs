@@ -67,12 +67,42 @@ use flow_lazy::ContextFamily;
 pub use flow_parser::ast::types::TypeGuardKind;
 use vec1::Vec1;
 
+/// Call-site location carried by an `ImplicitTypeParam` tvar whose solution was a call-result
+/// `OpenT`. Error-reporting metadata only; excluded from equality, ordering, and hashing.
+#[derive(Debug, Clone, Default, Dupe)]
+pub struct CallResultOptLoc(pub Option<ALoc>);
+
+impl PartialEq for CallResultOptLoc {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for CallResultOptLoc {}
+
+impl PartialOrd for CallResultOptLoc {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for CallResultOptLoc {
+    fn cmp(&self, _other: &Self) -> Ordering {
+        Ordering::Equal
+    }
+}
+
+impl Hash for CallResultOptLoc {
+    fn hash<H: Hasher>(&self, _state: &mut H) {}
+}
+
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ImplicitTypeParam {
     pub name: SubstName,
     pub loc_op: ALoc,
     pub tapp_def_loc: ALoc,
     pub targ_loc: Option<ALoc>,
+    pub call_result_loc: CallResultOptLoc,
 }
 
 /// Whether an `OpenT` tvar holds a function call's return value (whose `reason.loc` is the
@@ -131,6 +161,16 @@ impl Tvar {
 
     pub fn is_call_result(&self) -> bool {
         self.2.0
+    }
+
+    pub fn call_result_loc(&self) -> Option<&ALoc> {
+        if self.2.0 {
+            Some(self.0.loc())
+        } else {
+            self.3
+                .as_ref()
+                .and_then(|imp| imp.call_result_loc.0.as_ref())
+        }
     }
 
     pub fn implicit_type_param(&self) -> Option<&Rc<ImplicitTypeParam>> {

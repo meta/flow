@@ -2508,13 +2508,10 @@ pub(super) fn mk_instance_source<'cx>(
         c,
         &instances,
     )?;
-    let t = instances
-        .union_opt(instance_reason.dupe())
-        .unwrap_or_else(|| tvar_resolver::default_no_lowers(instance_reason));
-    Ok(tvar_resolver::mk_fully_resolved_of_type(
+    Ok(tvar_resolver::mk_fully_resolved_of_collector(
         cx,
         instance_reason.dupe(),
-        t,
+        &instances,
     ))
 }
 

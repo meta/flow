@@ -1822,9 +1822,10 @@ impl FlowJs {
             let Some(extends_t) = extends_t.borrow().clone() else {
                 return Ok(mixed_t::why(reason));
             };
-            flow_js_utils::flow_js_result_to_job_error(Self::infer_type_implied_bound(
+            let t = flow_js_utils::flow_js_result_to_job_error(Self::infer_type_implied_bound(
                 cx, None, &reason, &name, &extends_t,
-            ))
+            ))?;
+            flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)
         })
     }
 
@@ -1871,7 +1872,7 @@ impl FlowJs {
                     )?);
                 }
             }
-            Ok(bound)
+            flow_js_utils::unwrap_fully_resolved_open_t(cx, &bound, true)
         });
         TypeParam::new(TypeParamInner {
             reason,

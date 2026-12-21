@@ -152,6 +152,7 @@ pub fn try_merge_types_for_resolve<'cx>(
 }
 
 /// A tvar born fully resolved if `t` has no placeholders, else `Resolved`.
+#[track_caller]
 pub fn mk_fully_resolved_of_type<'cx>(cx: &mut Context<'cx>, reason: Reason, t: Type) -> Type {
     if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
         flow_typing_tvar::mk_resolved(cx, reason, t)
@@ -240,7 +241,7 @@ pub fn mk_lazy_fully_resolved_of_collector<'cx>(
 ) -> Type {
     let collector = collector.dupe();
     flow_typing_tvar::mk_fully_resolved_lazy(cx, reason.dupe(), false, move |cx| {
-        try_mk_fully_resolved_of_collector(cx, reason, &collector)
+        try_merge_types_for_resolve(cx, &reason, collector.collect_to_vec())
     })
 }
 

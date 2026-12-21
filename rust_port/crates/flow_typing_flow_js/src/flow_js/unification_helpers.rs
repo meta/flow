@@ -138,7 +138,9 @@ fn add_invariant_subtyping_error<'cx>(
     let upper_desc = TypeOrTypeDescT::Type(t2.dupe());
     let lower_loc = {
         match t1.deref() {
-            TypeInner::OpenT(tvar) if tvar.is_call_result() => tvar.reason().loc().dupe(),
+            TypeInner::OpenT(tvar) if let Some(call_loc) = tvar.call_result_loc() => {
+                call_loc.dupe()
+            }
             TypeInner::OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
                 Some(t) => loc_of_t(&t).dupe(),
                 None => tvar.reason().loc().dupe(),
@@ -267,13 +269,11 @@ fn __unify_inner<'cx>(
 ) -> Result<(), FlowJsException> {
     match (t1.deref(), t2.deref()) {
         (TypeInner::OpenT(tvar1), TypeInner::OpenT(tvar2)) => {
-            let use_op = if tvar1.is_call_result()
+            let use_op = if let Some(call_loc) = tvar1.call_result_loc()
                 && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
             {
                 UseOp::frame(
-                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
-                        tvar1.reason().loc().dupe(),
-                    )))),
+                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(call_loc.dupe())))),
                     use_op,
                 )
             } else {
@@ -282,13 +282,11 @@ fn __unify_inner<'cx>(
             merge_constraint_nodes(cx, env, trace, use_op, tvar1.id() as i32, tvar2.id() as i32)?;
         }
         (TypeInner::OpenT(tvar), _) if ok_unify(unify_any, t2) => {
-            let use_op = if tvar.is_call_result()
+            let use_op = if let Some(call_loc) = tvar.call_result_loc()
                 && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
             {
                 UseOp::frame(
-                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
-                        tvar.reason().loc().dupe(),
-                    )))),
+                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(call_loc.dupe())))),
                     use_op,
                 )
             } else {

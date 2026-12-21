@@ -328,9 +328,7 @@ fn literal_type_mapper_tvar<'cx>(
             let t_prime = type_fn(cx, map_cx, t.dupe());
             if t.ptr_eq(&t_prime) {
                 id
-            } else if let TypeInner::OpenT(tv) = t_prime.deref()
-                && cx.is_checked_literal_tvar(tv.id())
-            {
+            } else if let TypeInner::OpenT(tv) = t_prime.deref() {
                 tv.id()
             } else {
                 flow_typing_tvar::mk_fully_resolved_no_wrap(cx, t_prime) as u32
