@@ -610,31 +610,6 @@ pub(super) fn construction_narrows_bound(bound: &Type, bounded_id: &BoundedId) -
         )
 }
 
-/// A generic seals the values of an optional slot separately, before resolving a union,
-/// and keeps bare polymorphic definitions intact.
-pub(super) fn seal_head<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    l: &Type,
-    u: &ConcretizeTData,
-    recur: &TypeCont<'cx, '_>,
-) -> Result<bool, FlowJsException> {
-    match l.deref() {
-        TypeInner::UnionT(_, rep) if rep.union_kind() == union_rep::UnionKind::OptionalKind => {
-            for member in rep.members_iter() {
-                recur(cx, env, trace, member)?;
-            }
-            Ok(true)
-        }
-        TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
-            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-            Ok(true)
-        }
-        _ => concretize_bound(cx, env, trace, l, u, recur),
-    }
-}
-
 /// Gives each possible type of `t` the identity `bounded_id`, as the bound of a type with that
 /// identity, and goes on with `cont` from the result where that type was reached: under the type
 /// application expansions that produced it, which cut off a type that expands back into `t`.
@@ -654,9 +629,13 @@ pub(super) fn seal_generic<'cx>(
 ) -> Result<(), FlowJsException> {
     let seal_reason = reason_of_t(t);
     for_each_reached_concrete_type(
-        &&seal_head,
+        &FlowJs,
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::WHOLE
+                .with_unions(UnionStrategy::SplitOptionalOnly)
+                .with_poly(PolyStrategy::KeepPoly),
+        ),
         cx,
         env,
         trace,
@@ -1532,29 +1511,22 @@ pub(super) fn filter_nullish<'cx>(
     }
     let ts = concretize_with(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND
+                .with_unions(if filter.maybe {
+                    UnionStrategy::Keep
+                } else {
+                    UnionStrategy::Split
+                })
+                .with_intersections(IntersectionStrategy::Keep)
+                .with_poly(PolyStrategy::KeepPolyAndThisClass),
+        ),
         cx,
         env,
         trace,
         reason,
         t,
         &|cx, env, trace, l, u, recur| match l.deref() {
-            TypeInner::UnionT(..) => {
-                if filter.maybe {
-                    u.collector.add(l.dupe());
-                }
-                Ok(filter.maybe)
-            }
-            TypeInner::IntersectionT(..)
-            | TypeInner::DefT(
-                _,
-                deref!(
-                    DefTInner::PolyT(_) | DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(..)))
-                ),
-            ) => {
-                u.collector.add(l.dupe());
-                Ok(true)
-            }
             TypeInner::GenericT(_) | TypeInner::NominalT { .. } => {
                 // An empty bound still carries the type's identity through a maybe filter.
                 with_bound(
@@ -1708,14 +1680,6 @@ pub(super) fn deep_read_only<'cx>(
                     )?;
                     return Ok(true);
                 }
-                TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
-                    u.collector.add(l.dupe());
-                    return Ok(true);
-                }
-                TypeInner::PlaceholderT(data) if env.restrictive_placeholders() => {
-                    recur(cx, env, trace, &env.placeholder_bound(data))?;
-                    return Ok(true);
-                }
                 TypeInner::GenericT(_) | TypeInner::NominalT { .. } => {
                     if with_bound(
                         cx,
@@ -1770,7 +1734,11 @@ pub(super) fn deep_read_only<'cx>(
     }
     let ts = collect_concrete_types(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND
+                .with_poly(PolyStrategy::KeepPoly)
+                .with_follow_restrictive_placeholders(true),
+        ),
         cx,
         env,
         Some(trace),
@@ -1911,10 +1879,6 @@ pub(super) fn make_hooklike<'cx>(
         recur: &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException> {
         match l.deref() {
-            TypeInner::IntersectionT(..) | TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
-                u.collector.add(l.dupe());
-                return Ok(true);
-            }
             TypeInner::UnionT(r, rep) => {
                 dispatch::transform_union(
                     cx,
@@ -1925,10 +1889,6 @@ pub(super) fn make_hooklike<'cx>(
                     &&hooklike_head,
                     dispatch::flatten_union_member,
                 )?;
-                return Ok(true);
-            }
-            TypeInner::PlaceholderT(data) if env.restrictive_placeholders() => {
-                recur(cx, env, trace, &env.placeholder_bound(data))?;
                 return Ok(true);
             }
             // A direct `empty` produces nothing, but an `empty` bound still narrows.
@@ -1969,7 +1929,12 @@ pub(super) fn make_hooklike<'cx>(
     }
     let ts = concretize_with(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND
+                .with_intersections(IntersectionStrategy::Keep)
+                .with_poly(PolyStrategy::KeepPoly)
+                .with_follow_restrictive_placeholders(true),
+        ),
         cx,
         env,
         trace,
@@ -3737,8 +3702,58 @@ pub(super) fn concretize_with<'cx>(
 
 /// Property queries operate on a function or class's statics. Only the caller
 /// knows whether to take a bound, a prototype or a collection as it stands.
-/// Concretize `t` with `FullValue` and expand any selected builtin base-type views (`ObjProtoT`,
+/// Concretize `t` with `opts` and expand any selected builtin base-type views (`ObjProtoT`,
 /// `FunProtoT`, `TemplateLiteralT`, `RendersT`).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "mirrors collect_concrete_types plus BuiltinViewFlags"
+)]
+pub(super) fn concretize_full_value_with<'cx>(
+    use_op: Option<UseOp>,
+    opts: ValueConcretizeOptions,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    builtin: dispatch::BuiltinViewFlags,
+    visitor: &dyn Concretizer<'cx>,
+) -> Result<Vec<Type>, FlowJsException> {
+    let ts = collect_concrete_types(
+        use_op.dupe(),
+        ConcretizationKind::Value(opts),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        visitor,
+    )?;
+    dispatch::expand_views(
+        cx,
+        env,
+        trace.unwrap_or_else(DepthTrace::dummy_trace),
+        use_op.as_ref(),
+        false,
+        builtin,
+        ts,
+        &|cx, env, trace, use_op, t| {
+            collect_concrete_types(
+                use_op,
+                ConcretizationKind::Value(opts),
+                cx,
+                env,
+                Some(trace),
+                reason,
+                t,
+                visitor,
+            )
+        },
+    )
+}
+
+/// Concretize `t` with `ValueConcretizeOptions::FULL` and expand any selected builtin base-type
+/// views (`ObjProtoT`, `FunProtoT`, `TemplateLiteralT`, `RendersT`).
 #[expect(
     clippy::too_many_arguments,
     reason = "mirrors concretize_with plus BuiltinViewFlags"
@@ -3760,36 +3775,16 @@ pub(super) fn concretize_full_value<'cx>(
         &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException>,
 ) -> Result<Vec<Type>, FlowJsException> {
-    let ts = collect_concrete_types(
-        use_op.dupe(),
-        ConcretizationKind::Value(ValueConcretizeOptions::FULL),
+    concretize_full_value_with(
+        use_op,
+        ValueConcretizeOptions::FULL,
         cx,
         env,
         trace,
         reason,
         t,
-        &read,
-    )?;
-    dispatch::expand_views(
-        cx,
-        env,
-        trace.unwrap_or_else(DepthTrace::dummy_trace),
-        use_op.as_ref(),
-        false,
         builtin,
-        ts,
-        &|cx, env, trace, use_op, t| {
-            collect_concrete_types(
-                use_op,
-                ConcretizationKind::Value(ValueConcretizeOptions::FULL),
-                cx,
-                env,
-                Some(trace),
-                reason,
-                t,
-                &read,
-            )
-        },
+        &read,
     )
 }
 
@@ -4204,34 +4199,17 @@ pub(super) fn possible_concrete_types_for_optional_chain<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND
+                .with_poly(PolyStrategy::KeepPolyAndThisClass)
+                .with_follow_restrictive_placeholders(true),
+        ),
         cx,
         env,
         trace,
         reason,
         t,
         &|cx, env, trace, l, u, recur| {
-            // Optional chains keep bare polymorphic callees and unfixed class values
-            // for the chain operation itself.
-            if matches!(
-                l.deref(),
-                TypeInner::DefT(
-                    _,
-                    deref!(
-                        DefTInner::PolyT(_)
-                            | DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(_)))
-                    )
-                )
-            ) {
-                u.collector.add(l.dupe());
-                return Ok(true);
-            }
-            if let TypeInner::PlaceholderT(data) = l.deref()
-                && env.restrictive_placeholders()
-            {
-                recur(cx, env, trace, &env.placeholder_bound(data))?;
-                return Ok(true);
-            }
             with_bound(
                 cx,
                 env,
@@ -4620,34 +4598,81 @@ pub(super) fn possible_concrete_types_for_mixin<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    concretize_full_value(
+    let ts = concretize_full_value_with(
         None,
+        ValueConcretizeOptions::FULL
+            .with_poly(PolyStrategy::KeepPolyAndThisClass)
+            .with_follow_restrictive_placeholders(false),
         cx,
         env,
         trace,
         reason,
         t,
         dispatch::BuiltinViewFlags::ALL,
-        &|cx, env, trace, l, u, recur| {
-            // `mixin` erases the class's statics and super under its own type parameters.
-            let class = match l.deref() {
-                TypeInner::DefT(_, deref!(DefTInner::PolyT(poly))) => &poly.t_out,
-                _ => l,
-            };
-            if matches!(
-                class.deref(),
+        &FlowJs,
+    )?;
+    // Keep polymorphic classes intact so `mixin` can erase statics/super under their own tparams;
+    // instantiate any other polymorphic value with param upper bounds.
+    let needs_inst = ts.iter().any(|l| {
+        matches!(
+            l.deref(),
+            TypeInner::DefT(_, deref!(DefTInner::PolyT(poly)))
+                if !matches!(
+                    poly.t_out.deref(),
+                    TypeInner::DefT(
+                        _,
+                        deref!(DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(_))))
+                    )
+                )
+        )
+    });
+    if !needs_inst {
+        return Ok(ts);
+    }
+    let trace_or_dummy = trace.unwrap_or_else(DepthTrace::dummy_trace);
+    let out = type_collector::TypeCollector::create();
+    for l in ts {
+        if let TypeInner::DefT(reason_tapp, deref!(DefTInner::PolyT(poly))) = l.deref()
+            && !matches!(
+                poly.t_out.deref(),
                 TypeInner::DefT(
                     _,
                     deref!(DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(_))))
                 )
-            ) || matches!(l.deref(), TypeInner::PlaceholderT(_))
+            )
+        {
+            let next_trace = DepthTrace::rec_trace(trace_or_dummy);
+            recursion_check::check(cx, next_trace)?;
+            let ids = Vec1::try_from_vec(poly.tparams.to_vec())
+                .expect("should have nonempty polymorphic type parameters");
+            let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &ids)
+                .into_iter()
+                .map(|t| (t, None))
+                .collect();
+            let (instantiated, _) =
+                flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
+                    cx,
+                    env,
+                    trace_or_dummy,
+                    unknown_use(),
+                    reason,
+                    reason_tapp,
+                    TypeArgCheck::Bounds,
+                    poly.tparams_loc.dupe(),
+                    &ids,
+                    poly.t_out.dupe(),
+                    targs,
+                )?;
+            for item in
+                possible_concrete_types_for_mixin(cx, env, Some(next_trace), reason, &instantiated)?
             {
-                u.collector.add(l.dupe());
-                return Ok(true);
+                out.add(item);
             }
-            concretize_bound(cx, env, trace, l, u, recur)
-        },
-    )
+        } else {
+            out.add(l);
+        }
+    }
+    Ok(out.collect_to_vec())
 }
 
 pub(super) fn possible_concrete_types_for_value_to_type_reference<'cx>(
@@ -4699,33 +4724,26 @@ pub(super) fn obj_rest<'cx>(
     obj_rest_impl(cx, env, trace, reason_op, t, rest, tout, false)
 }
 
-impl<'cx> Concretizer<'cx> for ObjRest {
-    fn intercept(
-        &self,
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        match l.deref() {
-            // An object rest narrows bounded types itself in `obj_rest_of_concrete`.
-            TypeInner::GenericT(_) | TypeInner::NominalT { .. } => {
-                with_bound(cx, env, trace, l, empty_success(u), recur, |_, _, _, _| {
-                    env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                    Ok(true)
-                })
-            }
-            // Object rest defers union members directly without resolving `KeysT`/`EvalT`
-            // up front or keeping literal unions whole.
-            TypeInner::UnionT(_, rep) => {
-                flow_all_in_union(cx, env, trace, rep, u, self)?;
-                Ok(true)
-            }
-            _ => Ok(false),
-        }
+/// Keep a bounded receiver (`GenericT` / `NominalT`) intact where it was reached so operations
+/// like `method` and `obj_rest` can preserve its identity (`this` / narrowed bound).
+pub(super) fn keep_bounded_receiver<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    if matches!(
+        l.deref(),
+        TypeInner::GenericT(_) | TypeInner::NominalT { .. }
+    ) {
+        return with_bound(cx, env, trace, l, empty_success(u), recur, |_, _, _, _| {
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            Ok(true)
+        });
     }
+    Ok(false)
 }
 
 fn obj_rest_impl<'cx>(
@@ -4760,9 +4778,11 @@ fn obj_rest_impl<'cx>(
         };
     };
     for_each_reached_concrete_type(
-        rest,
+        &&keep_bounded_receiver,
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::RECEIVER.with_unions(UnionStrategy::Split),
+        ),
         cx,
         env,
         trace,
@@ -5278,20 +5298,6 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
             result => result,
         };
     };
-    fn keep_poly<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        if matches!(l.deref(), TypeInner::DefT(_, deref!(DefTInner::PolyT(_)))) {
-            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-            return Ok(true);
-        }
-        concretize_bound(cx, env, trace, l, u, recur)
-    }
     let out = type_collector::TypeCollector::create();
     // Keep every visited `Type` alive for the loop so its `Rc<TypeInner>` address cannot be freed
     // and reused by a later allocation.
@@ -5308,9 +5314,11 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
     let mut queue = std::collections::VecDeque::from([(t.dupe(), env.dupe(), trace)]);
     while let Some((cur, cur_env, cur_trace)) = queue.pop_front() {
         for_each_reached_concrete_type(
-            &&keep_poly,
+            &FlowJs,
             None,
-            ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
+            ConcretizationKind::Value(
+                ValueConcretizeOptions::RECEIVER.with_poly(PolyStrategy::KeepPoly),
+            ),
             cx,
             &cur_env,
             cur_trace,
@@ -5406,9 +5414,9 @@ pub(super) fn possible_concrete_types_for_extends<'cx>(
     )
 }
 
-/// Operators inspect the bound of a generic or opaque type (including a stuck conditional's
-/// branches), and see a restrictive placeholder as `mixed` rather than keeping it for a refinement.
-pub(super) fn operator_operand<'cx>(
+/// Follow the effective bound of any bounded type (including an opaque type without an explicit
+/// `upper_t`, whose effective bound is `mixed`).
+pub(super) fn follow_bounded<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -5416,13 +5424,7 @@ pub(super) fn operator_operand<'cx>(
     u: &ConcretizeTData,
     recur: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
-    if let TypeInner::PlaceholderT(data) = l.deref()
-        && env.restrictive_placeholders()
-    {
-        recur(cx, env, trace, &env.placeholder_bound(data))?;
-        return Ok(true);
-    }
-    if with_bound(
+    with_bound(
         cx,
         env,
         trace,
@@ -5433,23 +5435,7 @@ pub(super) fn operator_operand<'cx>(
             recur(cx, env, trace, bound)?;
             Ok(true)
         },
-    )? {
-        return Ok(true);
-    }
-    if let TypeInner::NominalT { nominal_type, .. } = l.deref()
-        && flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
-        && let Some(bound) = &nominal_type.upper_t
-    {
-        FlowJs::flow_upper_bound_unless_cycle(
-            cx,
-            env,
-            l,
-            || Narrowing::Concretize(Rc::new(u.clone())),
-            |cx| recur(cx, env, trace, bound),
-        )?;
-        return Ok(true);
-    }
-    Ok(false)
+    )
 }
 
 pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
@@ -5461,13 +5447,13 @@ pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(ValueConcretizeOptions::FULL),
         cx,
         env,
         trace,
         reason,
         t,
-        &operator_operand,
+        &follow_bounded,
     )
 }
 
@@ -5480,39 +5466,22 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND
+                .with_unions(UnionStrategy::KeepDirectEnumUnion)
+                .with_poly(PolyStrategy::KeepPolyAndThisClass)
+                .with_follow_restrictive_placeholders(true),
+        ),
         cx,
         env,
         trace,
         reason,
         t,
         &|cx, env, trace, l, u, recur| {
-            // `resolve_concrete_spread` supplies the implicit argument's frame and
-            // tries one literal on behalf of a direct literal union, except for optional slots.
-            match l.deref() {
-                TypeInner::OpenT(_)
-                | TypeInner::DefT(
-                    _,
-                    deref!(
-                        DefTInner::PolyT(_)
-                            | DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(_)))
-                    ),
-                ) => {
-                    u.collector.add(l.dupe());
-                    return Ok(true);
-                }
-                TypeInner::UnionT(_, rep)
-                    if rep.is_direct_enum_with_tag()
-                        && type_util::optional_slot_type(l).is_none() =>
-                {
-                    u.collector.add(l.dupe());
-                    return Ok(true);
-                }
-                TypeInner::PlaceholderT(data) if env.restrictive_placeholders() => {
-                    recur(cx, env, trace, &env.placeholder_bound(data))?;
-                    return Ok(true);
-                }
-                _ => {}
+            // `resolve_concrete_spread` supplies the implicit argument's frame.
+            if matches!(l.deref(), TypeInner::OpenT(_)) {
+                u.collector.add(l.dupe());
+                return Ok(true);
             }
             with_bound(
                 cx,
@@ -5540,39 +5509,19 @@ pub(super) fn possible_concrete_types_for_union_resolution<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    fn union_resolution_head<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        match l.deref() {
-            TypeInner::UnionT(..)
-            | TypeInner::ThisInstanceT(_)
-            | TypeInner::DefT(
-                _,
-                deref!(
-                    DefTInner::PolyT(_) | DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(..)))
-                ),
-            ) => {
-                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                Ok(true)
-            }
-            _ => concretize_bound(cx, env, trace, l, u, recur),
-        }
-    }
-
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::WHOLE
+                .with_unions(UnionStrategy::KeepRaw)
+                .with_poly(PolyStrategy::KeepPolyAndThis),
+        ),
         reason,
         &collector,
     );
     let reached = env.reaching_types(&collector, false);
-    dispatch::flow_in_trace(cx, &reached, trace, (t, &u), &&union_resolution_head)?;
+    dispatch::flow_in_trace(cx, &reached, trace, (t, &u), &FlowJs)?;
     for item in reached.take_reached_types() {
         if let ReachedItem::Type(reached) = item {
             collector.add(reached.t);
@@ -5688,28 +5637,16 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_object(
         Some(use_op),
-        ConcretizationKind::Value(ValueConcretizeOptions::FULL),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::FULL.with_unions(UnionStrategy::KeepDirectEnumUnion),
+        ),
         cx,
         env,
         trace,
         reason,
         t,
         dispatch::BuiltinViewFlags::ALL,
-        &&|cx: &mut Context<'cx>,
-           env: &FlowJsEnv,
-           trace: DepthTrace,
-           l: &Type,
-           u: &ConcretizeTData,
-           recur: &TypeCont<'cx, '_>| {
-            // No literal is an object. Report the error once for the whole literal union.
-            if let TypeInner::UnionT(_, rep) = l.deref()
-                && rep.is_direct_enum_with_tag()
-            {
-                u.collector.add(l.dupe());
-                return Ok(true);
-            }
-            concretize_bound(cx, env, trace, l, u, recur)
-        },
+        &FlowJs,
     )
 }
 
@@ -5720,21 +5657,16 @@ pub(super) fn possible_concrete_types_keep_poly<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    concretize_with(
+    possible_concrete_types(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND.with_poly(PolyStrategy::KeepPoly),
+        ),
         cx,
         env,
         trace,
         reason,
         t,
-        &|cx, env, trace, l, u, recur| {
-            if matches!(l.deref(), TypeInner::DefT(_, deref!(DefTInner::PolyT(_)))) {
-                u.collector.add(l.dupe());
-                return Ok(true);
-            }
-            concretize_bound(cx, env, trace, l, u, recur)
-        },
     )
 }
 
@@ -5753,41 +5685,33 @@ pub(super) fn possible_concrete_types_for_default_props<'cx>(
         u: &ConcretizeTData,
         recur: &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException> {
-        match l.deref() {
-            TypeInner::UnionT(_, rep) => {
-                for member in rep.members_iter() {
-                    recur(cx, env, trace, member)?;
-                }
-                Ok(true)
+        if let TypeInner::NominalT { nominal_type, .. } = l.deref() {
+            if flow_js_utils::visible_underlying_t(cx, nominal_type).is_some() {
+                return Ok(false);
             }
-            TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => {
-                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                Ok(true)
+            if let Some(upper) = &nominal_type.upper_t {
+                FlowJs::flow_upper_bound_unless_cycle(
+                    cx,
+                    env,
+                    l,
+                    || Narrowing::Concretize(Rc::new(u.clone())),
+                    |cx| recur(cx, env, trace, upper),
+                )?;
+                return Ok(true);
             }
-            TypeInner::NominalT { nominal_type, .. } => {
-                if flow_js_utils::visible_underlying_t(cx, nominal_type).is_some() {
-                    return Ok(false);
-                }
-                if let Some(upper) = &nominal_type.upper_t {
-                    FlowJs::flow_upper_bound_unless_cycle(
-                        cx,
-                        env,
-                        l,
-                        || Narrowing::Concretize(Rc::new(u.clone())),
-                        |cx| recur(cx, env, trace, upper),
-                    )?;
-                    return Ok(true);
-                }
-                Ok(false)
-            }
-            _ => concretize_bound(cx, env, trace, l, u, recur),
+            return Ok(false);
         }
+        concretize_bound(cx, env, trace, l, u, recur)
     }
     let out = type_collector::TypeCollector::create();
     for_each_reached_concrete_type(
         &&default_props_head,
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::WHOLE
+                .with_unions(UnionStrategy::Split)
+                .with_poly(PolyStrategy::KeepPoly),
+        ),
         cx,
         env,
         trace.unwrap_or_else(DepthTrace::dummy_trace),
@@ -5810,19 +5734,15 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     concretize_with(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND.with_follow_restrictive_placeholders(true),
+        ),
         cx,
         env,
         trace,
         reason,
         t,
         &|cx, env, trace, l, u, recur| {
-            if let TypeInner::PlaceholderT(data) = l.deref()
-                && env.restrictive_placeholders()
-            {
-                recur(cx, env, trace, &env.placeholder_bound(data))?;
-                return Ok(true);
-            }
             // Keep the key's identity over each member of a union bound, but don't
             // distribute an intersection bound.
             with_bound(

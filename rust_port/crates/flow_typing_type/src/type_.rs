@@ -6321,17 +6321,26 @@ pub struct ObjRest {
 /// How a `ConcretizationKind::Value` traversal handles `UnionT`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UnionStrategy {
-    /// Leave non-resolvable unions intact for the caller.
+    /// Leave unions intact immediately, before resolving `KeysT`/`EvalT` members.
+    KeepRaw,
+    /// Leave non-resolvable unions intact for the caller (after resolving `KeysT`/`EvalT` members).
     Keep,
     /// Split only `OptionalKind` slots, keeping all other unions intact.
     SplitOptionalOnly,
-    /// Split all unions into their members.
+    /// Split all unions into their members immediately.
     Split,
+    /// Resolve `KeysT`/`EvalT` union members first, then split all unions (including literal
+    /// unions).
+    SplitAfterResolve,
     /// Split all unions except homogeneous multi-member literal unions (`check_enum_with_tag`),
     /// which stay whole for single-error reporting on receivers.
     KeepLiteralUnion,
-    /// Split all unions except direct enum/literal unions (`is_direct_enum_with_tag`).
+    /// Keep non-optional direct enum/literal unions (`is_direct_enum_with_tag`) intact before
+    /// union resolution, splitting all other unions immediately.
     KeepDirectEnumUnion,
+    /// Resolve `KeysT`/`EvalT` union members first (splitting optional slots), then keep direct
+    /// enum/literal unions (`is_direct_enum_with_tag`) intact and split all others.
+    KeepResolvedDirectEnumUnion,
 }
 
 /// How a `ConcretizationKind::Value` traversal handles `IntersectionT`.
@@ -6368,6 +6377,10 @@ pub enum PolyStrategy {
     InstantiateWithBounds,
     /// Keep `PolyT` intact; still fix `ThisInstanceT` and `ClassT(ThisInstanceT)`.
     KeepPoly,
+    /// Keep `PolyT` and `ClassT(ThisInstanceT)` intact; still fix bare `ThisInstanceT`.
+    KeepPolyAndThisClass,
+    /// Keep `ThisInstanceT` and `ClassT(ThisInstanceT)` intact; still instantiate `PolyT`.
+    KeepThis,
     /// Keep `PolyT`, `ThisInstanceT`, and `ClassT(ThisInstanceT)` intact.
     KeepPolyAndThis,
 }
@@ -6381,6 +6394,7 @@ pub struct ValueConcretizeOptions {
     pub poly: PolyStrategy,
     pub keep_empty: bool,
     pub preserve_cycles: bool,
+    pub follow_restrictive_placeholders: bool,
 }
 
 impl ValueConcretizeOptions {
@@ -6393,6 +6407,7 @@ impl ValueConcretizeOptions {
         poly: PolyStrategy::InstantiateWithBounds,
         keep_empty: true,
         preserve_cycles: false,
+        follow_restrictive_placeholders: false,
     };
 
     /// Split unions and concretize intersection members in place; stop before following opaque
@@ -6404,6 +6419,7 @@ impl ValueConcretizeOptions {
         poly: PolyStrategy::InstantiateWithBounds,
         keep_empty: false,
         preserve_cycles: false,
+        follow_restrictive_placeholders: false,
     };
 
     /// Split unions, concretize intersection members in place, and follow opaque `upper_t`,
@@ -6415,6 +6431,7 @@ impl ValueConcretizeOptions {
         poly: PolyStrategy::InstantiateWithBounds,
         keep_empty: false,
         preserve_cycles: false,
+        follow_restrictive_placeholders: true,
     };
 
     /// Like `FULL`, but substitute `mixed` on any cycle or non-speculative intersection recursion
@@ -6433,6 +6450,7 @@ impl ValueConcretizeOptions {
         poly: PolyStrategy::InstantiateWithBounds,
         keep_empty: false,
         preserve_cycles: false,
+        follow_restrictive_placeholders: true,
     };
 
     /// Split unions while keeping bounded identities, intersections, cycles, and explicit `empty`
@@ -6444,6 +6462,7 @@ impl ValueConcretizeOptions {
         poly: PolyStrategy::InstantiateWithBounds,
         keep_empty: true,
         preserve_cycles: true,
+        follow_restrictive_placeholders: true,
     };
 
     pub const fn with_unions(self, unions: UnionStrategy) -> Self {
@@ -6467,6 +6486,16 @@ impl ValueConcretizeOptions {
 
     pub const fn with_keep_empty(self, keep_empty: bool) -> Self {
         Self { keep_empty, ..self }
+    }
+
+    pub const fn with_follow_restrictive_placeholders(
+        self,
+        follow_restrictive_placeholders: bool,
+    ) -> Self {
+        Self {
+            follow_restrictive_placeholders,
+            ..self
+        }
     }
 }
 

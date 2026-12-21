@@ -812,13 +812,17 @@ impl FlowJs {
         t: &Type,
     ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
         helpers::reached_concrete_types(
-            ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
+            ConcretizationKind::Value(
+                ValueConcretizeOptions::WHOLE
+                    .with_unions(UnionStrategy::SplitOptionalOnly)
+                    .with_poly(PolyStrategy::KeepPoly),
+            ),
             cx,
             env,
             Some(trace),
             reason,
             t,
-            &&helpers::seal_head,
+            &FlowJs,
         )
     }
 
@@ -1467,26 +1471,17 @@ impl FlowJs {
         // would let a prefix of the union stand for the entire input.
         helpers::concretize_with(
             None,
-            ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+            ConcretizationKind::Value(
+                ValueConcretizeOptions::OPERAND
+                    .with_intersections(IntersectionStrategy::Keep)
+                    .with_poly(PolyStrategy::KeepPoly),
+            ),
             cx,
             env,
             Some(DepthTrace::dummy_trace()),
             reason_of_t(t),
             t,
-            &|cx, env, trace, l, u, recur| {
-                if intercept(cx, env, trace, l, u, recur)? {
-                    return Ok(true);
-                }
-                // Refine an intersection or a polymorphic value as written.
-                if matches!(
-                    l.deref(),
-                    TypeInner::IntersectionT(..) | TypeInner::DefT(_, deref!(DefTInner::PolyT(_)))
-                ) {
-                    u.collector.add(l.dupe());
-                    return Ok(true);
-                }
-                Ok(false)
-            },
+            intercept,
         )
     }
 
@@ -1515,21 +1510,49 @@ impl FlowJs {
         env: &FlowJsEnv,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        Self::predicate_operand(cx, env, t, &|cx, env, trace, l, u, recur| {
-            if let TypeInner::DefT(reason_tapp, deref!(DefTInner::PolyT(poly))) = l.deref() {
-                let instance = instantiation_helpers::instantiate_poly_default_args(
-                    cx,
-                    env,
-                    trace,
-                    &u.reason,
-                    reason_tapp,
-                    poly,
-                )?;
-                recur(cx, env, trace, &instance)?;
-                return Ok(true);
+        fn expand<'cx>(
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            reason: &Reason,
+            t: &Type,
+            out: &mut Vec<Type>,
+        ) -> Result<(), FlowJsException> {
+            recursion_check::check(cx, trace)?;
+            for l in FlowJs::predicate_operand(cx, env, t, &helpers::concretize_bound)? {
+                if let TypeInner::DefT(reason_tapp, deref!(DefTInner::PolyT(poly))) = l.deref() {
+                    let instance = instantiation_helpers::instantiate_poly_default_args(
+                        cx,
+                        env,
+                        trace,
+                        reason,
+                        reason_tapp,
+                        poly,
+                    )?;
+                    expand(
+                        cx,
+                        env,
+                        DepthTrace::rec_trace(trace),
+                        reason,
+                        &instance,
+                        out,
+                    )?;
+                } else {
+                    out.push(l);
+                }
             }
-            helpers::concretize_bound(cx, env, trace, l, u, recur)
-        })
+            Ok(())
+        }
+        let mut out = Vec::new();
+        expand(
+            cx,
+            env,
+            DepthTrace::dummy_trace(),
+            reason_of_t(t),
+            t,
+            &mut out,
+        )?;
+        Ok(out)
     }
 
     pub fn possible_concrete_types_for_sentinel_prop_test<'cx>(
@@ -2081,16 +2104,11 @@ impl FlowJs {
         let reason = reason_of_t(t);
         let u = helpers::concretization_use(
             None,
-            ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+            ConcretizationKind::Value(ValueConcretizeOptions::FULL),
             reason,
             &collector,
         );
-        helpers::flow(
-            cx,
-            &FlowJsEnv::entry(),
-            (t, &u),
-            &&helpers::operator_operand,
-        )?;
+        helpers::flow(cx, &FlowJsEnv::entry(), (t, &u), &&helpers::follow_bounded)?;
         Ok((
             type_util::union_of_ts(reason.dupe(), collector.collect_to_vec(), None),
             u.seen.mapped_intersection(),

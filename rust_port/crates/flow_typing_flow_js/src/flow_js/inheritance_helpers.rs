@@ -18,6 +18,7 @@ use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::Reached;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ChainAlternative;
 use flow_typing_type::type_::ChainLink;
@@ -1639,79 +1640,109 @@ fn check_against_super_type<'cx>(
     derived: &DerivedType,
     super_t: &Type,
 ) -> Result<(), FlowJsException> {
-    struct SuperVisitor {
-        members: std::cell::RefCell<Vec<(Type, Vec<Type>)>>,
-    }
-    impl<'cx> Concretizer<'cx> for SuperVisitor {
-        fn intercept(
-            &self,
-            cx: &mut Context<'cx>,
-            env: &FlowJsEnv,
-            trace: DepthTrace,
-            l: &Type,
-            u: &ConcretizeTData,
-            recur: &TypeCont<'cx, '_>,
-        ) -> Result<bool, FlowJsException> {
-            match l.deref() {
-                TypeInner::IntersectionT(_, rep) => {
-                    // A derived member must agree with every base. Keep the original
-                    // member alongside its concrete types for the extends location.
-                    if let concretize_seen::KeptIntersection::New =
-                        u.seen.start_kept_intersection(rep)
-                    {
-                        let walked = rep.members_iter().try_for_each(|member| {
-                            let types = dispatch::concretize_where_it_stands(
-                                cx, env, trace, member, u, self,
-                            )?;
-                            self.members.borrow_mut().push((member.dupe(), types));
-                            Ok::<(), FlowJsException>(())
-                        });
-                        u.seen
-                            .finish_kept_intersection(rep, walked.is_ok().then(|| l.dupe()));
-                        walked?;
-                    }
-                    Ok(true)
-                }
-                _ => concretize_bound(cx, env, trace, l, u, recur),
-            }
-        }
-    }
     let trace = DepthTrace::unit_trace();
-    let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(
-        None,
-        ConcretizationKind::Value(ValueConcretizeOptions::FULL),
+    // Keep visited `IntersectionT` values alive for the traversal so their `Rc<TypeInner>`
+    // addresses cannot be freed and reused by a later allocation.
+    let mut seen_intersections: std::collections::HashMap<usize, Type> =
+        std::collections::HashMap::new();
+    check_super_types(
+        cx,
+        env,
+        trace,
+        use_op,
         reason,
-        &collector,
-    );
-    let visitor = SuperVisitor {
-        members: std::cell::RefCell::new(Vec::new()),
-    };
-    dispatch::flow_in_trace(cx, env, Some(trace), (super_t, &u), &visitor)?;
-    for t in collector.collect_to_vec() {
-        check_concrete_super(cx, env, trace, use_op.dupe(), reason, derived, &t)?;
-    }
-    for (member, ts) in visitor.members.into_inner() {
-        let use_op = match use_op.deref() {
-            VirtualUseOpInner::Op(VirtualRootUseOp::ClassExtendsCheck(
-                deref!(ClassExtendsCheckData { def_loc, def, .. }),
-            )) => VirtualUseOp::op(VirtualRootUseOp::ClassExtendsCheck(Box::new(
-                ClassExtendsCheckData {
-                    def_loc: def_loc.dupe(),
-                    def: def.clone(),
-                    extends_loc: type_util::loc_of_t(&member).dupe(),
-                    extends: TypeOrTypeDescT::Type(member.dupe()),
-                },
-            ))),
-            _ => use_op.dupe(),
-        };
-        for t in ts {
-            check_concrete_super(cx, env, trace, use_op.dupe(), reason, derived, &t)?;
-        }
-    }
-    Ok(())
+        derived,
+        super_t,
+        &mut seen_intersections,
+    )
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal helper threading recursion trace and seen intersections"
+)]
+fn check_super_types<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    derived: &DerivedType,
+    super_t: &Type,
+    seen_intersections: &mut std::collections::HashMap<usize, Type>,
+) -> Result<(), FlowJsException> {
+    recursion_check::check(cx, trace)?;
+    for_each_reached_concrete_type(
+        &FlowJs,
+        None,
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::FULL.with_intersections(IntersectionStrategy::Keep),
+        ),
+        cx,
+        env,
+        trace,
+        reason,
+        super_t,
+        |cx,
+         Reached {
+             t,
+             env: r_env,
+             trace: r_trace,
+             ..
+         }| {
+            if let TypeInner::IntersectionT(_, rep) = t.deref() {
+                // A derived member must agree with every base. Keep the original member for the
+                // extends location under the expansion scope where the intersection was reached.
+                let addr = std::ptr::from_ref(t.deref()) as usize;
+                if let std::collections::hash_map::Entry::Vacant(e) = seen_intersections.entry(addr)
+                {
+                    e.insert(t.dupe());
+                    for member in rep.members_iter() {
+                        let member_use_op = match use_op.deref() {
+                            VirtualUseOpInner::Op(VirtualRootUseOp::ClassExtendsCheck(
+                                deref!(ClassExtendsCheckData { def_loc, def, .. }),
+                            )) => VirtualUseOp::op(VirtualRootUseOp::ClassExtendsCheck(Box::new(
+                                ClassExtendsCheckData {
+                                    def_loc: def_loc.dupe(),
+                                    def: def.clone(),
+                                    extends_loc: type_util::loc_of_t(member).dupe(),
+                                    extends: TypeOrTypeDescT::Type(member.dupe()),
+                                },
+                            ))),
+                            _ => use_op.dupe(),
+                        };
+                        check_super_types(
+                            cx,
+                            &r_env,
+                            DepthTrace::rec_trace(r_trace),
+                            &member_use_op,
+                            reason,
+                            derived,
+                            member,
+                            seen_intersections,
+                        )?;
+                    }
+                }
+                return Ok(());
+            }
+            check_concrete_super(
+                cx,
+                &r_env,
+                r_trace,
+                use_op.dupe(),
+                reason,
+                derived,
+                &t,
+                seen_intersections,
+            )
+        },
+    )
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal helper threading recursion trace and seen intersections"
+)]
 fn check_concrete_super<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1720,6 +1751,7 @@ fn check_concrete_super<'cx>(
     reason: &Reason,
     derived: &DerivedType,
     l: &Type,
+    seen_intersections: &mut std::collections::HashMap<usize, Type>,
 ) -> Result<(), FlowJsException> {
     let DerivedType {
         own,
@@ -1735,7 +1767,16 @@ fn check_concrete_super<'cx>(
             if let Some((ro, _)) =
                 dispatch::dro_collection_view(cx, env, r, &inst_t.inst, None) =>
         {
-            check_against_super_type(cx, env, &use_op, reason, derived, &ro)?;
+            check_super_types(
+                cx,
+                env,
+                DepthTrace::rec_trace(trace),
+                &use_op,
+                reason,
+                derived,
+                &ro,
+                seen_intersections,
+            )?;
         }
         TypeInner::DefT(r, deref!(DefTInner::RendersT(form, _)))
             if let CanonicalRendersForm::StructuralRenders {
@@ -1744,6 +1785,7 @@ fn check_concrete_super<'cx>(
             } = form.deref() =>
         {
             // A render payload of `any` has no members to check.
+            let out = std::cell::RefCell::new(Vec::new());
             exit_renders(
                 cx,
                 env,
@@ -1751,8 +1793,24 @@ fn check_concrete_super<'cx>(
                 r,
                 renders_structural_type,
                 true,
-                |cx, env, _, t| check_against_super_type(cx, env, &use_op, reason, derived, t),
+                |_, _, _, t| {
+                    out.borrow_mut().push(t.dupe());
+                    Ok(())
+                },
             )?;
+            let next_trace = DepthTrace::rec_trace(trace);
+            for t in &out.into_inner() {
+                check_super_types(
+                    cx,
+                    env,
+                    next_trace,
+                    &use_op,
+                    reason,
+                    derived,
+                    t,
+                    seen_intersections,
+                )?;
+            }
         }
         _ if let Some(views) = dispatch::builtin_value_view(
             cx,
@@ -1762,13 +1820,33 @@ fn check_concrete_super<'cx>(
             dispatch::BuiltinViewFlags::NO_PROTOS,
         )? =>
         {
+            let next_trace = DepthTrace::rec_trace(trace);
             for view in &views {
-                check_against_super_type(cx, env, &use_op, reason, derived, view)?;
+                check_super_types(
+                    cx,
+                    env,
+                    next_trace,
+                    &use_op,
+                    reason,
+                    derived,
+                    view,
+                    seen_intersections,
+                )?;
             }
         }
         _ if let Some(statics) = dispatch::statics_view(cx, env, trace, l, None, false)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
             for static_ in &statics {
-                check_against_super_type(cx, env, &use_op, reason, derived, static_)?;
+                check_super_types(
+                    cx,
+                    env,
+                    next_trace,
+                    &use_op,
+                    reason,
+                    derived,
+                    static_,
+                    seen_intersections,
+                )?;
             }
         }
         TypeInner::DefT(ureason, def_t)

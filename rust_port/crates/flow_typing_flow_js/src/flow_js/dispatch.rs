@@ -1571,9 +1571,11 @@ pub(super) fn test_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        data,
+        &FlowJs,
         Some(data.use_op.dupe()),
-        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::RECEIVER.with_unions(UnionStrategy::SplitAfterResolve),
+        ),
         cx,
         env,
         trace,
@@ -1584,27 +1586,6 @@ pub(super) fn test_prop<'cx>(
             test_prop_at(cx, &reached.env, reached.trace, use_op, &reached.t, data)
         },
     )
-}
-
-impl<'cx> Concretizer<'cx> for TestPropData<Cx> {
-    fn intercept(
-        &self,
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        // A non-strict test records hits per member, even for a union of literals.
-        if let UnionT(_, rep) = l.deref()
-            && matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1)
-        {
-            helpers::flow_all_in_union(cx, env, trace, rep, u, self)?;
-            return Ok(true);
-        }
-        concretize_bound(cx, env, trace, l, u, recur)
-    }
 }
 
 /// `test_prop` on `l`, a possible type of the object, under the env where it was reached and the
@@ -2751,11 +2732,6 @@ fn elem<'cx>(
                     u.collector.add(t);
                     Ok(true)
                 }
-                PlaceholderT(tvar) if env.restrictive_placeholders() => {
-                    let bound = env.placeholder_bound(tvar);
-                    recur(cx, env, trace, &bound)?;
-                    Ok(true)
-                }
                 GenericT(_) | NominalT { .. } => {
                     helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur)
                 }
@@ -2767,7 +2743,9 @@ fn elem<'cx>(
     let visitor = ElemKeyVisitor { indexer_key };
     for l in helpers::collect_concrete_types(
         Some(use_op.dupe()),
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND.with_follow_restrictive_placeholders(true),
+        ),
         cx,
         env,
         Some(trace),
@@ -3368,53 +3346,6 @@ pub(super) fn conditional_type<'cx>(
 /// keeps an optimized literal union whole to try one representative first, and
 /// distributes over every other resolved union.
 /// Keep `this`-abstracted instances and polymorphic definitions intact for conditional types.
-fn conditional_head<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    l: &Type,
-    u: &ConcretizeTData,
-    recur: &TypeCont<'cx, '_>,
-) -> Result<bool, FlowJsException> {
-    match l.deref() {
-        ThisInstanceT(_) | DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(..))))) => {
-            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-            Ok(true)
-        }
-        _ => concretize_bound(cx, env, trace, l, u, recur),
-    }
-}
-
-/// Split optional slots and resolved non-literal unions for a distributive conditional type,
-/// while keeping optimized literal unions whole to probe a representative first.
-fn distribute_conditional<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    l: &Type,
-    u: &ConcretizeTData,
-    recur: &TypeCont<'cx, '_>,
-) -> Result<bool, FlowJsException> {
-    if let UnionT(r, rep) = l.deref() {
-        if rep.union_kind() == union_rep::UnionKind::OptionalKind {
-            for member in rep.members_iter() {
-                recur(cx, env, trace, member)?;
-            }
-            return Ok(true);
-        }
-        if resolve_union_if_resolvable(cx, env, trace, (l, r, rep), u, recur)? {
-            return Ok(true);
-        }
-        if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) {
-            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-            return Ok(true);
-        }
-        helpers::flow_all_in_union(cx, env, trace, rep, u, &&distribute_conditional)?;
-        return Ok(true);
-    }
-    conditional_head(cx, env, trace, l, u, recur)
-}
-
 fn conditional_type_impl<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3426,15 +3357,17 @@ fn conditional_type_impl<'cx>(
     tout: &type_collector::TypeCollector,
     for_constraint: bool,
 ) -> Result<(), FlowJsException> {
-    let visitor: &dyn Concretizer<'cx> = if conditional.distributive_tparam_name.is_some() {
-        &&distribute_conditional
-    } else {
-        &&conditional_head
-    };
+    let opts = ValueConcretizeOptions::WHOLE
+        .with_unions(if conditional.distributive_tparam_name.is_some() {
+            UnionStrategy::KeepLiteralUnion
+        } else {
+            UnionStrategy::Keep
+        })
+        .with_poly(PolyStrategy::KeepPolyAndThis);
     helpers::for_each_reached_concrete_type(
-        visitor,
+        &FlowJs,
         Some(use_op.dupe()),
-        ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
+        ConcretizationKind::Value(opts),
         cx,
         env,
         trace,
@@ -4109,9 +4042,14 @@ pub(super) fn specialize<'cx>(
     c: &Type,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
-        spec,
+        &FlowJs,
         Some(spec.use_op.dupe()),
-        ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::WHOLE
+                .with_unions(UnionStrategy::Split)
+                .with_bounds(BoundStrategy::Follow)
+                .with_poly(PolyStrategy::KeepPolyAndThisClass),
+        ),
         cx,
         env,
         trace.unwrap_or_else(DepthTrace::dummy_trace),
@@ -4174,57 +4112,6 @@ fn flow_opaque_upper_bound<'cx>(
             )
         },
     )
-}
-
-impl<'cx> Concretizer<'cx> for Specialization {
-    fn intercept(
-        &self,
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        match l.deref() {
-            UnionT(_, rep) => {
-                helpers::flow_all_in_union(cx, env, trace, rep, u, self)?;
-                Ok(true)
-            }
-            // Keep polymorphic definitions and unfixed classes intact for specialization.
-            DefT(_, deref!(PolyT(_) | ClassT(_))) => {
-                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                Ok(true)
-            }
-            GenericT(g) => {
-                if with_bound(cx, env, trace, l, false, recur, |cx, _, bound, _| {
-                    recur(cx, env, trace, bound)?;
-                    Ok(true)
-                })? {
-                    return Ok(true);
-                }
-                recur(cx, env, trace, &g.bound)?;
-                Ok(true)
-            }
-            NominalT {
-                reason: opaque_t_reason,
-                nominal_type,
-            } => {
-                if with_bound(cx, env, trace, l, false, recur, |_, _, _, _| Ok(false))? {
-                    return Ok(true);
-                }
-                if flow_js_utils::visible_underlying_t(cx, nominal_type).is_some() {
-                    return Ok(false);
-                }
-                if let Some(bound) = &nominal_type.upper_t {
-                    flow_opaque_upper_bound(cx, env, trace, l, opaque_t_reason, bound, u, self)?;
-                    return Ok(true);
-                }
-                Ok(false)
-            }
-            _ => Ok(false),
-        }
-    }
 }
 
 /// Specializes `l`, a possible type of what [specialize] specializes, as `spec` says. A
@@ -5555,9 +5442,11 @@ pub(super) fn method<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        data,
+        &&helpers::keep_bounded_receiver,
         Some(data.use_op.dupe()),
-        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::RECEIVER.with_poly(PolyStrategy::KeepPoly),
+        ),
         cx,
         env,
         trace,
@@ -5585,34 +5474,6 @@ pub(super) fn method<'cx>(
             _ => method_at(cx, &env, trace, &t, data),
         },
     )
-}
-
-impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
-    fn intercept(
-        &self,
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        match l.deref() {
-            // A method keeps a bounded receiver as `this` and distributes its bound in `method_at`.
-            GenericT(_) | NominalT { .. } => {
-                with_bound(cx, env, trace, l, empty_success(u), recur, |_, _, _, _| {
-                    env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                    Ok(true)
-                })
-            }
-            // Public calls instantiate their own polymorphic callees in `method_at`.
-            DefT(_, deref!(PolyT(_))) => {
-                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                Ok(true)
-            }
-            _ => Ok(false),
-        }
-    }
 }
 
 /// `method` on `l`, a possible type of the object, under the env where it was reached.
@@ -7335,25 +7196,16 @@ fn this_specialize_concrete<'cx>(
     k: &Cont,
     resume: &TypeCont<'cx, '_>,
 ) -> Result<(), FlowJsException> {
-    let classes = concretize_full_value(
+    let classes = concretize_full_value_with(
         None,
+        ValueConcretizeOptions::FULL.with_poly(PolyStrategy::KeepThis),
         cx,
         env,
         Some(trace),
         r,
         c,
         BuiltinViewFlags::ALL,
-        &|cx, env, trace, l, u, recur| {
-            // Substitute the derived `this` below, before the base class fixes its own.
-            if matches!(
-                l.deref(),
-                ThisInstanceT(_) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(_)))))
-            ) {
-                u.collector.add(l.dupe());
-                return Ok(true);
-            }
-            concretize_bound(cx, env, trace, l, u, recur)
-        },
+        &FlowJs,
     )?;
     for l in classes {
         match l.deref() {
@@ -7480,22 +7332,6 @@ pub(super) fn compare_type_apps<'cx>(
     )
 }
 
-/// Keep polymorphic definitions intact for callers that instantiate or compare them directly.
-fn keep_poly<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    l: &Type,
-    u: &ConcretizeTData,
-    recur: &TypeCont<'cx, '_>,
-) -> Result<bool, FlowJsException> {
-    if matches!(l.deref(), DefT(_, deref!(PolyT(_)))) {
-        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-        return Ok(true);
-    }
-    concretize_bound(cx, env, trace, l, u, recur)
-}
-
 /// Goes on with `k` from each polymorphic type that `c`, the type that the type application with
 /// the reason `reason` and the use `op` applies, concretizes to, where it was reached. The members
 /// of an intersection are tried in turn, as for any other use of an intersection. Applying a type
@@ -7517,9 +7353,11 @@ fn for_each_applied_poly<'cx>(
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
-        &&keep_poly,
+        &FlowJs,
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::RECEIVER.with_poly(PolyStrategy::KeepPoly),
+        ),
         cx,
         env,
         trace,
@@ -7708,7 +7546,12 @@ pub(super) fn react_kit<'cx>(
     };
     for l in concretize_with(
         None,
-        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::OPERAND
+                .with_unions(UnionStrategy::KeepResolvedDirectEnumUnion)
+                .with_poly(PolyStrategy::KeepPoly)
+                .with_follow_restrictive_placeholders(true),
+        ),
         cx,
         env,
         Some(trace),
@@ -7721,8 +7564,7 @@ pub(super) fn react_kit<'cx>(
     Ok(())
 }
 
-/// Keep polymorphic components for the React tool. A component's upper bound precedes its local
-/// representation.
+/// A component's upper bound precedes its local representation.
 fn react_component<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -7732,23 +7574,6 @@ fn react_component<'cx>(
     recur: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     match l.deref() {
-        UnionT(r, rep) => {
-            if rep.union_kind() == union_rep::UnionKind::OptionalKind {
-                for member in rep.members_iter() {
-                    recur(cx, env, trace, member)?;
-                }
-            } else if resolve_union_if_resolvable(cx, env, trace, (l, r, rep), u, recur)? {
-            } else if !rep.is_direct_enum_with_tag() {
-                helpers::flow_all_in_union(cx, env, trace, rep, u, &&react_component)?;
-            } else {
-                u.collector.add(l.dupe());
-            }
-        }
-        DefT(_, deref!(PolyT(_))) => u.collector.add(l.dupe()),
-        PlaceholderT(tvar) if env.restrictive_placeholders() => {
-            let bound = env.placeholder_bound(tvar);
-            recur(cx, env, trace, &bound)?;
-        }
         NominalT { nominal_type, .. } if let Some(bound) = &nominal_type.upper_t => {
             if !helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur)? {
                 FlowJs::flow_upper_bound_unless_cycle(
@@ -7759,13 +7584,13 @@ fn react_component<'cx>(
                     |cx| recur(cx, env, trace, bound),
                 )?;
             }
+            Ok(true)
         }
         GenericT(_) | NominalT { .. } => {
-            return helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur);
+            helpers::distribute_or_wait_bound(cx, env, trace, l, u, recur)
         }
-        _ => return Ok(false),
+        _ => Ok(false),
     }
-    Ok(true)
 }
 
 /// Runs the React tool `tool` on `l`, a possible type of a component. A polymorphic component is
@@ -7948,9 +7773,11 @@ pub(super) fn call<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        call,
+        &FlowJs,
         Some(call.use_op.dupe()),
-        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::RECEIVER.with_poly(PolyStrategy::KeepPoly),
+        ),
         cx,
         env,
         trace,
@@ -7978,21 +7805,6 @@ pub(super) fn call<'cx>(
             _ => call_concrete(cx, &env, trace, call, &t),
         },
     )
-}
-
-impl<'cx> Concretizer<'cx> for CallTData<Cx> {
-    fn intercept(
-        &self,
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        // The arguments and return hint determine the instantiation in `call_concrete`.
-        keep_poly(cx, env, trace, l, u, recur)
-    }
 }
 
 /// `call` on `l`, a possible type of the callee.
@@ -8510,7 +8322,9 @@ pub(super) fn construct<'cx>(
     helpers::for_each_reached_concrete_type(
         ctor,
         Some(ctor.use_op.dupe()),
-        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
+        ConcretizationKind::Value(
+            ValueConcretizeOptions::RECEIVER.with_poly(PolyStrategy::KeepPoly),
+        ),
         cx,
         env,
         trace,
@@ -8553,7 +8367,7 @@ impl<'cx> Concretizer<'cx> for Construct<Cx> {
             NominalT { nominal_type, .. }
                 if flow_js_utils::visible_underlying_t(cx, nominal_type).is_some() =>
             {
-                return Ok(false);
+                Ok(false)
             }
             // Wait for the bound, but leave narrowing to `construct_concrete`.
             GenericT(_) | NominalT { .. } => {
@@ -8574,13 +8388,11 @@ impl<'cx> Concretizer<'cx> for Construct<Cx> {
                 )? {
                     return Ok(true);
                 }
+                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                Ok(true)
             }
-            // Instantiate the constructor itself in `construct_concrete`.
-            DefT(_, deref!(PolyT(_))) => {}
-            _ => return Ok(false),
+            _ => Ok(false),
         }
-        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-        Ok(true)
     }
 }
 
@@ -9665,15 +9477,7 @@ fn __flow_impl<'cx>(
     // def type: the latter typically when we have annotations.
     if match (l.deref(), &u.kind) {
         (GenericT(_) | NominalT { .. }, _)
-        | (
-            ThisInstanceT(_),
-            ConcretizationKind::ShallowInspection
-            | ConcretizationKind::Value(ValueConcretizeOptions {
-                unions: UnionStrategy::Keep,
-                ..
-            }),
-        )
-        | (TypeAppT(_), ConcretizationKind::ShallowInspection) => {
+        | (ThisInstanceT(_) | TypeAppT(_), ConcretizationKind::ShallowInspection) => {
             visitor.intercept(cx, env, trace, l, u, &recur)?
         }
         _ => false,
@@ -9768,23 +9572,35 @@ fn __flow_impl<'cx>(
             )));
         }
 
-        // A caller that specializes the class itself needs `this` before it is fixed.
+        // Keep `this`-abstracted instances or classes intact when requested by `PolyStrategy`.
         (
-            ThisInstanceT(_) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(_))))),
+            ThisInstanceT(_),
             ConcretizeTData {
                 kind: ConcretizationKind::Value(opts),
                 ..
             },
-        ) if opts.poly == PolyStrategy::KeepPolyAndThis => {
+        ) if matches!(
+            opts.poly,
+            PolyStrategy::KeepThis | PolyStrategy::KeepPolyAndThis
+        ) =>
+        {
             record_value_result(env, trace, l, u, *opts);
         }
         (
-            ThisInstanceT(_) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(_))))),
+            DefT(_, deref!(ClassT(deref!(ThisInstanceT(_))))),
             ConcretizeTData {
-                kind: ConcretizationKind::Value(_),
+                kind: ConcretizationKind::Value(opts),
                 ..
             },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
+        ) if matches!(
+            opts.poly,
+            PolyStrategy::KeepPolyAndThisClass
+                | PolyStrategy::KeepThis
+                | PolyStrategy::KeepPolyAndThis
+        ) =>
+        {
+            record_value_result(env, trace, l, u, *opts);
+        }
         (
             ThisInstanceT(
                 deref!(ThisInstanceTData {
@@ -9922,6 +9738,40 @@ fn __flow_impl<'cx>(
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
+            UnionT(..),
+            ConcretizeTData {
+                kind:
+                    ConcretizationKind::Value(
+                        opts @ ValueConcretizeOptions {
+                            unions: UnionStrategy::KeepRaw,
+                            ..
+                        },
+                    ),
+                ..
+            },
+        ) => {
+            record_value_result(env, trace, l, u, *opts);
+        }
+        (
+            UnionT(_, urep),
+            ConcretizeTData {
+                kind:
+                    ConcretizationKind::Value(
+                        opts @ ValueConcretizeOptions {
+                            unions: UnionStrategy::KeepDirectEnumUnion,
+                            ..
+                        },
+                    ),
+                ..
+            },
+        ) => {
+            if urep.is_direct_enum_with_tag() && type_util::optional_slot_type(l).is_none() {
+                record_value_result(env, trace, l, u, *opts);
+            } else {
+                flow_all_in_union(cx, env, trace, urep, u)?;
+            }
+        }
+        (
             UnionT(_, urep),
             ConcretizeTData {
                 kind:
@@ -9982,8 +9832,9 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::Value(ValueConcretizeOptions {
                         unions:
                             UnionStrategy::SplitOptionalOnly
+                            | UnionStrategy::SplitAfterResolve
                             | UnionStrategy::KeepLiteralUnion
-                            | UnionStrategy::KeepDirectEnumUnion,
+                            | UnionStrategy::KeepResolvedDirectEnumUnion,
                         ..
                     }),
                 ..
@@ -10231,7 +10082,7 @@ fn __flow_impl<'cx>(
             {
                 record_value_result(env, trace, l, u, *opts);
             }
-            UnionStrategy::KeepDirectEnumUnion if rep.is_direct_enum_with_tag() => {
+            UnionStrategy::KeepResolvedDirectEnumUnion if rep.is_direct_enum_with_tag() => {
                 record_value_result(env, trace, l, u, *opts);
             }
             _ => {
@@ -10242,14 +10093,6 @@ fn __flow_impl<'cx>(
         // Intersections are either kept whole (`IntersectionStrategy::Keep`) for callers that
         // speculate or iterate over overloads (e.g. `try_intersection_members`), or concretized
         // member-by-member in place.
-        (
-            IntersectionT(..),
-            ConcretizeTData {
-                kind: ConcretizationKind::Value(opts),
-                ..
-            },
-        ) if opts.intersections != IntersectionStrategy::Keep
-            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             IntersectionT(r, rep),
             data @ ConcretizeTData {
@@ -10283,18 +10126,13 @@ fn __flow_impl<'cx>(
             },
         ) if matches!(
             opts.poly,
-            PolyStrategy::KeepPoly | PolyStrategy::KeepPolyAndThis
+            PolyStrategy::KeepPoly
+                | PolyStrategy::KeepPolyAndThisClass
+                | PolyStrategy::KeepPolyAndThis
         ) =>
         {
             record_value_result(env, trace, l, u, *opts);
         }
-        (
-            DefT(_, deref!(PolyT(_))) | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::Value(_),
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
 
         #[rustfmt::skip]
         (
@@ -10353,6 +10191,21 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&new_l, u))?;
         }
 
+        // A restrictive check sees a placeholder as `mixed` when enabled by the options.
+        (
+            PlaceholderT(data),
+            ConcretizeTData {
+                kind:
+                    ConcretizationKind::Value(ValueConcretizeOptions {
+                        follow_restrictive_placeholders: true,
+                        ..
+                    }),
+                ..
+            },
+        ) if env.restrictive_placeholders() => {
+            rec_flow(cx, env, trace, (&env.placeholder_bound(data), u))?;
+        }
+
         // The object kit concretizes an instance's super where the instance stands.
         (
             DefT(_, deref!(InstanceT(_))),
@@ -10367,7 +10220,7 @@ fn __flow_impl<'cx>(
             },
         ) if env.is_reaching_collector(collector)
             && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // Stop before following opaque upper bounds, generic bounds, or restrictive placeholders.
+        // Stop before following opaque upper bounds or generic bounds.
         (
             _,
             ConcretizeTData {
@@ -10404,10 +10257,6 @@ fn __flow_impl<'cx>(
         // ***********************************************************
         (GenericT(deref!(GenericTData { bound, .. })), _) => {
             rec_flow(cx, env, trace, (bound, u))?;
-        }
-        // A restrictive check sees a placeholder as `mixed`.
-        (PlaceholderT(data), _) if env.restrictive_placeholders() => {
-            rec_flow(cx, env, trace, (&env.placeholder_bound(data), u))?;
         }
         (
             _,
