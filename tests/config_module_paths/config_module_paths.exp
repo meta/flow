@@ -1,0 +1,171 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:5:24
+
+Cannot resolve module `@app/ui/only_in_src`. [cannot-resolve-module]
+
+   5| import {shadowed} from '@app/ui/only_in_src'; // ERROR: must not fall through from `@app/ui/*` to `@app/*`
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:11:21
+
+Cannot resolve module `@app/does-not-exist`. [cannot-resolve-module]
+
+   11| import missing from '@app/does-not-exist'; // ERROR: cannot-resolve-module
+                           ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:14:1
+
+Cannot cast `fromSrc` to `number` because `"src"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:14:1
+   14| fromSrc as number; // ERROR
+       ^^^^^^^
+
+References:
+   src/main.js:1:23
+    1| export const fromSrc: 'src' = 'src';
+                             ^^^^^ [1]
+   test.js:14:12
+   14| fromSrc as number; // ERROR
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:16:1
+
+Cannot cast `fromFramework` to `number` because `"framework"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:16:1
+   16| fromFramework as number; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   src/framework/fw.js:1:29
+    1| export const fromFramework: 'framework' = 'framework';
+                                   ^^^^^^^^^^^ [1]
+   test.js:16:18
+   16| fromFramework as number; // ERROR
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:18:1
+
+Cannot cast `fromUtils` to `number` because `"utils"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:18:1
+   18| fromUtils as number; // ERROR
+       ^^^^^^^^^
+
+References:
+   src/utils/util.js:1:25
+    1| export const fromUtils: 'utils' = 'utils';
+                               ^^^^^^^ [1]
+   test.js:18:14
+   18| fromUtils as number; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:20:1
+
+Cannot cast `fromUi` to `number` because `"ui"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:20:1
+   20| fromUi as number; // ERROR
+       ^^^^^^
+
+References:
+   ui/Button.js:1:22
+    1| export const fromUi: 'ui' = 'ui';
+                            ^^^^ [1]
+   test.js:20:11
+   20| fromUi as number; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:23:1
+
+Cannot cast `fromExact` to `number` because `"exact"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:23:1
+   23| fromExact as number; // ERROR
+       ^^^^^^^^^
+
+References:
+   src/exact.js:1:25
+    1| export const fromExact: 'exact' = 'exact';
+                               ^^^^^^^ [1]
+   test.js:23:14
+   23| fromExact as number; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:25:1
+
+Cannot cast `styles['btn']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:25:1
+   25| styles['btn'] as number; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   libs/css.js:2:51
+    2|   declare export default {readonly [key: string]: string};
+                                                         ^^^^^^ [1]
+   test.js:25:18
+   25| styles['btn'] as number; // ERROR
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:27:1
+
+Cannot cast `fromNodeModules` to `number` because `"nm"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:27:1
+   27| fromNodeModules as number; // ERROR
+       ^^^^^^^^^^^^^^^
+
+References:
+   node_modules/fallback/pkg.js:1:31
+    1| export const fromNodeModules: 'nm' = 'nm';
+                                     ^^^^ [1]
+   test.js:27:20
+   27| fromNodeModules as number; // ERROR
+                          ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:29:1
+
+Cannot cast `fromCatchall` to `number` because `"catchall"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:29:1
+   29| fromCatchall as number; // ERROR
+       ^^^^^^^^^^^^
+
+References:
+   src/catchall/bare.js:1:28
+    1| export const fromCatchall: 'catchall' = 'catchall';
+                                  ^^^^^^^^^^ [1]
+   test.js:29:17
+   29| fromCatchall as number; // ERROR
+                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:31:1
+
+Cannot cast `fromLocal` to `number` because `"local"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:31:1
+   31| fromLocal as number; // ERROR
+       ^^^^^^^^^
+
+References:
+   local.js:1:25
+    1| export const fromLocal: 'local' = 'local';
+                               ^^^^^^^ [1]
+   test.js:31:14
+   31| fromLocal as number; // ERROR
+                    ^^^^^^ [2]
+
+
+
+Found 11 errors

@@ -93,13 +93,18 @@ impl WildcardModulePattern {
         })
     }
 
+    /// Returns the text matched by `*` if `candidate` matches `prefix*suffix`
+    /// with non-overlapping prefix and suffix.
+    pub fn matched_text<'a>(&self, candidate: &'a str) -> Option<&'a str> {
+        candidate
+            .strip_prefix(self.prefix.as_str())?
+            .strip_suffix(self.suffix.as_str())
+    }
+
     /// Returns whether `candidate` matches `prefix*suffix`, where `*` matches
     /// zero or more characters and `prefix` and `suffix` do not overlap.
     pub fn matches(&self, candidate: &str) -> bool {
-        candidate
-            .strip_prefix(self.prefix.as_str())
-            .and_then(|rest| rest.strip_suffix(self.suffix.as_str()))
-            .is_some()
+        self.matched_text(candidate).is_some()
     }
 
     /// Specificity key for ranking matching wildcard patterns: longest prefix

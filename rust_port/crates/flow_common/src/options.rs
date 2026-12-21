@@ -19,9 +19,44 @@ pub use flow_parser::CommentSyntaxMode;
 use regex::Regex;
 
 use crate::files::FileOptions;
+use crate::flow_import_specifier::WildcardModulePattern;
 use crate::flow_projects::ProjectsOptions;
 use crate::slow_to_check_logging::SlowToCheckLogging;
 use crate::verbose::Verbose;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModulePathPattern {
+    Exact(FlowSmolStr),
+    Wildcard(WildcardModulePattern),
+}
+
+impl ModulePathPattern {
+    pub fn match_specifier<'a>(&self, specifier: &'a str) -> Option<Option<&'a str>> {
+        match self {
+            Self::Exact(exact) => (specifier == exact.as_str()).then_some(None),
+            Self::Wildcard(wildcard) => wildcard.matched_text(specifier).map(Some),
+        }
+    }
+
+    pub fn specificity_rank(&self) -> (u8, usize, usize) {
+        match self {
+            Self::Exact(_) => (1, 0, 0),
+            Self::Wildcard(wildcard) => {
+                let (prefix_len, suffix_len) = wildcard.specificity();
+                (0, prefix_len, suffix_len)
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum ModuleNameMapper {
+    Regex(Regex, String),
+    Path {
+        pattern: ModulePathPattern,
+        target: String,
+    },
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ModuleSystem {
@@ -168,7 +203,7 @@ pub struct Options {
     pub merge_timeout: Option<f64>,
     pub missing_module_generators: Arc<[(Regex, String)]>,
     pub module_system: ModuleSystem,
-    pub module_name_mappers: Arc<[(Regex, String)]>,
+    pub module_name_mappers: Arc<[ModuleNameMapper]>,
     pub modules_are_use_strict: bool,
     pub munge_underscores: bool,
     pub no_array_tuple_view: bool,

@@ -15,6 +15,7 @@ use std::sync::LazyLock;
 use dupe::Dupe;
 use flow_common::files;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
+use flow_common::options::ModuleNameMapper;
 use flow_common::options::ModuleSystem;
 use flow_common::options::Options;
 use flow_common_modulename::HasteModuleInfo;
@@ -95,29 +96,50 @@ fn choose_provider_and_warn_about_duplicates(
 }
 
 fn module_name_candidates(options: &Options, name: &str) -> Vec1<String> {
-    fn map_name(
-        name: &str,
-        expand_project_root_token: impl Fn(&str) -> String,
-        mapped_names: &mut Vec<String>,
-        (regexp, template): &(Regex, String),
-    ) {
-        let new_name = {
-            let result = regexp.replace_all(name, template.as_str());
-            expand_project_root_token(&result)
-        };
-
-        if new_name != name {
-            mapped_names.push(new_name);
-        }
-    }
-
     let mappers = &options.module_name_mappers;
     let root = &options.root;
+    let root_str = root.to_string_lossy();
     let expand_project_root_token = |s: &str| files::expand_project_root_token(root, s);
+
+    let best_path_rank = if !is_relative_or_absolute(name) {
+        mappers
+            .iter()
+            .filter_map(|mapper| match mapper {
+                ModuleNameMapper::Path { pattern, .. }
+                    if pattern.match_specifier(name).is_some() =>
+                {
+                    Some(pattern.specificity_rank())
+                }
+                _ => None,
+            })
+            .max()
+    } else {
+        None
+    };
 
     let mut mapped_names = Vec::new();
     for mapper in mappers.iter() {
-        map_name(name, expand_project_root_token, &mut mapped_names, mapper);
+        match mapper {
+            ModuleNameMapper::Regex(regexp, template) => {
+                let result = regexp.replace_all(name, template.as_str());
+                let new_name = expand_project_root_token(&result);
+                if new_name != name {
+                    mapped_names.push(new_name);
+                }
+            }
+            ModuleNameMapper::Path { pattern, target } => {
+                if best_path_rank == Some(pattern.specificity_rank())
+                    && let Some(matched) = pattern.match_specifier(name)
+                {
+                    let substituted = match matched {
+                        Some(s) => target.replacen('*', s, 1),
+                        None => target.clone(),
+                    };
+                    let expanded = expand_project_root_token(&substituted);
+                    mapped_names.push(files::normalize_path(&root_str, &expanded));
+                }
+            }
+        }
     }
 
     Vec1::from_vec_push(mapped_names, name.to_owned())
@@ -1336,6 +1358,12 @@ mod node {
                         candidate,
                     ) {
                         return Ok(m);
+                    }
+                    if transaction
+                        .discovery()
+                        .is_some_and(|discovery| discovery.has_pending())
+                    {
+                        return Err(None);
                     }
                 }
 

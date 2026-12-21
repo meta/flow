@@ -1,0 +1,13 @@
+[libs]
+libs/css.js
+
+[options]
+all=true
+module.paths='@app/*' -> 'src/*'
+module.paths='@app/*' -> 'src/framework/*'
+module.paths='@app/*' -> '<PROJECT_ROOT>/src/utils/*'
+module.paths='@app/ui/*' -> 'ui/*'
+module.paths='@app/exact' -> 'src/exact.js'
+module.paths='@styles/*' -> 'styles/*.css'
+module.paths='fallback/*' -> 'nonexistent/*'
+module.paths='*' -> 'src/catchall/*'

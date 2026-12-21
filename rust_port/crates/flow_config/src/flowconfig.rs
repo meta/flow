@@ -12,9 +12,13 @@ use std::collections::HashSet;
 use std::hash::DefaultHasher;
 use std::path::Path;
 
+use flow_common::flow_import_specifier::WildcardModulePattern;
+use flow_common::flow_import_specifier::has_multiple_wildcards;
 use flow_common::options::AssertOperator;
 use flow_common::options::CommentSyntaxMode;
 use flow_common::options::LogSaving;
+use flow_common::options::ModuleNameMapper;
+use flow_common::options::ModulePathPattern;
 use flow_common::options::ModuleSystem;
 use flow_common::options::ReactRule;
 use flow_common::options::ReactRuntime;
@@ -208,7 +212,7 @@ pub mod opts {
         pub missing_module_generators: Vec<(Regex, String)>,
         pub module_declaration_dirnames: Vec<String>,
         pub module_file_exts: Vec<FlowSmolStr>,
-        pub module_name_mappers: Vec<(Regex, String)>,
+        pub module_name_mappers: Vec<ModuleNameMapper>,
         pub module_resource_exts: HashSet<FlowSmolStr>,
         pub module_system: ModuleSystem,
         pub modules_are_use_strict: bool,
@@ -1537,7 +1541,7 @@ pub mod opts {
             |(pattern, template)| {
                 let pattern = optparse_regexp(&pattern)?;
                 let template = ocaml_replacement_to_rust(&template);
-                Ok((pattern, template))
+                Ok(ModuleNameMapper::Regex(pattern, template))
             },
             |opts, v| {
                 opts.module_name_mappers.push(v);
@@ -1556,7 +1560,39 @@ pub mod opts {
                 let pattern_str = format!("^\\(.*\\)\\.{}$", regex::escape(&file_ext));
                 let pattern = optparse_regexp(&pattern_str)?;
                 let template = ocaml_replacement_to_rust(&template);
-                Ok((pattern, template))
+                Ok(ModuleNameMapper::Regex(pattern, template))
+            },
+            |opts, v| {
+                opts.module_name_mappers.push(v);
+                Ok(())
+            },
+            None,
+            true,
+            values,
+            config,
+        )
+    }
+
+    fn module_paths_parser(values: RawValues, config: &mut Opts) -> Result<(), OptError> {
+        parse_mapping(
+            |(pattern, target)| {
+                if pattern.is_empty() || target.is_empty() {
+                    return Err("Pattern and target in `module.paths` cannot be empty.".to_string());
+                }
+                if has_multiple_wildcards(&pattern) || has_multiple_wildcards(&target) {
+                    return Err("`module.paths` can contain at most one `*`.".to_string());
+                }
+                if !pattern.contains('*') && target.contains('*') {
+                    return Err(
+                        "Target in `module.paths` cannot contain `*` unless pattern also contains `*`."
+                            .to_string(),
+                    );
+                }
+                let pattern = match WildcardModulePattern::parse(&pattern) {
+                    Some(wildcard) => ModulePathPattern::Wildcard(wildcard),
+                    None => ModulePathPattern::Exact(FlowSmolStr::new(pattern)),
+                };
+                Ok(ModuleNameMapper::Path { pattern, target })
             },
             |opts, v| {
                 opts.module_name_mappers.push(v);
@@ -2529,6 +2565,9 @@ pub mod opts {
             }),
             ("module.name_mapper.extension", |values, config| {
                 name_mapper_extension_parser(values, config)
+            }),
+            ("module.paths", |values, config| {
+                module_paths_parser(values, config)
             }),
             ("module.system", |values, config| {
                 module_system_parser(values, config)
