@@ -18,7 +18,6 @@ fi
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FLOW_DIR="$(realpath "$THIS_DIR/.."/..)"
 REPO_DIR="$(realpath "$FLOW_DIR/../..")"
-RUST_PORT_DIR="$FLOW_DIR/rust_port"
 OUTPUT="$1"
 PROFILE="${FLOW_PARSER_WASM_PROFILE:-release}"
 
@@ -46,11 +45,11 @@ if [[ -d "$INTERNAL_RUST_BIN" ]]; then
 fi
 
 export RUSTC_BOOTSTRAP="${RUSTC_BOOTSTRAP:-1}"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$RUST_PORT_DIR/target}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$FLOW_DIR/target}"
 
 CARGO_CONFIG="$REPO_DIR/third-party/rust/.cargo/config.toml"
 CARGO_ARGS=(
-  --manifest-path "$RUST_PORT_DIR/Cargo.toml"
+  --manifest-path "$FLOW_DIR/Cargo.toml"
   --package flow_parser_wasm
   --target wasm32-unknown-emscripten
   --lib

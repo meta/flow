@@ -55,7 +55,7 @@ Flow-typed JavaScript can use this to generate Flow's syntax tree with annotated
 
 ## Building Flow from source
 
-Flow is written in Rust. GitHub CI builds Flow from the `rust_port` workspace with Rust 1.100.0 and `RUSTC_BOOTSTRAP=1`.
+Flow is written in Rust. GitHub CI builds Flow from the Cargo workspace at the repository root with Rust 1.100.0 and `RUSTC_BOOTSTRAP=1`.
 
 1. Install system dependencies:
 
@@ -69,7 +69,6 @@ Flow is written in Rust. GitHub CI builds Flow from the `rust_port` workspace wi
 2. Build the Rust workspace:
 
     ```sh
-    cd rust_port
     RUSTC_BOOTSTRAP=1 cargo +1.100.0 build
     ```
 

@@ -22,7 +22,7 @@ if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
 fi
 
 version="${tag#v}"
-version_file="rust_port/crates/flow_common/src/flow_version.rs"
+version_file="crates/flow_common/src/flow_version.rs"
 flow_version="$(sed -n 's/^const RELEASE_VERSION: &str = "\([^"]*\)";/\1/p' "$version_file")"
 if [[ "$flow_version" != "$version" ]]; then
   echo "$version_file contains $flow_version, but the version bump commit is for $version" >&2

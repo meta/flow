@@ -31,13 +31,10 @@ jobs:
       with:
         prefix-key: flow-rust-port
     - name: Build Rust port
-      working-directory: rust_port
       run: cargo build
     - name: Test Rust port
-      working-directory: rust_port
       run: cargo test
     - name: Build Rust port binary
-      working-directory: rust_port
       env:
         CARGO_PROFILE_RELEASE_STRIP: 'true'
         CARGO_PROFILE_RELEASE_LTO: fat
@@ -46,7 +43,7 @@ jobs:
     - name: Create artifacts
       run: |-
         mkdir -p bin/rust-port-linux dist/flow
-        cp rust_port/target/release/flow_cli bin/rust-port-linux/flow
+        cp target/release/flow_cli bin/rust-port-linux/flow
         cp bin/rust-port-linux/flow dist/flow/flow
         cd dist && zip -r flow-linux64.zip flow/flow
     - uses: actions/upload-artifact@v4.4.0
@@ -74,9 +71,7 @@ jobs:
       uses: Swatinem/rust-cache@v2
       with:
         prefix-key: flow-rust-port-linux-arm64
-        workspaces: rust_port -> target
     - name: Build Rust port binary
-      working-directory: rust_port
       env:
         CARGO_PROFILE_RELEASE_STRIP: 'true'
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
@@ -86,7 +81,7 @@ jobs:
     - name: Create artifacts
       run: |-
         mkdir -p bin/rust-port-linux-arm64 dist/flow
-        cp rust_port/target/release/flow_cli bin/rust-port-linux-arm64/flow
+        cp target/release/flow_cli bin/rust-port-linux-arm64/flow
         cp bin/rust-port-linux-arm64/flow dist/flow/flow
         cd dist && zip -r flow-linux64-arm64.zip flow/flow
     - uses: actions/upload-artifact@v4.4.0
@@ -117,9 +112,7 @@ jobs:
       uses: Swatinem/rust-cache@v2
       with:
         prefix-key: flow-rust-port-macos-arm64
-        workspaces: rust_port -> target
     - name: Build Rust port binary
-      working-directory: rust_port
       env:
         CARGO_PROFILE_RELEASE_STRIP: 'true'
         CARGO_PROFILE_RELEASE_LTO: fat
@@ -128,7 +121,7 @@ jobs:
     - name: Create artifacts
       run: |-
         mkdir -p bin/rust-port-macos-arm64 dist/flow
-        cp rust_port/target/release/flow_cli bin/rust-port-macos-arm64/flow
+        cp target/release/flow_cli bin/rust-port-macos-arm64/flow
         cp bin/rust-port-macos-arm64/flow dist/flow/flow
         cd dist && zip -r flow-osx-arm64.zip flow/flow
     - uses: actions/upload-artifact@v4.4.0
@@ -156,9 +149,7 @@ jobs:
       uses: Swatinem/rust-cache@v2
       with:
         prefix-key: flow-rust-port-win
-        workspaces: rust_port -> target
     - name: Build Rust port binary
-      working-directory: rust_port
       env:
         CARGO_PROFILE_RELEASE_STRIP: 'true'
         CARGO_PROFILE_RELEASE_LTO: fat
@@ -168,7 +159,7 @@ jobs:
       run: |-
         New-Item -ItemType Directory -Force bin\rust-port-win64
         New-Item -ItemType Directory -Force dist\flow
-        Copy-Item rust_port\target\release\flow_cli.exe bin\rust-port-win64\flow.exe
+        Copy-Item target\release\flow_cli.exe bin\rust-port-win64\flow.exe
         Copy-Item bin\rust-port-win64\flow.exe dist\flow\flow.exe
         Push-Location dist
         Compress-Archive -Path flow -DestinationPath flow-win64.zip -Force

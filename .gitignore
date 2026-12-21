@@ -27,7 +27,7 @@ flow.docdir
 /node_modules/
 /tests/*/*.err
 /bin
-/rust_port/target
+/target
 
 _build
 _site/

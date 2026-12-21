@@ -16,7 +16,7 @@ ROOT="$(dirname "${BASH_SOURCE[0]}")/.."
 
 rm -rf "${OUT_DIR:?}"
 mkdir -p "$OUT_DIR"
-for diff in "$ROOT"/rust_port/crates/flow_flowlib/src/tslib_patches/*.diff; do
+for diff in "$ROOT"/crates/flow_flowlib/src/tslib_patches/*.diff; do
   name="$(basename "$diff" .diff)"
   patch -s -F 0 -o "$OUT_DIR/$name.d.ts" "$ROOT/tslib/$name.d.ts" "$diff"
 done
