@@ -2361,61 +2361,6 @@ pub(super) fn get_builtin_react_typeapp<'cx>(
     ))
 }
 
-/// Specialize a polymorphic class, make an instance of the specialized class.
-pub(super) fn mk_typeapp_instance_annot<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    use_op: UseOp,
-    reason_op: &Reason,
-    reason_tapp: &Reason,
-    from_value: bool,
-    use_desc: Option<bool>,
-    c: &Type,
-    ts: Rc<[Type]>,
-    strictness_kind: TypeStrictnessKind,
-) -> Result<Type, FlowJsException> {
-    let use_desc = use_desc.unwrap_or(false);
-    let collector = type_collector::TypeCollector::create();
-    dispatch::specialize(
-        cx,
-        env,
-        trace.clone(),
-        &Specialization {
-            use_op,
-            reason: reason_op.dupe(),
-            reason2: reason_tapp.dupe(),
-            mode: SpecializeMode::Expand {
-                targs: Some(ts),
-                tout: collector.dupe(),
-            },
-            from_value,
-            strictness_kind,
-        },
-        c,
-    )?;
-    let t = collector
-        .union_opt(reason_tapp.dupe())
-        .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason_tapp));
-    if from_value {
-        Ok(t)
-    } else {
-        let reason_type = type_util::reason_of_t(c);
-        mk_instance_raw(
-            cx,
-            env,
-            None,
-            trace,
-            reason_tapp,
-            use_desc,
-            reason_type,
-            true,
-            &t,
-            strictness_kind,
-        )
-    }
-}
-
 pub(super) fn mk_typeapp_instance<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2499,13 +2444,12 @@ pub(super) fn mk_typeapp_instance_of_poly<'cx>(
     if from_value {
         Ok(t)
     } else {
-        mk_instance_raw(
+        mk_instance_source(
             cx,
             env,
-            None,
+            TypeTKind::InstanceKind,
             Some(trace),
             reason_tapp,
-            false,
             reason_tapp,
             true,
             &t,
@@ -2520,18 +2464,17 @@ pub(super) fn mk_instance<'cx>(
     type_t_kind: Option<TypeTKind>,
     trace: Option<DepthTrace>,
     instance_reason: &Reason,
-    use_desc: bool,
     c: &Type,
 ) -> Result<Type, FlowJsException> {
     // The code being checked writes the reference.
     let strictness_kind = cx.type_strictness_kind();
-    mk_instance_raw(
+    let type_t_kind = type_t_kind.unwrap_or(TypeTKind::InstanceKind);
+    mk_instance_source(
         cx,
         env,
         type_t_kind,
         trace,
         instance_reason,
-        use_desc,
         instance_reason,
         false,
         c,
@@ -2673,38 +2616,6 @@ pub(super) fn value_to_type_reference<'cx>(
         }
     }
     Ok(())
-}
-
-pub(super) fn mk_instance_raw<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    type_t_kind: Option<TypeTKind>,
-    trace: Option<DepthTrace>,
-    instance_reason: &Reason,
-    use_desc: bool,
-    reason_type: &Reason,
-    from_typeapp: bool,
-    c: &Type,
-    strictness_kind: TypeStrictnessKind,
-) -> Result<Type, FlowJsException> {
-    // Make an annotation
-    let type_t_kind = type_t_kind.unwrap_or(TypeTKind::InstanceKind);
-    let source = mk_instance_source(
-        cx,
-        env,
-        type_t_kind,
-        trace,
-        instance_reason,
-        reason_type,
-        from_typeapp,
-        c,
-        strictness_kind,
-    )?;
-    Ok(Type::new(TypeInner::AnnotT(
-        instance_reason.dupe(),
-        source,
-        use_desc,
-    )))
 }
 
 pub(super) fn instance_lookup_kind<'cx>(
@@ -2854,12 +2765,11 @@ pub(super) fn get_builtin_type<'cx>(
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     reason: &Reason,
-    use_desc: Option<bool>,
+    _use_desc: Option<bool>,
     x: &str,
 ) -> Result<Type, FlowJsException> {
     let t = flow_js_utils::lookup_builtin_type_with_env(cx, env, x, reason.dupe());
-    let use_desc = use_desc.unwrap_or(false);
-    mk_instance(cx, env, None, trace, reason, use_desc, &t)
+    mk_instance(cx, env, None, trace, reason, &t)
 }
 
 pub(super) fn get_builtin_react_type<'cx>(
@@ -2867,7 +2777,7 @@ pub(super) fn get_builtin_react_type<'cx>(
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     reason: &Reason,
-    use_desc: Option<bool>,
+    _use_desc: Option<bool>,
     purpose: ExpectedModulePurpose,
 ) -> Result<Type, FlowJsException> {
     let t = flow_js_utils::import_export_utils::get_implicitly_imported_react_type_with_env(
@@ -2877,8 +2787,7 @@ pub(super) fn get_builtin_react_type<'cx>(
         &|cx, reason, t| singleton_concretize_type_for_imports_exports(cx, env, trace, &reason, &t),
         purpose,
     )?;
-    let use_desc = use_desc.unwrap_or(false);
-    mk_instance(cx, env, None, trace, reason, use_desc, &t)
+    mk_instance(cx, env, None, trace, reason, &t)
 }
 
 /// Flows with `flow` what a render type of structural type `t` renders, out of the renders world:
@@ -4073,11 +3982,8 @@ pub(super) fn singleton_concrete_type<'cx>(
 // [evaluate_type_destructor_] so a resolved tvar is evaluated once to an
 // annotation rather than getting a bound on both sides.
 pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
+    let t = cx.find_resolved_open_t(t).into_type();
     match t.deref() {
-        TypeInner::OpenT(tvar) => {
-            let resolved_t = cx.resolve_tvar(tvar.id() as i32);
-            drop_resolved(cx, &resolved_t)
-        }
         TypeInner::GenericT(
             deref!(GenericTData {
                 reason,
@@ -4086,17 +3992,17 @@ pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
                 bound,
                 no_infer,
             }),
-        ) if let TypeInner::OpenT(tvar) = bound.deref() => {
-            let resolved_t = cx.resolve_tvar(tvar.id() as i32);
+        ) if matches!(bound.deref(), TypeInner::OpenT(_)) => {
+            let bound = cx.find_resolved_open_t(bound).into_type();
             Type::new(TypeInner::GenericT(Box::new(GenericTData {
                 reason: reason.dupe(),
                 name: name.dupe(),
                 id: g_id.clone(),
-                bound: drop_resolved(cx, &resolved_t),
+                bound,
                 no_infer: *no_infer,
             })))
         }
-        _ => t.dupe(),
+        _ => t,
     }
 }
 

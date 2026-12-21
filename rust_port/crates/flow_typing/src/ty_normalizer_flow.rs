@@ -133,7 +133,7 @@ impl NormalizerInput for FlowInput {
         targs: &[Type],
         strictness_kind: TypeStrictnessKind,
     ) -> Result<A, Error> {
-        let t = flow_js::mk_typeapp_instance_annot_non_speculating(
+        let t = flow_js::mk_typeapp_instance_non_speculating(
             env.cx,
             unknown_use(),
             &reason,

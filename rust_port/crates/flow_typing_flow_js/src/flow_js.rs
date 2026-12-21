@@ -392,34 +392,6 @@ impl FlowJs {
         helpers::filter_optional(cx, env, trace, reason, t)
     }
 
-    pub(super) fn mk_typeapp_instance_annot_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        use_op: UseOp,
-        reason_op: &Reason,
-        reason_tapp: &Reason,
-        from_value: bool,
-        use_desc: Option<bool>,
-        t: &Type,
-        targs: Rc<[Type]>,
-        strictness_kind: TypeStrictnessKind,
-    ) -> Result<Type, FlowJsException> {
-        helpers::mk_typeapp_instance_annot(
-            cx,
-            env,
-            trace,
-            use_op,
-            reason_op,
-            reason_tapp,
-            from_value,
-            use_desc,
-            t,
-            targs,
-            strictness_kind,
-        )
-    }
-
     pub(super) fn mk_typeapp_instance_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -2406,31 +2378,6 @@ pub fn unify_with_env<'cx>(
     FlowJs::unify_with_env(cx, env, use_op, UnifyCause::Uncategorized, t1, t2)
 }
 
-fn mk_typeapp_instance_annot_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    use_op: UseOp,
-    reason_op: &Reason,
-    reason_tapp: &Reason,
-    from_value: bool,
-    c: &Type,
-    ts: Rc<[Type]>,
-    strictness_kind: TypeStrictnessKind,
-) -> Result<Type, FlowJsException> {
-    FlowJs::mk_typeapp_instance_annot_with_env(
-        cx,
-        env,
-        None,
-        use_op,
-        reason_op,
-        reason_tapp,
-        from_value,
-        None,
-        c,
-        ts,
-        strictness_kind,
-    )
-}
 fn mk_type_destructor_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2771,7 +2718,7 @@ pub fn specialize_non_speculating<'cx>(
     flow_js_utils::flow_js_result_to_job_error(result)
 }
 
-pub fn mk_typeapp_instance_annot_non_speculating<'cx>(
+pub fn mk_typeapp_instance_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     use_op: UseOp,
     reason_op: &Reason,
@@ -2781,9 +2728,10 @@ pub fn mk_typeapp_instance_annot_non_speculating<'cx>(
     ts: Rc<[Type]>,
     strictness_kind: TypeStrictnessKind,
 ) -> Result<Type, JobError> {
-    flow_js_utils::flow_js_result_to_job_error(mk_typeapp_instance_annot_with_env(
+    flow_js_utils::flow_js_result_to_job_error(FlowJs::mk_typeapp_instance_with_env(
         cx,
         &FlowJsEnv::entry(),
+        None,
         use_op,
         reason_op,
         reason_tapp,

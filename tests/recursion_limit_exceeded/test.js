@@ -198,8 +198,9 @@ type U4 = U3;
 type U5 = U4;
 type U6 = U5;
 type U7 = U6;
+type InterLimit = LimitEnum & U7;
 
-function enumSwitchInterLimit(x: LimitEnum & U7): number { // ok: exhaustive over LimitEnum
+function enumSwitchInterLimit(x: InterLimit): number { // ok: exhaustive over LimitEnum
   switch (x) {
     case LimitEnum.A:
       return 1;

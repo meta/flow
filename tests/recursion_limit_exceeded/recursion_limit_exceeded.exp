@@ -429,22 +429,22 @@ References:
                  ^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:202:31
+Error --------------------------------------------------------------------------------------------------- test.js:201:31
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   202| function enumSwitchInterLimit(x: LimitEnum & U7): number { // ok: exhaustive over LimitEnum
+   201| type InterLimit = LimitEnum & U7;
+                                      ^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:203:31
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   203| function enumSwitchInterLimit(x: InterLimit): number { // ok: exhaustive over LimitEnum
                                       ^
-
-
-Error --------------------------------------------------------------------------------------------------- test.js:202:46
-
-The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
-with `as any as TargetType` to bypass the check. [RecursionLimitError]
-
-   202| function enumSwitchInterLimit(x: LimitEnum & U7): number { // ok: exhaustive over LimitEnum
-                                                     ^^
 
 
 Warning --------------------------------------------------------------------------------------------------- test.js:14:1

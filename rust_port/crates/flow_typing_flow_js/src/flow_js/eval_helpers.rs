@@ -30,7 +30,7 @@ use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::type_collector::TypeCollector;
 
 // Disambiguate helpers vs mod re-exports
-use super::helpers::mk_typeapp_instance_annot;
+use super::helpers::mk_typeapp_instance;
 use super::helpers::*;
 use super::*;
 use crate::intersection_kit::Normalization;
@@ -1807,7 +1807,7 @@ fn eval_destructor_inner<'cx>(
                 reason.dupe(),
                 Rc::new(d.clone()),
             ));
-            let specialized_t = mk_typeapp_instance_annot(
+            let specialized_t = mk_typeapp_instance(
                 cx,
                 env,
                 Some(trace),
@@ -1815,7 +1815,6 @@ fn eval_destructor_inner<'cx>(
                 reason,
                 reason_tapp,
                 *from_value,
-                None,
                 c,
                 targs.dupe(),
                 *strictness_kind,
@@ -1863,7 +1862,7 @@ fn eval_destructor_inner<'cx>(
                 reason.dupe(),
                 Rc::new(d.clone()),
             ));
-            let specialized_t = mk_typeapp_instance_annot(
+            let specialized_t = mk_typeapp_instance(
                 cx,
                 env,
                 Some(trace),
@@ -1871,7 +1870,6 @@ fn eval_destructor_inner<'cx>(
                 reason,
                 reason_tapp,
                 *from_value,
-                None,
                 c,
                 targs.dupe(),
                 *strictness_kind,

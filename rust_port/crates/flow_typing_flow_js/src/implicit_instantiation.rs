@@ -912,7 +912,7 @@ fn check_instantiation<'cx>(
     let instance = |cx: &mut Context<'cx>, targs: &[Type]| {
         // The call being checked instantiates the definition.
         let strictness_kind = cx.type_strictness_kind();
-        FlowJs::mk_typeapp_instance_annot_with_env(
+        FlowJs::mk_typeapp_instance_with_env(
             cx,
             env,
             None,
@@ -920,7 +920,6 @@ fn check_instantiation<'cx>(
             reason_op,
             reason_tapp,
             true,
-            None,
             &check.lhs,
             targs.iter().duped().collect(),
             strictness_kind,

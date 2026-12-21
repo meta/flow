@@ -996,9 +996,10 @@ fn addr(t: &Type) -> usize {
 
 impl<'cx> flow_js::Concretizer<'cx> for Walker<'_> {
     fn should_evaluate(&self, head: &Type) -> bool {
-        // Follow annotations one step at a time so each destructor is checked before
+        // Follow indirections one step at a time so each destructor is checked before
         // evaluation can replace a marker with its bound.
-        !matches!(head.deref(), TypeInner::AnnotT(..)) && !self.reaches_marker(head)
+        !matches!(head.deref(), TypeInner::OpenT(_) | TypeInner::AnnotT(..))
+            && !self.reaches_marker(head)
     }
 }
 

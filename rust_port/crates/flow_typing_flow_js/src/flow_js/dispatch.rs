@@ -75,7 +75,6 @@ use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use super::InstanceT;
 use super::any_helpers::*;
 use super::get_prop_helpers::*;
-use super::helpers::mk_typeapp_instance_annot;
 use super::helpers::*;
 use super::instantiation_helpers::*;
 use super::multi_arg_helpers::*;
@@ -9686,7 +9685,7 @@ fn __flow_impl<'cx>(
             // (especially EvalT from type sig), so we defend it again here.
             if !u.seen.contains(&tvar_id) {
                 u.seen.insert(tvar_id);
-                let u = tvar.implicit_type_param().map(|_| {
+                let u_mod = tvar.implicit_type_param().map(|_| {
                     Box::new(type_util::mod_use_op_of_use_t(
                         |op| {
                             UseOp::frame(
@@ -9697,8 +9696,18 @@ fn __flow_impl<'cx>(
                         u,
                     ))
                 });
-                let l = cx.resolve_tvar(tvar_id);
-                return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
+                let resolved = cx.resolve_tvar(tvar_id);
+                let resolved = if tvar.implicit_type_param().is_none() && visitor.should_evaluate(l)
+                {
+                    helpers::eval_top_level_eval_t(cx, env, trace, Some(&u.seen), resolved)?
+                } else {
+                    resolved
+                };
+                return Ok(Some(TailCall::RecFlow(
+                    resolved,
+                    u_mod,
+                    DepthTrace::rec_trace(trace),
+                )));
             }
         }
         (
@@ -9913,7 +9922,7 @@ fn __flow_impl<'cx>(
                     targs,
                 )
             {
-                let t = mk_typeapp_instance_annot(
+                let t = mk_typeapp_instance(
                     cx,
                     &env,
                     Some(trace),
@@ -9921,7 +9930,6 @@ fn __flow_impl<'cx>(
                     &reason_op,
                     reason_tapp,
                     *from_value,
-                    None,
                     type_,
                     targs.dupe(),
                     *strictness_kind,
