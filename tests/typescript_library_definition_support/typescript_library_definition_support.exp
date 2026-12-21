@@ -117,12 +117,12 @@ References:
                         ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:20:7
+Error ----------------------------------------------------------------------------------------------------- test.js:24:7
 
 Cannot call `greet` with `42` bound to `name` because `42` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:20:7
-   20| greet(42) as string; // ERROR — number not string
+   test.js:24:7
+   24| greet(42) as string; // ERROR — number not string
              ^^ [1]
 
 References:
@@ -131,12 +131,12 @@ References:
                                            ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:26:9
+Error ----------------------------------------------------------------------------------------------------- test.js:30:9
 
 Cannot call `compute` with `"x"` bound to `x` because `"x"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:26:9
-   26| compute("x") as number; // ERROR — string not number
+   test.js:30:9
+   30| compute("x") as number; // ERROR — string not number
                ^^^ [1]
 
 References:
@@ -145,12 +145,12 @@ References:
                                           ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:28:7
+Error ----------------------------------------------------------------------------------------------------- test.js:32:7
 
 Cannot call `jsxFn` with `"x"` bound to `x` because `"x"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:28:7
-   28| jsxFn("x") as number; // ERROR — string not number
+   test.js:32:7
+   32| jsxFn("x") as number; // ERROR — string not number
              ^^^ [1]
 
 References:
@@ -159,12 +159,12 @@ References:
                                         ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:30:6
+Error ----------------------------------------------------------------------------------------------------- test.js:34:6
 
 Cannot call `tsFn` with `"x"` bound to `x` because `"x"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:30:6
-   30| tsFn("x") as number; // ERROR — string not number
+   test.js:34:6
+   34| tsFn("x") as number; // ERROR — string not number
             ^^^ [1]
 
 References:
@@ -173,12 +173,12 @@ References:
                                        ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:32:7
+Error ----------------------------------------------------------------------------------------------------- test.js:36:7
 
 Cannot call `tsxFn` with `"x"` bound to `x` because `"x"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:32:7
-   32| tsxFn("x") as number; // ERROR — string not number
+   test.js:36:7
+   36| tsxFn("x") as number; // ERROR — string not number
              ^^^ [1]
 
 References:
@@ -187,12 +187,12 @@ References:
                                         ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:34:7
+Error ----------------------------------------------------------------------------------------------------- test.js:38:7
 
 Cannot call `mtsFn` with `"x"` bound to `x` because `"x"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:34:7
-   34| mtsFn("x") as number; // ERROR — string not number
+   test.js:38:7
+   38| mtsFn("x") as number; // ERROR — string not number
              ^^^ [1]
 
 References:
@@ -201,12 +201,12 @@ References:
                                         ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:36:7
+Error ----------------------------------------------------------------------------------------------------- test.js:40:7
 
 Cannot call `ctsFn` with `"x"` bound to `x` because `"x"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:36:7
-   36| ctsFn("x") as number; // ERROR — string not number
+   test.js:40:7
+   40| ctsFn("x") as number; // ERROR — string not number
              ^^^ [1]
 
 References:
@@ -215,209 +215,278 @@ References:
                                         ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:40:1
+Error ----------------------------------------------------------------------------------------------------- test.js:44:1
 
 Cannot cast `value` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:40:1
-   40| value as string; // ERROR — number not string (d.ts says number)
+   test.js:44:1
+   44| value as string; // ERROR — number not string (d.ts says number)
        ^^^^^
 
 References:
    node_modules/my-lib-shadow/index.d.ts:1:29
     1| export declare const value: number;
                                    ^^^^^^ [1]
-   test.js:40:10
-   40| value as string; // ERROR — number not string (d.ts says number)
+   test.js:44:10
+   44| value as string; // ERROR — number not string (d.ts says number)
                 ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:48:1
+Error ----------------------------------------------------------------------------------------------------- test.js:52:1
 
 Cannot cast `foo` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:48:1
-   48| foo as string; // ERROR — number not string (types.d.ts says number)
+   test.js:52:1
+   52| foo as string; // ERROR — number not string (types.d.ts says number)
        ^^^
 
 References:
    node_modules/pkg-with-types/types.d.ts:1:27
     1| export declare const foo: number;
                                  ^^^^^^ [1]
-   test.js:48:8
-   48| foo as string; // ERROR — number not string (types.d.ts says number)
+   test.js:52:8
+   52| foo as string; // ERROR — number not string (types.d.ts says number)
               ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:52:1
+Error ----------------------------------------------------------------------------------------------------- test.js:56:1
 
 Cannot cast `bar` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:52:1
-   52| bar as string; // ERROR — number not string (types.d.ts says number)
+   test.js:56:1
+   56| bar as string; // ERROR — number not string (types.d.ts says number)
        ^^^
 
 References:
    node_modules/pkg-with-typings/types.d.ts:1:27
     1| export declare const bar: number;
                                  ^^^^^^ [1]
-   test.js:52:8
-   52| bar as string; // ERROR — number not string (types.d.ts says number)
+   test.js:56:8
+   56| bar as string; // ERROR — number not string (types.d.ts says number)
               ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:56:1
+Error ----------------------------------------------------------------------------------------------------- test.js:60:1
 
 Cannot cast `baz` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:56:1
-   56| baz as string; // ERROR — number not string (types.d.ts says number)
+   test.js:60:1
+   60| baz as string; // ERROR — number not string (types.d.ts says number)
        ^^^
 
 References:
    node_modules/pkg-with-exports-types/types.d.ts:1:27
     1| export declare const baz: number;
                                  ^^^^^^ [1]
-   test.js:56:8
-   56| baz as string; // ERROR — number not string (types.d.ts says number)
+   test.js:60:8
+   60| baz as string; // ERROR — number not string (types.d.ts says number)
               ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:60:1
+Error ----------------------------------------------------------------------------------------------------- test.js:64:1
 
 Cannot cast `qux` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:60:1
-   60| qux as string; // ERROR — number not string (exports types.d.ts says number)
+   test.js:64:1
+   64| qux as string; // ERROR — number not string (exports types.d.ts says number)
        ^^^
 
 References:
    node_modules/pkg-with-exports-and-types/types.d.ts:1:27
     1| export declare const qux: number;
                                  ^^^^^^ [1]
-   test.js:60:8
-   60| qux as string; // ERROR — number not string (exports types.d.ts says number)
+   test.js:64:8
+   64| qux as string; // ERROR — number not string (exports types.d.ts says number)
               ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:64:1
+Error ----------------------------------------------------------------------------------------------------- test.js:68:1
 
 Cannot cast `val` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:64:1
-   64| val as string; // ERROR — number not string (index.d.ts says number)
+   test.js:68:1
+   68| val as string; // ERROR — number not string (index.d.ts says number)
        ^^^
 
 References:
    node_modules/pkg-with-types-extensionless/index.d.ts:1:27
     1| export declare const val: number;
                                  ^^^^^^ [1]
-   test.js:64:8
-   64| val as string; // ERROR — number not string (index.d.ts says number)
+   test.js:68:8
+   68| val as string; // ERROR — number not string (index.d.ts says number)
               ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:68:1
+Error ----------------------------------------------------------------------------------------------------- test.js:72:1
 
 Cannot cast `nested` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:68:1
-   68| nested as string; // ERROR — number not string (types.d.ts says number)
+   test.js:72:1
+   72| nested as string; // ERROR — number not string (types.d.ts says number)
        ^^^^^^
 
 References:
    node_modules/pkg-with-nested-export-types/types.d.ts:1:30
     1| export declare const nested: number;
                                     ^^^^^^ [1]
-   test.js:68:11
-   68| nested as string; // ERROR — number not string (types.d.ts says number)
+   test.js:72:11
+   72| nested as string; // ERROR — number not string (types.d.ts says number)
                  ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:72:1
+Error ----------------------------------------------------------------------------------------------------- test.js:76:1
 
 Cannot cast `mtsVal` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:72:1
-   72| mtsVal as string; // ERROR — number not string (types.d.mts says number)
+   test.js:76:1
+   76| mtsVal as string; // ERROR — number not string (types.d.mts says number)
        ^^^^^^
 
 References:
    node_modules/pkg-with-nested-export-types-mts/types.d.mts:1:30
     1| export declare const mtsVal: number;
                                     ^^^^^^ [1]
-   test.js:72:11
-   72| mtsVal as string; // ERROR — number not string (types.d.mts says number)
+   test.js:76:11
+   76| mtsVal as string; // ERROR — number not string (types.d.mts says number)
                  ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:76:1
+Error ----------------------------------------------------------------------------------------------------- test.js:80:1
 
 Cannot cast `ctsVal` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:76:1
-   76| ctsVal as string; // ERROR — number not string (types.d.cts says number)
+   test.js:80:1
+   80| ctsVal as string; // ERROR — number not string (types.d.cts says number)
        ^^^^^^
 
 References:
    node_modules/pkg-with-nested-export-types-cts/types.d.cts:1:30
     1| export declare const ctsVal: number;
                                     ^^^^^^ [1]
-   test.js:76:11
-   76| ctsVal as string; // ERROR — number not string (types.d.cts says number)
+   test.js:80:11
+   80| ctsVal as string; // ERROR — number not string (types.d.cts says number)
                  ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:80:1
+Error ----------------------------------------------------------------------------------------------------- test.js:84:1
 
 Cannot cast `exportNoTypesCond` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:80:1
-   80| exportNoTypesCond as string; // ERROR — number not string (index.d.ts says number)
+   test.js:84:1
+   84| exportNoTypesCond as string; // ERROR — number not string (index.d.ts says number)
        ^^^^^^^^^^^^^^^^^
 
 References:
    node_modules/pkg-exports-no-types-cond/index.d.ts:1:41
     1| export declare const exportNoTypesCond: number;
                                                ^^^^^^ [1]
-   test.js:80:22
-   80| exportNoTypesCond as string; // ERROR — number not string (index.d.ts says number)
+   test.js:84:22
+   84| exportNoTypesCond as string; // ERROR — number not string (index.d.ts says number)
                             ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:84:1
+Error ----------------------------------------------------------------------------------------------------- test.js:88:1
 
 Cannot cast `mainDts` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:84:1
-   84| mainDts as string; // ERROR — number not string (index.d.ts says number)
+   test.js:88:1
+   88| mainDts as string; // ERROR — number not string (index.d.ts says number)
        ^^^^^^^
 
 References:
    node_modules/pkg-main-dts-counterpart/lib/index.d.ts:1:31
     1| export declare const mainDts: number;
                                      ^^^^^^ [1]
-   test.js:84:12
-   84| mainDts as string; // ERROR — number not string (index.d.ts says number)
+   test.js:88:12
+   88| mainDts as string; // ERROR — number not string (index.d.ts says number)
                   ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:88:1
+Error ----------------------------------------------------------------------------------------------------- test.js:92:1
 
 Cannot cast `exportMjsDts` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:88:1
-   88| exportMjsDts as string; // ERROR — number not string (index.d.mts says number)
+   test.js:92:1
+   92| exportMjsDts as string; // ERROR — number not string (index.d.mts says number)
        ^^^^^^^^^^^^
 
 References:
    node_modules/pkg-exports-mjs-dts/index.d.mts:1:36
     1| export declare const exportMjsDts: number;
                                           ^^^^^^ [1]
-   test.js:88:17
-   88| exportMjsDts as string; // ERROR — number not string (index.d.mts says number)
+   test.js:92:17
+   92| exportMjsDts as string; // ERROR — number not string (index.d.mts says number)
                        ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:96:1
 
-Found 27 errors
+Cannot cast `widget` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:96:1
+   96| widget as string; // ERROR — number not string (widget.js.flow says number)
+       ^^^^^^
+
+References:
+   node_modules/pkg-with-ignored-export-types/dist/widget.js.flow:2:28
+    2| declare export var widget: number;
+                                  ^^^^^^ [1]
+   test.js:96:11
+   96| widget as string; // ERROR — number not string (widget.js.flow says number)
+                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:99:1
+
+Cannot cast `nestedFallback` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:99:1
+   99| nestedFallback as string; // ERROR — number not string (nested.js.flow says number)
+       ^^^^^^^^^^^^^^
+
+References:
+   node_modules/pkg-with-ignored-export-types/dist/nested.js.flow:2:36
+    2| declare export var nestedFallback: number;
+                                          ^^^^^^ [1]
+   test.js:99:19
+   99| nestedFallback as string; // ERROR — number not string (nested.js.flow says number)
+                         ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:102:1
+
+Cannot cast `nestedTypesFallback` to `string` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:102:1
+   102| nestedTypesFallback as string; // ERROR — number not string (nested_types.js.flow says number)
+        ^^^^^^^^^^^^^^^^^^^
+
+References:
+   node_modules/pkg-with-ignored-export-types/dist/nested_types.js.flow:2:41
+     2| declare export var nestedTypesFallback: number;
+                                                ^^^^^^ [1]
+   test.js:102:24
+   102| nestedTypesFallback as string; // ERROR — number not string (nested_types.js.flow says number)
+                               ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:105:1
+
+Cannot cast `wildItem` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:105:1
+   105| wildItem as string; // ERROR — number not string (item.js.flow says number)
+        ^^^^^^^^
+
+References:
+   node_modules/pkg-with-ignored-export-types/dist/item.js.flow:2:30
+     2| declare export var wildItem: number;
+                                     ^^^^^^ [1]
+   test.js:105:13
+   105| wildItem as string; // ERROR — number not string (item.js.flow says number)
+                    ^^^^^^ [2]
+
+
+
+Found 31 errors

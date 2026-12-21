@@ -44,3 +44,8 @@ import nestedConditions from "nested-conditions";
 
 nestedConditions as empty;
 
+import unmatchedNull from "null-condition/unmatched-null";
+import matchedNull from "null-condition/matched-null";
+
+unmatchedNull as empty;
+

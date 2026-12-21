@@ -772,7 +772,7 @@ impl<'a> Discovery<'a> {
         }
         let entry = self.get_probe_entry(&normalized_path, linked, false);
         if let Some((file, provider)) = self.choose_candidate(&entry, logical, linked) {
-            if phantom_acc.is_some() && self.reader().get_parse(&file).is_none() {
+            if self.reader().get_parse(&file).is_none() {
                 *self.pending.borrow_mut() = Some(file);
             }
             return Some(provider);

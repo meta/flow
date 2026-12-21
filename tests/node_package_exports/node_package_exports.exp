@@ -222,5 +222,30 @@ References:
                            ^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------------- main.js:48:25
 
-Found 14 errors
+Cannot resolve module `null-condition/matched-null`. [cannot-resolve-module]
+
+   48| import matchedNull from "null-condition/matched-null";
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- main.js:50:1
+
+Cannot cast `unmatchedNull` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   main.js:50:1
+   50| unmatchedNull as empty;
+       ^^^^^^^^^^^^^
+
+References:
+   flow_modules/null-condition/ok.js:1:16
+    1| export default 42;
+                      ^^ [1]
+   main.js:50:18
+   50| unmatchedNull as empty;
+                        ^^^^^ [2]
+
+
+
+Found 16 errors

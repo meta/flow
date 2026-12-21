@@ -6,6 +6,7 @@
  */
 
 use std::collections::HashMap;
+use std::ops::ControlFlow;
 use std::ops::Deref;
 
 use dupe::Dupe;
@@ -39,11 +40,12 @@ impl PackageExports {
         PackageExports::create(subpaths)
     }
 
-    fn resolve_wildcard_package(
+    fn resolve_wildcard_package<T>(
         &self,
         subpath: &str,
-        conditions: &[FlowSmolStr],
-    ) -> Option<FlowSmolStr> {
+        conditions: &[impl AsRef<str>],
+        try_resolve: impl FnMut(&str) -> ControlFlow<Option<T>>,
+    ) -> Option<T> {
         let mut expansion_keys: Vec<&FlowSmolStr> = self
             .subpaths
             .keys()
@@ -51,17 +53,26 @@ impl PackageExports {
             .collect();
         expansion_keys.sort_by(|a, b| pattern_key_compare(a, b));
 
-        resolve_matched_wildcard_path(&self.subpaths, conditions, subpath, &expansion_keys)
+        resolve_matched_wildcard_path(
+            &self.subpaths,
+            conditions,
+            subpath,
+            &expansion_keys,
+            try_resolve,
+        )
     }
 
-    pub fn resolve_package(
+    pub fn resolve_package<T>(
         &self,
         subpath: &str,
-        conditions: &[FlowSmolStr],
-    ) -> Option<FlowSmolStr> {
+        conditions: &[impl AsRef<str>],
+        try_resolve: impl FnMut(&str) -> ControlFlow<Option<T>>,
+    ) -> Option<T> {
         match self.subpaths.get(subpath) {
-            Some(condition_map) => condition_map.resolve_package_target(None, conditions),
-            None => self.resolve_wildcard_package(subpath, conditions),
+            Some(condition_map) => {
+                condition_map.resolve_package_target(None, conditions, try_resolve)
+            }
+            None => self.resolve_wildcard_package(subpath, conditions, try_resolve),
         }
     }
 
@@ -103,12 +114,13 @@ fn pattern_key_compare(a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
-fn resolve_matched_wildcard_path(
+fn resolve_matched_wildcard_path<T>(
     subpath_map: &HashMap<FlowSmolStr, ExportConditionMap>,
-    conditions: &[FlowSmolStr],
+    conditions: &[impl AsRef<str>],
     match_key: &str,
     expansion_keys: &[&FlowSmolStr],
-) -> Option<FlowSmolStr> {
+    try_resolve: impl FnMut(&str) -> ControlFlow<Option<T>>,
+) -> Option<T> {
     for expansion_key in expansion_keys {
         if let Some(pattern_base_index) = expansion_key.find('*') {
             let pattern_base = &expansion_key[..pattern_base_index];
@@ -124,7 +136,11 @@ fn resolve_matched_wildcard_path(
                         let pattern_match =
                             &match_key[pattern_base.len()..match_key.len() - pattern_trailer.len()];
 
-                        return target.resolve_package_target(Some(pattern_match), conditions);
+                        return target.resolve_package_target(
+                            Some(pattern_match),
+                            conditions,
+                            try_resolve,
+                        );
                     }
                 }
             }

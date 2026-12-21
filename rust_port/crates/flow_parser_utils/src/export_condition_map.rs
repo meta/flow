@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::ops::ControlFlow;
 use std::ops::Deref;
 
 use dupe::Dupe;
@@ -45,12 +46,21 @@ impl ExportConditionMap {
         ExportConditionMap::create_from_shorthand_value(ConditionValue::Path(path))
     }
 
-    pub fn resolve_package_target(
+    pub fn resolve_package_target<T>(
         &self,
         pattern_match: Option<&str>,
-        valid_conditions: &[FlowSmolStr],
-    ) -> Option<FlowSmolStr> {
-        pick_target(valid_conditions, pattern_match, &self.conditions)
+        valid_conditions: &[impl AsRef<str>],
+        mut try_resolve: impl FnMut(&str) -> ControlFlow<Option<T>>,
+    ) -> Option<T> {
+        match pick_target(
+            valid_conditions,
+            pattern_match,
+            &self.conditions,
+            &mut try_resolve,
+        ) {
+            ControlFlow::Break(result) => result,
+            ControlFlow::Continue(()) => None,
+        }
     }
 
     pub fn parse(expr: &ast::expression::Expression<Loc, Loc>) -> Option<Self> {
@@ -70,45 +80,47 @@ impl ExportConditionMap {
     }
 }
 
-fn is_targeted_condition(valid_conditions: &[FlowSmolStr], candidate_condition: &str) -> bool {
+fn is_targeted_condition(valid_conditions: &[impl AsRef<str>], candidate_condition: &str) -> bool {
     valid_conditions
         .iter()
-        .any(|c| c.as_str() == candidate_condition)
+        .any(|c| c.as_ref() == candidate_condition)
         || candidate_condition == "default"
 }
 
-fn pick_target(
-    valid_conditions: &[FlowSmolStr],
+fn pick_target<T>(
+    valid_conditions: &[impl AsRef<str>],
     pattern_match: Option<&str>,
     conditions: &[(FlowSmolStr, ConditionValue)],
-) -> Option<FlowSmolStr> {
+    try_resolve: &mut impl FnMut(&str) -> ControlFlow<Option<T>>,
+) -> ControlFlow<Option<T>> {
     for (candidate_condition, value) in conditions {
+        if !is_targeted_condition(valid_conditions, candidate_condition.as_str()) {
+            continue;
+        }
         match value {
             ConditionValue::Null => {
-                return None;
+                return ControlFlow::Break(None);
             }
             ConditionValue::Nested(child_condition_map) => {
-                if is_targeted_condition(valid_conditions, candidate_condition.as_str()) {
-                    if let Some(t) =
-                        pick_target(valid_conditions, pattern_match, child_condition_map)
-                    {
-                        return Some(t);
-                    }
-                }
+                pick_target(
+                    valid_conditions,
+                    pattern_match,
+                    child_condition_map,
+                    try_resolve,
+                )?;
             }
-            ConditionValue::Path(target_path) => {
-                if is_targeted_condition(valid_conditions, candidate_condition.as_str()) {
-                    return Some(match pattern_match {
-                        Some(pattern_match) => {
-                            FlowSmolStr::new(target_path.replacen('*', pattern_match, 1))
-                        }
-                        None => target_path.clone(),
-                    });
+            ConditionValue::Path(target_path) => match pattern_match {
+                Some(pattern_match) => {
+                    let resolved_path = target_path.replacen('*', pattern_match, 1);
+                    try_resolve(&resolved_path)?;
                 }
-            }
+                None => {
+                    try_resolve(target_path.as_str())?;
+                }
+            },
         }
     }
-    None
+    ControlFlow::Continue(())
 }
 
 fn parse_condition_property_value(

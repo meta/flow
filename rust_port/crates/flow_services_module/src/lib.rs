@@ -267,6 +267,7 @@ trait ModuleSystemSig {
 
 mod node {
     use std::collections::BTreeSet;
+    use std::ops::ControlFlow;
     use std::path::Path;
     use std::sync::Arc;
 
@@ -276,6 +277,7 @@ mod node {
     use flow_common::options::Options;
     use flow_common_modulename::Modulename;
     use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+    use flow_parser::file_key;
     use flow_parser::file_key::FileKey;
     use flow_parser_utils::package_json::PackageJson;
     use vec1::Vec1;
@@ -454,11 +456,6 @@ mod node {
     ) -> Option<Dependency> {
         let subpath = subpath.unwrap_or(".");
         let file_options = &options.file_options;
-        let export_conditions: Vec<FlowSmolStr> = options
-            .node_package_export_conditions
-            .iter()
-            .map(FlowSmolStr::new)
-            .collect();
         let package_json_path = Path::new(package_dir).join("package.json");
         let package = parse_package(
             transaction,
@@ -466,40 +463,52 @@ mod node {
             package_json_path.to_str().unwrap(),
         );
 
-        let source_path = package
-            .exports()
-            .and_then(|exports| exports.resolve_package(subpath, &export_conditions));
-
-        source_path.and_then(|file| {
-            let path = files::normalize_path(package_dir, file.as_str());
-            let ts_lib_support = options.typescript_library_definition_support;
-            try_dts_counterpart(
-                transaction,
-                file_options,
-                phantom_acc.as_deref_mut(),
-                ts_lib_support,
-                &path,
-            )
-            .or_else(|| {
-                path_if_exists(transaction, file_options, phantom_acc.as_deref_mut(), &path)
-            })
-            .or_else(|| {
-                try_ts_dts_counterpart(
+        let ts_lib_support = options.typescript_library_definition_support;
+        package.exports().and_then(|exports| {
+            exports.resolve_package(subpath, &options.node_package_export_conditions, |file| {
+                let path = files::normalize_path(package_dir, file);
+                let resolved = try_dts_counterpart(
                     transaction,
                     file_options,
                     phantom_acc.as_deref_mut(),
                     ts_lib_support,
                     &path,
                 )
-            })
-            .or_else(|| {
-                path_if_exists_with_file_exts(
-                    transaction,
-                    file_options,
-                    phantom_acc,
-                    &path,
-                    file_exts,
-                )
+                .or_else(|| {
+                    path_if_exists(transaction, file_options, phantom_acc.as_deref_mut(), &path)
+                })
+                .or_else(|| {
+                    try_ts_dts_counterpart(
+                        transaction,
+                        file_options,
+                        phantom_acc.as_deref_mut(),
+                        ts_lib_support,
+                        &path,
+                    )
+                })
+                .or_else(|| {
+                    if file_key::has_dts_ext(&path) {
+                        None
+                    } else {
+                        path_if_exists_with_file_exts(
+                            transaction,
+                            file_options,
+                            phantom_acc.as_deref_mut(),
+                            &path,
+                            file_exts,
+                        )
+                    }
+                });
+                if let Some(dep) = resolved {
+                    ControlFlow::Break(Some(dep))
+                } else if transaction
+                    .discovery()
+                    .is_some_and(|discovery| discovery.has_pending())
+                {
+                    ControlFlow::Break(None)
+                } else {
+                    ControlFlow::Continue(())
+                }
             })
         })
     }

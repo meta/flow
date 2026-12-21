@@ -1,0 +1,13 @@
+{
+  "name": "null-condition",
+  "exports": {
+    "./unmatched-null": {
+      "other": null,
+      "default": "./ok.js"
+    },
+    "./matched-null": {
+      "abcd": null,
+      "default": "./ok.js"
+    }
+  }
+}

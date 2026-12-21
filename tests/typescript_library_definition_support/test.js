@@ -14,6 +14,10 @@ import { ctsVal } from 'pkg-with-nested-export-types-cts';
 import { exportNoTypesCond } from 'pkg-exports-no-types-cond';
 import { mainDts } from 'pkg-main-dts-counterpart';
 import { exportMjsDts } from 'pkg-exports-mjs-dts';
+import { widget } from 'pkg-with-ignored-export-types/widget';
+import { nestedFallback } from 'pkg-with-ignored-export-types/nested';
+import { nestedTypesFallback } from 'pkg-with-ignored-export-types/nested-types';
+import { wildItem } from 'pkg-with-ignored-export-types/wild/item';
 
 // Extensionless and directory imports resolve
 greet("world") as string; // OK
@@ -86,3 +90,16 @@ mainDts as string; // ERROR — number not string (index.d.ts says number)
 // package.json "exports" pointing to .mjs: .d.mts counterpart resolves
 exportMjsDts as number;
 exportMjsDts as string; // ERROR — number not string (index.d.mts says number)
+
+// package.json "exports" with ignored "types" target falls back to "default" (.js.flow)
+widget as number;
+widget as string; // ERROR — number not string (widget.js.flow says number)
+
+nestedFallback as number;
+nestedFallback as string; // ERROR — number not string (nested.js.flow says number)
+
+nestedTypesFallback as number;
+nestedTypesFallback as string; // ERROR — number not string (nested_types.js.flow says number)
+
+wildItem as number;
+wildItem as string; // ERROR — number not string (item.js.flow says number)

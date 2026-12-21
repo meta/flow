@@ -14,47 +14,64 @@ Cannot resolve module `./declarations/rejected`. [cannot-resolve-module]
                                         ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------------ test.js:9:1
+Error ----------------------------------------------------------------------------------------------------- test.js:11:1
 
 Cannot cast `allowed` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:9:1
-   9| allowed as string; // ERROR
-      ^^^^^^^
+   test.js:11:1
+   11| allowed as string; // ERROR
+       ^^^^^^^
 
 References:
    node_modules/pkg/allowed.d.ts:1:31
-   1| export declare const allowed: number;
-                                    ^^^^^^ [1]
-   test.js:9:12
-   9| allowed as string; // ERROR
-                 ^^^^^^ [2]
+    1| export declare const allowed: number;
+                                     ^^^^^^ [1]
+   test.js:11:12
+   11| allowed as string; // ERROR
+                  ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:10:1
+Error ----------------------------------------------------------------------------------------------------- test.js:12:1
 
 Cannot cast `allowedDeclaration` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:10:1
-   10| allowedDeclaration as string; // ERROR
+   test.js:12:1
+   12| allowedDeclaration as string; // ERROR
        ^^^^^^^^^^^^^^^^^^
 
 References:
    declarations/allowed.d.ts:1:42
     1| export declare const allowedDeclaration: number;
                                                 ^^^^^^ [1]
-   test.js:10:23
-   10| allowedDeclaration as string; // ERROR
+   test.js:12:23
+   12| allowedDeclaration as string; // ERROR
                              ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:11:1
+Error ----------------------------------------------------------------------------------------------------- test.js:13:1
+
+Cannot cast `exportedFallback` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:13:1
+   13| exportedFallback as string; // ERROR: resolves through default -> widget.js.flow
+       ^^^^^^^^^^^^^^^^
+
+References:
+   node_modules/dual-exports/dist/widget.js.flow:2:38
+    2| declare export var exportedFallback: number;
+                                            ^^^^^^ [1]
+   test.js:13:21
+   13| exportedFallback as string; // ERROR: resolves through default -> widget.js.flow
+                           ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:14:1
 
 Cannot resolve name `packageGlobal`. [cannot-resolve-name]
 
-   11| packageGlobal; // ERROR: globals from rejected declarations aren't included
+   14| packageGlobal; // ERROR: globals from rejected declarations aren't included
        ^^^^^^^^^^^^^
 
 
 
-Found 5 errors
+Found 6 errors
