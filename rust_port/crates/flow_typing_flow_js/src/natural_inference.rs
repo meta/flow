@@ -7,6 +7,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -42,9 +43,9 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
-use flow_typing_type::type_::TvarSeenSet;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
+use flow_typing_type::type_::TypeByPtr;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeGuard;
@@ -1071,7 +1072,8 @@ pub fn convert_literal_type_to_const<'cx>(loc_range: ALoc, cx: &mut Context<'cx>
 
 fn is_generalization_candidate_inner<'cx>(
     cx: &mut Context<'cx>,
-    seen: &mut TvarSeenSet<i32>,
+    seen_tvars: &mut HashSet<i32>,
+    seen_unions: &mut HashSet<TypeByPtr>,
     t: &Type,
 ) -> bool {
     match t.deref() {
@@ -1096,21 +1098,24 @@ fn is_generalization_candidate_inner<'cx>(
         }
         TypeInner::OpenT(tvar) => {
             let id = tvar.id() as i32;
-            if !seen.contains(&id)
+            if seen_tvars.insert(id)
                 && let constraint::Constraints::FullyResolved(s) = cx.find_constraints(id)
             {
                 let s = s.clone();
-                seen.with_added(id, |seen| {
-                    let t = cx.force_fully_resolved_tvar(&s);
-                    is_generalization_candidate_inner(cx, seen, &t)
-                })
+                let t = cx.force_fully_resolved_tvar(&s);
+                is_generalization_candidate_inner(cx, seen_tvars, seen_unions, &t)
             } else {
                 false
             }
         }
-        TypeInner::UnionT(_, rep) => rep
-            .members_iter()
-            .any(|member| is_generalization_candidate_inner(cx, seen, member)),
+        TypeInner::UnionT(_, rep) => {
+            if !seen_unions.insert(TypeByPtr(t.dupe())) {
+                return false;
+            }
+            rep.members_iter().any(|member| {
+                is_generalization_candidate_inner(cx, seen_tvars, seen_unions, member)
+            })
+        }
         TypeInner::TemplateLiteralT {
             from_annot: false, ..
         } => true,
@@ -1119,7 +1124,7 @@ fn is_generalization_candidate_inner<'cx>(
 }
 
 pub fn is_generalization_candidate<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-    is_generalization_candidate_inner(cx, &mut TvarSeenSet::new(), t)
+    is_generalization_candidate_inner(cx, &mut HashSet::new(), &mut HashSet::new(), t)
 }
 
 /// Whether the given location has any non-best-effort hint, based only on the

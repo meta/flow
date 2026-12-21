@@ -8,6 +8,7 @@
 //! This module contains a collection of functions that operate on types, with the LTI assumption
 //! the inspected type will never receive any additional future bounds.
 
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -72,6 +73,7 @@ use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::SwitchRefinementCheckData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeByPtr;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnaryArithKind;
 use flow_typing_type::type_::UseOp;
@@ -1598,12 +1600,22 @@ pub fn perform_type_cast<'cx>(
     l: &Type,
     cast_to_t: &Type,
 ) -> Result<(), FlowJsException> {
-    perform_type_cast_with_env(cx, &FlowJsEnv::entry(), use_op, l, cast_to_t)
+    perform_type_cast_with_env(
+        cx,
+        &FlowJsEnv::entry(),
+        &mut HashSet::new(),
+        None,
+        use_op,
+        l,
+        cast_to_t,
+    )
 }
 
 fn perform_type_cast_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    seen_unions: &mut HashSet<TypeByPtr>,
+    branch_loc: Option<&ALoc>,
     use_op: UseOp,
     l: &Type,
     cast_to_t: &Type,
@@ -1683,6 +1695,9 @@ fn perform_type_cast_with_env<'cx>(
             }
         }
         TypeInner::UnionT(_, rep) => {
+            if branch_loc.is_none() && !seen_unions.insert(TypeByPtr(concrete_l.dupe())) {
+                return Ok(());
+            }
             if matches!(resolved_cast_to.deref(), TypeInner::UnionT(_, _)) {
                 flow(cx, l)
             } else {
@@ -1742,13 +1757,13 @@ fn perform_type_cast_with_env<'cx>(
                                     &representative,
                                     use_op.dupe(),
                                 );
-                                let use_op = type_util::with_branch_loc(
-                                    use_op,
-                                    rep.branch_locs().and_then(|l| l.first()),
-                                );
+                                let first_loc = rep.branch_locs().and_then(|l| l.first());
+                                let use_op = type_util::with_branch_loc(use_op, first_loc);
                                 perform_type_cast_with_env(
                                     cx,
                                     env,
+                                    seen_unions,
+                                    first_loc.or(branch_loc),
                                     use_op,
                                     &representative,
                                     cast_to_t,
@@ -1764,6 +1779,8 @@ fn perform_type_cast_with_env<'cx>(
                         perform_type_cast_with_env(
                             cx,
                             env,
+                            seen_unions,
+                            loc.or(branch_loc),
                             type_util::with_branch_loc(use_op.dupe(), loc),
                             member,
                             cast_to_t,

@@ -106,6 +106,7 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::TvarSeenSet;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeByPtr;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
@@ -218,25 +219,28 @@ fn detect_sketchy_null_checks<'cx>(
         if !checks.is_empty() {
             fn make_checks<'cx>(
                 cx: &mut Context<'cx>,
-                seen: &mut TvarSeenSet<i32>,
+                seen_tvars: &mut HashSet<i32>,
+                seen_unions: &mut HashSet<TypeByPtr>,
                 cur_checks: ALocMap<ExistsCheck>,
                 loc: &ALoc,
                 t: &Type,
             ) -> Result<ALocMap<ExistsCheck>, JobError> {
                 match t.deref() {
-                    TypeInner::AnnotT(_, t, _) => make_checks(cx, seen, cur_checks, loc, t),
-                    TypeInner::OpenT(tvar) if seen.contains(&(tvar.id() as i32)) => Ok(cur_checks),
+                    TypeInner::AnnotT(_, t, _) => {
+                        make_checks(cx, seen_tvars, seen_unions, cur_checks, loc, t)
+                    }
                     TypeInner::OpenT(tvar) => {
                         let id = tvar.id() as i32;
+                        if !seen_tvars.insert(id) {
+                            return Ok(cur_checks);
+                        }
                         let resolved = cx.find_resolved(t);
-                        seen.with_added(id, |seen| {
-                            make_checks(cx, seen, cur_checks, loc, &resolved)
-                        })
+                        make_checks(cx, seen_tvars, seen_unions, cur_checks, loc, &resolved)
                     }
                     // Ignore AnyTs for sketchy null checks; otherwise they'd always trigger the lint.
                     TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(cur_checks),
                     TypeInner::GenericT(deref!(GenericTData { bound, .. })) => {
-                        make_checks(cx, seen, cur_checks, loc, bound)
+                        make_checks(cx, seen_tvars, seen_unions, cur_checks, loc, bound)
                     }
                     TypeInner::NominalT { nominal_type, .. }
                         if let Some(t) = match &nominal_type.underlying_t {
@@ -247,7 +251,7 @@ fn detect_sketchy_null_checks<'cx>(
                             _ => None,
                         } =>
                     {
-                        make_checks(cx, seen, cur_checks, loc, t)
+                        make_checks(cx, seen_tvars, seen_unions, cur_checks, loc, t)
                     }
                     TypeInner::NominalT { nominal_type, .. }
                         if matches!(
@@ -255,12 +259,15 @@ fn detect_sketchy_null_checks<'cx>(
                             nominal::UnderlyingT::FullyOpaque
                         ) && let Some(upper_t) = nominal_type.upper_t.as_ref() =>
                     {
-                        make_checks(cx, seen, cur_checks, loc, upper_t)
+                        make_checks(cx, seen_tvars, seen_unions, cur_checks, loc, upper_t)
                     }
                     TypeInner::UnionT(_, rep) => {
+                        if !seen_unions.insert(TypeByPtr(t.dupe())) {
+                            return Ok(cur_checks);
+                        }
                         let mut acc = cur_checks;
                         for t in rep.members_iter() {
-                            acc = make_checks(cx, seen, acc, loc, t)?;
+                            acc = make_checks(cx, seen_tvars, seen_unions, acc, loc, t)?;
                         }
                         Ok(acc)
                     }
@@ -417,7 +424,8 @@ fn detect_sketchy_null_checks<'cx>(
             let mut result: ALocMap<ExistsCheck> = ALocMap::new();
             for (loc, tset) in checks.iter() {
                 for t in tset.iter() {
-                    result = make_checks(cx, &mut TvarSeenSet::new(), result, loc, t)?;
+                    result =
+                        make_checks(cx, &mut HashSet::new(), &mut HashSet::new(), result, loc, t)?;
                 }
             }
             result
@@ -1861,19 +1869,24 @@ fn check_spread_prop_keys<'cx>(
     }
     fn find_key_prop<'cx>(
         cx: &mut Context<'cx>,
-        seen: &mut TvarSeenSet<i32>,
+        seen_tvars: &mut HashSet<i32>,
+        seen_composites: &mut HashSet<TypeByPtr>,
         seen_eval: &mut HashSet<eval::Id>,
         spread: &ALoc,
         t: &Type,
     ) -> Result<(), JobError> {
         match t.deref() {
-            TypeInner::OpenT(tvar) if seen.contains(&(tvar.id() as i32)) => {}
             TypeInner::OpenT(tvar) => {
                 let id = tvar.id() as i32;
+                if !seen_tvars.insert(id) {
+                    return Ok(());
+                }
                 let t = cx.resolve_tvar(id);
-                seen.with_added(id, |seen| find_key_prop(cx, seen, seen_eval, spread, &t))?;
+                find_key_prop(cx, seen_tvars, seen_composites, seen_eval, spread, &t)?;
             }
-            TypeInner::AnnotT(_, t, _) => find_key_prop(cx, seen, seen_eval, spread, t)?,
+            TypeInner::AnnotT(_, t, _) => {
+                find_key_prop(cx, seen_tvars, seen_composites, seen_eval, spread, t)?
+            }
             TypeInner::EvalT {
                 type_,
                 defer_use_t,
@@ -1884,17 +1897,30 @@ fn check_spread_prop_keys<'cx>(
                     let evaluated = flow_js_utils::flow_js_result_to_job_error(
                         flow_js::mk_type_destructor(cx, use_op.dupe(), reason, type_, d, id.dupe()),
                     )?;
-                    find_key_prop(cx, seen, seen_eval, spread, &evaluated)?;
+                    find_key_prop(
+                        cx,
+                        seen_tvars,
+                        seen_composites,
+                        seen_eval,
+                        spread,
+                        &evaluated,
+                    )?;
                 }
             }
             TypeInner::UnionT(_, rep) => {
+                if !seen_composites.insert(TypeByPtr(t.dupe())) {
+                    return Ok(());
+                }
                 for t in rep.members_iter() {
-                    find_key_prop(cx, seen, seen_eval, spread, t)?;
+                    find_key_prop(cx, seen_tvars, seen_composites, seen_eval, spread, t)?;
                 }
             }
             TypeInner::IntersectionT(_, rep) => {
+                if !seen_composites.insert(TypeByPtr(t.dupe())) {
+                    return Ok(());
+                }
                 for t in rep.members_iter() {
-                    find_key_prop(cx, seen, seen_eval, spread, t)?;
+                    find_key_prop(cx, seen_tvars, seen_composites, seen_eval, spread, t)?;
                 }
             }
             TypeInner::DefT(r, def_t) => {
@@ -1938,7 +1964,8 @@ fn check_spread_prop_keys<'cx>(
             let (spread, ty) = attr.argument.loc();
             find_key_prop(
                 self.cx,
-                &mut TvarSeenSet::new(),
+                &mut HashSet::new(),
+                &mut HashSet::new(),
                 &mut HashSet::new(),
                 spread,
                 ty,

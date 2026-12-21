@@ -215,6 +215,23 @@ impl<T: Hash + Eq + Copy> TvarSeenSet<T> {
     }
 }
 
+#[derive(Clone, Dupe)]
+pub struct TypeByPtr(pub Type);
+
+impl PartialEq for TypeByPtr {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.ptr_eq(&other.0)
+    }
+}
+
+impl Eq for TypeByPtr {}
+
+impl Hash for TypeByPtr {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::ptr::from_ref(self.0.deref()).hash(state);
+    }
+}
+
 #[derive(Debug, Clone, Dupe, serde::Serialize, serde::Deserialize)]
 pub struct NumberLiteral(pub f64, pub FlowSmolStr);
 
