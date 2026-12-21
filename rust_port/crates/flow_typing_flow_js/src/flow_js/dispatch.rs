@@ -1247,7 +1247,7 @@ pub(super) fn has_own_prop<'cx>(
                             ))
                         } else {
                             let keys =
-                                Type::new(KeysT(reason_o.dupe().replace_desc_new(None), l.dupe()));
+                                Type::new(KeysT(reason_o.dupe().replace_desc(None), l.dupe()));
                             flow_js_utils::incompatible_types_error(key, &keys, use_op.dupe(), None)
                         };
                         flow_js_utils::add_output_with_env(cx, env, err)?;
@@ -1368,8 +1368,7 @@ pub(super) fn has_own_prop<'cx>(
                             suggestion: None,
                         }))
                     } else {
-                        let keys =
-                            Type::new(KeysT(reason_o.dupe().replace_desc_new(None), l.dupe()));
+                        let keys = Type::new(KeysT(reason_o.dupe().replace_desc(None), l.dupe()));
                         flow_js_utils::incompatible_types_error(key, &keys, use_op.dupe(), None)
                     };
                     flow_js_utils::add_output_with_env(cx, env, err)?;
@@ -1979,7 +1978,7 @@ fn set_prop_at<'cx>(
                     EnumModificationData {
                         loc: reason_op.loc().dupe(),
                         enum_: EnumReferenceData {
-                            loc: type_util::ref_loc_of_t(l).dupe(),
+                            loc: type_util::loc_of_t(l).dupe(),
                             name: enum_info.enum_name().map(Dupe::dupe),
                         },
                     },
@@ -2320,7 +2319,7 @@ fn elem_access_at<'cx>(
                         ),
                         member_loc: member_loc.dupe(),
                         enum_: EnumReferenceData {
-                            loc: type_util::ref_loc_of_t(l).dupe(),
+                            loc: type_util::loc_of_t(l).dupe(),
                             name: enum_info.enum_name().map(Dupe::dupe),
                         },
                     },
@@ -2336,7 +2335,7 @@ fn elem_access_at<'cx>(
                     EnumModificationData {
                         loc: reason.loc().dupe(),
                         enum_: EnumReferenceData {
-                            loc: type_util::ref_loc_of_t(l).dupe(),
+                            loc: type_util::loc_of_t(l).dupe(),
                             name: enum_info.enum_name().map(Dupe::dupe),
                         },
                     },
@@ -3013,7 +3012,7 @@ fn elem_at_key<'cx>(
         ) if inst.inst.inst_dicts.is_empty() => {
             // What the walk finds for the marker in place of `T`: the lower bounds a tvar in its
             // place would get.
-            let iterable_reason = reason.dupe().replace_desc_new(None);
+            let iterable_reason = reason.dupe().replace_desc(None);
             let bounds = implicit_instantiation::bounds_of_subtyping(
                 cx,
                 env,
@@ -6838,13 +6837,13 @@ fn get_prop_at<'cx>(
             }
         }
         // `x.constructor` is the class, unless a field of that name types it.
-        DefT(r, deref!(InstanceT(_)))
+        DefT(_, deref!(InstanceT(_)))
             if let PropRef::Named { name, .. } = data.propref.as_ref()
                 && name.matches_str("constructor") =>
         {
             let t = match helpers::constructor_field(cx, env, trace, l)? {
                 Some(p) if let Some(t) = property::read_t(&p) => t,
-                _ => type_util::class_type(l.dupe(), r.annot_loc().map(|a| a.dupe())),
+                _ => type_util::class_type(l.dupe(), None),
             };
             data.tout.add(t);
         }
@@ -8052,7 +8051,7 @@ fn call_concrete<'cx>(
                     FrameUseOp::StandaloneCallThis(Box::new(StandaloneCallThisData {
                         op: data.op.dupe(),
                         fn_: data.fn_.clone(),
-                        receiver_loc: type_util::ref_loc_of_t(o1).dupe(),
+                        receiver_loc: type_util::loc_of_t(o1).dupe(),
                         receiver: Box::new(TypeOrTypeDescT::Type(o1.dupe())),
                     })),
                     use_op.dupe(),
@@ -8675,7 +8674,6 @@ fn construct_concrete<'cx>(
             let return_hint = &ctor.return_hint;
             let specialized_ctor = &ctor.specialized_ctor;
             let reason_o = reason.dupe().replace_desc(None);
-            let annot_loc = reason_op.loc().dupe();
             // Reject [new C(...)] where [C] is an abstract class. We do not
             // short-circuit — let the constructor call proceed so downstream
             // typing still produces sensible results.
@@ -8695,7 +8693,7 @@ fn construct_concrete<'cx>(
                     ErrorMessage::EAbstractClass(Box::new(
                         flow_typing_errors::error_message::EAbstractClassData {
                             kind: flow_typing_errors::intermediate_error_types::AbstractErrorKind::AbstractClassInstantiation,
-                            loc: annot_loc.dupe(),
+                            loc: reason_op.loc().dupe(),
                         },
                     )),
                 )?;
@@ -8706,7 +8704,7 @@ fn construct_concrete<'cx>(
                     cx,
                     env,
                     ErrorMessage::ECallTypeArity(Box::new(ECallTypeArityData {
-                        call_loc: annot_loc.dupe(),
+                        call_loc: reason_op.loc().dupe(),
                         is_new: true,
                         callee: CallTypeArityCallee::Type(flow_js_utils::type_reference_for_error(
                             this,
@@ -8744,10 +8742,9 @@ fn construct_concrete<'cx>(
             let ret = ret
                 .union_opt(reason_op.dupe())
                 .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason_op));
-            let annot_r = reason_op.dupe().annotate(annot_loc);
             for ret_t in concretize(cx, &ret)? {
                 if let AnyT(_, _) | PlaceholderT(_) = ret_t.deref() {
-                    t.add(flow_js_utils::any_result(&ret_t, annot_r.dupe()));
+                    t.add(flow_js_utils::any_result(&ret_t, reason_op.dupe()));
                 } else {
                     match constructor_return(cx, env, trace, &ret_t)? {
                         ConstructorReturn::Instance => t.add(this.dupe()),

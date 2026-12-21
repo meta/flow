@@ -1065,7 +1065,6 @@ pub(super) fn run_with_env<'cx>(
             )?;
         }
 
-        let annot_loc = reason_op.loc().dupe();
         let react_elem_origin = {
             let dropped = drop_generic(l.dupe());
             let name_opt = match dropped.deref() {
@@ -1083,10 +1082,7 @@ pub(super) fn run_with_env<'cx>(
             };
             flow_typing_type::type_::ReactElementOrigin(name_opt)
         };
-        let elem_reason = reason_op
-            .dupe()
-            .replace_desc(None)
-            .annotate(annot_loc.dupe());
+        let elem_reason = reason_op.dupe().replace_desc(None);
         // Record the instantiated type for hover types.
         {
             let component = l;

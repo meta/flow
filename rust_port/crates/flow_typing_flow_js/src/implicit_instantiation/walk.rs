@@ -3441,7 +3441,7 @@ impl<'e> Walker<'e> {
         let iterable = FlowJs::get_builtin_typeapp_with_env(
             cx,
             self.env,
-            &reason.dupe().replace_desc_new(None),
+            &reason.dupe().replace_desc(None),
             None,
             "Iterable",
             vec![elem, any(), any()],
@@ -3633,9 +3633,7 @@ impl<'e> Walker<'e> {
             return Ok(None);
         }
         let env = self.env;
-        let reason = type_util::reason_of_t(jsx_props)
-            .dupe()
-            .replace_desc_new(None);
+        let reason = type_util::reason_of_t(jsx_props).dupe().replace_desc(None);
         let props = sandbox(cx, env, self.preserve, |cx| {
             flowed(cx, &reason, |cx, tout| {
                 let tool = object::Tool::ReactConfig(Box::new(ObjectToolReactConfigData {

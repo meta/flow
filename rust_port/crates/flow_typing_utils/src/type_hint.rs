@@ -2473,7 +2473,7 @@ fn call_arg_hint_for_spread_tuple_rest<'cx>(
             } else {
                 let rel_i = arg_index - fun.params.len();
                 let index_t = Type::new(TypeInner::DefT(
-                    reason.dupe().replace_desc_new(None),
+                    reason.dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonNumT {
                         from_annot: true,
                         value: NumberLiteral(rel_i as f64, rel_i.to_string().into()),

@@ -1012,7 +1012,7 @@ fn resolve_concrete_spread<'cx>(
         // has an unknown number of elements.
         _ if bounded && let Some(inexact) = tuple_type_inexact => {
             let arr_t = Type::new(TypeInner::DefT(
-                reason.dupe().replace_desc_new(None),
+                reason.dupe().replace_desc(None),
                 DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(
                     ROArrayATData {
                         elem_t: mixed_t::why(reason.dupe()),
@@ -1097,11 +1097,11 @@ fn resolve_concrete_spread<'cx>(
                         unsoundness::why(UnsoundnessKind::ResolveSpread, reason.dupe()),
                         unsoundness::why(UnsoundnessKind::ResolveSpread, reason.dupe()),
                     ];
-                    let iterable_reason = reason.dupe().replace_desc_new(None);
+                    let iterable_reason = reason.dupe().replace_desc(None);
                     get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs)
                 }
                 ResolveTo::Array => {
-                    let arr_reason = reason.dupe().replace_desc_new(None);
+                    let arr_reason = reason.dupe().replace_desc(None);
                     Type::new(TypeInner::DefT(
                         arr_reason,
                         DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(
@@ -1645,7 +1645,7 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
         .collect();
     let rest_t = union_of_ts(reason_op.dupe(), rest_ts, None);
     let elem_t = union_of_ts(
-        reason_op.dupe().replace_desc_new(None),
+        reason_op.dupe().replace_desc(None),
         elements
             .iter()
             .map(|elem| slot_value_t(&elem.t, elem.optional))
@@ -2087,8 +2087,7 @@ pub(super) fn arr_rest<'cx>(
                             }
                         })
                         .collect();
-                    let elem_t =
-                        type_util::union_of_ts(reason.dupe().replace_desc_new(None), ts, None);
+                    let elem_t = type_util::union_of_ts(reason.dupe().replace_desc(None), ts, None);
                     Type::new(TypeInner::DefT(
                         reason.dupe(),
                         DefT::new(DefTInner::ArrT(Rc::new(ArrType::ArrayAT(Box::new(

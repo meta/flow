@@ -1006,7 +1006,7 @@ pub fn resolve<'cx>(
     cx: &mut Context<'cx>,
 ) -> Type {
     let unresolved = || {
-        let reason = reason::mk_annot_reason(None, loc.dupe());
+        let reason = reason::mk_reason(None, loc.dupe());
         Type::new(TypeInner::TemplateLiteralT {
             reason,
             from_annot: true,
@@ -1017,7 +1017,7 @@ pub fn resolve<'cx>(
     validate_placeholders(cx, &loc, &types);
     if types.is_empty() {
         let s: FlowSmolStr = quasis.iter().map(|s| s.as_str()).collect::<String>().into();
-        let reason = reason::mk_annot_reason(None, loc.dupe());
+        let reason = reason::mk_reason(None, loc.dupe());
         return Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonStrT {
@@ -1037,7 +1037,7 @@ pub fn resolve<'cx>(
                 kind: InvalidTemplateLiteralTypeErrorKind::TooComplex,
             },
         );
-        let reason = reason::mk_annot_reason(None, loc.dupe());
+        let reason = reason::mk_reason(None, loc.dupe());
         return Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
@@ -1056,7 +1056,7 @@ pub fn resolve<'cx>(
         return unresolved();
     };
     let mk_str = |s: &FlowSmolStr| {
-        let r = reason::mk_annot_reason(None, loc.dupe());
+        let r = reason::mk_reason(None, loc.dupe());
         Type::new(TypeInner::DefT(
             r,
             DefT::new(DefTInner::SingletonStrT {
@@ -1065,7 +1065,7 @@ pub fn resolve<'cx>(
             }),
         ))
     };
-    let union_reason = reason::mk_annot_reason(None, loc.dupe());
+    let union_reason = reason::mk_reason(None, loc.dupe());
     let union_aloc = cx.make_aloc_id(&loc);
     match mk_singleton_or_union(&union_reason, union_aloc, mk_str, &strings) {
         Some(t) => t,
@@ -1102,7 +1102,7 @@ pub fn resolve_for_value<'cx>(
     };
     if types.is_empty() {
         let s: FlowSmolStr = quasis.iter().map(|s| s.as_str()).collect::<String>().into();
-        let reason = reason::mk_annot_reason(None, loc.dupe());
+        let reason = reason::mk_reason(None, loc.dupe());
         return Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonStrT {
@@ -1121,7 +1121,7 @@ pub fn resolve_for_value<'cx>(
         return unresolved();
     };
     let mk_str = |s: &FlowSmolStr| {
-        let r = reason::mk_annot_reason(None, loc.dupe());
+        let r = reason::mk_reason(None, loc.dupe());
         Type::new(TypeInner::DefT(
             r,
             DefT::new(DefTInner::SingletonStrT {

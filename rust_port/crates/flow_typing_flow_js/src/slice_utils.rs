@@ -910,7 +910,7 @@ fn spread2<'cx>(
                     &object_type_of_slice(cx, slice2),
                     r2.dupe(),
                 ),
-                key_loc: type_util::ref_loc_of_t(&d2.key).dupe(),
+                key_loc: type_util::loc_of_t(&d2.key).dupe(),
                 key_desc: flow_js_utils::type_or_type_desc_for_error(&d2.key),
                 use_op: use_op.dupe(),
             }),
@@ -918,9 +918,9 @@ fn spread2<'cx>(
         ([d1, ..], []) if !(exact2 || *inline2 || allow_inexact) => Err(Box::new(
             ErrorMessage::EInexactMayOverwriteIndexer(Box::new(EInexactMayOverwriteIndexerData {
                 spread_loc: reason.loc().dupe(),
-                key_loc: type_util::ref_loc_of_t(&d1.key).dupe(),
+                key_loc: type_util::loc_of_t(&d1.key).dupe(),
                 key_desc: flow_js_utils::type_or_type_desc_for_error(&d1.key),
-                value_loc: type_util::ref_loc_of_t(&d1.value).dupe(),
+                value_loc: type_util::loc_of_t(&d1.value).dupe(),
                 value_desc: flow_js_utils::type_or_type_desc_for_error(&d1.value),
                 object2: flow_js_utils::type_reference_with_reason_for_error(
                     &object_type_of_slice(cx, slice2),
@@ -3108,10 +3108,7 @@ fn resolve_with_env<'cx, A>(
                                         deref!(FunCallMethodData { op, .. }),
                                     ) => break op.loc().dupe(),
                                     _ => {
-                                        break reason
-                                            .annot_loc()
-                                            .unwrap_or_else(|| reason.loc())
-                                            .dupe();
+                                        break reason.loc().dupe();
                                     }
                                 }
                             }
@@ -3880,7 +3877,7 @@ fn resolve_with_env<'cx, A>(
                 env,
                 ErrorMessage::EUnsupportedExact(Box::new(EUnsupportedExactData {
                     loc: exact_op_loc(&use_op, reason),
-                    value_loc: type_util::ref_loc_of_t(&t).dupe(),
+                    value_loc: type_util::loc_of_t(&t).dupe(),
                     value_desc: flow_js_utils::type_or_type_desc_for_error(&t),
                 })),
             )?;

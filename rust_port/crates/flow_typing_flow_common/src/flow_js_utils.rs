@@ -2986,7 +2986,7 @@ pub fn union_representative_use_op(
         VirtualUseOp::frame(
             VirtualFrameUseOp::UnionRepresentative(Box::new(UnionRepresentativeData {
                 loc: type_util::loc_of_t(l).dupe(),
-                reference_loc: type_util::ref_loc_of_t(l).dupe(),
+                reference_loc: type_util::loc_of_t(l).dupe(),
                 union: type_or_type_desc_for_error(l),
             })),
             use_op,
@@ -3006,7 +3006,7 @@ pub fn type_reference_for_error(t: &Type) -> ErrorTypeReferenceData<ALoc> {
     let reason = type_util::reason_of_t(t);
     ErrorTypeReferenceData {
         loc: reason.loc().dupe(),
-        reference_loc: type_util::ref_loc_of_t(t).dupe(),
+        reference_loc: type_util::loc_of_t(t).dupe(),
         type_desc: type_or_type_desc_for_error(t),
     }
 }
@@ -3017,7 +3017,7 @@ pub fn type_reference_at_loc_for_error(t: &Type, loc: ALoc) -> ErrorTypeReferenc
 
     ErrorTypeReferenceData {
         loc,
-        reference_loc: type_util::ref_loc_of_t(t).dupe(),
+        reference_loc: type_util::loc_of_t(t).dupe(),
         type_desc: type_or_type_desc_for_error(t),
     }
 }
@@ -3135,7 +3135,7 @@ pub fn type_reference_with_reason_for_error(
 
     ErrorTypeReferenceWithLocData::new(
         reason,
-        type_util::ref_loc_of_t(t).dupe(),
+        type_util::loc_of_t(t).dupe(),
         type_or_type_desc_for_error(t),
     )
 }
@@ -3168,7 +3168,7 @@ pub fn instanceof_rhs_error(loc: ALoc, t: &Type) -> ErrorMessage<ALoc> {
     };
     ErrorMessage::EInstanceofRHS(Box::new(EInstanceofRHSData {
         loc,
-        rhs_loc: type_util::ref_loc_of_t(t).dupe(),
+        rhs_loc: type_util::loc_of_t(t).dupe(),
         rhs_desc,
     }))
 }
@@ -3179,7 +3179,7 @@ pub fn invalid_constructor_error(loc: ALoc, t: &Type) -> ErrorMessage<ALoc> {
 
     ErrorMessage::EInvalidConstructor(Box::new(EInvalidConstructorData {
         loc,
-        value_loc: type_util::ref_loc_of_t(t).dupe(),
+        value_loc: type_util::loc_of_t(t).dupe(),
         value_desc: type_or_type_desc_for_error(t),
     }))
 }
@@ -3191,7 +3191,7 @@ pub fn invalid_prototype_error(loc: ALoc, t: &Type) -> ErrorMessage<ALoc> {
 
     ErrorMessage::EInvalidPrototype(Box::new(EInvalidPrototypeData {
         loc,
-        prototype_loc: type_util::ref_loc_of_t(t).dupe(),
+        prototype_loc: type_util::loc_of_t(t).dupe(),
         prototype_desc: type_or_type_desc_for_error(t),
     }))
 }
@@ -3210,7 +3210,7 @@ pub fn invalid_react_create_element_error(
     ErrorMessage::EInvalidReactCreateElement(Box::new(EInvalidReactCreateElementData {
         create_element_loc,
         react: NamedReferenceData {
-            loc: type_util::ref_loc_of_t(react_t).dupe(),
+            loc: type_util::loc_of_t(react_t).dupe(),
             name: react_name,
         },
     }))
@@ -3240,7 +3240,7 @@ pub fn incompatible_type_error_with_lower_kind(
     ErrorMessage::EIncompatibleType(Box::new(EIncompatibleTypeData {
         lower_kind,
         lower_loc: type_util::loc_of_t(lower).dupe(),
-        lower_def_loc: type_util::ref_loc_of_t(lower).dupe(),
+        lower_def_loc: type_util::loc_of_t(lower).dupe(),
         lower_desc: type_or_type_desc_for_error(lower),
         upper,
         use_op,
@@ -3284,9 +3284,9 @@ pub fn incompatible_types_error_data(
 
     EIncompatibleTypesWithUseOpData {
         lower_loc: type_util::loc_of_t(lower).dupe(),
-        lower_def_loc: type_util::ref_loc_of_t(lower).dupe(),
+        lower_def_loc: type_util::loc_of_t(lower).dupe(),
         upper_loc: type_util::loc_of_t(upper).dupe(),
-        upper_def_loc: type_util::ref_loc_of_t(upper).dupe(),
+        upper_def_loc: type_util::loc_of_t(upper).dupe(),
         lower_desc: type_or_type_desc_for_error(lower),
         upper_desc: type_or_type_desc_for_error(upper),
         use_op,
@@ -5498,8 +5498,7 @@ pub mod value_to_type_reference_transform {
     ) -> Type {
         use flow_typing_type::type_util;
 
-        let annot_loc = reason_op.loc().dupe();
-        let elem_reason = reason_op.dupe().replace_desc(None).annotate(annot_loc);
+        let elem_reason = reason_op.dupe().replace_desc(None);
 
         let builtin_t =
             lookup_builtin_type_with_env(cx, env, "React$RendersExactly", elem_reason.dupe());
@@ -5721,7 +5720,7 @@ pub mod value_to_type_reference_transform {
                                 loc: reason_op.loc().dupe(),
                                 description_name: description_name_for_error(reason_op),
                                 enum_: EnumReferenceData {
-                                    loc: type_util::ref_loc_of_t(&t).dupe(),
+                                    loc: type_util::loc_of_t(&t).dupe(),
                                     name: enum_info.enum_name().map(Dupe::dupe),
                                 },
                             },
@@ -10421,7 +10420,7 @@ pub mod get_prop_t_kit {
                             },
                             member_loc: prop_reason.loc().dupe(),
                             enum_: EnumReferenceData {
-                                loc: type_util::ref_loc_of_t(&enum_object_t).dupe(),
+                                loc: type_util::loc_of_t(&enum_object_t).dupe(),
                                 name: Some(enum_name.dupe()),
                             },
                         }),
@@ -11212,7 +11211,7 @@ pub fn keylist_of_props(
             continue;
         };
         let name = name.dupe();
-        let reason = reason_op.dupe().replace_desc_new(None);
+        let reason = reason_op.dupe().replace_desc(None);
         acc.push(Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonStrT {
@@ -11924,7 +11923,7 @@ fn arithmetic_type_reference_for_error(loc: ALoc, t: &Type) -> ErrorTypeReferenc
     };
     ErrorTypeReferenceData {
         loc,
-        reference_loc: type_util::ref_loc_of_t(t).dupe(),
+        reference_loc: type_util::loc_of_t(t).dupe(),
         type_desc,
     }
 }

@@ -1133,7 +1133,7 @@ fn printed_type_reference<L: Dupe>(
     type_desc: &TypeOrTypeDescT,
 ) -> MessageTypeReferenceData<L> {
     MessageTypeReferenceData {
-        loc: reason.annot_loc().unwrap_or(reason.loc()).dupe(),
+        loc: reason.loc().dupe(),
         desc: printed_type_desc(type_desc),
     }
 }
@@ -12284,7 +12284,7 @@ where
                     } else {
                         friendly::hardcoded_string_desc_ref(
                             "function type",
-                            loc_of_aloc(from.annot_loc().unwrap_or(from.loc())),
+                            loc_of_aloc(from.loc()),
                         )
                     },
                 ]),

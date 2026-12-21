@@ -52,8 +52,8 @@ use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use flow_typing_type::type_util;
+use flow_typing_type::type_util::loc_of_t;
 use flow_typing_type::type_util::reason_of_t;
-use flow_typing_type::type_util::ref_loc_of_t;
 
 use super::Normalization;
 use super::Normalizer;
@@ -326,7 +326,7 @@ fn invalid_exact_prop(
             Some(Box::new(EInvalidExactObjectIntersectionData {
                 loc: normalizer.reason.loc().dupe(),
                 prop: name.dupe(),
-                exact_object_loc: ref_loc_of_t(exact_object).dupe(),
+                exact_object_loc: loc_of_t(exact_object).dupe(),
                 exact_object_desc: TypeOrTypeDescT::Type(exact_object.dupe()),
             }))
         })

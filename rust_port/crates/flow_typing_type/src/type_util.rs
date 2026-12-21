@@ -131,14 +131,6 @@ pub fn loc_of_t(t: &Type) -> &ALoc {
     reason_of_t(t).loc()
 }
 
-// Where to anchor an error-message reference to `t`. Matches how reasons are rendered
-// (`friendly::ref_map`): prefer the annotation location so the reference points at where
-// the type was written, falling back to `loc`.
-pub fn ref_loc_of_t(t: &Type) -> &ALoc {
-    let reason = reason_of_t(t);
-    reason.annot_loc().unwrap_or(reason.loc())
-}
-
 // TODO make a type visitor
 pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
     use crate::type_::NamespaceType;
@@ -2035,8 +2027,6 @@ pub fn poly_type(
     use crate::type_::DefTInner;
 
     let reason = reason_of_t(&t).dupe();
-    let annot_loc = reason.loc().dupe();
-    let reason = reason.annotate(annot_loc);
     Type::new(TypeInner::DefT(
         reason,
         DefT::new(DefTInner::PolyT(Box::new(PolyTData {
@@ -2130,10 +2120,10 @@ pub fn typeapp_annot(
     targs: Vec<Type>,
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
-    use flow_common::reason::mk_annot_reason;
+    use flow_common::reason::mk_reason;
 
     let desc = desc_of_t(&t).cloned();
-    let reason = mk_annot_reason(desc, loc);
+    let reason = mk_reason(desc, loc);
     let use_op = UseOp::op(RootUseOp::TypeApplication {
         type_: TypeApplicationTarget::Reason(reason.dupe()),
     });
@@ -2199,19 +2189,15 @@ pub fn typeof_annotation(
     t: Type,
     targs: Option<(FlowSmolStr, Vec<Type>, TypeStrictnessKind)>,
 ) -> Type {
-    use flow_common::reason::mk_annot_reason;
+    use flow_common::reason::mk_reason;
 
     let annot_loc = reason.loc().dupe();
     let desc_for_tapp = reason.desc(true).cloned();
-    let t_annot = Type::new(TypeInner::AnnotT(
-        reason.dupe().opt_annotate(Some(annot_loc.dupe())),
-        t,
-        false,
-    ));
+    let t_annot = Type::new(TypeInner::AnnotT(reason.dupe(), t, false));
     match targs {
         None => t_annot,
         Some((name, targs, strictness_kind)) => {
-            let reason_tapp = mk_annot_reason(desc_for_tapp, annot_loc.dupe());
+            let reason_tapp = mk_reason(desc_for_tapp, annot_loc.dupe());
             let use_op = UseOp::op(RootUseOp::TypeApplication {
                 type_: TypeApplicationTarget::Typeof(Box::new(TypeofApplicationData {
                     reason: reason_tapp,
@@ -2994,7 +2980,6 @@ pub fn const_fold_type_key(t: &Type) -> crate::type_::ConstFoldTypeKey {
     let r = reason_of_t(t);
     crate::type_::ConstFoldTypeKey {
         loc: r.loc().dupe(),
-        annot_loc: r.annot_loc().map(Dupe::dupe),
         kind: const_fold_type_kind(t, true),
     }
 }

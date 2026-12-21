@@ -103,9 +103,9 @@ fn is_default_renders<'cx>(
 fn incompatible_renders_error(lower: &Type, upper: &Type, use_op: UseOp) -> ErrorMessage<ALoc> {
     ErrorMessage::EIncompatibleTypesWithUseOp(Box::new(EIncompatibleTypesWithUseOpData {
         lower_loc: type_util::loc_of_t(lower).dupe(),
-        lower_def_loc: type_util::ref_loc_of_t(lower).dupe(),
+        lower_def_loc: type_util::loc_of_t(lower).dupe(),
         upper_loc: type_util::loc_of_t(upper).dupe(),
-        upper_def_loc: type_util::ref_loc_of_t(upper).dupe(),
+        upper_def_loc: type_util::loc_of_t(upper).dupe(),
         lower_desc: flow_js_utils::type_or_type_desc_for_error(lower),
         upper_desc: flow_js_utils::type_or_type_desc_for_error(upper),
         use_op,
@@ -349,12 +349,9 @@ pub fn rec_renders_to_renders<'cx>(
                             ErrorMessage::EIncompatibleTypesWithUseOp(Box::new(
                                 EIncompatibleTypesWithUseOpData {
                                     lower_loc: reasonl.loc().dupe(),
-                                    lower_def_loc: reasonl
-                                        .annot_loc()
-                                        .unwrap_or_else(|| reasonl.loc())
-                                        .dupe(),
+                                    lower_def_loc: reasonl.loc().dupe(),
                                     upper_loc: type_util::loc_of_t(u_structural).dupe(),
-                                    upper_def_loc: type_util::ref_loc_of_t(u_structural).dupe(),
+                                    upper_def_loc: type_util::loc_of_t(u_structural).dupe(),
                                     lower_desc: TypeOrTypeDescT::TypeDesc(
                                         ErrorTypeDesc::RendersNothing,
                                     ),

@@ -457,7 +457,7 @@ fn literal_type_mapper_type_dispatch<'cx>(
             let stripped =
                 !preserve_literal_flags && matches!(arr.literal(), ArrLiteral::LiteralExpression);
             let t = if stripped {
-                non_literal_of_t(&mod_reason_of_t(&|r| r.replace_desc_new(None), t))
+                non_literal_of_t(&mod_reason_of_t(&|r| r.replace_desc(None), t))
             } else {
                 t.dupe()
             };
@@ -470,7 +470,7 @@ fn literal_type_mapper_type_dispatch<'cx>(
             let stripped =
                 !preserve_literal_flags && matches!(o.literal, ObjLiteral::LiteralExpression);
             let t = if stripped {
-                non_literal_of_t(&mod_reason_of_t(&|r| r.replace_desc_new(None), t))
+                non_literal_of_t(&mod_reason_of_t(&|r| r.replace_desc(None), t))
             } else {
                 t.dupe()
             };

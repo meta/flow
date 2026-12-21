@@ -1280,7 +1280,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
             }
             DefTInner::StrGeneralT(Literal::Truthy) if expected.as_str() != "" => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(None),
+                    reason_of_t(&t).dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonStrT {
                         from_annot: false,
                         value: expected,
@@ -1289,7 +1289,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
             }
             DefTInner::StrGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(None),
+                    reason_of_t(&t).dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonStrT {
                         from_annot: false,
                         value: expected,
@@ -1311,7 +1311,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
             ) {
                 template_literal_type::MatchResult::Match(_) => {
                     changed_result(Type::new(TypeInner::DefT(
-                        reason_of_t(&t).dupe().replace_desc_new(None),
+                        reason_of_t(&t).dupe().replace_desc(None),
                         DefT::new(DefTInner::SingletonStrT {
                             from_annot: false,
                             value: expected,
@@ -1360,7 +1360,7 @@ pub fn number_literal(expected_loc: ALoc, expected: NumberLiteral, t: Type) -> F
             }
             DefTInner::NumGeneralT(Literal::Truthy) if expected.1.as_str() != "0" => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(None),
+                    reason_of_t(&t).dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonNumT {
                         from_annot: false,
                         value: expected,
@@ -1369,7 +1369,7 @@ pub fn number_literal(expected_loc: ALoc, expected: NumberLiteral, t: Type) -> F
             }
             DefTInner::NumGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(None),
+                    reason_of_t(&t).dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonNumT {
                         from_annot: false,
                         value: expected,
@@ -1413,7 +1413,7 @@ pub fn bigint_literal(expected_loc: ALoc, expected: BigIntLiteral, t: Type) -> F
             }
             DefTInner::BigIntGeneralT(Literal::Truthy) if expected.1.as_str() != "0n" => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(None),
+                    reason_of_t(&t).dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonBigIntT {
                         from_annot: false,
                         value: expected,
@@ -1422,7 +1422,7 @@ pub fn bigint_literal(expected_loc: ALoc, expected: BigIntLiteral, t: Type) -> F
             }
             DefTInner::BigIntGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(None),
+                    reason_of_t(&t).dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonBigIntT {
                         from_annot: false,
                         value: expected,
@@ -1455,7 +1455,7 @@ pub fn true_(t: Type) -> FilterResult {
                 from_annot,
                 value: true,
             } => unchanged_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(None),
+                r.dupe().replace_desc(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: *from_annot,
                     value: true,
@@ -1463,7 +1463,7 @@ pub fn true_(t: Type) -> FilterResult {
             ))),
             DefTInner::BoolGeneralT | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(None),
+                    r.dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonBoolT {
                         from_annot: false,
                         value: true,
@@ -1482,7 +1482,7 @@ pub fn not_true(t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::SingletonBoolT { value: true, .. } => changed_result(empty_t::why(r.dupe())),
             DefTInner::BoolGeneralT => changed_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(None),
+                r.dupe().replace_desc(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: false,
                     value: false,
@@ -1501,7 +1501,7 @@ pub fn false_(t: Type) -> FilterResult {
                 from_annot,
                 value: false,
             } => unchanged_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(None),
+                r.dupe().replace_desc(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: *from_annot,
                     value: false,
@@ -1509,7 +1509,7 @@ pub fn false_(t: Type) -> FilterResult {
             ))),
             DefTInner::BoolGeneralT | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(None),
+                    r.dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonBoolT {
                         from_annot: false,
                         value: false,
@@ -1530,7 +1530,7 @@ pub fn not_false(t: Type) -> FilterResult {
                 changed_result(empty_t::why(r.dupe()))
             }
             DefTInner::BoolGeneralT => changed_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(None),
+                r.dupe().replace_desc(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: false,
                     value: true,
@@ -1547,7 +1547,7 @@ pub fn boolean(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(None),
+                    r.dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonBoolT {
                         from_annot: false,
                         value: true,
@@ -1639,7 +1639,7 @@ pub fn string(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(None),
+                    r.dupe().replace_desc(None),
                     DefT::new(DefTInner::StrGeneralT(Literal::Truthy)),
                 )))
             }
@@ -1765,7 +1765,7 @@ pub fn number(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(None),
+                    r.dupe().replace_desc(None),
                     DefT::new(DefTInner::NumGeneralT(Literal::Truthy)),
                 )))
             }
@@ -1857,7 +1857,7 @@ pub fn bigint(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(None),
+                    r.dupe().replace_desc(None),
                     DefT::new(DefTInner::BigIntGeneralT(Literal::Truthy)),
                 )))
             }
@@ -1953,10 +1953,10 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         }
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(flavor, _) => {
-                let reason = r.dupe().replace_desc_new(None);
+                let reason = r.dupe().replace_desc(None);
                 let dict = DictType {
                     key: str_module_t::why(r.dupe()),
-                    value: mixed_t::make(r.dupe().replace_desc_new(None)),
+                    value: mixed_t::make(r.dupe().replace_desc(None)),
                     dict_name: None,
                     dict_polarity: Polarity::Positive,
                     entry_loc: None,
@@ -1980,7 +1980,7 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
                         changed_result(empty_t::why(reason_of_t(&t).dupe()))
                     }
                     MixedFlavor::MixedEverything | MixedFlavor::MixedNonVoid => {
-                        let union_reason = reason_of_t(&t).dupe().replace_desc_new(None);
+                        let union_reason = reason_of_t(&t).dupe().replace_desc(None);
                         changed_result(Type::new(TypeInner::UnionT(
                             union_reason,
                             union_rep::make(
@@ -2031,7 +2031,7 @@ pub fn function_(t: Type) -> FilterResult {
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::PolyT(_)) => map_poly(&mut function_, t),
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(None),
+                r.dupe().replace_desc(None),
                 DefT::new(DefTInner::MixedT(
                     MixedFlavor::MixedFunction,
                     flow_typing_type::type_::MixedSource::Normal,
@@ -2079,7 +2079,7 @@ pub fn array(t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(_, _) => {
-                let r = r.dupe().replace_desc_new(None);
+                let r = r.dupe().replace_desc(None);
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe(),
                     DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(

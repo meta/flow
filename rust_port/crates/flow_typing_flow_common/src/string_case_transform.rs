@@ -150,7 +150,7 @@ pub fn transform_quasis(kind: StringMappingKind, quasis: Vec<FlowSmolStr>) -> Ve
 }
 
 fn mk_singleton_str(loc: ALoc, s: String) -> Type {
-    let r = reason::mk_annot_reason(None, loc);
+    let r = reason::mk_reason(None, loc);
     Type::new(TypeInner::DefT(
         r,
         DefT::new(DefTInner::SingletonStrT {
@@ -229,7 +229,7 @@ pub fn resolve<'cx>(
     loc: ALoc,
     arg: Type,
 ) -> Type {
-    let result_reason = reason::mk_annot_reason(
+    let result_reason = reason::mk_reason(
         VirtualReasonDesc::RType(name_of_kind(kind).into()),
         loc.dupe(),
     );
@@ -239,7 +239,7 @@ pub fn resolve<'cx>(
                 mk_singleton_str(loc, transform_string(kind, value.as_str()))
             }
             DefTInner::EmptyT => {
-                let r = reason::mk_annot_reason(None, loc);
+                let r = reason::mk_reason(None, loc);
                 Type::new(TypeInner::DefT(r, DefT::new(DefTInner::EmptyT)))
             }
             _ => mk_deferred(result_reason, kind, arg),
@@ -260,7 +260,7 @@ pub fn resolve<'cx>(
                 .collect();
             match transformed.as_slice() {
                 [] => {
-                    let r = reason::mk_annot_reason(None, loc);
+                    let r = reason::mk_reason(None, loc);
                     Type::new(TypeInner::DefT(r, DefT::new(DefTInner::EmptyT)))
                 }
                 [t] => t.dupe(),
@@ -280,7 +280,7 @@ pub fn resolve<'cx>(
             }
         }
         TypeInner::TemplateLiteralT { quasis, types, .. } => {
-            let r = reason::mk_annot_reason(None, loc.dupe());
+            let r = reason::mk_reason(None, loc.dupe());
             match kind {
                 StringMappingKind::StringMappingUppercase
                 | StringMappingKind::StringMappingLowercase => {

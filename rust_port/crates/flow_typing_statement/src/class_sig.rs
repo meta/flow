@@ -18,7 +18,7 @@ use flow_common::files;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::mk_annot_reason;
+use flow_common::reason::mk_reason;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
@@ -1581,7 +1581,7 @@ fn validate_heritage_typeapp<'a>(
         let Some(targs) = targs_opt else {
             return;
         };
-        let reason = mk_annot_reason(type_util::desc_of_t(c).cloned(), annot_loc.dupe());
+        let reason = mk_reason(type_util::desc_of_t(c).cloned(), annot_loc.dupe());
         let use_op = UseOp::op(RootUseOp::TypeApplication {
             type_: TypeApplicationTarget::Reason(reason.dupe()),
         });

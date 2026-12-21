@@ -50,8 +50,8 @@ use flow_typing_type::type_::TypeGuardKind;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
+use flow_typing_type::type_util::loc_of_t;
 use flow_typing_type::type_util::reason_of_t;
-use flow_typing_type::type_util::ref_loc_of_t;
 use flow_typing_visitors::type_visitor::TypeVisitor;
 use flow_typing_visitors::type_visitor::predicate_default;
 use flow_utils_concurrency::job_error::JobError;
@@ -161,7 +161,7 @@ fn check_type_guard_consistency<'cx>(
                                     reason: reason.dupe(),
                                     param_loc: param_loc.dupe(),
                                     param_name: name.dupe(),
-                                    guard_type_reference_loc: ref_loc_of_t(type_guard).dupe(),
+                                    guard_type_reference_loc: loc_of_t(type_guard).dupe(),
                                     guard_type: flow_js_utils::type_or_type_desc_for_error(
                                         type_guard,
                                     ),
@@ -295,7 +295,7 @@ fn check_assertion_consistency<'cx>(
                         exit_reason,
                         param_loc: param_loc.dupe(),
                         param_name: name.dupe(),
-                        guard_type_reference_loc: ref_loc_of_t(type_guard).dupe(),
+                        guard_type_reference_loc: loc_of_t(type_guard).dupe(),
                         guard_type: flow_js_utils::type_or_type_desc_for_error(type_guard),
                         implicit_return,
                     },

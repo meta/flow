@@ -467,10 +467,7 @@ pub mod friendly {
         F: Fn(&L) -> Loc,
     {
         let desc = desc_helper(r);
-        let loc = match r.annot_loc() {
-            Some(loc) => map_loc(loc),
-            None => map_loc(r.loc()),
-        };
+        let loc = map_loc(r.loc());
         if loc == flow_parser::loc::LOC_NONE {
             MessageFeature::Inline(desc)
         } else {

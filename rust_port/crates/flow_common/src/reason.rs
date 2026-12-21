@@ -318,7 +318,6 @@ impl<L: Dupe> VirtualReasonDesc<L> {
 pub struct VirtualReasonInner<L: Dupe> {
     pub desc: Option<VirtualReasonDesc<L>>,
     pub loc: L,
-    pub annot_loc_opt: Option<L>,
 }
 
 /// Wrapper struct for VirtualReason that uses Arc for cheap cloning
@@ -414,13 +413,7 @@ impl Reason {
         other: &Reason,
         aloc_tables: &HashMap<FileKey, flow_aloc::LazyALocTable>,
     ) -> bool {
-        self.loc.concretize_equal(&other.loc, aloc_tables)
-            && self.desc == other.desc
-            && match (&self.annot_loc_opt, &other.annot_loc_opt) {
-                (None, None) => true,
-                (Some(l1), Some(l2)) => l1.concretize_equal(l2, aloc_tables),
-                _ => false,
-            }
+        self.loc.concretize_equal(&other.loc, aloc_tables) && self.desc == other.desc
     }
 }
 
@@ -429,10 +422,9 @@ impl<A: Dupe> VirtualReason<A> {
     where
         F: Fn(&A) -> B,
     {
-        VirtualReason::new_with(
+        VirtualReason::new(
             self.desc.as_ref().map(|desc| desc.map_locs(&f)),
             f(&self.loc),
-            self.annot_loc_opt.as_ref().map(&f),
         )
     }
 }
@@ -447,15 +439,6 @@ impl<L: Dupe> VirtualReason<L> {
         VirtualReason(Arc::new(VirtualReasonInner {
             desc: desc.into(),
             loc,
-            annot_loc_opt: None,
-        }))
-    }
-
-    pub fn new_with(desc: Option<VirtualReasonDesc<L>>, loc: L, annot_loc_opt: Option<L>) -> Self {
-        VirtualReason(Arc::new(VirtualReasonInner {
-            desc,
-            loc,
-            annot_loc_opt,
         }))
     }
 
@@ -464,11 +447,6 @@ impl<L: Dupe> VirtualReason<L> {
     /// Get the location of this reason
     pub fn loc(&self) -> &L {
         &self.loc
-    }
-
-    /// Get the annotation location
-    pub fn annot_loc(&self) -> Option<&L> {
-        self.annot_loc_opt.as_ref()
     }
 
     /// Get the description, optionally unwrapping type aliases
@@ -480,7 +458,7 @@ impl<L: Dupe> VirtualReason<L> {
     // Simple way to get derived reasons whose descriptions are
     // simple replacements of the original
 
-    /// Replace desc, but keep loc and annot_loc
+    /// Replace desc, keeping loc
     pub fn update_desc<F>(mut self, f: F) -> VirtualReason<L>
     where
         F: FnOnce(Option<VirtualReasonDesc<L>>) -> Option<VirtualReasonDesc<L>>,
@@ -494,54 +472,13 @@ impl<L: Dupe> VirtualReason<L> {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
-    /// Replace desc, keep loc, but clobber annot_loc as in new reason
-    pub fn update_desc_new<F>(mut self, f: F) -> VirtualReason<L>
-    where
-        F: FnOnce(Option<VirtualReasonDesc<L>>) -> Option<VirtualReasonDesc<L>>,
-    {
-        let inner = Arc::make_mut(&mut self.0);
-        inner.desc = f(inner.desc.take());
-        inner.annot_loc_opt = None;
-        self
-    }
-
-    /// Replace desc, but keep loc and annot_loc
+    /// Replace desc, keeping loc
     pub fn replace_desc(
         mut self,
         desc: impl Into<Option<VirtualReasonDesc<L>>>,
     ) -> VirtualReason<L> {
         Arc::make_mut(&mut self.0).desc = desc.into();
         self
-    }
-
-    /// Replace desc, keep loc, but clobber annot_loc as in new reason
-    pub fn replace_desc_new(
-        mut self,
-        desc: impl Into<Option<VirtualReasonDesc<L>>>,
-    ) -> VirtualReason<L> {
-        let inner = Arc::make_mut(&mut self.0);
-        inner.desc = desc.into();
-        inner.annot_loc_opt = None;
-        self
-    }
-}
-
-impl<L: Dupe + PartialEq> VirtualReason<L> {
-    /// Add / replace annot_loc, but keep loc
-    pub fn annotate(mut self, annot_loc: L) -> VirtualReason<L> {
-        if self.annot_loc_opt.as_ref() == Some(&annot_loc) {
-            return self;
-        }
-        Arc::make_mut(&mut self.0).annot_loc_opt = Some(annot_loc);
-        self
-    }
-
-    /// When annot_loc is given, same as annot_reason; otherwise, identity
-    pub fn opt_annotate(self, annot_loc: Option<L>) -> VirtualReason<L> {
-        match annot_loc {
-            None => self,
-            Some(annot_loc) => self.annotate(annot_loc),
-        }
     }
 }
 
@@ -814,10 +751,6 @@ pub fn is_lib_reason(r: &Reason) -> bool {
 
 pub fn is_blamable_reason(r: &Reason) -> bool {
     *r.loc() != ALoc::none() && !is_lib_reason(r)
-}
-
-pub fn mk_annot_reason(desc: impl Into<Option<ReasonDesc>>, annot_loc: ALoc) -> Reason {
-    VirtualReason::new_with(desc.into(), annot_loc.dupe(), Some(annot_loc))
 }
 
 /// Creates a description string for an arbitrary expression. This description
@@ -1356,3 +1289,13 @@ pub fn range_string_of_loc(strip_root: Option<&str>, loc: &Loc) -> String {
 pub type ReasonMap<V> = BTreeMap<ConcreteReason, V>;
 
 pub type ReasonSet = BTreeSet<ConcreteReason>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn virtual_reason_inner_size() {
+        assert_eq!(std::mem::size_of::<VirtualReasonInner<ALoc>>(), 40);
+    }
+}

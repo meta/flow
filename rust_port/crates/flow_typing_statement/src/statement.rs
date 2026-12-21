@@ -30,7 +30,6 @@ use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::code_desc_of_expression;
-use flow_common::reason::mk_annot_reason;
 use flow_common::reason::mk_expression_reference;
 use flow_common::reason::mk_id;
 use flow_common::reason::mk_initial_arguments_reference;
@@ -1615,7 +1614,7 @@ fn identifier_<'a>(
                 Type::new(TypeInner::OpenT(type_::Tvar::new(
                     tvar.reason()
                         .dupe()
-                        .replace_desc_new(VirtualReasonDesc::RIdentifier(name.dupe())),
+                        .replace_desc(VirtualReasonDesc::RIdentifier(name.dupe())),
                     tvar.id(),
                 )))
             }
@@ -1666,7 +1665,7 @@ fn string_literal_value<'a>(
             let hint = (lazy_hint.1)(cx, false, true, None, reason)?;
             type_hint::with_hint(|t| t, || empty_t::at(loc.dupe()), hint)
         } else if as_const || frozen == FrozenKind::FrozenProp {
-            let reason = mk_annot_reason(None, loc);
+            let reason = mk_reason(None, loc);
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::SingletonStrT {
@@ -1686,7 +1685,7 @@ fn string_literal_value<'a>(
                 ))
             };
             let general = |_: &mut Context<'_>| {
-                let reason = mk_annot_reason(None, loc.dupe());
+                let reason = mk_reason(None, loc.dupe());
                 Type::new(TypeInner::DefT(
                     reason,
                     DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
@@ -1726,7 +1725,7 @@ fn boolean_literal_inner<'a>(
     let frozen = *frozen;
     let value = lit.value;
     if as_const || frozen == FrozenKind::FrozenProp {
-        let reason = mk_annot_reason(None, loc);
+        let reason = mk_reason(None, loc);
         Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonBoolT {
@@ -1746,7 +1745,7 @@ fn boolean_literal_inner<'a>(
             ))
         };
         let general = |_: &mut Context<'_>| {
-            let reason = mk_annot_reason(None, loc.dupe());
+            let reason = mk_reason(None, loc.dupe());
             Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::BoolGeneralT)))
         };
         let Ok(t) = natural_inference::adjust_precision::<std::convert::Infallible>(
@@ -1778,7 +1777,7 @@ fn number_literal_inner<'a>(
     let as_const = *as_const;
     let frozen = *frozen;
     if as_const || frozen == FrozenKind::FrozenProp {
-        let reason = mk_annot_reason(None, loc);
+        let reason = mk_reason(None, loc);
         Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonNumT {
@@ -1801,7 +1800,7 @@ fn number_literal_inner<'a>(
         };
         let loc_c2 = loc.dupe();
         let general = move |_: &mut Context<'_>| {
-            let reason = mk_annot_reason(None, loc_c2.dupe());
+            let reason = mk_reason(None, loc_c2.dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
@@ -1832,7 +1831,7 @@ fn bigint_literal_inner<'a>(
     let as_const = *as_const;
     let frozen = *frozen;
     if as_const || frozen == FrozenKind::FrozenProp {
-        let reason = mk_annot_reason(None, loc);
+        let reason = mk_reason(None, loc);
         Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonBigIntT {
@@ -1855,7 +1854,7 @@ fn bigint_literal_inner<'a>(
         };
         let loc_c2 = loc.dupe();
         let general = move |_: &mut Context<'_>| {
-            let reason = mk_annot_reason(None, loc_c2.dupe());
+            let reason = mk_reason(None, loc_c2.dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
@@ -1873,7 +1872,7 @@ fn bigint_literal_inner<'a>(
 }
 
 pub fn regexp_literal<'a>(cx: &mut Context<'a>, loc: ALoc) -> Result<Type, JobError> {
-    let reason = mk_annot_reason(None, loc);
+    let reason = mk_reason(None, loc);
     flow_js::get_builtin_type_non_speculating(cx, &reason, None, "RegExp")
 }
 
@@ -9558,7 +9557,7 @@ fn expression_<'a>(
                         Err(err) => panic!("Should not be under speculation: {:?}", err),
                     }
                 };
-                let reason = mk_annot_reason(None, loc.dupe());
+                let reason = mk_reason(None, loc.dupe());
                 Ok(FlowJs::get_builtin_typeapp(
                     cx,
                     &reason,
@@ -15935,7 +15934,7 @@ fn get_dict_values<'cx>(
                             operation_loc: reason.loc().dupe(),
                             function_name: "Object.values".into(),
                             enum_: EnumReferenceData {
-                                loc: ref_loc_of_t(&t).dupe(),
+                                loc: loc_of_t(&t).dupe(),
                                 name: enum_info.enum_name().map(Dupe::dupe),
                             },
                         },
@@ -16065,7 +16064,7 @@ fn static_method_call_object<'a>(
         let reason_clone = reason.dupe();
         let use_op_clone = use_op.dupe();
         tvar_resolver::collect_and_fully_resolve_where::<JobError>(cx, arr_reason, |cx, tout| {
-            let keys_reason = reason_clone.dupe().replace_desc_new(None);
+            let keys_reason = reason_clone.dupe().replace_desc(None);
             flow_js_utils::flow_js_result_to_job_error(FlowJs::get_keys_with_env(
                 cx,
                 &FlowJsEnv::entry(),
@@ -18396,7 +18395,7 @@ pub fn mk_class_sig<'a>(
                         None => func_class_sig_types::func::Kind::Ordinary,
                         Some(g) => func_class_sig_types::func::Kind::TypeGuard(g),
                     };
-                    let reason = mk_annot_reason(None, loc.dupe());
+                    let reason = mk_reason(None, loc.dupe());
                     let ret_annot_loc = loc_of_t(&return_t).dupe();
                     let func_sig = func_class_sig_types::func::Func {
                         reason,
@@ -21105,7 +21104,7 @@ pub fn mk_component_sig<'a>(
             )
         }
         ast::types::ComponentRendersAnnotation::MissingRenders(loc) => {
-            let reason = mk_annot_reason(
+            let reason = mk_reason(
                 VirtualReasonDesc::RType(FlowSmolStr::new("React.Node")),
                 loc.dupe(),
             );
@@ -22002,7 +22001,7 @@ pub fn mk_func_sig<'a>(
                 type_::void::why(ret_reason.dupe())
             };
             let t = if matches!(kind, func::Kind::Async) {
-                let promise_reason = mk_annot_reason(
+                let promise_reason = mk_reason(
                     VirtualReasonDesc::RType(FlowSmolStr::new("Promise")),
                     ret_reason.loc().dupe(),
                 );
@@ -22793,7 +22792,7 @@ fn check_enum_exhaustiveness(
                             flow_typing_errors::error_message::EnumInvalidCheckData {
                                 loc: loc.dupe(),
                                 enum_: EnumReferenceData {
-                                    loc: ref_loc_of_t(concrete).dupe(),
+                                    loc: loc_of_t(concrete).dupe(),
                                     name: enum_info.enum_name().duped(),
                                 },
                                 example_member: example_member.dupe(),
@@ -22837,7 +22836,7 @@ fn check_enum_exhaustiveness(
                         flow_typing_errors::error_message::EnumInvalidAbstractUseData {
                             loc: check_loc.dupe(),
                             description_name: description_name.duped(),
-                            enum_loc: ref_loc_of_t(concrete).dupe(),
+                            enum_loc: loc_of_t(concrete).dupe(),
                             enum_name: flow_js_utils::type_name_for_error(enum_reason),
                         },
                     ))),
@@ -22962,7 +22961,7 @@ fn perform_enum_exhaustive_check<'cx>(
                         case_test_loc: case_test_loc.dupe(),
                         prev_check_loc: seen[member_name].dupe(),
                         enum_: NamedReferenceData {
-                            loc: ref_loc_of_t(enum_t).dupe(),
+                            loc: loc_of_t(enum_t).dupe(),
                             name: enum_info.enum_name.dupe(),
                         },
                         member_name: member_name.dupe(),
@@ -22984,7 +22983,7 @@ fn perform_enum_exhaustive_check<'cx>(
                         loc: check_loc.dupe(),
                         description_name: description_name.duped(),
                         enum_: NamedReferenceData {
-                            loc: ref_loc_of_t(enum_t).dupe(),
+                            loc: loc_of_t(enum_t).dupe(),
                             name: enum_info.enum_name.dupe(),
                         },
                         left_to_check: left_over.keys().duped().collect(),
@@ -23003,7 +23002,7 @@ fn perform_enum_exhaustive_check<'cx>(
                         loc: check_loc.dupe(),
                         description_name: description_name.duped(),
                         enum_: NamedReferenceData {
-                            loc: ref_loc_of_t(enum_t).dupe(),
+                            loc: loc_of_t(enum_t).dupe(),
                             name: enum_info.enum_name.dupe(),
                         },
                     },
@@ -23017,7 +23016,7 @@ fn perform_enum_exhaustive_check<'cx>(
                 flow_typing_errors::error_message::EnumAllMembersAlreadyCheckedData {
                     loc: default_case_loc,
                     enum_: NamedReferenceData {
-                        loc: ref_loc_of_t(enum_t).dupe(),
+                        loc: loc_of_t(enum_t).dupe(),
                         name: enum_info.enum_name.dupe(),
                     },
                 },

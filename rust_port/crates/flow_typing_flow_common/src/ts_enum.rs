@@ -14,7 +14,6 @@ use flow_common::flow_symbol::Symbol;
 use flow_common::js_number;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::mk_annot_reason;
 use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast;
@@ -60,21 +59,21 @@ use crate::flow_js_utils;
 pub fn ts_enum_member_type(loc: ALoc, value: &TsEnumMemberValue) -> Type {
     match value {
         TsEnumMemberValue::TSEnumMemberNumber(v, raw) => Type::new(TypeInner::DefT(
-            mk_annot_reason(None, loc),
+            mk_reason(None, loc),
             DefT::new(DefTInner::SingletonNumT {
                 from_annot: true,
                 value: NumberLiteral(*v, raw.dupe()),
             }),
         )),
         TsEnumMemberValue::TSEnumMemberString(s) => Type::new(TypeInner::DefT(
-            mk_annot_reason(None, loc),
+            mk_reason(None, loc),
             DefT::new(DefTInner::SingletonStrT {
                 from_annot: true,
                 value: s.dupe(),
             }),
         )),
         TsEnumMemberValue::TSEnumMemberComputed => Type::new(TypeInner::DefT(
-            mk_annot_reason(None, loc),
+            mk_reason(None, loc),
             DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
         )),
     }

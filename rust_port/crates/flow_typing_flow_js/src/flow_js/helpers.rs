@@ -4826,7 +4826,6 @@ fn obj_rest_of_concrete<'cx>(
             let obj_kind = &o.flags.obj_kind;
             let guard_key = ObjRestGuardKey {
                 loc: reason_obj.loc().dupe(),
-                annot_loc: reason_obj.annot_loc().map(Dupe::dupe),
                 props: cx.find_props(props_tmap.dupe()),
                 obj_kind: obj_kind.clone(),
             };

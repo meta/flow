@@ -488,7 +488,7 @@ pub mod pattern_union_builder {
                                     Box::new(EnumInvalidCheckData {
                                         loc: loc.dupe(),
                                         enum_: EnumReferenceData {
-                                            loc: type_util::ref_loc_of_t(t).dupe(),
+                                            loc: type_util::loc_of_t(t).dupe(),
                                             name: Some(enum_info.enum_name.dupe()),
                                         },
                                         example_member,
@@ -527,7 +527,7 @@ pub mod pattern_union_builder {
                 ErrorMessage::EMatchError(MatchErrorKind::MatchInvalidIdentOrMemberPattern(
                     Box::new(MatchInvalidIdentOrMemberPatternData {
                         loc: loc.dupe(),
-                        type_loc: type_util::ref_loc_of_t(t).dupe(),
+                        type_loc: type_util::loc_of_t(t).dupe(),
                         type_desc: flow_js_utils::type_or_type_desc_for_error(t),
                     }),
                 )),
@@ -2802,7 +2802,7 @@ pub fn analyze<'cx>(
                     enum_info,
                     member_name,
                 }) => MatchExampleReference::EnumMember {
-                    loc: reason.annot_loc().unwrap_or_else(|| reason.loc()).dupe(),
+                    loc: reason.loc().dupe(),
                     member_name: member_name.dupe(),
                     enum_name: enum_info.enum_name.dupe(),
                 },
@@ -2950,7 +2950,7 @@ pub fn analyze<'cx>(
                     refs_by_reason.insert(
                         r.dupe(),
                         MatchExampleReference::EnumUnknownMembers {
-                            loc: r.annot_loc().unwrap_or_else(|| r.loc()).dupe(),
+                            loc: r.loc().dupe(),
                             enum_name: enum_name.dupe(),
                         },
                     );

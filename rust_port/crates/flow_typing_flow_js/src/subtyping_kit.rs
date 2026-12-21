@@ -2077,7 +2077,7 @@ impl PropsToIndexerContext<'_> {
                     continue;
                 };
                 let expected = flow_js_utils::union_of_dict_keys(ureason.dupe(), upper_dicts);
-                let indexer_loc = type_util::ref_loc_of_t(&first_dict.key).dupe();
+                let indexer_loc = type_util::loc_of_t(&first_dict.key).dupe();
                 let indexer_desc = flow_js_utils::type_or_type_desc_for_error(&expected);
                 flow_js_utils::add_output_with_env(
                     cx,
@@ -3497,7 +3497,7 @@ fn flow_obj_to_obj<'cx>(
                             DefT::new(ObjT(u_obj.dupe())),
                         )),
                     ),
-                    upper_object_loc: ureason.annot_loc().unwrap_or(ureason.loc()).dupe(),
+                    upper_object_loc: ureason.loc().dupe(),
                     property_name: Some(name.display_smol_str()),
                 },
             );
@@ -3550,7 +3550,7 @@ fn flow_obj_to_obj<'cx>(
                     upper_obj_loc: ureason.loc().dupe(),
                     lower_obj_desc: type_or_type_desc::TypeOrTypeDescT::Type(t1.dupe()),
                     upper_obj_desc: type_or_type_desc::TypeOrTypeDescT::Type(t2.dupe()),
-                    upper_object_loc: type_util::ref_loc_of_t(&t2).dupe(),
+                    upper_object_loc: type_util::loc_of_t(&t2).dupe(),
                     properties: properties.clone(),
                 };
             flow_js_utils::add_output_with_env(
@@ -5282,9 +5282,9 @@ pub fn union_to_union<'cx>(
             let explanation = Some(
                 intermediate_error_types::Explanation::ExplanationAdditionalUnionMembers(Box::new(
                     intermediate_error_types::ExplanationAdditionalUnionMembersData {
-                        left_loc: type_util::ref_loc_of_t(l).dupe(),
+                        left_loc: type_util::loc_of_t(l).dupe(),
                         left_desc: flow_js_utils::type_or_type_desc_for_error(l),
-                        right_loc: type_util::ref_loc_of_t(u).dupe(),
+                        right_loc: type_util::loc_of_t(u).dupe(),
                         right_desc: flow_js_utils::type_or_type_desc_for_error(u),
                         members,
                         extra_number,
@@ -6147,7 +6147,7 @@ pub fn rec_sub_t<'cx>(
         // ****************************************************
         (DefT(reason_s, deref!(SingletonStrT { .. })), KeysT(_, o)) => {
             flow_js_utils::update_lit_type_from_annot(cx, env, l);
-            let reason_next = reason_s.dupe().replace_desc_new(None);
+            let reason_next = reason_s.dupe().replace_desc(None);
             // check that o has key x
             FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
@@ -6155,7 +6155,7 @@ pub fn rec_sub_t<'cx>(
             // A `unique symbol` names one property, so `has_own_prop` can find it
             // by nominal identity. A general `symbol` names none, so it holds
             // only where an indexer accepts a symbol key.
-            let reason_next = reason_s.dupe().replace_desc_new(None);
+            let reason_next = reason_s.dupe().replace_desc(None);
             // check that o has the symbol key
             FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
@@ -6168,12 +6168,12 @@ pub fn rec_sub_t<'cx>(
             KeysT(_, o),
         ) => {
             flow_js_utils::update_lit_type_from_annot(cx, env, l);
-            let reason_next = reason_s.dupe().replace_desc_new(None);
+            let reason_next = reason_s.dupe().replace_desc(None);
             // check that o has key x
             FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
         (DefT(reason_s, deref!(StrGeneralT(_))), KeysT(_, o)) => {
-            let reason_next = reason_s.dupe().replace_desc_new(None);
+            let reason_next = reason_s.dupe().replace_desc(None);
             FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
         (
@@ -6184,11 +6184,11 @@ pub fn rec_sub_t<'cx>(
             })),
             KeysT(_, o),
         ) => {
-            let reason_next = reason_s.dupe().replace_desc_new(None);
+            let reason_next = reason_s.dupe().replace_desc(None);
             FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
         (DefT(reason_s, deref!(NumericStrKeyT(num_lit))), KeysT(_, o)) => {
-            let reason_next = reason_s.dupe().replace_desc_new(None);
+            let reason_next = reason_s.dupe().replace_desc(None);
             let l_new = Type::new(DefT(
                 reason_s.dupe(),
                 DefT::new(SingletonStrT {
@@ -6206,7 +6206,7 @@ pub fn rec_sub_t<'cx>(
             })),
             KeysT(_, o),
         ) => {
-            let reason_next = reason_s.dupe().replace_desc_new(None);
+            let reason_next = reason_s.dupe().replace_desc(None);
             let l_new = Type::new(DefT(
                 reason_s.dupe(),
                 DefT::new(SingletonStrT {
@@ -7862,7 +7862,7 @@ pub fn rec_sub_t<'cx>(
                     Some(
                         intermediate_error_types::Explanation::ExplanationObjectLiteralNeedsRecordSyntax {
                             record_name: record_name.dupe(),
-                            obj_loc: type_util::ref_loc_of_t(l).dupe(),
+                            obj_loc: type_util::loc_of_t(l).dupe(),
                         },
                     ),
                 ),
@@ -8065,7 +8065,7 @@ pub fn rec_sub_t<'cx>(
                         ) => {
                             let p1 = Polarity::Neutral;
                             let t1 = void::make_with_source(
-                                r1.clone().replace_desc_new(None),
+                                r1.clone().replace_desc(None),
                                 flow_typing_type::type_::VoidSource::TupleOutOfBoundsAccess(n),
                             );
                             compat.check(cx, env, trace, n, None, (&t1, p1, false), (t2, *p2, *optional2), true)?;
@@ -8296,7 +8296,7 @@ pub fn rec_sub_t<'cx>(
                 && flow_js_utils::is_builtin_class_id("Array", inst.inst.class_id.dupe(), cx) =>
         {
             let arrt = Type::new(DefT(
-                r2.dupe().update_desc_new(|desc| desc),
+                r2.dupe(),
                 DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
                     react_dro: inst.inst.inst_react_dro.clone(),
                     elem_t: elem_t.dupe(),
@@ -8316,7 +8316,7 @@ pub fn rec_sub_t<'cx>(
                 && flow_js_utils::is_builtin_class_id("ReadonlyArray", inst.inst.class_id.dupe(), cx) =>
         {
             let arrt = Type::new(DefT(
-                r2.dupe().update_desc_new(|desc| desc),
+                r2.dupe(),
                 DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
                     elem_t: elem_t.dupe(),
                     react_dro: inst.inst.inst_react_dro.clone(),
@@ -9025,7 +9025,7 @@ pub fn rec_sub_t<'cx>(
                 ErrorMessage::EUnionOptimizationOnNonUnion(Box::new(
                     EUnionOptimizationOnNonUnionData {
                         loc: reason.loc().dupe(),
-                        arg_loc: type_util::ref_loc_of_t(u).dupe(),
+                        arg_loc: type_util::loc_of_t(u).dupe(),
                         arg_desc: flow_js_utils::type_or_type_desc_for_error(u),
                     },
                 )),

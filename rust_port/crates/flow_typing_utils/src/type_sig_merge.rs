@@ -2690,7 +2690,7 @@ fn merge_impl<'cx>(
                 file,
                 |cx, t, ref_loc, names| {
                     let (name, _) = (names.first().duped().unwrap_or_default(), &names[1..]);
-                    let reason = reason::mk_annot_reason(RType(name), ref_loc.dupe());
+                    let reason = reason::mk_reason(RType(name), ref_loc.dupe());
                     let type_t_kind = if in_renders_arg {
                         type_::TypeTKind::RenderTypeKind
                     } else {
@@ -2792,7 +2792,7 @@ fn merge_impl<'cx>(
                 index.clone(),
                 *strictness_kind,
             );
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             flow_js_utils::lookup_builtin_typeapp(
                 cx,
                 reason,
@@ -3156,7 +3156,7 @@ fn merge_annot<'cx>(
         // Only a bound of an `infer` type, which `merge_tparam_bound` merges.
         Annot::InferTypeImpliedBound(deref!(loc)) => type_::mixed_t::at(loc.dupe()),
         Annot::ExactObjectType(deref!((loc, strictness_kind))) => {
-            let reason = reason::mk_annot_reason(
+            let reason = reason::mk_reason(
                 RType(FlowSmolStr::new_inline("ExactObjectType")),
                 loc.dupe(),
             );
@@ -3169,12 +3169,12 @@ fn merge_annot<'cx>(
         Annot::Maybe(deref!((loc, t))) => {
             let t = merge_impl(env, cx, file, t, false, false);
             let desc = type_util::desc_of_t(&t).cloned();
-            let reason = reason::mk_annot_reason(desc, loc.dupe());
+            let reason = reason::mk_reason(desc, loc.dupe());
             type_util::maybe_t(Some(cx.make_aloc_id(loc)), reason, t)
         }
         Annot::Union(inner) => {
             let AnnotUnion { loc, t0, t1, ts } = inner.as_ref();
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let t0 = merge_impl(env, cx, file, t0, false, false);
             let t1 = merge_impl(env, cx, file, t1, false, false);
             let ts: Vec<Type> = ts
@@ -3195,7 +3195,7 @@ fn merge_annot<'cx>(
         }
         Annot::Intersection(inner) => {
             let AnnotIntersection { loc, t0, t1, ts } = inner.as_ref();
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let t0 = merge_impl(env, cx, file, t0, false, false);
             let t1 = merge_impl(env, cx, file, t1, false, false);
             let ts: Vec<Type> = ts
@@ -3217,7 +3217,7 @@ fn merge_annot<'cx>(
                 inexact,
                 strictness_kind,
             } = inner.as_ref();
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let unresolved: Vec<type_::UnresolvedParam> = elems
                 .iter()
                 .map(|elem: &type_sig::TupleElement<_, _>| match elem {
@@ -3281,7 +3281,7 @@ fn merge_annot<'cx>(
             .unwrap()
         }
         Annot::Array(deref!((loc, t, strictness_kind))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let elem_t = merge_impl(env, cx, file, t, false, false);
             Type::new(type_::TypeInner::DefT(
                 reason,
@@ -3298,7 +3298,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::ReadOnlyArray(deref!((loc, t))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let t = merge_impl(env, cx, file, t, false, false);
             Type::new(type_::TypeInner::DefT(
                 reason,
@@ -3312,7 +3312,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::SingletonString(deref!((loc, str))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::SingletonStrT {
@@ -3322,7 +3322,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::SingletonNumber(deref!((loc, num, raw))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::SingletonNumT {
@@ -3332,7 +3332,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::SingletonBigInt(deref!((loc, bigint, raw))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::SingletonBigIntT {
@@ -3342,7 +3342,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::SingletonBoolean(deref!((loc, b))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::SingletonBoolT {
@@ -3539,7 +3539,7 @@ fn merge_annot<'cx>(
             }
         }
         Annot::EnumValue(deref!((loc, t))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let representation_t = merge_impl(env, cx, file, t, false, false);
             Type::new(type_::TypeInner::DefT(
                 reason,
@@ -3549,7 +3549,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::Enum(deref!((loc, t))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
             });
@@ -3800,7 +3800,7 @@ fn merge_annot<'cx>(
         Annot::Exact(deref!((loc, t))) => {
             let t = merge_impl(env, cx, file, t, false, false);
             let desc = type_util::desc_of_t(&t).cloned();
-            let reason = reason::mk_annot_reason(desc, loc.dupe());
+            let reason = reason::mk_reason(desc, loc.dupe());
             let t = type_util::push_type_alias_reason(&reason, t);
             let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
@@ -3817,7 +3817,7 @@ fn merge_annot<'cx>(
             })
         }
         Annot::ExportsT(deref!((loc, mref, strictness_kind))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let symbol = Symbol::mk_module_symbol(mref.dupe().into_inner(), loc.dupe());
             let f: ResolvedRequire = match cx.builtin_module_opt(mref) {
                 Some((_reason, module)) => ResolvedRequire::TypedModule(
@@ -3977,7 +3977,7 @@ fn merge_annot<'cx>(
             renders_env.in_renders_arg = true;
             let t = merge_impl(&renders_env, cx, file, arg, false, false);
             let reason =
-                reason::mk_annot_reason(type_util::reason_of_t(&t).desc(true).cloned(), loc.dupe());
+                reason::mk_reason(type_util::reason_of_t(&t).desc(true).cloned(), loc.dupe());
             match type_util::mk_possibly_generic_render_type(*variant, reason.dupe(), t.dupe()) {
                 Some(t) => t,
                 None => {
@@ -3997,7 +3997,7 @@ fn merge_annot<'cx>(
             }
         }
         Annot::ComponentMissingRenders(deref!(loc)) => {
-            let reason = reason::mk_annot_reason(RType("React.Node".into()), loc.dupe());
+            let reason = reason::mk_reason(RType("React.Node".into()), loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::RendersT(
@@ -4007,7 +4007,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::FunAnnot(deref!((loc, def))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let statics = merge_fun_statics(
                 env,
                 cx,
@@ -4032,7 +4032,7 @@ fn merge_annot<'cx>(
             )
         }
         Annot::ComponentAnnot(deref!((loc, def))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             merge_component(env, cx, file, reason, def, None)
         }
         Annot::ObjAnnot(inner) => {
@@ -4044,7 +4044,7 @@ fn merge_annot<'cx>(
                 proto,
                 strictness_kind,
             } = inner.as_ref();
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let exact = matches!(
                 obj_kind,
                 type_sig::ObjKind::ExactObj | type_sig::ObjKind::IndexedObj { exact: true, .. }
@@ -4110,7 +4110,7 @@ fn merge_annot<'cx>(
                     type_::ObjLiteral::NonLiteral,
                 );
                 if obj_kind == type_::ObjKind::Exact {
-                    let reason_op = reason::mk_annot_reason(None, loc.dupe());
+                    let reason_op = reason::mk_reason(None, loc.dupe());
                     type_util::make_exact_object(reason.dupe(), Rc::new(obj_type), &reason_op)
                 } else {
                     Type::new(type_::TypeInner::DefT(
@@ -4158,7 +4158,7 @@ fn merge_annot<'cx>(
                             let t0 = iter.next().unwrap();
                             let t1 = iter.next().unwrap();
                             let rest: Vec<Type> = iter.collect();
-                            let callable_reason = reason::mk_annot_reason(None, loc.dupe());
+                            let callable_reason = reason::mk_reason(None, loc.dupe());
                             Type::new(type_::TypeInner::IntersectionT(
                                 callable_reason,
                                 type_::inter_rep::make(t0, t1, rest.into()),
@@ -4175,7 +4175,7 @@ fn merge_annot<'cx>(
                 elems,
                 strictness_kind,
             } = inner.as_ref();
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let target = type_::object::spread::Target::Annot {
                 make_exact: *exact,
                 strictness_kind: *strictness_kind,
@@ -4280,7 +4280,7 @@ fn merge_annot<'cx>(
             })
         }
         Annot::InlineInterface(deref!((loc, def))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let id = cx.make_aloc_id(loc);
             let t = merge_interface(
                 env,
@@ -4300,7 +4300,7 @@ fn merge_annot<'cx>(
             // TS-only `object`: an empty interface that rejects primitives. Built
             // here (in the signature path) so it behaves identically to the
             // checking-path builtin in type_annotation.rs.
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let id = cx.make_aloc_id(loc);
             let def = InterfaceSig {
                 extends: vec![],
@@ -4315,7 +4315,7 @@ fn merge_annot<'cx>(
             merge_interface(env, cx, file, reason, None, id, &def, true, true, vec![])
         }
         Annot::ThisType(deref!((loc, t, strictness_kind))) => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let id = cx.make_aloc_id(loc);
             let t = merge_impl(env, cx, file, t, false, false);
             let def = InterfaceSig {
@@ -4582,7 +4582,7 @@ fn merge_value<'cx>(
         }
         Value::StringLit(deref!((loc, lit))) => {
             if as_const || const_decl {
-                let reason = reason::mk_annot_reason(None, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonStrT {
@@ -4631,7 +4631,7 @@ fn merge_value<'cx>(
         }
         Value::NumberLit(deref!((loc, num, raw))) => {
             if as_const || const_decl {
-                let reason = reason::mk_annot_reason(None, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonNumT {
@@ -4656,7 +4656,7 @@ fn merge_value<'cx>(
         }
         Value::BigIntLit(deref!((loc, bigint, raw))) => {
             if as_const || const_decl {
-                let reason = reason::mk_annot_reason(None, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonBigIntT {
@@ -4681,7 +4681,7 @@ fn merge_value<'cx>(
         }
         Value::BooleanLit(deref!((loc, lit))) => {
             if as_const || const_decl {
-                let reason = reason::mk_annot_reason(None, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonBoolT {
@@ -5305,7 +5305,7 @@ fn merge_obj_annot_method<'cx>(
     file: &SigFile,
     m: &ObjAnnotMethodData<ALoc, Pack::Packed<ALoc>>,
 ) -> Type {
-    let reason = reason::mk_annot_reason(None, m.fn_loc.dupe());
+    let reason = reason::mk_reason(None, m.fn_loc.dupe());
     let statics = merge_fun_statics(
         env,
         cx,
@@ -6113,7 +6113,7 @@ fn merge_class_mixin<'cx>(
             let (t, names_rev) = loop_mixin(cx, file, packed);
             let names: Vec<&str> = names_rev.iter().map(|s| s.as_str()).collect();
             let name = names.join(".");
-            let reason = reason::mk_annot_reason(RType(FlowSmolStr::new(&name)), loc);
+            let reason = reason::mk_reason(RType(FlowSmolStr::new(&name)), loc);
             type_annotation_cons_gen::mixin(cx, reason, t, false)
         };
 

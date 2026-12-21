@@ -1396,7 +1396,7 @@ fn values_of_type<'cx>(
                             operation_loc: reason.loc().dupe(),
                             operation_name: "Values".into(),
                             enum_: EnumReferenceData {
-                                loc: type_util::ref_loc_of_t(&l).dupe(),
+                                loc: type_util::loc_of_t(&l).dupe(),
                                 name: enum_info.enum_name().map(Dupe::dupe),
                             },
                         },

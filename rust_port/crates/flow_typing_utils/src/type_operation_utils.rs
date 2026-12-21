@@ -106,7 +106,7 @@ pub mod operators {
         ErrorTypeReferenceWithLocData {
             loc,
             definition_loc: reason_of_t(t).loc().dupe(),
-            reference_loc: type_util::ref_loc_of_t(t).dupe(),
+            reference_loc: type_util::loc_of_t(t).dupe(),
             type_desc: flow_js_utils::type_or_type_desc_for_error(t),
         }
     }
@@ -377,9 +377,9 @@ pub mod operators {
                 ErrorMessage::EIncompatibleTypesWithUseOp(Box::new(
                     EIncompatibleTypesWithUseOpData {
                         lower_loc: lhs_loc.dupe(),
-                        lower_def_loc: type_util::ref_loc_of_t(l).dupe(),
+                        lower_def_loc: type_util::loc_of_t(l).dupe(),
                         upper_loc: rhs_loc.dupe(),
-                        upper_def_loc: type_util::ref_loc_of_t(r).dupe(),
+                        upper_def_loc: type_util::loc_of_t(r).dupe(),
                         lower_desc: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_desc: flow_js_utils::type_or_type_desc_for_error(r),
                         use_op,
@@ -727,7 +727,7 @@ pub mod operators {
                                     ErrorTypeReferenceWithLocData {
                                         loc: check_loc.dupe(),
                                         definition_loc: t_reason.loc().dupe(),
-                                        reference_loc: type_util::ref_loc_of_t(t).dupe(),
+                                        reference_loc: type_util::loc_of_t(t).dupe(),
                                         type_desc: flow_js_utils::type_or_type_desc_for_error(t),
                                     },
                                 ),
@@ -2013,7 +2013,7 @@ pub mod type_assertions {
                         env,
                         ErrorMessage::EBinaryInLHS(Box::new(EBinaryInLHSData {
                             loc: lhs_loc.dupe(),
-                            lhs_loc: type_util::ref_loc_of_t(t).dupe(),
+                            lhs_loc: type_util::loc_of_t(t).dupe(),
                             lhs_desc: flow_js_utils::type_or_type_desc_for_error(t),
                         })),
                     ),
@@ -2052,7 +2052,7 @@ pub mod type_assertions {
                         env,
                         ErrorMessage::EBinaryInRHS(Box::new(EBinaryInRHSData {
                             loc: rhs_loc.dupe(),
-                            rhs_loc: type_util::ref_loc_of_t(t).dupe(),
+                            rhs_loc: type_util::loc_of_t(t).dupe(),
                             rhs_desc: flow_js_utils::type_or_type_desc_for_error(t),
                         })),
                     ),
@@ -2122,7 +2122,7 @@ pub mod type_assertions {
                                 Box::new(EnumNotIterableForInData {
                                     loc: rhs_loc.dupe(),
                                     enum_: EnumReferenceData {
-                                        loc: type_util::ref_loc_of_t(t).dupe(),
+                                        loc: type_util::loc_of_t(t).dupe(),
                                         name: enum_info.enum_name().map(Dupe::dupe),
                                     },
                                 }),
@@ -2134,7 +2134,7 @@ pub mod type_assertions {
                         env,
                         ErrorMessage::EForInRHS(Box::new(EForInRHSData {
                             loc: rhs_loc.dupe(),
-                            rhs_loc: type_util::ref_loc_of_t(t).dupe(),
+                            rhs_loc: type_util::loc_of_t(t).dupe(),
                             rhs_desc: TypeOrTypeDescT::Type(t.dupe()),
                         })),
                     ),

@@ -1302,11 +1302,8 @@ fn resolve_declared_function<'cx>(
     let first_decl = declarations
         .first()
         .expect("declared function definitions should be non-empty");
-    let statics_t = resolve_function_statics(
-        cx,
-        reason::mk_annot_reason(None, first_decl.0.dupe()),
-        statics,
-    );
+    let statics_t =
+        resolve_function_statics(cx, reason::mk_reason(None, first_decl.0.dupe()), statics);
     let mut types = declarations
         .iter()
         .map(|(_, declaration)| {
@@ -4104,10 +4101,8 @@ fn resolve_component_type_params<'cx>(
                 let name_loc = tparam.name.loc.dupe();
                 let str_name = tparam.name.name.dupe();
                 let name = SubstName::name(str_name.dupe());
-                let tp_reason = reason::mk_annot_reason(
-                    reason::VirtualReasonDesc::RType(str_name),
-                    name_loc.dupe(),
-                );
+                let tp_reason =
+                    reason::mk_reason(reason::VirtualReasonDesc::RType(str_name), name_loc.dupe());
                 let tp = type_::TypeParam::new(type_::TypeParamInner {
                     reason: tp_reason.dupe(),
                     name: name.dupe(),
@@ -4125,7 +4120,7 @@ fn resolve_component_type_params<'cx>(
             }
             Def::Class(_) => {
                 let name = SubstName::name(FlowSmolStr::new("this"));
-                let tp_reason = reason::mk_annot_reason(None, loc.dupe());
+                let tp_reason = reason::mk_reason(None, loc.dupe());
                 let tp = type_::TypeParam::new(type_::TypeParamInner {
                     reason: tp_reason.dupe(),
                     name: name.dupe(),
@@ -4143,7 +4138,7 @@ fn resolve_component_type_params<'cx>(
             }
             Def::Record(_) => {
                 let name = SubstName::name(FlowSmolStr::new("this"));
-                let tp_reason = reason::mk_annot_reason(None, loc.dupe());
+                let tp_reason = reason::mk_reason(None, loc.dupe());
                 let tp = type_::TypeParam::new(type_::TypeParamInner {
                     reason: tp_reason.dupe(),
                     name: name.dupe(),
@@ -4192,7 +4187,7 @@ fn resolve_component_type_params<'cx>(
             ) = def_data
         {
             let name = SubstName::name(tparam.name.name.dupe());
-            let reason = reason::mk_annot_reason(
+            let reason = reason::mk_reason(
                 reason::VirtualReasonDesc::RType(tparam.name.name.dupe()),
                 tparam.name.loc.dupe(),
             );

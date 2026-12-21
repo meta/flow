@@ -1072,7 +1072,7 @@ pub(super) fn check_extends<'cx>(
 ) -> Result<(), FlowJsException> {
     let search = ExtendsSearch {
         use_op,
-        reason: reason_of_t(upper).dupe().update_desc_new(|desc| desc),
+        reason: reason_of_t(upper).dupe(),
         lower,
         upper,
     };
@@ -1179,7 +1179,7 @@ impl ExtendsSearch<'_> {
                 if flow_js_utils::is_same_instance_type(inst_t, inst_super_t) {
                     let tmap1 = inst.type_args.dupe();
                     let tmap2 = inst_super.type_args.dupe();
-                    let ureason = self.reason.dupe().update_desc_new(|desc| desc);
+                    let ureason = self.reason.dupe();
                     let flow_use_op = if step.preserve_call_result {
                         use_op.dupe()
                     } else {
@@ -1213,7 +1213,7 @@ impl ExtendsSearch<'_> {
                                             FlowSmolStr::new_inline("<<anonymous class>>")
                                         }),
                                     },
-                                    implements_loc: type_util::ref_loc_of_t(self.upper).dupe(),
+                                    implements_loc: type_util::loc_of_t(self.upper).dupe(),
                                     implements: TypeOrTypeDescT::Type(self.upper.dupe()),
                                 },
                             )));
@@ -1584,9 +1584,9 @@ impl ExtendsSearch<'_> {
                             EIncompatibleTypesWithUseOpData {
                                 use_op: use_op.dupe(),
                                 lower_loc: type_util::loc_of_t(ext_l).dupe(),
-                                lower_def_loc: type_util::ref_loc_of_t(ext_l).dupe(),
+                                lower_def_loc: type_util::loc_of_t(ext_l).dupe(),
                                 upper_loc: type_util::loc_of_t(ext_u).dupe(),
-                                upper_def_loc: type_util::ref_loc_of_t(ext_u).dupe(),
+                                upper_def_loc: type_util::loc_of_t(ext_u).dupe(),
                                 lower_desc: flow_js_utils::type_or_type_desc_for_error(ext_l),
                                 upper_desc: flow_js_utils::type_or_type_desc_for_error(ext_u),
                                 explanation: None,

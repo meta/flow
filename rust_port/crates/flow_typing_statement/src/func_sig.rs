@@ -795,7 +795,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                 (use_op, t, None)
             }
             Kind::Async => {
-                let reason = reason::mk_annot_reason(
+                let reason = reason::mk_reason(
                     reason::VirtualReasonDesc::RType("Promise".into()),
                     loc.dupe(),
                 );
@@ -827,7 +827,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                 (use_op, t, None)
             }
             Kind::Generator { .. } => {
-                let reason = reason::mk_annot_reason(
+                let reason = reason::mk_reason(
                     reason::VirtualReasonDesc::RType("Generator".into()),
                     loc.dupe(),
                 );
@@ -855,7 +855,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                 (use_op, t, None)
             }
             Kind::AsyncGenerator { .. } => {
-                let reason = reason::mk_annot_reason(
+                let reason = reason::mk_reason(
                     reason::VirtualReasonDesc::RType("AsyncGenerator".into()),
                     loc.dupe(),
                 );

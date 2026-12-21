@@ -266,13 +266,7 @@ fn detect_sketchy_null_checks<'cx>(
                     }
                     _ => {
                         let env = &FlowJsEnv::entry();
-                        let t_loc = {
-                            let reason = reason_of_t(t);
-                            match reason.annot_loc() {
-                                Some(loc) => Some(loc.dupe()),
-                                None => Some(reason.loc().dupe()),
-                            }
-                        };
+                        let t_loc = Some(reason_of_t(t).loc().dupe());
                         let mut exists_check = cur_checks
                             .get(loc)
                             .cloned()
@@ -1017,10 +1011,8 @@ fn detect_constant_conditions<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError
                 suggested_loc: reason
                     .as_ref()
                     .and_then(|reason| {
-                        reason.annot_loc().or_else(|| {
-                            let def_loc = reason.loc();
-                            (*def_loc != loc && *def_loc != ALoc::none()).then_some(def_loc)
-                        })
+                        let def_loc = reason.loc();
+                        (*def_loc != loc && *def_loc != ALoc::none()).then_some(def_loc)
                     })
                     .duped(),
             }

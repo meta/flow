@@ -112,7 +112,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- unary.js:92:10
 
-Cannot return `!y` because `boolean` [1] is incompatible with `false` [2]. [incompatible-type]
+Cannot return `!y` because `true` [1] is incompatible with `false` [2]. [incompatible-type]
 
    unary.js:92:10
    92|   return !y; // error, boolean ~> false

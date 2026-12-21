@@ -8739,7 +8739,7 @@ pub mod union_rep {
                     }
                 }
                 Some(t) => Err(OptimizedError::ContainsUnresolved {
-                    loc: crate::type_util::ref_loc_of_t(&t).dupe(),
+                    loc: crate::type_util::loc_of_t(&t).dupe(),
                     desc: type_or_type_desc::TypeOrTypeDescT::Type(t),
                 }),
             }
@@ -11981,7 +11981,6 @@ pub type ThisSpecializeCacheMap = MultiLevelMap<(Type, Type), Type>;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ObjRestGuardKey {
     pub loc: ALoc,
-    pub annot_loc: Option<ALoc>,
     pub props: properties::PropertiesMap,
     pub obj_kind: ObjKind,
 }
@@ -11989,7 +11988,6 @@ pub struct ObjRestGuardKey {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ConstFoldTypeKey {
     pub loc: ALoc,
-    pub annot_loc: Option<ALoc>,
     pub kind: ConstFoldTypeKind,
 }
 
@@ -12078,7 +12076,7 @@ pub mod num_module_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12104,7 +12102,7 @@ pub mod str_module_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12127,7 +12125,7 @@ pub mod bool_module_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12153,7 +12151,7 @@ pub mod bigint_module_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12176,7 +12174,7 @@ pub mod symbol_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12228,7 +12226,7 @@ pub mod mixed_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12251,7 +12249,7 @@ pub mod empty_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12274,7 +12272,7 @@ pub mod any_t {
     }
 
     pub fn at(source: AnySource, tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(source, reason)
     }
 
@@ -12439,7 +12437,7 @@ pub mod void {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12457,7 +12455,7 @@ pub mod ts_void {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        make(flow_common::reason::mk_annot_reason(None, tok))
+        make(flow_common::reason::mk_reason(None, tok))
     }
 
     pub fn why(reason: Reason) -> Type {
@@ -12477,7 +12475,7 @@ pub mod null {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12500,7 +12498,7 @@ pub mod obj_proto {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 
@@ -12523,7 +12521,7 @@ pub mod null_proto {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(None, tok);
+        let reason = flow_common::reason::mk_reason(None, tok);
         make(reason)
     }
 

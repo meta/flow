@@ -487,10 +487,7 @@ fn use_distributive_tparam_name<'a>(
         Some(bound) => {
             let bound = bound.dupe();
             let distributive_tparam = TypeParam::new(type_::TypeParamInner {
-                reason: reason::mk_annot_reason(
-                    reason::VirtualReasonDesc::RType(name.dupe()),
-                    name_loc,
-                ),
+                reason: reason::mk_reason(reason::VirtualReasonDesc::RType(name.dupe()), name_loc),
                 name: subst_name.dupe(),
                 bound,
                 polarity: None,
@@ -1351,8 +1348,7 @@ fn convert_inner<'a>(
         TypeInner::Nullable { loc, inner } => {
             let t_ast = convert_inner(cx, env, &inner.argument)?;
             let inner_t = t_ast.loc().1.dupe();
-            let reason =
-                reason::mk_annot_reason(type_util::desc_of_t(&inner_t).cloned(), loc.dupe());
+            let reason = reason::mk_reason(type_util::desc_of_t(&inner_t).cloned(), loc.dupe());
             let rt = type_util::maybe_t(Some(cx.make_aloc_id(loc)), reason, inner_t);
             ast::types::Type::new(TypeInner::Nullable {
                 loc: (loc.dupe(), rt),
@@ -1376,7 +1372,7 @@ fn convert_inner<'a>(
                 t1,
                 ts.into(),
             );
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let rt = Type::new(type_::TypeInner::UnionT(reason, rep));
             ast::types::Type::new(TypeInner::Union {
                 loc: (loc.dupe(), rt),
@@ -1394,7 +1390,7 @@ fn convert_inner<'a>(
             let t1 = t1_ast.loc().1.dupe();
             let (ts, ts_ast) = convert_list_inner(cx, env, &inner.types.2)?;
             let rep = type_::inter_rep::make(t0, t1, ts.into());
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let intersection = Type::new(type_::TypeInner::IntersectionT(reason.dupe(), rep));
             let rt = match intersection_kit::evaluate_annotation(cx, &reason, intersection, |cx| {
                 mk_eval_id(cx, loc.dupe())
@@ -1437,7 +1433,7 @@ fn convert_inner<'a>(
                 }
             };
             let reason_tapp =
-                reason::mk_annot_reason(type_util::desc_of_t(&valtype).cloned(), loc.dupe());
+                reason::mk_reason(type_util::desc_of_t(&valtype).cloned(), loc.dupe());
             let rt = type_util::typeof_annotation(reason, valtype, targs);
             if let Some(targs_ast) = &targs_ast
                 && let type_::TypeInner::TypeAppT(
@@ -1554,7 +1550,7 @@ fn convert_inner<'a>(
                 let argument_ast = convert_inner(cx, env, &arr_inner.argument)?;
                 let elem_t = argument_ast.loc().1.dupe();
                 let arr_t = Type::new(type_::TypeInner::DefT(
-                    reason::mk_annot_reason(None, loc.dupe()),
+                    reason::mk_reason(None, loc.dupe()),
                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(type_::ArrType::ArrayAT(
                         Box::new(ArrayATData {
                             react_dro: None,
@@ -1567,7 +1563,7 @@ fn convert_inner<'a>(
                     )))),
                 ));
                 let ro_t = Type::new(type_::TypeInner::DefT(
-                    reason::mk_annot_reason(None, loc.dupe()),
+                    reason::mk_reason(None, loc.dupe()),
                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(type_::ArrType::ROArrayAT(
                         Box::new(ROArrayATData {
                             elem_t: elem_t.dupe(),
@@ -1615,7 +1611,7 @@ fn convert_inner<'a>(
             }
         },
         TypeInner::Tuple { loc, inner } => {
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let mut unresolved = Vec::new();
             let mut els_asts = Vec::new();
             for element in inner.elements.iter() {
@@ -1662,7 +1658,7 @@ fn convert_inner<'a>(
             })
         }
         TypeInner::Array { loc, inner } => {
-            let r = reason::mk_annot_reason(None, loc.dupe());
+            let r = reason::mk_reason(None, loc.dupe());
             let t_ast = convert_inner(cx, env, &inner.argument)?;
             let elem_t = t_ast.loc().1.dupe();
             let rt = Type::new(type_::TypeInner::DefT(
@@ -2357,7 +2353,7 @@ fn convert_inner<'a>(
                     }
                     "ExactObjectType" => {
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 0, |cx| {
-                            let reason = reason::mk_annot_reason(
+                            let reason = reason::mk_reason(
                                 reason::VirtualReasonDesc::RType(name.dupe()),
                                 loc.dupe(),
                             );
@@ -2406,7 +2402,7 @@ fn convert_inner<'a>(
                             let id_t = unapplied_type_identifier_opt(cx, name, name_loc.dupe())?;
                             Ok(reconstruct_ast(
                                 Type::new(type_::TypeInner::DefT(
-                                    reason::mk_annot_reason(None, loc.dupe()),
+                                    reason::mk_reason(None, loc.dupe()),
                                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(
                                         type_::ArrType::ArrayAT(Box::new(ArrayATData {
                                             react_dro: None,
@@ -2441,7 +2437,7 @@ fn convert_inner<'a>(
                             let elemt = elemts.into_iter().next().unwrap();
                             Ok(reconstruct_ast(
                                 Type::new(type_::TypeInner::DefT(
-                                    reason::mk_annot_reason(None, loc.dupe()),
+                                    reason::mk_reason(None, loc.dupe()),
                                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(
                                         type_::ArrType::ROArrayAT(Box::new(ROArrayATData {
                                             elem_t: elemt,
@@ -2863,7 +2859,7 @@ fn convert_inner<'a>(
                                 convert_type_params(cx, env, inner.targs.as_ref())?;
                             let tp = ts.into_iter().next().unwrap();
                             let desc = type_util::desc_of_t(&tp).cloned();
-                            let reason = reason::mk_annot_reason(desc, loc.dupe());
+                            let reason = reason::mk_reason(desc, loc.dupe());
                             let tp = type_util::push_type_alias_reason(&reason, tp);
                             let result_t =
                                 FlowJs::mk_possibly_evaluated_destructor_for_annotations(
@@ -2908,7 +2904,7 @@ fn convert_inner<'a>(
                                         }),
                                     };
                                     let str_t = mk_singleton_string(str_loc.dupe(), value.as_str());
-                                    let module_reason = reason::mk_annot_reason(None, loc.dupe());
+                                    let module_reason = reason::mk_reason(None, loc.dupe());
                                     let namespace_symbol =
                                         Symbol::mk_module_symbol(value.dupe(), loc.dupe());
                                     let (_def_loc_opt, require_t) =
@@ -3004,7 +3000,7 @@ fn convert_inner<'a>(
                                 ),
                             );
                         }
-                        let reason = reason::mk_annot_reason(None, loc.dupe());
+                        let reason = reason::mk_reason(None, loc.dupe());
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 1, |cx| {
                             let (ts, targs_ast) =
                                 convert_type_params(cx, env, inner.targs.as_ref())?;
@@ -3035,7 +3031,7 @@ fn convert_inner<'a>(
                                 ),
                             );
                         }
-                        let reason = reason::mk_annot_reason(None, loc.dupe());
+                        let reason = reason::mk_reason(None, loc.dupe());
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 1, |cx| {
                             let (ts, targs_ast) =
                                 convert_type_params(cx, env, inner.targs.as_ref())?;
@@ -3093,7 +3089,7 @@ fn convert_inner<'a>(
                             let id_t = unapplied_type_identifier_opt(cx, name, name_loc.dupe())?;
                             Ok(reconstruct_ast(
                                 Type::new(type_::TypeInner::DefT(
-                                    reason::mk_annot_reason(None, loc.dupe()),
+                                    reason::mk_reason(None, loc.dupe()),
                                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(
                                         type_::ArrType::ROArrayAT(Box::new(ROArrayATData {
                                             elem_t: elemt,
@@ -3321,7 +3317,7 @@ fn convert_inner<'a>(
                     )
                 }
             };
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let (rest_param, rest_param_ast) = match rest {
                 Some(rp) => {
                     let rest_loc = &rp.loc;
@@ -3829,7 +3825,7 @@ fn convert_inner<'a>(
                         && !has_spread
                         && (flow_common::files::has_ts_ext(cx.file()) || cx.is_lib_context())
                     {
-                        let reason = reason::mk_annot_reason(None, loc.dupe());
+                        let reason = reason::mk_reason(None, loc.dupe());
                         mk_inline_interface_type(cx, &mut env, loc, reason, Vec::new(), properties)?
                     } else {
                         convert_object(cx, &mut env, loc.dupe(), exact_type, properties)?
@@ -3861,7 +3857,7 @@ fn convert_inner<'a>(
             let object_comments = &body.comments;
             let extends = &inner.extends;
             let iface_comments = &inner.comments;
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let mut env = env.clone();
             env.tparams_map
                 .remove(&SubstName::name(FlowSmolStr::new_inline("this")));
@@ -3914,7 +3910,7 @@ fn convert_inner<'a>(
         } => {
             // Desugar `new (params) => T` to an inline interface whose [inst_construct_t]
             // carries the constructor signature.
-            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let id = cx.make_aloc_id(loc);
             let super_ = func_class_sig_types::class::Super::Interface(
                 func_class_sig_types::class::InterfaceSuper {
@@ -4806,7 +4802,7 @@ fn convert_object<'a>(
             obj_kind,
             react_dro: None,
         };
-        let reason = reason::mk_annot_reason(None, loc);
+        let reason = reason::mk_reason(None, loc);
         let obj_t = type_::mk_objecttype_with_strictness(
             Some(flags),
             call_id,
@@ -4839,7 +4835,7 @@ fn convert_object<'a>(
             proto.dupe(),
         );
         if exact {
-            let reason_op = reason::mk_annot_reason(None, loc);
+            let reason_op = reason::mk_reason(None, loc);
             type_util::make_exact_object(reason_obj, Rc::new(obj_t), &reason_op)
         } else {
             Type::new(type_::TypeInner::DefT(
@@ -5711,7 +5707,7 @@ fn convert_object<'a>(
                     let t0 = iter.next().unwrap();
                     let t1 = iter.next().unwrap();
                     let rest: Vec<Type> = iter.collect();
-                    let callable_reason = reason::mk_annot_reason(None, loc.dupe());
+                    let callable_reason = reason::mk_reason(None, loc.dupe());
                     let rep = type_::inter_rep::make(t0, t1, rest.into());
                     Type::new(type_::TypeInner::IntersectionT(callable_reason, rep))
                 }
@@ -5984,7 +5980,7 @@ fn check_guard_type<'a>(
         let use_op = type_::UseOp::op(type_::RootUseOp::TypeGuardIncompatibility(Box::new(
             type_::TypeGuardIncompatibilityData {
                 guard_type_loc,
-                guard_type_reference_loc: type_util::ref_loc_of_t(guard_t).dupe(),
+                guard_type_reference_loc: type_util::loc_of_t(guard_t).dupe(),
                 guard_type: flow_js_utils::type_or_type_desc_for_error(guard_t),
                 param_name: guard_name.dupe(),
             },
@@ -6477,7 +6473,7 @@ fn mk_method_func_sig<'a>(
         None => func_class_sig_types::func::Kind::Ordinary,
         Some(g) => func_class_sig_types::func::Kind::TypeGuard(g),
     };
-    let reason = reason::mk_annot_reason(None, loc.dupe());
+    let reason = reason::mk_reason(None, loc.dupe());
     // Methods can't be hooks
     let effect_flag = type_::ReactEffectType::ArbitraryEffect;
     let ret_annot_loc = type_util::loc_of_t(&return_t).dupe();
@@ -6634,7 +6630,7 @@ fn indexed_access_type(
 
 fn mk_singleton_string(loc: ALoc, key: &str) -> Type {
     let key = FlowSmolStr::new(key);
-    let reason = reason::mk_annot_reason(None, loc);
+    let reason = reason::mk_reason(None, loc);
     Type::new(type_::TypeInner::DefT(
         reason,
         type_::DefT::new(type_::DefTInner::SingletonStrT {
@@ -6646,7 +6642,7 @@ fn mk_singleton_string(loc: ALoc, key: &str) -> Type {
 
 fn mk_singleton_number(loc: ALoc, num: f64, raw: &str) -> Type {
     let raw_str = FlowSmolStr::new(raw);
-    let reason = reason::mk_annot_reason(None, loc);
+    let reason = reason::mk_reason(None, loc);
     Type::new(type_::TypeInner::DefT(
         reason,
         type_::DefT::new(type_::DefTInner::SingletonNumT {
@@ -6657,7 +6653,7 @@ fn mk_singleton_number(loc: ALoc, num: f64, raw: &str) -> Type {
 }
 
 fn mk_singleton_boolean(loc: ALoc, b: bool) -> Type {
-    let reason = reason::mk_annot_reason(None, loc);
+    let reason = reason::mk_reason(None, loc);
     Type::new(type_::TypeInner::DefT(
         reason,
         type_::DefT::new(type_::DefTInner::SingletonBoolT {
@@ -6669,7 +6665,7 @@ fn mk_singleton_boolean(loc: ALoc, b: bool) -> Type {
 
 fn mk_singleton_bigint(loc: ALoc, num: Option<i64>, raw: &str) -> Type {
     let raw_str = FlowSmolStr::new(raw);
-    let reason = reason::mk_annot_reason(None, loc);
+    let reason = reason::mk_reason(None, loc);
     Type::new(type_::TypeInner::DefT(
         reason,
         type_::DefT::new(type_::DefTInner::SingletonBigIntT {
@@ -6695,7 +6691,6 @@ fn mk_nominal_type_inner<'a>(
     let annot_loc = reason.loc().dupe();
     Ok(match targs {
         None => {
-            let reason = reason.annotate(annot_loc);
             let type_t_kind = if env.in_renders_arg {
                 type_::TypeTKind::RenderTypeKind
             } else {
@@ -6794,7 +6789,7 @@ fn mk_type_param_inner<'a>(
     let default = &type_param.default;
     let const_mod = &type_param.const_;
 
-    let reason = reason::mk_annot_reason(
+    let reason = reason::mk_reason(
         reason::VirtualReasonDesc::RType(name.dupe()),
         name_loc.dupe(),
     );
@@ -9124,7 +9119,7 @@ fn mk_component<'a>(
             )
         }
         ast::types::ComponentRendersAnnotation::MissingRenders(loc) => {
-            let reason = reason::mk_annot_reason(
+            let reason = reason::mk_reason(
                 reason::VirtualReasonDesc::RType(FlowSmolStr::new("React.Node")),
                 loc.dupe(),
             );
@@ -9671,7 +9666,7 @@ pub fn mk_declare_component_sig<'a>(
             )
         }
         ast::types::ComponentRendersAnnotation::MissingRenders(r_loc) => {
-            let r = reason::mk_annot_reason(
+            let r = reason::mk_reason(
                 reason::VirtualReasonDesc::RType(FlowSmolStr::new("React.Node")),
                 r_loc.dupe(),
             );
@@ -9746,7 +9741,7 @@ pub fn mk_declare_class_sig<'a>(
         let (loc, generic) = generic_with_loc;
         let loc = loc.dupe();
         let name = qualified_name(&generic.id);
-        let r = reason::mk_annot_reason(
+        let r = reason::mk_reason(
             reason::VirtualReasonDesc::RType(FlowSmolStr::new(&name)),
             loc.dupe(),
         );
