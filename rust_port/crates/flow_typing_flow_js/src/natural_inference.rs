@@ -451,10 +451,56 @@ fn literal_type_mapper_type_dispatch<'cx>(
             t: t.dupe(),
             stripped: false,
         },
-        TypeInner::DefT(_, def_t)
+        TypeInner::DefT(r, def_t)
             if let DefTInner::ArrT(arr) = def_t.deref()
                 && arr.literal().is_literal() =>
         {
+            if cx.no_array_tuple_view()
+                && let ArrType::ArrayAT(data) = arr.deref()
+                && let Some(tv) = &data.tuple_view
+                && matches!(arr.literal(), ArrLiteral::LiteralExpression)
+            {
+                match singleton_action(cx, r.loc()) {
+                    SingletonAction::DoNotKeep if !preserve_literal_flags => {
+                        let t = Type::new(TypeInner::DefT(
+                            r.dupe().replace_desc(None),
+                            DefT::new(DefTInner::ArrT(Rc::new(ArrType::ArrayAT(Box::new(
+                                ArrayATData {
+                                    tuple_view: None,
+                                    literal: arr.literal().non_literal(),
+                                    fresh: false,
+                                    ..data.as_ref().clone()
+                                },
+                            ))))),
+                        ));
+                        return LiteralMapAction::LiteralArray { t, stripped: true };
+                    }
+                    SingletonAction::KeepAsChecked => {
+                        let t = Type::new(TypeInner::DefT(
+                            r.dupe().replace_desc(None),
+                            DefT::new(DefTInner::ArrT(Rc::new(ArrType::TupleAT(Box::new(
+                                TupleATData {
+                                    elem_t: data.elem_t.dupe(),
+                                    elements: tv.elements.dupe(),
+                                    arity: tv.arity,
+                                    inexact: tv.inexact,
+                                    rest: tv.rest.dupe(),
+                                    react_dro: data.react_dro.clone(),
+                                    strictness_kind: data.strictness_kind,
+                                    literal: if preserve_literal_flags {
+                                        arr.literal()
+                                    } else {
+                                        arr.literal().non_literal()
+                                    },
+                                    fresh: preserve_literal_flags && data.fresh,
+                                },
+                            ))))),
+                        ));
+                        return LiteralMapAction::LiteralArray { t, stripped: false };
+                    }
+                    _ => {}
+                }
+            }
             let stripped =
                 !preserve_literal_flags && matches!(arr.literal(), ArrLiteral::LiteralExpression);
             let t = if stripped {
@@ -1093,6 +1139,15 @@ fn is_generalization_candidate_inner<'cx>(
             | DefTInner::UniqueSymbolT(UniqueSymbolTData {
                 from_annot: false, ..
             }) = def_t.deref() =>
+        {
+            true
+        }
+        TypeInner::DefT(_, def_t)
+            if cx.no_array_tuple_view()
+                && let DefTInner::ArrT(arr) = def_t.deref()
+                && let ArrType::ArrayAT(data) = arr.deref()
+                && data.tuple_view.is_some()
+                && matches!(data.literal, ArrLiteral::LiteralExpression) =>
         {
             true
         }

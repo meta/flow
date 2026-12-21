@@ -2133,7 +2133,7 @@ pub fn is_dictionary_exempt(name: &Name) -> bool {
     is_object_prototype_method(name)
 }
 
-pub fn update_lit_type_from_annot<'cx>(_cx: &mut Context<'cx>, env: &FlowJsEnv, t: &Type) {
+pub fn update_lit_type_from_annot<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t: &Type) {
     match t.deref() {
         TypeInner::DefT(r, def_t) => match def_t.deref() {
             DefTInner::SingletonStrT {
@@ -2148,6 +2148,14 @@ pub fn update_lit_type_from_annot<'cx>(_cx: &mut Context<'cx>, env: &FlowJsEnv, 
             | DefTInner::SingletonBigIntT {
                 from_annot: false, ..
             } => {
+                env.record_primitive_literal_check(r.loc().dupe());
+            }
+            DefTInner::ArrT(arr)
+                if cx.no_array_tuple_view()
+                    && let flow_typing_type::type_::ArrType::ArrayAT(data) = arr.deref()
+                    && data.tuple_view.is_some()
+                    && data.literal.is_literal() =>
+            {
                 env.record_primitive_literal_check(r.loc().dupe());
             }
             _ => {}

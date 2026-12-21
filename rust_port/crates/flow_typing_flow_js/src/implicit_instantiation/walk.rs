@@ -10328,6 +10328,18 @@ fn keeps_literals<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
                         self.type_(cx, pole, (), targ);
                     }
                 }
+                TypeInner::DefT(_, d)
+                    if cx.no_array_tuple_view()
+                        && let DefTInner::ArrT(arr) = d.deref()
+                        && matches!(arr.deref(), ArrType::TupleAT(_)) =>
+                {
+                    self.found = true
+                }
+                TypeInner::NominalT { .. }
+                    if cx.no_array_tuple_view() && generic_tuple_elements(t).is_some() =>
+                {
+                    self.found = true
+                }
                 TypeInner::EvalT { defer_use_t, .. }
                     if matches!(defer_use_t.2.deref(), Destructor::PropertyType { .. }) =>
                 {
@@ -10436,6 +10448,16 @@ fn find_value_literal<'cx>(cx: &mut Context<'cx>, t: &Type, templates: bool) -> 
                 TypeInner::TemplateLiteralT {
                     from_annot: false, ..
                 } if self.templates => {
+                    self.found = true;
+                }
+                TypeInner::DefT(_, d)
+                    if self.templates
+                        && cx.no_array_tuple_view()
+                        && let DefTInner::ArrT(arr) = d.deref()
+                        && let ArrType::ArrayAT(data) = arr.deref()
+                        && data.tuple_view.is_some()
+                        && data.literal.is_literal() =>
+                {
                     self.found = true;
                 }
                 // The members of a class are annotated, and they can reach much of the program: of
@@ -11287,17 +11309,32 @@ fn solve_targs_in_snapshot<'cx>(
         // time, as they reach a type variable in the flow-based solve: subtyping takes a fast path
         // for a union of literals against another one, which records none of them as needed
         // precise. (A union is a subtype of a type when each of its members is.)
-        let pairs = match (
-            tuple_elements(&walker.resolve(cx, &l)),
-            tuple_elements(&walker.resolve(cx, &u)),
-        ) {
-            (Some(ls), Some(us)) => ls.into_iter().zip(us).collect(),
-            _ => match walker.concretize(cx, &l)? {
-                members if members.len() > 1 => {
-                    members.into_iter().map(|m| (m, u.dupe())).collect()
+        let pairs = {
+            let l_res = walker.resolve(cx, &l);
+            let u_res = walker.resolve(cx, &u);
+            match (tuple_elements(&l_res), tuple_elements(&u_res)) {
+                (Some(ls), Some(us)) => {
+                    if cx.no_array_tuple_view()
+                        && matches!(
+                            u_res.deref(),
+                            TypeInner::DefT(_, udef)
+                                if matches!(
+                                    udef.deref(),
+                                    DefTInner::ArrT(uarr) if matches!(uarr.deref(), ArrType::TupleAT(_))
+                                )
+                        )
+                    {
+                        flow_js_utils::update_lit_type_from_annot(cx, env, &l_res);
+                    }
+                    ls.into_iter().zip(us).collect()
                 }
-                _ => vec![(l, u)],
-            },
+                _ => match walker.concretize(cx, &l)? {
+                    members if members.len() > 1 => {
+                        members.into_iter().map(|m| (m, u.dupe())).collect()
+                    }
+                    _ => vec![(l, u)],
+                },
+            }
         };
         for (l, u) in pairs {
             let errors = cx.errors();

@@ -217,6 +217,7 @@ pub mod opts {
         pub multi_platform_extension_group_mapping: Vec<(FlowSmolStr, Vec<FlowSmolStr>)>,
         pub munge_underscores: bool,
         pub builtin_lib: BuiltinLib,
+        pub no_array_tuple_view: bool,
         pub no_implicit_override: bool,
         pub no_unchecked_indexed_access: bool,
         pub object_this: bool,
@@ -362,6 +363,7 @@ pub mod opts {
             multi_platform_extension_group_mapping: Vec::new(),
             munge_underscores: false,
             builtin_lib: BuiltinLib::FlowlibWithLibDomDts,
+            no_array_tuple_view: false,
             no_implicit_override: false,
             no_unchecked_indexed_access: false,
             object_this: false,
@@ -2181,6 +2183,16 @@ pub mod opts {
                 "experimental.multi_platform.extension_group_mapping",
                 |values, config| multi_platform_extension_group_mapping_parser(values, config),
             ),
+            ("experimental.no_array_tuple_view", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.no_array_tuple_view = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
             ("experimental.no_reposition", |values, config| {
                 enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),

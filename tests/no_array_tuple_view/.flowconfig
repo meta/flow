@@ -1,0 +1,12 @@
+[ignore]
+
+[include]
+
+[libs]
+
+[options]
+all=true
+builtin_lib=core-only
+module.file_ext=.ts
+module.file_ext=.js
+experimental.no_array_tuple_view=true

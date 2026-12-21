@@ -171,6 +171,7 @@ pub struct Options {
     pub module_name_mappers: Arc<[(Regex, String)]>,
     pub modules_are_use_strict: bool,
     pub munge_underscores: bool,
+    pub no_array_tuple_view: bool,
     pub no_implicit_override: bool,
     pub no_unchecked_indexed_access: bool,
     pub object_this: bool,

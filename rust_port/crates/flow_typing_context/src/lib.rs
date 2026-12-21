@@ -194,6 +194,7 @@ pub struct FrozenMetadata {
     pub records_includes: Arc<[Regex]>,
     pub max_workers: i32,
     pub missing_module_generators: Arc<[(Regex, String)]>,
+    pub no_array_tuple_view: bool,
     pub no_implicit_override: bool,
     pub no_unchecked_indexed_access: bool,
     pub object_this: bool,
@@ -254,6 +255,7 @@ impl Default for FrozenMetadata {
             records_includes: Arc::from([]),
             max_workers: 0,
             missing_module_generators: Arc::from([]),
+            no_array_tuple_view: false,
             no_implicit_override: false,
             no_unchecked_indexed_access: false,
             object_this: false,
@@ -1068,6 +1070,7 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
             ignore_non_literal_requires: options.ignore_non_literal_requires,
             max_workers: options.max_workers,
             missing_module_generators: options.missing_module_generators.dupe(),
+            no_array_tuple_view: options.no_array_tuple_view,
             no_implicit_override: options.no_implicit_override,
             no_unchecked_indexed_access: options.no_unchecked_indexed_access,
             object_this: options.object_this,
@@ -2557,6 +2560,10 @@ impl<'a> Context<'a> {
 
     pub fn missing_module_generators(&self) -> &[(Regex, String)] {
         &self.inner().metadata.frozen.missing_module_generators
+    }
+
+    pub fn no_array_tuple_view(&self) -> bool {
+        self.inner().metadata.frozen.no_array_tuple_view
     }
 
     pub fn no_implicit_override(&self) -> bool {

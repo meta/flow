@@ -1615,7 +1615,8 @@ fn resolve_binding<'cx>(
                             DefT::new(DefTInner::ArrT(Rc::new(type_::ArrType::ArrayAT(Box::new(
                                 ArrayATData {
                                     elem_t,
-                                    tuple_view: Some(type_::empty_tuple_view()),
+                                    tuple_view: (!cx.no_array_tuple_view())
+                                        .then(type_::empty_tuple_view),
                                     react_dro: None,
                                     strictness_kind: cx.type_strictness_kind(),
                                     literal: ArrLiteral::NonLiteral,
@@ -2084,7 +2085,7 @@ fn resolve_binding<'cx>(
                 );
                 (
                     elem_t,
-                    Some(type_::empty_tuple_view()),
+                    (!cx.no_array_tuple_view()).then(type_::empty_tuple_view),
                     reason.dupe().replace_desc(None),
                 )
             };

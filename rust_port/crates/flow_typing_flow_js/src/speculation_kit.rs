@@ -810,13 +810,13 @@ where
     let mut errs = Vec::new();
 
     let isolate_overload_literal_checks = env.primitive_literal_checks_id() != 0
-        && matches!(
+        && (matches!(
             &spec,
             CasesSpec::IntersectionCases {
                 upper: IntersectionUpper::Call(_) | IntersectionUpper::Method(_),
                 ..
             }
-        );
+        ) || (cx.no_array_tuple_view() && matches!(&spec, CasesSpec::UnionCases { .. })));
 
     for (case_id, case_spec) in trials {
         let forked_env;

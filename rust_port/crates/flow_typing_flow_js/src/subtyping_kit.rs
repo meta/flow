@@ -5484,6 +5484,7 @@ pub fn rec_sub_t<'cx>(
             if let Some((lower, lower_strictness, lower_literal)) = arr_tuple_elements(l)
                 && let Some((upper, upper_strictness, _)) = generic_tuple_elements(u) =>
         {
+            flow_js_utils::update_lit_type_from_annot(cx, env, l);
             let elem_locs: &[TupleElement] = match arr1.deref() {
                 TupleAT(deref!(TupleATData { elements, .. })) => elements,
                 ArrayAT(
@@ -8054,6 +8055,8 @@ pub fn rec_sub_t<'cx>(
                     )?;
                 }
                 Some(tv) => {
+                    let prev_err_ver = cx.error_version();
+                    let prev_deferred = env.deferred_error_count();
                     let tuple_t = Type::new(DefT(
                         r1.dupe(),
                         DefT::new(ArrT(Rc::new(TupleAT(Box::new(
@@ -8071,6 +8074,11 @@ pub fn rec_sub_t<'cx>(
                         ))))),
                     ));
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &tuple_t, u)?;
+                    if cx.error_version() == prev_err_ver
+                        && env.deferred_error_count() == prev_deferred
+                    {
+                        flow_js_utils::update_lit_type_from_annot(cx, env, l);
+                    }
                 }
             }
             Ok(())
@@ -8995,10 +9003,32 @@ fn try_union_with_lit_update<'cx>(
     r: &Reason,
     rep: &union_rep::UnionRep,
 ) -> Result<(), FlowJsException> {
+    let is_tuple_like_union = cx.no_array_tuple_view() && {
+        let mut has_tuple = false;
+        let mut has_mut_array = false;
+        for m in rep.members_iter() {
+            let m = match m.deref() {
+                EvalT {
+                    type_, defer_use_t, ..
+                } if matches!(defer_use_t.2.deref(), Destructor::ReadOnlyType) => type_,
+                _ => m,
+            };
+            if let DefT(_, deref!(ArrT(arr))) = m.deref() {
+                match arr.deref() {
+                    TupleAT(_) => has_tuple = true,
+                    ArrayAT(_) => has_mut_array = true,
+                    ROArrayAT(_) => {}
+                }
+            }
+        }
+        has_tuple && !has_mut_array
+    };
     let l_for_annot = l.dupe();
     let on_success: Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv)> = Box::new(move |cx, env| {
         flow_js_utils::update_lit_type_from_annot(cx, env, &l_for_annot);
     });
+    let prev_err_ver = cx.error_version();
+    let prev_deferred = env.deferred_error_count();
     speculation_kit::try_union(
         cx,
         env,
@@ -9008,5 +9038,12 @@ fn try_union_with_lit_update<'cx>(
         l.dupe(),
         r.dupe(),
         rep,
-    )
+    )?;
+    if is_tuple_like_union
+        && cx.error_version() == prev_err_ver
+        && env.deferred_error_count() == prev_deferred
+    {
+        flow_js_utils::update_lit_type_from_annot(cx, env, l);
+    }
+    Ok(())
 }
