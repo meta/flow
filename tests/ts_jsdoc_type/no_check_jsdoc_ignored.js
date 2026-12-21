@@ -22,4 +22,7 @@ interface I {
 /** @implements {I} */
 class IgnoredImplements {
   x: string = 'ok'; // OK: @implements ignored without @check-jsdoc
+  /** @readonly */
+  r: number = 1;
 }
+new IgnoredImplements().r = 2; // OK: @readonly ignored without @check-jsdoc

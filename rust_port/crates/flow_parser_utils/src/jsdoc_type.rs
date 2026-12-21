@@ -923,11 +923,23 @@ fn leftmost_jsdoc_comments_of_assignment_left<'a, M: Dupe>(
     }
 }
 
+fn is_readonly_comment_chain<M: Dupe>(chain: &[Option<&Syntax<M, ()>>]) -> bool {
+    let Some((_, doc)) = chain
+        .iter()
+        .find_map(|comments| jsdoc::of_comments(*comments))
+    else {
+        return false;
+    };
+    doc.is_readonly()
+}
+
 #[derive(Debug)]
 struct JsdocTypeMapInner<M: Dupe + Ord> {
     entries: BTreeMap<(M, JsdocNodeKind), Annotation<M, M>>,
     annotated_pattern_locs: BTreeSet<M>,
     class_implements: BTreeMap<M, class::Implements<M, M>>,
+    readonly_class_members: BTreeSet<M>,
+    readonly_object_properties: BTreeSet<M>,
 }
 
 /// Pre-resolved active JSDoc `@type` and `@implements` fallback annotations for a single file.
@@ -995,6 +1007,18 @@ impl<M: Dupe + Ord> JsdocTypeMap<M> {
     pub fn class_implements(&self, class_loc: &M) -> Option<&class::Implements<M, M>> {
         self.inner.as_ref()?.class_implements.get(class_loc)
     }
+
+    pub fn is_readonly_class_member(&self, loc: &M) -> bool {
+        self.inner
+            .as_ref()
+            .is_some_and(|inner| inner.readonly_class_members.contains(loc))
+    }
+
+    pub fn is_readonly_object_property(&self, loc: &M) -> bool {
+        self.inner
+            .as_ref()
+            .is_some_and(|inner| inner.readonly_object_properties.contains(loc))
+    }
 }
 
 impl<M: JsdocLoc + Ord> JsdocTypeMap<M> {
@@ -1013,9 +1037,15 @@ impl<M: JsdocLoc + Ord> JsdocTypeMap<M> {
             entries: BTreeMap::new(),
             annotated_pattern_locs: BTreeSet::new(),
             class_implements: BTreeMap::new(),
+            readonly_class_members: BTreeSet::new(),
+            readonly_object_properties: BTreeSet::new(),
         };
         let Ok(()) = visitor.program(program);
-        if visitor.entries.is_empty() && visitor.class_implements.is_empty() {
+        if visitor.entries.is_empty()
+            && visitor.class_implements.is_empty()
+            && visitor.readonly_class_members.is_empty()
+            && visitor.readonly_object_properties.is_empty()
+        {
             Self::empty()
         } else {
             Self {
@@ -1023,6 +1053,8 @@ impl<M: JsdocLoc + Ord> JsdocTypeMap<M> {
                     entries: visitor.entries,
                     annotated_pattern_locs: visitor.annotated_pattern_locs,
                     class_implements: visitor.class_implements,
+                    readonly_class_members: visitor.readonly_class_members,
+                    readonly_object_properties: visitor.readonly_object_properties,
                 })),
             }
         }
@@ -1055,6 +1087,8 @@ struct ActiveJsdocTypeCollector<'a, M: JsdocLoc + Ord> {
     entries: BTreeMap<(M, JsdocNodeKind), Annotation<M, M>>,
     annotated_pattern_locs: BTreeSet<M>,
     class_implements: BTreeMap<M, class::Implements<M, M>>,
+    readonly_class_members: BTreeSet<M>,
+    readonly_object_properties: BTreeSet<M>,
 }
 
 impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'ast, M> {
@@ -1315,6 +1349,15 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
     }
 
     fn class_property(&mut self, prop: &'ast class::Property<M, M>) -> Result<(), !> {
+        if prop.variance.is_none()
+            && is_readonly_comment_chain(&[
+                comments_of_object_key(&prop.key),
+                prop.comments.as_ref(),
+                prop.decorators.first().and_then(|d| d.comments.as_ref()),
+            ])
+        {
+            self.readonly_class_members.insert(prop.loc.dupe());
+        }
         if let Some(annot) = class_property(prop) {
             self.entries
                 .insert((prop.loc.dupe(), JsdocNodeKind::ClassMember), annot);
@@ -1324,6 +1367,15 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
     }
 
     fn class_private_field(&mut self, prop: &'ast class::PrivateField<M, M>) -> Result<(), !> {
+        if prop.variance.is_none()
+            && is_readonly_comment_chain(&[
+                prop.key.comments.as_ref(),
+                prop.comments.as_ref(),
+                prop.decorators.first().and_then(|d| d.comments.as_ref()),
+            ])
+        {
+            self.readonly_class_members.insert(prop.loc.dupe());
+        }
         if let Some(annot) = class_private_field(prop) {
             self.entries
                 .insert((prop.loc.dupe(), JsdocNodeKind::ClassMember), annot);
@@ -1348,15 +1400,19 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         &mut self,
         prop: &'ast expression::object::NormalProperty<M, M>,
     ) -> Result<(), !> {
-        if let expression::object::NormalProperty::Init { key, value, .. } = prop
-            && let ExpressionInner::Class {
+        if let expression::object::NormalProperty::Init { key, value, .. } = prop {
+            if is_readonly_comment_chain(&[comments_of_object_key(key)]) {
+                self.readonly_object_properties.insert(prop.loc().dupe());
+            }
+            if let ExpressionInner::Class {
                 loc: class_loc,
                 inner: cls,
             } = value.deref()
-            && cls.implements.is_none()
-            && let Some(impls) = implements_of_comment_chain(&[comments_of_object_key(key)])
-        {
-            self.class_implements.insert(class_loc.dupe(), impls);
+                && cls.implements.is_none()
+                && let Some(impls) = implements_of_comment_chain(&[comments_of_object_key(key)])
+            {
+                self.class_implements.insert(class_loc.dupe(), impls);
+            }
         }
         if let Some(annot) = object_property(prop) {
             match prop {

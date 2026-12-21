@@ -15740,8 +15740,13 @@ fn class_def<'arena: 'ast, 'ast>(
                                 ParsedAnnot::Any(Box::new(id_loc_node.dupe())),
                             )),
                         };
-                        let polarity_val =
-                            polarity(variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
+                        let polarity_val = if variance.is_none()
+                            && tbls.jsdoc_types.is_readonly_class_member(&prop.loc)
+                        {
+                            Polarity::Positive
+                        } else {
+                            polarity(variance.as_ref().map(|v| (v.loc.dupe(), v.clone())))
+                        };
                         acc.add_private_field(
                             id.name.dupe(),
                             id_loc_node,
@@ -15752,7 +15757,12 @@ fn class_def<'arena: 'ast, 'ast>(
                     continue;
                 }
                 let jsdoc_annot = tbls.jsdoc_types.class_member(&prop.loc).cloned();
-                let polarity_val = polarity(variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
+                let polarity_val =
+                    if variance.is_none() && tbls.jsdoc_types.is_readonly_class_member(&prop.loc) {
+                        Polarity::Positive
+                    } else {
+                        polarity(variance.as_ref().map(|v| (v.loc.dupe(), v.clone())))
+                    };
                 if let Some((name, key_loc)) = resolve_named_class_key(key, variance.as_ref()) {
                     let (id_loc_node, parsed_t) = match (t, &jsdoc_annot) {
                         (ast::types::AnnotationOrHint::Available(annot_t), _) => {
@@ -16172,8 +16182,11 @@ fn object_literal<'arena: 'ast, 'ast>(
         prop_loc: &Loc,
         p: &'ast NormalProperty<Loc, Loc>,
     ) {
+        let is_readonly = tbls.jsdoc_types.is_readonly_object_property(p.loc());
         let (frozen_inner, polarity) = if frozen {
             (FrozenKind::FrozenProp, Polarity::Positive)
+        } else if is_readonly {
+            (FrozenKind::NotFrozen, Polarity::Positive)
         } else {
             (FrozenKind::NotFrozen, Polarity::Neutral)
         };

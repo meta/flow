@@ -330,6 +330,31 @@ References:
 Found 1 error
 
 === block 8 ===
+Error ------------------------------------------------------------------------------- -:17:10
+
+Cannot assign `0` to `this.port` because property `port` is not writable. [cannot-write]
+
+   17|     this.port = 0; // ERROR: cannot assign to readonly property
+                ^^^^
+
+Error -------------------------------------------------------------------------------- -:18:5
+
+Cannot assign `null` to `this.#secret` because property `secret` is not writable. [cannot-write]
+
+   18|     this.#secret = null; // ERROR: cannot assign to readonly private field
+           ^^^^^^^^^^^^
+
+Error -------------------------------------------------------------------------------- -:26:7
+
+Cannot assign `true` to `flags.debug` because property `debug` is not writable. [cannot-write]
+
+   26| flags.debug = true; // ERROR: cannot assign to readonly property
+             ^^^^^
+
+
+Found 3 errors
+
+=== block 9 ===
 Error -------------------------------------------------------------------------------- -:7:12
 
 Cannot assign `undefined` to `nullable` because: [incompatible-type]

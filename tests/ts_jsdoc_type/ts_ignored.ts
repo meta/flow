@@ -21,4 +21,7 @@ interface I {
 /** @implements {I} */
 class IgnoredImplements {
   x: string = 'ok'; // OK: @implements ignored in .ts files
+  /** @readonly */
+  r: number = 1;
 }
+new IgnoredImplements().r = 2; // OK: @readonly ignored in .ts files

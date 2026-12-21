@@ -109,6 +109,7 @@ pub struct Jsdoc {
     /// `@template` tags not yet followed by a `@typedef`.
     template_tags: Vec<TemplateTag>,
     implements_tags: Vec<TypeTag>,
+    readonly_tag: Option<TypeTag>,
     /// The line offset and column where the text read by the last `@typedef`, `@template`, or
     /// `@implements` tag ends. An `@` before it is part of that text, not a tag.
     tag_text_end: (i32, i32),
@@ -142,6 +143,10 @@ impl Jsdoc {
 
     pub fn implements_tags(&self) -> &[TypeTag] {
         &self.implements_tags
+    }
+
+    pub fn is_readonly(&self) -> bool {
+        self.readonly_tag.is_some()
     }
 
     pub fn unrecognized_tags(&self) -> &UnrecognizedTags {
@@ -585,6 +590,7 @@ mod parser {
             typedef_tags: vec![],
             template_tags: vec![],
             implements_tags: vec![],
+            readonly_tag: None,
             tag_text_end: (0, 0),
             unrecognized_tags: UnrecognizedTags(vec![]),
         }
@@ -1252,6 +1258,7 @@ mod parser {
         }
         jsdoc.type_tag = None;
         jsdoc.implements_tags.clear();
+        jsdoc.readonly_tag = None;
         jsdoc.typedef_tags.push(TypedefTag {
             type_,
             name,
@@ -1582,6 +1589,19 @@ mod parser {
                 }
                 unrecognized_tag(jsdoc, name, lexer);
             }
+            "readonly" => {
+                if (tag_line, tag_col) >= jsdoc.tag_text_end {
+                    jsdoc.readonly_tag = Some(TypeTag {
+                        raw: name.clone(),
+                        line_offset: tag_line,
+                        column: tag_col,
+                    });
+                }
+                let mut desc_buf = String::new();
+                let desc = description_or_tag(&mut desc_buf, lexer);
+                add_unrecognized_tag(jsdoc, name, desc);
+                tag(jsdoc, lexer);
+            }
             "description" | "desc" => {
                 description_tag(jsdoc, lexer);
             }
@@ -1728,5 +1748,26 @@ mod implements_tests {
         assert_eq!(doc.typedef_tags().len(), 1);
         assert_eq!(doc.implements_tags().len(), 1);
         assert!(doc.parse_implements(&dummy_loc()).is_some());
+    }
+
+    #[test]
+    fn parses_readonly_single_and_multiline_with_type() {
+        let doc1 = parse("* @readonly @type {number} ").unwrap();
+        assert!(doc1.is_readonly());
+        assert!(doc1.parse_type(&dummy_loc()).is_some());
+
+        let doc2 = parse("* @type {number} @readonly ").unwrap();
+        assert!(doc2.is_readonly());
+        assert!(doc2.parse_type(&dummy_loc()).is_some());
+
+        let doc3 = parse("*\n * @readonly\n * @type {string}\n ").unwrap();
+        assert!(doc3.is_readonly());
+        assert!(doc3.parse_type(&dummy_loc()).is_some());
+
+        let doc4 = parse("*\n * @readonly\n * @typedef {{a: number}} A\n ").unwrap();
+        assert!(!doc4.is_readonly());
+
+        let doc5 = parse("* @type @readonly ").unwrap();
+        assert!(doc5.is_readonly());
     }
 }

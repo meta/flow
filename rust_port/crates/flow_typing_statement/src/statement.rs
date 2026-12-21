@@ -6017,7 +6017,9 @@ fn object_prop<'a>(
                             };
                             let typed_key = translate_identifier_or_literal_key(t.dupe(), key);
                             let polarity = Polarity::object_literal_polarity(
-                                as_const || frozen == FrozenKind::FrozenProp,
+                                as_const
+                                    || frozen == FrozenKind::FrozenProp
+                                    || jsdoc_types.is_readonly_object_property(prop_loc),
                             );
                             let t_clone = t;
                             let extra_locs = if *shorthand {
@@ -6583,7 +6585,8 @@ fn object_<'a>(
                        k_expr: &expression::Expression<ALoc, (ALoc, Type)>,
                        key: Type,
                        value: (ALoc, Type),
-                       inline_kind: type_::InlineArgKind|
+                       inline_kind: type_::InlineArgKind,
+                       is_readonly: bool|
      -> Result<_, CheckExprError> {
         let key_loc = k_expr.loc().0.dupe();
         let concretized_keys =
@@ -6612,7 +6615,7 @@ fn object_<'a>(
             key_expression,
             reason_obj,
             as_const,
-            frozen,
+            frozen || is_readonly,
             value,
             inline_kind,
         ))
@@ -6684,8 +6687,15 @@ fn object_<'a>(
                     } else {
                         v_typed.loc().clone()
                     };
-                    let computed =
-                        mk_computed(cx, &k_typed, kt.dupe(), vt, inline_arg_kind_of_expr(v))?;
+                    let is_readonly = jsdoc_types.is_readonly_object_property(normal_prop.loc());
+                    let computed = mk_computed(
+                        cx,
+                        &k_typed,
+                        kt.dupe(),
+                        vt,
+                        inline_arg_kind_of_expr(v),
+                        is_readonly,
+                    )?;
                     let acc = acc.add_computed(cx, computed)?;
                     prop_asts.push(Property::NormalProperty(NormalProperty::Init {
                         loc: prop_loc.dupe(),
@@ -6755,8 +6765,14 @@ fn object_<'a>(
                         };
                         (vt, typed_func)
                     };
-                    let computed =
-                        mk_computed(cx, &k_typed, kt.dupe(), vt, type_::InlineArgKind::Function)?;
+                    let computed = mk_computed(
+                        cx,
+                        &k_typed,
+                        kt.dupe(),
+                        vt,
+                        type_::InlineArgKind::Function,
+                        false,
+                    )?;
                     let acc = acc.add_computed(cx, computed)?;
                     prop_asts.push(Property::NormalProperty(NormalProperty::Method {
                         loc: prop_loc.dupe(),
@@ -7005,7 +7021,8 @@ pub fn mk_object_this_type<'a>(
                         ck: &ast::ComputedKey<ALoc, ALoc>,
                         val_loc: ALoc,
                         val_t: Type,
-                        inline_kind: type_::InlineArgKind|
+                        inline_kind: type_::InlineArgKind,
+                        is_readonly: bool|
      -> Result<ObjectExpressionAcc, CheckExprError> {
         let k_typed = expression(
             Some(EnclosingContext::IndexContext),
@@ -7038,7 +7055,7 @@ pub fn mk_object_this_type<'a>(
             key_expression,
             key_reason,
             as_const,
-            frozen,
+            frozen || is_readonly,
             (val_loc, val_t),
             inline_kind,
         );
@@ -7114,8 +7131,18 @@ pub fn mk_object_this_type<'a>(
                                 vt,
                             );
                         }
+                        let is_readonly =
+                            jsdoc_types.is_readonly_object_property(normal_prop.loc());
                         if let Key::Computed(ck) = key {
-                            acc = add_computed(cx, acc, ck, v_loc, vt, inline_arg_kind_of_expr(v))?;
+                            acc = add_computed(
+                                cx,
+                                acc,
+                                ck,
+                                v_loc,
+                                vt,
+                                inline_arg_kind_of_expr(v),
+                                is_readonly,
+                            )?;
                         } else if let Ok(name) = name_of_identifier_or_literal_key(key) {
                             let key_loc = match key {
                                 Key::Identifier(id) => Some(id.loc.dupe()),
@@ -7135,6 +7162,11 @@ pub fn mk_object_this_type<'a>(
                                     )
                                 })
                             };
+                            let polarity = if is_readonly {
+                                Polarity::Positive
+                            } else {
+                                field_polarity
+                            };
                             acc = acc.add_prop(|pmap| {
                                 pmap.insert(
                                     Name::new(name),
@@ -7142,7 +7174,7 @@ pub fn mk_object_this_type<'a>(
                                         extra_locs,
                                         key_loc,
                                         type_: vt,
-                                        polarity: field_polarity,
+                                        polarity,
                                         optional: false,
                                     })),
                                 );
@@ -7176,6 +7208,7 @@ pub fn mk_object_this_type<'a>(
                                 fn_loc.dupe(),
                                 t,
                                 type_::InlineArgKind::Function,
+                                false,
                             )?;
                         } else if let Ok(name) = name_of_identifier_or_literal_key(key) {
                             let key_loc = match key {
@@ -18800,11 +18833,18 @@ pub fn mk_class_sig<'a>(
                                 };
 
                                 let field_reason = mk_reason(None, loc.dupe());
-                                let polarity = type_annotation::polarity(
+                                let jsdoc_types = cx.jsdoc_types();
+                                let polarity = if variance.is_none()
+                                    && jsdoc_types.is_readonly_class_member(loc)
+                                {
+                                    Polarity::Positive
+                                } else {
+                                    type_annotation::polarity(
                                         cx,
                                         flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
                                         variance.as_ref(),
-                                    );
+                                    )
+                                };
                                 let decorators_ast: Vec<_> = decorators
                                     .iter()
                                     .map(|d| {
@@ -18822,7 +18862,6 @@ pub fn mk_class_sig<'a>(
                                     }) => cx.under_declaration_context(),
                                     _ => false,
                                 };
-                                let jsdoc_types = cx.jsdoc_types();
                                 let jsdoc_prop_annot = jsdoc_types.class_member(&prop.loc);
                                 let (field, annot_t, annot_ast, get_value) = mk_field(
                                     cx,
@@ -18960,11 +18999,18 @@ pub fn mk_class_sig<'a>(
 
                                 let id_loc = computed_key.expression.loc().dupe();
                                 let field_reason = mk_reason(None, loc.dupe());
-                                let polarity = type_annotation::polarity(
+                                let jsdoc_types = cx.jsdoc_types();
+                                let polarity = if variance.is_none()
+                                    && jsdoc_types.is_readonly_class_member(loc)
+                                {
+                                    Polarity::Positive
+                                } else {
+                                    type_annotation::polarity(
                                         cx,
                                         flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
                                         variance.as_ref(),
-                                    );
+                                    )
+                                };
                                 let decorators_ast: Vec<_> = decorators
                                     .iter()
                                     .map(|d| {
@@ -18982,7 +19028,6 @@ pub fn mk_class_sig<'a>(
                                     }) => cx.under_declaration_context(),
                                     _ => false,
                                 };
-                                let jsdoc_types = cx.jsdoc_types();
                                 let jsdoc_prop_annot = jsdoc_types.class_member(&prop.loc);
                                 let (field, annot_t, annot_ast, get_value) = mk_field(
                                     cx,
@@ -19078,11 +19123,18 @@ pub fn mk_class_sig<'a>(
                             check_ts_accessibility(cx, ts_accessibility);
                             check_definite_assignment_assertion(cx, loc, definite);
                             let field_reason = mk_reason(None, loc.dupe());
-                            let polarity = type_annotation::polarity(
-                                cx,
-                                flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
-                                variance.as_ref(),
-                            );
+                            let jsdoc_types = cx.jsdoc_types();
+                            let polarity = if variance.is_none()
+                                && jsdoc_types.is_readonly_class_member(loc)
+                            {
+                                Polarity::Positive
+                            } else {
+                                type_annotation::polarity(
+                                    cx,
+                                    flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
+                                    variance.as_ref(),
+                                )
+                            };
                             let decorators_ast: Vec<_> = decorators
                                 .iter()
                                 .map(|d| {
@@ -19093,7 +19145,6 @@ pub fn mk_class_sig<'a>(
                                     v
                                 })
                                 .collect();
-                            let jsdoc_types = cx.jsdoc_types();
                             let jsdoc_pf_annot = jsdoc_types.class_member(&pf.loc);
                             let (field, annot_t, annot_ast, get_value) = mk_field(
                                 cx,

@@ -266,6 +266,38 @@ class BadWorker {
 
 Multiple `@implements` tags may appear in the same JSDoc comment, and generic interfaces take type arguments (`@implements {Box<number>}`). Only the last JSDoc comment before the class attaches, and inline `import()` types are not supported directly inside `@implements` — bind an imported interface with `@typedef` first.
 
+## Read-Only Properties with `@readonly` {#toc-readonly}
+
+Use `@readonly` on class fields (public, static, computed, or `#private`) and object literal properties to mark them read-only (matching TypeScript's `@readonly` tag). Combine `@readonly` and `@type` in the same JSDoc comment when annotating a field's type:
+
+```js flow-check
+// @check-jsdoc
+
+class Config {
+  /** @readonly @type {number} */
+  port = 8080;
+
+  /** @readonly @type {string | null} */
+  #secret = null;
+
+  constructor(/** @type {string} */ secret) {
+    this.#secret = secret; // OK in constructor
+  }
+
+  /** @type {() => void} */
+  reset() {
+    this.port = 0; // ERROR: cannot assign to readonly property
+    this.#secret = null; // ERROR: cannot assign to readonly private field
+  }
+}
+
+const flags = {
+  /** @readonly */
+  debug: false,
+};
+flags.debug = true; // ERROR: cannot assign to readonly property
+```
+
 ## Importing Types in Plain JavaScript {#toc-importing-types}
 
 Plain JavaScript files cannot contain `import type` statements, so use inline [`import()` types](./modules.md#toc-inline-import-types) and [`typeof import()`](./typeof.md#toc-imported-values) inside `@type` and `@typedef`:

@@ -1052,7 +1052,9 @@ fn obj_properties_synthesizable(
                 }
             }
             Property::NormalProperty(normal_prop) => {
-                if jsdoc_types.object_property(normal_prop.loc()).is_some() {
+                if jsdoc_types.object_property(normal_prop.loc()).is_some()
+                    || jsdoc_types.is_readonly_object_property(normal_prop.loc())
+                {
                     return ObjectSynthKind::Unsynthesizable;
                 }
                 match normal_prop {

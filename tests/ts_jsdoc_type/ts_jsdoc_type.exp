@@ -2683,6 +2683,190 @@ References:
                          ^^^^^^ [3]
 
 
+Error ------------------------------------------------------------------------------------------------ readonly.js:42:10
+
+Cannot assign `99` to `this.a` because property `a` is not writable. [cannot-write]
+
+   42|     this.a = 99; // ERROR: cannot assign to readonly property
+                ^
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:43:10
+
+Cannot assign `99` to `this.b` because property `b` is not writable. [cannot-write]
+
+   43|     this.b = 99; // ERROR
+                ^
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:44:10
+
+Cannot assign `99` to `this.c` because property `c` is not writable. [cannot-write]
+
+   44|     this.c = 99; // ERROR
+                ^
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:45:10
+
+Cannot assign `99` to `this.uninit` because property `uninit` is not writable. [cannot-write]
+
+   45|     this.uninit = 99; // ERROR
+                ^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- readonly.js:46:5
+
+Cannot assign `'bad'` to `this.#priv` because property `priv` is not writable. [cannot-write]
+
+   46|     this.#priv = 'bad'; // ERROR: cannot assign to readonly private field
+           ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:47:20
+
+Cannot assign `99` to `ReadonlyFields.S` because property `S` is not writable. [cannot-write]
+
+   47|     ReadonlyFields.S = 99; // ERROR: cannot assign to readonly static field
+                          ^
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:48:10
+
+Cannot assign `99` to `this[COMP]` because property `comp` is not writable. [cannot-write]
+
+   48|     this[COMP] = 99; // ERROR: cannot assign to readonly computed field
+                ^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- readonly.js:55:6
+
+Cannot assign `1` to `inst.a` because property `a` is not writable. [cannot-write]
+
+   55| inst.a = 1; // ERROR
+            ^
+
+
+Error ------------------------------------------------------------------------------------------------- readonly.js:56:6
+
+Cannot assign `1` to `inst.b` because property `b` is not writable. [cannot-write]
+
+   56| inst.b = 1; // ERROR
+            ^
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:57:16
+
+Cannot assign `1` to `ReadonlyFields.S` because property `S` is not writable. [cannot-write]
+
+   57| ReadonlyFields.S = 1; // ERROR
+                      ^
+
+
+Error ------------------------------------------------------------------------------------------------- readonly.js:73:7
+
+Cannot assign `2` to `roObj.x` because property `x` is not writable. [cannot-write]
+
+   73| roObj.x = 2; // ERROR
+             ^
+
+
+Error ------------------------------------------------------------------------------------------------- readonly.js:74:7
+
+Cannot assign `'no'` to `roObj.y` because property `y` is not writable. [cannot-write]
+
+   74| roObj.y = 'no'; // ERROR
+             ^
+
+
+Error ------------------------------------------------------------------------------------------------- readonly.js:75:7
+
+Cannot assign object literal to `roObj.nested` because property `nested` is not writable. [cannot-write]
+
+   75| roObj.nested = {mutable: 2}; // ERROR
+             ^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:83:15
+
+Cannot assign `2` to `localComputed[COMP]` because property `comp` is not writable. [cannot-write]
+
+   83| localComputed[COMP] = 2; // ERROR
+                     ^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:89:12
+
+Cannot assign `true` to `localNamed.flag` because property `flag` is not writable. [cannot-write]
+
+   89| localNamed.flag = true; // ERROR
+                  ^^^^
+
+
+Error ----------------------------------------------------------------------------------------- readonly_consumer.js:8:6
+
+Cannot assign `1` to `inst.a` because property `a` is not writable. [cannot-write]
+
+   8| inst.a = 1; // ERROR
+           ^
+
+
+Error ----------------------------------------------------------------------------------------- readonly_consumer.js:9:6
+
+Cannot assign `1` to `inst.b` because property `b` is not writable. [cannot-write]
+
+   9| inst.b = 1; // ERROR
+           ^
+
+
+Error ---------------------------------------------------------------------------------------- readonly_consumer.js:10:6
+
+Cannot assign `1` to `inst.c` because property `c` is not writable. [cannot-write]
+
+   10| inst.c = 1; // ERROR
+            ^
+
+
+Error ---------------------------------------------------------------------------------------- readonly_consumer.js:11:6
+
+Cannot assign `1` to `inst.uninit` because property `uninit` is not writable. [cannot-write]
+
+   11| inst.uninit = 1; // ERROR
+            ^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- readonly_consumer.js:12:16
+
+Cannot assign `1` to `ReadonlyFields.S` because property `S` is not writable. [cannot-write]
+
+   12| ReadonlyFields.S = 1; // ERROR
+                      ^
+
+
+Error ---------------------------------------------------------------------------------------- readonly_consumer.js:16:7
+
+Cannot assign `2` to `roObj.x` because property `x` is not writable. [cannot-write]
+
+   16| roObj.x = 2; // ERROR
+             ^
+
+
+Error ---------------------------------------------------------------------------------------- readonly_consumer.js:17:7
+
+Cannot assign `'no'` to `roObj.y` because property `y` is not writable. [cannot-write]
+
+   17| roObj.y = 'no'; // ERROR
+             ^
+
+
+Error ---------------------------------------------------------------------------------------- readonly_consumer.js:18:7
+
+Cannot assign object literal to `roObj.nested` because property `nested` is not writable. [cannot-write]
+
+   18| roObj.nested = {mutable: 2}; // ERROR
+             ^^^^^^
+
+
 Error ------------------------------------------------------------------------------------------------ templates.js:9:10
 
 Cannot cast object literal to `Box<string>` because in property `value`: `1` [1] is incompatible with `string` [2].
@@ -3288,4 +3472,4 @@ References:
 
 
 
-Found 221 errors
+Found 244 errors
