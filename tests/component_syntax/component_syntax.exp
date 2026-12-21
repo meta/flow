@@ -2318,8 +2318,8 @@ Cannot cast `intrinsicProp.children` to `empty` because `Iterable<?React.Node, a
         ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
    propsof.js:14:27
     14| intrinsicProp.children as empty; // children is ?React.Node

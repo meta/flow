@@ -1156,8 +1156,8 @@ Cannot call `b.add` because property `add` is missing in `ReadonlySet<number>` [
             ^^^
 
 References:
-   <BUILTINS>/misc.js:191:11
-   191| interface ReadonlySet<out T> {
+   <BUILTINS>/misc.js:183:11
+   183| interface ReadonlySet<out T> {
                   ^^^^^^^^^^^ [1]
 
 
@@ -1170,8 +1170,8 @@ Cannot call `c.add` because property `add` is missing in `ReadonlyMap<number, st
             ^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
 
 
@@ -1222,8 +1222,8 @@ Cannot call `exported_with_ts_typenames.b.add` because property `add` is missing
                                        ^^^
 
 References:
-   <BUILTINS>/misc.js:191:11
-   191| interface ReadonlySet<out T> {
+   <BUILTINS>/misc.js:183:11
+   183| interface ReadonlySet<out T> {
                   ^^^^^^^^^^^ [1]
 
 
@@ -1237,8 +1237,8 @@ Cannot call `exported_with_ts_typenames.c.add` because property `add` is missing
                                        ^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
 
 

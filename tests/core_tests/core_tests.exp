@@ -42,8 +42,8 @@ References:
    map.js:28:21
     28|     let x = new Map(['foo', 123]); // error
                             ^^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:77:26
     77|     [Symbol.iterator](): ArrayIterator<T>;
@@ -51,8 +51,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    map.js:28:22
     28|     let x = new Map(['foo', 123]); // error
@@ -75,8 +75,8 @@ Cannot assign `new Map(...)` to `y` because in type argument `K` [1]: `"foo"` [2
                                                    ^^^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:220:15
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:15
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                       ^ [1]
    map.js:29:16
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
@@ -93,8 +93,8 @@ Cannot assign `new Map(...)` to `y` because in type argument `V` [1]: `123` [2] 
                                                           ^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:220:18
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:18
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                          ^ [1]
    map.js:29:24
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
@@ -306,8 +306,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- proxy.js:24:11
 
-Cannot get `revocable.value` because property `value` is missing in
-`{proxy: {value: number} & interface {}, revoke: () => void}` [1]. [prop-missing]
+Cannot get `revocable.value` because property `value` is missing in `{proxy: {value: number}, revoke: () => void}` [1].
+[prop-missing]
 
    proxy.js:24:11
     24| revocable.value; // ERROR: properties belong to the wrapped proxy
@@ -554,8 +554,8 @@ Cannot cast `numSet` to `Set<number | string>` because in type argument `T` [1]:
         ^^^^^^
 
 References:
-   <BUILTINS>/misc.js:226:15
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:15
+   218| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:25:24
     25| numSet as Set<number | string>; // error
@@ -575,8 +575,8 @@ Cannot cast `inter` to `Set<string>` because in type argument `T` [1]: `string` 
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:226:15
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:15
+   218| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:31:14
     31| inter as Set<string>; // error
@@ -597,8 +597,8 @@ Cannot cast `inter` to `Set<string>` because in type argument `T` [1]: [incompat
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:226:15
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:15
+   218| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:28:29
     28| declare const unionSet: Set<number | string>;
@@ -709,8 +709,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                        ^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:238:11
-    238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+    230| interface Iterable<out T, out TReturn, in TNext> {}
                    ^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1173:15
    1173| declare class ReadonlyArray<T> {

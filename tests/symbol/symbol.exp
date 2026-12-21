@@ -16,8 +16,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    class_iterator.js:35:40
     35|   *[Symbol.iterator](): IteratorObject<string, undefined> {
@@ -55,8 +55,8 @@ Cannot cast `roSet[Symbol.toStringTag]` to `"Map"` because `string` [1] is incom
         ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:192:34
-   192|   readonly [Symbol.toStringTag]: string;
+   <BUILTINS>/misc.js:184:34
+   184|   readonly [Symbol.toStringTag]: string;
                                          ^^^^^^ [1]
    collection_to_string_tag.js:12:30
     12| roSet[Symbol.toStringTag] as 'Map'; // ERROR
@@ -73,11 +73,11 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `clear` 
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -91,11 +91,11 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `delete`
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -109,11 +109,11 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `getOrIn
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -127,11 +127,11 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `getOrIn
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -145,11 +145,11 @@ Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `set` (d
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -164,11 +164,11 @@ parameter: property `clear` is missing in `ReadonlyMap<string, number>` [1] but 
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -183,11 +183,11 @@ parameter: property `delete` is missing in `ReadonlyMap<string, number>` [1] but
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -202,11 +202,11 @@ parameter: property `getOrInsert` is missing in `ReadonlyMap<string, number>` [1
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -221,11 +221,11 @@ parameter: property `getOrInsertComputed` is missing in `ReadonlyMap<string, num
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -240,11 +240,11 @@ parameter: property `set` (did you mean `get`?) is missing in `ReadonlyMap<strin
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [2]
 
 
@@ -258,11 +258,11 @@ in `Readonly<Set<string>>` [2]. [incompatible-type]
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:191:11
-   191| interface ReadonlySet<out T> {
+   <BUILTINS>/misc.js:183:11
+   183| interface ReadonlySet<out T> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [2]
 
 
@@ -276,11 +276,11 @@ exists in `Readonly<Set<string>>` [2]. [incompatible-type]
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:191:11
-   191| interface ReadonlySet<out T> {
+   <BUILTINS>/misc.js:183:11
+   183| interface ReadonlySet<out T> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [2]
 
 
@@ -294,11 +294,11 @@ exists in `Readonly<Set<string>>` [2]. [incompatible-type]
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:191:11
-   191| interface ReadonlySet<out T> {
+   <BUILTINS>/misc.js:183:11
+   183| interface ReadonlySet<out T> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [2]
 
 
@@ -312,11 +312,11 @@ parameter: property `add` is missing in `ReadonlySet<string>` [1] but exists in 
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:191:11
-   191| interface ReadonlySet<out T> {
+   <BUILTINS>/misc.js:183:11
+   183| interface ReadonlySet<out T> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [2]
 
 
@@ -330,11 +330,11 @@ parameter: property `clear` is missing in `ReadonlySet<string>` [1] but exists i
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:191:11
-   191| interface ReadonlySet<out T> {
+   <BUILTINS>/misc.js:183:11
+   183| interface ReadonlySet<out T> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [2]
 
 
@@ -349,11 +349,11 @@ parameter: property `delete` is missing in `ReadonlySet<string>` [1] but exists 
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:191:11
-   191| interface ReadonlySet<out T> {
+   <BUILTINS>/misc.js:183:11
+   183| interface ReadonlySet<out T> {
                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [2]
 
 
@@ -385,8 +385,8 @@ Cannot cast `roMap` to `TaggedMap` because in property `[toStringTag]`: `string`
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:188:34
-   188|   readonly [Symbol.toStringTag]: string;
+   <BUILTINS>/misc.js:180:34
+   180|   readonly [Symbol.toStringTag]: string;
                                          ^^^^^^ [1]
    collection_to_string_tag.js:17:54
     17| interface TaggedMap { readonly [Symbol.toStringTag]: 'Map' }
@@ -485,8 +485,8 @@ Cannot cast `foo[Symbol.iterator]` to `boolean` because `Iterator<number, any, a
         ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:236:11
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:11
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
    iterator.js:6:25
      6| foo[Symbol.iterator] as boolean; // Error
@@ -648,8 +648,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    type_well_known_symbol.js:16:44
     16| type Bad = { [Symbol.iterator](): Iterator<string> };
@@ -672,8 +672,8 @@ References:
    type_well_known_symbol.js:29:15
     29| declare class DStaticIterable { static [Symbol.iterator](): Iterator<number> }
                       ^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 

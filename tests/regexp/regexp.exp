@@ -43,8 +43,8 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
         ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [1]
    <BUILTINS>/lib.es5.js:949:13
    949|     index?: number;
@@ -67,8 +67,8 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
         ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [1]
    <BUILTINS>/lib.es5.js:953:13
    953|     input?: string;
@@ -106,8 +106,8 @@ References:
    <BUILTINS>/lib.es2015.symbol.wellknown.js:188:56
    188|     [Symbol.match](string: string): RegExpMatchArray | null;
                                                                ^^^^ [1]
-   <BUILTINS>/misc.js:236:11
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:11
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -125,8 +125,8 @@ References:
    <BUILTINS>/lib.es2022.regexp.js:18:11
     18| interface RegExpMatchArray {
                   ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:236:11
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:11
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 

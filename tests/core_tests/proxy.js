@@ -1,7 +1,7 @@
 // @flow
 
 const target = {value: 1};
-const handler: Proxy$traps<typeof target> = {
+const handler: ProxyHandler<typeof target> = {
   get(target, key, receiver) {
     key as string | symbol;
     return Reflect.get(target, key, receiver);
@@ -17,7 +17,7 @@ proxy.value as string; // ERROR
 proxy as Proxy<typeof target>;
 
 const revocable = Proxy.revocable(target, handler);
-revocable as Proxy$revocable<typeof target>;
+revocable as {proxy: typeof target, revoke: () => void};
 revocable.proxy.value as number;
 revocable.proxy.value as string; // ERROR
 revocable.revoke();

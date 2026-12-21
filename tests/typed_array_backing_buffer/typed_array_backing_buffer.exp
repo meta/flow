@@ -325,8 +325,8 @@ Cannot cast `arrayOnlyView` to `ArrayBufferView<SharedArrayBuffer>` because: [in
         ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:282:31
-   282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+   <BUILTINS>/misc.js:274:31
+   274| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                       ^^^^^^^^^^^^ [1]
    <BUILTINS>/lib.es2024.arraybuffer.js:18:11
     18| interface ArrayBuffer {
@@ -348,8 +348,8 @@ Cannot cast `arrayOnlyView` to `ArrayBufferView<SharedArrayBuffer>` because: [in
         ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:282:31
-   282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+   <BUILTINS>/misc.js:274:31
+   274| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                       ^^^^^^^^^^^^ [1]
    <BUILTINS>/lib.es2024.arraybuffer.js:18:11
     18| interface ArrayBuffer {
@@ -369,8 +369,8 @@ property `grow` is missing in `ArrayBuffer` [2] but exists in `SharedArrayBuffer
         ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:282:31
-   282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+   <BUILTINS>/misc.js:274:31
+   274| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                       ^^^^^^^^^^^^ [1]
    <BUILTINS>/lib.es2024.arraybuffer.js:18:11
     18| interface ArrayBuffer {
@@ -390,8 +390,8 @@ property `growable` is missing in `ArrayBuffer` [2] but exists in `SharedArrayBu
         ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:282:31
-   282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+   <BUILTINS>/misc.js:274:31
+   274| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                       ^^^^^^^^^^^^ [1]
    <BUILTINS>/lib.es2024.arraybuffer.js:18:11
     18| interface ArrayBuffer {
@@ -411,8 +411,8 @@ property `[toStringTag]`: `"ArrayBuffer"` [2] is incompatible with `"SharedArray
         ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:282:31
-   282| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
+   <BUILTINS>/misc.js:274:31
+   274| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                       ^^^^^^^^^^^^ [1]
    <BUILTINS>/lib.es2015.symbol.wellknown.js:271:36
    271|     readonly [Symbol.toStringTag]: "ArrayBuffer";

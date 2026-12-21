@@ -7,8 +7,8 @@ Error --------------------------------------------------------------------------
                   ^
 
 References:
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [1]
 
 
@@ -408,8 +408,8 @@ Property `[iterator]` is missing in `{...}` [1] but exists in
                ^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -554,8 +554,8 @@ Cannot cast `a` to `Set<empty>` because in type argument `T` [1]: `string` [2] i
           ^
 
 References:
-   <BUILTINS>/misc.js:226:15
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:15
+   218| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    implicit_instantiation.js:144:29
    144| function test12(foo: ?Array<string>) {
@@ -575,8 +575,8 @@ Cannot cast `b` to `Set<empty>` because in type argument `T` [1]: `string` [2] i
           ^
 
 References:
-   <BUILTINS>/misc.js:226:15
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:15
+   218| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    implicit_instantiation.js:144:29
    144| function test12(foo: ?Array<string>) {
@@ -853,8 +853,8 @@ Cannot cast `s2.values()` to `Iterator<string>` because in type argument `T` [1]
           ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [1]
    lits.js:50:17
     50|   const s2: Set<number> = new Set([]);
@@ -894,8 +894,8 @@ References:
    new_typeof_constructor_interface.js:29:7
     29| new P<number>(resolve => {
               ^^^^^^ [2]
-   <BUILTINS>/misc.js:391:11
-   391| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:321:11
+   321| interface PromiseLike<out T> {}
                   ^^^^^^^^^^^ [3]
 
 

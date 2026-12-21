@@ -1139,8 +1139,8 @@ References:
    intersection_contextual_signature.js:5:23
      5| declare function pick<T>(): T;
                               ^ [1]
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [2]
 
 
@@ -2312,8 +2312,8 @@ References:
    union_array_members.js:4:7
      4| class Strings extends Array<string> {}
               ^^^^^^^ [1]
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [2]
    union_array_members.js:15:30
     15| declare function tuple<X>(x: [X] | Set<X>): X;

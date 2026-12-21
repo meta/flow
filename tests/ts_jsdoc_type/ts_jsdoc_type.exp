@@ -1146,8 +1146,8 @@ Cannot return `123` because in type argument `TReturn` [1]: `123` [2] is incompa
                  ^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:216:32
-   216| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:208:32
+   208| interface Generator<out T, out TReturn, in TNext> {}
                                        ^^^^^^^ [1]
    generators_this_and_closure.js:5:36
      5| /** @type {() => Generator<number, string, boolean>} */
@@ -1196,8 +1196,8 @@ Cannot return `123` because in type argument `TReturn` [1]: `123` [2] is incompa
                  ^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:389:37
-   389| interface AsyncGenerator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:319:37
+   319| interface AsyncGenerator<out T, out TReturn, in TNext> {}
                                             ^^^^^^^ [1]
    generators_this_and_closure.js:11:41
     11| /** @type {() => AsyncGenerator<number, string, boolean>} */
@@ -1289,8 +1289,8 @@ Error --------------------------------------------------------------------------
                                    ^^^^^^^^^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:216:11
-   216| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:208:11
+   208| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
 
 
@@ -1304,8 +1304,8 @@ Error --------------------------------------------------------------------------
                                    ^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -2222,8 +2222,8 @@ Error --------------------------------------------------------------------------
                                    ^^^^^^^^^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:216:11
-   216| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:208:11
+   208| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
 
 
@@ -2237,8 +2237,8 @@ Error --------------------------------------------------------------------------
                                    ^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -2252,8 +2252,8 @@ Cannot return `(typeof x) === 'string'` because `Generator<unknown, boolean, emp
                  ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:216:11
-   216| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:208:11
+   208| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
    jsdoc_errors.js:87:28
     87| /** @type {(x: unknown) => x is string} */

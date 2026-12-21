@@ -87,8 +87,8 @@ Cannot cast `gen()` to `AsyncIteratorObject<number, number, boolean>` because in
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:214:42
-   214| interface AsyncIteratorObject<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:206:42
+   206| interface AsyncIteratorObject<out T, out TReturn, in TNext> {}
                                                  ^^^^^^^ [1]
    iterator_object.js:1:47
      1| async function* gen(): AsyncGenerator<number, string, boolean> {
@@ -113,8 +113,8 @@ References:
    return.js:1:40
      1| declare const gen: AsyncGenerator<void,string,void>;
                                                ^^^^^^ [2]
-   <BUILTINS>/misc.js:391:11
-   391| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:321:11
+   321| interface PromiseLike<out T> {}
                   ^^^^^^^^^^^ [3]
 
 
@@ -150,8 +150,8 @@ References:
    return.js:15:12
     15|     return 0;
                    ^ [2]
-   <BUILTINS>/misc.js:391:11
-   391| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:321:11
+   321| interface PromiseLike<out T> {}
                   ^^^^^^^^^^^ [3]
 
 
@@ -254,8 +254,8 @@ References:
    typescript_generator.js:24:45
     24| declare const typed: AsyncGenerator<number, string, boolean>;
                                                     ^^^^^^ [2]
-   <BUILTINS>/misc.js:391:11
-   391| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:321:11
+   321| interface PromiseLike<out T> {}
                   ^^^^^^^^^^^ [3]
 
 
@@ -274,8 +274,8 @@ References:
    typescript_generator.js:24:45
     24| declare const typed: AsyncGenerator<number, string, boolean>;
                                                     ^^^^^^ [2]
-   <BUILTINS>/misc.js:391:11
-   391| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:321:11
+   321| interface PromiseLike<out T> {}
                   ^^^^^^^^^^^ [3]
 
 
@@ -340,11 +340,11 @@ Cannot cast `iterator` to `AsyncIterable<number, string, boolean>` because prope
         ^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:208:11
-   208| interface AsyncIterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:200:11
+   200| interface AsyncIterator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:210:11
-   210| interface AsyncIterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:202:11
+   202| interface AsyncIterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^^^^^ [2]
 
 
@@ -363,8 +363,8 @@ References:
    typescript_iterator.js:2:39
      2| const iterator: AsyncIterator<number, string, boolean> = {next};
                                               ^^^^^^ [2]
-   <BUILTINS>/misc.js:391:11
-   391| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:321:11
+   321| interface PromiseLike<out T> {}
                   ^^^^^^^^^^^ [3]
 
 

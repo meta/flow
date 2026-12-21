@@ -15,8 +15,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    array.js:7:2
      7| ['hi'] as Iterable<number>; // Error string ~> number
@@ -43,8 +43,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    array.js:8:8
      8| ['hi', 1] as Iterable<string>; // Error number ~> string
@@ -70,8 +70,8 @@ References:
    caching_bug.js:21:28
     21| function miss_the_cache(x: Array<string | number>): Iterable<string> { return x; }
                                    ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:77:26
     77|     [Symbol.iterator](): ArrayIterator<T>;
@@ -79,8 +79,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    caching_bug.js:21:43
     21| function miss_the_cache(x: Array<string | number>): Iterable<string> { return x; }
@@ -146,8 +146,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:29:12
     29|     done?: false;
                    ^^^^^ [2]
-   <BUILTINS>/misc.js:234:11
-   234| interface IteratorReturnResult<out TReturn> {}
+   <BUILTINS>/misc.js:226:11
+   226| interface IteratorReturnResult<out TReturn> {}
                   ^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -199,8 +199,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:34:11
     34|     done: true;
                   ^^^^ [2]
-   <BUILTINS>/misc.js:232:11
-   232| interface IteratorYieldResult<out TYield> {}
+   <BUILTINS>/misc.js:224:11
+   224| interface IteratorYieldResult<out TYield> {}
                   ^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -217,11 +217,11 @@ Cannot return `map` because: [incompatible-type]
                  ^^^
 
 References:
-   <BUILTINS>/misc.js:220:11
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
+   <BUILTINS>/misc.js:212:11
+   212| interface Map<K, V> extends ReadonlyMap<K, V> {}
                   ^^^ [1]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:142:26
    142|     [Symbol.iterator](): MapIterator<[K, V]>;
@@ -229,8 +229,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    <BUILTINS>/lib.es2015.iterable.js:142:38
    142|     [Symbol.iterator](): MapIterator<[K, V]>;
@@ -252,11 +252,11 @@ Cannot return `set` because: [incompatible-type]
                  ^^^
 
 References:
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [1]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:196:26
    196|     [Symbol.iterator](): SetIterator<T>;
@@ -264,8 +264,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    set.js:13:28
     13| function setTest4(set: Set<string>): Iterable<number> {
@@ -292,8 +292,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:236:24
-   236| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:228:24
+   228| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    <BUILTINS>/lib.es2015.iterable.js:270:41
    270|     [Symbol.iterator](): StringIterator<string>;

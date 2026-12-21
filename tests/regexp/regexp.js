@@ -21,7 +21,7 @@ declare const pattern: string | RegExp;
 
 // The locale methods also take `Intl.LocalesArgument`.
 "a".localeCompare("b", new Intl.Locale("en"), {sensitivity: "base"}) as number; // ok
-declare const collatorOptions: Intl$CollatorOptions;
+declare const collatorOptions: Intl.CollatorOptions;
 "a".localeCompare("b", undefined, collatorOptions) as number; // ok
 declare const locales: ReadonlyArray<string>;
 "a".toLocaleUpperCase(locales) as string; // ok

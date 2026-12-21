@@ -12,8 +12,8 @@ References:
    apply-array-like.js:5:16
      5| test.apply("", "foo"); // ERROR
                        ^^^^^ [1]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -47,8 +47,8 @@ subtype of an interface. [incompatible-type]
                        ^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:286:11
-   286| interface ArrayLike<out T> {}
+   <BUILTINS>/misc.js:278:11
+   278| interface ArrayLike<out T> {}
                   ^^^^^^^^^ [2]
 
 
@@ -163,11 +163,11 @@ Cannot call `test.apply` because in type argument `A`: property `length` is miss
                        ^^^^^
 
 References:
-   <BUILTINS>/misc.js:216:11
-   216| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:208:11
+   208| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:286:11
-   286| interface ArrayLike<out T> {}
+   <BUILTINS>/misc.js:278:11
+   278| interface ArrayLike<out T> {}
                   ^^^^^^^^^ [2]
 
 
@@ -396,8 +396,8 @@ References:
    apply.js:22:16
     22| test.apply("", "not array"); // error: string ~> object
                        ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -412,8 +412,8 @@ subtype of an interface. [incompatible-type]
                        ^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:286:11
-   286| interface ArrayLike<out T> {}
+   <BUILTINS>/misc.js:278:11
+   278| interface ArrayLike<out T> {}
                   ^^^^^^^^^ [2]
 
 

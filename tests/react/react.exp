@@ -3057,8 +3057,8 @@ References:
    <BUILTINS>/lib.es2020.number.js:20:11
     20| interface Number {
                   ^^^^^^ [1]
-   <BUILTINS>/misc.js:391:11
-   391| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:321:11
+   321| interface PromiseLike<out T> {}
                   ^^^^^^^^^^^ [2]
    <BUILTINS>/react.d.ts:33:22
     33|     export interface PendingReactPromise<T> extends PromiseLike<T> {
@@ -3089,8 +3089,8 @@ Cannot call `use` with object literal bound to `usable` because: [incompatible-t
               ^^ [1]
 
 References:
-   <BUILTINS>/misc.js:391:11
-   391| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:321:11
+   321| interface PromiseLike<out T> {}
                   ^^^^^^^^^^^ [2]
    <BUILTINS>/react.d.ts:33:22
     33|     export interface PendingReactPromise<T> extends PromiseLike<T> {

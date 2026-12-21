@@ -193,11 +193,11 @@ exists in `interface {readonly length: number; [iterator](): IteratorObject<stri
           ^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:286:11
-   286| interface ArrayLike<out T> {}
+   <BUILTINS>/misc.js:278:11
+   278| interface ArrayLike<out T> {}
                   ^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:292:22
-   292| type $ArrayLike<T> = interface {readonly [indexer: number]: T; [Symbol.iterator](): IteratorObject<T>; readonly length: number;};
+   <BUILTINS>/misc.js:284:22
+   284| type $ArrayLike<T> = interface {readonly [indexer: number]: T; [Symbol.iterator](): IteratorObject<T>; readonly length: number;};
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 

@@ -2657,8 +2657,8 @@ incompatible with `"A" | "B"` [3]. [incompatible-type]
                    ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:226:15
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:15
+   218| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    local.js:658:21
    658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
@@ -2678,8 +2678,8 @@ of `"A" | "B"` [2]: `"A"` [3] is incompatible with `"C"` [4]. [incompatible-type
                    ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:226:15
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:15
+   218| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    local.js:653:77
    653|     fn: (...args: Parameters<() => Set<'A' | 'B'>>) => ReturnType<() => Set<'A' | 'B'>>,

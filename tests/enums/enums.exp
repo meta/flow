@@ -2337,8 +2337,8 @@ Cannot expect `Generator<void, number, void>` as the return type of generator fu
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   <BUILTINS>/misc.js:216:32
-   216| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:208:32
+   208| interface Generator<out T, out TReturn, in TNext> {}
                                        ^^^^^^^ [1]
    exhaustive-check-implicit-return.js:201:36
    201| function* u(x: E): Generator<void, number, void> { // Error: switch isn't exhaustive

@@ -690,8 +690,8 @@ You can wrap it in `new Number(...))` to turn it into an object and attempt to u
                      ^ [1]
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [2]
 
 
@@ -1216,8 +1216,8 @@ You can wrap it in `new Number(...))` to turn it into an object and attempt to u
                      ^ [1]
 
 References:
-   <BUILTINS>/misc.js:187:11
-   187| interface ReadonlyMap<K, out V> {
+   <BUILTINS>/misc.js:179:11
+   179| interface ReadonlyMap<K, out V> {
                   ^^^^^^^^^^^ [2]
 
 

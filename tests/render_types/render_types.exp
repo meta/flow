@@ -355,8 +355,8 @@ References:
    <BUILTINS>/react.js:86:21
     86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]
 
 
@@ -942,8 +942,8 @@ or more items, please use `renders*` instead. [invalid-render]
                                    ^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
    <BUILTINS>/react.js:17:5
     17|   | null
@@ -1035,8 +1035,8 @@ or more items, please use `renders*` instead. [invalid-render]
                                            ^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
    <BUILTINS>/react.js:17:5
     17|   | null
@@ -1128,8 +1128,8 @@ or more items, please use `renders*` instead. [invalid-render]
                                  ^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
    <BUILTINS>/react.js:17:5
     17|   | null
@@ -1645,8 +1645,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `Iterable<
                       ^^^^^
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
 
 
@@ -1867,11 +1867,11 @@ instead. [invalid-render]
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:226:11
-   226| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:218:11
+   218| interface Set<T> extends ReadonlySet<T> {}
                   ^^^ [1]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
    validation/autofixable.js:8:50
      8| type RBad2 = renders (Foo | Array<Foo> | Foo[] | ReadonlyArray<Foo> | Set<Foo> | Iterable<Foo>);
@@ -2051,8 +2051,8 @@ or more items, please use `renders*` instead. [invalid-render]
                                 ^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
    <BUILTINS>/react.js:17:5
     17|   | null
@@ -2171,8 +2171,8 @@ References:
    <BUILTINS>/react.js:86:21
     86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]
 
 
@@ -2244,8 +2244,8 @@ more items, please use `renders*` instead. [invalid-render]
                                             ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:238:11
-   238| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:230:11
+   230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
 
 
