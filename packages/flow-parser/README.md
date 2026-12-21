@@ -18,6 +18,7 @@ The Flow parser exposes a single `parse(code, [options])` function, where `code`
 - **enableExperimentalComponentSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow component syntax.
 - **enableExperimentalFlowMatchSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow match syntax.
 - **enableExperimentalFlowRecordSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow record syntax.
+- **oxcTypeFeatureParserRules**: `"off"`, `"wave1"`, or `"wave2"`, defaults to `"off"`. Enforces oxc TypeScript-aligned parser rules on Flow syntax (`"wave1"` rejects legacy Flow-only syntax and non-TS spellings except trailing commas after mapped types; `"wave2"` additionally rejects trailing commas after mapped types).
 - **reactRuntimeTarget**: `"18"` or `"19"`, defaults to `"18"`. Controls how component `ref` parameters are lowered when `babel` is `true`. React 18 treats `ref` as a separate parameter; React 19 treats it as a regular prop.
 - **sourceFilename**: `string`, defaults to `null`. The filename corresponding to the code that is to be parsed. If non-null, the filename will be added to all source locations in the output AST.
 - **sourceType**: `"module"`, `"script"`, or `"unambiguous"` (default). If unspecified or `"unambiguous"`, a `sourceFilename` ending in `.mjs` or `.mts` selects `"module"`. Otherwise, source type is detected from value imports and exports, falling back to `"script"`. An explicit `"module"` or `"script"` takes precedence over the filename.

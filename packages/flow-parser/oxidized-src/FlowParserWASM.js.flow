@@ -66,6 +66,7 @@ export type FlowParserWASM = Readonly<{
         'number',
         'number',
         'number',
+        'number',
       ],
     ): (
       v0: number,
@@ -88,6 +89,7 @@ export type FlowParserWASM = Readonly<{
       v17: CBoolean,
       v18: number,
       v19: CBoolean,
+      v20: number,
     ) => number,
     (
       v0: 'hermesParseResult_free',

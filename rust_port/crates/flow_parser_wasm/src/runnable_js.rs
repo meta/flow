@@ -11,6 +11,7 @@ use dupe::Dupe;
 use dupe::OptionDupedExt;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::CommentSyntaxMode;
+use flow_parser::OxcTypeFeatureParserRules;
 use flow_parser::ParseOptions;
 use flow_parser::ast;
 use flow_parser::babel_adapter;
@@ -109,7 +110,7 @@ pub fn flow_to_runnable_program(
         module_ref_prefix: None,
         ambient: false,
         allow_return_outside_function: options.allow_return_outside_function,
-        oxc_type_feature_parser_rules: false,
+        oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Off,
         tsrs_checker: false,
     };
     let (program, errors) = match options.source_type {

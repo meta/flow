@@ -154,6 +154,7 @@ mod file_utils {
 
 #[cfg(test)]
 mod common {
+    use crate::parser_env::OxcTypeFeatureParserRules;
     use crate::parser_env::ParseOptions;
 
     #[derive(Debug, Clone, Copy, Default)]
@@ -196,9 +197,17 @@ mod common {
                         .ok_or_else(|| format!("invalid value for {:?}, expected bool", key))?;
                 }
                 "oxc_type_feature_parser_rules" => {
-                    parse_opts.oxc_type_feature_parser_rules = value
-                        .as_bool()
-                        .ok_or_else(|| format!("invalid value for {:?}, expected bool", key))?;
+                    parse_opts.oxc_type_feature_parser_rules = match value.as_str() {
+                        Some("off") => OxcTypeFeatureParserRules::Off,
+                        Some("wave1") => OxcTypeFeatureParserRules::Wave1,
+                        Some("wave2") => OxcTypeFeatureParserRules::Wave2,
+                        _ => {
+                            return Err(format!(
+                                "invalid value for {:?}, expected \"off\", \"wave1\", or \"wave2\"",
+                                key
+                            ));
+                        }
+                    };
                 }
                 "esproposal_decorators" => {
                     parse_opts.esproposal_decorators = value

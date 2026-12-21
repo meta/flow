@@ -33,6 +33,7 @@ use flow_lint_settings::lint_settings::LintSettings;
 use flow_lint_settings::lints::LintKind;
 use flow_lint_settings::severity::Severity;
 use flow_parser::LexMode;
+use flow_parser::OxcTypeFeatureParserRules;
 use flow_parser::PERMISSIVE_PARSE_OPTIONS;
 use flow_parser::ParseOptions;
 use flow_parser::TokenSinkResult;
@@ -173,6 +174,28 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         other => panic!("Unsupported config option react.runtime={}", other),
     };
 
+    let oxc_type_feature_parser_rules =
+        match config.get("experimental.oxc_type_feature_parser_rules") {
+            None | Some(Value::Null) => OxcTypeFeatureParserRules::Off,
+            Some(Value::String(s)) => match s.as_str() {
+                "off" => OxcTypeFeatureParserRules::Off,
+                "wave1" => OxcTypeFeatureParserRules::Wave1,
+                "wave2" => OxcTypeFeatureParserRules::Wave2,
+                other => {
+                    return Err(format!(
+                        "Unsupported config option experimental.oxc_type_feature_parser_rules={}",
+                        other
+                    ));
+                }
+            },
+            Some(other) => {
+                return Err(format!(
+                    "Unsupported config option experimental.oxc_type_feature_parser_rules={}",
+                    other
+                ));
+            }
+        };
+
     Ok(Options {
         all: true,
         assert_operator: if bool_config(config, "experimental.assert_operator", false) {
@@ -196,11 +219,7 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         max_header_tokens: 10,
         no_array_tuple_view: bool_config(config, "experimental.no_array_tuple_view", false),
         object_this: bool_config(config, "experimental.object_this", false),
-        oxc_type_feature_parser_rules: bool_config(
-            config,
-            "experimental.oxc_type_feature_parser_rules",
-            false,
-        ),
+        oxc_type_feature_parser_rules,
         react_rules: Arc::from([
             ReactRule::ValidateRefAccessDuringRender,
             ReactRule::DeepReadOnlyProps,

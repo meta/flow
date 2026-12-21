@@ -1,3 +1,3 @@
 type Mapped<O extends {...}> = {
-  [K in keyof O]: O[K], // error
+  [K in keyof O]: O[K], // ok under wave1
 };

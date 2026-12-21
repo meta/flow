@@ -2863,7 +2863,7 @@ fn group(env: &mut ParserEnv) -> Result<expression::Expression<Loc, Loc>, Rollba
         let ret = match peek::token(env) {
             TokenKind::TColon => {
                 let annot = type_parser::parse_annotation(env)?;
-                if env.oxc_type_feature_parser_rules() {
+                if env.oxc_type_feature_parser_rules().enables_wave1() {
                     env.error_at_without_rollback(
                         annot.loc.dupe(),
                         ParseError::UnexpectedColonTypeCast,

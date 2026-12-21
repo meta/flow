@@ -31,6 +31,7 @@ mod strip_flow_tests;
 use std::ffi::CString;
 
 use flow_parser::CommentSyntaxMode;
+use flow_parser::OxcTypeFeatureParserRules;
 use flow_parser::ParseOptions;
 use flow_parser::TokenSinkResult;
 use flow_parser::ast;
@@ -158,6 +159,8 @@ fn nonneg_u32(v: i32) -> u32 {
 ///   `/*:: ... */`) as plain JavaScript comments.
 /// - source_type: integer encoding of [`SourceType`].
 ///   Modules parse in strict mode with top-level await enabled.
+/// - oxc_type_feature_parser_rules: integer encoding of
+///   [`OxcTypeFeatureParserRules`] (0 = off, 1 = wave1, 2 = wave2).
 #[unsafe(no_mangle)]
 pub extern "C" fn hermesParse(
     source: *const u8,
@@ -180,6 +183,7 @@ pub extern "C" fn hermesParse(
     custom_enum_runtime: i32,
     react_runtime_target: i32,
     throw_on_parse_errors: i32,
+    oxc_type_feature_parser_rules: i32,
 ) -> *mut ParseResult {
     let source_type = match SourceType::try_from(source_type) {
         Ok(source_type) => source_type,
@@ -195,6 +199,14 @@ pub extern "C" fn hermesParse(
              1 (detect), or 2 (require)."
         ),
     };
+    let oxc_type_feature_parser_rules =
+        match OxcTypeFeatureParserRules::try_from(oxc_type_feature_parser_rules) {
+            Ok(rules) => rules,
+            Err(other) => panic!(
+                "hermesParse: invalid oxc_type_feature_parser_rules={other}; expected 0 (off), \
+                 1 (wave1), or 2 (wave2)."
+            ),
+        };
 
     // SAFETY: The JS bridge in flow-parser/oxidized-src/FlowParser.js wraps
     // every call to `hermesParse` in a try/finally that allocates `source`
@@ -328,7 +340,7 @@ pub extern "C" fn hermesParse(
         module_ref_prefix: None,
         ambient: false,
         allow_return_outside_function: allow_return_outside != 0,
-        oxc_type_feature_parser_rules: false,
+        oxc_type_feature_parser_rules,
         tsrs_checker: false,
     };
     // Mirror upstream Hermes' ParseFlowSetting: a file with the pragma parses
@@ -356,6 +368,7 @@ pub extern "C" fn hermesParse(
             records: false,
             types: false,
             ambiguous_types: false,
+            oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Off,
             ..parse_options
         },
     };
@@ -628,6 +641,7 @@ pub extern "C" fn flow_to_runnable_js_with_source_map(
         0,
         react_runtime_target,
         1,
+        OxcTypeFeatureParserRules::Off as i32,
     )
 }
 
@@ -809,7 +823,7 @@ mod tests {
             module_ref_prefix: None,
             ambient: false,
             allow_return_outside_function: false,
-            oxc_type_feature_parser_rules: false,
+            oxc_type_feature_parser_rules: flow_parser::OxcTypeFeatureParserRules::Off,
             tsrs_checker: false,
         };
         let file_key = flow_parser::file_key::FileKey::new(
@@ -1367,11 +1381,13 @@ mod tests {
     }
 
     /// Exercise the FFI `hermesParse` entry point with the supplied
-    /// `source_type` and return the resulting `ParseResult`. Test callers
-    /// own the returned pointer and must call `hermesParseResult_free`.
-    fn ffi_parse_with_source_type(
+    /// `source_type` and `oxc_type_feature_parser_rules` and return the
+    /// resulting `ParseResult`. Test callers own the returned pointer and must
+    /// call `hermesParseResult_free`.
+    fn ffi_parse(
         source: &str,
         source_type: super::SourceType,
+        oxc_type_feature_parser_rules: flow_parser::OxcTypeFeatureParserRules,
     ) -> *mut super::ParseResult {
         // The C ABI expects a null-terminated UTF-8 buffer; mirror the JS
         // bridge which appends `\0` and passes `Buffer.length + 1`.
@@ -1400,6 +1416,7 @@ mod tests {
             0,  // custom_enum_runtime
             18, // react_runtime_target
             1,  // throw_on_parse_errors
+            oxc_type_feature_parser_rules as i32,
         );
         // `bytes` must outlive the call — ensure rustc cannot drop it
         // before `hermesParse` returns by reading it after.
@@ -1410,8 +1427,11 @@ mod tests {
     #[test]
     fn module_source_type_allows_top_level_await() {
         // Module source type enables top-level await through the integer ABI.
-        let result =
-            ffi_parse_with_source_type("export const x = await live();", super::SourceType::Module);
+        let result = ffi_parse(
+            "export const x = await live();",
+            super::SourceType::Module,
+            flow_parser::OxcTypeFeatureParserRules::Off,
+        );
         assert!(!result.is_null(), "ParseResult pointer should be non-null"); // OK
         let buf_ptr = super::hermesParseResult_getProgramBuffer(result);
         assert!(
@@ -1424,5 +1444,38 @@ mod tests {
             "valid module input should not produce a parse error"
         ); // OK
         super::hermesParseResult_free(result);
+    }
+
+    #[test]
+    fn oxc_type_feature_parser_rules_waves_via_ffi() {
+        use flow_parser::OxcTypeFeatureParserRules;
+
+        let check_has_error = |source: &str, rules: OxcTypeFeatureParserRules| -> bool {
+            let result = ffi_parse(source, super::SourceType::Unspecified, rules);
+            assert!(!result.is_null(), "ParseResult pointer should be non-null");
+            let has_err = !super::hermesParseResult_getError(result).is_null();
+            super::hermesParseResult_free(result);
+            has_err
+        };
+
+        let exact_obj = "type Exact = {|a: string|};";
+        let mapped_comma = "type A = {[K in keyof O]: T,};";
+
+        assert!(!check_has_error(exact_obj, OxcTypeFeatureParserRules::Off));
+        assert!(check_has_error(exact_obj, OxcTypeFeatureParserRules::Wave1));
+        assert!(check_has_error(exact_obj, OxcTypeFeatureParserRules::Wave2));
+
+        assert!(!check_has_error(
+            mapped_comma,
+            OxcTypeFeatureParserRules::Off
+        ));
+        assert!(!check_has_error(
+            mapped_comma,
+            OxcTypeFeatureParserRules::Wave1
+        ));
+        assert!(check_has_error(
+            mapped_comma,
+            OxcTypeFeatureParserRules::Wave2
+        ));
     }
 }

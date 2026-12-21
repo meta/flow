@@ -106,6 +106,17 @@ function getOptions(opts?: ParserOptions): ParserOptions {
     options.enableExperimentalDecorators = true;
   }
 
+  if (
+    options.oxcTypeFeatureParserRules != null &&
+    options.oxcTypeFeatureParserRules !== 'off' &&
+    options.oxcTypeFeatureParserRules !== 'wave1' &&
+    options.oxcTypeFeatureParserRules !== 'wave2'
+  ) {
+    throw new Error(
+      'oxcTypeFeatureParserRules option must be "off", "wave1", or "wave2" if set',
+    );
+  }
+
   options.tokens = options.tokens === true;
   options.allowReturnOutsideFunction =
     options.allowReturnOutsideFunction === true;

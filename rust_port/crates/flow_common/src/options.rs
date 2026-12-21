@@ -16,6 +16,7 @@ use flow_lint_settings::lint_settings::LintSettings;
 use flow_lint_settings::severity::Severity;
 use flow_lint_settings::strict_mode_settings::StrictModeSettings;
 pub use flow_parser::CommentSyntaxMode;
+pub use flow_parser::OxcTypeFeatureParserRules;
 use regex::Regex;
 
 use crate::files::FileOptions;
@@ -216,7 +217,7 @@ pub struct Options {
     pub node_package_export_conditions: Arc<[String]>,
     pub node_resolver_allow_root_relative: bool,
     pub node_resolver_root_relative_dirnames: Arc<[(Option<String>, String)]>,
-    pub oxc_type_feature_parser_rules: bool,
+    pub oxc_type_feature_parser_rules: OxcTypeFeatureParserRules,
     pub profile: bool,
     pub projects_options: Arc<ProjectsOptions>,
     pub quiet: bool,

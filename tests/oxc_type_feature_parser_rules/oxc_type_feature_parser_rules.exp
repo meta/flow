@@ -87,14 +87,6 @@ Unexpected `@@iterator` key. Write it as `[Symbol.iterator]`. [ParseError]
         ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------- mapped_type.js:2:23
-
-Unexpected `,` after a mapped type, expected `;` or `}` [ParseError]
-
-   2|   [K in keyof O]: O[K], // error
-                            ^
-
-
 Error ---------------------------------------------------------------------------------------------------- union.js:1:25
 
 Function type notation must be parenthesized when used in a union type. [ParseError]
@@ -104,4 +96,4 @@ Function type notation must be parenthesized when used in a union type. [ParseEr
 
 
 
-Found 13 errors
+Found 12 errors

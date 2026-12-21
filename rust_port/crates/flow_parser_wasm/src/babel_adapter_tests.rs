@@ -65,7 +65,7 @@ fn parse(source: &str) -> Program {
         module_ref_prefix: None,
         ambient: false,
         allow_return_outside_function: false,
-        oxc_type_feature_parser_rules: false,
+        oxc_type_feature_parser_rules: flow_parser::OxcTypeFeatureParserRules::Off,
         tsrs_checker: false,
     };
     let file_key = flow_parser::file_key::FileKey::new(

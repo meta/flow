@@ -41,6 +41,7 @@ type FlowParse = (
   v17: number,
   v18: number,
   v19: number,
+  v20: number,
 ) => number;
 
 let FlowParserWASM: FlowParserWASMType;
@@ -83,11 +84,13 @@ function initFlowParserWASM(): void {
   // flag that mirrors OCaml's `types` option (on by default; fixtures that
   // need to exercise the no-type-grammar path opt out via `types: false`),
   // a `sourceType` integer (0=unspecified, 1=script, 2=module), a `@flow`
-  // pragma mode integer (0=ignore, 1=detect, 2=require), and a final zero to
-  // keep Flow's legacy comment syntax disabled. The Rust parser does docblock
-  // `@flow` pragma detection internally; `parse()` resolves
-  // `flow: 'detect' | 'require-pragma'` to the pragma mode.
+  // pragma mode integer (0=ignore, 1=detect, 2=require), a zero to keep
+  // Flow's legacy comment syntax disabled, Babel lowering flags, and an
+  // `oxcTypeFeatureParserRules` integer (0=off, 1=wave1, 2=wave2). The Rust
+  // parser does docblock `@flow` pragma detection internally; `parse()`
+  // resolves `flow: 'detect' | 'require-pragma'` to the pragma mode.
   flowParse = FlowParserWASM.cwrap('hermesParse', 'number', [
+    'number',
     'number',
     'number',
     'number',
@@ -173,6 +176,21 @@ function flag(v: unknown): 0 | 1 {
   return v === true ? 1 : 0;
 }
 
+function encodeOxcTypeFeatureParserRules(v: unknown): 0 | 1 | 2 {
+  if (v == null || v === 'off') {
+    return 0;
+  }
+  if (v === 'wave1') {
+    return 1;
+  }
+  if (v === 'wave2') {
+    return 2;
+  }
+  throw new Error(
+    'oxcTypeFeatureParserRules option must be "off", "wave1", or "wave2" if set',
+  );
+}
+
 function parse(source: string, options: ParserOptions): Program | BabelFile {
   initFlowParserWASM();
 
@@ -230,6 +248,9 @@ function parse(source: string, options: ParserOptions): Program | BabelFile {
         : options.sourceType === 'module'
           ? 2
           : 0;
+    const oxcTypeFeatureParserRulesCode = encodeOxcTypeFeatureParserRules(
+      options.oxcTypeFeatureParserRules,
+    );
     parseResult = flowParse(
       sourceAddr,
       sourceBuffer.length + 1,
@@ -262,6 +283,7 @@ function parse(source: string, options: ParserOptions): Program | BabelFile {
       flag(options.transformOptions?.TransformEnumSyntax?.getRuntime != null),
       options.reactRuntimeTarget === '19' ? 19 : 18,
       options.throwOnParseErrors === false ? 0 : 1,
+      oxcTypeFeatureParserRulesCode,
     );
 
     if (options.babel === true) {

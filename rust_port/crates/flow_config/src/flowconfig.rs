@@ -20,6 +20,7 @@ use flow_common::options::LogSaving;
 use flow_common::options::ModuleNameMapper;
 use flow_common::options::ModulePathPattern;
 use flow_common::options::ModuleSystem;
+use flow_common::options::OxcTypeFeatureParserRules;
 use flow_common::options::ReactRule;
 use flow_common::options::ReactRuntime;
 use flow_common::options::SavedStateFetcher;
@@ -231,7 +232,7 @@ pub mod opts {
         pub node_resolver_allow_root_relative: bool,
         pub node_resolver_dirnames: Vec<String>,
         pub node_resolver_root_relative_dirnames: Vec<(Option<String>, String)>,
-        pub oxc_type_feature_parser_rules: bool,
+        pub oxc_type_feature_parser_rules: OxcTypeFeatureParserRules,
         pub package_boundary: bool,
         pub pattern_matching: Option<bool>,
         pub projects: Vec<FlowSmolStr>,
@@ -377,7 +378,7 @@ pub mod opts {
             node_resolver_allow_root_relative: false,
             node_resolver_dirnames: vec!["node_modules".to_owned()],
             node_resolver_root_relative_dirnames: vec![(None, String::new())],
-            oxc_type_feature_parser_rules: false,
+            oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Off,
             package_boundary: false,
             pattern_matching: None,
             projects: vec![FlowSmolStr::new_inline("default")],
@@ -2245,7 +2246,12 @@ pub mod opts {
             (
                 "experimental.oxc_type_feature_parser_rules",
                 |values, config| {
-                    parse_boolean(
+                    enum_parser(
+                        &[
+                            ("off", OxcTypeFeatureParserRules::Off),
+                            ("wave1", OxcTypeFeatureParserRules::Wave1),
+                            ("wave2", OxcTypeFeatureParserRules::Wave2),
+                        ],
                         |opts, v| {
                             opts.oxc_type_feature_parser_rules = v;
                             Ok(())

@@ -29,6 +29,7 @@ use flow_imports_exports::exports;
 use flow_imports_exports::exports::Exports;
 use flow_imports_exports::imports;
 use flow_imports_exports::imports::Imports;
+use flow_parser::OxcTypeFeatureParserRules;
 use flow_parser::PERMISSIVE_PARSE_OPTIONS;
 use flow_parser::ParseOptions;
 use flow_parser::ast::Program;
@@ -152,7 +153,11 @@ fn parse_source_file(
         comment_syntax: options.comment_syntax_support,
         use_strict,
         module_ref_prefix: options.haste_module_ref_prefix.dupe(),
-        oxc_type_feature_parser_rules: options.oxc_type_feature_parser_rules && !is_builtin_lib,
+        oxc_type_feature_parser_rules: if is_builtin_lib {
+            OxcTypeFeatureParserRules::Off
+        } else {
+            options.oxc_type_feature_parser_rules
+        },
         tsrs_checker: options.tsrs_checker && !is_builtin_lib,
         ..PERMISSIVE_PARSE_OPTIONS
     });

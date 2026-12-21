@@ -766,7 +766,7 @@ fn primary(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
     let loc = peek::loc(env).dupe();
     match peek::token(env).clone() {
         TokenKind::TMult => {
-            if env.oxc_type_feature_parser_rules() {
+            if env.oxc_type_feature_parser_rules().enables_wave1() {
                 env.error_at_without_rollback(loc.dupe(), ParseError::UnexpectedExistentialType);
             }
             let leading = peek::comments(env);
@@ -1653,7 +1653,7 @@ fn anonymous_function_param(
     env: &mut ParserEnv,
     annot: types::Type<Loc, Loc>,
 ) -> types::function::Param<Loc, Loc> {
-    if env.oxc_type_feature_parser_rules() {
+    if env.oxc_type_feature_parser_rules().enables_wave1() {
         env.error_at_without_rollback(annot.loc().dupe(), ParseError::MissingFunctionTypeParamName);
     }
     types::function::Param {
@@ -1663,7 +1663,7 @@ fn anonymous_function_param(
 }
 
 fn error_on_unparenthesized_function_type(env: &mut ParserEnv, t: &types::Type<Loc, Loc>) {
-    if !env.oxc_type_feature_parser_rules() {
+    if !env.oxc_type_feature_parser_rules().enables_wave1() {
         return;
     }
     let Some(context) = env.function_type_parens_context() else {
@@ -2882,7 +2882,7 @@ fn object_type(
             let (value_loc, func) = methodish(env, start_loc, None)?;
 
             if !is_getter
-                && env.oxc_type_feature_parser_rules()
+                && env.oxc_type_feature_parser_rules().enables_wave1()
                 && let [param] = &*func.params.params
             {
                 let optional = match &param.param {
@@ -3279,7 +3279,7 @@ fn object_type(
             })
         })?;
         slot.loc = loc;
-        if env.oxc_type_feature_parser_rules() {
+        if env.oxc_type_feature_parser_rules().enables_wave1() {
             env.error_at_without_rollback(slot.loc.dupe(), ParseError::UnexpectedInternalSlot);
         }
 
@@ -3489,7 +3489,7 @@ fn object_type(
         let computed_loc = Loc::between(&start_loc, peek::loc(env));
         expect::token(env, TokenKind::TRbracket)?;
         if !method_continuation(env) {
-            if env.oxc_type_feature_parser_rules() {
+            if env.oxc_type_feature_parser_rules().enables_wave1() {
                 env.error_at_without_rollback(
                     key_type.loc().dupe(),
                     ParseError::MissingIndexerKeyName,
@@ -3815,15 +3815,17 @@ fn object_type(
                         None,
                         Vec::new(),
                     )?;
-                    if env.oxc_type_feature_parser_rules() && peek::token(env) == &TokenKind::TComma
-                    {
+                    if peek::token(env) == &TokenKind::TComma {
                         let comma_loc = peek::loc(env).dupe();
-                        if is_class {
+                        if is_class && env.oxc_type_feature_parser_rules().enables_wave1() {
                             env.error_at_without_rollback(
                                 comma_loc,
                                 ParseError::UnexpectedCommaBetweenClassMembers,
                             );
-                        } else if matches!(prop, types::object::Property::MappedType(_)) {
+                        } else if !is_class
+                            && env.oxc_type_feature_parser_rules().enables_wave2()
+                            && matches!(prop, types::object::Property::MappedType(_))
+                        {
                             env.error_at_without_rollback(
                                 comma_loc,
                                 ParseError::UnexpectedCommaAfterMappedType,
@@ -4103,7 +4105,7 @@ fn object_type(
                 eat::push_lex_mode(env, LexMode::Normal);
                 let key = object_parser::key(env, false)?;
                 eat::pop_lex_mode(env);
-                if env.oxc_type_feature_parser_rules()
+                if env.oxc_type_feature_parser_rules().enables_wave1()
                     && let (_, expression::object::Key::Identifier(id)) = &key
                     && let Some(symbol) = id.name.as_str().strip_prefix("@@")
                 {
@@ -4263,7 +4265,7 @@ fn object_type(
     // Main object_type implementation
     let exact = _allow_exact && peek::token(env) == &TokenKind::TLcurlybar;
     let allow_inexact = _allow_exact && !exact;
-    if exact && env.oxc_type_feature_parser_rules() {
+    if exact && env.oxc_type_feature_parser_rules().enables_wave1() {
         let loc = peek::loc(env).dupe();
         env.error_at_without_rollback(loc, ParseError::UnexpectedExplicitExactObject);
     }
@@ -4385,7 +4387,7 @@ fn bounded_type(
         let (bound, bound_kind) = match peek::token(env) {
             TokenKind::TColon => {
                 let bound = annotation(env)?;
-                if env.oxc_type_feature_parser_rules() {
+                if env.oxc_type_feature_parser_rules().enables_wave1() {
                     env.error_at_without_rollback(
                         bound.loc.dupe(),
                         ParseError::UnexpectedTypeParamColonBound,
@@ -5184,7 +5186,7 @@ fn predicate_checks_contents(
 }
 
 fn error_on_checks_predicate(env: &mut ParserEnv) {
-    if env.oxc_type_feature_parser_rules() {
+    if env.oxc_type_feature_parser_rules().enables_wave1() {
         let loc = peek::loc(env).dupe();
         env.error_at_without_rollback(loc, ParseError::UnexpectedChecksPredicate);
     }

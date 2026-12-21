@@ -327,6 +327,42 @@ pub struct ParenthesizedExpressionLocation {
     pub expression_loc: Loc,
 }
 
+/// Which wave of oxc TypeScript-aligned parser rules to enforce on Flow files.
+///
+/// Ordered monotonically (`Off < Wave1 < Wave2`) so each wave includes the
+/// rules of earlier waves.
+#[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Default)]
+#[repr(i32)]
+pub enum OxcTypeFeatureParserRules {
+    #[default]
+    Off = 0,
+    Wave1 = 1,
+    Wave2 = 2,
+}
+
+impl OxcTypeFeatureParserRules {
+    pub fn enables_wave1(self) -> bool {
+        self >= Self::Wave1
+    }
+
+    pub fn enables_wave2(self) -> bool {
+        self >= Self::Wave2
+    }
+}
+
+impl TryFrom<i32> for OxcTypeFeatureParserRules {
+    type Error = i32;
+
+    fn try_from(value: i32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Off),
+            1 => Ok(Self::Wave1),
+            2 => Ok(Self::Wave2),
+            other => Err(other),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ParseOptions {
     /// enable parsing of Flow component syntax
@@ -354,7 +390,7 @@ pub struct ParseOptions {
     /// parse type syntax shared by Flow and TypeScript by the rules of the oxc
     /// TypeScript parser, reporting Flow-only spellings of that syntax and
     /// legacy Flow-only syntax such as `(x: T)` casts, `{| |}`, `*` and `%checks`
-    pub oxc_type_feature_parser_rules: bool,
+    pub oxc_type_feature_parser_rules: OxcTypeFeatureParserRules,
     /// enable TypeScript-only syntax handled by `tsrs_checker` (untyped TS signatures,
     /// non-ambient namespaces, `using`, `<T>expr`, etc.); must only be enabled when
     /// `tsrs_checker` checks `.ts` files so invalid/untyped TS constructs are validated
@@ -376,7 +412,7 @@ impl Default for ParseOptions {
             module_ref_prefix: None,
             ambient: false,
             allow_return_outside_function: false,
-            oxc_type_feature_parser_rules: false,
+            oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Off,
             tsrs_checker: false,
         }
     }
@@ -395,7 +431,7 @@ pub const PERMISSIVE_PARSE_OPTIONS: ParseOptions = ParseOptions {
     module_ref_prefix: None,
     ambient: false,
     allow_return_outside_function: false,
-    oxc_type_feature_parser_rules: false,
+    oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Off,
     tsrs_checker: false,
 };
 
@@ -531,7 +567,7 @@ pub(crate) fn init_jsdoc_type_env<'a>(
 ) -> ParserEnv<'a> {
     let parse_options = ParseOptions {
         comment_syntax: CommentSyntaxMode::IgnoreAll,
-        oxc_type_feature_parser_rules: false,
+        oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Off,
         ..PERMISSIVE_PARSE_OPTIONS
     };
     let lex_env = wrapped_lex_env::WrappedLexEnv::new_at(source, content, false, start_pos);
@@ -813,7 +849,7 @@ impl<'a> ParserEnv<'a> {
         self.parse_options.types && self.parse_options.ambiguous_types
     }
 
-    pub(crate) fn oxc_type_feature_parser_rules(&self) -> bool {
+    pub(crate) fn oxc_type_feature_parser_rules(&self) -> OxcTypeFeatureParserRules {
         self.parse_options.oxc_type_feature_parser_rules
     }
 

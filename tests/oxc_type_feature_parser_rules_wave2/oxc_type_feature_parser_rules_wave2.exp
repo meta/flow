@@ -1,0 +1,19 @@
+Error --------------------------------------------------------------------------------------------- exact_object.js:1:14
+
+Unexpected explicit exact object type. Object types are exact by default, so write `{| ... |}` as `{ ... }`.
+[ParseError]
+
+   1| type Exact = {|a: string|}; // error
+                   ^^
+
+
+Error ---------------------------------------------------------------------------------------------- mapped_type.js:2:23
+
+Unexpected `,` after a mapped type, expected `;` or `}` [ParseError]
+
+   2|   [K in keyof O]: O[K], // error
+                            ^
+
+
+
+Found 2 errors
