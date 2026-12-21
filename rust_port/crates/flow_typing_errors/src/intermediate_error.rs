@@ -1465,41 +1465,6 @@ where
         matches!(root, VirtualRootUseOp::FunImplicitReturn(..))
     }
 
-    fn is_contravariant_position<
-        L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug,
-    >(
-        mut use_op: &VirtualUseOp<L>,
-    ) -> bool {
-        let mut flipped = false;
-        loop {
-            match use_op.deref() {
-                VirtualUseOpInner::Op(root) => return flipped ^ is_contravariant_root(root),
-                VirtualUseOpInner::Frame(frame, inner) => {
-                    if is_contravariant(frame, inner).0 {
-                        flipped = !flipped;
-                    }
-                    use_op = inner;
-                }
-            }
-        }
-    }
-
-    fn outer_replaces_custom_message<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-        mut use_op: &VirtualUseOp<L>,
-    ) -> bool {
-        while let VirtualUseOpInner::Frame(frame, inner) = use_op.deref() {
-            if matches!(
-                frame,
-                VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..)
-                    | VirtualFrameUseOp::StandaloneCallThis(..)
-            ) {
-                return true;
-            }
-            use_op = inner;
-        }
-        false
-    }
-
     // In friendly error messages, we always want to point to a value as the primary location.
     // Normally, values are in the lower bound, but in contravariant positions this flips.
     fn flip_contravariant<
@@ -3744,8 +3709,8 @@ where
                             }),
                         ) => {
                             let frame_loc = frame_loc_or_call_result(&lower.loc, inner);
-                            let normal_loc = if frame_loc.contains(&loc) {
-                                loc.dupe()
+                            let final_loc = if frame_loc.contains(&loc) {
+                                loc
                             } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&eloc)
                                 && loc_of_aloc(lower.loc()).contains(&eloc)
@@ -3756,10 +3721,6 @@ where
                             };
 
                             let (mut all_frames, explanations) = frames;
-                            let after_unify_flip = matches!(
-                                explanations.last(),
-                                Some(Explanation::ExplanationArrayInvariantTyping)
-                            );
                             let incompatibility_pair =
                                 opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe())).map(
                                     |(lower, upper)| {
@@ -3772,9 +3733,8 @@ where
                             all_frames.push(ErrorFrame::FrameArrayElement {
                                 incompatibility_pair,
                             });
-                            let had_custom_msg = custom_error_message.is_some();
-                            let (root, msg, mut result_loc, all_frames, explanations) = loop_impl(
-                                normal_loc.dupe(),
+                            loop_impl(
+                                final_loc,
                                 (all_frames, explanations),
                                 inner.dupe(),
                                 custom_error_message,
@@ -3786,19 +3746,7 @@ where
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
                                 false,
-                            );
-                            if elem_loc.is_none()
-                                && !after_unify_flip
-                                && (had_custom_msg || msg.is_none())
-                                && !result_loc.contains(&normal_loc)
-                                && result_loc.contains(&loc)
-                                && result_loc != loc
-                                && !outer_replaces_custom_message(inner)
-                                && !is_contravariant_position(inner)
-                            {
-                                result_loc = loc;
-                            }
-                            (root, msg, result_loc, all_frames, explanations)
+                            )
                         }
 
                         VirtualFrameUseOp::IndexerKeyCompatibility(
