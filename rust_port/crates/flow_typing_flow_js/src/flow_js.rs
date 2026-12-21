@@ -173,7 +173,6 @@ use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::WriteCtx;
 use flow_typing_type::type_::WritePropData;
-use flow_typing_type::type_::annot;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::call_of_method_app;
 use flow_typing_type::type_::concretize_seen;
@@ -298,19 +297,6 @@ impl FlowJs {
         helpers::flow_t(cx, env, use_op, (t1, t2))
     }
 
-    pub(super) fn flow_to_repositioned_upper_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        reason: &Reason,
-        use_desc: bool,
-        use_op: UseOp,
-        l: &Type,
-        t: &Type,
-    ) -> Result<(), FlowJsException> {
-        helpers::flow_to_resolved_upper(cx, env, trace, reason, use_desc, use_op, l, t)
-    }
-
     /// Looks the property of the lookup `data` up in `obj` and the prototype chains it inherits
     /// from (see `dispatch::lookup`).
     pub(super) fn lookup_with_env<'cx>(
@@ -321,6 +307,15 @@ impl FlowJs {
         data: &LookupData,
     ) -> Result<(), FlowJsException> {
         dispatch::lookup(cx, env, trace, obj, data)
+    }
+
+    pub(super) fn eval_top_level_eval_t_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        t: Type,
+    ) -> Result<Type, FlowJsException> {
+        helpers::eval_top_level_eval_t(cx, env, trace, None, t)
     }
 
     pub(super) fn rec_flow_t_with_env<'cx>(

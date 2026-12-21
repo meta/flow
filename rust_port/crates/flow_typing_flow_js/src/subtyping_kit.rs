@@ -3783,9 +3783,7 @@ fn flow_obj_to_obj<'cx>(
         return Ok(());
     }
     let l_t = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
-    FlowJs::flow_to_repositioned_upper_with_env(
-        cx, env, trace, ureason, false, use_op, &l_t, uproto,
-    )?;
+    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &l_t, uproto)?;
     Ok(())
 }
 
@@ -5312,15 +5310,10 @@ pub fn rec_sub_t<'cx>(
     match (l.deref(), u.deref()) {
         // The sink component of an annotation constrains values flowing
         // into the annotated site.
-        (_, AnnotT(r, t, use_desc)) => FlowJs::flow_to_repositioned_upper_with_env(
-            cx, env,
-            trace,
-            r,
-            *use_desc,
-            use_op,
-            l,
-            t,
-        ),
+        (_, AnnotT(_, t, _)) => {
+            let t = cx.find_resolved_non_implicit(t).into_type();
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &t)
+        }
         (AnnotT(_, t, _), _) => FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, t, u),
         // A this-abstracted instance is fixed before any rule looks at it.
         (
@@ -5532,7 +5525,7 @@ pub fn rec_sub_t<'cx>(
                 type_,
                 targs,
                 from_value,
-                use_desc: type_app_use_desc,
+                use_desc: _,
                 strictness_kind,
             })),
         ) => {
@@ -5556,20 +5549,12 @@ pub fn rec_sub_t<'cx>(
                     targs.dupe(),
                     *strictness_kind,
                 )?;
-                // We do the slingshot trick here so that we flow l to the results of making the typeapp
-                // instead of adding another lower bound to t. We can't use an Annot here, which would do
-                // that for us, because ts may not be 0->1, so using them to make an Annot would break
-                // invariants that we rely on. In particular, it would force us to traverse AnnotTs to
-                // do any propagation, which is extremely costly.
-                FlowJs::flow_to_repositioned_upper_with_env(
-                    cx, env,
-                    trace,
-                    reason_tapp,
-                    *type_app_use_desc,
-                    use_op,
-                    l,
-                    &t,
-                )?;
+                let t = if matches!(l.deref(), AnyT(_, _)) {
+                    FlowJs::eval_top_level_eval_t_with_env(cx, env, trace, t)?
+                } else {
+                    cx.find_resolved_non_implicit(&t).into_type()
+                };
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &t)?;
             }
             Ok(())
         }

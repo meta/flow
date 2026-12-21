@@ -13061,18 +13061,6 @@ pub fn ro_of_arrtype(arrtype: &ArrType) -> flow_typing_generics::array_spread::R
     }
 }
 
-pub fn annot(in_implicit_instantiation: bool, use_desc: bool, t: &Type) -> Type {
-    match &**t {
-        TypeInner::PlaceholderT(_) if in_implicit_instantiation => t.dupe(),
-        TypeInner::OpenT(Tvar(reason, _, _, _)) => Type(Rc::new(TypeInner::AnnotT(
-            reason.dupe(),
-            t.dupe(),
-            use_desc,
-        ))),
-        _ => t.dupe(),
-    }
-}
-
 /* The following functions are used as constructors for function types and
 object types, which unfortunately have many fields, not all of which are
 meaningful in all contexts. This part of the design should be revisited:

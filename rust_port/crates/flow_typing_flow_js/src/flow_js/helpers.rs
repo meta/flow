@@ -53,7 +53,6 @@ use flow_typing_type::type_::FunCallMethodData;
 use flow_typing_type::type_::FunImplicitReturnData;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::ImplicitTypeParamLoc;
 use flow_typing_type::type_::IndexedTypeAccessData;
 use flow_typing_type::type_::InitFieldData;
 use flow_typing_type::type_::JSXCreateElementData;
@@ -977,7 +976,7 @@ pub(super) fn handle_bounded_sub_t<'cx>(
     use_op: &UseOp,
     u: &Type,
 ) -> Result<bool, FlowJsException> {
-    if leaves_bounded(bound, bounded_id) {
+    if leaves_bounded(bound, bounded_id) || matches!(u.deref(), TypeInner::OpenT(_)) {
         return Ok(false);
     }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
@@ -1342,13 +1341,7 @@ fn handle_bounded<'cx>(
             }
             Ok(true)
         }
-        // A resumed caller takes the bounded type itself. A caller collecting the
-        // resolved operands of a destructor needs each bound concrete first.
-        ConcretizeTData {
-            kind: ConcretizationKind::EvalHead,
-            collector,
-            ..
-        } if env.is_reaching_collector(collector) => Ok(false),
+        // A caller collecting the resolved operands of a destructor needs each bound concrete first.
         ConcretizeTData {
             kind: ConcretizationKind::EvalHead,
             ..
@@ -4048,89 +4041,6 @@ fn reach_deferred_member<'cx>(
     *cx.running_bound_flows_mut() = running;
     cx.stuck_bound_flows_mut().truncate(stuck_depth);
     (env.take_reached_types(), result)
-}
-
-/// Flows `l` into each possible type of `t`, an upper bound, where that type was reached. The
-/// members of a union keep their own positions, each to be checked as an annotation when `l` flows
-/// into it.
-pub(super) fn flow_to_resolved_upper<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    reason: &Reason,
-    use_desc: bool,
-    use_op: UseOp,
-    l: &Type,
-    t: &Type,
-) -> Result<(), FlowJsException> {
-    for_each_reached_concrete_type(
-        &FlowJs,
-        None,
-        ConcretizationKind::EvalHead,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-        |cx, Reached { t, env, trace, .. }| match t.deref() {
-            // The use of an implicitly instantiated type argument is under its frame.
-            TypeInner::OpenT(tvar) => {
-                let use_op = UseOp::frame(
-                    VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
-                    use_op.dupe(),
-                );
-                let t = cx.resolve_tvar(tvar.id() as i32);
-                flow_to_resolved_upper(cx, &env, trace, reason, use_desc, use_op, l, &t)
-            }
-            _ => {
-                let u = resolve_upper_union(&env, reason, use_desc, &t);
-                rec_flow_t(cx, &env, trace, use_op.dupe(), (l, &u))
-            }
-        },
-    )
-}
-
-/// `t`, a possible type of an upper bound, prepared as `flow_to_resolved_upper` does. Kept out of
-/// line so its frame is not on the stack while the lower bound flows into the result.
-#[inline(never)]
-fn resolve_upper_union(env: &FlowJsEnv, reason: &Reason, use_desc: bool, t: &Type) -> Type {
-    let wrap_union = |r: &Reason, rep: &union_rep::UnionRep| {
-        let in_implicit = env.in_implicit_instantiation();
-        let rep = rep.ident_map(false, |t| annot(in_implicit, use_desc, t));
-        let r = if use_desc {
-            reason.dupe().replace_desc(reason.desc(true).cloned())
-        } else {
-            r.dupe()
-        };
-        (r, rep)
-    };
-    match t.deref() {
-        TypeInner::UnionT(r, rep) => {
-            let (r, rep) = wrap_union(r, rep);
-            Type::new(TypeInner::UnionT(r, rep))
-        }
-        TypeInner::DefT(r, def_t)
-            if let DefTInner::RendersT(form, elem) = def_t.deref()
-                && let CanonicalRendersForm::StructuralRenders {
-                    renders_variant,
-                    renders_structural_type,
-                } = form.deref()
-                && let TypeInner::UnionT(_, rep) = renders_structural_type.deref() =>
-        {
-            let (r, rep) = wrap_union(r, rep);
-            Type::new(TypeInner::DefT(
-                r.dupe(),
-                DefT::new(DefTInner::RendersT(
-                    Rc::new(CanonicalRendersForm::StructuralRenders {
-                        renders_variant: *renders_variant,
-                        renders_structural_type: Type::new(TypeInner::UnionT(r, rep)),
-                    }),
-                    elem.dupe(),
-                )),
-            ))
-        }
-        _ => t.dupe(),
-    }
 }
 
 pub(super) fn singleton_concrete_type<'cx>(

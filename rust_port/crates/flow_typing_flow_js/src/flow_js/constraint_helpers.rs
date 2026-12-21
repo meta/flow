@@ -10,19 +10,6 @@ use flow_typing_flow_js_env::FlowJsEnv;
 use super::helpers::*;
 use super::*;
 
-pub(super) fn flow_constraint_nodes<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    use_op: UseOp,
-    id1: i32,
-    id2: i32,
-) -> Result<(), FlowJsException> {
-    let t2 = cx.resolve_tvar(id2);
-    let t1 = cx.resolve_tvar(id1);
-    rec_flow_t(cx, env, trace, use_op, (&t1, &t2))
-}
-
 // unification
 
 pub(super) fn unify_flip(use_op: UseOp) -> UseOp {

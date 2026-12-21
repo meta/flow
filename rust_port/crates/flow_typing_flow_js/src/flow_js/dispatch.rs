@@ -74,7 +74,6 @@ use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 
 use super::InstanceT;
 use super::any_helpers::*;
-use super::constraint_helpers::*;
 use super::get_prop_helpers::*;
 use super::helpers::mk_typeapp_instance_annot;
 use super::helpers::*;
@@ -9293,16 +9292,13 @@ fn sub_t_prelude<'cx>(
                 d,
                 id.dupe(),
             )?;
-            helpers::flow_to_resolved_upper(
-                cx,
-                env,
-                trace,
-                reason,
-                false,
+            let result = cx.find_resolved_non_implicit(&result).into_type();
+            return Ok(SubStep::Tail(
+                l.dupe(),
                 use_op.dupe(),
-                l,
-                &result,
-            )?;
+                result,
+                DepthTrace::rec_trace(trace),
+            ));
         }
 
         // ******************
@@ -9310,7 +9306,12 @@ fn sub_t_prelude<'cx>(
         // ******************
         (OpenT(tvar1), OpenT(tvar2)) => {
             let mut use_op = use_op.dupe();
-            if (tvar1.is_call_result() || tvar2.is_call_result())
+            if tvar1.implicit_type_param().is_some() {
+                use_op = UseOp::frame(
+                    VirtualFrameUseOp::ImplicitTypeParam(tvar1.implicit_type_param_targ_loc()),
+                    use_op,
+                );
+            } else if (tvar1.is_call_result() || tvar2.is_call_result())
                 && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
             {
                 if tvar1.is_call_result() {
@@ -9326,8 +9327,11 @@ fn sub_t_prelude<'cx>(
                         UseOp::frame(VirtualFrameUseOp::CallResult(CallResultLoc(None)), use_op);
                 }
             }
-            flow_constraint_nodes(cx, env, trace, use_op, tvar1.id() as i32, tvar2.id() as i32)?;
+            let t2 = cx.resolve_tvar(tvar2.id() as i32);
+            let t1 = cx.resolve_tvar(tvar1.id() as i32);
+            return Ok(SubStep::Tail(t1, use_op, t2, DepthTrace::rec_trace(trace)));
         }
+
         // ******************
         // * process Y ~> U *
         // ******************
@@ -9631,17 +9635,6 @@ fn __flow_impl<'cx>(
             },
         ) if tvar.implicit_type_param().is_some()
             && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // A resumable resolution lets the caller install the implicit argument's frame.
-        (
-            OpenT(tvar),
-            ConcretizeTData {
-                kind: ConcretizationKind::EvalHead,
-                collector,
-                ..
-            },
-        ) if tvar.implicit_type_param().is_some() && env.is_reaching_collector(collector) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
         (OpenT(tvar), _) => {
             let tvar_id = tvar.id() as i32;
             if let ConcretizeTData {
@@ -9716,11 +9709,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            if env.is_reaching_collector(collector) {
-                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-            } else {
-                collector.add_including_empty(l.dupe());
-            }
+            collector.add_including_empty(l.dupe());
         }
 
         // A union or an annotation reached again in the same concretization, such as a shared alias
