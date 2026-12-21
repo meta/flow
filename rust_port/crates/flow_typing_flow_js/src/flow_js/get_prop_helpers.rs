@@ -738,6 +738,15 @@ fn private_member_access_of_concrete<'cx>(
                 None => private_member_access(cx, env, Some(trace), member, access),
             },
         ),
+        _ if let Some(views) =
+            dispatch::builtin_value_view(cx, env, trace, l, dispatch::BuiltinViewFlags::ALL)? =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for view in &views {
+                private_member_access(cx, env, Some(next_trace), view, access)?;
+            }
+            Ok(())
+        }
         _ => {
             let kind = match &access.action {
                 PrivateMemberAction::Get(_) => UpperKind::IncompatibleGetPrivatePropT,

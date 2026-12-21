@@ -1330,6 +1330,7 @@ fn values_of_type<'cx>(
         Some(trace),
         reason,
         t,
+        dispatch::BuiltinViewFlags::ALL,
         &&concretize_bound,
     )? {
         match l.deref() {

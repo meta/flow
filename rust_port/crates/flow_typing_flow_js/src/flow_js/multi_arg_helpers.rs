@@ -2003,14 +2003,14 @@ pub(super) fn arr_rest<'cx>(
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let i = index as usize;
-    let arrays = concretize_with(
+    let arrays = concretize_full_value(
         None,
-        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
         reason,
         t,
+        dispatch::BuiltinViewFlags::ALL,
         &|cx, env, trace, l, u, recur| {
             if concretize_bound(cx, env, trace, l, u, recur)? {
                 return Ok(true);

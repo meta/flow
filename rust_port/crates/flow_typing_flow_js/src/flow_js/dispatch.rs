@@ -565,14 +565,14 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
     keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
-    let ts = concretize_with(
+    let ts = concretize_full_value(
         None,
-        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
         reason_op,
         dict_key,
+        BuiltinViewFlags::NO_TEMPLATE,
         &|cx, env, trace, l, u, recur| {
             match l.deref() {
                 KeysT(..) if !include_symbols => return Ok(false),
@@ -586,7 +586,7 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
                     }
                     return Ok(false);
                 }
-                KeysT(..) | TemplateLiteralT { .. } => {
+                KeysT(..) => {
                     u.collector.add(l.dupe());
                     return Ok(true);
                 }
@@ -700,14 +700,14 @@ pub(super) fn to_string<'cx>(
     use_op: Option<&UseOp>,
     out: &FlowOut<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
-    let ts = concretize_with(
+    let ts = concretize_full_value(
         None,
-        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
         reason,
         t,
+        BuiltinViewFlags::ALL,
         &|cx, env, trace, l, u, recur| {
             match l.deref() {
                 // A key set already classifies its members. Expanding it here can
@@ -977,6 +977,7 @@ pub(super) fn get_keys<'cx>(
         trace,
         reason_op,
         t,
+        BuiltinViewFlags::ALL,
         &KeysVisitor { include_symbols },
     )?;
     for l in &ts {
@@ -1155,6 +1156,7 @@ pub(super) fn has_own_prop<'cx>(
         Some(trace),
         reason_op,
         t,
+        BuiltinViewFlags::ALL,
         &&|cx: &mut Context<'cx>,
            env: &FlowJsEnv,
            trace: DepthTrace,
@@ -1601,15 +1603,6 @@ impl<'cx> Concretizer<'cx> for TestPropData<Cx> {
             helpers::flow_all_in_union(cx, env, trace, rep, u, self)?;
             return Ok(true);
         }
-        // Leave these intact so `test_prop_at` records their original type/reason in `test_info`
-        // for `[prop-missing]` instead of flowlib's `ExactReactElement_DEPRECATED` or `Object`.
-        if matches!(
-            l.deref(),
-            ObjProtoT(_) | FunProtoT(_) | TemplateLiteralT { .. } | DefT(_, deref!(RendersT(..)))
-        ) {
-            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-            return Ok(true);
-        }
         concretize_bound(cx, env, trace, l, u, recur)
     }
 }
@@ -1982,6 +1975,13 @@ fn set_prop_at<'cx>(
                 &fun_proto,
                 data,
             )
+        }
+        _ if let Some(views) = builtin_value_view(cx, env, trace, l, BuiltinViewFlags::ALL)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for view in &views {
+                set_prop(cx, env, Some(next_trace), view, data)?;
+            }
+            Ok(())
         }
         _ if let Some(statics) = statics_view(cx, env, trace, l, Some(use_op), true)? => {
             let next_trace = DepthTrace::rec_trace(trace);
@@ -2413,6 +2413,23 @@ fn elem_access_at<'cx>(
                     )
                 },
             )?;
+        }
+        _ if let Some(views) = builtin_value_view(cx, env, trace, l, BuiltinViewFlags::ALL)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for view in &views {
+                elem_access_in_trace(
+                    cx,
+                    env,
+                    next_trace,
+                    use_op,
+                    reason,
+                    key_loc,
+                    key,
+                    key_is_concrete,
+                    view,
+                    action,
+                )?;
+            }
         }
         (_, ElemAction::ReadElem(..) | ElemAction::WriteElem(..))
             if let Some(statics) = statics_view(
@@ -4668,7 +4685,7 @@ pub(super) fn lookup<'cx>(
     data: &LookupData,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
-        data,
+        &FlowJs,
         None,
         ConcretizationKind::ValueReceiver,
         cx,
@@ -4678,28 +4695,6 @@ pub(super) fn lookup<'cx>(
         obj,
         |cx, reached| lookup_at(cx, &reached.env, reached.trace, &reached.t, data),
     )
-}
-
-impl<'cx> Concretizer<'cx> for LookupData {
-    fn intercept(
-        &self,
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        l: &Type,
-        u: &ConcretizeTData,
-        recur: &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException> {
-        match l.deref() {
-            GenericT(_) | NominalT { .. } => concretize_bound(cx, env, trace, l, u, recur),
-            // A lookup handles the end of the prototype chain itself.
-            ObjProtoT(_) | FunProtoT(_) => {
-                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                Ok(true)
-            }
-            _ => Ok(false),
-        }
-    }
 }
 
 /// `lookup` in `l`, a possible type of the object, under the env where it was reached.
@@ -5054,6 +5049,15 @@ fn lookup_at<'cx>(
             if let Some(boxed) = primitive_or_mixed_fn_view(cx, env, trace, reason, def)? =>
         {
             lookup(cx, env, DepthTrace::rec_trace(trace), &boxed, data)?;
+        }
+        (_, _)
+            if let Some(views) =
+                builtin_value_view(cx, env, trace, l, BuiltinViewFlags::NO_PROTOS)? =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for view in &views {
+                lookup(cx, env, next_trace, view, data)?;
+            }
         }
         (_, _) if let Some(statics) = statics_view(cx, env, trace, l, None, false)? => {
             let next_trace = DepthTrace::rec_trace(trace);
@@ -6160,6 +6164,12 @@ fn method_at<'cx>(
         {
             method(cx, env, Some(DepthTrace::rec_trace(trace)), &boxed, data)?;
         }
+        _ if let Some(views) = builtin_value_view(cx, env, trace, l, BuiltinViewFlags::ALL)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for view in &views {
+                method(cx, env, Some(next_trace), view, data)?;
+            }
+        }
         _ => {
             flow_js_utils::add_output_with_env(
                 cx,
@@ -6550,13 +6560,154 @@ pub(super) fn statics_view<'cx>(
     }
 }
 
-/// Expands object-like base types (`FunT`/`ClassT` statics and deep read-only `Map`/`Set`) into
-/// their object/instance views, recursing into any kept union or intersection members.
-pub(super) fn expand_object_views<'cx>(
+/// Which builtin base-type views (`ObjProtoT`/`FunProtoT`, `TemplateLiteralT`, `RendersT`) a
+/// post-concretization view expansion unwraps.
+#[derive(Clone, Copy)]
+pub(super) struct BuiltinViewFlags {
+    pub(super) protos: bool,
+    pub(super) template: bool,
+    pub(super) renders: bool,
+}
+
+impl BuiltinViewFlags {
+    pub(super) const ALL: Self = Self {
+        protos: true,
+        template: true,
+        renders: true,
+    };
+    pub(super) const NO_PROTOS: Self = Self {
+        protos: false,
+        template: true,
+        renders: true,
+    };
+    pub(super) const NO_TEMPLATE: Self = Self {
+        protos: true,
+        template: false,
+        renders: true,
+    };
+
+    fn matches(self, t: &Type) -> bool {
+        match t.deref() {
+            ObjProtoT(_) | FunProtoT(_) => self.protos,
+            TemplateLiteralT { .. } => self.template,
+            DefT(_, deref!(RendersT(form, _))) => {
+                self.renders
+                    && matches!(
+                        form.deref(),
+                        CanonicalRendersForm::IntrinsicRenders(_)
+                            | CanonicalRendersForm::NominalRenders { .. }
+                            | CanonicalRendersForm::StructuralRenders {
+                                renders_variant: RendersVariant::RendersNormal,
+                                ..
+                            }
+                    )
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Builtin views of `ObjProtoT`, `FunProtoT`, `TemplateLiteralT`, and `RendersT` for operations
+/// that inspect their underlying properties or string/element representations.
+pub(super) fn builtin_value_view<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    flags: BuiltinViewFlags,
+) -> Result<Option<Vec<Type>>, FlowJsException> {
+    match l.deref() {
+        ObjProtoT(reason) if flags.protos => Ok(Some(vec![helpers::get_builtin_type(
+            cx,
+            env,
+            Some(trace),
+            reason,
+            Some(true),
+            "Object",
+        )?])),
+        FunProtoT(reason) if flags.protos => Ok(Some(vec![helpers::get_builtin_type(
+            cx,
+            env,
+            Some(trace),
+            reason,
+            Some(true),
+            "CallableFunction",
+        )?])),
+        TemplateLiteralT { reason, quasis, .. } if flags.template => {
+            let reason = reason.dupe().replace_desc(None);
+            let literal_kind = if quasis.iter().any(|q| !q.is_empty()) {
+                Literal::Truthy
+            } else {
+                Literal::AnyLiteral
+            };
+            Ok(Some(vec![Type::new(DefT(
+                reason,
+                DefT::new(StrGeneralT(literal_kind)),
+            ))]))
+        }
+        DefT(
+            renders_reason,
+            deref!(RendersT(
+                deref!(
+                    CanonicalRendersForm::IntrinsicRenders(_)
+                        | CanonicalRendersForm::NominalRenders { .. }
+                ),
+                _
+            )),
+        ) if flags.renders => {
+            let mixed_element = FlowJs::get_builtin_react_type_with_env(
+                cx,
+                env,
+                Some(trace),
+                renders_reason,
+                None,
+                flow_typing_errors::intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactMixedElementType,
+            )?;
+            Ok(Some(vec![mixed_element]))
+        }
+        DefT(
+            r,
+            deref!(RendersT(
+                deref!(CanonicalRendersForm::StructuralRenders {
+                    renders_variant: RendersVariant::RendersNormal,
+                    renders_structural_type,
+                }),
+                _
+            )),
+        ) if flags.renders => {
+            let out = RefCell::new(Vec::new());
+            exit_renders(
+                cx,
+                env,
+                trace,
+                r,
+                renders_structural_type,
+                false,
+                |_, _, _, t| {
+                    out.borrow_mut().push(t.dupe());
+                    Ok(())
+                },
+            )?;
+            Ok(Some(out.into_inner()))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Expands object-like base types (`FunT`/`ClassT` statics and deep read-only `Map`/`Set`) and/or
+/// builtin base-type views (`ObjProtoT`, `FunProtoT`, `TemplateLiteralT`, `RendersT`) into their
+/// underlying representations, recursing into any kept union or intersection members.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal helper threading view flags and reconcretization callback"
+)]
+pub(super) fn expand_views<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     use_op: Option<&UseOp>,
+    object_views: bool,
+    builtin: BuiltinViewFlags,
     ts: Vec<Type>,
     reconcretize: &dyn Fn(
         &mut Context<'cx>,
@@ -6566,48 +6717,78 @@ pub(super) fn expand_object_views<'cx>(
         &Type,
     ) -> Result<Vec<Type>, FlowJsException>,
 ) -> Result<Vec<Type>, FlowJsException> {
-    fn needs_object_view(t: &Type) -> bool {
-        match t.deref() {
-            DefT(_, deref!(FunT(..) | ClassT(_))) | UnionT(..) | IntersectionT(..) => true,
-            DefT(_, deref!(InstanceT(inst))) => inst.inst.inst_react_dro.is_some(),
-            _ => false,
+    let needs_view = |t: &Type| -> bool {
+        if builtin.matches(t) || matches!(t.deref(), UnionT(..) | IntersectionT(..)) {
+            return true;
         }
-    }
-    if !ts.iter().any(needs_object_view) {
+        if object_views {
+            return match t.deref() {
+                DefT(_, deref!(FunT(..) | ClassT(_))) => true,
+                DefT(_, deref!(InstanceT(inst))) => inst.inst.inst_react_dro.is_some(),
+                _ => false,
+            };
+        }
+        false
+    };
+    if !ts.iter().any(needs_view) {
         return Ok(ts);
     }
     let mut out = Vec::with_capacity(ts.len());
     for t in ts {
+        if let Some(views) = builtin_value_view(cx, env, trace, &t, builtin)? {
+            let next_trace = DepthTrace::rec_trace(trace);
+            recursion_check::check(cx, next_trace)?;
+            for view in &views {
+                let expanded = reconcretize(cx, env, next_trace, use_op.duped(), view)?;
+                out.extend(expand_views(
+                    cx,
+                    env,
+                    next_trace,
+                    use_op,
+                    object_views,
+                    builtin,
+                    expanded,
+                    reconcretize,
+                )?);
+            }
+            continue;
+        }
         match t.deref() {
             DefT(r, deref!(InstanceT(inst_t)))
-                if let Some((ro, mod_use_op)) =
-                    dro_collection_view(cx, env, r, &inst_t.inst, use_op) =>
+                if object_views
+                    && let Some((ro, mod_use_op)) =
+                        dro_collection_view(cx, env, r, &inst_t.inst, use_op) =>
             {
                 let next_trace = DepthTrace::rec_trace(trace);
                 recursion_check::check(cx, next_trace)?;
                 let next_op = mod_use_op.or_else(|| use_op.duped());
                 let expanded = reconcretize(cx, env, next_trace, next_op.dupe(), &ro)?;
-                out.extend(expand_object_views(
+                out.extend(expand_views(
                     cx,
                     env,
                     next_trace,
                     next_op.as_ref(),
+                    object_views,
+                    builtin,
                     expanded,
                     reconcretize,
                 )?);
             }
             DefT(_, deref!(FunT(..) | ClassT(_)))
-                if let Some(statics) = statics_view(cx, env, trace, &t, use_op, false)? =>
+                if object_views
+                    && let Some(statics) = statics_view(cx, env, trace, &t, use_op, false)? =>
             {
                 let next_trace = DepthTrace::rec_trace(trace);
                 recursion_check::check(cx, next_trace)?;
                 for static_ in &statics {
                     let expanded = reconcretize(cx, env, next_trace, use_op.duped(), static_)?;
-                    out.extend(expand_object_views(
+                    out.extend(expand_views(
                         cx,
                         env,
                         next_trace,
                         use_op,
+                        object_views,
+                        builtin,
                         expanded,
                         reconcretize,
                     )?);
@@ -6615,9 +6796,17 @@ pub(super) fn expand_object_views<'cx>(
             }
             UnionT(r, rep) => {
                 let members: Vec<Type> = rep.members_iter().duped().collect();
-                if members.iter().any(needs_object_view) {
-                    let expanded =
-                        expand_object_views(cx, env, trace, use_op, members, reconcretize)?;
+                if members.iter().any(needs_view) {
+                    let expanded = expand_views(
+                        cx,
+                        env,
+                        trace,
+                        use_op,
+                        object_views,
+                        builtin,
+                        members,
+                        reconcretize,
+                    )?;
                     out.push(type_util::union_of_ts(r.dupe(), expanded, None));
                 } else {
                     out.push(t);
@@ -6625,15 +6814,17 @@ pub(super) fn expand_object_views<'cx>(
             }
             IntersectionT(r, rep) => {
                 let members: Vec<Type> = rep.members_iter().duped().collect();
-                if members.iter().any(needs_object_view) {
+                if members.iter().any(needs_view) {
                     let mut mapped = Vec::with_capacity(members.len());
                     for member in members {
                         let member_reason = reason_of_t(&member).dupe();
-                        let expanded = expand_object_views(
+                        let expanded = expand_views(
                             cx,
                             env,
                             trace,
                             use_op,
+                            object_views,
+                            builtin,
                             vec![member],
                             reconcretize,
                         )?;
@@ -6977,6 +7168,12 @@ fn get_prop_at<'cx>(
         {
             get_prop(cx, env, Some(DepthTrace::rec_trace(trace)), &boxed, data)?;
         }
+        _ if let Some(views) = builtin_value_view(cx, env, trace, l, BuiltinViewFlags::ALL)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for view in &views {
+                get_prop(cx, env, Some(next_trace), view, data)?;
+            }
+        }
         _ if let Some(statics) = statics_view(cx, env, trace, l, Some(&data.use_op), true)? => {
             let next_trace = DepthTrace::rec_trace(trace);
             for static_ in &statics {
@@ -7133,14 +7330,14 @@ fn this_specialize_concrete<'cx>(
     k: &Cont,
     resume: &TypeCont<'cx, '_>,
 ) -> Result<(), FlowJsException> {
-    let classes = concretize_with(
+    let classes = concretize_full_value(
         None,
-        ConcretizationKind::FullValue,
         cx,
         env,
         Some(trace),
         r,
         c,
+        BuiltinViewFlags::ALL,
         &|cx, env, trace, l, u, recur| {
             // Substitute the derived `this` below, before the base class fixes its own.
             if matches!(
@@ -7344,6 +7541,15 @@ fn for_each_applied_poly<'cx>(
                     )
                 },
             ),
+            _ if let Some(views) =
+                builtin_value_view(cx, &env, trace, &t, BuiltinViewFlags::ALL)? =>
+            {
+                let next_trace = DepthTrace::rec_trace(trace);
+                for view in &views {
+                    for_each_applied_poly(cx, &env, next_trace, reason, op, view, k)?;
+                }
+                Ok(())
+            }
             _ => Ok(()),
         },
     )
@@ -8243,6 +8449,12 @@ fn call_concrete<'cx>(
             let any = any_t::make(AnySource::AnyError(None), lreason.dupe());
             self::call(cx, env, Some(trace), call, &any)?;
         }
+        _ if let Some(views) = builtin_value_view(cx, env, trace, l, BuiltinViewFlags::ALL)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for view in &views {
+                self::call(cx, env, Some(next_trace), call, view)?;
+            }
+        }
         _ => {
             flow_js_utils::add_output_with_env(
                 cx,
@@ -8358,12 +8570,8 @@ impl<'cx> Concretizer<'cx> for Construct<Cx> {
                     return Ok(true);
                 }
             }
-            // Instantiate the constructor itself and blame invalid `new` targets before
-            // converting them to their library types.
-            DefT(_, deref!(PolyT(_) | RendersT(..)))
-            | ObjProtoT(_)
-            | FunProtoT(_)
-            | TemplateLiteralT { .. } => {}
+            // Instantiate the constructor itself in `construct_concrete`.
+            DefT(_, deref!(PolyT(_))) => {}
             _ => return Ok(false),
         }
         env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
@@ -9665,51 +9873,6 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        (
-            DefT(reason, deref!(RendersT(form, _))),
-            ConcretizeTData {
-                kind: ConcretizationKind::MatchArg,
-                collector,
-                ..
-            },
-        ) if match form.deref() {
-            CanonicalRendersForm::IntrinsicRenders(_)
-            | CanonicalRendersForm::NominalRenders { .. } => true,
-            CanonicalRendersForm::StructuralRenders {
-                renders_variant: RendersVariant::RendersNormal,
-                renders_structural_type,
-            } => {
-                let types = possible_concrete_types_for_inspection(
-                    cx,
-                    env,
-                    Some(trace),
-                    reason,
-                    renders_structural_type,
-                )?;
-                !types.is_empty()
-                    && types.iter().all(|t| {
-                        matches!(
-                            t.deref(),
-                            DefT(
-                                _,
-                                deref!(RendersT(
-                                    deref!(
-                                        CanonicalRendersForm::IntrinsicRenders(_)
-                                            | CanonicalRendersForm::NominalRenders { .. }
-                                    ),
-                                    _
-                                ))
-                            )
-                        )
-                    })
-            }
-            _ => false,
-        } =>
-        {
-            if collector.add_if_new(l.dupe()) {
-                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-            }
-        }
         // Concretizing for the key or the object of an element access, the object of a
         // private member access, of a property read in a conditional test, of a property write, of
         // a lookup or of a method call, an index signature key, a conversion to a string, a React
@@ -10161,15 +10324,6 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&new_l, u))?;
         }
 
-        // Let the operation take the receiver before its builtin view.
-        (
-            ObjProtoT(_) | FunProtoT(_) | TemplateLiteralT { .. } | DefT(_, deref!(RendersT(..))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-
         // The object kit concretizes an instance's super where the instance stands.
         (
             DefT(_, deref!(InstanceT(_))),
@@ -10230,86 +10384,12 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ExhaustiveOperand,
+                kind: ConcretizationKind::ExhaustiveOperand | ConcretizationKind::FullValue,
                 collector,
                 ..
             },
         ) => {
             collector.add(l.dupe());
-        }
-        // Let a caller inspect a value before following its builtin view.
-        (
-            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(InstanceT(_) | RendersT(..))),
-            ConcretizeTData {
-                kind: ConcretizationKind::FullValue,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // Render Type Misc Uses
-        #[rustfmt::skip]
-        (
-            DefT(renders_reason, deref!(RendersT(deref!(
-                CanonicalRendersForm::IntrinsicRenders(_)
-                | CanonicalRendersForm::NominalRenders { .. }
-            ), _))),
-            _,
-        ) => {
-            let mixed_element = FlowJs::get_builtin_react_type_with_env(
-                cx, env,
-                Some(trace),
-                renders_reason,
-                None,
-                flow_typing_errors::intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactMixedElementType,
-            )?;
-            rec_flow(cx, env, trace, (&mixed_element, u))?;
-        }
-        #[rustfmt::skip]
-        (
-            DefT(r, deref!(RendersT(deref!(CanonicalRendersForm::StructuralRenders {
-                renders_variant: RendersVariant::RendersNormal,
-                renders_structural_type,
-            }), _))),
-            _,
-        ) => {
-            exit_renders(
-                cx,
-                env,
-                trace,
-                r,
-                renders_structural_type,
-                false,
-                move |cx, env, trace, t| rec_flow(cx, env, trace, (t, u)),
-            )?;
-        }
-        // ***********************
-        // * Object library call *
-        // ***********************
-        (ObjProtoT(reason), _) => {
-            let obj_proto =
-                helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
-            return Ok(Some(TailCall::RecFlow(
-                obj_proto,
-                None,
-                DepthTrace::rec_trace(trace),
-            )));
-        }
-        // *************************
-        // * Function library call *
-        // *************************
-        (FunProtoT(reason), _) => {
-            let fun_proto = helpers::get_builtin_type(
-                cx,
-                env,
-                Some(trace),
-                reason,
-                Some(true),
-                "CallableFunction",
-            )?;
-            return Ok(Some(TailCall::RecFlow(
-                fun_proto,
-                None,
-                DepthTrace::rec_trace(trace),
-            )));
         }
         // *********
         // * Match *
@@ -10326,36 +10406,6 @@ fn __flow_impl<'cx>(
             if matches!(l.deref(), DefT(_, deref!(EmptyT))) || collector.add_if_new(l.dupe()) {
                 env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
-        }
-
-        // An indexer keeps the template; string conversion flows its string type below.
-        (
-            TemplateLiteralT { .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::FullValue,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        (TemplateLiteralT { reason, quasis, .. }, _) => {
-            let reason = reason.dupe().replace_desc(None);
-            let literal_kind = if quasis.iter().any(|q| !q.is_empty()) {
-                Literal::Truthy
-            } else {
-                Literal::AnyLiteral
-            };
-            let str_t = Type::new(DefT(reason, DefT::new(StrGeneralT(literal_kind))));
-            rec_flow(cx, env, trace, (&str_t, u))?;
-        }
-        (
-            _,
-            ConcretizeTData {
-                reason: _,
-                kind: ConcretizationKind::FullValue,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         // A call goes on with the rest of its callees where they were reached (`call`), and a
         // lookup with every other type where it was reached (see `lookup_at`).

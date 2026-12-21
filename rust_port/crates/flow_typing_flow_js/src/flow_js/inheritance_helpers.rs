@@ -1670,21 +1670,10 @@ fn check_against_super_type<'cx>(
                             .finish_kept_intersection(rep, walked.is_ok().then(|| l.dupe()));
                         walked?;
                     }
+                    Ok(true)
                 }
-                // Non-strict lookups end at either prototype.
-                TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => u.collector.add(l.dupe()),
-                TypeInner::DefT(r, deref!(DefTInner::RendersT(form, _)))
-                    if let CanonicalRendersForm::StructuralRenders {
-                        renders_variant: RendersVariant::RendersNormal,
-                        renders_structural_type,
-                    } = form.deref() =>
-                {
-                    // A render payload of `any` has no members to check.
-                    exit_renders(cx, env, trace, r, renders_structural_type, true, recur)?;
-                }
-                _ => return concretize_bound(cx, env, trace, l, u, recur),
+                _ => concretize_bound(cx, env, trace, l, u, recur),
             }
-            Ok(true)
         }
     }
     let trace = DepthTrace::unit_trace();
@@ -1742,6 +1731,35 @@ fn check_concrete_super<'cx>(
                 dispatch::dro_collection_view(cx, env, r, &inst_t.inst, None) =>
         {
             check_against_super_type(cx, env, &use_op, reason, derived, &ro)?;
+        }
+        TypeInner::DefT(r, deref!(DefTInner::RendersT(form, _)))
+            if let CanonicalRendersForm::StructuralRenders {
+                renders_variant: RendersVariant::RendersNormal,
+                renders_structural_type,
+            } = form.deref() =>
+        {
+            // A render payload of `any` has no members to check.
+            exit_renders(
+                cx,
+                env,
+                trace,
+                r,
+                renders_structural_type,
+                true,
+                |cx, env, _, t| check_against_super_type(cx, env, &use_op, reason, derived, t),
+            )?;
+        }
+        _ if let Some(views) = dispatch::builtin_value_view(
+            cx,
+            env,
+            trace,
+            l,
+            dispatch::BuiltinViewFlags::NO_PROTOS,
+        )? =>
+        {
+            for view in &views {
+                check_against_super_type(cx, env, &use_op, reason, derived, view)?;
+            }
         }
         _ if let Some(statics) = dispatch::statics_view(cx, env, trace, l, None, false)? => {
             for static_ in &statics {

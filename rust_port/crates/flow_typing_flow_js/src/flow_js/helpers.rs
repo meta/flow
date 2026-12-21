@@ -2831,23 +2831,17 @@ pub(super) fn get_statics<'cx>(
     instance: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
     let statics = type_collector::TypeCollector::create();
-    let instances = concretize_with(
+    let instances = concretize_full_value(
         None,
-        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
         reason_op,
         instance,
-        &|cx, env, trace, l, u, recur| {
-            // `Object.prototype` is its own statics, not the statics of the `Object` class.
-            if matches!(l.deref(), TypeInner::ObjProtoT(_)) {
-                u.collector.add(l.dupe());
-                return Ok(true);
-            }
-            concretize_bound(cx, env, trace, l, u, recur)
-        },
+        dispatch::BuiltinViewFlags::NO_PROTOS,
+        &concretize_bound,
     )?;
+    let trace_or_dummy = trace.unwrap_or_else(DepthTrace::dummy_trace);
     for l in &instances {
         match l.deref() {
             TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst_t))) => {
@@ -2858,6 +2852,21 @@ pub(super) fn get_statics<'cx>(
             }
             TypeInner::ObjProtoT(_) => {
                 statics.add(l.dupe());
+            }
+            TypeInner::FunProtoT(r) => {
+                let next_trace = DepthTrace::rec_trace(trace_or_dummy);
+                recursion_check::check(cx, next_trace)?;
+                let fun_proto = get_builtin_type(
+                    cx,
+                    env,
+                    Some(trace_or_dummy),
+                    r,
+                    Some(true),
+                    "CallableFunction",
+                )?;
+                get_statics(cx, env, Some(next_trace), use_op, reason_op, &fun_proto)?
+                    .into_iter()
+                    .for_each(|t| statics.add(t));
             }
             TypeInner::IntersectionT(_, rep) => {
                 let no_match_statics = statics.dupe();
@@ -3758,8 +3767,68 @@ pub(super) fn concretize_with<'cx>(
 
 /// Property queries operate on a function or class's statics. Only the caller
 /// knows whether to take a bound, a prototype or a collection as it stands.
+/// Concretize `t` with `FullValue` and expand any selected builtin base-type views (`ObjProtoT`,
+/// `FunProtoT`, `TemplateLiteralT`, `RendersT`).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "mirrors concretize_with plus BuiltinViewFlags"
+)]
+pub(super) fn concretize_full_value<'cx>(
+    use_op: Option<UseOp>,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    builtin: dispatch::BuiltinViewFlags,
+    read: &impl Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+        &ConcretizeTData,
+        &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException>,
+) -> Result<Vec<Type>, FlowJsException> {
+    let ts = collect_concrete_types(
+        use_op.dupe(),
+        ConcretizationKind::FullValue,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        &read,
+    )?;
+    dispatch::expand_views(
+        cx,
+        env,
+        trace.unwrap_or_else(DepthTrace::dummy_trace),
+        use_op.as_ref(),
+        false,
+        builtin,
+        ts,
+        &|cx, env, trace, use_op, t| {
+            collect_concrete_types(
+                use_op,
+                ConcretizationKind::FullValue,
+                cx,
+                env,
+                Some(trace),
+                reason,
+                t,
+                &read,
+            )
+        },
+    )
+}
+
 /// Concretize `t` and expand object-like base types (`FunT`/`ClassT` statics and deep read-only
-/// `Map`/`Set`) into their underlying object/instance views.
+/// `Map`/`Set`) plus selected builtin base-type views.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "mirrors collect_concrete_types plus BuiltinViewFlags"
+)]
 pub(super) fn concretize_object<'cx>(
     use_op: Option<UseOp>,
     kind: ConcretizationKind,
@@ -3768,6 +3837,7 @@ pub(super) fn concretize_object<'cx>(
     trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
+    builtin: dispatch::BuiltinViewFlags,
     visitor: &dyn Concretizer<'cx>,
 ) -> Result<Vec<Type>, FlowJsException> {
     let ts = collect_concrete_types(
@@ -3780,11 +3850,13 @@ pub(super) fn concretize_object<'cx>(
         t,
         visitor,
     )?;
-    dispatch::expand_object_views(
+    dispatch::expand_views(
         cx,
         env,
         trace.unwrap_or_else(DepthTrace::dummy_trace),
         use_op.as_ref(),
+        true,
+        builtin,
         ts,
         &|cx, env, trace, use_op, t| {
             collect_concrete_types(
@@ -4559,14 +4631,15 @@ pub(super) fn all_possible_concrete_types<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_full_value(
         None,
-        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
         reason,
         t,
+        dispatch::BuiltinViewFlags::ALL,
+        &concretize_bound,
     )
 }
 
@@ -4577,14 +4650,14 @@ pub(super) fn possible_concrete_types_for_mixin<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    concretize_with(
+    concretize_full_value(
         None,
-        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
         reason,
         t,
+        dispatch::BuiltinViewFlags::ALL,
         &|cx, env, trace, l, u, recur| {
             // `mixin` erases the class's statics and super under its own type parameters.
             let class = match l.deref() {
@@ -4673,11 +4746,6 @@ impl<'cx> Concretizer<'cx> for ObjRest {
                     env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
                     Ok(true)
                 })
-            }
-            // An object rest takes Object.prototype as is.
-            TypeInner::ObjProtoT(_) => {
-                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                Ok(true)
             }
             // Object rest defers union members directly without resolving `KeysT`/`EvalT`
             // up front or keeping literal unions whole.
@@ -5067,6 +5135,23 @@ fn obj_rest_of_concrete<'cx>(
                 )?;
             }
         }
+        _ if let Some(views) =
+            dispatch::builtin_value_view(cx, env, trace, l, dispatch::BuiltinViewFlags::ALL)? =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for view in &views {
+                obj_rest_impl(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    reason_op,
+                    view,
+                    rest,
+                    tout,
+                    include_interface_proto,
+                )?;
+            }
+        }
         _ if let Some(statics) = dispatch::statics_view(cx, env, trace, l, None, false)? => {
             for static_ in &statics {
                 obj_rest_impl(
@@ -5121,19 +5206,8 @@ pub(super) fn get_proto<'cx>(
         trace,
         reason_op,
         t,
-        &&|cx: &mut Context<'cx>,
-           env: &FlowJsEnv,
-           trace: DepthTrace,
-           l: &Type,
-           u: &ConcretizeTData,
-           recur: &TypeCont<'cx, '_>| match l.deref() {
-            // The prototype objects themselves have distinct prototypes below.
-            TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => {
-                u.collector.add(l.dupe());
-                Ok(true)
-            }
-            _ => concretize_bound(cx, env, trace, l, u, recur),
-        },
+        dispatch::BuiltinViewFlags::NO_PROTOS,
+        &&concretize_bound,
     )? {
         match l.deref() {
             // TODO: Fix for InstanceT (and ClassT).
@@ -5217,39 +5291,130 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    concretize_with(
-        None,
-        ConcretizationKind::FullValue,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-        &|cx, env, trace, l, u, recur| {
-            match l.deref() {
-                TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => u.collector.add(l.dupe()),
-                TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst))) => {
-                    // Check the super chain for subclasses without leaving the expansion scope.
-                    u.collector.add(l.dupe());
-                    if !flow_js_utils::is_builtin_class_id("Promise", inst.inst.class_id.dupe(), cx)
-                    {
-                        recur(cx, env, trace, &inst.super_)?;
-                    }
-                }
-                TypeInner::DefT(_, deref!(DefTInner::RendersT(form, _)))
-                    if let CanonicalRendersForm::StructuralRenders {
-                        renders_variant: RendersVariant::RendersNormal,
-                        renders_structural_type,
-                    } = form.deref() =>
-                {
-                    // Widening `renders any` to `React.Node` would invent a possible promise.
-                    recur(cx, env, trace, renders_structural_type)?;
-                }
-                _ => return concretize_bound(cx, env, trace, l, u, recur),
+    let Some(trace) = trace else {
+        return match possible_concrete_types_for_unused_promise_check(
+            cx,
+            env,
+            Some(DepthTrace::dummy_trace()),
+            reason,
+            t,
+        ) {
+            Err(FlowJsException::LimitExceeded) => {
+                let rl = reason_of_t(t).dupe();
+                let loc = pick_recursion_limit_loc(cx, &rl, &rl);
+                add_recursion_limit_error(cx, env, loc, None)?;
+                Ok(vec![])
             }
-            Ok(true)
-        },
-    )
+            result => result,
+        };
+    };
+    fn keep_poly<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        if matches!(l.deref(), TypeInner::DefT(_, deref!(DefTInner::PolyT(_)))) {
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            return Ok(true);
+        }
+        concretize_bound(cx, env, trace, l, u, recur)
+    }
+    let out = type_collector::TypeCollector::create();
+    // Keep every visited `Type` alive for the loop so its `Rc<TypeInner>` address cannot be freed
+    // and reused by a later allocation.
+    let mut visited: std::collections::HashMap<usize, Type> = std::collections::HashMap::new();
+    let mut mark_visited = |t: &Type| -> bool {
+        let addr = std::ptr::from_ref(t.deref()) as usize;
+        if let std::collections::hash_map::Entry::Vacant(e) = visited.entry(addr) {
+            e.insert(t.dupe());
+            true
+        } else {
+            false
+        }
+    };
+    let mut queue = std::collections::VecDeque::from([(t.dupe(), env.dupe(), trace)]);
+    while let Some((cur, cur_env, cur_trace)) = queue.pop_front() {
+        for_each_reached_concrete_type(
+            &&keep_poly,
+            None,
+            ConcretizationKind::ValueReceiver,
+            cx,
+            &cur_env,
+            cur_trace,
+            reason,
+            &cur,
+            |cx,
+             Reached {
+                 t: l,
+                 env: r_env,
+                 trace: r_trace,
+                 ..
+             }| {
+                match l.deref() {
+                    TypeInner::IntersectionT(_, rep) => {
+                        out.add(l.dupe());
+                        let next_trace = DepthTrace::rec_trace(r_trace);
+                        recursion_check::check(cx, next_trace)?;
+                        for member in rep.members_iter() {
+                            if mark_visited(member) {
+                                queue.push_back((member.dupe(), r_env.dupe(), next_trace));
+                            }
+                        }
+                    }
+                    // Check the super chain for subclasses of Promise under the expansion scope
+                    // where the instance was reached.
+                    TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst))) => {
+                        out.add(l.dupe());
+                        if !flow_js_utils::is_builtin_class_id(
+                            "Promise",
+                            inst.inst.class_id.dupe(),
+                            cx,
+                        ) && mark_visited(&inst.super_)
+                        {
+                            let next_trace = DepthTrace::rec_trace(r_trace);
+                            recursion_check::check(cx, next_trace)?;
+                            queue.push_back((inst.super_.dupe(), r_env, next_trace));
+                        }
+                    }
+                    // Widening `renders any` to `React.Node` would invent a possible promise.
+                    TypeInner::DefT(_, deref!(DefTInner::RendersT(form, _)))
+                        if let CanonicalRendersForm::StructuralRenders {
+                            renders_variant: RendersVariant::RendersNormal,
+                            renders_structural_type,
+                        } = form.deref() =>
+                    {
+                        if mark_visited(renders_structural_type) {
+                            let next_trace = DepthTrace::rec_trace(r_trace);
+                            recursion_check::check(cx, next_trace)?;
+                            queue.push_back((renders_structural_type.dupe(), r_env, next_trace));
+                        }
+                    }
+                    _ if let Some(views) = dispatch::builtin_value_view(
+                        cx,
+                        &r_env,
+                        r_trace,
+                        &l,
+                        dispatch::BuiltinViewFlags::ALL,
+                    )? =>
+                    {
+                        let next_trace = DepthTrace::rec_trace(r_trace);
+                        recursion_check::check(cx, next_trace)?;
+                        for view in views {
+                            if mark_visited(&view) {
+                                queue.push_back((view, r_env.dupe(), next_trace));
+                            }
+                        }
+                    }
+                    _ => out.add(l),
+                }
+                Ok(())
+            },
+        )?;
+    }
+    Ok(out.collect_to_vec())
 }
 
 pub(super) fn possible_concrete_types_for_extends<'cx>(
@@ -5259,22 +5424,15 @@ pub(super) fn possible_concrete_types_for_extends<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    concretize_with(
+    concretize_full_value(
         None,
-        ConcretizationKind::FullValue,
         cx,
         env,
         trace,
         reason,
         t,
-        &|cx, env, trace, l, u, recur| {
-            // These are the ends of the prototype chain `check_extends` walks.
-            if matches!(l.deref(), TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_)) {
-                u.collector.add(l.dupe());
-                return Ok(true);
-            }
-            concretize_bound(cx, env, trace, l, u, recur)
-        },
+        dispatch::BuiltinViewFlags::NO_PROTOS,
+        &concretize_bound,
     )
 }
 
@@ -5561,6 +5719,7 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
         trace,
         reason,
         t,
+        dispatch::BuiltinViewFlags::ALL,
         &&|cx: &mut Context<'cx>,
            env: &FlowJsEnv,
            trace: DepthTrace,
@@ -5732,18 +5891,85 @@ pub(super) fn reached_concrete_types_for_match_arg<'cx>(
     // The match checker handles a recursion limit for the entire projection. A
     // prefix of the reached alternatives isn't proof of the remaining domain.
     flow_opt(cx, &env, trace, (t, &u), &FlowJs)?;
-    let mut reached = Vec::new();
+    let mut raw = Vec::new();
     let mut unions = Vec::new();
     for item in env.take_reached_types() {
         match item {
-            ReachedItem::Type(t) => reached.push(t),
+            ReachedItem::Type(t) => raw.push((t, true)),
             ReachedItem::Union(union) => {
                 unions.push(union.rep.dupe());
                 let mut deferred = vec![DeferredLevel::Members(union, 0)];
                 while let Some(member) = next_deferred(cx, &mut deferred, &FlowJs) {
-                    reached.push(member?);
+                    raw.push((member?, false));
                 }
             }
+        }
+    }
+    let mut reached = Vec::with_capacity(raw.len());
+    for (item, is_top_level) in raw {
+        let keep_renders = match item.t.deref() {
+            TypeInner::DefT(reason, deref!(DefTInner::RendersT(form, _))) => match form.deref() {
+                CanonicalRendersForm::IntrinsicRenders(_)
+                | CanonicalRendersForm::NominalRenders { .. } => true,
+                CanonicalRendersForm::StructuralRenders {
+                    renders_variant: RendersVariant::RendersNormal,
+                    renders_structural_type,
+                } => {
+                    let types = possible_concrete_types_for_inspection(
+                        cx,
+                        &item.env,
+                        Some(item.trace),
+                        reason,
+                        renders_structural_type,
+                    )?;
+                    !types.is_empty()
+                        && types.iter().all(|t| {
+                            matches!(
+                                t.deref(),
+                                TypeInner::DefT(
+                                    _,
+                                    deref!(DefTInner::RendersT(
+                                        deref!(
+                                            CanonicalRendersForm::IntrinsicRenders(_)
+                                                | CanonicalRendersForm::NominalRenders { .. }
+                                        ),
+                                        _
+                                    ))
+                                )
+                            )
+                        })
+                }
+                _ => false,
+            },
+            _ => false,
+        };
+        if !keep_renders
+            && let Some(views) = dispatch::builtin_value_view(
+                cx,
+                &item.env,
+                item.trace,
+                &item.t,
+                dispatch::BuiltinViewFlags::NO_TEMPLATE,
+            )?
+        {
+            let next_trace = DepthTrace::rec_trace(item.trace);
+            recursion_check::check(cx, next_trace)?;
+            for view in &views {
+                let (sub_reached, sub_unions) =
+                    reached_concrete_types_for_match_arg(cx, &item.env, Some(next_trace), view)?;
+                for sub in sub_reached {
+                    if matches!(sub.t.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
+                        || collector.add_if_new(sub.t.dupe())
+                    {
+                        reached.push(sub);
+                    }
+                }
+                if is_top_level {
+                    unions.extend(sub_unions);
+                }
+            }
+        } else {
+            reached.push(item);
         }
     }
     Ok((reached, unions))
