@@ -1202,12 +1202,6 @@ pub(crate) trait Concretizer<'cx> {
         concretize_bound(cx, env, trace, l, u, recur)
     }
 
-    /// Whether this operation uses the public object view of `l` (statics, primitive
-    /// wrappers, collection library types or module exports) rather than `l` itself.
-    fn object_like_op(&self, _l: &Type) -> bool {
-        false
-    }
-
     fn instantiated(
         &self,
         _cx: &mut Context<'cx>,
@@ -3764,6 +3758,8 @@ pub(super) fn concretize_with<'cx>(
 
 /// Property queries operate on a function or class's statics. Only the caller
 /// knows whether to take a bound, a prototype or a collection as it stands.
+/// Concretize `t` and expand object-like base types (`FunT`/`ClassT` statics and deep read-only
+/// `Map`/`Set`) into their underlying object/instance views.
 pub(super) fn concretize_object<'cx>(
     use_op: Option<UseOp>,
     kind: ConcretizationKind,
@@ -3772,34 +3768,37 @@ pub(super) fn concretize_object<'cx>(
     trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
-    read: &impl Fn(
-        &mut Context<'cx>,
-        &FlowJsEnv,
-        DepthTrace,
-        &Type,
-        &ConcretizeTData,
-        &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException>,
+    visitor: &dyn Concretizer<'cx>,
 ) -> Result<Vec<Type>, FlowJsException> {
-    struct Properties<F>(F);
-    impl<'cx, F: Concretizer<'cx>> Concretizer<'cx> for Properties<F> {
-        fn object_like_op(&self, _l: &Type) -> bool {
-            true
-        }
-
-        fn intercept(
-            &self,
-            cx: &mut Context<'cx>,
-            env: &FlowJsEnv,
-            trace: DepthTrace,
-            l: &Type,
-            u: &ConcretizeTData,
-            recur: &TypeCont<'cx, '_>,
-        ) -> Result<bool, FlowJsException> {
-            self.0.intercept(cx, env, trace, l, u, recur)
-        }
-    }
-    collect_concrete_types(use_op, kind, cx, env, trace, reason, t, &Properties(read))
+    let ts = collect_concrete_types(
+        use_op.dupe(),
+        kind.clone(),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        visitor,
+    )?;
+    dispatch::expand_object_views(
+        cx,
+        env,
+        trace.unwrap_or_else(DepthTrace::dummy_trace),
+        use_op.as_ref(),
+        ts,
+        &|cx, env, trace, use_op, t| {
+            collect_concrete_types(
+                use_op,
+                kind.clone(),
+                cx,
+                env,
+                Some(trace),
+                reason,
+                t,
+                visitor,
+            )
+        },
+    )
 }
 
 pub(super) fn collect_concrete_types<'cx>(
@@ -4658,16 +4657,6 @@ pub(super) fn obj_rest<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for ObjRest {
-    fn object_like_op(&self, l: &Type) -> bool {
-        matches!(
-            l.deref(),
-            TypeInner::DefT(
-                _,
-                deref!(DefTInner::PolyT(_) | DefTInner::FunT(..) | DefTInner::ClassT(_))
-            )
-        )
-    }
-
     fn intercept(
         &self,
         cx: &mut Context<'cx>,
@@ -4804,6 +4793,21 @@ fn obj_rest_of_concrete<'cx>(
                 }
                 Ok::<(), FlowJsException>(())
             })?;
+        }
+        TypeInner::DefT(reason, deref!(DefTInner::InstanceT(inst_t)))
+            if let Some((ro, _)) =
+                dispatch::dro_collection_view(cx, env, reason, &inst_t.inst, None) =>
+        {
+            obj_rest_impl(
+                cx,
+                env,
+                Some(DepthTrace::rec_trace(trace)),
+                reason_op,
+                &ro,
+                rest,
+                tout,
+                include_interface_proto,
+            )?;
         }
         TypeInner::DefT(reason, deref!(DefTInner::InstanceT(inst_t))) => {
             let inst = &inst_t.inst;
@@ -5063,6 +5067,20 @@ fn obj_rest_of_concrete<'cx>(
                 )?;
             }
         }
+        _ if let Some(statics) = dispatch::statics_view(cx, env, trace, l, None, false)? => {
+            for static_ in &statics {
+                obj_rest_impl(
+                    cx,
+                    env,
+                    Some(DepthTrace::rec_trace(trace)),
+                    reason_op,
+                    static_,
+                    rest,
+                    tout,
+                    include_interface_proto,
+                )?;
+            }
+        }
         _ => {
             flow_js_utils::add_output_with_env(
                 cx,
@@ -5103,7 +5121,12 @@ pub(super) fn get_proto<'cx>(
         trace,
         reason_op,
         t,
-        &|cx, env, trace, l, u, recur| match l.deref() {
+        &&|cx: &mut Context<'cx>,
+           env: &FlowJsEnv,
+           trace: DepthTrace,
+           l: &Type,
+           u: &ConcretizeTData,
+           recur: &TypeCont<'cx, '_>| match l.deref() {
             // The prototype objects themselves have distinct prototypes below.
             TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => {
                 u.collector.add(l.dupe());
@@ -5538,7 +5561,12 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
         trace,
         reason,
         t,
-        &|cx, env, trace, l, u, recur| {
+        &&|cx: &mut Context<'cx>,
+           env: &FlowJsEnv,
+           trace: DepthTrace,
+           l: &Type,
+           u: &ConcretizeTData,
+           recur: &TypeCont<'cx, '_>| {
             // No literal is an object. Report the error once for the whole literal union.
             if let TypeInner::UnionT(_, rep) = l.deref()
                 && rep.is_direct_enum_with_tag()

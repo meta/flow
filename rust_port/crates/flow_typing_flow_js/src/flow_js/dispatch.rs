@@ -922,10 +922,6 @@ pub(super) fn get_keys<'cx>(
         include_symbols: bool,
     }
     impl<'cx> Concretizer<'cx> for KeysVisitor {
-        fn object_like_op(&self, _l: &Type) -> bool {
-            true
-        }
-
         fn intercept(
             &self,
             cx: &mut Context<'cx>,
@@ -973,7 +969,7 @@ pub(super) fn get_keys<'cx>(
             }
         }
     }
-    let ts = collect_concrete_types(
+    let ts = concretize_object(
         Some(use_op.dupe()),
         ConcretizationKind::FullValue,
         cx,
@@ -1159,7 +1155,14 @@ pub(super) fn has_own_prop<'cx>(
         Some(trace),
         reason_op,
         t,
-        &|cx, env, trace, l, u, recur| key_source(cx, env, trace, l, u, recur, reason_of_t(l)),
+        &&|cx: &mut Context<'cx>,
+           env: &FlowJsEnv,
+           trace: DepthTrace,
+           l: &Type,
+           u: &ConcretizeTData,
+           recur: &TypeCont<'cx, '_>| {
+            key_source(cx, env, trace, l, u, recur, reason_of_t(l))
+        },
     )?;
     for l in &ts {
         match l.deref() {
@@ -1581,22 +1584,7 @@ pub(super) fn test_prop<'cx>(
     )
 }
 
-fn has_statics(l: &Type) -> bool {
-    matches!(
-        l.deref(),
-        DefT(
-            _,
-            deref!(PolyT(_) | FunT(..) | ClassT(_) | ReactAbstractComponentT(_))
-        )
-    )
-}
-
 impl<'cx> Concretizer<'cx> for TestPropData<Cx> {
-    fn object_like_op(&self, l: &Type) -> bool {
-        // The non-strict lookup handles any further conversions.
-        has_statics(l)
-    }
-
     fn intercept(
         &self,
         cx: &mut Context<'cx>,
@@ -1666,6 +1654,37 @@ fn test_prop_at<'cx>(
         strictness_kind,
     };
     match l.deref() {
+        DefT(r, deref!(InstanceT(inst_t)))
+            if let Some((ro, mod_use_op)) =
+                dro_collection_view(cx, env, r, &inst_t.inst, Some(use_op)) =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => test_prop(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &ro,
+                    &TestPropData {
+                        use_op,
+                        ..data.clone()
+                    },
+                ),
+                None => test_prop(cx, env, Some(next_trace), &ro, data),
+            }
+        }
+        _ if let Some(statics) = statics_view(cx, env, trace, l, Some(use_op), true)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            let data_with_op = (!use_op.ptr_eq(&data.use_op)).then(|| TestPropData {
+                use_op: use_op.dupe(),
+                ..data.clone()
+            });
+            let next_data = data_with_op.as_ref().unwrap_or(data);
+            for static_ in &statics {
+                test_prop(cx, env, Some(next_trace), static_, next_data)?;
+            }
+            Ok(())
+        }
         DefT(_, deref!(EnumObjectT { .. })) => {
             get_prop(cx, env, Some(trace), l, &get_prop_data(None))
         }
@@ -1776,7 +1795,7 @@ pub(super) fn set_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        data,
+        &FlowJs,
         Some(data.use_op.dupe()),
         ConcretizationKind::ValueReceiver,
         cx,
@@ -1806,14 +1825,6 @@ pub(super) fn set_prop<'cx>(
     )
 }
 
-// A public write follows statics. A private field needs the class itself to look up the field
-// in the declaring scope.
-impl<'cx> Concretizer<'cx> for SetPropData {
-    fn object_like_op(&self, l: &Type) -> bool {
-        has_statics(l)
-    }
-}
-
 /// `set_prop` on `l`, a possible type of the object, under the env where it was reached.
 fn set_prop_at<'cx>(
     cx: &mut Context<'cx>,
@@ -1839,6 +1850,25 @@ fn set_prop_at<'cx>(
         ..data.clone()
     };
     match l.deref() {
+        DefT(r, deref!(InstanceT(inst_t)))
+            if let Some((ro, mod_use_op)) =
+                dro_collection_view(cx, env, r, &inst_t.inst, Some(use_op)) =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => set_prop(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &ro,
+                    &SetPropData {
+                        use_op,
+                        ..data.clone()
+                    },
+                ),
+                None => set_prop(cx, env, Some(next_trace), &ro, data),
+            }
+        }
         DefT(_, deref!(InstanceT(inst_t)))
             if let Some(dro) = inst_t.inst.inst_react_dro.as_ref()
                 && !flow_js_utils::is_exception_to_react_dro(propref) =>
@@ -1952,6 +1982,13 @@ fn set_prop_at<'cx>(
                 &fun_proto,
                 data,
             )
+        }
+        _ if let Some(statics) = statics_view(cx, env, trace, l, Some(use_op), true)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for static_ in &statics {
+                set_prop(cx, env, Some(next_trace), static_, data)?;
+            }
+            Ok(())
         }
         DefT(_, deref!(EnumObjectT { enum_info, .. })) => {
             flow_js_utils::add_output_with_env(
@@ -2201,13 +2238,6 @@ impl<'cx> Concretizer<'cx> for ElemAction<Cx> {
             },
         )
     }
-
-    fn object_like_op(&self, l: &Type) -> bool {
-        match self {
-            ElemAction::ReadElem(..) | ElemAction::WriteElem(..) => has_statics(l),
-            ElemAction::CallElem(..) => false,
-        }
-    }
 }
 
 /// `elem_access` on `l`, a possible type of the object, under the env where it was reached.
@@ -2254,6 +2284,28 @@ fn elem_access_at<'cx>(
                 (key, &num_module_t::why(reason_s.dupe())),
             )?;
             tout.add(str_module_t::why(reason.dupe()));
+        }
+        (DefT(r, deref!(InstanceT(inst_t))), _)
+            if let Some((ro, mod_use_op)) = dro_collection_view(
+                cx,
+                env,
+                r,
+                &inst_t.inst,
+                elem_object_use_op(action, use_op).as_ref(),
+            ) =>
+        {
+            elem_access_in_trace(
+                cx,
+                env,
+                DepthTrace::rec_trace(trace),
+                mod_use_op.as_ref().unwrap_or(use_op),
+                reason,
+                key_loc,
+                key,
+                key_is_concrete,
+                &ro,
+                action,
+            )?;
         }
         (DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_))) | AnyT(_, _) | PlaceholderT(_), _)
         | (DefT(_, deref!(ClassT(_))), ElemAction::CallElem(..)) => {
@@ -2361,6 +2413,32 @@ fn elem_access_at<'cx>(
                     )
                 },
             )?;
+        }
+        (_, ElemAction::ReadElem(..) | ElemAction::WriteElem(..))
+            if let Some(statics) = statics_view(
+                cx,
+                env,
+                trace,
+                l,
+                elem_object_use_op(action, use_op).as_ref(),
+                true,
+            )? =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for static_ in &statics {
+                elem_access_in_trace(
+                    cx,
+                    env,
+                    next_trace,
+                    use_op,
+                    reason,
+                    key_loc,
+                    key,
+                    key_is_concrete,
+                    static_,
+                    action,
+                )?;
+            }
         }
         // A string read indexes the characters of the string itself (handled above); other
         // primitive reads and primitive element calls box to their builtin wrapper.
@@ -4603,10 +4681,6 @@ pub(super) fn lookup<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for LookupData {
-    fn object_like_op(&self, _l: &Type) -> bool {
-        true
-    }
-
     fn intercept(
         &self,
         cx: &mut Context<'cx>,
@@ -4618,9 +4692,8 @@ impl<'cx> Concretizer<'cx> for LookupData {
     ) -> Result<bool, FlowJsException> {
         match l.deref() {
             GenericT(_) | NominalT { .. } => concretize_bound(cx, env, trace, l, u, recur),
-            // A lookup handles the end of the prototype chain itself. Unlike a direct
-            // property read it does not look through a component to its statics.
-            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(ReactAbstractComponentT(_))) => {
+            // A lookup handles the end of the prototype chain itself.
+            ObjProtoT(_) | FunProtoT(_) => {
                 env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
                 Ok(true)
             }
@@ -4699,6 +4772,11 @@ fn lookup_at<'cx>(
                     strictness_kind: *strictness_kind,
                 },
             )?;
+        }
+        (DefT(r, deref!(InstanceT(inst_t))), _)
+            if let Some((ro, _)) = dro_collection_view(cx, env, r, &inst_t.inst, None) =>
+        {
+            lookup(cx, env, DepthTrace::rec_trace(trace), &ro, data)?;
         }
         // Instances of classes may have their fields looked up.
         (
@@ -4976,6 +5054,12 @@ fn lookup_at<'cx>(
             if let Some(boxed) = primitive_or_mixed_fn_view(cx, env, trace, reason, def)? =>
         {
             lookup(cx, env, DepthTrace::rec_trace(trace), &boxed, data)?;
+        }
+        (_, _) if let Some(statics) = statics_view(cx, env, trace, l, None, false)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for static_ in &statics {
+                lookup(cx, env, next_trace, static_, data)?;
+            }
         }
         // At the end of a prototype chain, when the property is not found, we always try to look
         // it up in the next element in the list try_ts_on_failure. (`__proto__` is a getter/setter
@@ -5495,13 +5579,6 @@ pub(super) fn method<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
-    fn object_like_op(&self, l: &Type) -> bool {
-        !matches!(
-            l.deref(),
-            NamespaceT(_) | DefT(_, deref!(FunT(..) | ClassT(_) | ReactAbstractComponentT(_)))
-        )
-    }
-
     fn intercept(
         &self,
         cx: &mut Context<'cx>,
@@ -5523,10 +5600,6 @@ impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
             DefT(_, deref!(PolyT(_))) => {
                 env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
                 Ok(true)
-            }
-            // A forbidden method is blamed on the property, not the whole call.
-            DefT(_, deref!(InstanceT(_))) => {
-                collection_property(cx, env, l, u, &self.propref, &self.prop_reason)
             }
             _ => Ok(false),
         }
@@ -5603,6 +5676,40 @@ fn method_at<'cx>(
                 l.dupe(),
                 action,
             )?;
+        }
+        // Calling a static method of a polymorphic class instantiates the instance's tparams with
+        // their upper bounds rather than implicitly instantiating them from the call.
+        #[rustfmt::skip]
+        DefT(
+            reason_tapp,
+            deref!(PolyT(deref!(PolyTData {
+                tparams_loc,
+                tparams: ids,
+                t_out: t @ deref!(DefT(_, deref!(ClassT(deref!(ThisInstanceT(..)))))),
+                ..
+            }))),
+        ) => {
+            let reason_op = flow_js_utils::primary_reason_of_use_op(use_op)
+                .unwrap_or_else(|| reason_tapp.dupe());
+            let ids = Vec1::try_from_vec(ids.to_vec()).unwrap();
+            let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &ids)
+                .into_iter()
+                .map(|t| (t, None))
+                .collect();
+            let (t_, _) = flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                &reason_op,
+                reason_tapp,
+                TypeArgCheck::Bounds,
+                tparams_loc.dupe(),
+                &ids,
+                t.dupe(),
+                targs,
+            )?;
+            method(cx, env, Some(DepthTrace::rec_trace(trace)), &t_, data)?;
         }
         #[rustfmt::skip]
         DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
@@ -5733,6 +5840,34 @@ fn method_at<'cx>(
         // ********************************
         // * ... and their methods called *
         // ********************************
+        DefT(r, deref!(InstanceT(inst_t)))
+            if report_dro_collection_mutator(
+                cx,
+                env,
+                reason_lookup,
+                propref,
+                use_op,
+                &inst_t.inst,
+            )? => {}
+        DefT(r, deref!(InstanceT(inst_t)))
+            if let Some((ro, mod_use_op)) =
+                dro_collection_view(cx, env, r, &inst_t.inst, Some(use_op)) =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => method(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &ro,
+                    &MethodTData {
+                        use_op,
+                        ..data.clone()
+                    },
+                )?,
+                None => method(cx, env, Some(next_trace), &ro, data)?,
+            }
+        }
         DefT(_, deref!(InstanceT(inst_t))) => {
             let super_ = &inst_t.super_;
             let inst = &inst_t.inst;
@@ -6099,10 +6234,6 @@ pub(super) fn get_prop<'cx>(
 }
 
 impl<'cx> Concretizer<'cx> for GetPropTData<Cx> {
-    fn object_like_op(&self, _l: &Type) -> bool {
-        true
-    }
-
     fn intercept(
         &self,
         cx: &mut Context<'cx>,
@@ -6112,39 +6243,49 @@ impl<'cx> Concretizer<'cx> for GetPropTData<Cx> {
         u: &ConcretizeTData,
         recur: &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException> {
-        let propref = self.propref.as_ref();
-        match (l.deref(), propref) {
-            (GenericT(_) | NominalT { .. }, _) => {
-                return with_bound(
-                    cx,
-                    env,
-                    trace,
-                    l,
-                    empty_success(u),
-                    recur,
-                    |_, _, bound, _| {
-                        // `new this.constructor()` narrows the instance bound in `get_prop_at`.
-                        if let PropRef::Named { name, .. } = propref
-                            && name.matches_str("constructor")
-                            && (!is_concrete(bound)
-                                || matches!(bound.deref(), DefT(_, deref!(InstanceT(_)))))
-                        {
-                            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-                            return Ok(true);
-                        }
-                        Ok(false)
-                    },
-                );
-            }
-            (DefT(_, deref!(ClassT(_))), PropRef::Named { name, .. })
-                if name.matches_str("prototype") => {}
-            (DefT(_, deref!(InstanceT(_))), _) => {
-                return collection_property(cx, env, l, u, propref, &u.reason);
-            }
-            _ => return Ok(false),
+        if let NamespaceT(ns) = l.deref()
+            && ns.namespace_symbol.kind() == flow_common::flow_symbol::SymbolKind::SymbolModule
+            && let Some(use_op) = &u.use_op
+            && let VirtualUseOpInner::Op(VirtualRootUseOp::GetProperty(prop_reason)) =
+                use_op.deref()
+        {
+            let new_u = type_util::mod_use_op_of_use_t(
+                |_| UseOp::op(VirtualRootUseOp::GetExport(prop_reason.clone())),
+                u,
+            );
+            __flow(
+                cx,
+                env,
+                (&ns.values_type, &new_u),
+                DepthTrace::rec_trace(trace),
+                self,
+            )?;
+            return Ok(true);
         }
-        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
-        Ok(true)
+        let propref = self.propref.as_ref();
+        if matches!(l.deref(), GenericT(_) | NominalT { .. }) {
+            return with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |_, _, bound, _| {
+                    // `new this.constructor()` narrows the instance bound in `get_prop_at`.
+                    if let PropRef::Named { name, .. } = propref
+                        && name.matches_str("constructor")
+                        && (!is_concrete(bound)
+                            || matches!(bound.deref(), DefT(_, deref!(InstanceT(_)))))
+                    {
+                        env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+                        return Ok(true);
+                    }
+                    Ok(false)
+                },
+            );
+        }
+        Ok(false)
     }
 }
 
@@ -6310,41 +6451,218 @@ fn primitive_or_mixed_fn_view<'cx>(
     Ok(None)
 }
 
-/// Reports forbidden mutator accesses on deep read-only Map/Set before converting to the read-only
-/// library type.
-fn collection_property<'cx>(
+/// Read-only view of a deep read-only builtin `Map` or `Set` instance.
+pub(super) fn dro_collection_view<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    l: &Type,
-    u: &ConcretizeTData,
+    r: &Reason,
+    inst: &InstType,
+    use_op: Option<&UseOp>,
+) -> Option<(Type, Option<UseOp>)> {
+    let dro = inst.inst_react_dro.as_ref()?;
+    let is_map_or_set = (inst.type_args.len() == 2
+        && flow_js_utils::is_builtin_class_id("Map", inst.class_id.dupe(), cx))
+        || (inst.type_args.len() == 1
+            && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx));
+    if !is_map_or_set {
+        return None;
+    }
+    let read_only = read_only_collection_of_react_dro(cx, env, r, inst, dro)?;
+    let mod_use_op = use_op.map(|use_op| {
+        UseOp::frame(
+            VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
+            use_op.dupe(),
+        )
+    });
+    Some((read_only, mod_use_op))
+}
+
+/// Reports forbidden mutator accesses on a deep read-only builtin `Map` or `Set`.
+fn report_dro_collection_mutator<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    prop_reason: &Reason,
     propref: &PropRef,
-    reason: &Reason,
+    use_op: &UseOp,
+    inst: &InstType,
 ) -> Result<bool, FlowJsException> {
-    let (PropRef::Named { name, .. }, Some(use_op)) = (propref, &u.use_op) else {
+    let (Some(dro), PropRef::Named { name, .. }) = (&inst.inst_react_dro, propref) else {
         return Ok(false);
     };
-    if let DefT(_, deref!(InstanceT(instance))) = l.deref()
-        && let Some(dro) = &instance.inst.inst_react_dro
-        && matches!(
-            (&instance.inst.type_args[..], name.as_str_opt()),
-            ([_, _], Some("clear" | "delete" | "set")) | ([_], Some("add" | "clear" | "delete"))
-        )
-    {
-        add_output_with_env(
-            cx,
-            env,
-            ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
-                prop_loc: reason.loc().dupe(),
-                prop_name: Some(name.dupe()),
-                use_op: UseOp::frame(
-                    VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
-                    use_op.dupe(),
-                ),
-            })),
-        )?;
-        return Ok(true);
+    let is_forbidden = (inst.type_args.len() == 2
+        && flow_js_utils::is_builtin_class_id("Map", inst.class_id.dupe(), cx)
+        && matches!(name.as_str_opt(), Some("clear" | "delete" | "set")))
+        || (inst.type_args.len() == 1
+            && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx)
+            && matches!(name.as_str_opt(), Some("add" | "clear" | "delete")));
+    if !is_forbidden {
+        return Ok(false);
     }
-    Ok(false)
+    add_output_with_env(
+        cx,
+        env,
+        ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
+            prop_loc: prop_reason.loc().dupe(),
+            prop_name: Some(name.dupe()),
+            use_op: UseOp::frame(
+                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
+                use_op.dupe(),
+            ),
+        })),
+    )?;
+    Ok(true)
+}
+
+/// Static object views of functions, classes, and (optionally) React abstract components.
+pub(super) fn statics_view<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    use_op: Option<&UseOp>,
+    include_abstract_component: bool,
+) -> Result<Option<Vec<Type>>, FlowJsException> {
+    match l.deref() {
+        DefT(_, deref!(FunT(static_, _))) => Ok(Some(vec![static_.dupe()])),
+        DefT(reason, deref!(ClassT(instance))) => {
+            let statics_use_op = use_op.duped().unwrap_or_else(unknown_use);
+            Ok(Some(helpers::get_statics(
+                cx,
+                env,
+                Some(trace),
+                &statics_use_op,
+                reason,
+                instance,
+            )?))
+        }
+        DefT(r, deref!(ReactAbstractComponentT(_))) if include_abstract_component => {
+            let statics = FlowJs::get_builtin_type_with_env(
+                cx,
+                env,
+                Some(trace),
+                r,
+                None,
+                "React$AbstractComponentStatics",
+            )?;
+            Ok(Some(vec![statics]))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Expands object-like base types (`FunT`/`ClassT` statics and deep read-only `Map`/`Set`) into
+/// their object/instance views, recursing into any kept union or intersection members.
+pub(super) fn expand_object_views<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: Option<&UseOp>,
+    ts: Vec<Type>,
+    reconcretize: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        Option<UseOp>,
+        &Type,
+    ) -> Result<Vec<Type>, FlowJsException>,
+) -> Result<Vec<Type>, FlowJsException> {
+    fn needs_object_view(t: &Type) -> bool {
+        match t.deref() {
+            DefT(_, deref!(FunT(..) | ClassT(_))) | UnionT(..) | IntersectionT(..) => true,
+            DefT(_, deref!(InstanceT(inst))) => inst.inst.inst_react_dro.is_some(),
+            _ => false,
+        }
+    }
+    if !ts.iter().any(needs_object_view) {
+        return Ok(ts);
+    }
+    let mut out = Vec::with_capacity(ts.len());
+    for t in ts {
+        match t.deref() {
+            DefT(r, deref!(InstanceT(inst_t)))
+                if let Some((ro, mod_use_op)) =
+                    dro_collection_view(cx, env, r, &inst_t.inst, use_op) =>
+            {
+                let next_trace = DepthTrace::rec_trace(trace);
+                recursion_check::check(cx, next_trace)?;
+                let next_op = mod_use_op.or_else(|| use_op.duped());
+                let expanded = reconcretize(cx, env, next_trace, next_op.dupe(), &ro)?;
+                out.extend(expand_object_views(
+                    cx,
+                    env,
+                    next_trace,
+                    next_op.as_ref(),
+                    expanded,
+                    reconcretize,
+                )?);
+            }
+            DefT(_, deref!(FunT(..) | ClassT(_)))
+                if let Some(statics) = statics_view(cx, env, trace, &t, use_op, false)? =>
+            {
+                let next_trace = DepthTrace::rec_trace(trace);
+                recursion_check::check(cx, next_trace)?;
+                for static_ in &statics {
+                    let expanded = reconcretize(cx, env, next_trace, use_op.duped(), static_)?;
+                    out.extend(expand_object_views(
+                        cx,
+                        env,
+                        next_trace,
+                        use_op,
+                        expanded,
+                        reconcretize,
+                    )?);
+                }
+            }
+            UnionT(r, rep) => {
+                let members: Vec<Type> = rep.members_iter().duped().collect();
+                if members.iter().any(needs_object_view) {
+                    let expanded =
+                        expand_object_views(cx, env, trace, use_op, members, reconcretize)?;
+                    out.push(type_util::union_of_ts(r.dupe(), expanded, None));
+                } else {
+                    out.push(t);
+                }
+            }
+            IntersectionT(r, rep) => {
+                let members: Vec<Type> = rep.members_iter().duped().collect();
+                if members.iter().any(needs_object_view) {
+                    let mut mapped = Vec::with_capacity(members.len());
+                    for member in members {
+                        let member_reason = reason_of_t(&member).dupe();
+                        let expanded = expand_object_views(
+                            cx,
+                            env,
+                            trace,
+                            use_op,
+                            vec![member],
+                            reconcretize,
+                        )?;
+                        match expanded.as_slice() {
+                            [single] if let IntersectionT(_, inner) = single.deref() => {
+                                mapped.extend(inner.members_iter().duped());
+                            }
+                            _ => {
+                                mapped.push(type_util::union_of_ts(member_reason, expanded, None));
+                            }
+                        }
+                    }
+                    let mut it = mapped.into_iter();
+                    match (it.next(), it.next()) {
+                        (Some(t0), Some(t1)) => out.push(Type::new(IntersectionT(
+                            r.dupe(),
+                            rep.with_members(t0, t1, it.collect()),
+                        ))),
+                        (Some(only), None) => out.push(only),
+                        (None, _) => {}
+                    }
+                } else {
+                    out.push(t);
+                }
+            }
+            _ => out.push(t),
+        }
+    }
+    Ok(out)
 }
 
 /// `get_prop` on `l`, a possible type of the object, under the env where it was reached.
@@ -6434,6 +6752,34 @@ fn get_prop_at<'cx>(
         // *****************************
         // * ... and their fields read *
         // *****************************
+        DefT(r, deref!(InstanceT(inst_t)))
+            if report_dro_collection_mutator(
+                cx,
+                env,
+                &data.reason,
+                &data.propref,
+                &data.use_op,
+                &inst_t.inst,
+            )? => {}
+        DefT(r, deref!(InstanceT(inst_t)))
+            if let Some((ro, mod_use_op)) =
+                dro_collection_view(cx, env, r, &inst_t.inst, Some(&data.use_op)) =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => get_prop(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &ro,
+                    &GetPropTData {
+                        use_op,
+                        ..data.clone()
+                    },
+                )?,
+                None => get_prop(cx, env, Some(next_trace), &ro, data)?,
+            }
+        }
         // `x.constructor` is the class, unless a field of that name types it.
         DefT(r, deref!(InstanceT(_)))
             if let PropRef::Named { name, .. } = data.propref.as_ref()
@@ -6630,6 +6976,12 @@ fn get_prop_at<'cx>(
             if let Some(boxed) = primitive_or_mixed_fn_view(cx, env, trace, reason, def)? =>
         {
             get_prop(cx, env, Some(DepthTrace::rec_trace(trace)), &boxed, data)?;
+        }
+        _ if let Some(statics) = statics_view(cx, env, trace, l, Some(&data.use_op), true)? => {
+            let next_trace = DepthTrace::rec_trace(trace);
+            for static_ in &statics {
+                get_prop(cx, env, Some(next_trace), static_, data)?;
+            }
         }
         _ => {
             flow_js_utils::add_output_with_env(
@@ -7787,6 +8139,25 @@ fn call_concrete<'cx>(
             let any_op = flow_js_utils::untyped_any_result(l, call.reason.dupe());
             call_tout.add_call_result(any_op);
         }
+        (DefT(r, deref!(InstanceT(inst_t))), _)
+            if let Some((ro, mod_use_op)) =
+                dro_collection_view(cx, env, r, &inst_t.inst, Some(&call.use_op)) =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => self::call(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &CallTData {
+                        use_op,
+                        ..call.clone()
+                    },
+                    &ro,
+                )?,
+                None => self::call(cx, env, Some(next_trace), call, &ro)?,
+            }
+        }
         // ****************************************
         // * You can cast an object to a function *
         // ****************************************
@@ -8377,6 +8748,25 @@ fn construct_concrete<'cx>(
             )?;
             ctor.tout.add(any_op);
             Ok(())
+        }
+        DefT(r, deref!(InstanceT(inst_t)))
+            if let Some((ro, mod_use_op)) =
+                dro_collection_view(cx, env, r, &inst_t.inst, Some(&ctor.use_op)) =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => construct(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &ro,
+                    &Construct {
+                        use_op,
+                        ..ctor.clone()
+                    },
+                ),
+                None => construct(cx, env, Some(next_trace), &ro, ctor),
+            }
         }
         // Interfaces with a construct signature can be constructed. The
         // sig is the [inst_construct_t] slot plus anything inherited via
@@ -9370,44 +9760,6 @@ fn __flow_impl<'cx>(
                 DepthTrace::rec_trace(trace),
             )));
         }
-
-        (
-            DefT(r, deref!(InstanceT(instance))),
-            ConcretizeTData {
-                kind: kind @ (ConcretizationKind::ValueReceiver | ConcretizationKind::FullValue),
-                ..
-            },
-        ) if let inst = &instance.inst
-            && let Some(dro) = inst.inst_react_dro.as_ref()
-            && (matches!(kind, ConcretizationKind::ValueReceiver) || visitor.object_like_op(l))
-            && ((inst.type_args.len() == 2
-                && flow_js_utils::is_builtin_class_id("Map", inst.class_id.dupe(), cx))
-                || (inst.type_args.len() == 1
-                    && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx))) =>
-        {
-            if matches!(kind, ConcretizationKind::ValueReceiver)
-                && visitor.intercept(cx, env, trace, l, u, &recur)?
-            {
-                return Ok(None);
-            }
-            if let Some(read_only) = read_only_collection_of_react_dro(cx, env, r, inst, dro) {
-                let dro_loc = dro.0.dupe();
-                let dro_type = dro.1.clone();
-                let new_u = type_util::mod_use_op_of_use_t(
-                    |use_op: &UseOp| {
-                        UseOp::frame(
-                            VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                                dro_loc.dupe(),
-                                dro_type.clone(),
-                            ))),
-                            use_op.dupe(),
-                        )
-                    },
-                    u,
-                );
-                rec_flow(cx, env, trace, (&read_only, &new_u))?;
-            }
-        }
         // ******************
         // * optional types *
         // ******************
@@ -9554,25 +9906,15 @@ fn __flow_impl<'cx>(
             return Ok(visitor.instantiated(cx, trace, l, collector));
         }
 
-        // unwrap namespace type into object type, drop all information about types in the namespace
+        // Let property reads rewrite module namespace `GetProperty` into `GetExport`.
         (
-            NamespaceT(ns),
+            NamespaceT(_),
             ConcretizeTData {
                 kind: ConcretizationKind::ValueReceiver,
-                use_op: Some(use_op),
+                use_op: Some(_),
                 ..
             },
-        ) if ns.namespace_symbol.kind() == flow_common::flow_symbol::SymbolKind::SymbolModule
-            && let VirtualUseOpInner::Op(VirtualRootUseOp::GetProperty(prop_reason)) =
-                use_op.deref()
-            && visitor.object_like_op(l) =>
-        {
-            let new_u = type_util::mod_use_op_of_use_t(
-                |_| UseOp::op(VirtualRootUseOp::GetExport(prop_reason.clone())),
-                u,
-            );
-            rec_flow(cx, env, trace, (&ns.values_type, &new_u))?;
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         // Preserve a TS enum namespace through inspection-concretization so that
         // ValueToTypeReferenceTransform can turn it into the union of member
         // literals (see run_on_concrete_type). Without this, the generic unwrap
@@ -9753,42 +10095,6 @@ fn __flow_impl<'cx>(
         // extends clauses and at function call sites - without explicit type
         // arguments, since typically they're easily inferred from context.
         //
-        // Reading the statics of a polymorphic class instantiates the instance's tparams with
-        // their bounds too, rather than implicitly instantiating them from the operation: the
-        // statics cannot reference them, so only a `this` type in a static member observes the
-        // instantiation, and nothing in the statics constrains them.
-        #[rustfmt::skip]
-        (
-            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
-                tparams_loc,
-                tparams: ids,
-                t_out: t @ deref!(DefT(_, deref!(ClassT(deref!(ThisInstanceT(..)))))),
-                ..
-            })))),
-            _,
-        ) if visitor.object_like_op(l) => {
-            let reason_op = upper_operation_reason_or(u, reason_tapp);
-            let use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
-            let ids = Vec1::try_from_vec(ids.to_vec()).unwrap();
-            let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &ids)
-                .into_iter()
-                .map(|t| (t, None))
-                .collect();
-            let (t_, _) = flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
-                cx,
-                env,
-                trace,
-                use_op,
-                &reason_op,
-                reason_tapp,
-                TypeArgCheck::Bounds,
-                tparams_loc.dupe(),
-                &ids,
-                t.dupe(),
-                targs,
-            )?;
-            rec_flow(cx, env, trace, (&t_, u))?;
-        }
         // Calls, constructions, sealing and repositioning keep polymorphic definitions intact.
         (
             DefT(_, deref!(PolyT(_))),
@@ -9798,20 +10104,6 @@ fn __flow_impl<'cx>(
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
 
-        // ******************************
-        // * functions statics - part A *
-        // ******************************
-        // As above, the statics of a polymorphic function do not depend on its type
-        // parameters, so the function is not instantiated to read them.
-        #[rustfmt::skip]
-        (
-            DefT(_, deref!(PolyT(deref!(PolyTData {
-                t_out: t_out @ deref!(DefT(_, deref!(FunT(_, _)))), ..
-            })))),
-            _,
-        ) if visitor.object_like_op(l) => {
-            rec_flow(cx, env, trace, (t_out, u))?;
-        }
         #[rustfmt::skip]
         (
             DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
@@ -9869,37 +10161,14 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&new_l, u))?;
         }
 
-        // Let the operation take the receiver before its statics or builtin view.
+        // Let the operation take the receiver before its builtin view.
         (
-            ObjProtoT(_)
-            | FunProtoT(_)
-            | TemplateLiteralT { .. }
-            | DefT(_, deref!(ClassT(_) | ReactAbstractComponentT(_) | RendersT(..))),
+            ObjProtoT(_) | FunProtoT(_) | TemplateLiteralT { .. } | DefT(_, deref!(RendersT(..))),
             ConcretizeTData {
                 kind: ConcretizationKind::ValueReceiver,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // *****************************
-        // * React Abstract Components *
-        // *****************************
-        (
-            DefT(r, deref!(ReactAbstractComponentT(deref!(_)))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                ..
-            },
-        ) if visitor.object_like_op(l) => {
-            let statics = FlowJs::get_builtin_type_with_env(
-                cx,
-                env,
-                Some(trace),
-                r,
-                None,
-                "React$AbstractComponentStatics",
-            )?;
-            rec_flow(cx, env, trace, (&statics, u))?;
-        }
 
         // The object kit concretizes an instance's super where the instance stands.
         (
@@ -9946,24 +10215,6 @@ fn __flow_impl<'cx>(
         ) if opaque.upper_t.is_some() => {
             let t = opaque.upper_t.as_ref().unwrap();
             flow_opaque_upper_bound(cx, env, trace, l, opaque_t_reason, t, u, visitor)?;
-        }
-        // ******************************
-        // * functions statics - part B *
-        // ******************************
-        (DefT(_, deref!(FunT(static_, _))), _) if visitor.object_like_op(l) => {
-            rec_flow(cx, env, trace, (static_, u))?;
-        }
-
-        // *****************
-        // * class statics *
-        // *****************
-        (DefT(reason, deref!(ClassT(instance))), _) if visitor.object_like_op(l) => {
-            let statics_use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
-            for static_ in
-                helpers::get_statics(cx, env, Some(trace), &statics_use_op, reason, instance)?
-            {
-                rec_flow(cx, env, trace, (&static_, u))?;
-            }
         }
 
         // ***********************************************************

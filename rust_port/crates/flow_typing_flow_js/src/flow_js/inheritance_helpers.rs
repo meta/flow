@@ -1643,10 +1643,6 @@ fn check_against_super_type<'cx>(
         members: std::cell::RefCell<Vec<(Type, Vec<Type>)>>,
     }
     impl<'cx> Concretizer<'cx> for SuperVisitor {
-        fn object_like_op(&self, _l: &Type) -> bool {
-            true
-        }
-
         fn intercept(
             &self,
             cx: &mut Context<'cx>,
@@ -1741,6 +1737,17 @@ fn check_concrete_super<'cx>(
         instance,
     } = derived;
     match l.deref() {
+        TypeInner::DefT(r, deref!(DefTInner::InstanceT(inst_t)))
+            if let Some((ro, _)) =
+                dispatch::dro_collection_view(cx, env, r, &inst_t.inst, None) =>
+        {
+            check_against_super_type(cx, env, &use_op, reason, derived, &ro)?;
+        }
+        _ if let Some(statics) = dispatch::statics_view(cx, env, trace, l, None, false)? => {
+            for static_ in &statics {
+                check_against_super_type(cx, env, &use_op, reason, derived, static_)?;
+            }
+        }
         TypeInner::DefT(ureason, def_t)
             if let DefTInner::InstanceT(inst_t) = def_t.deref()
                 && matches!(

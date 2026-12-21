@@ -1330,7 +1330,7 @@ fn values_of_type<'cx>(
         Some(trace),
         reason,
         t,
-        &concretize_bound,
+        &&concretize_bound,
     )? {
         match l.deref() {
             TypeInner::DefT(_, deref!(DefTInner::ObjT(o))) => {

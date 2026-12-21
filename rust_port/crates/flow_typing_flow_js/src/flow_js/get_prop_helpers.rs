@@ -505,6 +505,25 @@ fn private_member_access_of_concrete<'cx>(
     access: &PrivateMemberAccess<Cx>,
 ) -> Result<(), FlowJsException> {
     match (l.deref(), &access.action) {
+        (TypeInner::DefT(r, deref!(DefTInner::InstanceT(inst_t))), _)
+            if let Some((ro, mod_use_op)) =
+                dispatch::dro_collection_view(cx, env, r, &inst_t.inst, Some(&access.use_op)) =>
+        {
+            let next_trace = DepthTrace::rec_trace(trace);
+            match mod_use_op {
+                Some(use_op) => private_member_access(
+                    cx,
+                    env,
+                    Some(next_trace),
+                    &ro,
+                    &PrivateMemberAccess {
+                        use_op,
+                        ..access.clone()
+                    },
+                ),
+                None => private_member_access(cx, env, Some(next_trace), &ro, access),
+            }
+        }
         (
             TypeInner::DefT(reason_c, deref!(DefTInner::InstanceT(inst_t))),
             PrivateMemberAction::Get(tout),
