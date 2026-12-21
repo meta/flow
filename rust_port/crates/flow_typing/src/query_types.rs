@@ -586,13 +586,29 @@ fn operand_is_instance<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, Job
 /// `run_and_rolled_back_cache`) resolves expression-level destructors without
 /// eagerly forcing them during checking, overriding `EvaluateForHover` on generic
 /// indexed-access / conditional / mapped destructors, or expanding named aliases.
+fn try_find_resolved_open_t_preserving_alias<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+) -> Result<flow_typing_context::FindResolved, JobError> {
+    Context::find_resolved_with(cx, t, false, |cx, tvar| {
+        if matches!(
+            tvar.reason().desc(false),
+            Some(VirtualReasonDesc::RTypeAlias(data)) if data.1.is_some()
+        ) {
+            return Ok(None);
+        }
+        cx.try_resolve_tvar(tvar.id() as i32).map(Some)
+    })
+}
+
 fn evaluate_toplevel_eval_t<'cx>(
     cx: &mut Context<'cx>,
     t: &Type,
     max_depth: u32,
 ) -> Result<Type, JobError> {
     let mut last_result = t.dupe();
-    let flow_typing_context::FindResolved::Type(mut current) = cx.try_find_resolved_open_t(t)?
+    let flow_typing_context::FindResolved::Type(mut current) =
+        try_find_resolved_open_t_preserving_alias(cx, t)?
     else {
         return Ok(last_result);
     };
@@ -620,7 +636,7 @@ fn evaluate_toplevel_eval_t<'cx>(
         env = next_env;
         if matches!(d.deref(), Destructor::ReactDRO(_)) {
             let flow_typing_context::FindResolved::Type(next) =
-                cx.try_find_resolved_open_t(root)?
+                try_find_resolved_open_t_preserving_alias(cx, root)?
             else {
                 return Ok(last_result);
             };
@@ -649,7 +665,7 @@ fn evaluate_toplevel_eval_t<'cx>(
                 }
                 Err(_) => return Ok(last_result),
             };
-        let resolved = match cx.try_find_resolved_open_t(&evaluated)? {
+        let resolved = match try_find_resolved_open_t_preserving_alias(cx, &evaluated)? {
             flow_typing_context::FindResolved::Type(t) => t,
             flow_typing_context::FindResolved::Cycle(_)
             | flow_typing_context::FindResolved::Stopped(_) => return Ok(last_result),
