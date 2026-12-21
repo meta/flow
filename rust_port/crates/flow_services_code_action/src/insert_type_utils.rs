@@ -829,7 +829,7 @@ impl MapperTypePrintingHardcodedFixes {
         &mut self,
         t: &flow_parser::ast::types::Type<Loc, Loc>,
     ) -> flow_parser::ast::types::Type<Loc, Loc> {
-        flow_parser::ast_visitor::map_type_default(self, t)
+        self.type_generic_normalize(t)
     }
 }
 
@@ -842,6 +842,29 @@ impl flow_parser::ast_visitor::AstVisitor<'_, Loc> for MapperTypePrintingHardcod
 
     fn normalize_type(type_: &Loc) -> &Loc {
         type_
+    }
+
+    fn map_type_(
+        &mut self,
+        t: &flow_parser::ast::types::Type<Loc, Loc>,
+    ) -> flow_parser::ast::types::Type<Loc, Loc> {
+        self.type_generic_normalize(t)
+    }
+
+    fn map_object_indexer_property_type(
+        &mut self,
+        indexer: &flow_parser::ast::types::object::Indexer<Loc, Loc>,
+    ) -> flow_parser::ast::types::object::Indexer<Loc, Loc> {
+        let mut indexer =
+            flow_parser::ast_visitor::map_object_indexer_property_type_default(self, indexer);
+        if indexer.id.is_none() {
+            indexer.id = Some(flow_parser::ast_utils::ident_of_source(
+                None,
+                Loc::none(),
+                flow_data_structure_wrapper::smol_str::FlowSmolStr::new("key"),
+            ));
+        }
+        indexer
     }
 
     fn map_type_args(
