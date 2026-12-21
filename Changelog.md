@@ -1,3 +1,17 @@
+### 0.350.0
+
+New Features:
+* Added `module.paths` option to `.flowconfig` supporting TypeScript-style `paths` module mapping.
+* Support JSDoc `@implements` on classes in `@check-jsdoc` files.
+* Support JSDoc `@readonly` on class fields and object properties in `@check-jsdoc` files.
+
+Notable bug fixes:
+* Combine all object-restable members when destructuring an intersection with object rest.
+* Fall back to subsequent matching `package.json` `exports` conditions when an earlier condition target (such as an ignored or excluded `"types"` `.d.ts` file) does not resolve.
+
+Library Definitions:
+* Removed the Flow-only `Intl$CollatorOptions`, `Intl$DateTimeFormatOptions`, `Intl$NumberFormatOptions`, `Proxy$traps` and `Proxy$revocable` types. Use `Intl.CollatorOptions`, `Intl.DateTimeFormatOptions`, `Intl.NumberFormatOptions` and `ProxyHandler<T>`.
+
 ### 0.349.0
 
 Likely to cause new Flow errors:
