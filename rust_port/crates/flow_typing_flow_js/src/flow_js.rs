@@ -67,6 +67,7 @@ use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::ArrLiteral;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
+use flow_typing_type::type_::BoundStrategy;
 use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallArg;
 use flow_typing_type::type_::CallArgInner;
@@ -102,6 +103,7 @@ use flow_typing_type::type_::InstTypeInner;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::InstanceTInner;
+use flow_typing_type::type_::IntersectionStrategy;
 use flow_typing_type::type_::LazyHintT;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::LookupAction;
@@ -122,6 +124,7 @@ use flow_typing_type::type_::ObjRest;
 use flow_typing_type::type_::ObjType;
 use flow_typing_type::type_::OptionalIndexedAccessIndex;
 use flow_typing_type::type_::PlaceholderTData;
+use flow_typing_type::type_::PolyStrategy;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PrivateMemberAccess;
 use flow_typing_type::type_::PrivateMemberAction;
@@ -159,9 +162,11 @@ use flow_typing_type::type_::TypeParamInner;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::TypeTKind;
 use flow_typing_type::type_::UnifyCause;
+use flow_typing_type::type_::UnionStrategy;
 use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::UnsoundnessKind;
 use flow_typing_type::type_::UseOp;
+use flow_typing_type::type_::ValueConcretizeOptions;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -807,7 +812,7 @@ impl FlowJs {
         t: &Type,
     ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
         helpers::reached_concrete_types(
-            ConcretizationKind::WholeType,
+            ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
             cx,
             env,
             Some(trace),
@@ -1462,7 +1467,7 @@ impl FlowJs {
         // would let a prefix of the union stand for the entire input.
         helpers::concretize_with(
             None,
-            ConcretizationKind::ValueOperand,
+            ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
             cx,
             env,
             Some(DepthTrace::dummy_trace()),
@@ -1566,7 +1571,7 @@ impl FlowJs {
         }
         let u = ConcretizeTData {
             reason: reason.dupe(),
-            kind: ConcretizationKind::ValueOperand,
+            kind: ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
             use_op: None,
             seen,
             collector: type_collector::TypeCollector::create(),
@@ -2074,8 +2079,12 @@ impl FlowJs {
     ) -> Result<(Type, bool), FlowJsException> {
         let collector = type_collector::TypeCollector::create();
         let reason = reason_of_t(t);
-        let u =
-            helpers::concretization_use(None, ConcretizationKind::ValueOperand, reason, &collector);
+        let u = helpers::concretization_use(
+            None,
+            ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
+            reason,
+            &collector,
+        );
         helpers::flow(
             cx,
             &FlowJsEnv::entry(),

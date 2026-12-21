@@ -1324,7 +1324,7 @@ fn values_of_type<'cx>(
 ) -> Result<(), FlowJsException> {
     for l in concretize_object(
         None,
-        ConcretizationKind::FullValue,
+        ConcretizationKind::Value(ValueConcretizeOptions::FULL),
         cx,
         env,
         Some(trace),

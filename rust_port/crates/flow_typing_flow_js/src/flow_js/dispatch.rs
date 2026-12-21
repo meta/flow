@@ -971,7 +971,7 @@ pub(super) fn get_keys<'cx>(
     }
     let ts = concretize_object(
         Some(use_op.dupe()),
-        ConcretizationKind::FullValue,
+        ConcretizationKind::Value(ValueConcretizeOptions::FULL),
         cx,
         env,
         trace,
@@ -1150,7 +1150,7 @@ pub(super) fn has_own_prop<'cx>(
 ) -> Result<(), FlowJsException> {
     let ts = concretize_object(
         Some(use_op.dupe()),
-        ConcretizationKind::FullValue,
+        ConcretizationKind::Value(ValueConcretizeOptions::FULL),
         cx,
         env,
         Some(trace),
@@ -1573,7 +1573,7 @@ pub(super) fn test_prop<'cx>(
     helpers::for_each_reached_concrete_type(
         data,
         Some(data.use_op.dupe()),
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -1790,7 +1790,7 @@ pub(super) fn set_prop<'cx>(
     helpers::for_each_reached_concrete_type(
         &FlowJs,
         Some(data.use_op.dupe()),
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -2179,7 +2179,7 @@ fn elem_access_in_trace<'cx>(
     helpers::for_each_reached_concrete_type(
         action,
         elem_object_use_op(action, use_op),
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -2767,7 +2767,7 @@ fn elem<'cx>(
     let visitor = ElemKeyVisitor { indexer_key };
     for l in helpers::collect_concrete_types(
         Some(use_op.dupe()),
-        ConcretizationKind::ValueOperand,
+        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
         cx,
         env,
         Some(trace),
@@ -3434,7 +3434,7 @@ fn conditional_type_impl<'cx>(
     helpers::for_each_reached_concrete_type(
         visitor,
         Some(use_op.dupe()),
-        ConcretizationKind::WholeType,
+        ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
         cx,
         env,
         trace,
@@ -3764,8 +3764,13 @@ fn concretize_intersection_members<'cx>(
         let ts = match concretize_where_it_stands(cx, env, trace, member, data, visitor) {
             Ok(ts) => ts,
             Err(FlowJsException::LimitExceeded)
-                if matches!(data.kind, ConcretizationKind::ExhaustiveOperand)
-                    && !env.speculating() =>
+                if matches!(
+                    data.kind,
+                    ConcretizationKind::Value(ValueConcretizeOptions {
+                        intersections: IntersectionStrategy::ConcretizeMembersMixedCutoff,
+                        ..
+                    })
+                ) && !env.speculating() =>
             {
                 let rl = reason_of_t(member);
                 let loc = helpers::pick_recursion_limit_loc(cx, rl, rl);
@@ -4106,7 +4111,7 @@ pub(super) fn specialize<'cx>(
     helpers::for_each_reached_concrete_type(
         spec,
         Some(spec.use_op.dupe()),
-        ConcretizationKind::WholeType,
+        ConcretizationKind::Value(ValueConcretizeOptions::WHOLE),
         cx,
         env,
         trace.unwrap_or_else(DepthTrace::dummy_trace),
@@ -4687,7 +4692,7 @@ pub(super) fn lookup<'cx>(
     helpers::for_each_reached_concrete_type(
         &FlowJs,
         None,
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -5552,7 +5557,7 @@ pub(super) fn method<'cx>(
     helpers::for_each_reached_concrete_type(
         data,
         Some(data.use_op.dupe()),
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -6213,7 +6218,7 @@ pub(super) fn get_prop<'cx>(
     helpers::for_each_reached_concrete_type(
         data,
         Some(data.use_op.dupe()),
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -7514,7 +7519,7 @@ fn for_each_applied_poly<'cx>(
     helpers::for_each_reached_concrete_type(
         &&keep_poly,
         None,
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -7703,7 +7708,7 @@ pub(super) fn react_kit<'cx>(
     };
     for l in concretize_with(
         None,
-        ConcretizationKind::ValueOperand,
+        ConcretizationKind::Value(ValueConcretizeOptions::OPERAND),
         cx,
         env,
         Some(trace),
@@ -7945,7 +7950,7 @@ pub(super) fn call<'cx>(
     helpers::for_each_reached_concrete_type(
         call,
         Some(call.use_op.dupe()),
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -8505,7 +8510,7 @@ pub(super) fn construct<'cx>(
     helpers::for_each_reached_concrete_type(
         ctor,
         Some(ctor.use_op.dupe()),
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,
@@ -9593,8 +9598,36 @@ fn sub_t_prelude<'cx>(
 /// Keep that alternative as unknown: `Enum<T>` and switch case objects concretize members
 /// again, so handing back the application itself would restart the same expansion.
 fn record_enum_cutoff(data: &ConcretizeTData, reason: &Reason) {
-    if matches!(data.kind, ConcretizationKind::ExhaustiveOperand) {
+    if matches!(
+        data.kind,
+        ConcretizationKind::Value(ValueConcretizeOptions {
+            intersections: IntersectionStrategy::ConcretizeMembersMixedCutoff,
+            ..
+        })
+    ) {
         data.collector.add(mixed_t::make(reason.dupe()));
+    }
+}
+
+fn record_value_result(
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    opts: ValueConcretizeOptions,
+) {
+    if env.is_reaching_collector(&u.collector) {
+        if opts.preserve_cycles {
+            if matches!(l.deref(), DefT(_, deref!(EmptyT))) || u.collector.add_if_new(l.dupe()) {
+                env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+            }
+        } else {
+            env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
+        }
+    } else if opts.keep_empty {
+        u.collector.add_including_empty(l.dupe());
+    } else {
+        u.collector.add(l.dupe());
     }
 }
 
@@ -9634,14 +9667,14 @@ fn __flow_impl<'cx>(
         (GenericT(_) | NominalT { .. }, _)
         | (
             ThisInstanceT(_),
-            ConcretizationKind::ShallowInspection | ConcretizationKind::WholeType,
+            ConcretizationKind::ShallowInspection
+            | ConcretizationKind::Value(ValueConcretizeOptions {
+                unions: UnionStrategy::Keep,
+                ..
+            }),
         )
         | (TypeAppT(_), ConcretizationKind::ShallowInspection) => {
             visitor.intercept(cx, env, trace, l, u, &recur)?
-        }
-        // No solve infers a placeholder.
-        (PlaceholderT(data @ deref!(PlaceholderTData { .. })), _) => {
-            handle_placeholder(cx, env, trace, data, u, &recur)?
         }
         _ => false,
     } {
@@ -9679,7 +9712,12 @@ fn __flow_impl<'cx>(
             _,
         ) => {
             if let ConcretizeTData {
-                kind: ConcretizationKind::MatchArg | ConcretizationKind::ShallowInspection,
+                kind:
+                    ConcretizationKind::ShallowInspection
+                    | ConcretizationKind::Value(ValueConcretizeOptions {
+                        preserve_cycles: true,
+                        ..
+                    }),
                 collector,
                 ..
             } = u
@@ -9734,7 +9772,16 @@ fn __flow_impl<'cx>(
         (
             ThisInstanceT(_) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(_))))),
             ConcretizeTData {
-                kind: ConcretizationKind::FullValue,
+                kind: ConcretizationKind::Value(opts),
+                ..
+            },
+        ) if opts.poly == PolyStrategy::KeepPolyAndThis => {
+            record_value_result(env, trace, l, u, *opts);
+        }
+        (
+            ThisInstanceT(_) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(_))))),
+            ConcretizeTData {
+                kind: ConcretizationKind::Value(_),
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9766,7 +9813,7 @@ fn __flow_impl<'cx>(
         (
             OpenT(tvar),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueOperand,
+                kind: ConcretizationKind::Value(_),
                 ..
             },
         ) if tvar.implicit_type_param().is_some()
@@ -9785,7 +9832,12 @@ fn __flow_impl<'cx>(
         (OpenT(tvar), _) => {
             let tvar_id = tvar.id() as i32;
             if let ConcretizeTData {
-                kind: ConcretizationKind::MatchArg | ConcretizationKind::ShallowInspection,
+                kind:
+                    ConcretizationKind::ShallowInspection
+                    | ConcretizationKind::Value(ValueConcretizeOptions {
+                        preserve_cycles: true,
+                        ..
+                    }),
                 seen,
                 collector,
                 ..
@@ -9865,38 +9917,32 @@ fn __flow_impl<'cx>(
         (
             UnionT(..),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ValueOperand
-                    | ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::FullValue
-                    | ConcretizationKind::WholeType,
+                kind: ConcretizationKind::Value(_),
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // Concretizing for the key or the object of an element access, the object of a
-        // private member access, of a property read in a conditional test, of a property write, of
-        // a lookup or of a method call, an index signature key, a conversion to a string, a React
-        // tool, an object
-        // kit tool, a seal of a generic, a repositioning, the check type of a conditional type, the
-        // class of a construction or a call leaves a union to the rules for unions below: an
-        // optional slot is split unless its values are repositioned or resolved whole, the key sets
-        // and evaluations
-        // in a union are resolved first, and the rest of the union is taken as each
-        // of these does.
-        (UnionT(_, urep), data)
-            if !matches!(
-                data.kind,
-                ConcretizationKind::ExpandedHead
-                    | ConcretizationKind::ValueReceiver
-                    | ConcretizationKind::WholeType
-            ) =>
-        {
+        (
+            UnionT(_, urep),
+            ConcretizeTData {
+                kind:
+                    ConcretizationKind::ShallowInspection
+                    | ConcretizationKind::Value(ValueConcretizeOptions {
+                        unions: UnionStrategy::Split,
+                        ..
+                    }),
+                ..
+            },
+        ) => {
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
         (AnnotT(_, t, _), data) => {
             if matches!(
                 data.kind,
-                ConcretizationKind::MatchArg | ConcretizationKind::ShallowInspection
+                ConcretizationKind::ShallowInspection
+                    | ConcretizationKind::Value(ValueConcretizeOptions {
+                        preserve_cycles: true,
+                        ..
+                    })
             ) && env.is_reaching_collector(&data.collector)
                 && let OpenT(tvar) = t.deref()
             {
@@ -9928,14 +9974,21 @@ fn __flow_impl<'cx>(
         // ******************
 
         // The values of an optional slot: `undefined` and the slot's type flow on their own,
-        // except where the values are repositioned or resolved whole, meet a type-level `keyof`,
-        // or meet a conditional type that does not distribute over them.
-        (UnionT(_, rep), _)
-            if !matches!(
-                u.kind,
-                ConcretizationKind::ExpandedHead | ConcretizationKind::WholeType
-            ) && rep.union_kind() == union_rep::UnionKind::OptionalKind =>
-        {
+        // except where the values are repositioned or resolved whole (`UnionStrategy::Keep`).
+        (
+            UnionT(_, rep),
+            ConcretizeTData {
+                kind:
+                    ConcretizationKind::Value(ValueConcretizeOptions {
+                        unions:
+                            UnionStrategy::SplitOptionalOnly
+                            | UnionStrategy::KeepLiteralUnion
+                            | UnionStrategy::KeepDirectEnumUnion,
+                        ..
+                    }),
+                ..
+            },
+        ) if rep.union_kind() == union_rep::UnionKind::OptionalKind => {
             for t in rep.members_iter() {
                 rec_flow(cx, env, trace, (t, u))?;
             }
@@ -9982,19 +10035,18 @@ fn __flow_impl<'cx>(
                 );
                 seen.pop_expanding_type_app();
                 result?;
-            } else if matches!(u.kind, ConcretizationKind::MatchArg) {
+            } else if matches!(
+                u.kind,
+                ConcretizationKind::Value(ValueConcretizeOptions {
+                    preserve_cycles: true,
+                    ..
+                })
+            ) {
                 env.add_reached_type(&u.collector, l.dupe(), trace, u.use_op.dupe());
             } else {
                 record_enum_cutoff(u, reason_tapp);
             }
         }
-        (
-            DefT(_, deref!(ClassT(deref!(ThisInstanceT(..))))),
-            ConcretizeTData {
-                kind: ConcretizationKind::WholeType,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             TypeAppT(
                 deref!(TypeAppTData {
@@ -10045,7 +10097,12 @@ fn __flow_impl<'cx>(
                     expanding_type_app: Some(l.dupe()),
                 }));
             } else if let ConcretizeTData {
-                kind: ConcretizationKind::MatchArg | ConcretizationKind::ShallowInspection,
+                kind:
+                    ConcretizationKind::ShallowInspection
+                    | ConcretizationKind::Value(ValueConcretizeOptions {
+                        preserve_cycles: true,
+                        ..
+                    }),
                 collector,
                 ..
             } = u
@@ -10073,7 +10130,7 @@ fn __flow_impl<'cx>(
         (
             NamespaceT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
+                kind: ConcretizationKind::Value(_),
                 use_op: Some(_),
                 ..
             },
@@ -10135,7 +10192,7 @@ fn __flow_impl<'cx>(
         (
             KeysT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::FullValue,
+                kind: ConcretizationKind::Value(_),
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -10155,65 +10212,51 @@ fn __flow_impl<'cx>(
             }
         }
 
-        // In general, typechecking is monotonic in the sense that more constraints
-        // produce more errors. However, sometimes we may want to speculatively try
-        // out constraints, backtracking if they produce errors (and removing the
-        // errors produced). This is useful to typecheck union types and
-        // intersection types: see below.
-        // NOTE: It is important that any def type that simplifies to a union or
-        // intersection of other def types be processed before we process unions
-        // and intersections: otherwise we may get spurious errors.
-
         // ********************************
         // * union and intersection types *
         // ********************************
         (UnionT(reason, rep), _)
             if resolve_union_if_resolvable(cx, env, trace, (l, reason, rep), u, &recur)? => {}
         (
-            UnionT(..),
-            ConcretizeTData {
-                kind: ConcretizationKind::WholeType,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // A union of literals of one kind can report one failure for the whole union.
-        (
             UnionT(_, rep),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                collector,
+                kind: ConcretizationKind::Value(opts),
                 ..
             },
-        ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        (UnionT(_, rep), _) => {
-            flow_all_in_union(cx, env, trace, rep, u)?;
-        }
+        ) => match opts.unions {
+            UnionStrategy::Keep | UnionStrategy::SplitOptionalOnly => {
+                record_value_result(env, trace, l, u, *opts);
+            }
+            UnionStrategy::KeepLiteralUnion if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) =>
+            {
+                record_value_result(env, trace, l, u, *opts);
+            }
+            UnionStrategy::KeepDirectEnumUnion if rep.is_direct_enum_with_tag() => {
+                record_value_result(env, trace, l, u, *opts);
+            }
+            _ => {
+                flow_all_in_union(cx, env, trace, rep, u)?;
+            }
+        },
 
-        // An intersection that needs no work here reaches the operation's usual stop as written.
-        // For example, a call tries the original overloads and `match` retains them for bindings.
+        // Intersections are either kept whole (`IntersectionStrategy::Keep`) for callers that
+        // speculate or iterate over overloads (e.g. `try_intersection_members`), or concretized
+        // member-by-member in place.
         (
             IntersectionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueOperand | ConcretizationKind::FullValue,
+                kind: ConcretizationKind::Value(opts),
                 ..
             },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // These traversals concretize the members in place unless the caller took the intersection above.
+        ) if opts.intersections != IntersectionStrategy::Keep
+            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             IntersectionT(r, rep),
             data @ ConcretizeTData {
-                kind:
-                    ConcretizationKind::ExhaustiveOperand
-                    | ConcretizationKind::ValueOperand
-                    | ConcretizationKind::FullValue,
+                kind: ConcretizationKind::Value(opts),
                 ..
             },
-        ) => {
+        ) if opts.intersections != IntersectionStrategy::Keep => {
             if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data, visitor)?
             {
                 data.collector.add(t);
@@ -10232,37 +10275,23 @@ fn __flow_impl<'cx>(
         // ***************************************
         // * generic function may be specialized *
         // ***************************************
-
-        // A caller can keep or instantiate a polymorphic definition or inspect
-        // a placeholder's bound before collecting it.
-        (
-            DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(_))))) | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueOperand,
-                ..
-            },
-        )
-        | (
-            DefT(_, deref!(PolyT(_))) | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::FullValue,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-
-        // The rules below are hit when a polymorphic type appears outside a
-        // type application expression - i.e. not followed by a type argument list
-        // delimited by angle brackets.
-        // We want to require full expressions in type positions like annotations,
-        // but allow use of polymorphically-typed values - for example, in class
-        // extends clauses and at function call sites - without explicit type
-        // arguments, since typically they're easily inferred from context.
-        //
-        // Calls, constructions, sealing and repositioning keep polymorphic definitions intact.
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver | ConcretizationKind::WholeType,
+                kind: ConcretizationKind::Value(opts),
+                ..
+            },
+        ) if matches!(
+            opts.poly,
+            PolyStrategy::KeepPoly | PolyStrategy::KeepPolyAndThis
+        ) =>
+        {
+            record_value_result(env, trace, l, u, *opts);
+        }
+        (
+            DefT(_, deref!(PolyT(_))) | PlaceholderT(_),
+            ConcretizeTData {
+                kind: ConcretizationKind::Value(_),
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -10286,7 +10315,7 @@ fn __flow_impl<'cx>(
                 t.dupe(),
             );
             // Nothing solves the type arguments for a use other than a call, so they are the
-            // bounds of the type parameters, as for the statics of a polymorphic class above.
+            // bounds of the type parameters.
             let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &poly_t.1)
                 .into_iter()
                 .map(|t| (t, None))
@@ -10328,32 +10357,31 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(InstanceT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::WholeType,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // Stop before following opaque upper bounds, statics or generic bounds.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::WholeType,
+                kind:
+                    ConcretizationKind::Value(ValueConcretizeOptions {
+                        bounds: BoundStrategy::Keep,
+                        ..
+                    }),
                 collector,
                 ..
             },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-
-        // Collect the operand before following opaque upper bounds, statics, or generic bounds.
+        ) if env.is_reaching_collector(collector)
+            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
+        // Stop before following opaque upper bounds, generic bounds, or restrictive placeholders.
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ValueOperand,
-                collector,
+                kind:
+                    ConcretizationKind::Value(
+                        opts @ ValueConcretizeOptions {
+                            bounds: BoundStrategy::Keep,
+                            ..
+                        },
+                    ),
                 ..
             },
         ) => {
-            collector.add(l.dupe());
+            record_value_result(env, trace, l, u, *opts);
         }
 
         // ***********************
@@ -10384,40 +10412,11 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ExhaustiveOperand | ConcretizationKind::FullValue,
-                collector,
+                kind: ConcretizationKind::Value(opts),
                 ..
             },
         ) => {
-            collector.add(l.dupe());
-        }
-        // *********
-        // * Match *
-        // *********
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::MatchArg,
-                collector,
-                ..
-            },
-        ) => {
-            // An explicit bottom proves an empty domain. A cutoff that reached nothing does not.
-            if matches!(l.deref(), DefT(_, deref!(EmptyT))) || collector.add_if_new(l.dupe()) {
-                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-            }
-        }
-        // A call goes on with the rest of its callees where they were reached (`call`), and a
-        // lookup with every other type where it was reached (see `lookup_at`).
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ValueReceiver,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
+            record_value_result(env, trace, l, u, *opts);
         }
     }
     Ok(None)

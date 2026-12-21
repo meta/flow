@@ -6318,46 +6318,182 @@ pub struct ObjRest {
     pub strictness_kind: TypeStrictnessKind,
 }
 
+/// How a `ConcretizationKind::Value` traversal handles `UnionT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum UnionStrategy {
+    /// Leave non-resolvable unions intact for the caller.
+    Keep,
+    /// Split only `OptionalKind` slots, keeping all other unions intact.
+    SplitOptionalOnly,
+    /// Split all unions into their members.
+    Split,
+    /// Split all unions except homogeneous multi-member literal unions (`check_enum_with_tag`),
+    /// which stay whole for single-error reporting on receivers.
+    KeepLiteralUnion,
+    /// Split all unions except direct enum/literal unions (`is_direct_enum_with_tag`).
+    KeepDirectEnumUnion,
+}
+
+/// How a `ConcretizationKind::Value` traversal handles `IntersectionT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum IntersectionStrategy {
+    /// Leave `IntersectionT` intact for the caller to process (e.g. via `try_intersection_members`,
+    /// `speculation_kit::try_*_intersection`, or member iteration).
+    Keep,
+    /// Concretize each member in place (flattening nested intersections and cutting off cycles).
+    ConcretizeMembers,
+    /// Like `ConcretizeMembers`, substituting `mixed` on any cycle or non-speculative recursion
+    /// limit cutoff (for exhaustiveness checking).
+    ConcretizeMembersMixedCutoff,
+}
+
+/// How a `ConcretizationKind::Value` traversal handles `GenericT`, non-local `NominalT.upper_t`,
+/// and restrictive `PlaceholderT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum BoundStrategy {
+    /// Stop before following generic bounds, opaque `upper_t`, or restrictive placeholders.
+    Keep,
+    /// Follow generic bounds, opaque `upper_t` (with cycle guards), and restrictive placeholders.
+    Follow,
+    /// Keep bounded identities via `handle_bounded` (for `match` exhaustiveness & refinement),
+    /// while still following non-bounded opaque `upper_t` and restrictive placeholders.
+    KeepIdentity,
+}
+
+/// How a `ConcretizationKind::Value` traversal handles unapplied `PolyT`, `ThisInstanceT`, and
+/// `ClassT(ThisInstanceT)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PolyStrategy {
+    /// Instantiate `PolyT` with param upper bounds and fix `ThisInstanceT`/`ClassT(ThisInstanceT)`.
+    InstantiateWithBounds,
+    /// Keep `PolyT` intact; still fix `ThisInstanceT` and `ClassT(ThisInstanceT)`.
+    KeepPoly,
+    /// Keep `PolyT`, `ThisInstanceT`, and `ClassT(ThisInstanceT)` intact.
+    KeepPolyAndThis,
+}
+
+/// Explicit Category 4 (case-by-case) strategies for `ConcretizationKind::Value`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ValueConcretizeOptions {
+    pub unions: UnionStrategy,
+    pub intersections: IntersectionStrategy,
+    pub bounds: BoundStrategy,
+    pub poly: PolyStrategy,
+    pub keep_empty: bool,
+    pub preserve_cycles: bool,
+}
+
+impl ValueConcretizeOptions {
+    /// Keep unions, intersections, bounded identities, and `empty` whole alongside their expansion
+    /// scope and depth.
+    pub const WHOLE: Self = Self {
+        unions: UnionStrategy::Keep,
+        intersections: IntersectionStrategy::Keep,
+        bounds: BoundStrategy::Keep,
+        poly: PolyStrategy::InstantiateWithBounds,
+        keep_empty: true,
+        preserve_cycles: false,
+    };
+
+    /// Split unions and concretize intersection members in place; stop before following opaque
+    /// `upper_t`, generic bounds, or restrictive placeholders.
+    pub const OPERAND: Self = Self {
+        unions: UnionStrategy::Split,
+        intersections: IntersectionStrategy::ConcretizeMembers,
+        bounds: BoundStrategy::Keep,
+        poly: PolyStrategy::InstantiateWithBounds,
+        keep_empty: false,
+        preserve_cycles: false,
+    };
+
+    /// Split unions, concretize intersection members in place, and follow opaque `upper_t`,
+    /// generic bounds, and restrictive placeholders.
+    pub const FULL: Self = Self {
+        unions: UnionStrategy::Split,
+        intersections: IntersectionStrategy::ConcretizeMembers,
+        bounds: BoundStrategy::Follow,
+        poly: PolyStrategy::InstantiateWithBounds,
+        keep_empty: false,
+        preserve_cycles: false,
+    };
+
+    /// Like `FULL`, but substitute `mixed` on any cycle or non-speculative intersection recursion
+    /// limit cutoff (for exhaustiveness checking).
+    pub const EXHAUSTIVE: Self = Self {
+        intersections: IntersectionStrategy::ConcretizeMembersMixedCutoff,
+        ..Self::FULL
+    };
+
+    /// Operation receiver for field, element, lookup, call, construction, method, and object-rest
+    /// operations: follows bounds while keeping intersections and homogeneous literal unions whole.
+    pub const RECEIVER: Self = Self {
+        unions: UnionStrategy::KeepLiteralUnion,
+        intersections: IntersectionStrategy::Keep,
+        bounds: BoundStrategy::Follow,
+        poly: PolyStrategy::InstantiateWithBounds,
+        keep_empty: false,
+        preserve_cycles: false,
+    };
+
+    /// Split unions while keeping bounded identities, intersections, cycles, and explicit `empty`
+    /// intact for `match` exhaustiveness and binding refinement.
+    pub const MATCH_ARG: Self = Self {
+        unions: UnionStrategy::Split,
+        intersections: IntersectionStrategy::Keep,
+        bounds: BoundStrategy::KeepIdentity,
+        poly: PolyStrategy::InstantiateWithBounds,
+        keep_empty: true,
+        preserve_cycles: true,
+    };
+
+    pub const fn with_unions(self, unions: UnionStrategy) -> Self {
+        Self { unions, ..self }
+    }
+
+    pub const fn with_intersections(self, intersections: IntersectionStrategy) -> Self {
+        Self {
+            intersections,
+            ..self
+        }
+    }
+
+    pub const fn with_bounds(self, bounds: BoundStrategy) -> Self {
+        Self { bounds, ..self }
+    }
+
+    pub const fn with_poly(self, poly: PolyStrategy) -> Self {
+        Self { poly, ..self }
+    }
+
+    pub const fn with_keep_empty(self, keep_empty: bool) -> Self {
+        Self { keep_empty, ..self }
+    }
+}
+
 /// How far `__flow_impl` concretizes a lower bound, ordered from shallowest to deepest.
+///
+/// Types fall into four conceptual layers:
+/// 1. Base types (primitives, objects, instances, arrays, functions, classes, components, prototypes,
+///    template literals, renders): never coerced by `__flow_impl`; callers use shared view helpers.
+/// 2. Always-concretized indirections (`OpenT`, `AnnotT`, `NullProtoT`).
+/// 3. Almost-always-concretized indirections (`EvalT`, `TypeAppT`/`ThisTypeAppT`, `NamespaceT`,
+///    local opaques, `KeysT`), controlled by the four peel levels below.
+/// 4. Case-by-case structural types (`UnionT`, `IntersectionT`, `GenericT`/`NominalT`, `PolyT`/
+///    `ThisInstanceT`, `EmptyT`), controlled explicitly by [`ValueConcretizeOptions`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConcretizationKind {
     /// Stop after resolving `OpenT` and `EvalT`, without expanding annotations, applications,
-    /// `this`, unions, or intersections. A resumable traversal hands implicit arguments and
-    /// bounded types back to its caller; a collected result follows implicit arguments and
-    /// waits for a non-concrete bound, retaining `empty`.
+    /// `this`, unions, or intersections.
     EvalHead,
-    /// Stop after peeling annotations and expanding `TypeAppT`/`ThisTypeAppT` (unless the
-    /// visitor stops before applications), leaving namespaces, abstract `this`, and unions
-    /// for the caller while the expansions are still active.
+    /// Stop after peeling annotations and expanding `TypeAppT`/`ThisTypeAppT`, leaving namespaces,
+    /// abstract `this`, and unions for the caller while the expansions are still active.
     ExpandedHead,
     /// Stop after unwrapping namespaces (preserving TS enum namespaces), local opaques, and
-    /// `KeysT`, keeping active tvar and `TypeAppT` cycles intact for shallow inspection.
+    /// `KeysT`, keeping active tvar, `EvalT`, and `TypeAppT` cycles intact for shallow inspection.
     ShallowInspection,
-    /// Stop after `PolyT` and `ClassT(ThisInstanceT)`, keeping unions, intersections,
-    /// bounded identities, and `empty` whole alongside their expansion scope and depth.
-    /// Callers choose whether to split unions, keep polymorphic definitions, follow bounds,
-    /// or concretize supers.
-    WholeType,
-    /// Split unions and concretize intersection members in place; stop before following opaque
-    /// `upper_t`, converting values to statics, or unwrapping generic bounds.
-    ValueOperand,
-    /// Like `ValueOperand`, but also follow opaque `upper_t`, generic, and restrictive placeholder
-    /// bounds and substitute `mixed` on any cycle or non-speculative intersection recursion-limit
-    /// cutoff; stop before `RendersT` and prototype builtins.
-    ExhaustiveOperand,
-    /// Split unions and unwrap prototype builtins and structural `RendersT`, keeping bounded
-    /// identities, intersections, nominal/intrinsic `RendersT`, cycles, and explicit `empty`
-    /// intact for `match` exhaustiveness and binding refinement.
-    MatchArg,
-    /// Split unions, concretize intersection members in place, and follow statics, generic
-    /// bounds, `RendersT`, prototype builtins, and template literals; stop before
-    /// receiver-only array, primitive, and deep-read-only conversions.
-    FullValue,
-    /// Full operation receiver for field, element, lookup, call, construction, method, and
-    /// object-rest operations: includes deep-read-only collections, array/primitive boxing,
-    /// `MixedFunction`, and `ReactAbstractComponentT`, keeping intersections and optimized
-    /// literal unions whole where reached.
-    ValueReceiver,
+    /// Full Category 2 + Category 3 concretization with explicit Category 4 strategies for unions,
+    /// intersections, bounds, polymorphism, `empty`, and cycles.
+    Value(ValueConcretizeOptions),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -12749,12 +12885,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::EvalHead => "ConcretizeT EvalHead".to_string(),
         ConcretizationKind::ExpandedHead => "ConcretizeT ExpandedHead".to_string(),
         ConcretizationKind::ShallowInspection => "ConcretizeT ShallowInspection".to_string(),
-        ConcretizationKind::WholeType => "ConcretizeT WholeType".to_string(),
-        ConcretizationKind::ValueOperand => "ConcretizeT ValueOperand".to_string(),
-        ConcretizationKind::ExhaustiveOperand => "ConcretizeT ExhaustiveOperand".to_string(),
-        ConcretizationKind::MatchArg => "ConcretizeT MatchArg".to_string(),
-        ConcretizationKind::FullValue => "ConcretizeT FullValue".to_string(),
-        ConcretizationKind::ValueReceiver => "ConcretizeT ValueReceiver".to_string(),
+        ConcretizationKind::Value(_) => "ConcretizeT Value".to_string(),
     }
 }
 

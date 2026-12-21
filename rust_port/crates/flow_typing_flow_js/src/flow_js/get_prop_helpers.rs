@@ -467,7 +467,7 @@ pub(super) fn private_member_access<'cx>(
     for_each_reached_concrete_type(
         visitor,
         Some(access.use_op.dupe()),
-        ConcretizationKind::ValueReceiver,
+        ConcretizationKind::Value(ValueConcretizeOptions::RECEIVER),
         cx,
         env,
         trace,

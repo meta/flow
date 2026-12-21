@@ -1678,7 +1678,12 @@ fn check_against_super_type<'cx>(
     }
     let trace = DepthTrace::unit_trace();
     let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, ConcretizationKind::FullValue, reason, &collector);
+    let u = concretization_use(
+        None,
+        ConcretizationKind::Value(ValueConcretizeOptions::FULL),
+        reason,
+        &collector,
+    );
     let visitor = SuperVisitor {
         members: std::cell::RefCell::new(Vec::new()),
     };
