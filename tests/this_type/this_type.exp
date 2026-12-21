@@ -866,6 +866,15 @@ Unexpected use of `this` type. [illegal-this]
                            ^^^^
 
 
+Error -------------------------------------------------------------------------------------------- utility-type.js:12:19
+
+Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   12|     baz: Readonly<this>,
+                         ^^^^ [1]
+
+
 Error -------------------------------------------------------------------------------------------- utility-type.js:24:23
 
 Cannot assign `this.m()` to `m` because `Foo3` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -909,4 +918,4 @@ References:
 
 
 
-Found 70 errors
+Found 71 errors

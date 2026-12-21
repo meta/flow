@@ -308,5 +308,245 @@ References:
                        ^ [1]
 
 
+Error ------------------------------------------------------------------------------------------------- readonly.js:9:40
 
-Found 23 errors
+Cannot use `T` [1] in an input position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:9:40
+   9| type BadPair<out T> = Readonly<Pair<T, T>>; // error on second T, not first T
+                                             ^
+
+References:
+   readonly.js:9:18
+   9| type BadPair<out T> = Readonly<Pair<T, T>>; // error on second T, not first T
+                       ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:12:59
+
+Cannot use `T` [1] in an output position because `T` [1] is expected to occur only in input positions.
+[incompatible-variance]
+
+   readonly.js:12:59
+   12| type BadWrapUnion<in T> = Readonly<WrapUnion<{readonly a: T}>>; // 1 error on T, no duplicate
+                                                                 ^
+
+References:
+   readonly.js:12:22
+   12| type BadWrapUnion<in T> = Readonly<WrapUnion<{readonly a: T}>>; // 1 error on T, no duplicate
+                            ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:13:53
+
+Cannot use `T` [1] in an input/output position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:13:53
+   13| type BadWrapMutable<out T> = Readonly<WrapUnion<{a: T}>>; // error on T: x.a is mutable
+                                                           ^
+
+References:
+   readonly.js:13:25
+   13| type BadWrapMutable<out T> = Readonly<WrapUnion<{a: T}>>; // error on T: x.a is mutable
+                               ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:17:41
+
+Cannot use `T` [1] in an input position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:17:41
+   17| type BadId<out T> = Readonly<Id<{f: (x: T) => void}>>; // error on T
+                                               ^
+
+References:
+   readonly.js:17:16
+   17| type BadId<out T> = Readonly<Id<{f: (x: T) => void}>>; // error on T
+                      ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:24:47
+
+Cannot use `T` [1] in an input/output position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:24:47
+   24| type BadDefault<out T> = Readonly<WithDefault<T>>; // error on T
+                                                     ^
+
+References:
+   readonly.js:24:21
+   24| type BadDefault<out T> = Readonly<WithDefault<T>>; // error on T
+                           ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:41:42
+
+Cannot use `T` [1] in an input position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:41:42
+   41| type BadContra<out T> = (x: Readonly<{a: T}>) => void; // error on T
+                                                ^
+
+References:
+   readonly.js:41:20
+   41| type BadContra<out T> = (x: Readonly<{a: T}>) => void; // error on T
+                          ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:42:41
+
+Cannot use `T` [1] in an input/output position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:42:41
+   42| type BadBox<out T> = {box: Readonly<{a: T}>}; // error on T
+                                               ^
+
+References:
+   readonly.js:42:17
+   42| type BadBox<out T> = {box: Readonly<{a: T}>}; // error on T
+                       ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:43:33
+
+Cannot use `T` [1] in an output position because `T` [1] is expected to occur only in input positions.
+[incompatible-variance]
+
+   readonly.js:43:33
+   43| type BadBareIn<in T> = Readonly<T>; // error on T
+                                       ^
+
+References:
+   readonly.js:43:19
+   43| type BadBareIn<in T> = Readonly<T>; // error on T
+                         ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:44:39
+
+Cannot use `T` [1] in an input position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:44:39
+   44| type BadBareOut<out T> = (x: Readonly<T>) => void; // error on T
+                                             ^
+
+References:
+   readonly.js:44:21
+   44| type BadBareOut<out T> = (x: Readonly<T>) => void; // error on T
+                           ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:49:35
+
+Cannot use `T` [1] in an input position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:49:35
+   49|   type BadShadow<out T> = NoInfer<T>; // error: local NoInfer must not shadow TypeAppT
+                                         ^
+
+References:
+   readonly.js:49:22
+   49|   type BadShadow<out T> = NoInfer<T>; // error: local NoInfer must not shadow TypeAppT
+                            ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:52:55
+
+Cannot use `T` [1] in an output position because `T` [1] is expected to occur only in input positions.
+[incompatible-variance]
+
+   readonly.js:52:55
+   52| type BadWriteOnlyTuple<in T> = Readonly<[writeonly a: T]>; // error: Readonly keeps tuple element readable
+                                                             ^
+
+References:
+   readonly.js:52:27
+   52| type BadWriteOnlyTuple<in T> = Readonly<[writeonly a: T]>; // error: Readonly keeps tuple element readable
+                                 ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:54:44
+
+Cannot use `T` [1] in an output position because `T` [1] is expected to occur only in input positions.
+[incompatible-variance]
+
+   readonly.js:54:44
+   54| type BadIdArr<in T> = Readonly<IdArr<Array<T>>>; // error
+                                                  ^
+
+References:
+   readonly.js:54:18
+   54| type BadIdArr<in T> = Readonly<IdArr<Array<T>>>; // error
+                        ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:56:50
+
+Cannot use `T` [1] in an output position because `T` [1] is expected to occur only in input positions.
+[incompatible-variance]
+
+   readonly.js:56:50
+   56| type BadMyPartial<in T> = Readonly<MyPartial<{a: T}>>; // error
+                                                        ^
+
+References:
+   readonly.js:56:22
+   56| type BadMyPartial<in T> = Readonly<MyPartial<{a: T}>>; // error
+                            ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:57:52
+
+Cannot use `T` [1] in an output position because `T` [1] is expected to occur only in input positions.
+[incompatible-variance]
+
+   readonly.js:57:52
+   57| type BadDirectPartial<in T> = Readonly<Partial<{a: T}>>; // error
+                                                          ^
+
+References:
+   readonly.js:57:26
+   57| type BadDirectPartial<in T> = Readonly<Partial<{a: T}>>; // error
+                                ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:59:49
+
+Cannot use `T` [1] in an input/output position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:59:49
+   59| type BadWrapMapped<out T> = Readonly<WrapMapped<T>>; // error: nested.a is mutable
+                                                       ^
+
+References:
+   readonly.js:59:24
+   59| type BadWrapMapped<out T> = Readonly<WrapMapped<T>>; // error: nested.a is mutable
+                              ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ readonly.js:61:55
+
+Cannot use `T` [1] in an input/output position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   readonly.js:61:55
+   61| type BadNoInferIndexer<out T> = NoInfer<{[k: KeyStr]: T}>; // error
+                                                             ^
+
+References:
+   readonly.js:61:28
+   61| type BadNoInferIndexer<out T> = NoInfer<{[k: KeyStr]: T}>; // error
+                                  ^ [1]
+
+
+
+Found 39 errors

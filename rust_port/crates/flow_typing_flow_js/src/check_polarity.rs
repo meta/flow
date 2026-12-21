@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
@@ -16,7 +17,10 @@ use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
+use flow_common::subst_name::OpKind;
 use flow_common::subst_name::SubstName;
+use flow_common::subst_name::SubstNameInner;
+use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast;
 use flow_parser::ast_visitor;
@@ -27,6 +31,7 @@ use flow_typing_errors::error_message::EPolarityMismatchData;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
+use flow_typing_flow_common::type_subst;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_;
 use flow_typing_type::type_::ArrType;
@@ -61,6 +66,7 @@ use flow_typing_type::type_::TypeTKind;
 use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::eval;
+use flow_typing_type::type_::nominal;
 use flow_typing_type::type_util::reason_of_t;
 
 use crate::distribute_union_intersection;
@@ -218,11 +224,18 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
         &mut self,
         tparams: &BTreeMap<SubstName, TParamInfo>,
         pol: Polarity,
+        readonly: bool,
         id: &ast::types::generic::Identifier<ALoc, (ALoc, Type)>,
         targs: Option<&ast::types::TypeArgs<ALoc, (ALoc, Type)>>,
     ) -> Result<(), FlowJsException> {
         if let Some(targs) = targs {
-            self.check_app(tparams, pol, generic_id_type(id), &targs.arguments)?;
+            self.check_app(
+                tparams,
+                pol,
+                readonly,
+                generic_id_type(id),
+                &targs.arguments,
+            )?;
         }
         Ok(())
     }
@@ -237,6 +250,7 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                 self.check_generic_app(
                     tparams,
                     Polarity::Positive,
+                    false,
                     &iface.id,
                     iface.targs.as_ref(),
                 )?;
@@ -421,34 +435,38 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                     }
                     match &np.value {
                         ast::types::object::PropertyValue::Init(Some(v)) => {
-                            let eff = if np.method {
+                            let variance = ast_variance(np.variance.as_ref());
+                            if readonly && !np.method && variance == Polarity::Negative {
+                                continue;
+                            }
+                            let eff = if np.method || readonly {
                                 pol
-                            } else if readonly {
-                                Polarity::Positive
                             } else {
-                                Polarity::mult(
-                                    pol,
-                                    slot_polarity(ast_variance(np.variance.as_ref()), strictness),
-                                )
+                                Polarity::mult(pol, slot_polarity(variance, strictness))
                             };
                             self.check_type(tparams, eff, false, v)?;
                         }
                         ast::types::object::PropertyValue::Init(None) => {}
-                        ast::types::object::PropertyValue::Get(_, f)
-                        | ast::types::object::PropertyValue::Set(_, f) => {
+                        ast::types::object::PropertyValue::Get(_, f) => {
                             self.check_fn_type(tparams, pol, f)?;
+                        }
+                        ast::types::object::PropertyValue::Set(_, f) => {
+                            if !readonly {
+                                self.check_fn_type(tparams, pol, f)?;
+                            }
                         }
                     }
                 }
                 ast::types::object::Property::Indexer(idx) => {
                     self.check_type(tparams, Polarity::Neutral, false, &idx.key)?;
+                    let variance = ast_variance(idx.variance.as_ref());
+                    if readonly && variance == Polarity::Negative {
+                        continue;
+                    }
                     let eff = if readonly {
-                        Polarity::Positive
+                        pol
                     } else {
-                        Polarity::mult(
-                            pol,
-                            slot_polarity(ast_variance(idx.variance.as_ref()), strictness),
-                        )
+                        Polarity::mult(pol, slot_polarity(variance, strictness))
                     };
                     self.check_type(tparams, eff, false, &idx.value)?;
                 }
@@ -474,12 +492,14 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                     if let Some(nt) = &mt.name_type {
                         self.check_type(&scoped, Polarity::Neutral, false, nt)?;
                     }
-                    self.check_type(
-                        &scoped,
-                        Polarity::mult(pol, Polarity::Positive),
-                        false,
-                        &mt.prop_type,
-                    )?;
+                    let is_writeonly = ast_variance(mt.variance.as_ref()) == Polarity::Negative
+                        && !matches!(
+                            mt.variance_op,
+                            Some(ast::types::object::MappedTypeVarianceOp::Remove)
+                        );
+                    if !is_writeonly {
+                        self.check_type(&scoped, pol, false, &mt.prop_type)?;
+                    }
                 }
                 ast::types::object::Property::SpreadProperty(_)
                 | ast::types::object::Property::MappedType(_)
@@ -494,6 +514,7 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
         &mut self,
         tparams: &BTreeMap<SubstName, TParamInfo>,
         pol: Polarity,
+        readonly: bool,
         callee: &Type,
         targs: &[ast::types::Type<ALoc, (ALoc, Type)>],
     ) -> Result<(), FlowJsException> {
@@ -526,15 +547,28 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                 };
                 match l.deref() {
                     TypeInner::DefT(_, d) => {
-                        if let DefTInner::PolyT(
-                            deref!(PolyTData {
-                                tparams: tps,
-                                strictness_kind,
-                                ..
-                            }),
-                        ) = d.deref()
-                        {
-                            return check_tps(&mut sub, tps, *strictness_kind);
+                        if let DefTInner::PolyT(poly) = d.deref() {
+                            if readonly
+                                && let Some(ro_pols) = poly_readonly_tparam_polarities(
+                                    sub.cx,
+                                    sub.env,
+                                    poly,
+                                    targs.len(),
+                                )?
+                            {
+                                for (tp_pol, targ) in ro_pols.into_iter().zip(targs.iter()) {
+                                    if let Some((tp_pol, still_ro)) = tp_pol {
+                                        sub.check_type(
+                                            tparams,
+                                            Polarity::mult(pol, tp_pol),
+                                            still_ro,
+                                            targ,
+                                        )?;
+                                    }
+                                }
+                                return Ok(());
+                            }
+                            return check_tps(&mut sub, &poly.tparams, poly.strictness_kind);
                         }
                         if matches!(d.deref(), DefTInner::InstanceT(_)) {
                             let concretize = |cx: &mut Context<'_>, t: &Type| {
@@ -586,93 +620,6 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
         )
     }
 
-    fn check_readonly(
-        &mut self,
-        tparams: &BTreeMap<SubstName, TParamInfo>,
-        pol: Polarity,
-        readonly_t: &Type,
-        arg: &ast::types::Type<ALoc, (ALoc, Type)>,
-    ) -> Result<(), FlowJsException> {
-        let ro_pol = match pol {
-            Polarity::Neutral => Polarity::Positive,
-            p => p,
-        };
-        let is_syntactic = match arg.deref() {
-            ast::types::TypeInner::Object { .. }
-            | ast::types::TypeInner::Tuple { .. }
-            | ast::types::TypeInner::Array { .. }
-            | ast::types::TypeInner::Interface { .. }
-            | ast::types::TypeInner::Union { .. }
-            | ast::types::TypeInner::Intersection { .. }
-            | ast::types::TypeInner::Nullable { .. }
-            | ast::types::TypeInner::ReadOnly { .. } => true,
-            ast::types::TypeInner::Generic {
-                loc: (_, inner_t),
-                inner,
-            } if inner.targs.is_some() => {
-                matches!(inner_t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::ArrT(_)))
-                    || matches!(
-                        inner_t.deref(),
-                        TypeInner::EvalT { defer_use_t, .. }
-                            if matches!(defer_use_t.deref(), type_::TypeDestructorTInner(_, _, d) if matches!(d.deref(), Destructor::ReadOnlyType))
-                    )
-            }
-            _ => false,
-        };
-        if is_syntactic {
-            return self.check_type(tparams, ro_pol, true, arg);
-        }
-        // Non-syntactic `Readonly<Alias<T>>`: evaluate `ReadOnlyType` to inspect
-        // the resulting variance, anchoring any mismatch at the AST loc inside `arg`.
-        let concrete_types = FlowJs::possible_concrete_types_for_inspection_with_env(
-            self.cx,
-            self.env,
-            None,
-            reason_of_t(readonly_t),
-            readonly_t,
-        )?;
-        let ast_locs = collect_tparam_ast_locs(tparams, arg);
-        let fallback_loc = arg.loc().0.dupe();
-        let tparams_for_impl: BTreeMap<SubstName, TypeParam> = tparams
-            .iter()
-            .map(|(k, v)| {
-                let reason = flow_common::reason::mk_reason(
-                    flow_common::reason::VirtualReasonDesc::RType(v.name.dupe()),
-                    v.loc.dupe(),
-                );
-                (
-                    k.dupe(),
-                    TypeParam::new(TypeParamInner {
-                        reason: reason.dupe(),
-                        name: SubstName::name(v.name.dupe()),
-                        bound: type_::mixed_t::why(reason),
-                        polarity: Some(v.polarity),
-                        default: None,
-                        is_this: v.is_this,
-                        is_const: false,
-                        recursive: false,
-                    }),
-                )
-            })
-            .collect();
-        let mut seen = CheckSeen {
-            seen: HashSet::new(),
-            loc_map: Some((&ast_locs, &fallback_loc)),
-        };
-        for ct in &concrete_types {
-            check_polarity_impl(
-                self.cx,
-                self.env,
-                None,
-                &mut seen,
-                &tparams_for_impl,
-                ro_pol,
-                ct,
-            )?;
-        }
-        Ok(())
-    }
-
     fn check_type(
         &mut self,
         tparams: &BTreeMap<SubstName, TParamInfo>,
@@ -709,12 +656,18 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                     }
                     return Ok(());
                 };
-                let t = unwrap_ignore_literal_indexer_keys(t);
                 let first_arg = targs.arguments.first();
+                if targs.arguments.len() == 1
+                    && let Some(arg) = first_arg
+                    && t.ptr_eq(&arg.loc().1)
+                {
+                    return self.check_type(tparams, pol, readonly, arg);
+                }
+                let t = unwrap_ignore_literal_indexer_keys(t);
                 match t.deref() {
                     TypeInner::TypeAppT(deref!(TypeAppTData { type_: callee, .. }))
                     | TypeInner::ThisTypeAppT(deref!(ThisTypeAppTData { type_: callee, .. })) => {
-                        self.check_app(tparams, pol, callee, &targs.arguments)
+                        self.check_app(tparams, pol, readonly, callee, &targs.arguments)
                     }
                     TypeInner::NominalT { nominal_type, .. } => {
                         for ((_, _, _, p), targ) in nominal_type
@@ -738,7 +691,26 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                         ) =>
                     {
                         if let Some(arg) = first_arg {
-                            self.check_readonly(tparams, pol, t, arg)?;
+                            self.check_type(tparams, pol, true, arg)?;
+                        }
+                        Ok(())
+                    }
+                    TypeInner::EvalT { defer_use_t, .. }
+                        if readonly
+                            && matches!(
+                                defer_use_t.deref(),
+                                type_::TypeDestructorTInner(_, _, d)
+                                    if matches!(
+                                        d.deref(),
+                                        Destructor::PartialType
+                                            | Destructor::RequiredType
+                                            | Destructor::ExactType
+                                            | Destructor::NonMaybeType
+                                    )
+                            ) =>
+                    {
+                        if let Some(arg) = first_arg {
+                            self.check_type(tparams, pol, true, arg)?;
                         }
                         Ok(())
                     }
@@ -753,7 +725,7 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                         match arr.deref() {
                             ArrType::ArrayAT(_) => {
                                 let eff = if readonly {
-                                    Polarity::Positive
+                                    pol
                                 } else {
                                     Polarity::mult(
                                         pol,
@@ -785,16 +757,7 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                         }
                         Ok(())
                     }
-                    _ => {
-                        if let Some(arg) = first_arg
-                            && targs.arguments.len() == 1
-                            && let ast::types::generic::Identifier::Unqualified(id) = &inner.id
-                            && matches!(id.name.as_str(), "NoInfer" | "$Flow$EnforceOptimized")
-                        {
-                            self.check_type(tparams, pol, readonly, arg)?;
-                        }
-                        Ok(())
-                    }
+                    _ => Ok(()),
                 }
             }
             ast::types::TypeInner::Nullable { inner, .. } => {
@@ -818,53 +781,41 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
             }
             ast::types::TypeInner::Array { inner, .. } => {
                 let eff = if readonly {
-                    Polarity::Positive
+                    pol
                 } else {
                     Polarity::mult(pol, slot_polarity(Polarity::Neutral, strictness))
                 };
                 self.check_type(tparams, eff, false, &inner.argument)
             }
-            ast::types::TypeInner::ReadOnly {
-                loc: (_, ro_t),
-                inner,
-            } => match inner.argument.deref() {
+            ast::types::TypeInner::ReadOnly { inner, .. } => match inner.argument.deref() {
                 ast::types::TypeInner::Array { inner: arr, .. } => {
                     self.check_type(tparams, pol, false, &arr.argument)
                 }
-                _ => self.check_readonly(tparams, pol, ro_t, &inner.argument),
+                _ => self.check_type(tparams, pol, true, &inner.argument),
             },
             ast::types::TypeInner::Tuple { inner, .. } => {
                 for elem in inner.elements.iter() {
                     match elem {
                         ast::types::tuple::Element::UnlabeledElement { annot, .. } => {
                             let eff = if readonly {
-                                Polarity::Positive
+                                pol
                             } else {
                                 Polarity::mult(pol, slot_polarity(Polarity::Neutral, strictness))
                             };
                             self.check_type(tparams, eff, false, annot)?;
                         }
                         ast::types::tuple::Element::LabeledElement { element, .. } => {
+                            let variance = ast_variance(element.variance.as_ref());
                             let eff = if readonly {
-                                Polarity::Positive
+                                pol
                             } else {
-                                Polarity::mult(
-                                    pol,
-                                    slot_polarity(
-                                        ast_variance(element.variance.as_ref()),
-                                        strictness,
-                                    ),
-                                )
+                                Polarity::mult(pol, slot_polarity(variance, strictness))
                             };
                             self.check_type(tparams, eff, false, &element.annot)?;
                         }
                         ast::types::tuple::Element::SpreadElement { element, .. } => {
-                            let (eff, ro) = if readonly {
-                                (Polarity::Positive, true)
-                            } else {
-                                (Polarity::Neutral, false)
-                            };
-                            self.check_type(tparams, eff, ro, &element.annot)?;
+                            let eff = if readonly { pol } else { Polarity::Neutral };
+                            self.check_type(tparams, eff, readonly, &element.annot)?;
                         }
                     }
                 }
@@ -887,7 +838,7 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                     && let TypeInner::TypeAppT(deref!(TypeAppTData { type_: callee, .. })) =
                         t.deref()
                 {
-                    self.check_app(tparams, pol, callee, &targs.arguments)?;
+                    self.check_app(tparams, pol, false, callee, &targs.arguments)?;
                 }
                 Ok(())
             }
@@ -911,9 +862,9 @@ impl<'a, 'cx> PolarityChecker<'a, 'cx> {
                 let mut scoped = tparams.clone();
                 scoped.remove(&SubstName::name(FlowSmolStr::new_inline("this")));
                 for (_, ext) in inner.extends.iter() {
-                    self.check_generic_app(&scoped, pol, &ext.id, ext.targs.as_ref())?;
+                    self.check_generic_app(&scoped, pol, readonly, &ext.id, ext.targs.as_ref())?;
                 }
-                self.check_object(&scoped, pol, false, true, &inner.body.1)
+                self.check_object(&scoped, pol, readonly, true, &inner.body.1)
             }
             _ => Ok(()),
         }
@@ -993,7 +944,13 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, FlowJsException>
     ) -> Result<(), FlowJsException> {
         let tparams = self.merged_tparams(&iface.id.name, iface.tparams.as_ref());
         for (_, ext) in iface.extends.iter() {
-            self.check_generic_app(&tparams, Polarity::Positive, &ext.id, ext.targs.as_ref())?;
+            self.check_generic_app(
+                &tparams,
+                Polarity::Positive,
+                false,
+                &ext.id,
+                ext.targs.as_ref(),
+            )?;
         }
         self.check_object(&tparams, Polarity::Positive, false, true, &iface.body.1)
     }
@@ -1005,12 +962,19 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, FlowJsException>
     ) -> Result<(), FlowJsException> {
         let tparams = self.merged_tparams(&decl.id.name, decl.tparams.as_ref());
         if let Some((_, ast::statement::DeclareClassExtends::ExtendsIdent(ext))) = &decl.extends {
-            self.check_generic_app(&tparams, Polarity::Positive, &ext.id, ext.targs.as_ref())?;
+            self.check_generic_app(
+                &tparams,
+                Polarity::Positive,
+                false,
+                &ext.id,
+                ext.targs.as_ref(),
+            )?;
         }
         for (_, mixin) in decl.mixins.iter() {
             self.check_generic_app(
                 &tparams,
                 Polarity::Positive,
+                false,
                 &mixin.id,
                 mixin.targs.as_ref(),
             )?;
@@ -1031,6 +995,7 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, FlowJsException>
             self.check_app(
                 &tparams,
                 Polarity::Positive,
+                false,
                 &ext.expr.loc().1,
                 &targs.arguments,
             )?;
@@ -1108,54 +1073,174 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, FlowJsException>
     }
 }
 
-fn collect_tparam_ast_locs(
-    tparams: &BTreeMap<SubstName, TParamInfo>,
-    ty: &ast::types::Type<ALoc, (ALoc, Type)>,
-) -> BTreeMap<SubstName, ALoc> {
-    struct Collector<'a> {
-        tparams: &'a BTreeMap<SubstName, TParamInfo>,
-        out: BTreeMap<SubstName, ALoc>,
-    }
-    impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, !> for Collector<'_> {
-        fn normalize_loc(loc: &'ast ALoc) -> &'ast ALoc {
-            loc
-        }
-        fn normalize_type(type_: &'ast (ALoc, Type)) -> &'ast ALoc {
-            &type_.0
-        }
-        fn type_(&mut self, ty: &'ast ast::types::Type<ALoc, (ALoc, Type)>) -> Result<(), !> {
-            if let ast::types::TypeInner::Generic {
-                loc: (loc, t),
-                inner,
-            } = ty.deref()
-                && inner.targs.is_none()
-                && let TypeInner::GenericT(deref!(GenericTData { name, .. })) = t.deref()
-                && self.tparams.contains_key(name)
-            {
-                self.out.entry(name.dupe()).or_insert_with(|| loc.dupe());
-                return Ok(());
+fn record_polarity(
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
+    name: &SubstName,
+    polarity: Polarity,
+    still_readonly: bool,
+) {
+    let mut map = used.borrow_mut();
+    map.entry(name.dupe())
+        .and_modify(|(prev_pol, prev_ro)| {
+            if *prev_pol != polarity {
+                *prev_pol = Polarity::Neutral;
             }
-            ast_visitor::type_default(self, ty)
-        }
+            *prev_ro = *prev_ro && still_readonly;
+        })
+        .or_insert((polarity, still_readonly));
+}
+
+fn merge_polarities(
+    dst: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
+    src: BTreeMap<SubstName, (Polarity, bool)>,
+) {
+    for (name, (pol, ro)) in src {
+        record_polarity(dst, &name, pol, ro);
     }
-    let mut c = Collector {
-        tparams,
-        out: BTreeMap::new(),
+}
+
+struct CollectedPolarities(BTreeMap<SubstName, (Polarity, bool)>);
+
+impl distribute_union_intersection::Distributed for CollectedPolarities {
+    type Results = RefCell<BTreeMap<SubstName, (Polarity, bool)>>;
+    fn start() -> Self::Results {
+        RefCell::new(BTreeMap::new())
+    }
+    fn add(self, results: &Self::Results) {
+        merge_polarities(results, self.0);
+    }
+    fn commit(results: &Self::Results, branch: Self::Results) {
+        merge_polarities(results, branch.into_inner());
+    }
+}
+
+fn poly_readonly_tparam_polarities<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    poly: &PolyTData,
+    num_targs: usize,
+) -> Result<Option<Vec<Option<(Polarity, bool)>>>, FlowJsException> {
+    let mut inner = match poly.t_out.deref() {
+        TypeInner::DefT(_, d) => match d.deref() {
+            DefTInner::TypeT(_, body) => body.dupe(),
+            DefTInner::ClassT(inst) => inst.dupe(),
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
     };
-    let Ok(()) = c.type_(ty);
-    c.out
-}
-
-#[derive(Clone)]
-struct CheckSeen<'a> {
-    seen: HashSet<(eval::Id, Polarity)>,
-    loc_map: Option<(&'a BTreeMap<SubstName, ALoc>, &'a ALoc)>,
-}
-
-impl CheckSeen<'_> {
-    fn insert(&mut self, k: (eval::Id, Polarity)) -> bool {
-        self.seen.insert(k)
+    if num_targs < poly.tparams.len() {
+        let mut subst_map = FlowOrdMap::new();
+        for tp in &poly.tparams[num_targs..] {
+            if let Some(default) = &tp.default {
+                let resolved = type_subst::subst(
+                    cx,
+                    None,
+                    false,
+                    false,
+                    type_subst::Purpose::Normal,
+                    &subst_map,
+                    default.dupe(),
+                );
+                subst_map.insert(tp.name.dupe(), resolved);
+            }
+        }
+        inner = type_subst::subst(
+            cx,
+            None,
+            false,
+            false,
+            type_subst::Purpose::Normal,
+            &subst_map,
+            inner,
+        );
     }
+    while let TypeInner::EvalT {
+        type_: wrapped,
+        defer_use_t,
+        ..
+    } = inner.deref()
+        && let type_::TypeDestructorTInner(_, _, d) = defer_use_t.deref()
+        && matches!(
+            d.deref(),
+            Destructor::PartialType
+                | Destructor::RequiredType
+                | Destructor::ExactType
+                | Destructor::NonMaybeType
+        )
+    {
+        inner = wrapped.dupe();
+    }
+    let tracked: BTreeSet<SubstName> = poly
+        .tparams
+        .iter()
+        .take(num_targs)
+        .map(|tp| tp.name.dupe())
+        .collect();
+    if let TypeInner::GenericT(deref!(GenericTData { name, .. })) = inner.deref()
+        && tracked.contains(name)
+    {
+        return Ok(Some(
+            poly.tparams
+                .iter()
+                .take(num_targs)
+                .map(|tp| (&tp.name == name).then_some((Polarity::Positive, true)))
+                .collect(),
+        ));
+    }
+    let ro_reason = reason_of_t(&inner).dupe();
+    let ro_t = Type::new(TypeInner::EvalT {
+        type_: inner.dupe(),
+        defer_use_t: type_::TypeDestructorT::new(type_::TypeDestructorTInner(
+            type_::unknown_use(),
+            ro_reason.dupe(),
+            Rc::new(Destructor::ReadOnlyType),
+        )),
+        id: eval::Id::generate_id(),
+    });
+    let used = Rc::new(RefCell::new(BTreeMap::new()));
+    let used_probe = used.dupe();
+    let err = speculation_kit::try_singleton_custom_with_error(
+        cx,
+        env,
+        Box::new(move |cx, env| {
+            let concrete_types = FlowJs::possible_concrete_types_for_inspection_with_env(
+                cx, env, None, &ro_reason, &ro_t,
+            )?;
+            let mut seen = HashSet::new();
+            for ct in &concrete_types {
+                if ct.ptr_eq(&ro_t)
+                    && let TypeInner::GenericT(deref!(GenericTData { name, .. })) = inner.deref()
+                    && tracked.contains(name)
+                {
+                    record_polarity(&used_probe, name, Polarity::Positive, true);
+                } else {
+                    let next = if ct.ptr_eq(&ro_t) { &inner } else { ct };
+                    collect_polarity_impl(
+                        cx,
+                        env,
+                        None,
+                        &mut seen,
+                        &tracked,
+                        &used_probe,
+                        Polarity::Positive,
+                        next,
+                    )?;
+                }
+            }
+            Ok(())
+        }),
+    )?;
+    if err.is_some() {
+        return Ok(None);
+    }
+    let used = used.borrow();
+    Ok(Some(
+        poly.tparams
+            .iter()
+            .take(num_targs)
+            .map(|tp| used.get(&tp.name).copied())
+            .collect(),
+    ))
 }
 
 /// The type parameters of a TypeScript type alias that declare no variance and occur other than
@@ -1190,17 +1275,49 @@ pub fn ts_alias_noncovariant_type_params<'cx>(
     }
     cx.ts_alias_noncovariant_type_params_mut()
         .insert(id.dupe(), Rc::new(BTreeSet::new()));
-    let names = tparams.iter().filter(|tp| tp.polarity.is_none()).try_fold(
-        BTreeSet::new(),
-        |mut names, tp| {
-            if !occurs_only_covariantly(cx, trace, tp, body)? {
-                names.insert(tp.name.dupe());
-            }
-            Ok::<_, FlowJsException>(names)
-        },
+    let tracked: BTreeSet<SubstName> = tparams
+        .iter()
+        .filter(|tp| tp.polarity.is_none())
+        .map(|tp| tp.name.dupe())
+        .collect();
+    if tracked.is_empty() {
+        return Ok(Rc::new(BTreeSet::new()));
+    }
+    let used = Rc::new(RefCell::new(BTreeMap::new()));
+    let used_walk = used.dupe();
+    let tracked_walk = tracked.clone();
+    let body = body.dupe();
+    let walk = speculation_kit::try_singleton_custom_with_error(
+        cx,
+        &FlowJsEnv::entry(),
+        Box::new(move |cx, env| {
+            let mut seen = HashSet::new();
+            collect_polarity_impl(
+                cx,
+                env,
+                trace,
+                &mut seen,
+                &tracked_walk,
+                &used_walk,
+                Polarity::Positive,
+                &body,
+            )
+        }),
     );
-    let names = match names {
-        Ok(names) => Rc::new(names),
+    let names = match walk {
+        Ok(None) => {
+            let used = used.borrow();
+            Rc::new(
+                tracked
+                    .into_iter()
+                    .filter(|name| {
+                        used.get(name)
+                            .is_some_and(|(pol, _)| !Polarity::compat(Polarity::Positive, *pol))
+                    })
+                    .collect(),
+            )
+        }
+        Ok(Some(_)) => Rc::new(tracked),
         Err(e) => {
             cx.ts_alias_noncovariant_type_params_mut().remove(id);
             return Err(e);
@@ -1211,92 +1328,46 @@ pub fn ts_alias_noncovariant_type_params<'cx>(
     Ok(names)
 }
 
-fn occurs_only_covariantly<'cx>(
-    cx: &mut Context<'cx>,
-    trace: Option<DepthTrace>,
-    tp: &TypeParam,
-    body: &Type,
-) -> Result<bool, FlowJsException> {
-    let covariant = TypeParam::new(TypeParamInner {
-        polarity: Some(Polarity::Positive),
-        ..tp.deref().clone()
-    });
-    let tparams = BTreeMap::from([(tp.name.dupe(), covariant)]);
-    let body = body.dupe();
-    let error = speculation_kit::try_singleton_custom_with_error(
-        cx,
-        &FlowJsEnv::entry(),
-        Box::new(move |cx, env| {
-            check_polarity_with_env(cx, env, trace, &tparams, Polarity::Positive, &body)
-        }),
-    )?;
-    Ok(error.is_none())
-}
-
-fn check_polarity_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
-    polarity: Polarity,
-    t: &Type,
-) -> Result<(), FlowJsException> {
-    let mut seen = CheckSeen {
-        seen: HashSet::new(),
-        loc_map: None,
-    };
-    check_polarity_impl(cx, env, trace, &mut seen, tparams, polarity, t)
-}
-
-// TODO: flesh this out
 // [seen] records evaluated types at each polarity, including across type arguments.
-fn check_polarity_impl<'cx>(
+fn collect_polarity_impl<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &mut HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     polarity: Polarity,
     t: &Type,
 ) -> Result<(), FlowJsException> {
     match t.deref() {
         // base case
-        TypeInner::GenericT(
-            deref!(GenericTData {
-                reason,
-                name,
-                bound,
-                ..
-            }),
-        ) => match tparams.get(name) {
-            None => check_polarity_impl(cx, env, trace, seen, tparams, polarity, bound)?,
-            Some(tp) => {
-                let tp_polarity = tp.polarity.unwrap_or(Polarity::Neutral);
-                if !Polarity::compat(tp_polarity, polarity) {
-                    let err_loc = match seen.loc_map {
-                        Some((use_locs, fallback_loc)) => {
-                            use_locs.get(name).unwrap_or(fallback_loc).dupe()
+        TypeInner::GenericT(deref!(GenericTData { name, bound, .. })) => {
+            if tracked.contains(name) {
+                record_polarity(used, name, polarity, false);
+            } else {
+                let mut matched_synthetic = false;
+                if let SubstNameInner::Synthetic { op_kind, ts, .. } = name.deref() {
+                    if *op_kind == Some(OpKind::ReadOnly) {
+                        if let Some(s) = ts.last()
+                            && tracked.contains(s)
+                        {
+                            record_polarity(used, s, polarity, true);
+                            matched_synthetic = true;
                         }
-                        None => reason.loc().dupe(),
-                    };
-                    flow_js_utils::add_output_with_env(
-                        cx,
-                        env,
-                        ErrorMessage::EPolarityMismatch(Box::new(EPolarityMismatchData {
-                            loc: err_loc.dupe(),
-                            type_param_loc: if tp.is_this {
-                                err_loc
-                            } else {
-                                tp.reason.loc().dupe()
-                            },
-                            name: tp.name.string_of_subst_name().dupe(),
-                            expected_polarity: tp_polarity,
-                            actual_polarity: polarity,
-                        })),
-                    )?;
+                    } else {
+                        for s in ts {
+                            if tracked.contains(s) {
+                                record_polarity(used, s, polarity, false);
+                                matched_synthetic = true;
+                            }
+                        }
+                    }
+                }
+                if !matched_synthetic {
+                    collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, bound)?;
                 }
             }
-        },
+        }
         // No need to walk into tvars
         TypeInner::OpenT(..) | TypeInner::PlaceholderT(..) => {}
         // The annot will resolve to some type, but it doesn't matter because that
@@ -1306,11 +1377,11 @@ fn check_polarity_impl<'cx>(
         TypeInner::FunProtoT(_) | TypeInner::NullProtoT(_) | TypeInner::ObjProtoT(_) => {}
         TypeInner::TemplateLiteralT { types, .. } => {
             for t in types {
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, t)?;
+                collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, t)?;
             }
         }
         TypeInner::StringMappingT { arg, .. } => {
-            check_polarity_impl(cx, env, trace, seen, tparams, polarity, arg)?;
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, arg)?;
         }
         TypeInner::NamespaceT(ns) => {
             let NamespaceType {
@@ -1319,25 +1390,27 @@ fn check_polarity_impl<'cx>(
                 types_tmap,
                 type_only_values_tmap,
             } = ns.deref();
-            check_polarity_impl(cx, env, trace, seen, tparams, polarity, values_type)?;
-            check_polarity_propmap(
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, values_type)?;
+            collect_polarity_propmap(
                 cx,
                 env,
                 trace,
                 false,
                 seen,
-                tparams,
+                tracked,
+                used,
                 polarity,
                 TypeStrictnessKind::Flow,
                 types_tmap.dupe(),
             )?;
-            check_polarity_propmap(
+            collect_polarity_propmap(
                 cx,
                 env,
                 trace,
                 false,
                 seen,
-                tparams,
+                tracked,
+                used,
                 polarity,
                 TypeStrictnessKind::Flow,
                 type_only_values_tmap.dupe(),
@@ -1345,12 +1418,12 @@ fn check_polarity_impl<'cx>(
         }
         TypeInner::UnionT(_, rep) => {
             for member in rep.members_iter() {
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, member)?;
+                collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, member)?;
             }
         }
         TypeInner::IntersectionT(_, rep) => {
             for member in rep.members_iter() {
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, member)?;
+                collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, member)?;
             }
         }
         TypeInner::ThisTypeAppT(deref!(ThisTypeAppTData { targs: None, .. })) => {
@@ -1367,12 +1440,7 @@ fn check_polarity_impl<'cx>(
             }),
         )
         | TypeInner::TypeAppT(deref!(TypeAppTData { type_, targs, .. })) => {
-            // Type arguments in a typeapp might contain a GenericT, but the root type
-            // which defines the type parameters is not necessarily resolved at this
-            // point. We need to know the polarity of the type parameters in order to
-            // know the position of any found GenericTs. This call will continue
-            // checking the type args once the root type is resolved.
-            distribute_union_intersection::distribute(
+            let dist = distribute_union_intersection::distribute(
                 cx,
                 env,
                 None,
@@ -1383,82 +1451,86 @@ fn check_polarity_impl<'cx>(
                 },
                 &|_, reason| reason.loc().dupe(),
                 &|cx, env, l| {
-                    match l.deref() {
-                        TypeInner::DefT(_, d) => {
-                            if let DefTInner::PolyT(
-                                deref!(PolyTData {
-                                    tparams: tps,
-                                    strictness_kind,
-                                    ..
-                                }),
-                            ) = d.deref()
+                    let branch_used = RefCell::new(BTreeMap::new());
+                    if let TypeInner::DefT(_, d) = l.deref() {
+                        if let DefTInner::PolyT(
+                            deref!(PolyTData {
+                                tparams: tps,
+                                strictness_kind,
+                                ..
+                            }),
+                        ) = d.deref()
+                        {
+                            collect_polarity_targs(
+                                cx,
+                                env,
+                                trace,
+                                seen,
+                                tracked,
+                                &branch_used,
+                                polarity,
+                                tps,
+                                targs,
+                                *strictness_kind,
+                            )?;
+                        } else if matches!(d.deref(), DefTInner::InstanceT(_)) {
+                            let concretize = |cx: &mut Context<'_>, t: &Type| {
+                                FlowJs::possible_concrete_types_for_inspection_with_env(
+                                    cx,
+                                    env,
+                                    trace,
+                                    reason_of_t(t),
+                                    t,
+                                )
+                            };
+                            let construct_ts =
+                                flow_js_utils::collect_construct_ts(&concretize, cx, l)?;
+                            if let Some(construct_t) =
+                                flow_js_utils::construct_ts_for_targs(&construct_ts, targs.len())
+                                    .into_iter()
+                                    .next()
+                                    .or_else(|| flow_js_utils::combine_construct_ts(construct_ts))
+                                && let TypeInner::DefT(_, construct_def) = construct_t.deref()
+                                && let DefTInner::PolyT(
+                                    deref!(PolyTData {
+                                        tparams: tps,
+                                        strictness_kind,
+                                        ..
+                                    }),
+                                ) = construct_def.deref()
                             {
-                                return variance_check(
+                                collect_polarity_targs(
                                     cx,
                                     env,
                                     trace,
                                     seen,
-                                    tparams,
+                                    tracked,
+                                    &branch_used,
                                     polarity,
                                     tps,
                                     targs,
                                     *strictness_kind,
-                                );
-                            }
-                            if matches!(d.deref(), DefTInner::InstanceT(_)) {
-                                let concretize = |cx: &mut Context<'_>, t: &Type| {
-                                    FlowJs::possible_concrete_types_for_inspection_with_env(
-                                        cx,
-                                        env,
-                                        trace,
-                                        reason_of_t(t),
-                                        t,
-                                    )
-                                };
-                                let construct_ts =
-                                    flow_js_utils::collect_construct_ts(&concretize, cx, l)?;
-                                if let Some(construct_t) = flow_js_utils::construct_ts_for_targs(
-                                    &construct_ts,
-                                    targs.len(),
-                                )
-                                .into_iter()
-                                .next()
-                                .or_else(|| flow_js_utils::combine_construct_ts(construct_ts))
-                                    && let TypeInner::DefT(_, construct_def) = construct_t.deref()
-                                    && let DefTInner::PolyT(
-                                        deref!(PolyTData {
-                                            tparams: tps,
-                                            strictness_kind,
-                                            ..
-                                        }),
-                                    ) = construct_def.deref()
-                                {
-                                    return variance_check(
-                                        cx,
-                                        env,
-                                        trace,
-                                        seen,
-                                        tparams,
-                                        polarity,
-                                        tps,
-                                        targs,
-                                        *strictness_kind,
-                                    );
-                                }
+                                )?;
                             }
                         }
-                        _ => {}
                     }
-                    // A root that is not polymorphic has no type parameters to check the type
-                    // arguments against. Applying it is reported where the application is
-                    // written.
-                    Ok(())
+                    Ok(CollectedPolarities(branch_used.into_inner()))
                 },
                 type_,
             )?;
+            merge_polarities(used, dist.into_inner());
         }
         TypeInner::KeysT(_, inner_t) => {
-            check_polarity_impl(cx, env, trace, seen, tparams, Polarity::Positive, inner_t)?;
+            collect_polarity_impl(
+                cx,
+                env,
+                trace,
+                seen,
+                tracked,
+                used,
+                Polarity::Positive,
+                inner_t,
+            )?;
         }
         TypeInner::EvalT {
             type_: inner_t,
@@ -1470,7 +1542,6 @@ fn check_polarity_impl<'cx>(
         ) =>
         {
             if seen.insert((id.dupe(), polarity)) {
-                // `$ReadOnly` makes the elements of a tuple type spread read-only.
                 if let TypeInner::EvalT {
                     type_: first_spread,
                     defer_use_t: inner_defer_use_t,
@@ -1479,12 +1550,13 @@ fn check_polarity_impl<'cx>(
                     && let type_::TypeDestructorTInner(_, _, inner_d) = inner_defer_use_t.deref()
                     && let Destructor::SpreadTupleType(spread) = inner_d.deref()
                 {
-                    check_tuple_spread_polarity(
+                    collect_tuple_spread_polarity(
                         cx,
                         env,
                         trace,
                         seen,
-                        tparams,
+                        tracked,
+                        used,
                         polarity,
                         Polarity::Positive,
                         first_spread,
@@ -1496,12 +1568,22 @@ fn check_polarity_impl<'cx>(
                         cx, env, trace, reason, t,
                     )?;
                     for ct in &concrete_types {
-                        check_polarity_impl(cx, env, trace, seen, tparams, Polarity::Positive, ct)?;
+                        if ct.ptr_eq(t)
+                            && let TypeInner::GenericT(deref!(GenericTData { name, .. })) =
+                                inner_t.deref()
+                            && tracked.contains(name)
+                        {
+                            record_polarity(used, name, polarity, true);
+                        } else {
+                            let next = if ct.ptr_eq(t) { inner_t } else { ct };
+                            collect_polarity_impl(
+                                cx, env, trace, seen, tracked, used, polarity, next,
+                            )?;
+                        }
                     }
                 }
             }
         }
-        // A tuple type spread copies elements into a tuple whose elements are writable.
         TypeInner::EvalT {
             type_: first_spread,
             defer_use_t,
@@ -1510,12 +1592,13 @@ fn check_polarity_impl<'cx>(
             && let Destructor::SpreadTupleType(spread) = d.deref() =>
         {
             if seen.insert((id.dupe(), polarity)) {
-                check_tuple_spread_polarity(
+                collect_tuple_spread_polarity(
                     cx,
                     env,
                     trace,
                     seen,
-                    tparams,
+                    tracked,
+                    used,
                     polarity,
                     Polarity::Neutral,
                     first_spread,
@@ -1524,34 +1607,66 @@ fn check_polarity_impl<'cx>(
             }
         }
         TypeInner::NominalT { nominal_type, .. } => {
-            let mut tps_list = Vec::new();
-            let mut targs_list = Vec::new();
-            for (subst_name, reason, arg_t, pol) in nominal_type.nominal_type_args.iter() {
-                tps_list.push(TypeParam::new(TypeParamInner {
-                    reason: reason.dupe(),
-                    name: subst_name.dupe(),
-                    bound: type_::mixed_t::why(reason.dupe()),
-                    polarity: *pol,
-                    default: None,
-                    is_this: false,
-                    is_const: false,
-                    recursive: false,
-                }));
-                targs_list.push(arg_t.dupe());
+            if matches!(
+                nominal_type.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForReadOnlyType)
+            ) && let [(_, _, arg_t, _)] = nominal_type.nominal_type_args.deref()
+            {
+                if let TypeInner::GenericT(deref!(GenericTData { name, .. })) = arg_t.deref()
+                    && tracked.contains(name)
+                {
+                    record_polarity(used, name, polarity, true);
+                } else {
+                    collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, arg_t)?;
+                }
+            } else if let nominal::Id::StuckEval(
+                nominal::StuckEvalKind::StuckEvalForSpreadTupleType(data),
+            ) = &nominal_type.nominal_id
+            {
+                for (item, (_, _, arg_t, pol)) in data
+                    .elements
+                    .iter()
+                    .zip(nominal_type.nominal_type_args.iter())
+                {
+                    let eff = Polarity::mult(polarity, pol.unwrap_or(Polarity::Neutral));
+                    if matches!(
+                        item,
+                        nominal::GenericTupleElement::Variadic {
+                            polarity: Polarity::Positive
+                        }
+                    ) && let TypeInner::GenericT(deref!(GenericTData { name, .. })) =
+                        arg_t.deref()
+                        && tracked.contains(name)
+                    {
+                        record_polarity(used, name, eff, true);
+                    } else {
+                        collect_polarity_impl(
+                            cx,
+                            env,
+                            trace,
+                            &mut seen.clone(),
+                            tracked,
+                            used,
+                            eff,
+                            arg_t,
+                        )?;
+                    }
+                }
+            } else {
+                for (_, _, arg_t, pol) in nominal_type.nominal_type_args.iter() {
+                    collect_polarity_impl(
+                        cx,
+                        env,
+                        trace,
+                        &mut seen.clone(),
+                        tracked,
+                        used,
+                        Polarity::mult(polarity, pol.unwrap_or(Polarity::Neutral)),
+                        arg_t,
+                    )?;
+                }
             }
-            variance_check(
-                cx,
-                env,
-                trace,
-                seen,
-                tparams,
-                polarity,
-                &tps_list,
-                &targs_list,
-                TypeStrictnessKind::Flow,
-            )?;
         }
-        // `IgnoreLiteralIndexerKeys` only drops index signatures from the type it wraps.
         TypeInner::EvalT {
             type_: inner_t,
             defer_use_t,
@@ -1559,12 +1674,63 @@ fn check_polarity_impl<'cx>(
         } if matches!(
             defer_use_t.deref(),
             type_::TypeDestructorTInner(_, _, d)
-                if matches!(d.deref(), Destructor::IgnoreLiteralIndexerKeys(_))
+                if matches!(
+                    d.deref(),
+                    Destructor::IgnoreLiteralIndexerKeys(_)
+                        | Destructor::PartialType
+                        | Destructor::RequiredType
+                        | Destructor::ExactType
+                        | Destructor::NonMaybeType
+                )
         ) =>
         {
-            check_polarity_impl(cx, env, trace, seen, tparams, polarity, inner_t)?;
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, inner_t)?;
         }
-        // TODO
+        TypeInner::EvalT {
+            type_: source_t,
+            defer_use_t,
+            ..
+        } if let type_::TypeDestructorTInner(_, _, d) = defer_use_t.deref()
+            && let Destructor::MappedType(mt) = d.deref() =>
+        {
+            let src_pol = match mt.homomorphic {
+                type_::MappedTypeHomomorphicFlag::Homomorphic => Polarity::Positive,
+                _ => Polarity::Neutral,
+            };
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, src_pol, source_t)?;
+            if let Some(name_t) = &mt.name_type {
+                collect_polarity_impl(
+                    cx,
+                    env,
+                    trace,
+                    seen,
+                    tracked,
+                    used,
+                    Polarity::Neutral,
+                    name_t,
+                )?;
+            }
+            let prop_pol = match mt.mapped_type_flags.variance {
+                type_::MappedTypeVariance::OverrideVariance(p) => {
+                    Polarity::mult(polarity, slot_polarity(p, mt.strictness_kind))
+                }
+                type_::MappedTypeVariance::RemoveVariance(_)
+                | type_::MappedTypeVariance::KeepVariance => Polarity::mult(
+                    polarity,
+                    slot_polarity(Polarity::Neutral, mt.strictness_kind),
+                ),
+            };
+            collect_polarity_impl(
+                cx,
+                env,
+                trace,
+                seen,
+                tracked,
+                used,
+                prop_pol,
+                &mt.property_type,
+            )?;
+        }
         TypeInner::EvalT { .. } => {}
         TypeInner::DefT(_, d) => match d.deref() {
             DefTInner::BoolGeneralT
@@ -1586,7 +1752,7 @@ fn check_polarity_impl<'cx>(
             | DefTInner::SymbolT
             | DefTInner::UniqueSymbolT(_) => {}
             DefTInner::ClassT(inner_t) => {
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, inner_t)?;
+                collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, inner_t)?;
             }
             DefTInner::InstanceT(instance_t) => {
                 let InstTypeInner {
@@ -1611,80 +1777,108 @@ fn check_polarity_impl<'cx>(
                     strictness_kind,
                     sliced_origin: _,
                 } = instance_t.inst.deref();
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, &instance_t.static_)?;
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, &instance_t.super_)?;
+                collect_polarity_impl(
+                    cx,
+                    env,
+                    trace,
+                    seen,
+                    tracked,
+                    used,
+                    polarity,
+                    &instance_t.static_,
+                )?;
+                collect_polarity_impl(
+                    cx,
+                    env,
+                    trace,
+                    seen,
+                    tracked,
+                    used,
+                    polarity,
+                    &instance_t.super_,
+                )?;
                 for impl_t in instance_t.implements.iter() {
-                    check_polarity_impl(cx, env, trace, seen, tparams, polarity, impl_t)?;
+                    collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, impl_t)?;
                 }
-                check_polarity_propmap(
+                collect_polarity_propmap(
                     cx,
                     env,
                     trace,
                     false,
                     seen,
-                    tparams,
+                    tracked,
+                    used,
                     polarity,
                     *strictness_kind,
                     own_props.dupe(),
                 )?;
-                check_polarity_propmap(
+                collect_polarity_propmap(
                     cx,
                     env,
                     trace,
                     true,
                     seen,
-                    tparams,
+                    tracked,
+                    used,
                     polarity,
                     *strictness_kind,
                     proto_props.dupe(),
                 )?;
-                check_polarity_propmap(
+                collect_polarity_propmap(
                     cx,
                     env,
                     trace,
                     false,
                     seen,
-                    tparams,
+                    tracked,
+                    used,
                     polarity,
                     *strictness_kind,
                     class_private_fields.dupe(),
                 )?;
-                check_polarity_propmap(
+                collect_polarity_propmap(
                     cx,
                     env,
                     trace,
                     false,
                     seen,
-                    tparams,
+                    tracked,
+                    used,
                     polarity,
                     *strictness_kind,
                     class_private_methods.dupe(),
                 )?;
                 if let Some(call_t) = call_t {
-                    check_polarity_call(cx, env, trace, seen, tparams, polarity, *call_t)?;
+                    collect_polarity_call(cx, env, trace, seen, tracked, used, polarity, *call_t)?;
                 }
                 if let Some(construct_t) = construct_t {
-                    check_polarity_call(cx, env, trace, seen, tparams, polarity, *construct_t)?;
-                }
-                for inst_dict in inst_dicts.iter() {
-                    check_polarity_dict(
+                    collect_polarity_call(
                         cx,
                         env,
                         trace,
                         seen,
-                        tparams,
+                        tracked,
+                        used,
+                        polarity,
+                        *construct_t,
+                    )?;
+                }
+                for inst_dict in inst_dicts.iter() {
+                    collect_polarity_dict(
+                        cx,
+                        env,
+                        trace,
+                        seen,
+                        tracked,
+                        used,
                         polarity,
                         *strictness_kind,
                         inst_dict,
                     )?;
                 }
             }
-            // We can ignore the statics of function annotations, since
-            // they will always be "uninteresting," never containing a GenericT.
             DefTInner::FunT(_static, f) => {
                 let FunType {
-                    // Similarly, we can ignore this types, which can not be explicitly
-                    // provided, and thus will not contain a GenericT.
                     this_t: _,
                     params,
                     rest_param,
@@ -1699,94 +1893,102 @@ fn check_polarity_impl<'cx>(
                 } = f.deref();
                 let inv_polarity = Polarity::inv(polarity);
                 for param in params.iter() {
-                    check_polarity_impl(cx, env, trace, seen, tparams, inv_polarity, &param.t)?;
-                }
-                if let Some(rest_param) = rest_param {
-                    check_polarity_impl(
+                    collect_polarity_impl(
                         cx,
                         env,
                         trace,
                         seen,
-                        tparams,
+                        tracked,
+                        used,
+                        inv_polarity,
+                        &param.t,
+                    )?;
+                }
+                if let Some(rest_param) = rest_param {
+                    collect_polarity_impl(
+                        cx,
+                        env,
+                        trace,
+                        seen,
+                        tracked,
+                        used,
                         inv_polarity,
                         &rest_param.2,
                     )?;
                 }
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, return_t)?;
-                if let Some(tg) = type_guard {
-                    if let Some(type_guard) = &tg.type_guard {
-                        check_polarity_impl(cx, env, trace, seen, tparams, polarity, type_guard)?;
-                    }
+                collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, return_t)?;
+                if let Some(tg) = type_guard
+                    && let Some(type_guard) = &tg.type_guard
+                {
+                    collect_polarity_impl(
+                        cx, env, trace, seen, tracked, used, polarity, type_guard,
+                    )?;
                 }
             }
-            DefTInner::ArrT(arr) => {
-                use flow_typing_type::type_::ArrType;
-                use flow_typing_type::type_::ArrayATData;
-                use flow_typing_type::type_::TupleATData;
-                match arr.deref() {
-                    // This representation signifies a literal, which is not a type.
-                    ArrType::ArrayAT(
-                        deref!(ArrayATData {
-                            tuple_view: Some(_),
-                            ..
-                        }),
-                    ) => {
-                        panic!("UnexpectedType: ArrayAT with tuple_view in check_polarity");
-                    }
-                    ArrType::ArrayAT(
-                        deref!(ArrayATData {
-                            elem_t,
-                            tuple_view: None,
-                            strictness_kind,
-                            ..
-                        }),
-                    ) => {
-                        check_polarity_impl(
+            DefTInner::ArrT(arr) => match arr.deref() {
+                ArrType::ArrayAT(
+                    deref!(ArrayATData {
+                        tuple_view: Some(_),
+                        ..
+                    }),
+                ) => {
+                    panic!("UnexpectedType: ArrayAT with tuple_view in check_polarity");
+                }
+                ArrType::ArrayAT(
+                    deref!(ArrayATData {
+                        elem_t,
+                        tuple_view: None,
+                        strictness_kind,
+                        ..
+                    }),
+                ) => {
+                    collect_polarity_impl(
+                        cx,
+                        env,
+                        trace,
+                        seen,
+                        tracked,
+                        used,
+                        Polarity::mult(
+                            polarity,
+                            slot_polarity(Polarity::Neutral, *strictness_kind),
+                        ),
+                        elem_t,
+                    )?;
+                }
+                ArrType::TupleAT(
+                    deref!(TupleATData {
+                        elements,
+                        rest,
+                        strictness_kind,
+                        ..
+                    }),
+                ) => {
+                    for elem in elements.iter().chain(rest) {
+                        collect_polarity_impl(
                             cx,
                             env,
                             trace,
                             seen,
-                            tparams,
+                            tracked,
+                            used,
                             Polarity::mult(
                                 polarity,
-                                slot_polarity(Polarity::Neutral, *strictness_kind),
+                                slot_polarity(elem.polarity, *strictness_kind),
                             ),
-                            elem_t,
+                            &elem.t,
                         )?;
                     }
-                    ArrType::TupleAT(
-                        deref!(TupleATData {
-                            elements,
-                            rest,
-                            strictness_kind,
-                            ..
-                        }),
-                    ) => {
-                        for elem in elements.iter().chain(rest) {
-                            check_polarity_impl(
-                                cx,
-                                env,
-                                trace,
-                                seen,
-                                tparams,
-                                Polarity::mult(
-                                    polarity,
-                                    slot_polarity(elem.polarity, *strictness_kind),
-                                ),
-                                &elem.t,
-                            )?;
-                        }
-                    }
-                    ArrType::ROArrayAT(
-                        deref!(ROArrayATData {
-                            elem_t: inner_t,
-                            ..
-                        }),
-                    ) => {
-                        check_polarity_impl(cx, env, trace, seen, tparams, polarity, inner_t)?;
-                    }
                 }
-            }
+                ArrType::ROArrayAT(
+                    deref!(ROArrayATData {
+                        elem_t: inner_t,
+                        ..
+                    }),
+                ) => {
+                    collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, inner_t)?;
+                }
+            },
             DefTInner::ObjT(obj) => {
                 let type_::ObjType {
                     flags,
@@ -1796,34 +1998,36 @@ fn check_polarity_impl<'cx>(
                     strictness_kind,
                     literal: _,
                 } = obj.deref();
-                check_polarity_propmap(
+                collect_polarity_propmap(
                     cx,
                     env,
                     trace,
                     false,
                     seen,
-                    tparams,
+                    tracked,
+                    used,
                     polarity,
                     *strictness_kind,
                     props_tmap.dupe(),
                 )?;
                 if let ObjKind::Indexed(ref dicts) = flags.obj_kind {
                     for dict in dicts.iter() {
-                        check_polarity_dict(
+                        collect_polarity_dict(
                             cx,
                             env,
                             trace,
                             seen,
-                            tparams,
+                            tracked,
+                            used,
                             polarity,
                             *strictness_kind,
                             dict,
                         )?;
                     }
                 }
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, proto_t)?;
+                collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, proto_t)?;
                 if let Some(call_t) = call_t {
-                    check_polarity_call(cx, env, trace, seen, tparams, polarity, *call_t)?;
+                    collect_polarity_call(cx, env, trace, seen, tracked, used, polarity, *call_t)?;
                 }
             }
             DefTInner::PolyT(
@@ -1833,15 +2037,12 @@ fn check_polarity_impl<'cx>(
                     ..
                 }),
             ) => {
-                // We might encounter a polymorphic function type or method inside of an
-                // annotation. A newly introduced type parameter's bound or default might
-                // refer to one of the tparams we're looking for.
-                let mut tparams_acc = tparams.clone();
+                let mut scoped = tracked.clone();
                 for tp in tps.iter() {
-                    check_polarity_typeparam(cx, env, trace, seen, &tparams_acc, polarity, tp)?;
-                    tparams_acc.insert(tp.name.dupe(), tp.clone());
+                    collect_polarity_typeparam(cx, env, trace, seen, &scoped, used, polarity, tp)?;
+                    scoped.remove(&tp.name);
                 }
-                check_polarity_impl(cx, env, trace, seen, &tparams_acc, polarity, t_out)?;
+                collect_polarity_impl(cx, env, trace, seen, &scoped, used, polarity, t_out)?;
             }
             DefTInner::ReactAbstractComponentT(
                 deref!(ReactAbstractComponentTData {
@@ -1850,27 +2051,29 @@ fn check_polarity_impl<'cx>(
                     ..
                 }),
             ) => {
-                check_polarity_impl(
+                collect_polarity_impl(
                     cx,
                     env,
                     trace,
                     seen,
-                    tparams,
+                    tracked,
+                    used,
                     Polarity::inv(polarity),
                     config,
                 )?;
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, renders)?;
+                collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, renders)?;
             }
             DefTInner::RendersT(renders, _) => {
                 use flow_typing_type::type_::CanonicalRendersForm;
                 match renders.deref() {
                     CanonicalRendersForm::NominalRenders { renders_super, .. } => {
-                        check_polarity_impl(
+                        collect_polarity_impl(
                             cx,
                             env,
                             trace,
                             seen,
-                            tparams,
+                            tracked,
+                            used,
                             polarity,
                             renders_super,
                         )?;
@@ -1879,12 +2082,13 @@ fn check_polarity_impl<'cx>(
                         renders_structural_type,
                         ..
                     } => {
-                        check_polarity_impl(
+                        collect_polarity_impl(
                             cx,
                             env,
                             trace,
                             seen,
-                            tparams,
+                            tracked,
+                            used,
                             polarity,
                             renders_structural_type,
                         )?;
@@ -1893,12 +2097,10 @@ fn check_polarity_impl<'cx>(
                     | CanonicalRendersForm::DefaultRenders => {}
                 }
             }
-            // We only expect types which can appear in annotations.
             DefTInner::TypeT(..) => {
                 panic!("UnexpectedType: TypeT in check_polarity");
             }
         },
-        // An inline interface is this-abstracted until it is used.
         TypeInner::ThisInstanceT(
             deref!(ThisInstanceTData {
                 reason,
@@ -1910,28 +2112,38 @@ fn check_polarity_impl<'cx>(
                 reason.dupe(),
                 type_::DefT::new(DefTInner::InstanceT(Rc::new(instance.dupe()))),
             ));
-            check_polarity_impl(cx, env, trace, seen, tparams, polarity, &instance_t)?;
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, &instance_t)?;
         }
     }
     Ok(())
 }
 
-fn check_polarity_propmap<'cx>(
+fn collect_polarity_propmap<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     skip_ctor: bool,
-    seen: &mut CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &mut HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     polarity: Polarity,
     strictness_kind: TypeStrictnessKind,
     id: type_::properties::Id,
 ) -> Result<(), FlowJsException> {
     let pmap = cx.find_props(id);
     for (x, p) in pmap.iter() {
-        if skip_ctor && *x == Name::new("constructor") {
-        } else {
-            check_polarity_prop(cx, env, trace, seen, tparams, polarity, strictness_kind, p)?;
+        if !(skip_ctor && *x == Name::new("constructor")) {
+            collect_polarity_prop(
+                cx,
+                env,
+                trace,
+                seen,
+                tracked,
+                used,
+                polarity,
+                strictness_kind,
+                p,
+            )?;
         }
     }
     Ok(())
@@ -1946,62 +2158,67 @@ fn slot_polarity(polarity: Polarity, strictness_kind: TypeStrictnessKind) -> Pol
     }
 }
 
-fn check_polarity_prop<'cx>(
+fn collect_polarity_prop<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &mut HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     polarity: Polarity,
     strictness_kind: TypeStrictnessKind,
     prop: &Property,
 ) -> Result<(), FlowJsException> {
     match prop.deref() {
-        PropertyInner::Field(fd) => check_polarity_impl(
+        PropertyInner::Field(fd) => collect_polarity_impl(
             cx,
             env,
             trace,
             seen,
-            tparams,
+            tracked,
+            used,
             Polarity::mult(polarity, slot_polarity(fd.polarity, strictness_kind)),
             &fd.type_,
         ),
         PropertyInner::Get { type_, .. } => {
-            check_polarity_impl(cx, env, trace, seen, tparams, polarity, type_)
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, type_)
         }
-        PropertyInner::Set { type_, .. } => check_polarity_impl(
+        PropertyInner::Set { type_, .. } => collect_polarity_impl(
             cx,
             env,
             trace,
             seen,
-            tparams,
+            tracked,
+            used,
             Polarity::inv(polarity),
             type_,
         ),
         PropertyInner::GetSet(gs) => {
-            check_polarity_impl(cx, env, trace, seen, tparams, polarity, &gs.get_type)?;
-            check_polarity_impl(
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, &gs.get_type)?;
+            collect_polarity_impl(
                 cx,
                 env,
                 trace,
                 seen,
-                tparams,
+                tracked,
+                used,
                 Polarity::inv(polarity),
                 &gs.set_type,
             )
         }
         PropertyInner::Method { type_, .. } => {
-            check_polarity_impl(cx, env, trace, seen, tparams, polarity, type_)
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, type_)
         }
     }
 }
 
-fn check_polarity_dict<'cx>(
+fn collect_polarity_dict<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &mut HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     polarity: Polarity,
     strictness_kind: TypeStrictnessKind,
     d: &DictType,
@@ -2013,38 +2230,41 @@ fn check_polarity_dict<'cx>(
         dict_polarity,
         entry_loc: _,
     } = d;
-    check_polarity_impl(cx, env, trace, seen, tparams, Polarity::Neutral, key)?;
-    check_polarity_impl(
+    collect_polarity_impl(cx, env, trace, seen, tracked, used, Polarity::Neutral, key)?;
+    collect_polarity_impl(
         cx,
         env,
         trace,
         seen,
-        tparams,
+        tracked,
+        used,
         Polarity::mult(polarity, slot_polarity(*dict_polarity, strictness_kind)),
         value,
     )?;
     Ok(())
 }
 
-fn check_polarity_call<'cx>(
+fn collect_polarity_call<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &mut HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     polarity: Polarity,
     id: i32,
 ) -> Result<(), FlowJsException> {
     let t = cx.find_call(id);
-    check_polarity_impl(cx, env, trace, seen, tparams, polarity, &t)
+    collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, &t)
 }
 
-fn check_polarity_typeparam<'cx>(
+fn collect_polarity_typeparam<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &mut HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     polarity: Polarity,
     tp: &TypeParam,
 ) -> Result<(), FlowJsException> {
@@ -2059,24 +2279,20 @@ fn check_polarity_typeparam<'cx>(
         recursive: _,
     } = tp.deref();
     let mult_polarity = Polarity::mult(polarity, tp_polarity.unwrap_or(Polarity::Neutral));
-    check_polarity_impl(cx, env, trace, seen, tparams, mult_polarity, bound)?;
+    collect_polarity_impl(cx, env, trace, seen, tracked, used, mult_polarity, bound)?;
     if let Some(default) = default {
-        check_polarity_impl(cx, env, trace, seen, tparams, mult_polarity, default)?;
+        collect_polarity_impl(cx, env, trace, seen, tracked, used, mult_polarity, default)?;
     }
     Ok(())
 }
 
-// The elements of a tuple type spread end up as elements of the resulting tuple: the elements of
-// the spread arguments with `elem_polarity`, and the tuple type's own elements, before and after
-// the spreads, with their own variance at the tuple type's `polarity`, unless `elem_polarity`
-// makes them read-only. The spread itself is not evaluated, since evaluating it with type
-// parameters reports errors at the definition.
-fn check_tuple_spread_polarity<'cx>(
+fn collect_tuple_spread_polarity<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &mut HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     polarity: Polarity,
     elem_polarity: Polarity,
     first_spread: &Type,
@@ -2088,30 +2304,44 @@ fn check_tuple_spread_polarity<'cx>(
         ..
     } = spread;
     let own_polarity = |own: Polarity| match elem_polarity {
-        Polarity::Positive => Polarity::Positive,
+        Polarity::Positive => polarity,
         Polarity::Neutral | Polarity::Negative => Polarity::mult(polarity, own),
     };
-    check_spread_argument_polarity(cx, env, trace, seen, tparams, elem_polarity, first_spread)?;
+    let spread_polarity = Polarity::mult(polarity, elem_polarity);
+    let readonly_spread = elem_polarity == Polarity::Positive;
+    collect_spread_argument_polarity(
+        cx,
+        env,
+        trace,
+        seen,
+        tracked,
+        used,
+        spread_polarity,
+        readonly_spread,
+        first_spread,
+    )?;
     for param in resolved.iter() {
         if let ResolvedParam::ResolvedArg(deref!(ResolvedArgData(elem, _))) = param {
             let polarity = own_polarity(elem.polarity);
-            check_polarity_impl(cx, env, trace, seen, tparams, polarity, &elem.t)?;
+            collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, &elem.t)?;
         }
     }
     for param in unresolved.iter() {
         match param {
             UnresolvedParam::UnresolvedArg(deref!(UnresolvedArgData(elem, _))) => {
                 let polarity = own_polarity(elem.polarity);
-                check_polarity_impl(cx, env, trace, seen, tparams, polarity, &elem.t)?;
+                collect_polarity_impl(cx, env, trace, seen, tracked, used, polarity, &elem.t)?;
             }
             UnresolvedParam::UnresolvedSpreadArg(spread) => {
-                check_spread_argument_polarity(
+                collect_spread_argument_polarity(
                     cx,
                     env,
                     trace,
                     seen,
-                    tparams,
-                    elem_polarity,
+                    tracked,
+                    used,
+                    spread_polarity,
+                    readonly_spread,
                     &spread.0,
                 )?;
             }
@@ -2120,46 +2350,70 @@ fn check_tuple_spread_polarity<'cx>(
     Ok(())
 }
 
-// A spread argument's elements are read and copied, so their own polarity does not matter.
-fn check_spread_argument_polarity<'cx>(
+fn collect_spread_argument_polarity<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &mut CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &mut HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     elem_polarity: Polarity,
+    readonly_spread: bool,
     t: &Type,
 ) -> Result<(), FlowJsException> {
-    if let TypeInner::GenericT(_) = t.deref() {
-        return check_polarity_impl(cx, env, trace, seen, tparams, elem_polarity, t);
+    if let TypeInner::GenericT(deref!(GenericTData { name, .. })) = t.deref() {
+        if readonly_spread && tracked.contains(name) {
+            record_polarity(used, name, elem_polarity, true);
+            return Ok(());
+        }
+        return collect_polarity_impl(cx, env, trace, seen, tracked, used, elem_polarity, t);
     }
     let concrete_types =
         FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, trace, reason_of_t(t), t)?;
     for ct in &concrete_types {
         match ct.deref() {
             TypeInner::DefT(_, d) if let DefTInner::ArrT(arr) = d.deref() => match arr.deref() {
-                ArrType::TupleAT(deref!(TupleATData { elements, .. })) => {
-                    for elem in elements.iter() {
-                        check_polarity_impl(cx, env, trace, seen, tparams, elem_polarity, &elem.t)?;
+                ArrType::TupleAT(deref!(TupleATData { elements, rest, .. })) => {
+                    for elem in elements.iter().chain(rest) {
+                        collect_polarity_impl(
+                            cx,
+                            env,
+                            trace,
+                            seen,
+                            tracked,
+                            used,
+                            elem_polarity,
+                            &elem.t,
+                        )?;
                     }
                 }
                 ArrType::ArrayAT(deref!(ArrayATData { elem_t, .. }))
                 | ArrType::ROArrayAT(deref!(ROArrayATData { elem_t, .. })) => {
-                    check_polarity_impl(cx, env, trace, seen, tparams, elem_polarity, elem_t)?;
+                    collect_polarity_impl(
+                        cx,
+                        env,
+                        trace,
+                        seen,
+                        tracked,
+                        used,
+                        elem_polarity,
+                        elem_t,
+                    )?;
                 }
             },
-            _ => check_polarity_impl(cx, env, trace, seen, tparams, elem_polarity, ct)?,
+            _ => collect_polarity_impl(cx, env, trace, seen, tracked, used, elem_polarity, ct)?,
         }
     }
     Ok(())
 }
 
-fn variance_check<'cx>(
+fn collect_polarity_targs<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    seen: &CheckSeen<'_>,
-    tparams: &BTreeMap<SubstName, TypeParam>,
+    seen: &HashSet<(eval::Id, Polarity)>,
+    tracked: &BTreeSet<SubstName>,
+    used: &RefCell<BTreeMap<SubstName, (Polarity, bool)>>,
     polarity: Polarity,
     tps: &[TypeParam],
     targs: &[Type],
@@ -2172,12 +2426,13 @@ fn variance_check<'cx>(
             None if strictness_kind.is_typescript_loose() => Polarity::Positive,
             tp_polarity => tp_polarity.unwrap_or(Polarity::Neutral),
         };
-        check_polarity_impl(
+        collect_polarity_impl(
             cx,
             env,
             trace,
             &mut seen.clone(),
-            tparams,
+            tracked,
+            used,
             Polarity::mult(polarity, tp_polarity),
             targ,
         )?;
