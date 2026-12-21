@@ -4,7 +4,7 @@
 >>> ./a.js
 // @flow
 
-import type { D, C } from "./lib";import { foo, bar } from "./lib";
+import type { C, D } from "./lib";import { foo, bar } from "./lib";
 
 const b = require("./b");
 
@@ -13,7 +13,7 @@ module.exports = [foo() as C, bar() as D];
 >>> ./b.js
 // @flow
 
-import type { E, C } from "./lib";import { foo, baz } from "./lib";
+import type { C, E } from "./lib";import { foo, baz } from "./lib";
 
 const c = require("./c");
 
@@ -22,7 +22,7 @@ module.exports = [foo() as C, baz() as E];
 >>> ./c.js
 // @flow
 
-import type { E, C } from "./lib";import { foo, baz } from "./lib";
+import type { C, E } from "./lib";import { foo, baz } from "./lib";
 
 const a = require("./a");
 
@@ -62,7 +62,7 @@ Warnings:
 >>> ./a.js
 // @flow
 
-import type { D, C } from "./lib";import { foo, bar } from "./lib";
+import type { C, D } from "./lib";import { foo, bar } from "./lib";
 
 const b = require("./b");
 
@@ -71,7 +71,7 @@ module.exports = [foo() as C, bar() as D];
 >>> ./b.js
 // @flow
 
-import type { E, C } from "./lib";import { foo, baz } from "./lib";
+import type { C, E } from "./lib";import { foo, baz } from "./lib";
 
 const c = require("./c");
 
@@ -80,7 +80,7 @@ module.exports = [foo() as C, baz() as E];
 >>> ./c.js
 // @flow
 
-import type { E, C } from "./lib";import { foo, baz } from "./lib";
+import type { C, E } from "./lib";import { foo, baz } from "./lib";
 
 const a = require("./a");
 

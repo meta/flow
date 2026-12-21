@@ -4,7 +4,7 @@
 >>> ./file.js
 // @flow
 
-import type { Bar } from "./export.graphql";import type {Foo as LocalFoo} from './export.graphql';
+import type { Bar, Foo as LocalFoo } from './export.graphql';
 import {foo, bar} from './export.graphql';
 
 /* TODO should annotate x with `LocalFoo?.["f"]?.["g"]?.["h"]?.[0]?.["i"]` or equivalent type.
@@ -62,7 +62,7 @@ export const y: Bar["f"]["g"]["h"][0]["i"] = bar().f.g.h[0].i;
 === Diff between codemod-ed & autofix-ed ===
 >>> ./file.js
 3c3
-< import type { Bar } from "./export.graphql";import type {Foo as LocalFoo} from './export.graphql';
+< import type { Bar, Foo as LocalFoo } from './export.graphql';
 ---
 > import type {Foo as LocalFoo} from './export.graphql';
 

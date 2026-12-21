@@ -4,8 +4,8 @@
 >>> ./a.js
 // @flow
 
-import type { C as $IMPORTED_TYPE$_C_1 } from "./lib2";
-import type { C } from "./lib1";import { foo1a } from './lib1';
+import type { C } from "./lib1";
+import type { C as $IMPORTED_TYPE$_C_1 } from "./lib2";import { foo1a } from './lib1';
 import { foo2 } from './lib2';
 
 module.exports = [
@@ -16,8 +16,8 @@ module.exports = [
 >>> ./b.js
 // @flow
 
-import typeof { C } from "./lib1";
-import type { C as $IMPORTED_TYPE$_C_1 } from "./lib2";import { foo1b } from './lib1';
+import type { C as $IMPORTED_TYPE$_C_1 } from "./lib2";
+import typeof { C } from "./lib1";import { foo1b } from './lib1';
 import { foo2 } from './lib2';
 
 module.exports = [
@@ -28,8 +28,8 @@ module.exports = [
 >>> ./c.js
 // @flow
 
-import typeof { C as $IMPORTED_TYPEOF$_C_1 } from "./lib1";
-import type { C } from "./lib1";import { foo1a, foo1b } from './lib1';
+import type { C } from "./lib1";
+import typeof { C as $IMPORTED_TYPEOF$_C_1 } from "./lib1";import { foo1a, foo1b } from './lib1';
 
 module.exports = [
   foo1a() as C,
@@ -68,8 +68,8 @@ Warnings:
 >>> ./a.js
 // @flow
 
-import type { C as $IMPORTED_TYPE$_C_1 } from "./lib2";
-import type { C } from "./lib1";import { foo1a } from './lib1';
+import type { C } from "./lib1";
+import type { C as $IMPORTED_TYPE$_C_1 } from "./lib2";import { foo1a } from './lib1';
 import { foo2 } from './lib2';
 
 module.exports = [
@@ -80,8 +80,8 @@ module.exports = [
 >>> ./b.js
 // @flow
 
-import typeof { C } from "./lib1";
-import type { C as $IMPORTED_TYPE$_C_1 } from "./lib2";import { foo1b } from './lib1';
+import type { C as $IMPORTED_TYPE$_C_1 } from "./lib2";
+import typeof { C } from "./lib1";import { foo1b } from './lib1';
 import { foo2 } from './lib2';
 
 module.exports = [
@@ -92,8 +92,8 @@ module.exports = [
 >>> ./c.js
 // @flow
 
-import typeof { C as $IMPORTED_TYPEOF$_C_1 } from "./lib1";
-import type { C } from "./lib1";import { foo1a, foo1b } from './lib1';
+import type { C } from "./lib1";
+import typeof { C as $IMPORTED_TYPEOF$_C_1 } from "./lib1";import { foo1a, foo1b } from './lib1';
 
 module.exports = [
   foo1a() as C,

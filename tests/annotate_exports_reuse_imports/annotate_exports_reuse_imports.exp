@@ -4,11 +4,7 @@
 >>> ./import-default.js
 // @flow
 
-import type { List } from "./exports-list";
-import typeof $IMPORTED_TYPEOF$_C from "./exports-default-class-1";
-import typeof B from "./exports-default-class";
-import typeof $IMPORTED_TYPEOF$_B_1 from "./exports-default-poly-class";
-import typeof A from "./exports-default-instance";import typeof ImportedDefaultFunction from "./exports-default-function";
+import typeof ImportedDefaultFunction from "./exports-default-function";
 
 import typeof ImportedDefaultInstance from "./exports-default-instance";
 import typeof ImportedDefaultPolyInstance from "./exports-default-poly-instance";
@@ -18,7 +14,11 @@ import type ImportedTypeDefaultPolyClass from "./exports-default-poly-class";
 import typeof ImportedTypeofDefaultClass from "./exports-default-class";
 import typeof ImportedTypeofDefaultClassTwice from "./exports-default-class";
 import typeof ImportedTypeofDefaultPolyClass from "./exports-default-poly-class";
-import typeof ImportedTypeofDefaultClassFuncall from "./exports-default-class-funcall-a";
+import typeof ImportedTypeofDefaultClassFuncall from "./exports-default-class-funcall-a";import type { List } from "./exports-list";
+import typeof B from "./exports-default-class";
+import typeof $IMPORTED_TYPEOF$_C from "./exports-default-class-1";
+import typeof A from "./exports-default-instance";
+import typeof $IMPORTED_TYPEOF$_B_1 from "./exports-default-poly-class";
 import ImportedValueDefaultClassFuncall from "./exports-default-class-funcall-b";
 import { returnsList as f9 } from './exports-list';
 
@@ -89,11 +89,7 @@ Warnings:
 >>> ./import-default.js
 // @flow
 
-import type { List } from "./exports-list";
-import typeof C from "./exports-default-class-1";
-import typeof B from "./exports-default-class";
-import typeof $IMPORTED_TYPEOF$_B_1 from "./exports-default-poly-class";
-import typeof A from "./exports-default-instance";import typeof ImportedDefaultFunction from "./exports-default-function";
+import typeof ImportedDefaultFunction from "./exports-default-function";
 
 import typeof ImportedDefaultInstance from "./exports-default-instance";
 import typeof ImportedDefaultPolyInstance from "./exports-default-poly-instance";
@@ -103,7 +99,11 @@ import type ImportedTypeDefaultPolyClass from "./exports-default-poly-class";
 import typeof ImportedTypeofDefaultClass from "./exports-default-class";
 import typeof ImportedTypeofDefaultClassTwice from "./exports-default-class";
 import typeof ImportedTypeofDefaultPolyClass from "./exports-default-poly-class";
-import typeof ImportedTypeofDefaultClassFuncall from "./exports-default-class-funcall-a";
+import typeof ImportedTypeofDefaultClassFuncall from "./exports-default-class-funcall-a";import type { List } from "./exports-list";
+import typeof B from "./exports-default-class";
+import typeof C from "./exports-default-class-1";
+import typeof A from "./exports-default-instance";
+import typeof $IMPORTED_TYPEOF$_B_1 from "./exports-default-poly-class";
 import ImportedValueDefaultClassFuncall from "./exports-default-class-funcall-b";
 import { returnsList as f9 } from './exports-list';
 
@@ -145,7 +145,7 @@ module.exports = {
 
 === Diff between codemod-ed & autofix-ed ===
 >>> ./import-default.js
-4c4
+15c15
 < import typeof $IMPORTED_TYPEOF$_C from "./exports-default-class-1";
 ---
 > import typeof C from "./exports-default-class-1";

@@ -18,8 +18,8 @@ module.exports = (a() as A);
 >>> ./file.js
 // @flow
 
-import type { B } from "./lib-flow";
-import type { T } from "./lib";import {foo} from './lib';
+import type { T } from "./lib";
+import type { B } from "./lib-flow";import {foo} from './lib';
 import {bar} from './lib-flow';
 
 module.exports = {
@@ -73,8 +73,8 @@ module.exports = (a() as A);
 >>> ./file.js
 // @flow
 
-import type { B } from "./lib-flow";
-import type { T } from "./lib";import {foo} from './lib';
+import type { T } from "./lib";
+import type { B } from "./lib-flow";import {foo} from './lib';
 import {bar} from './lib-flow';
 
 module.exports = {

@@ -887,13 +887,127 @@ pub fn add_statement_after_directive_and_type_imports(
     stmts: &[ast::statement::Statement<Loc, Loc>],
     new_imports: Vec<ast::statement::Statement<Loc, Loc>>,
 ) -> Vec<ast::statement::Statement<Loc, Loc>> {
+    use ast::statement::ImportKind;
+    use ast::statement::StatementInner;
+    use ast::statement::import_declaration::NamedSpecifier;
+    use ast::statement::import_declaration::Specifier;
+
+    let specifier_key = |s: &NamedSpecifier<Loc, Loc>| -> (String, String) {
+        (
+            s.remote.name.to_string(),
+            s.local
+                .as_ref()
+                .map(|l| l.name.to_string())
+                .unwrap_or_default(),
+        )
+    };
+
     let flow_parser_utils::flow_ast_differ::PartitionResult {
         directives,
-        imports,
+        mut imports,
         body,
     } = flow_ast_differ::partition_imports(stmts);
+
+    let mut remaining_new: Vec<ast::statement::Statement<Loc, Loc>> = Vec::new();
+    for new_stmt in new_imports {
+        let mut new_stmt = new_stmt;
+        if let StatementInner::ImportDeclaration { loc, inner } = &*new_stmt
+            && matches!(
+                inner.import_kind,
+                ImportKind::ImportType | ImportKind::ImportTypeof
+            )
+            && inner.default.is_none()
+            && let Some(Specifier::ImportNamedSpecifiers(new_specs)) = &inner.specifiers
+        {
+            let mut sorted_new = new_specs.clone();
+            sorted_new.sort_by_key(&specifier_key);
+            sorted_new.dedup_by(|a, b| specifier_key(a) == specifier_key(b));
+
+            // Merge into an existing matching named `import type` / `import typeof` for the same
+            // source (never into a value `import`, which violates `no-type-specifier-imports`).
+            let source_val = inner.source.1.value.as_str();
+            let target_idx = imports.iter().position(|existing| {
+                matches!(
+                    &**existing,
+                    StatementInner::ImportDeclaration { inner: ex, .. }
+                        if ex.import_kind == inner.import_kind
+                            && ex.source.1.value.as_str() == source_val
+                            && ex.default.is_none()
+                            && matches!(ex.specifiers, Some(Specifier::ImportNamedSpecifiers(_)))
+                )
+            });
+            if let Some(idx) = target_idx {
+                if let StatementInner::ImportDeclaration {
+                    loc: ex_loc,
+                    inner: ex,
+                } = &*imports[idx]
+                    && let Some(Specifier::ImportNamedSpecifiers(ex_specs)) = &ex.specifiers
+                {
+                    let mut merged = ex_specs.clone();
+                    for spec in sorted_new {
+                        if !merged
+                            .iter()
+                            .any(|s| specifier_key(s) == specifier_key(&spec))
+                        {
+                            merged.push(spec);
+                        }
+                    }
+                    merged.sort_by_key(&specifier_key);
+                    imports[idx] =
+                        ast::statement::Statement::new(StatementInner::ImportDeclaration {
+                            loc: ex_loc.dupe(),
+                            inner: Arc::new(ast::statement::ImportDeclaration {
+                                specifiers: Some(Specifier::ImportNamedSpecifiers(merged)),
+                                ..(**ex).clone()
+                            }),
+                        });
+                }
+                continue;
+            }
+            new_stmt = ast::statement::Statement::new(StatementInner::ImportDeclaration {
+                loc: loc.dupe(),
+                inner: Arc::new(ast::statement::ImportDeclaration {
+                    specifiers: Some(Specifier::ImportNamedSpecifiers(sorted_new)),
+                    ..(**inner).clone()
+                }),
+            });
+        }
+        remaining_new.push(new_stmt);
+    }
+
+    remaining_new.sort_by(|a, b| {
+        let key = |s: &ast::statement::Statement<Loc, Loc>| match &**s {
+            StatementInner::ImportDeclaration { inner, .. } => {
+                let kind_rank = match inner.import_kind {
+                    ImportKind::ImportType => 0u8,
+                    ImportKind::ImportTypeof => 1u8,
+                    ImportKind::ImportValue => 2u8,
+                };
+                (kind_rank, inner.source.1.value.to_string())
+            }
+            _ => (3u8, String::new()),
+        };
+        key(a).cmp(&key(b))
+    });
+
+    // Insert new type imports after any leading `import type` statements and before the first
+    // value import / require so type imports stay grouped cleanly.
+    let insert_idx = imports
+        .iter()
+        .position(|s| {
+            !matches!(
+                &**s,
+                StatementInner::ImportDeclaration { inner, .. }
+                    if matches!(
+                        inner.import_kind,
+                        ImportKind::ImportType | ImportKind::ImportTypeof
+                    )
+            )
+        })
+        .unwrap_or(imports.len());
+    imports.splice(insert_idx..insert_idx, remaining_new);
+
     let mut result = directives;
-    result.extend(new_imports);
     result.extend(imports);
     result.extend(body);
     result
