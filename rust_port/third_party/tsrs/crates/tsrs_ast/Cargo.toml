@@ -13,7 +13,7 @@ doctest = false
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
 hashbrown = "0.17.2"
 memchr = "2.8.4"
-rustc-hash = "2.1.4"
+rustc-hash = "2.1.5"
 tsrs_core = { path = "../tsrs_core" }
 tsrs_diagnostics = { path = "../tsrs_diagnostics" }
 tsrs_spanmap = { path = "../tsrs_spanmap" }

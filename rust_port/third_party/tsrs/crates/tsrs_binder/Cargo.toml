@@ -11,7 +11,7 @@ doctest = false
 
 [dependencies]
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
-rustc-hash = "2.1.4"
+rustc-hash = "2.1.5"
 tsrs_ast = { path = "../tsrs_ast" }
 tsrs_core = { path = "../tsrs_core" }
 tsrs_diagnostics = { path = "../tsrs_diagnostics" }
