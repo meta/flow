@@ -3291,7 +3291,7 @@ fn is_self_synthesized_hint<'cx>(cx: &mut Context<'cx>, t: &Type, obj_loc: &ALoc
                 }
             }
             TypeInner::DefT(reason, def) if matches!(def.deref(), DefTInner::ObjT(_)) => {
-                reason.def_loc() == obj_loc
+                reason.loc() == obj_loc
             }
             TypeInner::UnionT(_, rep) => rep.members_iter().any(|m| check(cx, m, obj_loc, visited)),
             TypeInner::IntersectionT(_, rep) => {

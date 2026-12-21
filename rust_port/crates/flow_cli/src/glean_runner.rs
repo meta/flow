@@ -685,7 +685,7 @@ fn type_declaration_references(
         let mut def_loc_of_t = |t: &Type| -> Option<Loc> {
             let mut t = t.dupe();
             loop {
-                let def_loc = loc_of_aloc(type_util::def_loc_of_t(&t));
+                let def_loc = loc_of_aloc(type_util::loc_of_t(&t));
                 if Loc::contains(&def_loc, &loc) {
                     match &*t {
                         TypeInner::OpenT(tvar) => t = cx.resolve_tvar(tvar.id() as i32),

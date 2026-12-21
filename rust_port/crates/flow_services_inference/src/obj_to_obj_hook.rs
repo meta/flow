@@ -32,7 +32,7 @@ fn get_object_literal_loc(ty: &Type) -> Option<ALoc> {
             if let DefTInner::ObjT(o) = def_t.deref()
                 && o.literal.is_expression() =>
         {
-            Some(type_util::def_loc_of_t(ty).dupe())
+            Some(type_util::loc_of_t(ty).dupe())
         }
         _ => None,
     }

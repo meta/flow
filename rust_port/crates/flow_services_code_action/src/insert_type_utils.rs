@@ -1296,7 +1296,7 @@ pub mod graphql {
             ) if bounds.len() == 1 => bounds[0].clone(),
             _ => t,
         };
-        let def_loc = flow_typing_type::type_util::def_loc_of_t(&t);
+        let def_loc = flow_typing_type::type_util::loc_of_t(&t);
         (
             loc_of_aloc(def_loc),
             (loc, local_name.to_string(), import_mode),

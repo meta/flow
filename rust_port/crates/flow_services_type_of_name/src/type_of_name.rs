@@ -768,7 +768,7 @@ fn type_of_name_from_index(
     );
     // Use def-loc of type in the response, but pass `loc` above to
     // `type_of_name_from_artifacts` so that we properly compute documentation
-    let def_loc = reader.loc_of_aloc(type_util::def_loc_of_t(&type_));
+    let def_loc = reader.loc_of_aloc(type_util::loc_of_t(&type_));
     result.map(|mut r| {
         r.loc = def_loc;
         r

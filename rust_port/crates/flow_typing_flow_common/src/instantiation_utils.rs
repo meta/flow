@@ -71,12 +71,11 @@ pub mod type_app_expansion {
     impl RootsCollector {
         fn arrtype(&self, r: &Reason, arr: &ArrType) -> Root {
             let loc = r.loc().dupe();
-            let def_loc = r.def_loc().dupe();
             match arr {
-                ArrType::ArrayAT(deref!(ArrayATData { .. })) => Root::Array(loc, def_loc),
-                ArrType::ROArrayAT(deref!(ROArrayATData { .. })) => Root::ROArray(loc, def_loc),
+                ArrType::ArrayAT(deref!(ArrayATData { .. })) => Root::Array(loc),
+                ArrType::ROArrayAT(deref!(ROArrayATData { .. })) => Root::ROArray(loc),
                 ArrType::TupleAT(deref!(TupleATData { elements, .. })) => {
-                    Root::Tuple(loc, def_loc, elements.len())
+                    Root::Tuple(loc, elements.len())
                 }
             }
         }
@@ -101,24 +100,18 @@ pub mod type_app_expansion {
                     flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
                 }
                 TypeInner::TemplateLiteralT { reason, .. } => {
-                    acc.insert(Root::TemplateLiteral(
-                        reason.loc().dupe(),
-                        reason.def_loc().dupe(),
-                    ));
+                    acc.insert(Root::TemplateLiteral(reason.loc().dupe()));
                     flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
                 }
                 TypeInner::IntersectionT(reason, _) => {
-                    acc.insert(Root::Intersection(
-                        reason.loc().dupe(),
-                        reason.def_loc().dupe(),
-                    ));
+                    acc.insert(Root::Intersection(reason.loc().dupe()));
                     flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
                 }
                 TypeInner::EvalT { defer_use_t, .. }
                     if let Destructor::SpreadTupleType(_) = defer_use_t.2.deref() =>
                 {
                     let r = &defer_use_t.1;
-                    acc.insert(Root::SpreadTuple(r.loc().dupe(), r.def_loc().dupe()));
+                    acc.insert(Root::SpreadTuple(r.loc().dupe()));
                     flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
                 }
                 TypeInner::DefT(r, def_t) => match def_t.deref() {
@@ -127,7 +120,7 @@ pub mod type_app_expansion {
                         flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
                     }
                     DefTInner::ObjT(_) => {
-                        acc.insert(Root::Obj(r.loc().dupe(), r.def_loc().dupe()));
+                        acc.insert(Root::Obj(r.loc().dupe()));
                         flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
                     }
                     _ => flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t),

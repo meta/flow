@@ -804,7 +804,7 @@ pub fn find_signatures<'a>(
                     ts.iter()
                         .filter_map(|fn_t| {
                             let jsdoc = {
-                                let loc = loc_of_aloc(type_util::def_loc_of_t(fn_t));
+                                let loc = loc_of_aloc(type_util::loc_of_t(fn_t));
                                 find_documentation::jsdoc_of_getdef_loc(ast, get_ast_from_heap, loc)
                             };
                             func_details_of_type(cx, &jsdoc, fn_t)

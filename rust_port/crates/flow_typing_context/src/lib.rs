@@ -1485,13 +1485,6 @@ impl<'a> Context<'a> {
             .is_some_and(|file| self.is_libdef(file))
     }
 
-    pub fn is_lib_reason_def(&self, reason: &Reason) -> bool {
-        reason
-            .def_loc()
-            .source()
-            .is_some_and(|file| self.is_libdef(file))
-    }
-
     pub fn is_global_lib_context(&self) -> bool {
         self.is_global_libdef(&self.inner().file)
     }

@@ -641,7 +641,7 @@ fn symbol_from_reason<'cx>(
     reason: &Reason,
     name: FlowSmolStr,
 ) -> Result<ALocSymbol, Error> {
-    let def_loc = reason.def_loc().dupe();
+    let def_loc = reason.loc().dupe();
     symbol_from_loc(env, def_loc, name)
 }
 
@@ -1905,7 +1905,7 @@ mod type_converter {
         source: ty::PropSource,
         allowed_prop_names: Option<&[Name]>,
     ) -> Result<ty::ObjT<ALoc>, Error> {
-        let obj_def_loc = Some(reason.def_loc().dupe());
+        let obj_def_loc = Some(reason.loc().dupe());
         let obj_props = obj_props_t::<I>(
             env,
             state,
@@ -3250,7 +3250,7 @@ mod type_converter {
             .map(|(_, _, t, _)| t)
             .collect();
         if let (K::StuckEvalForGenericallyMappedObject(id), [bound]) = (kind, args.as_slice()) {
-            let loc = reason.def_loc().dupe();
+            let loc = reason.loc().dupe();
             return match id.op_top_names() {
                 Some((op, top_names)) => {
                     subst_name_op::<I>(env, state, loc, bound, bound, op, &top_names)
@@ -3508,7 +3508,7 @@ mod type_converter {
         } else {
             let loc = id
                 .definition_id()
-                .map_or_else(|| reason.def_loc().dupe(), |id| id.0.dupe());
+                .map_or_else(|| reason.loc().dupe(), |id| id.0.dupe());
             match id.op_top_names() {
                 Some((op, top_names)) => {
                     subst_name_op::<I>(env, state, loc, t, bound, op, &top_names)
@@ -5516,7 +5516,7 @@ mod expand_members {
         let mut obj_props = vec![ty::Prop::SpreadProp(proto_ty)];
         obj_props.extend(members_ty);
         Ok(Arc::new(ty::Ty::Obj(Box::new(ty::ObjT {
-            obj_def_loc: Some(reason.def_loc().clone()),
+            obj_def_loc: Some(reason.loc().clone()),
             obj_kind: ty::ObjKind::InexactObj,
             obj_props: obj_props.into(),
         }))))
@@ -5655,7 +5655,7 @@ mod expand_members {
             flow_typing_type::type_::nominal::Id::UserDefinedOpaqueTypeId(
                 deref!(flow_typing_type::type_::nominal::UserDefinedOpaqueTypeIdData(aloc_id, _)),
             ) => aloc_id.0.source(),
-            _ => r.def_loc().source(),
+            _ => r.loc().source(),
         };
         // Compare the current file (of the query) and the file that the opaque
         //    type is defined. If they differ, then hide the underlying type.

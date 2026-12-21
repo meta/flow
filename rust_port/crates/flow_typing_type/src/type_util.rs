@@ -131,16 +131,12 @@ pub fn loc_of_t(t: &Type) -> &ALoc {
     reason_of_t(t).loc()
 }
 
-pub fn def_loc_of_t(t: &Type) -> &ALoc {
-    reason_of_t(t).def_loc()
-}
-
 // Where to anchor an error-message reference to `t`. Matches how reasons are rendered
 // (`friendly::ref_map`): prefer the annotation location so the reference points at where
-// the type was written, falling back to the definition location.
+// the type was written, falling back to `loc`.
 pub fn ref_loc_of_t(t: &Type) -> &ALoc {
     let reason = reason_of_t(t);
-    reason.annot_loc().unwrap_or(reason.def_loc())
+    reason.annot_loc().unwrap_or(reason.loc())
 }
 
 // TODO make a type visitor
@@ -2998,7 +2994,6 @@ pub fn const_fold_type_key(t: &Type) -> crate::type_::ConstFoldTypeKey {
     let r = reason_of_t(t);
     crate::type_::ConstFoldTypeKey {
         loc: r.loc().dupe(),
-        def_loc: r.def_loc().dupe(),
         annot_loc: r.annot_loc().map(Dupe::dupe),
         kind: const_fold_type_kind(t, true),
     }

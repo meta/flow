@@ -3539,7 +3539,7 @@ fn convert_inner<'a>(
                                         ) => use_distributive_tparam_name(
                                             cx,
                                             obj_name.string_of_subst_name(),
-                                            obj_reason.def_loc().dupe(),
+                                            obj_reason.loc().dupe(),
                                             env,
                                         ),
                                         _ => None,

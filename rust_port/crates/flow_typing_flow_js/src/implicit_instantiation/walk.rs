@@ -1792,7 +1792,7 @@ impl<'e> Walker<'e> {
                     | TypeInner::ThisTypeAppT(_)
                     | TypeInner::EvalT { .. }
             ) if matches!(ld.deref(), DefTInner::ObjT(lo) if lo.literal.is_literal())
-                && self.current_loc.as_ref() == Some(lreason.def_loc())
+                && self.current_loc.as_ref() == Some(lreason.loc())
                 && match u.deref() {
                     TypeInner::DefT(_, ud) => match ud.deref() {
                         DefTInner::ObjT(_) => true,
@@ -1815,7 +1815,7 @@ impl<'e> Walker<'e> {
         ) || matches!(
             (l.deref(), u.deref()),
             (TypeInner::TypeAppT(a), TypeInner::TypeAppT(_))
-                if self.current_loc.as_ref() == Some(a.reason.def_loc())
+                if self.current_loc.as_ref() == Some(a.reason.loc())
         );
         if keep_loc {
             self.walk_structural_inner(cx, l, u)
@@ -2715,12 +2715,12 @@ impl<'e> Walker<'e> {
                     app.loc().dupe(),
                 );
                 let inline_return_loc = (self.current_loc.as_ref()
-                    == Some(type_util::reason_of_t(l).def_loc()))
+                    == Some(type_util::reason_of_t(l).loc()))
                 .then(|| {
                     lf.inferred_return_loc
                         .0
                         .dupe()
-                        .unwrap_or_else(|| type_util::reason_of_t(l).def_loc().dupe())
+                        .unwrap_or_else(|| type_util::reason_of_t(l).loc().dupe())
                 });
                 self.with_current_loc(None, |this| {
                     this.walk_fun(cx, lf, uf, &ureason, inline_return_loc)
@@ -2758,7 +2758,7 @@ impl<'e> Walker<'e> {
                 if matches!(ui.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
             {
                 let inline_literal = lo.literal.is_literal()
-                    && self.current_loc.as_ref() == Some(type_util::reason_of_t(l).def_loc());
+                    && self.current_loc.as_ref() == Some(type_util::reason_of_t(l).loc());
                 self.with_current_loc(None, |this| {
                     let key = Nesting::Classes(None, Some(ui.inst.class_id.dupe()));
                     let depths = (0, this.inst_depth(cx, ui, 0));
@@ -4735,7 +4735,7 @@ impl<'e> Walker<'e> {
             return Ok(());
         }
         let inline_literal =
-            lo.literal.is_literal() && self.current_loc.as_ref() == Some(lreason.def_loc());
+            lo.literal.is_literal() && self.current_loc.as_ref() == Some(lreason.loc());
         self.with_current_loc(None, |this| {
             let mut lp = cx.find_props(lo.props_tmap.dupe());
             let up = cx.find_props(uo.props_tmap.dupe());

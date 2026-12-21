@@ -318,7 +318,6 @@ impl<L: Dupe> VirtualReasonDesc<L> {
 pub struct VirtualReasonInner<L: Dupe> {
     pub desc: Option<VirtualReasonDesc<L>>,
     pub loc: L,
-    pub def_loc_opt: Option<L>,
     pub annot_loc_opt: Option<L>,
 }
 
@@ -417,11 +416,6 @@ impl Reason {
     ) -> bool {
         self.loc.concretize_equal(&other.loc, aloc_tables)
             && self.desc == other.desc
-            && match (&self.def_loc_opt, &other.def_loc_opt) {
-                (None, None) => true,
-                (Some(l1), Some(l2)) => l1.concretize_equal(l2, aloc_tables),
-                _ => false,
-            }
             && match (&self.annot_loc_opt, &other.annot_loc_opt) {
                 (None, None) => true,
                 (Some(l1), Some(l2)) => l1.concretize_equal(l2, aloc_tables),
@@ -438,7 +432,6 @@ impl<A: Dupe> VirtualReason<A> {
         VirtualReason::new_with(
             self.desc.as_ref().map(|desc| desc.map_locs(&f)),
             f(&self.loc),
-            self.def_loc_opt.as_ref().map(&f),
             self.annot_loc_opt.as_ref().map(&f),
         )
     }
@@ -454,21 +447,14 @@ impl<L: Dupe> VirtualReason<L> {
         VirtualReason(Arc::new(VirtualReasonInner {
             desc: desc.into(),
             loc,
-            def_loc_opt: None,
             annot_loc_opt: None,
         }))
     }
 
-    pub fn new_with(
-        desc: Option<VirtualReasonDesc<L>>,
-        loc: L,
-        def_loc_opt: Option<L>,
-        annot_loc_opt: Option<L>,
-    ) -> Self {
+    pub fn new_with(desc: Option<VirtualReasonDesc<L>>, loc: L, annot_loc_opt: Option<L>) -> Self {
         VirtualReason(Arc::new(VirtualReasonInner {
             desc,
             loc,
-            def_loc_opt,
             annot_loc_opt,
         }))
     }
@@ -478,19 +464,6 @@ impl<L: Dupe> VirtualReason<L> {
     /// Get the location of this reason
     pub fn loc(&self) -> &L {
         &self.loc
-    }
-
-    /// Get the definition location (or fallback to loc)
-    pub fn def_loc(&self) -> &L {
-        match &self.def_loc_opt {
-            Some(loc) => loc,
-            None => &self.loc,
-        }
-    }
-
-    /// Get the optional definition location
-    pub fn def_loc_opt(&self) -> Option<&L> {
-        self.def_loc_opt.as_ref()
     }
 
     /// Get the annotation location
@@ -507,7 +480,7 @@ impl<L: Dupe> VirtualReason<L> {
     // Simple way to get derived reasons whose descriptions are
     // simple replacements of the original
 
-    /// Replace desc, but keep loc, def_loc, annot_loc
+    /// Replace desc, but keep loc and annot_loc
     pub fn update_desc<F>(mut self, f: F) -> VirtualReason<L>
     where
         F: FnOnce(Option<VirtualReasonDesc<L>>) -> Option<VirtualReasonDesc<L>>,
@@ -521,19 +494,18 @@ impl<L: Dupe> VirtualReason<L> {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
-    /// Replace desc, keep loc, but clobber def_loc, annot_loc as in new reason
+    /// Replace desc, keep loc, but clobber annot_loc as in new reason
     pub fn update_desc_new<F>(mut self, f: F) -> VirtualReason<L>
     where
         F: FnOnce(Option<VirtualReasonDesc<L>>) -> Option<VirtualReasonDesc<L>>,
     {
         let inner = Arc::make_mut(&mut self.0);
         inner.desc = f(inner.desc.take());
-        inner.def_loc_opt = None;
         inner.annot_loc_opt = None;
         self
     }
 
-    /// Replace desc, but keep loc, def_loc, annot_loc
+    /// Replace desc, but keep loc and annot_loc
     pub fn replace_desc(
         mut self,
         desc: impl Into<Option<VirtualReasonDesc<L>>>,
@@ -542,76 +514,20 @@ impl<L: Dupe> VirtualReason<L> {
         self
     }
 
-    /// Replace desc, keep loc, but clobber def_loc, annot_loc as in new reason
+    /// Replace desc, keep loc, but clobber annot_loc as in new reason
     pub fn replace_desc_new(
         mut self,
         desc: impl Into<Option<VirtualReasonDesc<L>>>,
     ) -> VirtualReason<L> {
         let inner = Arc::make_mut(&mut self.0);
         inner.desc = desc.into();
-        inner.def_loc_opt = None;
         inner.annot_loc_opt = None;
         self
     }
 }
 
-impl<L: Dupe + PartialEq> VirtualReasonInner<L> {
-    fn set_loc(&mut self, loc: L) {
-        let old_loc = std::mem::replace(&mut self.loc, loc);
-        if self.def_loc_opt.as_ref() == Some(&self.loc) {
-            self.def_loc_opt = None;
-        } else if self.def_loc_opt.is_none() {
-            self.def_loc_opt = Some(old_loc);
-        }
-    }
-}
-
 impl<L: Dupe + PartialEq> VirtualReason<L> {
-    /// Replace loc, but keep def_loc
-    pub fn reposition(mut self, loc: L) -> VirtualReason<L> {
-        if loc == self.loc {
-            return self;
-        }
-        Arc::make_mut(&mut self.0).set_loc(loc);
-        self
-    }
-
-    pub fn reposition_and_annotate(mut self, loc: L) -> VirtualReason<L> {
-        let same_loc = loc == self.loc;
-        let same_annot = self.annot_loc_opt.as_ref() == Some(&loc);
-        if same_loc && same_annot {
-            return self;
-        }
-        let inner = Arc::make_mut(&mut self.0);
-        if !same_loc {
-            inner.set_loc(loc.dupe());
-        }
-        inner.annot_loc_opt = Some(loc);
-        self
-    }
-
-    pub fn reposition_and_opt_annotate(mut self, loc: L, annot_loc: Option<L>) -> VirtualReason<L> {
-        let same_loc = loc == self.loc;
-        let same_annot = match &annot_loc {
-            Some(annot_loc) => self.annot_loc_opt.as_ref() == Some(annot_loc),
-            None => true,
-        };
-        if same_loc && same_annot {
-            return self;
-        }
-        let inner = Arc::make_mut(&mut self.0);
-        if !same_loc {
-            inner.set_loc(loc);
-        }
-        if annot_loc.is_some() {
-            inner.annot_loc_opt = annot_loc;
-        }
-        self
-    }
-}
-
-impl<L: Dupe + PartialEq> VirtualReason<L> {
-    /// Add / replace annot_loc, but keep loc and def_loc
+    /// Add / replace annot_loc, but keep loc
     pub fn annotate(mut self, annot_loc: L) -> VirtualReason<L> {
         if self.annot_loc_opt.as_ref() == Some(&annot_loc) {
             return self;
@@ -901,7 +817,7 @@ pub fn is_blamable_reason(r: &Reason) -> bool {
 }
 
 pub fn mk_annot_reason(desc: impl Into<Option<ReasonDesc>>, annot_loc: ALoc) -> Reason {
-    VirtualReason::new_with(desc.into(), annot_loc.dupe(), None, Some(annot_loc))
+    VirtualReason::new_with(desc.into(), annot_loc.dupe(), Some(annot_loc))
 }
 
 /// Creates a description string for an arbitrary expression. This description

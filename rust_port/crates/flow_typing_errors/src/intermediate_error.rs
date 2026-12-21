@@ -1133,7 +1133,7 @@ fn printed_type_reference<L: Dupe>(
     type_desc: &TypeOrTypeDescT,
 ) -> MessageTypeReferenceData<L> {
     MessageTypeReferenceData {
-        loc: reason.annot_loc().unwrap_or(reason.def_loc()).dupe(),
+        loc: reason.annot_loc().unwrap_or(reason.loc()).dupe(),
         desc: printed_type_desc(type_desc),
     }
 }
@@ -1785,7 +1785,7 @@ where
                                 } else if allow_lower_prop_loc.is_allowed()
                                     && let Some(ploc) = lower_prop_loc.as_ref().map(loc_of_aloc)
                                     && lower_loc_prime.contains(&ploc)
-                                    && loc_of_aloc(lower.def_loc()).contains(&ploc)
+                                    && loc_of_aloc(lower.loc()).contains(&ploc)
                                 {
                                     ploc
                                 } else {
@@ -1826,7 +1826,7 @@ where
                                     lower_loc
                                 } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
                                     && lower_loc_prime.contains(&eloc)
-                                    && loc_of_aloc(lower.def_loc()).contains(&eloc)
+                                    && loc_of_aloc(lower.loc()).contains(&eloc)
                                 {
                                     eloc
                                 } else {
@@ -3758,7 +3758,7 @@ where
                                 loc.dupe()
                             } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&eloc)
-                                && loc_of_aloc(lower.def_loc()).contains(&eloc)
+                                && loc_of_aloc(lower.loc()).contains(&eloc)
                             {
                                 eloc
                             } else {
@@ -4039,7 +4039,7 @@ where
                             } else if allow_lower_prop_loc.is_allowed()
                                 && let Some(ploc) = lower_prop_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&ploc)
-                                && loc_of_aloc(lower.def_loc()).contains(&ploc)
+                                && loc_of_aloc(lower.loc()).contains(&ploc)
                             {
                                 ploc
                             } else {
@@ -4226,7 +4226,7 @@ where
                             } else if allow_lower_prop_loc.is_allowed()
                                 && let Some(ploc) = lower_prop_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&ploc)
-                                && loc_of_aloc(lower.def_loc()).contains(&ploc)
+                                && loc_of_aloc(lower.loc()).contains(&ploc)
                             {
                                 ploc
                             } else {
@@ -4290,7 +4290,7 @@ where
                                 loc
                             } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&eloc)
-                                && loc_of_aloc(lower.def_loc()).contains(&eloc)
+                                && loc_of_aloc(lower.loc()).contains(&eloc)
                             {
                                 eloc
                             } else {
@@ -12284,7 +12284,7 @@ where
                     } else {
                         friendly::hardcoded_string_desc_ref(
                             "function type",
-                            loc_of_aloc(from.annot_loc().unwrap_or(from.def_loc())),
+                            loc_of_aloc(from.annot_loc().unwrap_or(from.loc())),
                         )
                     },
                 ]),

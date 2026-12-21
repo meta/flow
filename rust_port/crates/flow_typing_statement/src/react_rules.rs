@@ -318,7 +318,7 @@ fn hook_callee<'a>(cx: &mut Context<'a>, t: Type) -> HookResult {
     }
 
     fn set_of_reason(r: &Reason) -> ALocFuzzySet {
-        [ALocFuzzy::new(r.def_loc().dupe())].into_iter().collect()
+        [ALocFuzzy::new(r.loc().dupe())].into_iter().collect()
     }
 
     struct EvalMemo {

@@ -351,7 +351,7 @@ pub fn rec_renders_to_renders<'cx>(
                                     lower_loc: reasonl.loc().dupe(),
                                     lower_def_loc: reasonl
                                         .annot_loc()
-                                        .unwrap_or_else(|| reasonl.def_loc())
+                                        .unwrap_or_else(|| reasonl.loc())
                                         .dupe(),
                                     upper_loc: type_util::loc_of_t(u_structural).dupe(),
                                     upper_def_loc: type_util::ref_loc_of_t(u_structural).dupe(),

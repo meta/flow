@@ -2802,10 +2802,7 @@ pub fn analyze<'cx>(
                     enum_info,
                     member_name,
                 }) => MatchExampleReference::EnumMember {
-                    loc: reason
-                        .annot_loc()
-                        .unwrap_or_else(|| reason.def_loc())
-                        .dupe(),
+                    loc: reason.annot_loc().unwrap_or_else(|| reason.loc()).dupe(),
                     member_name: member_name.dupe(),
                     enum_name: enum_info.enum_name.dupe(),
                 },
@@ -2953,7 +2950,7 @@ pub fn analyze<'cx>(
                     refs_by_reason.insert(
                         r.dupe(),
                         MatchExampleReference::EnumUnknownMembers {
-                            loc: r.annot_loc().unwrap_or_else(|| r.def_loc()).dupe(),
+                            loc: r.annot_loc().unwrap_or_else(|| r.loc()).dupe(),
                             enum_name: enum_name.dupe(),
                         },
                     );

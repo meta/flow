@@ -97,13 +97,13 @@ pub mod type_app_expansion {
     pub enum Root {
         Type(Type),
         ImplicitTypeArg(Rc<ImplicitTypeParam>),
-        Array(ALoc, ALoc),
-        ROArray(ALoc, ALoc),
-        Tuple(ALoc, ALoc, usize),
-        Obj(ALoc, ALoc),
-        Intersection(ALoc, ALoc),
-        TemplateLiteral(ALoc, ALoc),
-        SpreadTuple(ALoc, ALoc),
+        Array(ALoc),
+        ROArray(ALoc),
+        Tuple(ALoc, usize),
+        Obj(ALoc),
+        Intersection(ALoc),
+        TemplateLiteral(ALoc),
+        SpreadTuple(ALoc),
     }
 
     pub type RootSet = BTreeSet<Root>;

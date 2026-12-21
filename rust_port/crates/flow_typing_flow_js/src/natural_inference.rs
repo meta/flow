@@ -906,7 +906,7 @@ struct ConvertLiteralTypeToConstMapper {
 
 impl ConvertLiteralTypeToConstMapper {
     fn reason_def_loc_within_call(&self, reason: &Reason) -> bool {
-        aloc_contains(&self.loc_range, reason.def_loc())
+        aloc_contains(&self.loc_range, reason.loc())
     }
 }
 

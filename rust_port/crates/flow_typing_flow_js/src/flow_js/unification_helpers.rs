@@ -97,8 +97,8 @@ fn add_invariant_subtyping_error<'cx>(
             } => {
                 let lower_array_desc = TypeOrTypeDescT::Type(lower_array_t.dupe());
                 let upper_array_desc = TypeOrTypeDescT::Type(upper_array_t.dupe());
-                let lower_array_loc = reason_of_t(lower_array_t).def_loc().dupe();
-                let upper_array_loc = reason_of_t(upper_array_t).def_loc().dupe();
+                let lower_array_loc = reason_of_t(lower_array_t).loc().dupe();
+                let upper_array_loc = reason_of_t(upper_array_t).loc().dupe();
                 let upper_array_reference_loc = type_util::ref_loc_of_t(upper_array_t).dupe();
                 Some(
                     ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableArray {
@@ -117,8 +117,8 @@ fn add_invariant_subtyping_error<'cx>(
             } => {
                 let lower_obj_desc = TypeOrTypeDescT::Type(lower_obj_t.dupe());
                 let upper_obj_desc = TypeOrTypeDescT::Type(upper_obj_t.dupe());
-                let lower_obj_loc = reason_of_t(lower_obj_t).def_loc().dupe();
-                let upper_obj_loc = reason_of_t(upper_obj_t).def_loc().dupe();
+                let lower_obj_loc = reason_of_t(lower_obj_t).loc().dupe();
+                let upper_obj_loc = reason_of_t(upper_obj_t).loc().dupe();
                 let upper_object_loc = type_util::ref_loc_of_t(upper_obj_t).dupe();
                 Some(
                     ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperty {

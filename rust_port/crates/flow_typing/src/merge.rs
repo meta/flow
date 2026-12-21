@@ -270,7 +270,7 @@ fn detect_sketchy_null_checks<'cx>(
                             let reason = reason_of_t(t);
                             match reason.annot_loc() {
                                 Some(loc) => Some(loc.dupe()),
-                                None => Some(reason.def_loc().dupe()),
+                                None => Some(reason.loc().dupe()),
                             }
                         };
                         let mut exists_check = cur_checks
@@ -1018,7 +1018,7 @@ fn detect_constant_conditions<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError
                     .as_ref()
                     .and_then(|reason| {
                         reason.annot_loc().or_else(|| {
-                            let def_loc = reason.def_loc();
+                            let def_loc = reason.loc();
                             (*def_loc != loc && *def_loc != ALoc::none()).then_some(def_loc)
                         })
                     })
@@ -1716,11 +1716,11 @@ fn check_multiplatform_conformance<'cx>(
                     let is_global_libdef = match &m_result {
                         Ok(m) => m
                             .module_reason
-                            .def_loc()
+                            .loc()
                             .source()
                             .is_some_and(|f| cx.is_libdef(f)),
                         Err(t) => reason_of_t(t)
-                            .def_loc()
+                            .loc()
                             .source()
                             .is_some_and(|f| cx.is_libdef(f)),
                     };

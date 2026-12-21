@@ -67,7 +67,7 @@ pub enum ProcessLocationResult {
 fn def_loc_of_reason(r: &Reason) -> ALoc {
     match r.annot_loc() {
         Some(aloc) => aloc.dupe(),
-        None => r.def_loc_opt().unwrap_or(&r.loc).dupe(),
+        None => r.loc().dupe(),
     }
 }
 

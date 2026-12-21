@@ -392,7 +392,7 @@ pub mod type_at_pos {
         }
 
         fn type_parameter_context(&self, t: &Type) -> Option<Rc<TypeParameterContext<Type>>> {
-            let def_loc = type_util::def_loc_of_t(t);
+            let def_loc = type_util::loc_of_t(t);
             self.enclosing_tparams
                 .iter()
                 .rev()

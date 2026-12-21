@@ -361,7 +361,7 @@ fn imported_assertion_info(
             // object, unless `automatic_require_default` applies to a
             // non-lib module that has a default export.
             let automatic_require_default =
-                cx.automatic_require_default() && !cx.is_lib_reason_def(&module.module_reason);
+                cx.automatic_require_default() && !cx.is_lib_reason(&module.module_reason);
             if automatic_require_default && exports.get(&Name::new("default")).is_some() {
                 ("default", 0)
             } else {

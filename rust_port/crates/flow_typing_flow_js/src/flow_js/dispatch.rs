@@ -8019,7 +8019,7 @@ fn call_concrete<'cx>(
                     ) {
                         let ret_reason = reason_of_t(&funtype.return_t);
                         let destructor = Destructor::ReactDRO(Box::new(ReactDro(
-                            reason_fundef.def_loc().dupe(),
+                            reason_fundef.loc().dupe(),
                             DroType::HookReturn,
                         )));
                         Type::new(EvalT {

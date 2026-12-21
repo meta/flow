@@ -16117,9 +16117,9 @@ fn static_method_call_object<'a>(
                 ErrorMessage::EIncompatibleTypesWithUseOp(Box::new(
                     EIncompatibleTypesWithUseOpData {
                         lower_loc: reason.loc().dupe(),
-                        lower_def_loc: reason.def_loc().dupe(),
+                        lower_def_loc: reason.loc().dupe(),
                         upper_loc: reason.loc().dupe(),
-                        upper_def_loc: reason.def_loc().dupe(),
+                        upper_def_loc: reason.loc().dupe(),
                         lower_desc: TypeOrTypeDescT::TypeDesc(object_assign_desc.clone()),
                         upper_desc: TypeOrTypeDescT::TypeDesc(object_assign_desc),
                         use_op,

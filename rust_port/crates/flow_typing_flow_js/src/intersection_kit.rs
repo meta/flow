@@ -410,7 +410,7 @@ pub fn concretize_members<'cx, E>(
     let mut result = Vec::new();
 
     let root_key = InterRepByPtr(root_rep.dupe());
-    let root_loc = root_reason.def_loc().dupe();
+    let root_loc = root_reason.loc().dupe();
     active_ptrs.insert(root_key.dupe());
     active_locs.insert(root_loc.dupe(), 1);
     stack.push(Step::Exit(root_key, Some(root_loc)));
@@ -466,7 +466,7 @@ pub fn concretize_members<'cx, E>(
                         let exit_loc = if guarded_type_app {
                             None
                         } else {
-                            let nested_loc = nested_reason.def_loc().dupe();
+                            let nested_loc = nested_reason.loc().dupe();
                             let count = active_locs.get(&nested_loc).copied().unwrap_or(0);
                             if count >= limit {
                                 return Ok(None);

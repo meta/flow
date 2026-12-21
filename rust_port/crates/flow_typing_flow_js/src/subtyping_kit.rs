@@ -3483,8 +3483,8 @@ fn flow_obj_to_obj<'cx>(
             let upper_loc = type_util::loc_of_t(u_prop_t).dupe();
             let explanation = Some(
                 intermediate_error_types::ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperty {
-                    lower_obj_loc: lreason.def_loc().dupe(),
-                    upper_obj_loc: ureason.def_loc().dupe(),
+                    lower_obj_loc: lreason.loc().dupe(),
+                    upper_obj_loc: ureason.loc().dupe(),
                     lower_obj_desc: type_or_type_desc::TypeOrTypeDescT::Type(
                         Type::new(DefT(
                             lreason.dupe(),
@@ -3497,7 +3497,7 @@ fn flow_obj_to_obj<'cx>(
                             DefT::new(ObjT(u_obj.dupe())),
                         )),
                     ),
-                    upper_object_loc: ureason.annot_loc().unwrap_or(ureason.def_loc()).dupe(),
+                    upper_object_loc: ureason.annot_loc().unwrap_or(ureason.loc()).dupe(),
                     property_name: Some(name.display_smol_str()),
                 },
             );
@@ -3546,8 +3546,8 @@ fn flow_obj_to_obj<'cx>(
             let properties: Vec<Name> = properties.iter().map(|(p, _, _)| p.dupe()).collect();
             let explanation =
                 intermediate_error_types::ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperties {
-                    lower_obj_loc: lreason.def_loc().dupe(),
-                    upper_obj_loc: ureason.def_loc().dupe(),
+                    lower_obj_loc: lreason.loc().dupe(),
+                    upper_obj_loc: ureason.loc().dupe(),
                     lower_obj_desc: type_or_type_desc::TypeOrTypeDescT::Type(t1.dupe()),
                     upper_obj_desc: type_or_type_desc::TypeOrTypeDescT::Type(t2.dupe()),
                     upper_object_loc: type_util::ref_loc_of_t(&t2).dupe(),

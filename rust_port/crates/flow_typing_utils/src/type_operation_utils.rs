@@ -105,7 +105,7 @@ pub mod operators {
     fn operand_type_ref(loc: ALoc, t: &Type) -> ErrorTypeReferenceWithLocData<ALoc> {
         ErrorTypeReferenceWithLocData {
             loc,
-            definition_loc: reason_of_t(t).def_loc().dupe(),
+            definition_loc: reason_of_t(t).loc().dupe(),
             reference_loc: type_util::ref_loc_of_t(t).dupe(),
             type_desc: flow_js_utils::type_or_type_desc_for_error(t),
         }
@@ -726,7 +726,7 @@ pub mod operators {
                                     flow_lint_settings::lints::SketchyNumberKind::And,
                                     ErrorTypeReferenceWithLocData {
                                         loc: check_loc.dupe(),
-                                        definition_loc: t_reason.def_loc().dupe(),
+                                        definition_loc: t_reason.loc().dupe(),
                                         reference_loc: type_util::ref_loc_of_t(t).dupe(),
                                         type_desc: flow_js_utils::type_or_type_desc_for_error(t),
                                     },
@@ -1320,7 +1320,7 @@ pub mod special_cased_functions {
                                             ETupleElementNotReadableData {
                                                 use_op: use_op.clone(),
                                                 loc: reason_arr.loc().dupe(),
-                                                index_def_loc: reason_arr.def_loc().dupe(),
+                                                index_def_loc: reason_arr.loc().dupe(),
                                                 index: n as i32,
                                                 name: elem.name.clone(),
                                             },

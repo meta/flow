@@ -249,7 +249,7 @@ fn multiflow_args<'cx>(
                     arglist,
                     parlist,
                 );
-                let par_def_loc = reason_of_t(&tout).def_loc().dupe();
+                let par_def_loc = reason_of_t(&tout).loc().dupe();
                 cx.add_missing_local_annot_lower_bound(par_def_loc, tin.dupe());
                 used_pairs.push((tin, tout_use_op, tout_value));
                 (used_pairs, unused_arglist, unused_parlist)

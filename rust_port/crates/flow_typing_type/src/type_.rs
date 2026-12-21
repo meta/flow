@@ -11485,11 +11485,10 @@ enum FailedFrameKey {
 fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameSite {
     use FailedFrameKey::*;
     use VirtualFrameUseOp::*;
-    let pair =
-        |t, a: &Reason, b: &Reason| Locs(t, Some(a.def_loc().dupe()), Some(b.def_loc().dupe()));
+    let pair = |t, a: &Reason, b: &Reason| Locs(t, Some(a.loc().dupe()), Some(b.loc().dupe()));
     let one = |t, a: &ALoc| Locs(t, Some(a.dupe()), None);
     let idx = |t, n, e: &Option<ALoc>, a: &Reason, b: &Reason| {
-        Indexed(t, n, e.dupe(), a.def_loc().dupe(), b.def_loc().dupe())
+        Indexed(t, n, e.dupe(), a.loc().dupe(), b.loc().dupe())
     };
     let mut implicit_targ_loc: Option<ALoc> = None;
     let mut branch_locs: Vec<ALoc> = Vec::new();
@@ -11521,16 +11520,12 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameSite {
                 }
                 PropertyCompatibility(d) => {
                     break match &d.lower_prop_loc {
-                        Some(loc) => Locs(1, Some(loc.dupe()), Some(d.upper.def_loc().dupe())),
-                        None => Prop(
-                            d.prop.dupe(),
-                            d.lower.def_loc().dupe(),
-                            d.upper.def_loc().dupe(),
-                        ),
+                        Some(loc) => Locs(1, Some(loc.dupe()), Some(d.upper.loc().dupe())),
+                        None => Prop(d.prop.dupe(), d.lower.loc().dupe(), d.upper.loc().dupe()),
                     };
                 }
                 TypeArgCompatibility(d) => {
-                    break Named(2, d.name.dupe(), Some(d.targ.def_loc().dupe()));
+                    break Named(2, d.name.dupe(), Some(d.targ.loc().dupe()));
                 }
                 TypeParamBound(d) => break Named(3, d.name.dupe(), d.targ_loc.dupe()),
                 FunParam(d) => break idx(4, d.n, &None, &d.lower, &d.upper),
@@ -11562,10 +11557,10 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameSite {
                 StandaloneCallThis(d) => break one(16, &d.receiver_loc),
                 OpaqueTypeCustomErrorCompatibility(d) => break one(17, &d.custom_error_loc),
                 OpaqueTypeLowerBound { opaque_t_reason } => {
-                    break one(18, opaque_t_reason.def_loc());
+                    break one(18, opaque_t_reason.loc());
                 }
                 OpaqueTypeUpperBound { opaque_t_reason } => {
-                    break one(19, opaque_t_reason.def_loc());
+                    break one(19, opaque_t_reason.loc());
                 }
                 ConstrainedAssignment(d) => break one(20, &d.declaration),
                 ReactDeepReadOnly(d) => break one(21, &d.0),
@@ -11986,7 +11981,6 @@ pub type ThisSpecializeCacheMap = MultiLevelMap<(Type, Type), Type>;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ObjRestGuardKey {
     pub loc: ALoc,
-    pub def_loc: ALoc,
     pub annot_loc: Option<ALoc>,
     pub props: properties::PropertiesMap,
     pub obj_kind: ObjKind,
@@ -11995,7 +11989,6 @@ pub struct ObjRestGuardKey {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ConstFoldTypeKey {
     pub loc: ALoc,
-    pub def_loc: ALoc,
     pub annot_loc: Option<ALoc>,
     pub kind: ConstFoldTypeKind,
 }

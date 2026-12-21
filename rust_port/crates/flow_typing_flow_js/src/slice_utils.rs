@@ -3110,7 +3110,7 @@ fn resolve_with_env<'cx, A>(
                                     _ => {
                                         break reason
                                             .annot_loc()
-                                            .unwrap_or_else(|| reason.def_loc())
+                                            .unwrap_or_else(|| reason.loc())
                                             .dupe();
                                     }
                                 }

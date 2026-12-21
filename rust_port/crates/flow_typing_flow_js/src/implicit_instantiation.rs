@@ -1938,7 +1938,7 @@ pub mod kit {
         let implicit = Rc::new(flow_typing_type::type_::ImplicitTypeParam {
             name: tparam.name.dupe(),
             loc_op: reason_op.loc().dupe(),
-            tapp_def_loc: reason_tapp.def_loc().dupe(),
+            tapp_def_loc: reason_tapp.loc().dupe(),
             targ_loc,
         });
         let id = match t.deref() {

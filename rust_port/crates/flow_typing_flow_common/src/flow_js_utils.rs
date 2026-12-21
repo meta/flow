@@ -373,7 +373,7 @@ pub fn unaliased_type_alias_body<'cx>(cx: &mut Context<'cx>, body: &Type) -> (Ty
             nominal::Id::UserDefinedOpaqueTypeId(
                 deref!(nominal::UserDefinedOpaqueTypeIdData(aloc_id, _,)),
             ) => Some(aloc_id.0.dupe()),
-            _ => Some(reason_of_t(&t).def_loc().dupe()),
+            _ => Some(reason_of_t(&t).loc().dupe()),
         },
         _ if let Some(VirtualReasonDesc::RTypeAlias(deref!((_, Some(name_loc), _)))) =
             reason_of_t(&t).desc(false) =>
@@ -386,7 +386,7 @@ pub fn unaliased_type_alias_body<'cx>(cx: &mut Context<'cx>, body: &Type) -> (Ty
                 DefTInner::InstanceT(_) | DefTInner::EnumValueT(_)
             ) =>
         {
-            Some(reason_of_t(&t).def_loc().dupe())
+            Some(reason_of_t(&t).loc().dupe())
         }
         _ => None,
     };
@@ -4815,7 +4815,7 @@ pub fn fix_this_instance<'cx>(
     let def_loc = if i.inst.class_id != ALocId::none() {
         i.inst.class_id.0.dupe()
     } else {
-        reason_i.def_loc().dupe()
+        reason_i.loc().dupe()
     };
     let def_desc = match (&i.inst.class_name, &i.inst.inst_kind) {
         (Some(name), _) => Some(VirtualReasonDesc::RType(name.dupe())),
@@ -4840,7 +4840,7 @@ pub fn fix_this_instance<'cx>(
     );
     let this_generic = if is_this {
         Type::new(TypeInner::GenericT(Box::new(GenericTData {
-            id: cx.make_generic_id(this_name.dupe(), def_reason.def_loc(), false),
+            id: cx.make_generic_id(this_name.dupe(), def_reason.loc(), false),
             reason,
             name: this_name.dupe(),
             bound: this,
@@ -6265,7 +6265,7 @@ pub mod cjs_require_t_kit {
         Ok(match &exports.cjs_export {
             Some(cjs) if !cjs.synthetic => {
                 let def_loc = match &cjs.def_loc {
-                    None => type_util::def_loc_of_t(&cjs.type_).dupe(),
+                    None => type_util::loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 };
                 (cjs.type_.dupe(), def_loc)
@@ -6341,7 +6341,7 @@ pub mod cjs_require_t_kit {
                 } else {
                     // Use default export if option is enabled and module is not lib
                     let automatic_require_default =
-                        cx.automatic_require_default() && !cx.is_lib_reason_def(module_reason);
+                        cx.automatic_require_default() && !cx.is_lib_reason(module_reason);
                     if automatic_require_default {
                         match value_exports_tmap.get(&Name::new("default")) {
                             Some(ns) => ns.value_t(),
@@ -6357,7 +6357,7 @@ pub mod cjs_require_t_kit {
                         Some(l) => l.first().dupe(),
                         None => match &ns.name_loc {
                             Some(l) => l.dupe(),
-                            None => type_util::def_loc_of_t(&ns.type_).dupe(),
+                            None => type_util::loc_of_t(&ns.type_).dupe(),
                         },
                     }
                 };
@@ -6378,7 +6378,7 @@ pub mod cjs_require_t_kit {
                                 }
                             }) {
                             Some(l) => l,
-                            None => module_reason.def_loc().dupe(),
+                            None => module_reason.loc().dupe(),
                         }
                     }
                 };
@@ -6478,7 +6478,7 @@ pub mod import_module_ns_t_kit {
                 .filter(|cjs| !cjs.synthetic)
                 .map(|cjs| {
                     let key_loc = Some(match &cjs.def_loc {
-                        None => type_util::def_loc_of_t(&cjs.type_).dupe(),
+                        None => type_util::loc_of_t(&cjs.type_).dupe(),
                         Some(l) => l.dupe(),
                     });
                     let p = Property::new(PropertyInner::Field(FieldData {
@@ -6646,7 +6646,7 @@ pub mod import_default_t_kit {
         let (loc_opt, export_t) = match &exports.cjs_export {
             Some(cjs) => {
                 let def_loc = Some(match &cjs.def_loc {
-                    None => type_util::def_loc_of_t(&cjs.type_).dupe(),
+                    None => type_util::loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 });
                 (def_loc, cjs.type_.dupe())
@@ -6738,7 +6738,7 @@ pub mod import_default_t_kit {
         match &exports.cjs_export {
             Some(cjs) => {
                 let def_loc = Some(match &cjs.def_loc {
-                    None => type_util::def_loc_of_t(&cjs.type_).dupe(),
+                    None => type_util::loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 });
                 Ok((def_loc, cjs.type_.dupe()))
@@ -6890,7 +6890,7 @@ pub mod import_named_t_kit {
         let mut value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
         if let Some(cjs) = &exports.cjs_export {
             let name_loc = Some(match &cjs.def_loc {
-                None => type_util::def_loc_of_t(&cjs.type_).dupe(),
+                None => type_util::loc_of_t(&cjs.type_).dupe(),
                 Some(l) => l.dupe(),
             });
             value_exports_tmap.insert(
@@ -7123,7 +7123,7 @@ pub mod import_named_t_kit {
         let mut value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
         if let Some(cjs) = &exports.cjs_export {
             let name_loc = Some(match &cjs.def_loc {
-                None => type_util::def_loc_of_t(&cjs.type_).dupe(),
+                None => type_util::loc_of_t(&cjs.type_).dupe(),
                 Some(l) => l.dupe(),
             });
             value_exports_tmap.insert(
@@ -7857,7 +7857,7 @@ pub mod import_export_utils {
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::any_t;
     use flow_typing_type::type_::exports;
-    use flow_typing_type::type_util::def_loc_of_t;
+    use flow_typing_type::type_util::loc_of_t;
     use flow_utils_concurrency::job_error::JobError;
 
     use super::ConcretizeForImportsExportsFn;
@@ -8399,7 +8399,7 @@ pub mod import_export_utils {
         match &exports.cjs_export {
             Some(cjs) => {
                 let name_loc = Some(match &cjs.def_loc {
-                    None => def_loc_of_t(&cjs.type_).dupe(),
+                    None => loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 });
                 value_exports_tmap.insert(
@@ -10947,7 +10947,7 @@ pub fn array_elem_check<'cx>(
                                                     ETupleElementNotWritableData {
                                                         use_op: use_op.dupe(),
                                                         loc: reason.loc().dupe(),
-                                                        index_def_loc: reason.def_loc().dupe(),
+                                                        index_def_loc: reason.loc().dupe(),
                                                         index: index as i32,
                                                         name: name.dupe(),
                                                     },
@@ -10963,7 +10963,7 @@ pub fn array_elem_check<'cx>(
                                                     ETupleElementNotReadableData {
                                                         use_op: use_op.dupe(),
                                                         loc: reason.loc().dupe(),
-                                                        index_def_loc: reason.def_loc().dupe(),
+                                                        index_def_loc: reason.loc().dupe(),
                                                         index: index as i32,
                                                         name: name.dupe(),
                                                     },
@@ -11027,7 +11027,7 @@ pub fn array_elem_check<'cx>(
                                                     .as_ref()
                                                     .unwrap_or_else(|| index_reason.loc())
                                                     .dupe(),
-                                                index_def_loc: index_reason.def_loc().dupe(),
+                                                index_def_loc: index_reason.loc().dupe(),
                                                 index: index_string.into(),
                                             },
                                         )),

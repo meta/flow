@@ -1985,7 +1985,7 @@ fn merge_ref<'cx, R>(
             } else {
                 flow_js_utils::lookup_builtin_value(cx, name.as_str(), reason)
             };
-            let def_loc = type_util::reason_of_t(&t).def_loc().dupe();
+            let def_loc = type_util::reason_of_t(&t).loc().dupe();
             f(cx, t, ref_loc.dupe(), def_loc, name)
         }
     }
@@ -2301,7 +2301,7 @@ pub fn merge_exports<'cx>(
         );
         let synthetic_ns = Type::new(type_::TypeInner::NamespaceT(Rc::new(
             type_::NamespaceType {
-                namespace_symbol: Symbol::mk_module_symbol(module_name, reason.def_loc().dupe()),
+                namespace_symbol: Symbol::mk_module_symbol(module_name, reason.loc().dupe()),
                 values_type: ns_parts.values_type,
                 types_tmap: ns_parts.types_tmap,
                 type_only_values_tmap: ns_parts.type_only_values_tmap,

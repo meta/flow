@@ -3260,7 +3260,7 @@ impl<L: Dupe> ErrorTypeReferenceWithLocData<L> {
     pub fn new(reason: VirtualReason<L>, reference_loc: L, type_desc: TypeOrTypeDesc) -> Self {
         Self {
             loc: reason.loc().dupe(),
-            definition_loc: reason.def_loc().dupe(),
+            definition_loc: reason.loc().dupe(),
             reference_loc,
             type_desc,
         }
