@@ -2925,7 +2925,7 @@ pub(super) fn call_args_iter<E, F: FnMut(&Type) -> Result<(), E>>(
 ) -> Result<(), E> {
     for arg in args {
         match arg.deref() {
-            CallArgInner::Arg(t, _) | CallArgInner::SpreadArg(deref!((t, _))) => f(t)?,
+            CallArgInner::Arg(t, _, _) | CallArgInner::SpreadArg(deref!((t, _))) => f(t)?,
         }
     }
     Ok(())

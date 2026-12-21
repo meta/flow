@@ -277,6 +277,7 @@ pub mod object_expression_acc {
             key_loc: ALoc,
             names: BTreeSet<Name>,
             value: (ALoc, Type),
+            inline_kind: type_::InlineArgKind,
             polarity: Polarity,
         },
         IgnoredInvalidNonLiteralKey,
@@ -402,6 +403,7 @@ pub mod object_expression_acc {
                     key_loc,
                     names,
                     value: (value_loc, value),
+                    inline_kind,
                     polarity,
                 } => {
                     let accessors: Vec<&Property> = names
@@ -454,6 +456,7 @@ pub mod object_expression_acc {
                                         type_::FieldExtraLocs::of_value_loc(
                                             &key_loc,
                                             value_loc.dupe(),
+                                            inline_kind,
                                         )
                                     } else {
                                         None
@@ -6020,7 +6023,11 @@ fn object_prop<'a>(
                             let extra_locs = if *shorthand {
                                 Some(type_::FieldExtraLocs::inline_shorthand())
                             } else {
-                                type_::FieldExtraLocs::of_value_loc(&loc, value_loc.dupe())
+                                type_::FieldExtraLocs::of_value_loc(
+                                    &loc,
+                                    value_loc.dupe(),
+                                    inline_arg_kind_of_expr(v),
+                                )
                             };
                             let acc = acc.add_prop(|pmap| {
                                 pmap.insert(
@@ -6376,6 +6383,7 @@ fn create_computed_prop<'a>(
     as_const: bool,
     frozen: bool,
     value: (ALoc, Type),
+    inline_kind: type_::InlineArgKind,
 ) -> object_expression_acc::ComputedProp {
     let has_null = concretized_keys.iter().any(|key| {
         matches!(
@@ -6461,7 +6469,7 @@ fn create_computed_prop<'a>(
     let polarity = Polarity::object_literal_polarity(as_const || frozen);
     let mk_named = |name: Name, value_loc: ALoc, value_t: Type| {
         let prop = Property::new(PropertyInner::Field(FieldData {
-            extra_locs: type_::FieldExtraLocs::of_value_loc(&key_loc, value_loc),
+            extra_locs: type_::FieldExtraLocs::of_value_loc(&key_loc, value_loc, inline_kind),
             key_loc: Some(key_loc.dupe()),
             type_: value_t,
             polarity,
@@ -6525,6 +6533,7 @@ fn create_computed_prop<'a>(
                             key_loc,
                             names,
                             value,
+                            inline_kind,
                             polarity,
                         }
                     }
@@ -6573,7 +6582,8 @@ fn object_<'a>(
     let mk_computed = |cx: &mut Context<'a>,
                        k_expr: &expression::Expression<ALoc, (ALoc, Type)>,
                        key: Type,
-                       value: (ALoc, Type)|
+                       value: (ALoc, Type),
+                       inline_kind: type_::InlineArgKind|
      -> Result<_, CheckExprError> {
         let key_loc = k_expr.loc().0.dupe();
         let concretized_keys =
@@ -6604,6 +6614,7 @@ fn object_<'a>(
             as_const,
             frozen,
             value,
+            inline_kind,
         ))
     };
     let (acc, prop_asts) = props.iter().try_fold(
@@ -6673,7 +6684,8 @@ fn object_<'a>(
                     } else {
                         v_typed.loc().clone()
                     };
-                    let computed = mk_computed(cx, &k_typed, kt.dupe(), vt)?;
+                    let computed =
+                        mk_computed(cx, &k_typed, kt.dupe(), vt, inline_arg_kind_of_expr(v))?;
                     let acc = acc.add_computed(cx, computed)?;
                     prop_asts.push(Property::NormalProperty(NormalProperty::Init {
                         loc: prop_loc.dupe(),
@@ -6743,7 +6755,8 @@ fn object_<'a>(
                         };
                         (vt, typed_func)
                     };
-                    let computed = mk_computed(cx, &k_typed, kt.dupe(), vt)?;
+                    let computed =
+                        mk_computed(cx, &k_typed, kt.dupe(), vt, type_::InlineArgKind::Function)?;
                     let acc = acc.add_computed(cx, computed)?;
                     prop_asts.push(Property::NormalProperty(NormalProperty::Method {
                         loc: prop_loc.dupe(),
@@ -6991,7 +7004,8 @@ pub fn mk_object_this_type<'a>(
                         acc: ObjectExpressionAcc,
                         ck: &ast::ComputedKey<ALoc, ALoc>,
                         val_loc: ALoc,
-                        val_t: Type|
+                        val_t: Type,
+                        inline_kind: type_::InlineArgKind|
      -> Result<ObjectExpressionAcc, CheckExprError> {
         let k_typed = expression(
             Some(EnclosingContext::IndexContext),
@@ -7026,6 +7040,7 @@ pub fn mk_object_this_type<'a>(
             as_const,
             frozen,
             (val_loc, val_t),
+            inline_kind,
         );
         Ok(acc.add_computed(cx, computed)?)
     };
@@ -7100,7 +7115,7 @@ pub fn mk_object_this_type<'a>(
                             );
                         }
                         if let Key::Computed(ck) = key {
-                            acc = add_computed(cx, acc, ck, v_loc, vt)?;
+                            acc = add_computed(cx, acc, ck, v_loc, vt, inline_arg_kind_of_expr(v))?;
                         } else if let Ok(name) = name_of_identifier_or_literal_key(key) {
                             let key_loc = match key {
                                 Key::Identifier(id) => Some(id.loc.dupe()),
@@ -7112,9 +7127,13 @@ pub fn mk_object_this_type<'a>(
                             let extra_locs = if *shorthand {
                                 Some(type_::FieldExtraLocs::inline_shorthand())
                             } else {
-                                key_loc
-                                    .as_ref()
-                                    .and_then(|kl| type_::FieldExtraLocs::of_value_loc(kl, v_loc))
+                                key_loc.as_ref().and_then(|kl| {
+                                    type_::FieldExtraLocs::of_value_loc(
+                                        kl,
+                                        v_loc,
+                                        inline_arg_kind_of_expr(v),
+                                    )
+                                })
                             };
                             acc = acc.add_prop(|pmap| {
                                 pmap.insert(
@@ -7150,7 +7169,14 @@ pub fn mk_object_this_type<'a>(
                             t
                         };
                         if let Key::Computed(ck) = key {
-                            acc = add_computed(cx, acc, ck, fn_loc.dupe(), t)?;
+                            acc = add_computed(
+                                cx,
+                                acc,
+                                ck,
+                                fn_loc.dupe(),
+                                t,
+                                type_::InlineArgKind::Function,
+                            )?;
                         } else if let Ok(name) = name_of_identifier_or_literal_key(key) {
                             let key_loc = match key {
                                 Key::Identifier(id) => Some(id.loc.dupe()),
@@ -7528,7 +7554,7 @@ pub fn expression_or_spread<'a>(
             let (arg_loc, t) = e_prime.loc();
             let (arg_loc, t) = (arg_loc.dupe(), t.dupe());
             (
-                CallArg::arg(t, Some(arg_loc)),
+                CallArg::arg(t, Some(arg_loc), inline_arg_kind_of_expr(e)),
                 ExpressionOrSpread::Expression(e_prime),
             )
         }
@@ -8301,7 +8327,7 @@ fn expression_<'a>(
                     use_op,
                     constructor_t,
                     targts,
-                    vec![CallArg::arg(props_t, None)],
+                    vec![CallArg::arg(props_t, None, type_::InlineArgKind::None)],
                 )?;
                 cx.set_ctor_callee(loc.dupe(), ctor_t);
                 expression::Expression::new(ExpressionInner::Record {
@@ -8534,7 +8560,7 @@ fn expression_<'a>(
                     let str_t = str_module_t::at(loc.dupe());
                     for (i, argt) in argts.iter().enumerate() {
                         let t = match argt.deref() {
-                            CallArgInner::Arg(t, _) => t,
+                            CallArgInner::Arg(t, _, _) => t,
                             CallArgInner::SpreadArg(spread) => &spread.0,
                         };
                         let arg_use_op = UseOp::frame(
@@ -8651,20 +8677,23 @@ fn expression_<'a>(
             let result: Result<
                 (
                     Option<(expression::CallTypeArgs<ALoc, (ALoc, Type)>, Targ)>,
-                    (Type, Option<ALoc>),
+                    (Type, Option<ALoc>, type_::InlineArgKind),
                 ),
                 ErrorMessage<ALoc>,
             > = match (targts, &argts[..]) {
                 (Some((targs_vec, call_targs)), [argt])
                     if targs_vec.len() == 1
                         && call_targs.arguments.len() == 1
-                        && let CallArgInner::Arg(t, arg_loc) = argt.deref() =>
+                        && let CallArgInner::Arg(t, arg_loc, inline_kind) = argt.deref() =>
                 {
                     let targ = targs_vec.into_iter().next().unwrap();
-                    Ok((Some((call_targs, targ)), (t.dupe(), arg_loc.dupe())))
+                    Ok((
+                        Some((call_targs, targ)),
+                        (t.dupe(), arg_loc.dupe(), *inline_kind),
+                    ))
                 }
-                (None, [argt]) if let CallArgInner::Arg(t, arg_loc) = argt.deref() => {
-                    Ok((None, (t.dupe(), arg_loc.dupe())))
+                (None, [argt]) if let CallArgInner::Arg(t, arg_loc, inline_kind) = argt.deref() => {
+                    Ok((None, (t.dupe(), arg_loc.dupe(), *inline_kind)))
                 }
                 (None, _) => Err(ErrorMessage::EUseArrayLiteral(loc.dupe())),
                 (Some(_), _) => Err(ErrorMessage::ECallTypeArity(Box::new(ECallTypeArityData {
@@ -8675,7 +8704,7 @@ fn expression_<'a>(
                 }))),
             };
             match result {
-                Ok((targ_t, (arg_t, arg_loc))) => {
+                Ok((targ_t, (arg_t, arg_loc, inline_kind))) => {
                     let reason = mk_reason(None, loc.dupe());
                     let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
                         op: reason.dupe(),
@@ -8727,7 +8756,7 @@ fn expression_<'a>(
                         use_op,
                         id_t.dupe(),
                         targ_ts,
-                        vec![CallArg::arg(arg_t, arg_loc)],
+                        vec![CallArg::arg(arg_t, arg_loc, inline_kind)],
                     )?;
                     cx.set_ctor_callee(loc.dupe(), ctor_t);
                     expression::Expression::new(ExpressionInner::New {
@@ -9145,10 +9174,15 @@ fn expression_<'a>(
                 None,
                 "TemplateStringsArray",
             )?;
-            let mut args: Vec<CallArg> = vec![CallArg::arg(quasi_t, None)];
+            let mut args: Vec<CallArg> =
+                vec![CallArg::arg(quasi_t, None, type_::InlineArgKind::None)];
             for e in &expressions {
                 let (e_loc, e_t) = e.loc();
-                args.push(CallArg::arg(e_t.dupe(), Some(e_loc.dupe())));
+                args.push(CallArg::arg(
+                    e_t.dupe(),
+                    Some(e_loc.dupe()),
+                    inline_arg_kind_of_expr(e),
+                ));
             }
             let ft = type_::mk_functioncalltype(
                 reason.dupe(),
@@ -12073,7 +12107,11 @@ fn call_arg_list<'a>(
                 FlowSmolStr::new(code_desc_of_expression(false, callee)),
                 t,
             )?;
-            argts.push(CallArg::arg(t.dupe(), Some(argument_ast.loc().0.dupe())));
+            argts.push(CallArg::arg(
+                t.dupe(),
+                Some(argument_ast.loc().0.dupe()),
+                inline_arg_kind_of_expr(&argument_ast),
+            ));
             arg_asts.push(expression::ExpressionOrSpread::Expression(argument_ast));
         } else {
             let (argt, arg_ast) = expression_or_spread(cx, argument)?;
@@ -15047,7 +15085,12 @@ pub fn jsx_mk_props<'a>(
                 let app = type_::mk_functioncalltype(
                     call_reason_clone.dupe(),
                     None,
-                    vec![CallArg::arg(elem_t_clone.dupe(), None)].into(),
+                    vec![CallArg::arg(
+                        elem_t_clone.dupe(),
+                        None,
+                        type_::InlineArgKind::None,
+                    )]
+                    .into(),
                     true,
                     tout.dupe(),
                 );
@@ -15116,8 +15159,22 @@ pub fn jsx_mk_props<'a>(
                         let atype_clone = atype.dupe();
                         let id_loc_clone = id_loc.dupe();
                         let aname_clone = aname.dupe();
+                        let inline_kind = match value {
+                            Some(ast::jsx::attribute::Value::ExpressionContainer((
+                                _,
+                                container,
+                            ))) => match &container.expression {
+                                ast::jsx::expression_container::Expression::Expression(e) => {
+                                    inline_arg_kind_of_expr(e)
+                                }
+                                ast::jsx::expression_container::Expression::EmptyExpression => {
+                                    type_::InlineArgKind::None
+                                }
+                            },
+                            _ => type_::InlineArgKind::None,
+                        };
                         let extra_locs = value_loc.and_then(|vloc| {
-                            type_::FieldExtraLocs::of_value_loc(&id_loc_clone, vloc)
+                            type_::FieldExtraLocs::of_value_loc(&id_loc_clone, vloc, inline_kind)
                         });
                         acc.add_prop(|pmap| {
                             pmap.insert(
@@ -15286,15 +15343,19 @@ fn react_jsx_desugar<'a>(
     let (tout, instantiated_component, inferred_props, use_op) = if cx.react_custom_jsx_typing() {
         let tout = TypeCollector::create();
         let mut argts: Vec<CallArg> = vec![
-            CallArg::arg(component_t.dupe(), None),
-            CallArg::arg(props.dupe(), None),
+            CallArg::arg(component_t.dupe(), None, type_::InlineArgKind::None),
+            CallArg::arg(props.dupe(), None, type_::InlineArgKind::None),
         ];
         for child in &children {
             match child {
                 type_::UnresolvedParam::UnresolvedArg(
                     deref!(type_::UnresolvedArgData(elem, _)),
                 ) => {
-                    argts.push(CallArg::arg(elem.t.dupe(), None));
+                    argts.push(CallArg::arg(
+                        elem.t.dupe(),
+                        None,
+                        type_::InlineArgKind::None,
+                    ));
                 }
                 type_::UnresolvedParam::UnresolvedSpreadArg(spread) => {
                     argts.push(CallArg::spread_arg(spread.0.dupe(), spread.1.dupe()));
@@ -15432,13 +15493,17 @@ fn non_react_jsx_desugar<'a>(
         props
     };
     let mut argts: Vec<CallArg> = vec![
-        CallArg::arg(component_t.dupe(), None),
-        CallArg::arg(props, None),
+        CallArg::arg(component_t.dupe(), None, type_::InlineArgKind::None),
+        CallArg::arg(props, None, type_::InlineArgKind::None),
     ];
     for child in &children {
         match child {
             type_::UnresolvedParam::UnresolvedArg(deref!(type_::UnresolvedArgData(elem, _))) => {
-                argts.push(CallArg::arg(elem.t.dupe(), None));
+                argts.push(CallArg::arg(
+                    elem.t.dupe(),
+                    None,
+                    type_::InlineArgKind::None,
+                ));
             }
             type_::UnresolvedParam::UnresolvedSpreadArg(spread) => {
                 argts.push(CallArg::spread_arg(spread.0.dupe(), spread.1.dupe()));
@@ -16155,7 +16220,7 @@ fn static_method_call_object<'a>(
             let (rest_arg_ts, rest_args): (Vec<_>, Vec<_>) =
                 try_map_pair_vecs(rest_args, |a| expression_or_spread(cx, a))?;
             let target_t = match (first_arg, &*first_arg_t) {
-                (_, CallArgInner::Arg(t, _)) => t.dupe(),
+                (_, CallArgInner::Arg(t, _, _)) => t.dupe(),
                 (expression::ExpressionOrSpread::Spread(s), CallArgInner::SpreadArg(spread)) => {
                     let reason = reason_of_t(&spread.0).dupe();
                     flow_js_utils::add_output_non_speculating(
@@ -16419,7 +16484,11 @@ fn static_method_call_object<'a>(
                 obj_t,
                 m,
                 method_targts,
-                vec![CallArg::arg(arg_t, Some(arg_loc))],
+                vec![CallArg::arg(
+                    arg_t,
+                    Some(arg_loc),
+                    inline_arg_kind_of_expr(arg_expr),
+                )],
                 type_::hint_unavailable(),
             )?;
             let result_targs = typed_targs.map(|(_, targs_ast)| targs_ast);

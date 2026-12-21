@@ -716,12 +716,12 @@ pub fn call_arg_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
     a: CallArg,
 ) -> CallArg {
     match &*a {
-        CallArgInner::Arg(inner_t, loc) => {
+        CallArgInner::Arg(inner_t, loc, inline_kind) => {
             let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
             if inner_t.ptr_eq(&inner_t_prime) {
                 a
             } else {
-                CallArg::arg(inner_t_prime, loc.dupe())
+                CallArg::arg(inner_t_prime, loc.dupe(), *inline_kind)
             }
         }
         CallArgInner::SpreadArg(spread) => {

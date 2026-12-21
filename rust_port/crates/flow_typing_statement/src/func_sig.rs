@@ -70,21 +70,21 @@ fn add_or_flow<'cx>(
 
 enum SingleReturnLoc {
     Unset,
-    Single(ALoc),
+    Single(ALoc, type_::InlineArgKind),
     Multiple,
 }
 
 impl SingleReturnLoc {
-    fn record(&mut self, loc: Option<ALoc>) {
+    fn record(&mut self, loc: Option<(ALoc, type_::InlineArgKind)>) {
         *self = match (&*self, loc) {
-            (SingleReturnLoc::Unset, Some(loc)) => SingleReturnLoc::Single(loc),
+            (SingleReturnLoc::Unset, Some((loc, kind))) => SingleReturnLoc::Single(loc, kind),
             _ => SingleReturnLoc::Multiple,
         };
     }
 
-    fn into_option(self) -> Option<ALoc> {
+    fn into_option(self) -> Option<(ALoc, type_::InlineArgKind)> {
         match self {
-            SingleReturnLoc::Single(loc) => Some(loc),
+            SingleReturnLoc::Single(loc, kind) => Some((loc, kind)),
             SingleReturnLoc::Unset | SingleReturnLoc::Multiple => None,
         }
     }
@@ -301,7 +301,16 @@ impl FuncScopeVisitor<'_, '_, '_> {
                 type_::TypeInner::DefT(_, def_t) if matches!(&**def_t, type_::DefTInner::EmptyT)
             )
         {
-            self.single_return_loc.record(Some(arg_loc));
+            let inline_kind = return_stmt.argument.as_ref().map_or(
+                type_::InlineArgKind::None,
+                type_util::inline_arg_kind_of_expr,
+            );
+            let inline_kind = if matches!(self.kind, Kind::Async) {
+                inline_kind.as_async()
+            } else {
+                inline_kind
+            };
+            self.single_return_loc.record(Some((arg_loc, inline_kind)));
         }
         let use_op = UseOp::op(type_::RootUseOp::FunReturnStatement {
             value: match &return_stmt.argument {
@@ -402,7 +411,7 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
     this_default: Type,
     this_status: type_::ThisStatus,
     x: &Func<C>,
-    inferred_return_loc: Option<ALoc>,
+    inferred_return_loc: Option<(ALoc, type_::InlineArgKind)>,
 ) -> Type {
     let Func {
         reason,
@@ -448,7 +457,10 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
         params: func_params::value::<C>(&fparams.params).into(),
         rest_param: func_params::rest::<C>(fparams.rest.as_ref()),
         return_t,
-        inferred_return_loc: type_::InferredReturnLoc(inferred_return_loc),
+        inferred_return_loc: match inferred_return_loc {
+            Some((loc, kind)) => type_::InferredReturnLoc(Some(loc), kind),
+            None => type_::InferredReturnLoc::default(),
+        },
         effect_: effect_.clone(),
         type_guard,
         def_reason: reason.dupe(),
@@ -568,7 +580,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
         Option<C::Ast>,
         Option<FunctionBody<ALoc, (ALoc, Type)>>,
         Option<ast::expression::Expression<ALoc, (ALoc, Type)>>,
-        Option<ALoc>,
+        Option<(ALoc, type_::InlineArgKind)>,
     ),
     CheckExprError,
 > {

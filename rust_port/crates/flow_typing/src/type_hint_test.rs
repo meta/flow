@@ -424,7 +424,7 @@ mod tests {
                     params: Rc::from(params),
                     rest_param: None,
                     return_t,
-                    inferred_return_loc: flow_typing_type::type_::InferredReturnLoc(None),
+                    inferred_return_loc: flow_typing_type::type_::InferredReturnLoc::default(),
                     type_guard: None,
                     def_reason: dummy_reason(),
                     function_reference_kind:

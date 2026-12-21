@@ -479,7 +479,10 @@ fn synth_arg_list<'cx>(
                         synthesize_expression_for_instantiation(cx, target_loc.dupe(), e),
                     )?;
                     let (loc, t) = result.loc().dupe();
-                    Ok((loc.dupe(), type_::CallArg::arg(t, Some(loc))))
+                    Ok((
+                        loc.dupe(),
+                        type_::CallArg::arg(t, Some(loc), type_util::inline_arg_kind_of_expr(e)),
+                    ))
                 }
                 ExpressionOrSpread::Spread(spread) => {
                     let e = &spread.argument;
@@ -1840,6 +1843,7 @@ fn resolve_binding<'cx>(
                                 let t =
                                     mk_expression(cx, def_scope_kind, resolve_prop, reason, value)?;
                                 let value_loc = value.loc().dupe();
+                                let inline_kind = type_util::inline_arg_kind_of_expr(value);
                                 match key {
                                     Key::Identifier(id) => {
                                         let name_loc = id.loc.dupe();
@@ -1850,6 +1854,7 @@ fn resolve_binding<'cx>(
                                             type_::FieldExtraLocs::of_value_loc(
                                                 &name_loc,
                                                 value_loc,
+                                                inline_kind,
                                             )
                                         };
                                         acc.add_prop(move |props_map| {
@@ -1871,6 +1876,7 @@ fn resolve_binding<'cx>(
                                         let extra_locs = type_::FieldExtraLocs::of_value_loc(
                                             name_loc,
                                             value_loc,
+                                            inline_kind,
                                         );
                                         acc.add_prop(move |props_map| {
                                             props_map.insert(

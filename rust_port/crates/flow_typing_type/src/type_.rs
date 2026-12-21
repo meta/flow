@@ -4363,9 +4363,45 @@ pub struct FunRestParam(pub Option<FlowSmolStr>, pub ALoc, pub Type);
 
 /// Single return-expression / arrow-body AST location for an unannotated function whose return
 /// type is inferred from one return site (`None` for annotated or multi-return functions).
+#[derive(
+    Debug, Clone, Copy, Default, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash
+)]
+pub enum InlineArgKind {
+    #[default]
+    None,
+    Object,
+    Function,
+    TypeApp,
+    AsyncNone,
+    AsyncObject,
+    AsyncFunction,
+    AsyncTypeApp,
+}
+
+impl InlineArgKind {
+    pub fn as_async(self) -> Self {
+        match self {
+            Self::None | Self::AsyncNone => Self::AsyncNone,
+            Self::Object | Self::AsyncObject => Self::AsyncObject,
+            Self::Function | Self::AsyncFunction => Self::AsyncFunction,
+            Self::TypeApp | Self::AsyncTypeApp => Self::AsyncTypeApp,
+        }
+    }
+
+    pub fn unwrap_async(self) -> Option<Self> {
+        match self {
+            Self::AsyncNone => Some(Self::None),
+            Self::AsyncObject => Some(Self::Object),
+            Self::AsyncFunction => Some(Self::Function),
+            Self::AsyncTypeApp => Some(Self::TypeApp),
+            _ => None,
+        }
+    }
+}
+
 /// Error-reporting metadata only; excluded from `FunType` equality, ordering, and hashing.
 #[derive(Debug, Clone, Default, Dupe)]
-pub struct InferredReturnLoc(pub Option<ALoc>);
+pub struct InferredReturnLoc(pub Option<ALoc>, pub InlineArgKind);
 
 impl PartialEq for InferredReturnLoc {
     fn eq(&self, _other: &Self) -> bool {
@@ -4686,7 +4722,7 @@ pub struct OptMethodCallType {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CallArgInner {
-    Arg(Type, Option<ALoc>),
+    Arg(Type, Option<ALoc>, InlineArgKind),
     SpreadArg(Box<(Type, Option<ALoc>)>),
 }
 
@@ -4706,8 +4742,8 @@ impl CallArg {
         Self(Rc::new(inner))
     }
 
-    pub fn arg(t: Type, loc: Option<ALoc>) -> Self {
-        Self::new(CallArgInner::Arg(t, loc))
+    pub fn arg(t: Type, loc: Option<ALoc>, inline_kind: InlineArgKind) -> Self {
+        Self::new(CallArgInner::Arg(t, loc, inline_kind))
     }
 
     pub fn spread_arg(t: Type, loc: Option<ALoc>) -> Self {
@@ -5649,7 +5685,7 @@ impl Property {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FieldExtraLocs {
     PreferredDefLocs(Vec1<ALoc>),
-    ValueLoc(ALoc),
+    ValueLoc(ALoc, InlineArgKind),
     SpreadValueLoc(ALoc),
     InlineShorthand,
 }
@@ -5666,11 +5702,15 @@ impl FieldExtraLocs {
         INLINE_SHORTHAND.with(Rc::clone)
     }
 
-    pub fn of_value_loc(key_loc: &ALoc, value_loc: ALoc) -> Option<Rc<Self>> {
-        if key_loc == &value_loc {
+    pub fn of_value_loc(
+        key_loc: &ALoc,
+        value_loc: ALoc,
+        inline_kind: InlineArgKind,
+    ) -> Option<Rc<Self>> {
+        if key_loc == &value_loc && inline_kind == InlineArgKind::None {
             Some(Self::inline_shorthand())
         } else {
-            Some(Rc::new(Self::ValueLoc(value_loc)))
+            Some(Rc::new(Self::ValueLoc(value_loc, inline_kind)))
         }
     }
 }
@@ -5695,16 +5735,20 @@ impl FieldData {
 
     pub fn value_loc(&self) -> Option<&ALoc> {
         match self.extra_locs.as_deref() {
-            Some(FieldExtraLocs::ValueLoc(loc) | FieldExtraLocs::SpreadValueLoc(loc)) => Some(loc),
+            Some(FieldExtraLocs::ValueLoc(loc, _) | FieldExtraLocs::SpreadValueLoc(loc)) => {
+                Some(loc)
+            }
             Some(FieldExtraLocs::InlineShorthand) => self.key_loc.as_ref(),
             _ => None,
         }
     }
 
-    pub fn inline_value_loc(&self) -> Option<&ALoc> {
+    pub fn inline_value_loc(&self) -> Option<(&ALoc, InlineArgKind)> {
         match self.extra_locs.as_deref() {
-            Some(FieldExtraLocs::ValueLoc(loc)) => Some(loc),
-            Some(FieldExtraLocs::InlineShorthand) => self.key_loc.as_ref(),
+            Some(FieldExtraLocs::ValueLoc(loc, kind)) => Some((loc, *kind)),
+            Some(FieldExtraLocs::InlineShorthand) => {
+                self.key_loc.as_ref().map(|loc| (loc, InlineArgKind::None))
+            }
             _ => None,
         }
     }
@@ -5719,7 +5763,7 @@ impl FieldData {
     pub fn value_loc_extra(&self) -> Option<Rc<FieldExtraLocs>> {
         match self.extra_locs.as_deref() {
             Some(
-                FieldExtraLocs::ValueLoc(_)
+                FieldExtraLocs::ValueLoc(..)
                 | FieldExtraLocs::SpreadValueLoc(_)
                 | FieldExtraLocs::InlineShorthand,
             ) => self.extra_locs.dupe(),
@@ -7002,7 +7046,7 @@ pub mod property {
                 if matches!(
                     fd.extra_locs.as_deref(),
                     Some(
-                        FieldExtraLocs::ValueLoc(_)
+                        FieldExtraLocs::ValueLoc(..)
                             | FieldExtraLocs::SpreadValueLoc(_)
                             | FieldExtraLocs::InlineShorthand
                     )
@@ -7020,7 +7064,7 @@ pub mod property {
     pub fn as_spread_value_loc(p: &Property) -> Property {
         match p.deref() {
             PropertyInner::Field(fd) => match fd.extra_locs.as_deref() {
-                Some(FieldExtraLocs::ValueLoc(loc)) => {
+                Some(FieldExtraLocs::ValueLoc(loc, _)) => {
                     Property::new(PropertyInner::Field(FieldData {
                         extra_locs: Some(Rc::new(FieldExtraLocs::SpreadValueLoc(loc.dupe()))),
                         ..fd.dupe()
@@ -13122,7 +13166,7 @@ pub fn mk_methodtype(
         params: params.into(),
         rest_param,
         return_t: tout,
-        inferred_return_loc: InferredReturnLoc(None),
+        inferred_return_loc: InferredReturnLoc::default(),
         type_guard,
         def_reason,
         function_reference_kind,
@@ -13845,7 +13889,12 @@ mod tests {
         });
 
         assert_eq!(
-            super::FieldExtraLocs::of_value_loc(&key_loc, key_loc.dupe()).as_deref(),
+            super::FieldExtraLocs::of_value_loc(
+                &key_loc,
+                key_loc.dupe(),
+                super::InlineArgKind::None,
+            )
+            .as_deref(),
             Some(&super::FieldExtraLocs::InlineShorthand)
         );
 
@@ -13873,7 +13922,11 @@ mod tests {
         );
 
         let prop = super::Property::new(super::PropertyInner::Field(super::FieldData {
-            extra_locs: super::FieldExtraLocs::of_value_loc(&key_loc, value_loc.dupe()),
+            extra_locs: super::FieldExtraLocs::of_value_loc(
+                &key_loc,
+                value_loc.dupe(),
+                super::InlineArgKind::None,
+            ),
             key_loc: Some(key_loc.dupe()),
             type_: super::any_t::error(flow_common::reason::locationless_reason(None)),
             polarity: flow_common::polarity::Polarity::Neutral,
@@ -13894,8 +13947,10 @@ mod tests {
         let spread_prop = super::property::as_spread_value_loc(&prop);
         assert_eq!(
             match &*spread_prop {
-                super::PropertyInner::Field(fd) =>
-                    (fd.value_loc().cloned(), fd.inline_value_loc().cloned(),),
+                super::PropertyInner::Field(fd) => (
+                    fd.value_loc().cloned(),
+                    fd.inline_value_loc().map(|(l, _)| l.dupe()),
+                ),
                 _ => (None, None),
             },
             (Some(value_loc.dupe()), None)
@@ -13907,8 +13962,10 @@ mod tests {
         let spread_shorthand = super::property::as_spread_value_loc(&shorthand);
         assert_eq!(
             match &*spread_shorthand {
-                super::PropertyInner::Field(fd) =>
-                    (fd.value_loc().cloned(), fd.inline_value_loc().cloned(),),
+                super::PropertyInner::Field(fd) => (
+                    fd.value_loc().cloned(),
+                    fd.inline_value_loc().map(|(l, _)| l.dupe()),
+                ),
                 _ => (None, None),
             },
             (None, None)

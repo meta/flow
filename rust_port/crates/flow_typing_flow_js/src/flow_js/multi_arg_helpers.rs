@@ -403,7 +403,7 @@ pub(super) fn resolve_call_list<'cx>(
     let unresolved: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam> = args
         .iter()
         .map(|arg| match arg.deref() {
-            CallArgInner::Arg(t, arg_loc) => {
+            CallArgInner::Arg(t, arg_loc, _) => {
                 let arg_loc = arg_loc.dupe().unwrap_or_else(|| loc_of_t(t).dupe());
                 let reason = flow_common::reason::mk_reason(None, arg_loc);
                 UnresolvedParam::UnresolvedArg(Box::new(UnresolvedArgData(

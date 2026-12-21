@@ -621,7 +621,7 @@ pub fn call_arg_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     arg: &CallArg,
 ) -> Acc {
     match &**arg {
-        CallArgInner::Arg(t, _) => visitor.type_(cx, pole, acc, t),
+        CallArgInner::Arg(t, _, _) => visitor.type_(cx, pole, acc, t),
         CallArgInner::SpreadArg(spread) => visitor.type_(cx, pole, acc, &spread.0),
     }
 }

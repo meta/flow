@@ -789,6 +789,7 @@ fn instantiate_callee<'cx>(
                                                         mixed_t::why(reason.dupe()),
                                                     ),
                                                     None,
+                                                    flow_typing_type::type_::InlineArgKind::None,
                                                 )
                                             })
                                             .collect()
@@ -815,12 +816,15 @@ fn instantiate_callee<'cx>(
                                                     call_arg.clone()
                                                 } else {
                                                     match call_arg.deref() {
-                                                        CallArgInner::Arg(t, arg_loc) => {
-                                                            CallArg::arg(
-                                                                checked_t(cx, t, loc.dupe()),
-                                                                arg_loc.dupe(),
-                                                            )
-                                                        }
+                                                        CallArgInner::Arg(
+                                                            t,
+                                                            arg_loc,
+                                                            inline_kind,
+                                                        ) => CallArg::arg(
+                                                            checked_t(cx, t, loc.dupe()),
+                                                            arg_loc.dupe(),
+                                                            *inline_kind,
+                                                        ),
                                                         CallArgInner::SpreadArg(spread) => {
                                                             CallArg::spread_arg(
                                                                 checked_t(
@@ -1483,7 +1487,7 @@ fn type_of_hint_decomposition<'cx>(
             params: params.into(),
             rest_param,
             return_t,
-            inferred_return_loc: flow_typing_type::type_::InferredReturnLoc(None),
+            inferred_return_loc: flow_typing_type::type_::InferredReturnLoc::default(),
             type_guard,
             def_reason: reason.dupe(),
             function_reference_kind: flow_common::error_ref::FunctionReferenceKind::FunctionType,
@@ -1534,7 +1538,8 @@ fn type_of_hint_decomposition<'cx>(
                             params: func.params.clone(),
                             rest_param: func.rest_param.clone(),
                             return_t: instance_type.dupe(),
-                            inferred_return_loc: flow_typing_type::type_::InferredReturnLoc(None),
+                            inferred_return_loc:
+                                flow_typing_type::type_::InferredReturnLoc::default(),
                             type_guard: func.type_guard.clone(),
                             def_reason: func.def_reason.dupe(),
                             function_reference_kind: func.function_reference_kind,

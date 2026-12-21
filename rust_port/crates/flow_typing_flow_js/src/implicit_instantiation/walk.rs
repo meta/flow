@@ -48,6 +48,7 @@ use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::DictType;
 use flow_typing_type::type_::EnumInfoInner;
+use flow_typing_type::type_::InlineArgKind;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::MappedTypeHomomorphicFlag;
@@ -240,9 +241,11 @@ fn is_unconstraining_targ_loc_bound(cx: &Context<'_>, t: &Type) -> bool {
     )
 }
 
-fn inline_field_loc(prop: &Property) -> Option<ALoc> {
+type ArgLoc = (ALoc, InlineArgKind);
+
+fn inline_field_loc(prop: &Property) -> Option<ArgLoc> {
     match prop.deref() {
-        PropertyInner::Field(f) => f.inline_value_loc().map(Dupe::dupe),
+        PropertyInner::Field(f) => f.inline_value_loc().map(|(loc, kind)| (loc.dupe(), kind)),
         _ => None,
     }
 }
@@ -725,12 +728,12 @@ struct Walker<'e> {
     /// `contravariant` (tsgo `internal/checker/inference.go`), and in the result against the
     /// hint, which tsc infers from to the return type.
     contravariant: bool,
-    /// AST location of the currently walked direct call argument.
-    current_loc: Option<ALoc>,
+    /// AST location and syntactic inline kind of the currently walked direct call argument.
+    current_loc: Option<ArgLoc>,
     /// The props of object literal arguments that are generic values, with the props they flow
     /// to and their inline field AST loc (if any), walked with the arguments that are generic
     /// values.
-    generic_props: Vec<(Property, Property, Option<ALoc>)>,
+    generic_props: Vec<(Property, Property, Option<ArgLoc>)>,
     /// The type parameters the markers stand for.
     tparams: BTreeMap<SubstName, TypeParam>,
     /// The pairs `l <: [...prefix, ...T]` met, for the literals they need precise.
@@ -1204,11 +1207,21 @@ impl<'e> Walker<'e> {
         }
     }
 
-    fn with_current_loc<T>(&mut self, loc: Option<ALoc>, f: impl FnOnce(&mut Self) -> T) -> T {
+    fn with_current_loc<T>(&mut self, loc: Option<ArgLoc>, f: impl FnOnce(&mut Self) -> T) -> T {
         let prev = std::mem::replace(&mut self.current_loc, loc);
         let result = f(self);
         self.current_loc = prev;
         result
+    }
+
+    fn current_inline_kind(&self) -> InlineArgKind {
+        self.current_loc
+            .as_ref()
+            .map_or(InlineArgKind::None, |(_, kind)| *kind)
+    }
+
+    fn current_aloc(&self) -> Option<ALoc> {
+        self.current_loc.as_ref().map(|(loc, _)| loc.dupe())
     }
 
     /// Runs `f`, which walks a pair with its sides swapped.
@@ -1278,7 +1291,12 @@ impl<'e> Walker<'e> {
         let bounds = self.vars.get_mut(name).expect("marker should have bounds");
         add_bound(&mut bounds.lower, t, priority);
         if record_targ_loc {
-            bounds.lower_targ_loc.record(self.current_loc.as_ref());
+            let loc = self.current_aloc();
+            self.vars
+                .get_mut(name)
+                .expect("marker should have bounds")
+                .lower_targ_loc
+                .record(loc.as_ref());
         }
     }
 
@@ -1325,8 +1343,10 @@ impl<'e> Walker<'e> {
             bounds.exact.push(t.dupe());
         }
         if !self.in_bound {
-            bounds.lower_targ_loc.record(self.current_loc.as_ref());
-            bounds.upper_targ_loc.record(self.current_loc.as_ref());
+            let loc = self.current_aloc();
+            let bounds = self.vars.get_mut(name).expect("marker should have bounds");
+            bounds.lower_targ_loc.record(loc.as_ref());
+            bounds.upper_targ_loc.record(loc.as_ref());
         }
     }
 
@@ -1466,7 +1486,12 @@ impl<'e> Walker<'e> {
         let bounds = self.vars.get_mut(name).expect("marker should have bounds");
         add_bound(&mut bounds.upper, t, priority);
         if record_targ_loc {
-            bounds.upper_targ_loc.record(self.current_loc.as_ref());
+            let loc = self.current_aloc();
+            self.vars
+                .get_mut(name)
+                .expect("marker should have bounds")
+                .upper_targ_loc
+                .record(loc.as_ref());
         }
     }
 
@@ -1767,6 +1792,7 @@ impl<'e> Walker<'e> {
         if self.current_loc.is_none() {
             return self.walk_structural_inner(cx, l, u);
         }
+        let inline_kind = self.current_inline_kind();
         let keep_loc = matches!(
             (l.deref(), u.deref()),
             (TypeInner::UnionT(..) | TypeInner::IntersectionT(..), _)
@@ -1774,23 +1800,24 @@ impl<'e> Walker<'e> {
         ) || matches!(
             (l.deref(), u.deref()),
             (TypeInner::DefT(_, ld), TypeInner::DefT(_, ud))
-                if matches!((ld.deref(), ud.deref()), (DefTInner::FunT(..), DefTInner::FunT(..)))
+                if inline_kind == InlineArgKind::Function
+                    && matches!((ld.deref(), ud.deref()), (DefTInner::FunT(..), DefTInner::FunT(..)))
         ) || matches!(
             (l.deref(), u.deref()),
             (
                 TypeInner::DefT(_, ld),
                 TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_)
-            ) if matches!(ld.deref(), DefTInner::FunT(..))
+            ) if inline_kind == InlineArgKind::Function && matches!(ld.deref(), DefTInner::FunT(..))
         ) || matches!(
             (l.deref(), u.deref()),
             (
-                TypeInner::DefT(lreason, ld),
+                TypeInner::DefT(_, ld),
                 TypeInner::DefT(_, _)
                     | TypeInner::TypeAppT(_)
                     | TypeInner::ThisTypeAppT(_)
                     | TypeInner::EvalT { .. }
-            ) if matches!(ld.deref(), DefTInner::ObjT(lo) if lo.literal.is_literal())
-                && self.current_loc.as_ref() == Some(lreason.loc())
+            ) if inline_kind == InlineArgKind::Object
+                && matches!(ld.deref(), DefTInner::ObjT(lo) if lo.literal.is_literal())
                 && match u.deref() {
                     TypeInner::DefT(_, ud) => match ud.deref() {
                         DefTInner::ObjT(_) => true,
@@ -1812,9 +1839,19 @@ impl<'e> Walker<'e> {
                 }
         ) || matches!(
             (l.deref(), u.deref()),
-            (TypeInner::TypeAppT(a), TypeInner::TypeAppT(_))
-                if self.current_loc.as_ref() == Some(a.reason.loc())
+            (TypeInner::TypeAppT(_), TypeInner::TypeAppT(_))
+                if inline_kind == InlineArgKind::TypeApp
         );
+        if matches!(
+            (l.deref(), u.deref()),
+            (TypeInner::TypeAppT(_), TypeInner::TypeAppT(_))
+        ) && let Some(unwrapped) = inline_kind.unwrap_async()
+            && let Some(loc) = self.current_aloc()
+        {
+            return self.with_current_loc(Some((loc, unwrapped)), |this| {
+                this.walk_structural_inner(cx, l, u)
+            });
+        }
         if keep_loc {
             self.walk_structural_inner(cx, l, u)
         } else {
@@ -2712,14 +2749,11 @@ impl<'e> Walker<'e> {
                     type_util::reason_of_t(u).desc(false).cloned(),
                     app.loc().dupe(),
                 );
-                let inline_return_loc = (self.current_loc.as_ref()
-                    == Some(type_util::reason_of_t(l).loc()))
-                .then(|| {
-                    lf.inferred_return_loc
-                        .0
-                        .dupe()
-                        .unwrap_or_else(|| type_util::reason_of_t(l).loc().dupe())
-                });
+                let inline_return_loc = (self.current_inline_kind() == InlineArgKind::Function)
+                    .then(|| match &lf.inferred_return_loc.0 {
+                        Some(ret_loc) => (ret_loc.dupe(), lf.inferred_return_loc.1),
+                        None => (type_util::reason_of_t(l).loc().dupe(), InlineArgKind::None),
+                    });
                 self.with_current_loc(None, |this| {
                     this.walk_fun(cx, lf, uf, &ureason, inline_return_loc)
                 })
@@ -2755,8 +2789,8 @@ impl<'e> Walker<'e> {
             (DefTInner::ObjT(lo), DefTInner::InstanceT(ui))
                 if matches!(ui.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
             {
-                let inline_literal = lo.literal.is_literal()
-                    && self.current_loc.as_ref() == Some(type_util::reason_of_t(l).loc());
+                let inline_literal =
+                    lo.literal.is_literal() && self.current_inline_kind() == InlineArgKind::Object;
                 self.with_current_loc(None, |this| {
                     let key = Nesting::Classes(None, Some(ui.inst.class_id.dupe()));
                     let depths = (0, this.inst_depth(cx, ui, 0));
@@ -3119,8 +3153,8 @@ impl<'e> Walker<'e> {
             return self.walk_call(cx, reason_op, this_t, &before, &truncated, return_hint);
         };
         // An argument and the parameter it is passed to, which is optional or not.
-        let mut pairs: Vec<(Type, Type, bool, Option<ALoc>)> = Vec::new();
-        let mut rest_args: Vec<(Type, Option<ALoc>)> = Vec::new();
+        let mut pairs: Vec<(Type, Type, bool, Option<ArgLoc>)> = Vec::new();
+        let mut rest_args: Vec<(Type, Option<ArgLoc>)> = Vec::new();
         for (index, (t, arg_loc)) in args.iter().enumerate() {
             match params.get(index) {
                 Some(param) => {
@@ -3266,7 +3300,7 @@ impl<'e> Walker<'e> {
         arg: &Type,
         param: &Type,
         optional: bool,
-        arg_loc: Option<ALoc>,
+        arg_loc: Option<ArgLoc>,
     ) -> Result<(), FlowJsException> {
         let untyped =
             self.tracks_reach() && flow_js_utils::tvar_visitors::has_placeholders(cx, arg);
@@ -3326,12 +3360,14 @@ impl<'e> Walker<'e> {
         &mut self,
         cx: &mut Context<'cx>,
         args: &[CallArg],
-    ) -> Result<Option<(Vec<(Type, Option<ALoc>)>, Option<Tail>)>, FlowJsException> {
-        let mut out: Vec<(Type, Option<ALoc>)> = Vec::new();
+    ) -> Result<Option<(Vec<(Type, Option<ArgLoc>)>, Option<Tail>)>, FlowJsException> {
+        let mut out: Vec<(Type, Option<ArgLoc>)> = Vec::new();
         let mut tail: Option<Tail> = None;
         for arg in args.iter() {
-            let ts: Vec<(Type, Option<ALoc>)> = match arg.deref() {
-                CallArgInner::Arg(t, loc) => vec![(t.dupe(), loc.dupe())],
+            let ts: Vec<(Type, Option<ArgLoc>)> = match arg.deref() {
+                CallArgInner::Arg(t, loc, inline_kind) => {
+                    vec![(t.dupe(), loc.as_ref().map(|l| (l.dupe(), *inline_kind)))]
+                }
                 CallArgInner::SpreadArg(spread) => {
                     let t = &spread.0;
                     let t = self.evaluated(cx, t)?;
@@ -3745,7 +3781,7 @@ impl<'e> Walker<'e> {
         args: &[CallArg],
     ) -> Result<bool, FlowJsException> {
         for (i, arg) in args.iter().enumerate() {
-            let CallArgInner::Arg(arg, _) = arg.deref() else {
+            let CallArgInner::Arg(arg, _, _) = arg.deref() else {
                 break;
             };
             let param = match f.params.get(i) {
@@ -4142,7 +4178,7 @@ impl<'e> Walker<'e> {
         lf: &FunType,
         uf: &FunType,
         ureason: &Reason,
-        inline_return_loc: Option<ALoc>,
+        inline_return_loc: Option<ArgLoc>,
     ) -> Result<(), FlowJsException> {
         let (lparams, lrest_param) = crate::subtyping_kit::subtyping_params(
             cx,
@@ -4474,7 +4510,7 @@ impl<'e> Walker<'e> {
             inline_literal,
             inherited,
         } = meta;
-        let prop_loc_of = |name: &Name, lprop: &Property| -> Option<ALoc> {
+        let prop_loc_of = |name: &Name, lprop: &Property| -> Option<ArgLoc> {
             (inline_literal && !inherited.contains(name))
                 .then(|| inline_field_loc(lprop))
                 .flatten()
@@ -4716,7 +4752,7 @@ impl<'e> Walker<'e> {
             return Ok(());
         }
         let inline_literal =
-            lo.literal.is_literal() && self.current_loc.as_ref() == Some(lreason.loc());
+            lo.literal.is_literal() && self.current_inline_kind() == InlineArgKind::Object;
         self.with_current_loc(None, |this| {
             let mut lp = cx.find_props(lo.props_tmap.dupe());
             let up = cx.find_props(uo.props_tmap.dupe());
@@ -5664,6 +5700,7 @@ impl<'e> Walker<'e> {
                         out.push(CallArg::arg(
                             type_util::slot_value_t(&elem.t, elem.optional),
                             None,
+                            InlineArgKind::None,
                         ));
                     }
                 }
@@ -5799,7 +5836,7 @@ impl<'e> Walker<'e> {
         let mut items = Vec::new();
         for arg in args {
             match arg.deref() {
-                CallArgInner::Arg(t, _) => {
+                CallArgInner::Arg(t, _, _) => {
                     items.push((
                         G::Element {
                             name: None,
@@ -10947,7 +10984,7 @@ fn solve_targs_in_snapshot<'cx>(
                     let f = f.dupe();
                     let args = &call.meth_args_tlist;
                     let this_arg = match args.first().map(|a| a.deref()) {
-                        Some(CallArgInner::Arg(t, _)) => t.dupe(),
+                        Some(CallArgInner::Arg(t, _, _)) => t.dupe(),
                         Some(CallArgInner::SpreadArg(_)) => {
                             give_up!('op, "spread argument");
                         }
@@ -10975,7 +11012,7 @@ fn solve_targs_in_snapshot<'cx>(
                             Some(CallArgInner::SpreadArg(_)) => Err("spread argument"),
                             arr => {
                                 walker.walk(cx, &this_arg, &f.this_t.0)?;
-                                if let Some(CallArgInner::Arg(arr, _)) = arr {
+                                if let Some(CallArgInner::Arg(arr, _, _)) = arr {
                                     let params =
                                     reverse_resolve_spread_multiflow_subtype_full_no_resolution(
                                         cx,

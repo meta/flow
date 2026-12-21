@@ -2335,6 +2335,41 @@ pub fn strip_top_call_results(use_op: UseOp) -> UseOp {
     }
 }
 
+pub fn inline_arg_kind_of_expr<M: Dupe, T: Dupe>(
+    expr: &flow_parser::ast::expression::Expression<M, T>,
+) -> crate::type_::InlineArgKind {
+    use flow_parser::ast::expression::ExpressionInner;
+    use flow_parser::ast::expression::ExpressionOrSpread;
+    use flow_parser::ast::expression::member::Property;
+    match expr.deref() {
+        ExpressionInner::Object { .. } => crate::type_::InlineArgKind::Object,
+        ExpressionInner::ArrowFunction { .. } | ExpressionInner::Function { .. } => {
+            crate::type_::InlineArgKind::Function
+        }
+        ExpressionInner::AsConstExpression { inner, .. } => {
+            inline_arg_kind_of_expr(&inner.expression)
+        }
+        ExpressionInner::Call { inner, .. } => {
+            if let ExpressionInner::Member { inner: m, .. } = inner.callee.deref()
+                && let ExpressionInner::Identifier { inner: id, .. } = m.object.deref()
+                && id.name.as_str() == "Object"
+                && let Property::PropertyIdentifier(prop) = &m.property
+                && prop.name.as_str() == "freeze"
+                && let [ExpressionOrSpread::Expression(arg)] = inner.arguments.arguments.as_ref()
+                && inline_arg_kind_of_expr(arg) == crate::type_::InlineArgKind::Object
+            {
+                crate::type_::InlineArgKind::Object
+            } else {
+                crate::type_::InlineArgKind::TypeApp
+            }
+        }
+        ExpressionInner::New { .. }
+        | ExpressionInner::Import { .. }
+        | ExpressionInner::OptionalCall { .. } => crate::type_::InlineArgKind::TypeApp,
+        _ => crate::type_::InlineArgKind::None,
+    }
+}
+
 pub fn union_of_ts_with_branch_locs(
     reason: Reason,
     items: Vec<(Type, ALoc)>,
@@ -2810,7 +2845,7 @@ pub fn normalize_construct_sig(override_return_t: Option<Type>, t: Type) -> Type
             .map(|t| t.dupe())
             .unwrap_or_else(|| ft.return_t.dupe());
         let inferred_return_loc = if override_return_t.is_some() {
-            crate::type_::InferredReturnLoc(None)
+            crate::type_::InferredReturnLoc::default()
         } else {
             ft.inferred_return_loc.dupe()
         };
