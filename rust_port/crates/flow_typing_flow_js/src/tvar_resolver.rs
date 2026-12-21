@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::VecDeque;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -58,68 +59,65 @@ pub fn merge_types_for_resolve<'cx>(cx: &mut Context<'cx>, reason: &Reason, ts: 
     }
 }
 
-fn merge_types_for_resolve_with_branch_locs<'cx>(
+fn merge_entries_with_branch_locs<'cx>(
     cx: &mut Context<'cx>,
     reason: &Reason,
-    ts: Vec<Type>,
-    branch_entries: Option<Vec<(Type, ALoc)>>,
+    entries: Vec<(Type, ALoc)>,
 ) -> Type {
-    let Some(branch_entries) = branch_entries else {
-        return merge_types_for_resolve(cx, reason, ts);
-    };
-    if ts.len() <= 1 {
-        return merge_types_for_resolve(cx, reason, ts);
+    let mut work_list = VecDeque::from(entries);
+    let mut seen = BTreeSet::new();
+    let mut lowers: BTreeMap<Type, ALoc> = BTreeMap::new();
+    while let Some((t, loc)) = work_list.pop_front() {
+        match t.deref() {
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
+                if seen.insert(id) {
+                    work_list.push_front((cx.resolve_tvar(id), loc));
+                }
+            }
+            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT) => {}
+            _ => {
+                lowers.entry(t).or_insert(loc);
+            }
+        }
     }
-    let mut lowers = Vec::new();
-    flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, ts);
-    let lowers: BTreeSet<Type> = lowers.into_iter().collect();
     if lowers.len() <= 1 {
         return lowers
-            .into_iter()
+            .into_keys()
             .next()
             .unwrap_or_else(|| default_no_lowers(reason));
     }
-    let mut loc_map: BTreeMap<Type, ALoc> = BTreeMap::new();
-    for (t, loc) in branch_entries {
-        let resolved = match t.deref() {
-            TypeInner::OpenT(tvar) => flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32),
-            _ => Some(t),
-        };
-        if let Some(resolved) = resolved
-            && !matches!(
-                resolved.deref(),
-                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
-            )
-        {
-            loc_map.entry(resolved).or_insert(loc);
-        }
+    let mut ts = Vec::with_capacity(lowers.len());
+    let mut branch_locs = Vec::with_capacity(lowers.len());
+    for (t, loc) in lowers {
+        ts.push(t);
+        branch_locs.push(loc);
     }
-    let mut any_matched = false;
-    let mut branch_locs: Vec<ALoc> = Vec::with_capacity(lowers.len());
-    for m in &lowers {
-        match loc_map.get(m) {
-            Some(loc) => {
-                any_matched = true;
-                branch_locs.push(loc.dupe());
-            }
-            None => branch_locs.push(reason.loc().dupe()),
-        }
-    }
-    if !any_matched {
-        return type_util::union_of_ts_opt(
-            reason.dupe(),
-            lowers.into_iter().collect(),
-            Some(UnionKind::ResolvedKind),
-        )
-        .unwrap_or_else(|| default_no_lowers(reason));
-    }
-    let mut iter = lowers.into_iter();
+    let mut iter = ts.into_iter();
     let t0 = iter.next().expect("lowers has at least 2 members");
     let t1 = iter.next().expect("lowers has at least 2 members");
     let rest: Rc<[Type]> = iter.collect();
     let rep =
         union_rep::make_with_branch_locs(UnionKind::ResolvedKind, t0, t1, rest, branch_locs.into());
     Type::new(TypeInner::UnionT(reason.dupe(), rep))
+}
+
+fn merge_collector_types<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    collector: &TypeCollector,
+) -> Type {
+    let ts = collector.collect_to_vec();
+    let Some(mut entries) = collector.collect_branch_locs() else {
+        return merge_types_for_resolve(cx, reason, ts);
+    };
+    if ts.len() <= 1 {
+        return merge_types_for_resolve(cx, reason, ts);
+    }
+    for t in ts {
+        entries.push((t, reason.loc().dupe()));
+    }
+    merge_entries_with_branch_locs(cx, reason, entries)
 }
 
 pub fn try_merge_types_for_resolve<'cx>(
@@ -172,6 +170,16 @@ pub fn mk_fully_resolved_of_types<'cx>(
     mk_fully_resolved_of_type(cx, reason, t)
 }
 
+/// A tvar born resolved to `entries`, recording per-member branch AST locs when a union is formed.
+pub fn mk_fully_resolved_of_types_with_branch_locs<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    entries: Vec<(Type, ALoc)>,
+) -> Type {
+    let t = merge_entries_with_branch_locs(cx, &reason, entries);
+    mk_fully_resolved_of_type(cx, reason, t)
+}
+
 /// Resolves `tvar` in place to the types that `collector` collected.
 pub fn resolve_collector_into_tvar<'cx>(
     cx: &mut Context<'cx>,
@@ -179,12 +187,7 @@ pub fn resolve_collector_into_tvar<'cx>(
     tvar: &Type,
     collector: &TypeCollector,
 ) {
-    let t = merge_types_for_resolve_with_branch_locs(
-        cx,
-        reason,
-        collector.collect_to_vec(),
-        collector.collect_branch_locs(),
-    );
+    let t = merge_collector_types(cx, reason, collector);
     let tvar_id = open_tvar(tvar).id() as i32;
     let constraints = if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
         Constraints::Resolved(t)
@@ -200,12 +203,7 @@ pub fn mk_fully_resolved_of_collector<'cx>(
     reason: Reason,
     collector: &TypeCollector,
 ) -> Type {
-    let t = merge_types_for_resolve_with_branch_locs(
-        cx,
-        &reason,
-        collector.collect_to_vec(),
-        collector.collect_branch_locs(),
-    );
+    let t = merge_collector_types(cx, &reason, collector);
     let t = mk_fully_resolved_of_type(cx, reason, t);
     if collector.is_call_result()
         && let TypeInner::OpenT(tvar) = t.deref()

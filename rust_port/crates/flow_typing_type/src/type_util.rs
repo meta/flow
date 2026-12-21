@@ -2611,7 +2611,6 @@ pub fn normalize_jsx_children_prop(
     use crate::type_::ArrayATData;
     use crate::type_::DefT;
     use crate::type_::DefTInner as D;
-    use crate::type_::TupleElement;
     use crate::type_::TupleView;
     use crate::type_::TupleViewKind;
     use crate::type_::TypeInner;
@@ -2630,26 +2629,37 @@ pub fn normalize_jsx_children_prop(
             // Create a reason where the location is between our first and last known argument.
             let r = mk_reason(None, loc_children.dupe());
             let arity = jsx_children.len() as i32;
-            let (elements, elem_ts): (Vec<TupleElement>, Vec<Type>) = jsx_children
-                .into_iter()
-                .map(|(elem_reason, t)| {
-                    let elem = mk_tuple_element(
-                        elem_reason,
-                        t.dupe(),
-                        None,
-                        false,
-                        flow_common::polarity::Polarity::Neutral,
-                    );
-                    (elem, t)
-                })
-                .unzip();
+            let mut elements = Vec::with_capacity(jsx_children.len());
+            let mut seen = type_ex_set::empty();
+            let mut elem_entries: Vec<(Type, flow_aloc::ALoc)> =
+                Vec::with_capacity(jsx_children.len());
+            for (elem_reason, t) in jsx_children {
+                let loc = elem_reason.loc().dupe();
+                elements.push(mk_tuple_element(
+                    elem_reason,
+                    t.dupe(),
+                    None,
+                    false,
+                    flow_common::polarity::Polarity::Neutral,
+                ));
+                if seen.insert(type_ex_set::TypeEx(t.dupe())) {
+                    elem_entries.push((t, loc));
+                }
+            }
+            let elem_t = union_of_ts_with_branch_locs(
+                r.dupe(),
+                elem_entries,
+                crate::type_::union_rep::UnionKind::UnknownKind,
+            )
+            .map(|(t, _)| t)
+            .expect("jsx_children has at least 2 elements");
             Some((
                 loc_children,
                 Type::new(TypeInner::DefT(
-                    r.dupe(),
+                    r,
                     DefT::new(D::ArrT(std::rc::Rc::new(ArrType::ArrayAT(Box::new(
                         ArrayATData {
-                            elem_t: union_of_ts(r, elem_ts, None),
+                            elem_t,
                             tuple_view: Some(TupleView {
                                 kind: TupleViewKind::ArrayLiteral,
                                 elements: elements.into(),

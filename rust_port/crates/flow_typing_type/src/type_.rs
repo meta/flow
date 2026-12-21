@@ -8626,23 +8626,6 @@ pub mod union_rep {
             }
         }
 
-        pub fn has_source(&self) -> bool {
-            !matches!(self.0.source, UnionSource::None)
-        }
-
-        pub fn with_branch_locs(&self, branch_locs: Rc<[ALoc]>) -> UnionRep {
-            debug_assert!(!self.has_source());
-            debug_assert_eq!(branch_locs.len(), 2 + self.0.ts.len());
-            UnionRep(Rc::new(UnionRepInner {
-                t0: self.0.t0.dupe(),
-                t1: self.0.t1.dupe(),
-                ts: self.0.ts.dupe(),
-                source: UnionSource::BranchLocs(branch_locs),
-                specialization: Specialization::new(self.0.specialization.borrow().clone()),
-                kind: self.0.kind,
-            }))
-        }
-
         pub fn members_with_branch_locs(&self) -> impl Iterator<Item = (&Type, Option<&ALoc>)> {
             let locs = self.branch_locs();
             self.members_iter()

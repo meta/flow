@@ -10,7 +10,6 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
-use dupe::IterDupedExt;
 use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::reason::Reason;
@@ -34,7 +33,6 @@ use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ReactElementOrigin;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::TupleATData;
-use flow_typing_type::type_::TupleElement;
 use flow_typing_type::type_::TupleView;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
@@ -46,7 +44,6 @@ use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util;
-use flow_typing_visitors::type_mapper;
 
 use crate::flow_js::FlowJs;
 
@@ -606,122 +603,6 @@ fn try_promote_render_type_from_react_element_type<'cx>(
     Ok(())
 }
 
-fn add_flattened_to_type_ex_set(t: &Type, set: &mut type_util::type_ex_set::TypeExSet) {
-    type_util::type_ex_set::add(t.dupe(), set);
-    if let TypeInner::UnionT(_, rep) = t.deref() {
-        for m in rep.members_iter() {
-            add_flattened_to_type_ex_set(m, set);
-        }
-    }
-}
-
-fn flow_array_elems_to_renders<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    use_op: UseOp,
-    elements: &[TupleElement],
-    rest: Option<&TupleElement>,
-    elem_t: &Type,
-    target: &Type,
-) -> Result<(), FlowJsException> {
-    let elem_t_resolved = match elem_t.deref() {
-        TypeInner::OpenT(tvar) => flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32),
-        _ => Some(elem_t.dupe()),
-    };
-    let Some(elem_t_resolved) = elem_t_resolved else {
-        return FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, elem_t, target);
-    };
-    if let TypeInner::UnionT(_, rep) = elem_t_resolved.deref() {
-        if !rep.is_optimized_finally() {
-            rep.optimize_enum_only(cx, |cx, t| type_mapper::union_flatten(cx, t.duped()));
-        }
-        if rep
-            .check_enum_with_tag()
-            .is_some_and(|(_, tag)| tag.is_some())
-        {
-            return FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, elem_t, target);
-        }
-    }
-    let covered_direct = rest.is_none()
-        && ((elements.len() == 1
-            && !elements[0].optional
-            && Type::ptr_eq(&elem_t_resolved, &elements[0].t))
-            || match elem_t_resolved.deref() {
-                TypeInner::UnionT(_, rep) => {
-                    let mut members = rep.members_iter();
-                    elements.iter().all(|elem| {
-                        !elem.optional && members.next().is_some_and(|m| Type::ptr_eq(m, &elem.t))
-                    }) && members.next().is_none()
-                }
-                _ => false,
-            });
-    if covered_direct {
-        for elem in elements {
-            FlowJs::rec_flow_t_with_env(
-                cx,
-                env,
-                trace,
-                type_util::with_branch_loc(use_op.dupe(), Some(elem.reason.loc())),
-                &elem.t,
-                target,
-            )?;
-        }
-        return Ok(());
-    }
-    let mut items: Vec<(Type, Option<&ALoc>)> =
-        Vec::with_capacity(elements.len() + usize::from(rest.is_some()));
-    let mut seen = type_util::type_ex_set::empty();
-    for elem in elements {
-        let t = type_util::slot_value_t(&elem.t, elem.optional);
-        if seen.insert(type_util::type_ex_set::TypeEx(t.dupe())) {
-            items.push((t, Some(elem.reason.loc())));
-        }
-    }
-    if let Some(rest_elem) = rest {
-        let t = type_util::slot_value_t(&rest_elem.t, rest_elem.optional);
-        if seen.insert(type_util::type_ex_set::TypeEx(t.dupe())) {
-            items.push((t, None));
-        }
-    }
-    let is_covered = |set: &type_util::type_ex_set::TypeExSet| {
-        type_util::type_ex_set::mem(&elem_t_resolved, set)
-            || matches!(
-                elem_t_resolved.deref(),
-                TypeInner::UnionT(_, rep)
-                    if rep.members_iter().all(|m| type_util::type_ex_set::mem(m, set))
-            )
-    };
-    if !is_covered(&seen) {
-        let mut item_lowers = Vec::new();
-        flow_js_utils::collect_lowers(
-            true,
-            cx,
-            &mut BTreeSet::new(),
-            &mut item_lowers,
-            items.iter().map(|(t, _)| t.dupe()).collect(),
-        );
-        let mut lower_seen = seen;
-        for t in &item_lowers {
-            add_flattened_to_type_ex_set(t, &mut lower_seen);
-        }
-        if !is_covered(&lower_seen) {
-            return FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, elem_t, target);
-        }
-    }
-    for (t, elem_loc) in &items {
-        FlowJs::rec_flow_t_with_env(
-            cx,
-            env,
-            trace,
-            type_util::with_branch_loc(use_op.dupe(), *elem_loc),
-            t,
-            target,
-        )?;
-    }
-    Ok(())
-}
-
 pub fn non_renders_to_renders<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -766,14 +647,14 @@ pub fn non_renders_to_renders<'cx>(
         {
             if let DefTInner::ArrT(arr) = def_t.deref() {
                 let target = reconstruct_render_type(renders_r, upper_renders, elem_u);
-                match arr.deref() {
+                let (t, elem_loc) = match arr.deref() {
                     ArrType::ArrayAT(
                         deref!(ArrayATData {
                             elem_t,
                             tuple_view: Some(TupleView {
                                 elements,
                                 inexact: false,
-                                rest,
+                                rest: None,
                                 ..
                             }),
                             literal,
@@ -785,28 +666,54 @@ pub fn non_renders_to_renders<'cx>(
                             elem_t,
                             elements,
                             inexact: false,
-                            rest,
+                            rest: None,
                             literal,
                             ..
                         }),
                     ) if literal.is_literal() && !elements.is_empty() => {
-                        flow_array_elems_to_renders(
-                            cx,
-                            env,
-                            trace,
-                            use_op,
-                            elements,
-                            rest.as_ref(),
-                            elem_t,
-                            &target,
-                        )?;
+                        let loc = if elements.len() == 1 {
+                            Some(elements[0].reason.loc().dupe())
+                        } else {
+                            let resolved = match elem_t.deref() {
+                                TypeInner::OpenT(tvar) => {
+                                    flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32)
+                                }
+                                _ => Some(elem_t.dupe()),
+                            };
+                            if matches!(resolved.as_deref(), Some(TypeInner::UnionT(..)) | None) {
+                                None
+                            } else {
+                                elements
+                                    .iter()
+                                    .find(|el| {
+                                        let t = match el.t.deref() {
+                                            TypeInner::OpenT(tvar) => {
+                                                flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32)
+                                            }
+                                            _ => Some(el.t.dupe()),
+                                        };
+                                        !matches!(
+                                            t.as_deref(),
+                                            Some(TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
+                                        )
+                                    })
+                                    .map(|el| el.reason.loc().dupe())
+                            }
+                        };
+                        (elem_t, loc)
                     }
                     ArrType::ArrayAT(deref!(ArrayATData { elem_t: t, .. }))
                     | ArrType::TupleAT(deref!(TupleATData { elem_t: t, .. }))
-                    | ArrType::ROArrayAT(deref!(ROArrayATData { elem_t: t, .. })) => {
-                        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, t, &target)?;
-                    }
-                }
+                    | ArrType::ROArrayAT(deref!(ROArrayATData { elem_t: t, .. })) => (t, None),
+                };
+                FlowJs::rec_flow_t_with_env(
+                    cx,
+                    env,
+                    trace,
+                    type_util::with_branch_loc(use_op, elem_loc.as_ref()),
+                    t,
+                    &target,
+                )?;
                 return Ok(());
             }
         }

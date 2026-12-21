@@ -455,21 +455,34 @@ fn merge_spread_array_elems<'cx>(cx: &mut Context<'cx>, reason_op: &Reason, type
     }
     let mut lowers = Vec::new();
     flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, elem_ts);
-    let mut tset = type_util::type_ex_set::empty();
+    let mut entries: Vec<(Type, ALoc)> = Vec::new();
+    let mut any_branch_loc = false;
     for t in lowers {
         if let TypeInner::UnionT(_, rep) = t.deref() {
-            for m in rep.members_iter() {
-                type_util::type_ex_set::add(m.dupe(), &mut tset);
+            if rep.branch_locs().is_some() {
+                any_branch_loc = true;
+            }
+            for (m, loc) in rep.members_with_branch_locs() {
+                entries.push((m.dupe(), loc.unwrap_or_else(|| reason_op.loc()).dupe()));
             }
         } else {
-            type_util::type_ex_set::add(t, &mut tset);
+            entries.push((t, reason_op.loc().dupe()));
         }
     }
-    let elem_t = tvar_resolver::mk_fully_resolved_of_types(
-        cx,
-        reason_op.dupe().replace_desc(None),
-        tset.into_iter().map(|type_ex| type_ex.0).collect(),
-    );
+    let elem_reason = reason_op.dupe().replace_desc(None);
+    let elem_t = if any_branch_loc {
+        tvar_resolver::mk_fully_resolved_of_types_with_branch_locs(cx, elem_reason, entries)
+    } else {
+        let mut tset = type_util::type_ex_set::empty();
+        for (t, _) in entries {
+            type_util::type_ex_set::add(t, &mut tset);
+        }
+        tvar_resolver::mk_fully_resolved_of_types(
+            cx,
+            elem_reason,
+            tset.into_iter().map(|type_ex| type_ex.0).collect(),
+        )
+    };
     let replace_array = |r: &Reason, d: &ArrayATData| {
         let mut data = d.clone();
         data.elem_t = elem_t.dupe();
@@ -2729,33 +2742,42 @@ pub(super) fn finish_resolve_spread_list<'cx>(
 
                 // We infer the array's general element type by looking at the type of
                 // every element in the array
+                let mut elem_branch_entries: Vec<(Type, ALoc)> = Vec::new();
+                let mut has_direct_elem = false;
                 let (tset, generic) = elems.iter().fold(
                     (type_ex_set::empty(), array_spread::T::Bottom),
                     |(mut tset, generic_state), elem| {
-                        let (elem_t_val, generic_id, ro) = match elem {
+                        let (elem_t_val, elem_loc, generic_id, ro) = match elem {
                             ResolvedParam::ResolvedSpreadArg(
                                 deref!(ResolvedSpreadArgData(_, arrtype, generic,)),
                             ) => (
                                 propagate_dro(cx, elemt_of_arrtype(arrtype), arrtype),
+                                reason_op.loc().dupe(),
                                 generic.as_ref(),
                                 ro_of_arrtype(arrtype),
                             ),
                             ResolvedParam::ResolvedArg(
                                 deref!(ResolvedArgData(
                                     TupleElement {
+                                        reason,
                                         t: et,
                                         optional,
                                         ..
                                     },
                                     generic,
                                 )),
-                            ) => (
-                                type_util::slot_value_t(et, *optional),
-                                generic.as_ref(),
-                                array_spread::RoStatus::NonROSpread,
-                            ),
+                            ) => {
+                                has_direct_elem = true;
+                                (
+                                    type_util::slot_value_t(et, *optional),
+                                    reason.loc().dupe(),
+                                    generic.as_ref(),
+                                    array_spread::RoStatus::NonROSpread,
+                                )
+                            }
                             ResolvedParam::ResolvedVariadicSpreadArg(deref!((_, t))) => (
                                 spread_element_type(cx, use_op.dupe(), t),
+                                reason_op.loc().dupe(),
                                 None,
                                 array_spread::RoStatus::NonROSpread,
                             ),
@@ -2763,6 +2785,9 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 panic!("Should not be hit")
                             }
                         };
+                        if literal.is_literal() && !inexact_spread {
+                            elem_branch_entries.push((elem_t_val.dupe(), elem_loc));
+                        }
                         type_ex_set::add(elem_t_val, &mut tset);
                         let merged = array_spread::merge(
                             &|msgs: &[String]| {
@@ -2785,14 +2810,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
 
                 // The general element type of the array is the union of the types of its elements.
                 let elem_t = {
-                    let elems = if inexact_spread {
-                        vec![mixed_t::make_with_source(
-                            reason_op.dupe().replace_desc(None),
-                            flow_typing_type::type_::MixedSource::TupleUnknownElementFromInexact,
-                        )]
-                    } else {
-                        tset.iter().map(|type_ex| type_ex.0.dupe()).collect()
-                    };
                     let reason = match resolve_to {
                         SpreadArrayResolveTo::ResolveToTupleType { .. } => reason_op.dupe(),
                         SpreadArrayResolveTo::ResolveToArrayLiteral { .. }
@@ -2800,7 +2817,28 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                             reason_op.dupe().replace_desc(None)
                         }
                     };
-                    tvar_resolver::mk_fully_resolved_of_types(cx, reason, elems)
+                    if inexact_spread {
+                        tvar_resolver::mk_fully_resolved_of_types(
+                            cx,
+                            reason,
+                            vec![mixed_t::make_with_source(
+                                reason_op.dupe().replace_desc(None),
+                                flow_typing_type::type_::MixedSource::TupleUnknownElementFromInexact,
+                            )],
+                        )
+                    } else if literal.is_literal()
+                        && has_direct_elem
+                        && elem_branch_entries.len() > 1
+                    {
+                        tvar_resolver::mk_fully_resolved_of_types_with_branch_locs(
+                            cx,
+                            reason,
+                            elem_branch_entries,
+                        )
+                    } else {
+                        let elems = tset.iter().map(|type_ex| type_ex.0.dupe()).collect();
+                        tvar_resolver::mk_fully_resolved_of_types(cx, reason, elems)
+                    }
                 };
 
                 let create_tuple_type = |cx: &mut Context<'cx>,
