@@ -303,6 +303,33 @@ References:
 Found 2 errors
 
 === block 7 ===
+Error -------------------------------------------------------------------------------- -:17:3
+
+Cannot implement `Runnable` [1] with `BadWorker` because in property `run` > the return value: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+   -:17:3
+         v--------------------------------------------------------
+   17|   run(input) { // ERROR: string is incompatible with number
+   18|     return input;
+   19|   }
+         ^
+
+References:
+   -:14:18
+   14| /** @implements {Runnable} */
+                        ^^^^^^^^ [1]
+   -:16:33
+   16|   /** @type {(input: string) => string} */
+                                       ^^^^^^ [2]
+   -:4:46
+    4| /** @typedef {interface {run(input: string): number}} Runnable */
+                                                    ^^^^^^ [3]
+
+
+Found 1 error
+
+=== block 8 ===
 Error -------------------------------------------------------------------------------- -:7:12
 
 Cannot assign `undefined` to `nullable` because: [incompatible-type]

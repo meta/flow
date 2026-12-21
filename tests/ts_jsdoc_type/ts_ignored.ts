@@ -14,3 +14,11 @@
 const x = 1;
 const ok: number = x; // OK (NOT string!)
 const bad: string = x; // ERROR
+
+interface I {
+  x: number;
+}
+/** @implements {I} */
+class IgnoredImplements {
+  x: string = 'ok'; // OK: @implements ignored in .ts files
+}

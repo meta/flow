@@ -108,8 +108,9 @@ pub struct Jsdoc {
     typedef_tags: Vec<TypedefTag>,
     /// `@template` tags not yet followed by a `@typedef`.
     template_tags: Vec<TemplateTag>,
-    /// The line offset and column where the text read by the last `@typedef` or `@template` tag
-    /// ends. An `@` before it is part of that text, not a tag.
+    implements_tags: Vec<TypeTag>,
+    /// The line offset and column where the text read by the last `@typedef`, `@template`, or
+    /// `@implements` tag ends. An `@` before it is part of that text, not a tag.
     tag_text_end: (i32, i32),
     unrecognized_tags: UnrecognizedTags,
 }
@@ -137,6 +138,10 @@ impl Jsdoc {
 
     pub fn typedef_tags(&self) -> &[TypedefTag] {
         &self.typedef_tags
+    }
+
+    pub fn implements_tags(&self) -> &[TypeTag] {
+        &self.implements_tags
     }
 
     pub fn unrecognized_tags(&self) -> &UnrecognizedTags {
@@ -186,6 +191,31 @@ impl Jsdoc {
                 })
             })
             .collect()
+    }
+
+    /// The `implements` clause declared by the `@implements` tags of this comment.
+    pub fn parse_implements(&self, comment_loc: &Loc) -> Option<ast::class::Implements<Loc, Loc>> {
+        let interfaces: Vec<ast::class::implements::Interface<Loc, Loc>> = self
+            .implements_tags
+            .iter()
+            .filter_map(|tag| {
+                let mut iface =
+                    tag.parse(comment_loc, type_parser::parse_jsdoc_implements_interface)?;
+                if let Some(ref targs) = iface.targs {
+                    let mut normalizer = JsdocTypeNormalizer;
+                    iface.targs = Some(normalizer.map_type_args(targs));
+                }
+                Some(iface)
+            })
+            .collect();
+        let (Some(first), Some(last)) = (interfaces.first(), interfaces.last()) else {
+            return None;
+        };
+        Some(ast::class::Implements {
+            loc: Loc::between(&first.loc, &last.loc),
+            interfaces: interfaces.into(),
+            comments: None,
+        })
     }
 }
 
@@ -554,6 +584,7 @@ mod parser {
             type_tag: None,
             typedef_tags: vec![],
             template_tags: vec![],
+            implements_tags: vec![],
             tag_text_end: (0, 0),
             unrecognized_tags: UnrecognizedTags(vec![]),
         }
@@ -1161,7 +1192,7 @@ mod parser {
                         column,
                     });
                     let mut desc_buf = String::new();
-                    description(&mut desc_buf, lexer);
+                    description_or_tag(&mut desc_buf, lexer);
                     return tag(jsdoc, lexer);
                 }
                 next => {
@@ -1172,7 +1203,7 @@ mod parser {
                     });
                     if !(at_line_start && next == Some('@')) {
                         let mut desc_buf = String::new();
-                        description(&mut desc_buf, lexer);
+                        description_or_tag(&mut desc_buf, lexer);
                     }
                     return tag(jsdoc, lexer);
                 }
@@ -1197,16 +1228,16 @@ mod parser {
     }
 
     /// Records `@typedef {Type} Name`, read by a lexer positioned right after the tag name. The
-    /// typedef hides the `@type` tags before it.
-    fn typedef_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
+    /// typedef hides the `@type` and `@implements` tags before it.
+    fn typedef_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) -> bool {
         let templates = std::mem::take(&mut jsdoc.template_tags);
         skip_whitespace_and_margins(lexer);
         if lexer.next() != Some('{') {
-            return;
+            return false;
         }
         let (line_offset, column) = (lexer.line, lexer.column);
         let Some(raw) = read_braced_type(lexer) else {
-            return;
+            return false;
         };
         let type_ = TypeTag {
             raw,
@@ -1217,14 +1248,16 @@ mod parser {
         let name = read_name(lexer);
         // A dotted name declares a namespace member, which is not supported.
         if name.raw.is_empty() || lexer.peek() == Some('.') {
-            return;
+            return false;
         }
         jsdoc.type_tag = None;
+        jsdoc.implements_tags.clear();
         jsdoc.typedef_tags.push(TypedefTag {
             type_,
             name,
             templates,
         });
+        true
     }
 
     fn read_name(lexer: &mut Lexer) -> TypeTag {
@@ -1252,13 +1285,13 @@ mod parser {
 
     /// Records `@template {Constraint} T, U`, read by a lexer positioned right after the tag
     /// name, for the next `@typedef`.
-    fn template_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
+    fn template_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) -> bool {
         skip_whitespace_and_margins(lexer);
         let constraint = if lexer.peek() == Some('{') {
             lexer.next();
             let (line_offset, column) = (lexer.line, lexer.column);
             let Some(raw) = read_braced_type(lexer) else {
-                return;
+                return false;
             };
             Some(TypeTag {
                 raw,
@@ -1281,9 +1314,11 @@ mod parser {
             }
             lexer.next();
         }
-        if !params.is_empty() {
-            jsdoc.template_tags.push(TemplateTag { constraint, params });
+        if params.is_empty() {
+            return false;
         }
+        jsdoc.template_tags.push(TemplateTag { constraint, params });
+        true
     }
 
     fn template_param(lexer: &mut Lexer) -> Option<TemplateParam> {
@@ -1380,6 +1415,106 @@ mod parser {
         None
     }
 
+    /// Records `@implements {Type}` or `@implements Type`, read by a lexer positioned right after
+    /// the tag name.
+    fn implements_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) -> bool {
+        skip_whitespace_and_margins(lexer);
+        let tag = if lexer.peek() == Some('{') {
+            lexer.next();
+            let (line_offset, column) = (lexer.line, lexer.column);
+            let Some(raw) = read_braced_type(lexer) else {
+                return false;
+            };
+            TypeTag {
+                raw,
+                line_offset,
+                column,
+            }
+        } else {
+            let (line_offset, column) = (lexer.line, lexer.column);
+            let raw = read_unbraced_type_ref(lexer);
+            if raw.is_empty() {
+                return false;
+            }
+            TypeTag {
+                raw,
+                line_offset,
+                column,
+            }
+        };
+        jsdoc.implements_tags.push(tag);
+        true
+    }
+
+    /// Reads an unbraced type reference (`Foo`, `Ns.Foo`, `Foo<Bar, Baz>`) up to whitespace or
+    /// line break outside angle brackets.
+    fn read_unbraced_type_ref(lexer: &mut Lexer) -> String {
+        let mut out = String::new();
+        let mut depth = 0usize;
+        let mut quote = None;
+        while let Some(c) = lexer.peek() {
+            if is_line_terminator(c) {
+                if depth == 0 && quote.is_none() {
+                    break;
+                }
+                skip_crlf_or_eol(lexer, c, Some(&mut out));
+                if quote != Some('`') {
+                    skip_line_margin(lexer, Some(&mut out), |lexer| {
+                        lexer.has_star_margin || !star_looks_like_wildcard(lexer.rest_after_peek())
+                    });
+                }
+                continue;
+            }
+            if depth == 0 && quote.is_none() && is_whitespace(c) {
+                break;
+            }
+            lexer.next();
+            out.push(c);
+            match (quote, c) {
+                (Some(_), '\\') => {
+                    if let Some(escaped) = lexer.next() {
+                        out.push(escaped);
+                    }
+                }
+                (Some(q), _) if c == q => quote = None,
+                (Some(_), _) => {}
+                (None, '\'' | '"' | '`') => quote = Some(c),
+                (None, '<' | '(' | '{' | '[') => depth += 1,
+                (None, '>' | ')' | '}' | ']') => depth = depth.saturating_sub(1),
+                (None, _) => {}
+            }
+        }
+        out
+    }
+
+    /// Reads a parsed tag's text up to `end_pos` (preserving hover docs while skipping any `@`
+    /// inside the tag's own syntax), then continues with `description_or_tag` so a same-line
+    /// following `@tag` is still recognized.
+    fn read_tag_description_until(lexer: &mut Lexer, end_pos: (i32, i32)) -> Option<String> {
+        let mut desc_buf = String::new();
+        while (lexer.line, lexer.column) < end_pos {
+            match lexer.peek() {
+                Some(c) if is_line_terminator(c) => {
+                    skip_crlf_or_eol(lexer, c, Some(&mut desc_buf));
+                    while (lexer.line, lexer.column) < end_pos
+                        && lexer.peek().is_some_and(is_whitespace)
+                    {
+                        lexer.next();
+                    }
+                    if (lexer.line, lexer.column) < end_pos && lexer.peek() == Some('*') {
+                        lexer.next();
+                    }
+                }
+                Some(c) => {
+                    lexer.next();
+                    desc_buf.push(c);
+                }
+                None => break,
+            }
+        }
+        description_or_tag(&mut desc_buf, lexer)
+    }
+
     fn description_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
         let mut desc_buf = String::new();
         let desc = description(&mut desc_buf, lexer);
@@ -1413,24 +1548,37 @@ mod parser {
                 return;
             }
         }
+        let (tag_line, tag_col) = (lexer.line, lexer.column);
         let name = lexer.read_identifier();
         match name.as_str() {
             "param" | "arg" | "argument" => {
                 param_tag(jsdoc, lexer);
             }
             "type" => {
-                type_tag(jsdoc, lexer);
+                if (tag_line, tag_col) >= jsdoc.tag_text_end {
+                    type_tag(jsdoc, lexer);
+                } else {
+                    unrecognized_tag(jsdoc, name, lexer);
+                }
             }
             // The tags stay among the unrecognized ones, which documentation displays.
-            "typedef" | "template" => {
-                if (lexer.line, lexer.column) >= jsdoc.tag_text_end {
+            "typedef" | "template" | "implements" => {
+                if (tag_line, tag_col) >= jsdoc.tag_text_end {
                     let mut tag_lexer = lexer.clone();
-                    if name == "typedef" {
-                        typedef_tag(jsdoc, &mut tag_lexer);
-                    } else {
-                        template_tag(jsdoc, &mut tag_lexer);
+                    let parsed = match name.as_str() {
+                        "typedef" => typedef_tag(jsdoc, &mut tag_lexer),
+                        "template" => template_tag(jsdoc, &mut tag_lexer),
+                        "implements" => implements_tag(jsdoc, &mut tag_lexer),
+                        _ => false,
+                    };
+                    if parsed {
+                        let end_pos = (tag_lexer.line, tag_lexer.column);
+                        jsdoc.tag_text_end = end_pos;
+                        let desc = read_tag_description_until(lexer, end_pos);
+                        add_unrecognized_tag(jsdoc, name, desc);
+                        tag(jsdoc, lexer);
+                        return;
                     }
-                    jsdoc.tag_text_end = (tag_lexer.line, tag_lexer.column);
                 }
                 unrecognized_tag(jsdoc, name, lexer);
             }
@@ -1508,4 +1656,77 @@ pub fn find_last_type_tag<M: Dupe>(comments: &[ast::Comment<M>]) -> Option<(&M, 
         }
         Some((&c.loc, doc))
     })
+}
+
+#[cfg(test)]
+mod implements_tests {
+    use super::*;
+    use crate::file_key::FileKey;
+    use crate::loc::Position;
+
+    fn dummy_loc() -> Loc {
+        Loc {
+            source: Some(FileKey::source_file_of_absolute("/test.js")),
+            start: Position { line: 1, column: 0 },
+            end: Position {
+                line: 1,
+                column: 80,
+            },
+        }
+    }
+
+    #[test]
+    fn parses_braced_and_unbraced_implements() {
+        let doc = parse("*\n * @implements {Foo}\n * @implements Bar<number>\n ").unwrap();
+        let impls = doc.parse_implements(&dummy_loc()).unwrap();
+        assert_eq!(impls.interfaces.len(), 2);
+        assert!(impls.interfaces[0].targs.is_none());
+        assert!(impls.interfaces[1].targs.is_some());
+    }
+
+    #[test]
+    fn parses_same_line_multiple_implements_and_typedef() {
+        let doc = parse("* @implements {Foo} @implements {Bar} ").unwrap();
+        let impls = doc.parse_implements(&dummy_loc()).unwrap();
+        assert_eq!(impls.interfaces.len(), 2);
+
+        let doc2 = parse("* @typedef {{a: number}} A @implements {A} ").unwrap();
+        assert_eq!(doc2.typedef_tags().len(), 1);
+        assert_eq!(doc2.implements_tags().len(), 1);
+    }
+
+    #[test]
+    fn unclosed_brace_does_not_swallow_following_tags() {
+        let doc = parse("*\n * @implements {Unclosed\n * @implements {Foo}\n ").unwrap();
+        let impls = doc.parse_implements(&dummy_loc()).unwrap();
+        assert_eq!(impls.interfaces.len(), 1);
+    }
+
+    #[test]
+    fn type_tag_inside_multiline_template_arg_is_not_parsed() {
+        let doc = parse("*\n * @implements {Box<`\n * @type {string}\n * `>}\n ").unwrap();
+        assert!(doc.parse_implements(&dummy_loc()).is_some());
+        assert!(doc.type_tag().is_none());
+    }
+
+    #[test]
+    fn rejects_inline_import_implements() {
+        let doc = parse("* @implements {import('./m').Foo} ").unwrap();
+        assert!(doc.parse_implements(&dummy_loc()).is_none());
+    }
+
+    #[test]
+    fn typedef_hides_preceding_implements() {
+        let doc = parse("*\n * @implements {Foo}\n * @typedef {{a: number}} A\n ").unwrap();
+        assert!(doc.implements_tags().is_empty());
+        assert!(doc.parse_implements(&dummy_loc()).is_none());
+    }
+
+    #[test]
+    fn typedef_followed_by_implements_keeps_both() {
+        let doc = parse("*\n * @typedef {{a: number}} A\n * @implements {A}\n ").unwrap();
+        assert_eq!(doc.typedef_tags().len(), 1);
+        assert_eq!(doc.implements_tags().len(), 1);
+        assert!(doc.parse_implements(&dummy_loc()).is_some());
+    }
 }

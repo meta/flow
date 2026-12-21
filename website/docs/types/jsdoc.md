@@ -238,6 +238,34 @@ Key `@typedef` and `@template` rules:
 - **Template parameters**: `@template` attaches only to the next `@typedef` in the same comment (for generic functions, write `<T>(...) => ...` inside `@type`). Multiple parameters can be comma-separated (`@template A, B`). A `{Constraint}` bounds the first parameter of that `@template` tag, `[T=Default]` sets a default type, and `in` / `out` variance modifiers are supported (put the modifier inside the brackets when combining with a default, e.g. `@template [out T=number]`).
 - **Forward references**: Like `type` aliases, `@typedef` names can be referenced earlier in the same scope.
 
+## Class Interfaces with `@implements` {#toc-implements}
+
+Use `@implements {Interface}` (or `@implements Interface`) on a class declaration, `export default class`, `const C = class {}`, `module.exports = class {}`, or an object property holding a class expression to check that the class implements an interface (matching TypeScript's `@implements` tag):
+
+```js flow-check
+// @check-jsdoc
+
+/** @typedef {interface {run(input: string): number}} Runnable */
+
+/** @implements {Runnable} */
+class GoodWorker {
+  /** @type {(input: string) => number} */
+  run(input) {
+    return input.length;
+  }
+}
+
+/** @implements {Runnable} */
+class BadWorker {
+  /** @type {(input: string) => string} */
+  run(input) { // ERROR: string is incompatible with number
+    return input;
+  }
+}
+```
+
+Multiple `@implements` tags may appear in the same JSDoc comment, and generic interfaces take type arguments (`@implements {Box<number>}`). Only the last JSDoc comment before the class attaches, and inline `import()` types are not supported directly inside `@implements` — bind an imported interface with `@typedef` first.
+
 ## Importing Types in Plain JavaScript {#toc-importing-types}
 
 Plain JavaScript files cannot contain `import type` statements, so use inline [`import()` types](./modules.md#toc-inline-import-types) and [`typeof import()`](./typeof.md#toc-imported-values) inside `@type` and `@typedef`:

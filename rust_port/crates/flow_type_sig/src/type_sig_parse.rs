@@ -13670,8 +13670,13 @@ fn expression<'arena: 'ast, 'ast>(
     frozen: FrozenKind,
     expr: &'ast ast::expression::Expression<Loc, Loc>,
 ) -> Parsed<'arena, 'ast> {
-    let loc = tbls.push_loc(expr.loc().dupe());
     use ast::expression::ExpressionInner as E;
+
+    if let E::Class { loc, inner } = expr.deref() {
+        return class_expr(opts, scope, scopes, tbls, loc, None, inner);
+    }
+
+    let loc = tbls.push_loc(expr.loc().dupe());
 
     match expr.deref() {
         E::StringLiteral { inner, .. } => string_literal(frozen, loc, &inner.value),
@@ -13751,34 +13756,7 @@ fn expression<'arena: 'ast, 'ast>(
             loc,
             &inner.property,
         ),
-        E::Class { inner, .. } => match &inner.id {
-            Some(id) => {
-                let id_loc = tbls.push_loc(id.loc.dupe());
-                let splice_loc = id_loc.dupe();
-                let name = id.name.dupe();
-                let child_scope = scope::push_lex(scopes, scope);
-                let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
-                    tbls.splice(splice_loc, |tbls| {
-                        class_def(opts, child_scope, scopes, tbls, inner.as_ref())
-                    })
-                }));
-                scope::bind_class(
-                    opts,
-                    child_scope,
-                    scopes,
-                    tbls,
-                    id_loc.dupe(),
-                    name.clone(),
-                    def,
-                    |_, _, _| {},
-                );
-                val_ref(false, child_scope, id_loc, name)
-            }
-            None => {
-                let def = class_def(opts, scope, scopes, tbls, inner.as_ref());
-                Parsed::Value(Box::new(ParsedValue::ClassExpr(Box::new((loc, def)))))
-            }
-        },
+        E::Class { .. } => unreachable!("handled before pushing expression loc"),
         E::Function { inner, .. } => {
             let ast::function::Function {
                 id,
@@ -15234,11 +15212,83 @@ fn declare_component_def<'arena: 'ast, 'ast>(
     component_sig_helper(opts, scope, scopes, tbls, tps, params, r)
 }
 
+fn effective_class_implements<'arena, 'ast>(
+    tbls: &Tables<'arena, 'ast>,
+    class_loc: &Loc,
+    implements: &Option<ast::class::Implements<Loc, Loc>>,
+) -> Option<ast::class::Implements<Loc, Loc>> {
+    implements
+        .clone()
+        .or_else(|| tbls.jsdoc_types.class_implements(class_loc).cloned())
+}
+
+fn push_pre_implements_loc<'arena, 'ast>(
+    tbls: &mut Tables<'arena, 'ast>,
+    class_loc: &Loc,
+    implements: &Option<ast::class::Implements<Loc, Loc>>,
+    anchor_loc: &Loc,
+) -> Option<LocNode<'arena>> {
+    let eff = effective_class_implements(tbls, class_loc, implements)?;
+    loc_lt(&eff.loc, anchor_loc).then(|| tbls.push_loc(eff.loc.dupe()))
+}
+
+fn class_expr<'arena: 'ast, 'ast>(
+    opts: &TypeSigOptions,
+    scope: ScopeId,
+    scopes: &mut scope::Scopes<'arena, 'ast>,
+    tbls: &mut Tables<'arena, 'ast>,
+    class_loc: &'ast Loc,
+    pre_impl_loc: Option<LocNode<'arena>>,
+    inner: &'ast ast::class::Class<Loc, Loc>,
+) -> Parsed<'arena, 'ast> {
+    let pre_impl_loc = pre_impl_loc
+        .or_else(|| push_pre_implements_loc(tbls, class_loc, &inner.implements, class_loc));
+    let loc = tbls.push_loc(class_loc.dupe());
+    match &inner.id {
+        Some(id) => {
+            let id_loc = tbls.push_loc(id.loc.dupe());
+            let splice_loc = id_loc.dupe();
+            let name = id.name.dupe();
+            let child_scope = scope::push_lex(scopes, scope);
+            let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
+                tbls.splice(splice_loc, |tbls| {
+                    class_def(
+                        opts,
+                        child_scope,
+                        scopes,
+                        tbls,
+                        class_loc,
+                        pre_impl_loc,
+                        inner,
+                    )
+                })
+            }));
+            scope::bind_class(
+                opts,
+                child_scope,
+                scopes,
+                tbls,
+                id_loc.dupe(),
+                name.clone(),
+                def,
+                |_, _, _| {},
+            );
+            val_ref(false, child_scope, id_loc, name)
+        }
+        None => {
+            let def = class_def(opts, scope, scopes, tbls, class_loc, pre_impl_loc, inner);
+            Parsed::Value(Box::new(ParsedValue::ClassExpr(Box::new((loc, def)))))
+        }
+    }
+}
+
 fn class_def<'arena: 'ast, 'ast>(
     opts: &TypeSigOptions,
     scope: ScopeId,
     scopes: &mut scope::Scopes<'arena, 'ast>,
     tbls: &mut Tables<'arena, 'ast>,
+    class_loc: &'ast Loc,
+    pre_impl_loc: Option<LocNode<'arena>>,
     c: &'ast ast::class::Class<Loc, Loc>,
 ) -> ClassSig<LocNode<'arena>, Parsed<'arena, 'ast>> {
     use ast::class;
@@ -15323,7 +15373,13 @@ fn class_def<'arena: 'ast, 'ast>(
             }
         }
     };
-    let implements = class_implements(opts, scope, scopes, tbls, &mut xs, implements);
+    let eff_implements = effective_class_implements(tbls, class_loc, implements);
+    let implements = match pre_impl_loc {
+        Some(pre_loc) => tbls.splice(pre_loc, |tbls| {
+            class_implements(opts, scope, scopes, tbls, &mut xs, &eff_implements)
+        }),
+        None => class_implements(opts, scope, scopes, tbls, &mut xs, &eff_implements),
+    };
     let class_tparam_names: Vec<FlowSmolStr> = tps
         .iter()
         .flat_map(|tps| tps.params.iter())
@@ -16168,12 +16224,37 @@ fn object_literal<'arena: 'ast, 'ast>(
                         let value_loc = tbls.push_loc(value.loc().dupe());
                         (id_loc, value_loc, t)
                     }
-                    None => {
-                        let id_loc = tbls.push_loc(id_loc);
-                        let value_loc = tbls.push_loc(value.loc().dupe());
-                        let t = expression(opts, scope, scopes, tbls, frozen_inner, value);
-                        (id_loc, value_loc, t)
-                    }
+                    None => match value.deref() {
+                        ast::expression::ExpressionInner::Class {
+                            loc: class_loc,
+                            inner,
+                        } => {
+                            let pre_impl_loc = push_pre_implements_loc(
+                                tbls,
+                                class_loc,
+                                &inner.implements,
+                                &id_loc,
+                            );
+                            let id_loc = tbls.push_loc(id_loc);
+                            let value_loc = tbls.push_loc(class_loc.dupe());
+                            let t = class_expr(
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                class_loc,
+                                pre_impl_loc,
+                                inner,
+                            );
+                            (id_loc, value_loc, t)
+                        }
+                        _ => {
+                            let id_loc = tbls.push_loc(id_loc);
+                            let value_loc = tbls.push_loc(value.loc().dupe());
+                            let t = expression(opts, scope, scopes, tbls, frozen_inner, value);
+                            (id_loc, value_loc, t)
+                        }
+                    },
                 };
                 if name.as_str() == "__proto__" {
                     acc.add_proto((value_loc, t));
@@ -16946,7 +17027,47 @@ fn variable_decl<'arena: 'ast, 'ast>(
                 return;
             }
 
+            let pre_impl_loc = match (kind, annot_hint, init) {
+                (
+                    ast::VariableKind::Const,
+                    ast::types::AnnotationOrHint::Missing(_),
+                    Some(expr),
+                ) if let ast::expression::ExpressionInner::Class {
+                    loc: class_loc,
+                    inner,
+                } = expr.deref() =>
+                {
+                    push_pre_implements_loc(tbls, class_loc, &inner.implements, id_loc)
+                }
+                _ => None,
+            };
+
             let id_loc_node = tbls.push_loc(id_loc.dupe());
+
+            if let Some(pre_impl_loc) = pre_impl_loc
+                && let Some(expr) = init
+                && let ast::expression::ExpressionInner::Class {
+                    loc: class_loc,
+                    inner,
+                } = expr.deref()
+            {
+                let splice_loc = id_loc_node.dupe();
+                let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
+                    tbls.splice(splice_loc, |tbls| {
+                        class_expr(
+                            opts,
+                            scope,
+                            scopes,
+                            tbls,
+                            class_loc,
+                            Some(pre_impl_loc),
+                            inner,
+                        )
+                    })
+                }));
+                scope::bind_const(scope, scopes, tbls, id_loc_node, name.clone(), def, k);
+                return;
+            }
 
             match (kind, annot_hint, init) {
                 // A symbol constructor call is a fresh value. Keep it distinct
@@ -17032,6 +17153,21 @@ fn variable_decl<'arena: 'ast, 'ast>(
             ..
         } => {
             let pre_jsdoc_loc = jsdoc_annot.as_ref().map(|ja| tbls.push_loc(ja.loc.dupe()));
+            let pre_class_impl_loc = match (kind, annot_hint, init) {
+                (
+                    ast::VariableKind::Const,
+                    ast::types::AnnotationOrHint::Missing(_),
+                    Some(expr),
+                ) if jsdoc_annot.is_none()
+                    && let ast::expression::ExpressionInner::Class {
+                        loc: class_loc,
+                        inner,
+                    } = expr.deref() =>
+                {
+                    push_pre_implements_loc(tbls, class_loc, &inner.implements, decl.id.loc())
+                }
+                _ => None,
+            };
             let splice_loc_cell: std::rc::Rc<std::cell::OnceCell<LocNode<'arena>>> =
                 std::rc::Rc::new(std::cell::OnceCell::new());
             let splice_loc_cell_dupe = splice_loc_cell.dupe();
@@ -17058,7 +17194,21 @@ fn variable_decl<'arena: 'ast, 'ast>(
                         ast::VariableKind::Const,
                         ast::types::AnnotationOrHint::Missing(_),
                         Some(expr),
-                    ) => expression(opts, scope, scopes, tbls, FrozenKind::NotFrozen, expr),
+                    ) => match expr.deref() {
+                        ast::expression::ExpressionInner::Class {
+                            loc: class_loc,
+                            inner,
+                        } if pre_class_impl_loc.is_some() => class_expr(
+                            opts,
+                            scope,
+                            scopes,
+                            tbls,
+                            class_loc,
+                            pre_class_impl_loc,
+                            inner,
+                        ),
+                        _ => expression(opts, scope, scopes, tbls, FrozenKind::NotFrozen, expr),
+                    },
                     // Note: OCaml uses ArrayPattern for BOTH Object and Array patterns here
                     _ => annot_or_hint(
                         ExpectedAnnotationSort::ArrayPattern,
@@ -17271,16 +17421,20 @@ fn class_decl<'arena: 'ast, 'ast>(
     scope: ScopeId,
     scopes: &mut scope::Scopes<'arena, 'ast>,
     tbls: &mut Tables<'arena, 'ast>,
+    class_loc: &'ast Loc,
+    pre_impl_loc: Option<LocNode<'arena>>,
     decl: &'ast ast::class::Class<Loc, Loc>,
     k: &dyn Fn(&mut scope::Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
 ) {
     let id = decl.id.as_ref().expect("class declaration must have id");
     let name = id.name.dupe();
+    let pre_impl_loc = pre_impl_loc
+        .or_else(|| push_pre_implements_loc(tbls, class_loc, &decl.implements, &id.loc));
     let id_loc_node = tbls.push_loc(id.loc.dupe());
     let id_loc_node_for_def = id_loc_node.dupe();
     let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
         tbls.splice(id_loc_node_for_def.dupe(), |tbls| {
-            class_def(opts, scope, scopes, tbls, decl)
+            class_def(opts, scope, scopes, tbls, class_loc, pre_impl_loc, decl)
         })
     }));
     scope::bind_class(opts, scope, scopes, tbls, id_loc_node, name, def, k);
@@ -18027,11 +18181,20 @@ fn export_named_decl<'arena: 'ast, 'ast>(
             }
             function_decl(scope, scopes, tbls, None, inner, &export_binding_fn)
         }
-        StatementInner::ClassDeclaration { inner, .. } => {
+        StatementInner::ClassDeclaration { loc, inner } => {
             if let Some(id) = &inner.id {
                 scope::mark_namespace_explicit_export(scopes, scope, kind, id.name.dupe());
             }
-            class_decl(opts, scope, scopes, tbls, inner, &export_binding_fn)
+            class_decl(
+                opts,
+                scope,
+                scopes,
+                tbls,
+                loc,
+                None,
+                inner,
+                &export_binding_fn,
+            )
         }
         StatementInner::RecordDeclaration { inner, .. } => {
             scope::mark_namespace_explicit_export(scopes, scope, kind, inner.id.name.dupe());
@@ -18441,6 +18604,26 @@ fn export_default_decl<'arena: 'ast, 'ast>(
         }
     }
 
+    let pre_class_impl_loc = match declaration {
+        D::Declaration(stmt)
+            if let S::ClassDeclaration {
+                loc: class_loc,
+                inner: decl,
+            } = stmt.deref() =>
+        {
+            push_pre_implements_loc(tbls, class_loc, &decl.implements, default_loc)
+        }
+        D::Expression(expr)
+            if let ast::expression::ExpressionInner::Class {
+                loc: class_loc,
+                inner: decl,
+            } = expr.deref() =>
+        {
+            push_pre_implements_loc(tbls, class_loc, &decl.implements, default_loc)
+        }
+        _ => None,
+    };
+
     let default_loc = tbls.push_loc(default_loc.dupe());
 
     match declaration {
@@ -18449,21 +18632,32 @@ fn export_default_decl<'arena: 'ast, 'ast>(
                 interface_decl(opts, scope, scopes, tbls, decl, &|_, _, _| {});
             }
             S::ClassDeclaration { loc, inner: decl } => {
+                let pre_impl_loc = pre_class_impl_loc
+                    .or_else(|| push_pre_implements_loc(tbls, loc, &decl.implements, loc));
                 let loc_node = tbls.push_loc(loc.dupe());
                 match &decl.id {
                     Some(_) => {
-                        class_decl(opts, scope, scopes, tbls, decl, &|scopes, name, binding| {
-                            scope::export_default_binding(
-                                scopes,
-                                scope,
-                                &default_loc,
-                                name.clone(),
-                                binding,
-                            );
-                        });
+                        class_decl(
+                            opts,
+                            scope,
+                            scopes,
+                            tbls,
+                            loc,
+                            pre_impl_loc,
+                            decl,
+                            &|scopes, name, binding| {
+                                scope::export_default_binding(
+                                    scopes,
+                                    scope,
+                                    &default_loc,
+                                    name.clone(),
+                                    binding,
+                                );
+                            },
+                        );
                     }
                     None => {
-                        let def = class_def(opts, scope, scopes, tbls, decl);
+                        let def = class_def(opts, scope, scopes, tbls, loc, pre_impl_loc, decl);
                         let def = Parsed::Value(Box::new(ParsedValue::ClassExpr(Box::new((
                             loc_node, def,
                         )))));
@@ -18574,7 +18768,21 @@ fn export_default_decl<'arena: 'ast, 'ast>(
             }
         },
         D::Expression(expr) => {
-            let def = expression(opts, scope, scopes, tbls, FrozenKind::NotFrozen, expr);
+            let def = match expr.deref() {
+                ast::expression::ExpressionInner::Class {
+                    loc: class_loc,
+                    inner,
+                } => class_expr(
+                    opts,
+                    scope,
+                    scopes,
+                    tbls,
+                    class_loc,
+                    pre_class_impl_loc,
+                    inner,
+                ),
+                _ => expression(opts, scope, scopes, tbls, FrozenKind::NotFrozen, expr),
+            };
             scope::export_default(scopes, scope, default_loc, def);
         }
     }
@@ -18773,11 +18981,25 @@ fn assignment<'arena: 'ast, 'ast>(
                         &ja.annotation,
                     )
                 }),
-                None => {
-                    let id_loc = tbls.push_loc(prop_loc);
-                    let t = expression(opts, scope, scopes, tbls, FrozenKind::NotFrozen, &a.right);
-                    (id_loc, t)
-                }
+                None => match a.right.deref() {
+                    E::Class {
+                        loc: class_loc,
+                        inner,
+                    } => {
+                        let pre_impl_loc =
+                            push_pre_implements_loc(tbls, class_loc, &inner.implements, &prop_loc);
+                        let id_loc = tbls.push_loc(prop_loc);
+                        let t =
+                            class_expr(opts, scope, scopes, tbls, class_loc, pre_impl_loc, inner);
+                        (id_loc, t)
+                    }
+                    _ => {
+                        let id_loc = tbls.push_loc(prop_loc);
+                        let t =
+                            expression(opts, scope, scopes, tbls, FrozenKind::NotFrozen, &a.right);
+                        (id_loc, t)
+                    }
+                },
             }
         };
 
@@ -18932,11 +19154,8 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
         } => {
             opaque_type_decl(opts, scope, scopes, tbls, decl, &|_, _, _| {});
         }
-        S::ClassDeclaration {
-            loc: _,
-            inner: decl,
-        } => {
-            class_decl(opts, scope, scopes, tbls, decl, &|_, _, _| {});
+        S::ClassDeclaration { loc, inner: decl } => {
+            class_decl(opts, scope, scopes, tbls, loc, None, decl, &|_, _, _| {});
         }
         S::RecordDeclaration {
             loc: _,
@@ -19418,7 +19637,7 @@ enum LexicalDecl<'ast> {
     DeclareFunctions(Vec<&'ast ast::statement::DeclareFunction<Loc, Loc>>),
     DeclareVariable(&'ast ast::statement::DeclareVariable<Loc, Loc>),
     Function(&'ast ast::function::Function<Loc, Loc>),
-    Class(&'ast ast::class::Class<Loc, Loc>),
+    Class(&'ast Loc, &'ast ast::class::Class<Loc, Loc>),
 }
 
 struct LexicalAnnotCollector<'a, 'ast> {
@@ -19535,7 +19754,7 @@ impl<'a, 'ast> AstVisitor<'ast, Loc> for LexicalAnnotCollector<'a, 'ast> {
             self.decls.push(LexicalDeclRoot {
                 loc: binding_loc,
                 name,
-                decl: LexicalDecl::Class(class),
+                decl: LexicalDecl::Class(loc, class),
             });
         }
         ast_visitor::class_default(self, loc, class)
@@ -19695,15 +19914,16 @@ pub(crate) fn bind_lexical_annotation_roots<'arena: 'ast, 'ast>(
             LexicalDecl::Function(decl) => {
                 function_decl(lex, scopes, tbls, None, decl, &record);
             }
-            LexicalDecl::Class(decl) if decl.id.is_some() => {
-                class_decl(opts, lex, scopes, tbls, decl, &record);
+            LexicalDecl::Class(class_loc, decl) if decl.id.is_some() => {
+                class_decl(opts, lex, scopes, tbls, class_loc, None, decl, &record);
             }
-            LexicalDecl::Class(decl) => {
+            LexicalDecl::Class(class_loc, decl) => {
+                let pre_impl_loc = push_pre_implements_loc(tbls, class_loc, &decl.implements, &loc);
                 let id_loc_node = tbls.push_loc(loc.dupe());
                 let id_loc_node_for_def = id_loc_node.dupe();
                 let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
                     tbls.splice(id_loc_node_for_def.dupe(), |tbls| {
-                        class_def(opts, lex, scopes, tbls, decl)
+                        class_def(opts, lex, scopes, tbls, class_loc, pre_impl_loc, decl)
                     })
                 }));
                 scope::bind_class(

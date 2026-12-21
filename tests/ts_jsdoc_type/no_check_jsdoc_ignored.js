@@ -15,3 +15,11 @@ ignoredFn('ok'); // OK
 
 /** @typedef {number} IgnoredTypedef */
 declare const t: IgnoredTypedef; // ERROR
+
+interface I {
+  x: number;
+}
+/** @implements {I} */
+class IgnoredImplements {
+  x: string = 'ok'; // OK: @implements ignored without @check-jsdoc
+}

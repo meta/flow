@@ -3264,7 +3264,7 @@ fn class_static_block<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
         comments: comments_,
     })
 }
-fn class_implements<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
+pub fn class_implements<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
     mapper: &mut impl LocMapper<M, T, N, U, E>,
     implements: &ast::class::Implements<M, T>,
 ) -> Result<ast::class::Implements<N, U>, E> {

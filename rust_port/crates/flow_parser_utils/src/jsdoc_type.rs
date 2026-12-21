@@ -40,6 +40,7 @@ mod private {
     use dupe::Dupe;
     use flow_aloc::ALoc;
     use flow_aloc::LocToALocMapper;
+    use flow_parser::ast::class;
     use flow_parser::ast::types::Annotation;
     use flow_parser::loc::Loc;
     use flow_parser::polymorphic_ast_mapper;
@@ -47,6 +48,7 @@ mod private {
     pub trait Sealed: Dupe + Sized {
         fn as_concrete_loc(&self) -> Option<&Loc>;
         fn from_annot(annot: Annotation<Loc, Loc>) -> Annotation<Self, Self>;
+        fn from_implements(impls: class::Implements<Loc, Loc>) -> class::Implements<Self, Self>;
     }
 
     impl Sealed for Loc {
@@ -56,6 +58,10 @@ mod private {
 
         fn from_annot(annot: Annotation<Loc, Loc>) -> Annotation<Self, Self> {
             annot
+        }
+
+        fn from_implements(impls: class::Implements<Loc, Loc>) -> class::Implements<Self, Self> {
+            impls
         }
     }
 
@@ -70,6 +76,11 @@ mod private {
 
         fn from_annot(annot: Annotation<Loc, Loc>) -> Annotation<Self, Self> {
             let Ok(mapped) = polymorphic_ast_mapper::type_annotation(&mut LocToALocMapper, &annot);
+            mapped
+        }
+
+        fn from_implements(impls: class::Implements<Loc, Loc>) -> class::Implements<Self, Self> {
+            let Ok(mapped) = polymorphic_ast_mapper::class_implements(&mut LocToALocMapper, &impls);
             mapped
         }
     }
@@ -864,14 +875,63 @@ enum JsdocNodeKind {
     ExportDefaultExpr,
 }
 
+fn select_jsdoc_comments<'a, M: Dupe, T: Dupe>(
+    primary: Option<&'a Syntax<M, T>>,
+    fallback: Option<&'a Syntax<M, T>>,
+) -> Option<&'a Syntax<M, T>> {
+    if jsdoc::of_comments(primary).is_some() {
+        primary
+    } else {
+        fallback
+    }
+}
+
+fn implements_of_comment_chain<M: JsdocLoc>(
+    chain: &[Option<&Syntax<M, ()>>],
+) -> Option<class::Implements<M, M>> {
+    let (comment_loc, doc) = chain
+        .iter()
+        .find_map(|comments| jsdoc::of_comments(*comments))?;
+    let concrete_loc = comment_loc.as_concrete_loc()?;
+    let impls = doc.parse_implements(concrete_loc)?;
+    Some(M::from_implements(impls))
+}
+
+fn leftmost_jsdoc_comments_of_assignment_left<'a, M: Dupe>(
+    pat: &'a pattern::Pattern<M, M>,
+) -> Option<&'a Syntax<M, ()>> {
+    fn of_expr<'a, M: Dupe>(expr: &'a Expression<M, M>) -> Option<&'a Syntax<M, ()>> {
+        match expr.deref() {
+            ExpressionInner::Unary { inner, .. }
+                if matches!(inner.operator, expression::UnaryOperator::Nonnull) =>
+            {
+                select_jsdoc_comments(inner.comments.as_ref(), of_expr(&inner.argument))
+            }
+            ExpressionInner::Member { inner, .. } => {
+                select_jsdoc_comments(inner.comments.as_ref(), of_expr(&inner.object))
+            }
+            ExpressionInner::Identifier { inner, .. } => inner.comments.as_ref(),
+            ExpressionInner::This { inner, .. } => inner.comments.as_ref(),
+            _ => None,
+        }
+    }
+
+    match pat {
+        pattern::Pattern::Identifier { inner, .. } => inner.name.comments.as_ref(),
+        pattern::Pattern::Expression { inner, .. } => of_expr(inner),
+        pattern::Pattern::Object { .. } | pattern::Pattern::Array { .. } => None,
+    }
+}
+
 #[derive(Debug)]
 struct JsdocTypeMapInner<M: Dupe + Ord> {
     entries: BTreeMap<(M, JsdocNodeKind), Annotation<M, M>>,
     annotated_pattern_locs: BTreeSet<M>,
+    class_implements: BTreeMap<M, class::Implements<M, M>>,
 }
 
-/// Pre-resolved active JSDoc `@type` fallback annotations for a single file.
-/// Empty when JSDoc checking is disabled or the file has no active `@type` tags.
+/// Pre-resolved active JSDoc `@type` and `@implements` fallback annotations for a single file.
+/// Empty when JSDoc checking is disabled or the file has no active JSDoc annotations.
 #[derive(Debug, Clone, Default, Dupe)]
 pub struct JsdocTypeMap<M: Dupe + Ord> {
     inner: Option<Arc<JsdocTypeMapInner<M>>>,
@@ -931,6 +991,10 @@ impl<M: Dupe + Ord> JsdocTypeMap<M> {
     pub fn export_default_expr(&self, default_loc: &M) -> Option<&Annotation<M, M>> {
         self.get(JsdocNodeKind::ExportDefaultExpr, default_loc)
     }
+
+    pub fn class_implements(&self, class_loc: &M) -> Option<&class::Implements<M, M>> {
+        self.inner.as_ref()?.class_implements.get(class_loc)
+    }
 }
 
 impl<M: JsdocLoc + Ord> JsdocTypeMap<M> {
@@ -944,18 +1008,21 @@ impl<M: JsdocLoc + Ord> JsdocTypeMap<M> {
         }
         let mut visitor = ActiveJsdocTypeCollector {
             export_comments: None,
+            class_outer_comments: None,
             stmt_comments: None,
             entries: BTreeMap::new(),
             annotated_pattern_locs: BTreeSet::new(),
+            class_implements: BTreeMap::new(),
         };
         let Ok(()) = visitor.program(program);
-        if visitor.entries.is_empty() {
+        if visitor.entries.is_empty() && visitor.class_implements.is_empty() {
             Self::empty()
         } else {
             Self {
                 inner: Some(Arc::new(JsdocTypeMapInner {
                     entries: visitor.entries,
                     annotated_pattern_locs: visitor.annotated_pattern_locs,
+                    class_implements: visitor.class_implements,
                 })),
             }
         }
@@ -983,9 +1050,11 @@ fn record_func_param_locs<M: JsdocLoc + Ord>(
 
 struct ActiveJsdocTypeCollector<'a, M: JsdocLoc + Ord> {
     export_comments: Option<&'a Syntax<M, ()>>,
+    class_outer_comments: Option<&'a Syntax<M, ()>>,
     stmt_comments: Option<&'a Syntax<M, ()>>,
     entries: BTreeMap<(M, JsdocNodeKind), Annotation<M, M>>,
     annotated_pattern_locs: BTreeSet<M>,
+    class_implements: BTreeMap<M, class::Implements<M, M>>,
 }
 
 impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'ast, M> {
@@ -1010,9 +1079,11 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         for (i, stmt) in program.statements.iter().enumerate() {
             if Some(i) == first {
                 self.export_comments = program.comments.as_ref();
+                self.class_outer_comments = program.comments.as_ref();
             }
             let Ok(()) = self.statement(stmt);
             self.export_comments = None;
+            self.class_outer_comments = None;
             self.stmt_comments = None;
         }
         Ok(())
@@ -1030,6 +1101,16 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         ) {
             self.export_comments = None;
         }
+        if !matches!(
+            stmt.deref(),
+            S::ClassDeclaration { .. }
+                | S::VariableDeclaration { .. }
+                | S::ExportNamedDeclaration { .. }
+                | S::ExportDefaultDeclaration { .. }
+                | S::Expression { .. }
+        ) {
+            self.class_outer_comments = None;
+        }
         ast_visitor::statement_default(self, stmt)
     }
 
@@ -1039,18 +1120,28 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         decl: &'ast statement::ExportNamedDeclaration<M, M>,
     ) -> Result<(), !> {
         let inherited = self.export_comments.take();
+        let class_inherited = self.class_outer_comments.take();
         let outer = select_comments(decl.comments.as_ref(), inherited);
-        if let Some(inner_decl) = &decl.declaration
-            && matches!(
+        let class_outer = select_jsdoc_comments(decl.comments.as_ref(), class_inherited);
+        if let Some(inner_decl) = &decl.declaration {
+            if matches!(
                 inner_decl.deref(),
                 statement::StatementInner::VariableDeclaration { .. }
                     | statement::StatementInner::FunctionDeclaration { .. }
-            )
-        {
-            self.export_comments = outer;
+            ) {
+                self.export_comments = outer;
+            }
+            if matches!(
+                inner_decl.deref(),
+                statement::StatementInner::ClassDeclaration { .. }
+                    | statement::StatementInner::VariableDeclaration { .. }
+            ) {
+                self.class_outer_comments = class_outer;
+            }
         }
         let Ok(()) = ast_visitor::export_named_declaration_default(self, loc, decl);
         self.export_comments = None;
+        self.class_outer_comments = None;
         Ok(())
     }
 
@@ -1061,28 +1152,57 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
     ) -> Result<(), !> {
         use statement::export_default_declaration::Declaration as D;
         let inherited = self.export_comments.take();
+        let class_inherited = self.class_outer_comments.take();
         let outer = select_comments(decl.comments.as_ref(), inherited);
+        let class_outer = select_jsdoc_comments(decl.comments.as_ref(), class_inherited);
         match &decl.declaration {
-            D::Expression(_) => {
+            D::Expression(expr) => {
                 if let Some(annot) = export_default_expr(decl, outer) {
                     self.entries.insert(
                         (decl.default.dupe(), JsdocNodeKind::ExportDefaultExpr),
                         annot,
                     );
                 }
+                if let ExpressionInner::Class {
+                    loc: class_loc,
+                    inner,
+                } = expr.deref()
+                    && inner.implements.is_none()
+                    && let Some(impls) = implements_of_comment_chain(&[class_outer])
+                {
+                    self.class_implements.insert(class_loc.dupe(), impls);
+                }
             }
-            D::Declaration(inner_decl)
-                if matches!(
-                    inner_decl.deref(),
-                    statement::StatementInner::FunctionDeclaration { .. }
-                ) =>
-            {
-                self.export_comments = outer;
-            }
-            D::Declaration(_) => {}
+            D::Declaration(inner_decl) => match inner_decl.deref() {
+                statement::StatementInner::FunctionDeclaration { .. } => {
+                    self.export_comments = outer;
+                }
+                statement::StatementInner::ClassDeclaration { .. } => {
+                    self.class_outer_comments = class_outer;
+                }
+                _ => {}
+            },
         }
         let Ok(()) = ast_visitor::export_default_declaration_default(self, loc, decl);
         self.export_comments = None;
+        self.class_outer_comments = None;
+        Ok(())
+    }
+
+    fn class_declaration(&mut self, loc: &'ast M, cls: &'ast class::Class<M, M>) -> Result<(), !> {
+        let outer = self.class_outer_comments.take();
+        if cls.implements.is_none()
+            && let Some(impls) = implements_of_comment_chain(&[
+                cls.comments.as_ref(),
+                cls.class_decorators
+                    .first()
+                    .and_then(|d| d.comments.as_ref()),
+                outer,
+            ])
+        {
+            self.class_implements.insert(loc.dupe(), impls);
+        }
+        let Ok(()) = ast_visitor::class_declaration_default(self, loc, cls);
         Ok(())
     }
 
@@ -1092,10 +1212,30 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         stmt: &'ast statement::Expression<M, M>,
     ) -> Result<(), !> {
         let inherited = self.export_comments.take();
-        if let expression::ExpressionInner::Assignment { inner, .. } = stmt.expression.deref()
-            && is_member_pattern(&inner.left)
-        {
-            self.stmt_comments = select_comments(stmt.comments.as_ref(), inherited);
+        let class_inherited = self.class_outer_comments.take();
+        if let expression::ExpressionInner::Assignment { inner, .. } = stmt.expression.deref() {
+            if is_member_pattern(&inner.left) {
+                self.stmt_comments = select_comments(stmt.comments.as_ref(), inherited);
+            }
+            if inner.operator.is_none()
+                && (is_member_pattern(&inner.left)
+                    || matches!(inner.left, pattern::Pattern::Identifier { .. }))
+                && let ExpressionInner::Class {
+                    loc: class_loc,
+                    inner: cls,
+                } = inner.right.deref()
+                && cls.implements.is_none()
+            {
+                let stmt_outer = select_jsdoc_comments(stmt.comments.as_ref(), class_inherited);
+                let left_outer = select_jsdoc_comments(
+                    leftmost_jsdoc_comments_of_assignment_left(&inner.left),
+                    stmt_outer,
+                );
+                let assign_outer = select_jsdoc_comments(inner.comments.as_ref(), left_outer);
+                if let Some(impls) = implements_of_comment_chain(&[assign_outer]) {
+                    self.class_implements.insert(class_loc.dupe(), impls);
+                }
+            }
         }
         let Ok(()) = ast_visitor::expression_statement_default(self, loc, stmt);
         self.stmt_comments = None;
@@ -1108,12 +1248,26 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         decl: &'ast statement::VariableDeclaration<M, M>,
     ) -> Result<(), !> {
         let export_comments = self.export_comments.take();
+        let class_outer = self.class_outer_comments.take();
         for (idx, declarator) in decl.declarations.iter().enumerate() {
             if let Some(annot) = var_declarator(decl, export_comments, idx) {
                 let id_loc = declarator.id.loc().dupe();
                 self.annotated_pattern_locs.insert(id_loc.dupe());
                 self.entries
                     .insert((id_loc, JsdocNodeKind::VarDeclarator), annot);
+            }
+        }
+        if let [declarator] = decl.declarations.as_ref()
+            && let Some(init) = &declarator.init
+            && let ExpressionInner::Class {
+                loc: class_loc,
+                inner: cls,
+            } = init.deref()
+            && cls.implements.is_none()
+        {
+            let var_outer = select_jsdoc_comments(decl.comments.as_ref(), class_outer);
+            if let Some(impls) = implements_of_comment_chain(&[var_outer]) {
+                self.class_implements.insert(class_loc.dupe(), impls);
             }
         }
         let Ok(()) = ast_visitor::variable_declaration_default(self, loc, decl);
@@ -1194,6 +1348,16 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         &mut self,
         prop: &'ast expression::object::NormalProperty<M, M>,
     ) -> Result<(), !> {
+        if let expression::object::NormalProperty::Init { key, value, .. } = prop
+            && let ExpressionInner::Class {
+                loc: class_loc,
+                inner: cls,
+            } = value.deref()
+            && cls.implements.is_none()
+            && let Some(impls) = implements_of_comment_chain(&[comments_of_object_key(key)])
+        {
+            self.class_implements.insert(class_loc.dupe(), impls);
+        }
         if let Some(annot) = object_property(prop) {
             match prop {
                 expression::object::NormalProperty::Method {

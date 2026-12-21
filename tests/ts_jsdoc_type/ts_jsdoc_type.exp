@@ -1981,6 +1981,306 @@ References:
                                   ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------- implements.js:26:3
+
+Cannot implement `Runnable` [1] with `BadWorker` because in property `run` > the return value: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+   implements.js:26:3
+         v-----------
+   26|   run(input) {
+   27|     return input; // ERROR: string is incompatible with number
+   28|   }
+         ^
+
+References:
+   implements.js:23:18
+   23| /** @implements {Runnable} */
+                        ^^^^^^^^ [1]
+   implements.js:25:33
+   25|   /** @type {(input: string) => string} */
+                                       ^^^^^^ [2]
+   implements_types.js:4:23
+    4|   run(input: string): number;
+                             ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- implements.js:34:3
+
+Cannot implement `Runnable` [1] with `UnbracedBad` because in property `run` > the return value: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+   implements.js:34:3
+         v-----------
+   34|   run(input) {
+   35|     return input; // ERROR
+   36|   }
+         ^
+
+References:
+   implements.js:31:17
+   31| /** @implements Runnable */
+                       ^^^^^^^^ [1]
+   implements.js:33:33
+   33|   /** @type {(input: string) => string} */
+                                       ^^^^^^ [2]
+   implements_types.js:4:23
+    4|   run(input: string): number;
+                             ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- implements.js:47:11
+
+Cannot implement `BoxIface<number>` [1] with `BadBox` because in property `value`: `string` [2] is incompatible with
+`number` [3]. [incompatible-type]
+
+   implements.js:47:11
+   47|   value = 'wrong'; // ERROR
+                 ^^^^^^^ [2]
+
+References:
+   implements.js:45:18
+   45| /** @implements {BoxIface<number>} */
+                        ^^^^^^^^^^^^^^^^ [1]
+   implements.js:45:27
+   45| /** @implements {BoxIface<number>} */
+                                 ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- implements.js:52:11
+
+Cannot implement `BoxIface<number>` [1] with `UnbracedGenBad` because in property `value`: `string` [2] is incompatible
+with `number` [3]. [incompatible-type]
+
+   implements.js:52:11
+   52|   value = 'wrong'; // ERROR
+                 ^^^^^^^ [2]
+
+References:
+   implements.js:50:17
+   50| /** @implements BoxIface<number> */
+                       ^^^^^^^^^^^^^^^^ [1]
+   implements.js:50:26
+   50| /** @implements BoxIface<number> */
+                                ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- implements.js:60:9
+
+Cannot implement `Tagged` [1] with `SameCommentTypedef` because in property `tag`: `number` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   implements.js:60:9
+   60|   tag = 123; // ERROR: number is incompatible with string
+               ^^^ [2]
+
+References:
+   implements.js:57:17
+   57|  * @implements {Tagged}
+                       ^^^^^^ [1]
+   implements.js:56:31
+   56|  * @typedef {interface { tag: string }} Tagged
+                                     ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- implements.js:79:10
+
+Cannot implement `Named` [1] with `TwoComments` because in property `name`: `number` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   implements.js:79:10
+   79|   name = 123; // ERROR from Named only (Runnable in earlier comment is ignored)
+                ^^^ [2]
+
+References:
+   implements.js:77:18
+   77| /** @implements {Named} */
+                        ^^^^^ [1]
+   implements_types.js:8:9
+    8|   name: string;
+               ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- implements.js:95:3
+
+Cannot implement `Runnable` [1] with `<<anonymous class>>` because in property `run` > the return value: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+   implements.js:95:3
+         v-----------
+   95|   run(input) {
+   96|     return input; // ERROR
+   97|   }
+         ^
+
+References:
+   implements.js:92:18
+   92| /** @implements {Runnable} */
+                        ^^^^^^^^ [1]
+   implements.js:94:33
+   94|   /** @type {(input: string) => string} */
+                                       ^^^^^^ [2]
+   implements_types.js:4:23
+    4|   run(input: string): number;
+                             ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- implements.js:131:7
+
+Cannot implement `Runnable` [1] with `LocalBad` because in property `run` > the return value: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+   implements.js:131:7
+              v-----------
+   131|       run(input) {
+   132|         return input; // ERROR
+   133|       }
+              ^
+
+References:
+   implements.js:128:22
+   128|     /** @implements {Runnable} */
+                             ^^^^^^^^ [1]
+   implements.js:130:37
+   130|       /** @type {(input: string) => string} */
+                                            ^^^^^^ [2]
+   implements_types.js:4:23
+     4|   run(input: string): number;
+                              ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- implements.js:144:3
+
+Cannot implement `Runnable` [1] with `SameLineMulti` because in property `run` > the return value: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+   implements.js:144:3
+          v-----------
+   144|   run(input) {
+   145|     return input; // ERROR from Runnable
+   146|   }
+          ^
+
+References:
+   implements.js:140:18
+   140| /** @implements {Runnable} @implements {Named} */
+                         ^^^^^^^^ [1]
+   implements.js:143:33
+   143|   /** @type {(input: string) => string} */
+                                        ^^^^^^ [2]
+   implements_types.js:4:23
+     4|   run(input: string): number;
+                              ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- implements.js:142:10
+
+Cannot implement `Named` [1] with `SameLineMulti` because in property `name`: `number` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   implements.js:142:10
+   142|   name = 123; // ERROR from Named
+                 ^^^ [2]
+
+References:
+   implements.js:140:41
+   140| /** @implements {Runnable} @implements {Named} */
+                                                ^^^^^ [1]
+   implements_types.js:8:9
+     8|   name: string;
+                ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- implements.js:155:10
+
+Cannot implement `Named` [1] with `AfterUnclosed` because in property `name`: `number` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   implements.js:155:10
+   155|   name = 123; // ERROR from Named
+                 ^^^ [2]
+
+References:
+   implements.js:152:17
+   152|  * @implements {Named}
+                        ^^^^^ [1]
+   implements_types.js:8:9
+     8|   name: string;
+                ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- implements.js:162:10
+
+Cannot implement `Named` [1] with `<<anonymous class>>` because in property `name`: `number` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   implements.js:162:10
+   162|   name = 123; // ERROR from Named
+                 ^^^ [2]
+
+References:
+   implements.js:159:18
+   159| /** @implements {Named} */
+                         ^^^^^ [1]
+   implements_types.js:8:9
+     8|   name: string;
+                ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- implements.js:170:10
+
+Cannot implement `Named` [1] with `<<anonymous class>>` because in property `name`: `number` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   implements.js:170:10
+   170|   name = 123; // ERROR from Named
+                 ^^^ [2]
+
+References:
+   implements.js:168:18
+   168| /** @implements {Named} */
+                         ^^^^^ [1]
+   implements_types.js:8:9
+     8|   name: string;
+                ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- implements.js:177:12
+
+Cannot implement `Named` [1] with `<<anonymous class>>` because in property `name`: `number` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   implements.js:177:12
+   177|     name = 123; // ERROR from Named
+                   ^^^ [2]
+
+References:
+   implements.js:175:20
+   175|   /** @implements {Named} */
+                           ^^^^^ [1]
+   implements_types.js:8:9
+     8|   name: string;
+                ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------- implements_consumer.js:19:20
+
+Cannot assign `new CjsWorker()` to `bad` because property `name` is missing in `CjsWorker` [1] but exists in
+`Named` [2]. [incompatible-type]
+
+   implements_consumer.js:19:20
+   19| const bad: Named = new CjsWorker(); // ERROR: CjsWorker does not implement Named
+                          ^^^^^^^^^^^^^^^
+
+References:
+   implements_cjs.js:7:24
+    7| module.exports = class CjsWorker {
+                              ^^^^^^^^^ [1]
+   implements_types.js:7:18
+    7| export interface Named {
+                        ^^^^^ [2]
+
+
 Error --------------------------------------------------------------------------------------------- jsdoc_errors.js:7:12
 
 Cannot resolve name `DoesNotExist`. [cannot-resolve-name]
@@ -2988,4 +3288,4 @@ References:
 
 
 
-Found 206 errors
+Found 221 errors

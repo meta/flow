@@ -2210,8 +2210,14 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
         providers: &'a provider_api::Info<ALoc>,
         declare_namespace_read_paths: DeclareNamespaceReadPaths<'a>,
         refinement_of_id: &'a dyn Fn(i32) -> Refinement<ALoc>,
+        class_loc: &ALoc,
         class_: &ast::class::Class<ALoc, ALoc>,
     ) -> EnvMap<ALoc, Vec1<ALoc>> {
+        let jsdoc_implements = class_
+            .implements
+            .is_none()
+            .then(|| cx.jsdoc_types().class_implements(class_loc).cloned())
+            .flatten();
         depends_of_node::<Cx, Fl>(
             cx,
             this_super_dep_loc_map,
@@ -2227,7 +2233,7 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 if let Some(extends) = &class_.extends {
                     visitor.class_extends_sig(extends);
                 }
-                if let Some(implements) = &class_.implements {
+                if let Some(implements) = class_.implements.as_ref().or(jsdoc_implements.as_ref()) {
                     let Ok(()) = visitor.class_implements(implements);
                 }
                 for decorator in class_.class_decorators.iter() {
@@ -3707,7 +3713,7 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
         Def::Class(
             deref!(ClassDefData {
                 class_,
-                class_loc: _,
+                class_loc,
                 this_super_write_locs: _,
                 kind: _,
                 namespace_members,
@@ -3721,6 +3727,7 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 providers,
                 declare_namespace_read_paths,
                 refinement_of_id,
+                class_loc,
                 class_,
             );
             depends_of_node::<Cx, Fl>(

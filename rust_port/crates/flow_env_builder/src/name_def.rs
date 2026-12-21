@@ -3265,7 +3265,12 @@ impl<'a> DefFinder<'a> {
         let body = &expr.body;
         let class_tparams = &expr.tparams;
         let extends = &expr.extends;
-        let implements = &expr.implements;
+        let jsdoc_implements = expr
+            .implements
+            .is_none()
+            .then(|| self.jsdoc_types.class_implements(&loc).cloned())
+            .flatten();
+        let implements = expr.implements.as_ref().or(jsdoc_implements.as_ref());
         let class_decorators = &expr.class_decorators;
 
         self.in_new_tparams_env(false, |this| {

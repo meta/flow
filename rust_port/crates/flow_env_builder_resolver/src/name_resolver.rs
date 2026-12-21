@@ -6942,6 +6942,16 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         loc: &ALoc,
         cls: &flow_parser::ast::class::Class<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        let mut modified_cls;
+        let cls = if cls.implements.is_none()
+            && let Some(impls) = self.jsdoc_types.class_implements(loc)
+        {
+            modified_cls = cls.clone();
+            modified_cls.implements = Some(impls.clone());
+            &modified_cls
+        } else {
+            cls
+        };
         self.with_class_type_params(cls.tparams.as_ref(), |this| {
             scope_builder::class_(this, true, loc, cls, |v, class_loc, id| {
                 v.class_identifier_opt(class_loc, id)

@@ -5577,6 +5577,17 @@ pub(super) fn parse_jsdoc_type_identifier(
     })
 }
 
+pub(super) fn parse_jsdoc_implements_interface(
+    env: &mut ParserEnv,
+) -> Result<class::implements::Interface<Loc, Loc>, Rollback> {
+    wrap(env, |env| {
+        let (loc, generic) = generic_heritage(env)?;
+        let types::Generic { id, targs, .. } = generic;
+        expect::token(env, TokenKind::TEof)?;
+        Ok(class::implements::Interface { loc, id, targs })
+    })
+}
+
 pub(super) fn parse_type_params(
     env: &mut ParserEnv,
 ) -> Result<Option<types::TypeParams<Loc, Loc>>, Rollback> {

@@ -17632,7 +17632,15 @@ pub fn mk_class_sig<'a>(
                 let (mut class_sig, extends_ast_f, implements_ast) = {
                     let id_val = cx.make_aloc_id(&name_loc);
                     let (extends_val, extends_ast_f) = mk_extends(cx, &tparams_map, extends)?;
-                    let (implements_val, implements_ast) = match implements {
+                    let jsdoc_implements = implements
+                        .is_none()
+                        .then(|| cx.jsdoc_types().class_implements(&class_loc).cloned())
+                        .flatten();
+                    let is_jsdoc_implements = implements.is_none() && jsdoc_implements.is_some();
+                    let (implements_val, implements_ast) = match implements
+                        .as_ref()
+                        .or(jsdoc_implements.as_ref())
+                    {
                         None => (vec![], None),
                         Some(impl_) => {
                             let implements_loc = &impl_.loc;
@@ -17679,14 +17687,16 @@ pub fn mk_class_sig<'a>(
                                         },
                                     ))
                                 })?;
-                            (
-                                implements,
+                            let ast_opt = if is_jsdoc_implements {
+                                None
+                            } else {
                                 Some(ast::class::Implements {
                                     loc: implements_loc.dupe(),
                                     interfaces: interfaces_ast.into(),
                                     comments: impl_comments.clone(),
-                                }),
-                            )
+                                })
+                            };
+                            (implements, ast_opt)
                         }
                     };
                     let super_ = class_types::Super::Class(class_types::ClassSuper {
