@@ -8,9 +8,12 @@
 //! Adapter that parses with `flow_oxc_parser` and converts the resulting
 //! `flow_oxc_ast` into `flow_parser`'s AST (`Program<Loc, Loc>`).
 
+pub mod class;
 pub mod comment;
 pub mod expression;
+pub mod jsx;
 pub mod literal;
+pub mod matching;
 pub mod pattern;
 pub mod span;
 pub mod types;
@@ -144,33 +147,12 @@ impl<'a> Converter<'a> {
         }
     }
 
-    // Replaced by dedicated modules in subsequent diffs (A4: jsx/class/matching, A5: statement).
-    pub(crate) fn convert_jsx_element_expr(
+    // Replaced by `statement.rs` in the next diff.
+    pub(crate) fn convert_statement_placeholder(
         &self,
-        el: &oxc::JSXElement<'_>,
-    ) -> ast::expression::Expression<Loc, Loc> {
-        literal::make_null_literal_expr(self.spans.loc(el.span))
-    }
-
-    pub(crate) fn convert_jsx_fragment_expr(
-        &self,
-        frag: &oxc::JSXFragment<'_>,
-    ) -> ast::expression::Expression<Loc, Loc> {
-        literal::make_null_literal_expr(self.spans.loc(frag.span))
-    }
-
-    pub(crate) fn convert_class_expression(
-        &self,
-        cls: &oxc::Class<'_>,
-    ) -> ast::expression::Expression<Loc, Loc> {
-        literal::make_null_literal_expr(self.spans.loc(cls.span))
-    }
-
-    pub(crate) fn convert_flow_match_expression(
-        &self,
-        m: &oxc::FlowMatchExpression<'_>,
-    ) -> ast::expression::Expression<Loc, Loc> {
-        literal::make_null_literal_expr(self.spans.loc(m.span))
+        stmt: &oxc::Statement<'_>,
+    ) -> ast::statement::Statement<Loc, Loc> {
+        literal::make_empty_stmt(&self.spans, oxc_stmt_span(stmt))
     }
 
     pub(crate) fn convert_function_body(
@@ -182,7 +164,7 @@ impl<'a> Converter<'a> {
             stmts.push(literal::convert_directive(&self.spans, dir));
         }
         for stmt in &body.statements {
-            stmts.push(literal::make_empty_stmt(&self.spans, oxc_stmt_span(stmt)));
+            stmts.push(self.convert_statement_placeholder(stmt));
         }
         (
             self.spans.loc(body.span),
