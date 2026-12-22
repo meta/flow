@@ -49,3 +49,6 @@ import matchedNull from "null-condition/matched-null";
 
 unmatchedNull as empty;
 
+import unexportedSubpath from "subpath-exports/unexported"; // ERROR: not exported even though file exists on disk
+unexportedSubpath;
+

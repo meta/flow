@@ -1,0 +1,20 @@
+{
+  "name": "my-haste-pkg",
+  "main": "./src/main.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json",
+    "./private/*": "./src/*.js",
+    "./untargeted-null": {
+      "types": null,
+      "default": "./src/untargeted.js"
+    },
+    "./blocked/*": {
+      "flow": null,
+      "default": "./lib/*.js"
+    },
+    "./no-match": {
+      "import": "./src/esm.js"
+    }
+  }
+}

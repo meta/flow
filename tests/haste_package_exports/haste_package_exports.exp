@@ -1,0 +1,112 @@
+Error ----------------------------------------------------------------------------------------------------- main.js:6:26
+
+Cannot resolve module `my-haste-pkg/blocked/deep`. [cannot-resolve-module]
+
+   6| import {blockedVal} from 'my-haste-pkg/blocked/deep'; // ERROR: blocked by `flow: null`
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- main.js:7:25
+
+Cannot resolve module `my-haste-pkg/src/secret`. [cannot-resolve-module]
+
+   7| import {secretVal} from 'my-haste-pkg/src/secret'; // ERROR: not exported (and must not fall back to node_modules)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- main.js:8:22
+
+Cannot resolve module `empty-exports-pkg`. [cannot-resolve-module]
+
+   8| import emptyPkg from 'empty-exports-pkg'; // ERROR: `"exports": {}` blocks root `.`
+                           ^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- main.js:12:1
+
+Cannot cast `root` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   main.js:12:1
+   12| root as string; // ERROR
+       ^^^^
+
+References:
+   pkg/src/index.js:1:16
+    1| export default 1;
+                      ^ [1]
+   main.js:12:9
+   12| root as string; // ERROR
+               ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- main.js:15:1
+
+Cannot cast `privateVal` to `number` because `"private"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   main.js:15:1
+   15| privateVal as number; // ERROR
+       ^^^^^^^^^^
+
+References:
+   pkg/src/foo.js:1:26
+    1| export const privateVal: 'private' = 'private';
+                                ^^^^^^^^^ [1]
+   main.js:15:15
+   15| privateVal as number; // ERROR
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- main.js:17:1
+
+Cannot cast `untargetedVal` to `number` because `"untargeted"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   main.js:17:1
+   17| untargetedVal as number; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   pkg/src/untargeted.js:1:29
+    1| export const untargetedVal: 'untargeted' = 'untargeted';
+                                   ^^^^^^^^^^^^ [1]
+   main.js:17:18
+   17| untargetedVal as number; // ERROR
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- main.js:19:1
+
+Cannot cast `fallbackVal` to `number` because `"fallback"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   main.js:19:1
+   19| fallbackVal as number; // ERROR
+       ^^^^^^^^^^^
+
+References:
+   pkg/no-match.js:1:27
+    1| export const fallbackVal: 'fallback' = 'fallback';
+                                 ^^^^^^^^^^ [1]
+   main.js:19:16
+   19| fallbackVal as number; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- main.js:21:1
+
+Cannot cast `relPkg` to `number` because `"from-main"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   main.js:21:1
+   21| relPkg as number; // ERROR
+       ^^^^^^
+
+References:
+   empty_pkg/entry.js:1:24
+    1| export const fromMain: 'from-main' = 'from-main';
+                              ^^^^^^^^^^^ [1]
+   main.js:21:11
+   21| relPkg as number; // ERROR
+                 ^^^^^^ [2]
+
+
+
+Found 8 errors

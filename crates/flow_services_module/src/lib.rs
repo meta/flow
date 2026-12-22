@@ -28,6 +28,7 @@ use flow_heap::resolved_requires::Dependency;
 use flow_heap::resolved_requires::ResolvedModule;
 use flow_heap::resolved_requires::ResolvedRequires;
 use flow_parser::file_key::FileKey;
+use flow_parser_utils::export_condition_map::ExportResolution;
 use flow_parser_utils::package_json::PackageJson;
 use regex::Regex;
 use vec1::Vec1;
@@ -287,6 +288,22 @@ trait ModuleSystemSig {
     ) -> Option<FileKey>;
 }
 
+#[derive(Clone, Dupe)]
+enum PackageResolution {
+    Found(Dependency),
+    BlockedByExports,
+    NotFound,
+}
+
+impl PackageResolution {
+    fn into_option(self) -> Option<Dependency> {
+        match self {
+            PackageResolution::Found(dep) => Some(dep),
+            PackageResolution::BlockedByExports | PackageResolution::NotFound => None,
+        }
+    }
+}
+
 mod node {
     use std::collections::BTreeSet;
     use std::ops::ControlFlow;
@@ -472,11 +489,14 @@ mod node {
         transaction: &impl ModuleLookup,
         options: &Options,
         mut phantom_acc: Option<&mut PhantomAcc>,
+        importing_file: &FileKey,
         package_dir: &str,
         subpath: Option<&str>,
         file_exts: &[FlowSmolStr],
-    ) -> Option<Dependency> {
-        let subpath = subpath.unwrap_or(".");
+    ) -> PackageResolution {
+        let Some(subpath) = subpath else {
+            return PackageResolution::NotFound;
+        };
         let file_options = &options.file_options;
         let package_json_path = Path::new(package_dir).join("package.json");
         let package = parse_package(
@@ -485,54 +505,83 @@ mod node {
             package_json_path.to_str().unwrap(),
         );
 
+        let Some(exports) = package.exports() else {
+            return PackageResolution::NotFound;
+        };
+
         let ts_lib_support = options.typescript_library_definition_support;
-        package.exports().and_then(|exports| {
-            exports.resolve_package(subpath, &options.node_package_export_conditions, |file| {
-                let path = files::normalize_path(package_dir, file);
-                let resolved = try_dts_counterpart(
+        match exports.resolve_package(subpath, &options.node_package_export_conditions, |file| {
+            let path = files::normalize_path(package_dir, file);
+            let resolved = try_dts_counterpart(
+                transaction,
+                file_options,
+                phantom_acc.as_deref_mut(),
+                ts_lib_support,
+                &path,
+            )
+            .or_else(|| {
+                path_if_exists(transaction, file_options, phantom_acc.as_deref_mut(), &path)
+            })
+            .or_else(|| {
+                try_ts_dts_counterpart(
                     transaction,
                     file_options,
                     phantom_acc.as_deref_mut(),
                     ts_lib_support,
                     &path,
                 )
-                .or_else(|| {
-                    path_if_exists(transaction, file_options, phantom_acc.as_deref_mut(), &path)
-                })
-                .or_else(|| {
-                    try_ts_dts_counterpart(
+            })
+            .or_else(|| {
+                if file_key::has_dts_ext(&path) {
+                    return None;
+                }
+                let ordered_platforms = ordered_allowed_implicit_platform_specific_import(
+                    file_options,
+                    importing_file.as_str(),
+                    None,
+                )?;
+                for platform in &ordered_platforms {
+                    let platform_path = format!("{}.{}", path, platform);
+                    if let Some(result) = path_if_exists_with_file_exts(
                         transaction,
                         file_options,
                         phantom_acc.as_deref_mut(),
-                        ts_lib_support,
-                        &path,
-                    )
-                })
-                .or_else(|| {
-                    if file_key::has_dts_ext(&path) {
-                        None
-                    } else {
-                        path_if_exists_with_file_exts(
-                            transaction,
-                            file_options,
-                            phantom_acc.as_deref_mut(),
-                            &path,
-                            file_exts,
-                        )
+                        &platform_path,
+                        file_exts,
+                    ) {
+                        return Some(result);
                     }
-                });
-                if let Some(dep) = resolved {
-                    ControlFlow::Break(Some(dep))
-                } else if transaction
-                    .discovery()
-                    .is_some_and(|discovery| discovery.has_pending())
-                {
-                    ControlFlow::Break(None)
-                } else {
-                    ControlFlow::Continue(())
                 }
+                None
             })
-        })
+            .or_else(|| {
+                if file_key::has_dts_ext(&path) {
+                    None
+                } else {
+                    path_if_exists_with_file_exts(
+                        transaction,
+                        file_options,
+                        phantom_acc.as_deref_mut(),
+                        &path,
+                        file_exts,
+                    )
+                }
+            });
+            if let Some(dep) = resolved {
+                ControlFlow::Break(Some(dep))
+            } else if transaction
+                .discovery()
+                .is_some_and(|discovery| discovery.has_pending())
+            {
+                ControlFlow::Break(None)
+            } else {
+                ControlFlow::Continue(())
+            }
+        }) {
+            ExportResolution::Matched(dep) => PackageResolution::Found(dep),
+            ExportResolution::Blocked => PackageResolution::BlockedByExports,
+            ExportResolution::NoMatchingCondition => PackageResolution::NotFound,
+        }
     }
 
     fn parse_main(
@@ -629,9 +678,10 @@ mod node {
         options: &Options,
         transaction: &impl ModuleLookup,
         mut phantom_acc: Option<&mut PhantomAcc>,
+        importing_file: &FileKey,
         subpath: Option<&str>,
         package_dir: &str,
-    ) -> Option<Dependency> {
+    ) -> PackageResolution {
         let file_options = &options.file_options;
         let file_exts = &file_options.module_file_exts;
         let full_package_path = subpath
@@ -640,41 +690,46 @@ mod node {
 
         let ts_lib_support = options.typescript_library_definition_support;
         let package_json_path = Path::new(package_dir).join("package.json");
-        let package = std::cell::OnceCell::new();
-        // `parse_exports` below reads the same package.json first and records it as a dependency.
-        let get_package = || -> Arc<PackageJson> {
-            package
-                .get_or_init(|| {
-                    parse_package(transaction, None, package_json_path.to_str().unwrap())
-                })
-                .clone()
-        };
 
-        parse_exports(
+        match parse_exports(
             transaction,
             options,
             phantom_acc.as_deref_mut(),
+            importing_file,
             package_dir,
             subpath,
             file_exts,
-        )
-        .or_else(|| {
-            if ts_lib_support
-                && get_package().exports().is_none()
-                && (subpath.is_none() || subpath == Some("."))
-            {
+        ) {
+            PackageResolution::Found(dep) => return PackageResolution::Found(dep),
+            PackageResolution::BlockedByExports => return PackageResolution::BlockedByExports,
+            PackageResolution::NotFound => {}
+        }
+
+        let resolved = if ts_lib_support && (subpath.is_none() || subpath == Some(".")) {
+            let package = parse_package(
+                transaction,
+                if subpath.is_none() {
+                    phantom_acc.as_deref_mut()
+                } else {
+                    None
+                },
+                package_json_path.to_str().unwrap(),
+            );
+            if package.exports().is_none() {
                 resolve_types_field(
                     transaction,
                     file_options,
                     phantom_acc.as_deref_mut(),
                     package_dir,
-                    &get_package(),
+                    &package,
                     file_exts,
                 )
             } else {
                 None
             }
-        })
+        } else {
+            None
+        }
         .or_else(|| {
             let package_json = Path::new(&full_package_path).join("package.json");
             parse_main(
@@ -695,7 +750,11 @@ mod node {
                 index_path.to_str().unwrap(),
                 file_exts,
             )
-        })
+        });
+        match resolved {
+            Some(dep) => PackageResolution::Found(dep),
+            None => PackageResolution::NotFound,
+        }
     }
 
     pub(super) fn ordered_allowed_implicit_platform_specific_import(
@@ -796,7 +855,7 @@ mod node {
         relative_to_directory: &str,
         subpath: Option<&str>,
         rel_path: &str,
-    ) -> Option<Dependency> {
+    ) -> PackageResolution {
         let file_options = &options.file_options;
         let package_path = files::normalize_path(relative_to_directory, rel_path);
         let full_path = subpath
@@ -806,7 +865,25 @@ mod node {
         let file_exts = &file_options.module_file_exts;
         let ts_lib_support = options.typescript_library_definition_support;
 
-        match ordered_allowed_implicit_platform_specific_import(
+        if let Some(subpath_str) = subpath
+            && subpath_str != "."
+        {
+            match parse_exports(
+                transaction,
+                options,
+                phantom_acc.as_deref_mut(),
+                importing_file,
+                &package_path,
+                Some(subpath_str),
+                file_exts,
+            ) {
+                PackageResolution::Found(dep) => return PackageResolution::Found(dep),
+                PackageResolution::BlockedByExports => return PackageResolution::BlockedByExports,
+                PackageResolution::NotFound => {}
+            }
+        }
+
+        let file_result = match ordered_allowed_implicit_platform_specific_import(
             file_options,
             importing_file.as_str(),
             None,
@@ -842,15 +919,6 @@ mod node {
                     phantom_acc.as_deref_mut(),
                     &full_path,
                     file_exts,
-                )
-            })
-            .or_else(|| {
-                resolve_package(
-                    options,
-                    transaction,
-                    phantom_acc.as_deref_mut(),
-                    subpath,
-                    &package_path,
                 )
             }),
             Some(ordered_platforms) => try_dts_counterpart(
@@ -900,9 +968,19 @@ mod node {
                     &full_path,
                     file_exts,
                 )
-            })
-            .or_else(|| resolve_package(options, transaction, phantom_acc, subpath, &package_path)),
+            }),
+        };
+        if let Some(dep) = file_result {
+            return PackageResolution::Found(dep);
         }
+        resolve_package(
+            options,
+            transaction,
+            phantom_acc,
+            importing_file,
+            subpath,
+            &package_path,
+        )
     }
 
     fn parse_package_name(specifier: &str) -> (String, String) {
@@ -946,7 +1024,7 @@ mod node {
         importing_file: &FileKey,
         possible_node_module_container_dir: &str,
         import_specifier: &str,
-    ) -> Option<Dependency> {
+    ) -> PackageResolution {
         let file_options = &options.file_options;
         let (package_name, package_subpath) = parse_package_name(import_specifier);
 
@@ -980,14 +1058,18 @@ mod node {
                         &format!("{}{}{}", dirname, std::path::MAIN_SEPARATOR, package_name),
                     )
                 };
-                if let Some(result) = result {
-                    return Some(result);
+                match result {
+                    PackageResolution::Found(result) => return PackageResolution::Found(result),
+                    PackageResolution::BlockedByExports => {
+                        return PackageResolution::BlockedByExports;
+                    }
+                    PackageResolution::NotFound => {}
                 }
                 if transaction
                     .discovery()
                     .is_some_and(|discovery| discovery.has_pending())
                 {
-                    return None;
+                    return PackageResolution::NotFound;
                 }
             } else if Path::new(possible_node_module_container_dir)
                 .starts_with(options.root.as_path())
@@ -1018,8 +1100,12 @@ mod node {
             }
         }
 
-        let parent_dir = Path::new(possible_node_module_container_dir).parent()?;
-        let parent_str = parent_dir.to_str()?;
+        let Some(parent_str) = Path::new(possible_node_module_container_dir)
+            .parent()
+            .and_then(|p| p.to_str())
+        else {
+            return PackageResolution::NotFound;
+        };
         if parent_str != possible_node_module_container_dir {
             node_module(
                 options,
@@ -1031,7 +1117,7 @@ mod node {
                 import_specifier,
             )
         } else {
-            None
+            PackageResolution::NotFound
         }
     }
 
@@ -1051,7 +1137,9 @@ mod node {
                 relative_to_directory,
                 Some("."),
                 import_specifier,
-            ) {
+            )
+            .into_option()
+            {
                 return Some(result);
             }
         }
@@ -1151,6 +1239,7 @@ mod node {
                     possible_node_module_container_dir,
                     &at_types_import,
                 )
+                .into_option()
             }
         } else {
             None
@@ -1179,7 +1268,7 @@ mod node {
             import_specifier,
         );
         if !options.typescript_library_definition_support {
-            result
+            result.into_option()
         } else {
             let try_at_types = |phantom_acc: Option<&mut PhantomAcc>| {
                 resolve_at_types(
@@ -1193,7 +1282,8 @@ mod node {
                 )
             };
             match result {
-                None => {
+                PackageResolution::BlockedByExports => None,
+                PackageResolution::NotFound => {
                     if transaction
                         .discovery()
                         .is_some_and(|discovery| discovery.has_pending())
@@ -1205,7 +1295,7 @@ mod node {
                     // trigger when any of those files appear.
                     try_at_types(phantom_acc)
                 }
-                Some(dep) => {
+                PackageResolution::Found(dep) => {
                     let is_typed = match transaction.reader().get_provider(&dep) {
                         Some(file_addr) => transaction.reader().is_typed_file(&file_addr),
                         None => false,
@@ -1269,7 +1359,9 @@ mod node {
                     &relative_to_directory,
                     None,
                     import_specifier,
-                ) {
+                )
+                .into_option()
+                {
                     return Some(result);
                 }
             }
@@ -1305,6 +1397,7 @@ mod node {
                 None,
                 import_specifier,
             )
+            .into_option()
         } else {
             resolve_root_relative(
                 options,
@@ -1518,73 +1611,63 @@ mod haste {
         importing_file: &FileKey,
         importing_file_dir: &str,
         import_specifier: &str,
-    ) -> Option<Dependency> {
+    ) -> PackageResolution {
         let (name, subpath) = parse_haste_name(import_specifier);
 
-        let mut resolve = || -> Option<Dependency> {
-            let haste_info = HasteModuleInfo::mk(name.clone().into());
-            let mname = Modulename::Haste(haste_info.clone());
-            let dependency = transaction.reader().get_dependency(&mname);
+        let haste_info = HasteModuleInfo::mk(name.clone().into());
+        let mname = Modulename::Haste(haste_info.clone());
+        let dependency = transaction.reader().get_dependency(&mname);
 
-            if let Some(provider_file) = dependency
-                .as_ref()
-                .and_then(|dep| transaction.reader().get_provider(dep))
-                .filter(|provider_file| {
-                    options
-                        .projects_options
-                        .can_import_haste_module(importing_file.as_str(), provider_file.as_str())
-                })
-            {
-                match (
-                    package_dir_opt(transaction, &provider_file),
-                    subpath.as_slice(),
-                ) {
-                    (Some(package_dir), []) => {
-                        record_phantom_dependency(
-                            mname.clone(),
-                            dependency.clone(),
-                            phantom_acc.as_deref_mut(),
-                        );
-                        super::node::resolve_package(
-                            options,
-                            transaction,
-                            phantom_acc.as_deref_mut(),
-                            None,
-                            &package_dir,
-                        )
-                    }
-                    (Some(package_dir), _) => {
-                        record_phantom_dependency(
-                            mname.clone(),
-                            dependency.clone(),
-                            phantom_acc.as_deref_mut(),
-                        );
-
-                        let subpath_strs: Vec<&str> = subpath.iter().map(|s| s.as_str()).collect();
-                        let path = files::construct_path(&package_dir, &subpath_strs);
-                        super::node::resolve_relative(
-                            options,
-                            transaction,
-                            phantom_acc.as_deref_mut(),
-                            importing_file,
-                            importing_file_dir,
-                            None,
-                            &path,
-                        )
-                    }
-                    (None, []) => dependency,
-                    (None, _) => {
-                        record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
-                        None
-                    }
+        if let Some(provider_file) = dependency
+            .as_ref()
+            .and_then(|dep| transaction.reader().get_provider(dep))
+            .filter(|provider_file| {
+                options
+                    .projects_options
+                    .can_import_haste_module(importing_file.as_str(), provider_file.as_str())
+            })
+        {
+            match (
+                package_dir_opt(transaction, &provider_file),
+                subpath.as_slice(),
+            ) {
+                (Some(package_dir), []) => {
+                    record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
+                    super::node::resolve_package(
+                        options,
+                        transaction,
+                        phantom_acc.as_deref_mut(),
+                        importing_file,
+                        Some("."),
+                        &package_dir,
+                    )
                 }
-            } else {
-                record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
-                None
+                (Some(package_dir), _) => {
+                    record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
+                    let package_subpath = format!("./{}", subpath.join("/"));
+                    super::node::resolve_relative(
+                        options,
+                        transaction,
+                        phantom_acc.as_deref_mut(),
+                        importing_file,
+                        importing_file_dir,
+                        Some(&package_subpath),
+                        &package_dir,
+                    )
+                }
+                (None, []) => match dependency {
+                    Some(dep) => PackageResolution::Found(dep),
+                    None => PackageResolution::NotFound,
+                },
+                (None, _) => {
+                    record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
+                    PackageResolution::NotFound
+                }
             }
-        };
-
-        resolve()
+        } else {
+            record_phantom_dependency(mname, dependency, phantom_acc);
+            PackageResolution::NotFound
+        }
     }
 
     fn parse_haste_name(import_specifier: &str) -> (String, Vec<String>) {
@@ -1611,7 +1694,7 @@ mod haste {
         mut phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
         import_specifier: &str,
-    ) -> Option<Dependency> {
+    ) -> PackageResolution {
         let importing_file_abs_buf;
         let importing_file_dir =
             if let Some(dir) = transaction.discovery().and_then(|d| d.importing_file_dir()) {
@@ -1624,7 +1707,7 @@ mod haste {
                     .unwrap_or("")
             };
 
-        let dependency = resolve_haste_module(
+        let result = resolve_haste_module(
             options,
             transaction,
             phantom_acc.as_deref_mut(),
@@ -1634,29 +1717,19 @@ mod haste {
         );
 
         let file_options = &options.file_options;
-        if file_options.multi_platform {
-            if let Some(dep) = &dependency {
-                if let Some(haste_module_info) = dep.as_haste_module_info() {
-                    let module_name = haste_module_info.module_name();
-                    let multi_platform_extensions = &file_options.multi_platform_extensions;
-
-                    let is_platform_specific = multi_platform_extensions
-                        .iter()
-                        .any(|ext| module_name.ends_with(ext.as_str()));
-
-                    if is_platform_specific {
-                        record_phantom_dependency(
-                            dep.to_modulename(),
-                            dependency.clone(),
-                            phantom_acc,
-                        );
-                        return None;
-                    }
-                }
-            }
+        if file_options.multi_platform
+            && let PackageResolution::Found(dep) = &result
+            && let Some(haste_module_info) = dep.as_haste_module_info()
+            && file_options
+                .multi_platform_extensions
+                .iter()
+                .any(|ext| haste_module_info.module_name().ends_with(ext.as_str()))
+        {
+            record_phantom_dependency(dep.to_modulename(), Some(dep.dupe()), phantom_acc);
+            return PackageResolution::NotFound;
         }
 
-        dependency
+        result
     }
 
     fn resolve_import(
@@ -1688,12 +1761,13 @@ mod haste {
                 importing_file_dir,
                 None,
                 import_specifier,
-            );
+            )
+            .into_option();
         }
 
         let file_options = &options.file_options;
 
-        if !file_options.multi_platform {
+        let haste_result = if !file_options.multi_platform {
             resolve_haste_module(
                 options,
                 transaction,
@@ -1702,15 +1776,53 @@ mod haste {
                 importing_file_dir,
                 import_specifier,
             )
-            .or_else(|| {
-                super::node::resolve_root_relative(
-                    options,
-                    transaction,
-                    phantom_acc.as_deref_mut(),
-                    importing_file,
-                    import_specifier,
-                )
-            })
+        } else {
+            let ordered_platforms = super::node::ordered_allowed_implicit_platform_specific_import(
+                file_options,
+                importing_file.as_str(),
+                None,
+            );
+            if !import_specifier.contains('/')
+                && let Some(ordered_platforms) = ordered_platforms
+            {
+                for platform in &ordered_platforms {
+                    let platform_specifier = format!("{}.{}", import_specifier, platform);
+                    match resolve_haste_module(
+                        options,
+                        transaction,
+                        phantom_acc.as_deref_mut(),
+                        importing_file,
+                        importing_file_dir,
+                        &platform_specifier,
+                    ) {
+                        PackageResolution::Found(result) => return Some(result),
+                        PackageResolution::BlockedByExports | PackageResolution::NotFound => {
+                            if transaction.discovery().is_some_and(|d| d.has_pending()) {
+                                return None;
+                            }
+                        }
+                    }
+                }
+            }
+            resolve_haste_module_disallow_platform_specific(
+                options,
+                transaction,
+                phantom_acc.as_deref_mut(),
+                importing_file,
+                import_specifier,
+            )
+        };
+
+        match haste_result {
+            PackageResolution::Found(result) => Some(result),
+            PackageResolution::BlockedByExports => None,
+            PackageResolution::NotFound => super::node::resolve_root_relative(
+                options,
+                transaction,
+                phantom_acc.as_deref_mut(),
+                importing_file,
+                import_specifier,
+            )
             .or_else(|| {
                 super::node::flow_typed_module(
                     options,
@@ -1725,109 +1837,12 @@ mod haste {
                     options,
                     transaction,
                     node_modules_containers,
-                    phantom_acc.as_deref_mut(),
+                    phantom_acc,
                     importing_file,
                     importing_file_dir,
                     import_specifier,
                 )
-            })
-        } else {
-            let ordered_platforms = super::node::ordered_allowed_implicit_platform_specific_import(
-                file_options,
-                importing_file.as_str(),
-                None,
-            );
-
-            match ordered_platforms {
-                None => resolve_haste_module_disallow_platform_specific(
-                    options,
-                    transaction,
-                    phantom_acc.as_deref_mut(),
-                    importing_file,
-                    import_specifier,
-                )
-                .or_else(|| {
-                    super::node::resolve_root_relative(
-                        options,
-                        transaction,
-                        phantom_acc.as_deref_mut(),
-                        importing_file,
-                        import_specifier,
-                    )
-                })
-                .or_else(|| {
-                    super::node::flow_typed_module(
-                        options,
-                        transaction,
-                        phantom_acc.as_deref_mut(),
-                        importing_file,
-                        import_specifier,
-                    )
-                })
-                .or_else(|| {
-                    super::node::node_module_or_at_types(
-                        options,
-                        transaction,
-                        node_modules_containers,
-                        phantom_acc.as_deref_mut(),
-                        importing_file,
-                        importing_file_dir,
-                        import_specifier,
-                    )
-                }),
-                Some(ordered_platforms) => {
-                    for platform in &ordered_platforms {
-                        let platform_specifier = format!("{}.{}", import_specifier, platform);
-                        if let Some(result) = resolve_haste_module(
-                            options,
-                            transaction,
-                            phantom_acc.as_deref_mut(),
-                            importing_file,
-                            importing_file_dir,
-                            &platform_specifier,
-                        ) {
-                            return Some(result);
-                        }
-                    }
-
-                    resolve_haste_module_disallow_platform_specific(
-                        options,
-                        transaction,
-                        phantom_acc.as_deref_mut(),
-                        importing_file,
-                        import_specifier,
-                    )
-                    .or_else(|| {
-                        super::node::resolve_root_relative(
-                            options,
-                            transaction,
-                            phantom_acc.as_deref_mut(),
-                            importing_file,
-                            import_specifier,
-                        )
-                    })
-                    .or_else(|| {
-                        super::node::flow_typed_module(
-                            options,
-                            transaction,
-                            phantom_acc.as_deref_mut(),
-                            importing_file,
-                            import_specifier,
-                        )
-                    })
-                    .or_else(|| {
-                        super::node::node_module_or_at_types(
-                            options,
-                            transaction,
-                            node_modules_containers,
-                            phantom_acc,
-                            importing_file,
-                            importing_file_dir,
-                            import_specifier,
-                        )
-                    })
-                }
-            }
+            }),
         }
     }
 

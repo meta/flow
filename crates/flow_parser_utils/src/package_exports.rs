@@ -16,6 +16,7 @@ use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::loc::Loc;
 
 use crate::export_condition_map::ExportConditionMap;
+use crate::export_condition_map::ExportResolution;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PackageExports {
@@ -45,7 +46,7 @@ impl PackageExports {
         subpath: &str,
         conditions: &[impl AsRef<str>],
         try_resolve: impl FnMut(&str) -> ControlFlow<Option<T>>,
-    ) -> Option<T> {
+    ) -> ExportResolution<T> {
         let mut expansion_keys: Vec<&FlowSmolStr> = self
             .subpaths
             .keys()
@@ -67,7 +68,7 @@ impl PackageExports {
         subpath: &str,
         conditions: &[impl AsRef<str>],
         try_resolve: impl FnMut(&str) -> ControlFlow<Option<T>>,
-    ) -> Option<T> {
+    ) -> ExportResolution<T> {
         match self.subpaths.get(subpath) {
             Some(condition_map) => {
                 condition_map.resolve_package_target(None, conditions, try_resolve)
@@ -120,7 +121,7 @@ fn resolve_matched_wildcard_path<T>(
     match_key: &str,
     expansion_keys: &[&FlowSmolStr],
     try_resolve: impl FnMut(&str) -> ControlFlow<Option<T>>,
-) -> Option<T> {
+) -> ExportResolution<T> {
     for expansion_key in expansion_keys {
         if let Some(pattern_base_index) = expansion_key.find('*') {
             let pattern_base = &expansion_key[..pattern_base_index];
@@ -146,7 +147,7 @@ fn resolve_matched_wildcard_path<T>(
             }
         }
     }
-    None
+    ExportResolution::Blocked
 }
 
 /// Loosely extract a JSON property into `map`, a map from property names to `Expression`s.
@@ -224,5 +225,5 @@ fn is_conditional_exports_main_sugar(
         }
     }
 
-    !properties.iter().any(is_path_prop)
+    !properties.is_empty() && !properties.iter().any(is_path_prop)
 }

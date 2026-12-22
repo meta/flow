@@ -42,6 +42,7 @@ use flow_parser::file_key::FileKeyInner;
 use flow_parser_utils::package_json::PackageJson;
 
 use crate::ModuleLookup;
+use crate::PackageResolution;
 use crate::PhantomAcc;
 use crate::imported_module_with_resolver;
 use crate::is_relative_or_absolute;
@@ -155,7 +156,7 @@ struct PackageResolveKey {
 }
 
 struct CachedPackageResolve {
-    result: Option<Dependency>,
+    result: PackageResolution,
     pending: Option<FileKey>,
     pending_packages: Vec<FileKey>,
     phantoms: Vec<(Modulename, Option<Dependency>)>,
@@ -904,7 +905,7 @@ impl<'a> Discovery<'a> {
         dirname: &str,
         package_name: &str,
         package_subpath: &str,
-    ) -> Option<Dependency> {
+    ) -> PackageResolution {
         let options = self.options;
         let Some(shared) = self.shared_cache else {
             return node::resolve_relative(
@@ -1179,7 +1180,7 @@ fn resolve_ts_reference_directive(
                                 importing_file_dir,
                                 &at_types_spec,
                             );
-                            if found.is_none()
+                            if matches!(found, PackageResolution::NotFound)
                                 && !lookup.has_pending()
                                 && !Path::new(importing_file_dir)
                                     .starts_with(options.root.as_path())
@@ -1194,8 +1195,9 @@ fn resolve_ts_reference_directive(
                                     &root,
                                     &at_types_spec,
                                 )
+                                .into_option()
                             } else {
-                                found
+                                found.into_option()
                             }
                         } else {
                             None
@@ -1215,7 +1217,7 @@ fn resolve_ts_reference_directive(
                                 importing_file_dir,
                                 name,
                             );
-                            if secondary.is_none()
+                            if matches!(secondary, PackageResolution::NotFound)
                                 && !lookup.has_pending()
                                 && !Path::new(importing_file_dir)
                                     .starts_with(options.root.as_path())
@@ -1230,8 +1232,9 @@ fn resolve_ts_reference_directive(
                                     &root,
                                     name,
                                 )
+                                .into_option()
                             } else {
-                                secondary
+                                secondary.into_option()
                             }
                         }
                     }

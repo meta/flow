@@ -1,0 +1,4 @@
+[options]
+all=true
+module.system=haste
+module.system.node.package_export_condition=flow

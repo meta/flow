@@ -14,6 +14,13 @@ use flow_parser::ast;
 use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::loc::Loc;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExportResolution<T> {
+    Matched(T),
+    Blocked,
+    NoMatchingCondition,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ConditionValue {
     Null,
@@ -51,15 +58,23 @@ impl ExportConditionMap {
         pattern_match: Option<&str>,
         valid_conditions: &[impl AsRef<str>],
         mut try_resolve: impl FnMut(&str) -> ControlFlow<Option<T>>,
-    ) -> Option<T> {
+    ) -> ExportResolution<T> {
+        let mut saw_targeted_target = false;
         match pick_target(
             valid_conditions,
             pattern_match,
             &self.conditions,
+            &mut saw_targeted_target,
             &mut try_resolve,
         ) {
             ControlFlow::Break(result) => result,
-            ControlFlow::Continue(()) => None,
+            ControlFlow::Continue(()) => {
+                if saw_targeted_target {
+                    ExportResolution::Blocked
+                } else {
+                    ExportResolution::NoMatchingCondition
+                }
+            }
         }
     }
 
@@ -91,33 +106,45 @@ fn pick_target<T>(
     valid_conditions: &[impl AsRef<str>],
     pattern_match: Option<&str>,
     conditions: &[(FlowSmolStr, ConditionValue)],
+    saw_targeted_target: &mut bool,
     try_resolve: &mut impl FnMut(&str) -> ControlFlow<Option<T>>,
-) -> ControlFlow<Option<T>> {
+) -> ControlFlow<ExportResolution<T>> {
     for (candidate_condition, value) in conditions {
         if !is_targeted_condition(valid_conditions, candidate_condition.as_str()) {
             continue;
         }
         match value {
             ConditionValue::Null => {
-                return ControlFlow::Break(None);
+                return ControlFlow::Break(ExportResolution::Blocked);
             }
             ConditionValue::Nested(child_condition_map) => {
                 pick_target(
                     valid_conditions,
                     pattern_match,
                     child_condition_map,
+                    saw_targeted_target,
                     try_resolve,
                 )?;
             }
-            ConditionValue::Path(target_path) => match pattern_match {
-                Some(pattern_match) => {
-                    let resolved_path = target_path.replacen('*', pattern_match, 1);
-                    try_resolve(&resolved_path)?;
+            ConditionValue::Path(target_path) => {
+                *saw_targeted_target = true;
+                let result = match pattern_match {
+                    Some(pattern_match) => {
+                        let resolved_path = target_path.replacen('*', pattern_match, 1);
+                        try_resolve(&resolved_path)
+                    }
+                    None => try_resolve(target_path.as_str()),
+                };
+                match result {
+                    ControlFlow::Break(Some(dep)) => {
+                        return ControlFlow::Break(ExportResolution::Matched(dep));
+                    }
+                    ControlFlow::Break(None) => {
+                        return ControlFlow::Break(ExportResolution::NoMatchingCondition);
+                    }
+                    ControlFlow::Continue(()) => {}
                 }
-                None => {
-                    try_resolve(target_path.as_str())?;
-                }
-            },
+            }
         }
     }
     ControlFlow::Continue(())
