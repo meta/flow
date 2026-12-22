@@ -8,4 +8,5 @@ edition = "2024"
 [dependencies]
 dupe = "0.9.1"
 flow_common_utils = { path = "../flow_common_utils" }
+flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 vec1 = { version = "1.12.1", features = ["serde"] }

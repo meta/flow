@@ -9,12 +9,12 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use flow_data_structure_wrapper::int_map::FxHashMap;
 use flow_data_structure_wrapper::overlay_map::EnvCell;
 use flow_data_structure_wrapper::overlay_map::EnvCellReadGuard;
 
@@ -75,7 +75,7 @@ impl<K: Eq + Ord + Hash + Dupe> Graph<K> {
         // Gather the backward edges by hash: finding the node of every edge in an ordered map
         // compares the edge with each key on its path, which dominates on large graphs. The keys of
         // `map` come in order, so each list of backward edges comes out sorted.
-        let mut backward_edges: HashMap<K, Vec<K>> = HashMap::new();
+        let mut backward_edges: FxHashMap<K, Vec<K>> = FxHashMap::default();
         for (key, forward_edges) in &map {
             for edge in forward_edges {
                 backward_edges

@@ -13,12 +13,12 @@
 //! The code below is mostly a transcription of the above.
 
 use std::collections::BTreeSet;
-use std::collections::HashMap;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
 use flow_common_utils::graph::Graph;
 use flow_common_utils::graph::GraphLike;
+use flow_data_structure_wrapper::int_map::FxHashMap;
 use vec1::Vec1;
 
 /// A strongly connected component in a source-indexed dependency graph.
@@ -76,7 +76,7 @@ where
 {
     graph: &'a G,
     // nodes, created on demand
-    nodes: HashMap<K, Node>,
+    nodes: FxHashMap<K, Node>,
     // number of nodes visited
     visit_count: i32,
     // nodes in a strongly connected component
@@ -93,7 +93,7 @@ where
     fn new(graph: &'a G) -> Self {
         Self {
             graph,
-            nodes: HashMap::new(),
+            nodes: FxHashMap::default(),
             visit_count: 0,
             stack: Vec::new(),
             components: Vec::new(),

@@ -932,6 +932,7 @@ version = "0.0.0"
 dependencies = [
  "dupe",
  "flow_common_utils",
+ "flow_data_structure_wrapper",
  "vec1",
 ]
 
