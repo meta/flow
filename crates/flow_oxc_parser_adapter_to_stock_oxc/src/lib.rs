@@ -138,7 +138,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         let mut gen_id = GenId::new("_flow");
         gen_id.seed_from_source(source_text);
         Self {
-            ast: AstBuilder::new(alloc),
+            ast: AstBuilder::new_fresh(alloc),
             options,
             source_text,
             metadata: LoweringMetadata::default(),
