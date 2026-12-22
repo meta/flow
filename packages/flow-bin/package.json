@@ -1,6 +1,6 @@
 {
   "name": "flow-bin",
-  "version": "0.350.0",
+  "version": "0.351.0",
   "description": "Binary wrapper for Flow - A static type checker for JavaScript",
   "license": "MIT",
   "repository": {
