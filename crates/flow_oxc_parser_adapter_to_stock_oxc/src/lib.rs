@@ -18,6 +18,7 @@ pub mod error;
 pub mod expression;
 pub mod gen_id;
 pub mod jsx;
+pub mod match_lowering;
 pub mod pattern;
 pub mod record_lowering;
 pub mod statement;

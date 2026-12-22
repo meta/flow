@@ -17,7 +17,6 @@ use oxc_span::Span;
 use oxc_syntax::operator::AssignmentOperator;
 
 use crate::Lowerer;
-use crate::LoweringError;
 use crate::convert;
 
 impl<'a, 'b> Lowerer<'a, 'b> {
@@ -280,12 +279,8 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     self,
                 )));
             }
-            // Lowered in Diff B4
             flow_ast::Statement::FlowMatchStatement(m) => {
-                self.record_error(LoweringError::unsupported(
-                    convert::convert_span(m.span),
-                    "FlowMatchStatement",
-                ));
+                self.lower_match_statement_into(m, out);
             }
             // Type-only statements stripped completely.
             flow_ast::Statement::FlowDeclareModuleExports(_)

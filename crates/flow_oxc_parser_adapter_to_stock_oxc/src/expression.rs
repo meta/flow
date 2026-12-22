@@ -15,7 +15,6 @@ use oxc_allocator::Vec as ArenaVec;
 use oxc_ast::ast as oxc;
 
 use crate::Lowerer;
-use crate::LoweringError;
 use crate::convert;
 
 impl<'a, 'b> Lowerer<'a, 'b> {
@@ -355,12 +354,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     self,
                 ))
             }
-            // Lowered in subsequent diffs (B3 records, B4 match).
-            flow_ast::Expression::FlowMatchExpression(m) => {
-                let span = convert::convert_span(m.span);
-                self.record_error(LoweringError::unsupported(span, "FlowMatchExpression"));
-                convert::make_identifier_expr(span, "undefined", self)
-            }
+            flow_ast::Expression::FlowMatchExpression(m) => self.lower_match_expression(m),
             flow_ast::Expression::FlowRecordExpression(r) => self.lower_record_expression(r),
         }
     }
