@@ -23,3 +23,6 @@ flow_utils_concurrency = { path = "../flow_utils_concurrency" }
 logos = "0.16.2"
 regex = "1.13.2"
 vec1 = { version = "1.12.1", features = ["serde"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flow_oxc_parser_adapter_to_flow_parser = { path = "../flow_oxc_parser_adapter_to_flow_parser" }

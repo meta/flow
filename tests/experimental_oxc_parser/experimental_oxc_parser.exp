@@ -1,0 +1,48 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:8:21
+
+Cannot assign `add(...)` to `bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:8:21
+   8| const bad: string = add(1, 2); // error: number ~> string
+                          ^^^^^^^^^
+
+References:
+   test.js:3:37
+   3| function add(a: number, b: number): number {
+                                          ^^^^^^ [1]
+   test.js:8:12
+   8| const bad: string = add(1, 2); // error: number ~> string
+                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:16:25
+
+Cannot assign `'red'` to `badColor` because `"red"` [1] is incompatible with `Color` [2]. [incompatible-type]
+
+   test.js:16:25
+   16| const badColor: Color = 'red'; // error: string ~> Color
+                               ^^^^^ [1]
+
+References:
+   test.js:10:6
+   10| enum Color of string {
+            ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:23:31
+
+Cannot create `Greeting` element because in property `name`: `123` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:23:31
+   23| const badEl = <Greeting name={123} />; // error: number ~> string
+                                     ^^^ [1]
+
+References:
+   test.js:18:26
+   18| component Greeting(name: string) {
+                                ^^^^^^ [2]
+
+
+
+Found 3 errors

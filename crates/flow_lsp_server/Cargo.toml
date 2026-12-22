@@ -20,6 +20,7 @@ flow_event_logger_lwt = { path = "../flow_event_logger_lwt" }
 flow_flowlib = { path = "../flow_flowlib" }
 flow_interaction_logger = { path = "../flow_interaction_logger" }
 flow_lsp = { path = "../flow_lsp" }
+flow_oxc_parser_adapter_to_flow_parser = { path = "../flow_oxc_parser_adapter_to_flow_parser" }
 flow_parser = { path = "../flow_parser" }
 flow_server_env = { path = "../flow_server_env" }
 flow_server_files = { path = "../flow_server_files" }

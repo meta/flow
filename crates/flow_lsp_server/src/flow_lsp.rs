@@ -2009,20 +2009,34 @@ fn parse_and_cache(
         let content = file.content_of_file_input_unsafe();
         let filename_opt = file.path_of_file_input();
         let filekey = filename_opt.map(flow_parser::file_key::FileKey::source_file_of_absolute);
-        let (program, errors) = match filekey {
-            Some(fk) => flow_parser::parse_program_file::<()>(
-                false,
-                None,
-                parse_options.clone(),
-                fk,
-                Ok(content.as_str()),
-            ),
-            None => flow_parser::parse_program_without_file(
-                false,
-                None,
-                parse_options.clone(),
-                Ok(content.as_str()),
-            ),
+        let (program, errors) = if flowconfig.options.oxc_parser {
+            match filekey {
+                Some(fk) => flow_oxc_parser_adapter_to_flow_parser::parse_program_file(
+                    parse_options.clone(),
+                    fk,
+                    Ok(content.as_str()),
+                ),
+                None => flow_oxc_parser_adapter_to_flow_parser::parse_program_without_file(
+                    parse_options.clone(),
+                    Ok(content.as_str()),
+                ),
+            }
+        } else {
+            match filekey {
+                Some(fk) => flow_parser::parse_program_file::<()>(
+                    false,
+                    None,
+                    parse_options.clone(),
+                    fk,
+                    Ok(content.as_str()),
+                ),
+                None => flow_parser::parse_program_without_file(
+                    false,
+                    None,
+                    parse_options.clone(),
+                    Ok(content.as_str()),
+                ),
+            }
         };
         (
             program,

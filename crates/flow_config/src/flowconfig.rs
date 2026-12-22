@@ -232,6 +232,7 @@ pub mod opts {
         pub node_resolver_allow_root_relative: bool,
         pub node_resolver_dirnames: Vec<String>,
         pub node_resolver_root_relative_dirnames: Vec<(Option<String>, String)>,
+        pub oxc_parser: bool,
         pub oxc_type_feature_parser_rules: OxcTypeFeatureParserRules,
         pub package_boundary: bool,
         pub pattern_matching: Option<bool>,
@@ -378,6 +379,7 @@ pub mod opts {
             node_resolver_allow_root_relative: false,
             node_resolver_dirnames: vec!["node_modules".to_owned()],
             node_resolver_root_relative_dirnames: vec![(None, String::new())],
+            oxc_parser: false,
             oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Off,
             package_boundary: false,
             pattern_matching: None,
@@ -2237,6 +2239,16 @@ pub mod opts {
                 parse_boolean(
                     |opts, v| {
                         opts.object_this = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
+            ("experimental.oxc_parser", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.oxc_parser = v;
                         Ok(())
                     },
                     values,
