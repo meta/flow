@@ -1065,11 +1065,13 @@ pub struct TSInterfaceBody<'a> {
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
 #[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
-#[estree(add_fields(accessibility = Null, r#static = False))]
+#[estree(
+    add_fields(computed = PropertyKeyComputed, accessibility = Null, r#static = False),
+    field_order(computed, optional, readonly, key, type_annotation, accessibility, r#static, span),
+)]
 pub struct TSPropertySignature<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
-    pub computed: bool,
     pub optional: bool,
     pub readonly: bool,
     pub key: PropertyKey<'a>,
@@ -1162,12 +1164,22 @@ pub enum TSMethodSignatureKind {
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
 #[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
-#[estree(add_fields(accessibility = Null, readonly = False, r#static = False))]
+#[estree(
+    add_fields(
+        computed = PropertyKeyComputed,
+        accessibility = Null,
+        readonly = False,
+        r#static = False,
+    ),
+    field_order(
+        key, computed, optional, kind, type_parameters, params, return_type, accessibility,
+        readonly, r#static, span,
+    ),
+)]
 pub struct TSMethodSignature<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
     pub key: PropertyKey<'a>,
-    pub computed: bool,
     pub optional: bool,
     pub kind: TSMethodSignatureKind,
     #[scope(enter_before)]
@@ -1300,7 +1312,8 @@ pub enum TSTypePredicateName<'a> {
         export interface TSModuleDeclaration extends Span {
             type: 'TSModuleDeclaration';
             id: BindingIdentifier | StringLiteral | TSQualifiedName;
-            body: TSModuleBlock | null;
+            body?: TSModuleBlock;
+            attributes?: Array<ImportAttribute>;
             kind: TSModuleDeclarationKind;
             declare: boolean;
             global: false;
@@ -1312,6 +1325,7 @@ pub struct TSExternalModuleDeclaration<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
     pub id: StringLiteral<'a>,
+    pub attributes: Option<Box<'a, WithClause<'a>>>,
     #[scope(enter_before)]
     pub body: Option<Box<'a, TSModuleBlock<'a>>>,
     pub declare: bool,

@@ -8,9 +8,9 @@ mod statements;
 pub use context::MayHaveSideEffectsContext;
 pub use context::PropertyReadSideEffects;
 pub use known_globals::is_error_constructor;
+pub use known_globals::is_pure_global_constructor;
 pub use known_globals::is_regexp_syntax_supported;
 pub use known_globals::is_typed_array_constructor;
-pub use known_globals::is_valid_array_buffer;
 pub use known_globals::is_valid_regexp;
 pub use pure_function::is_pure_function;
 

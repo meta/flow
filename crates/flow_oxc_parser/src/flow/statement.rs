@@ -173,12 +173,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                     ArenaVec::new_in(self),
                 ))
             }
-            Kind::Enum => match self.parse_ts_enum_declaration(decl_start, &modifiers) {
-                Declaration::TSEnumDeclaration(decl) => {
-                    ExportDefaultDeclarationKind::TSEnumDeclaration(decl)
-                }
-                _ => self.unexpected(),
-            },
+            Kind::Enum => ExportDefaultDeclarationKind::TSEnumDeclaration(
+                self.parse_ts_enum_declaration(decl_start, &modifiers, false),
+            ),
             Kind::Ident
                 if matches!(self.cur_src(), "component" | "hook")
                     && !self.lexer.peek_token().is_on_new_line()
@@ -252,8 +249,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     fn parse_flow_opaque_type(&mut self, start: u32, declare: bool) -> Declaration<'a> {
         self.bump_any(); // opaque
         self.expect(Kind::Type);
+        let id_kind = self.cur_kind();
         let id = self.parse_binding_identifier();
-        self.check_reserved_type_name(&id, "Opaque type");
+        self.check_reserved_type_name(id_kind, id.span, "Opaque type");
         let params = self.parse_ts_type_parameters_with_variance();
         // In `super L extends U`, `extends` is a second bound, not a conditional type.
         let lower = self

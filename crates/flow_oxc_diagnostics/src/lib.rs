@@ -457,8 +457,8 @@ impl OxcDiagnostic {
     ///
     /// Note that this pairs nicely with [`flow_oxc_span::Span`], particularly the [`label`] method.
     ///
-    /// [`flow_oxc_span::Span`]: https://docs.rs/oxc_span/latest/oxc_span/struct.Span.html
-    /// [`label`]: https://docs.rs/oxc_span/latest/oxc_span/struct.Span.html#method.label
+    /// [`flow_oxc_span::Span`]: https://docs.rs/oxc_span/latest/flow_oxc_span/struct.Span.html
+    /// [`label`]: https://docs.rs/oxc_span/latest/flow_oxc_span/struct.Span.html#method.label
     pub fn with_label<T: Into<LabeledSpan>>(mut self, label: T) -> Self {
         self.inner.labels = std::iter::once(label.into()).collect();
         self
@@ -475,8 +475,8 @@ impl OxcDiagnostic {
     ///
     /// Note that this pairs nicely with [`flow_oxc_span::Span`], particularly the [`label`] method.
     ///
-    /// [`flow_oxc_span::Span`]: https://docs.rs/oxc_span/latest/oxc_span/struct.Span.html
-    /// [`label`]: https://docs.rs/oxc_span/latest/oxc_span/struct.Span.html#method.label
+    /// [`flow_oxc_span::Span`]: https://docs.rs/oxc_span/latest/flow_oxc_span/struct.Span.html
+    /// [`label`]: https://docs.rs/oxc_span/latest/flow_oxc_span/struct.Span.html#method.label
     pub fn with_labels<L: Into<LabeledSpan>, T: IntoIterator<Item = L>>(
         mut self,
         labels: T,
@@ -506,10 +506,16 @@ impl OxcDiagnostic {
         self
     }
 
-    /// Add source code to this diagnostic and convert it into an [`Error`].
+    /// Add source code to this diagnostic and convert it into a boxed [`Diagnostic`].
+    ///
+    /// The box can't outlive `source_code`.
+    /// If `source_code` is `'static`, the box is an [`Error`].
     ///
     /// You should use a [`NamedSource`] if you have a file name as well as the source code.
-    pub fn with_source_code<T: SourceCode + 'static>(self, source_code: T) -> Error {
+    pub fn with_source_code<'s, T: SourceCode + 's>(
+        self,
+        source_code: T,
+    ) -> Box<dyn Diagnostic + Send + Sync + 's> {
         Box::new(DiagnosticWithSource {
             diagnostic: self,
             source_code,

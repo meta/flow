@@ -23,6 +23,7 @@ use flow_oxc_estree::ESTree;
 use flow_oxc_estree::LoneSurrogatesString;
 #[cfg(feature = "serialize")]
 use flow_oxc_estree::Serializer as ESTreeSerializer;
+use flow_oxc_span::ContentEq;
 
 use crate::Ident;
 use crate::JSChar;
@@ -521,6 +522,13 @@ impl Display for JSStrDisplay<'_> {
             }
         }
         Ok(())
+    }
+}
+
+impl ContentEq for JSStr<'_> {
+    #[inline]
+    fn content_eq(&self, other: &Self) -> bool {
+        self == other
     }
 }
 

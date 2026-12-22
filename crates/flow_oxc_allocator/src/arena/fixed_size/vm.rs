@@ -1,13 +1,21 @@
 // @lint-ignore-every LICENSELINT
-//! Windows fixed-size allocator.
+//! Fixed-size allocator for Linux and Windows, using virtual memory.
+//!
+//! Address space is reserved up front, and memory is committed lazily, as the Arena grows.
+//! See module-level docs in `mod.rs` for why.
+//!
+//! Reserving and committing memory are OS-specific operations. `VirtualMemory` performs them.
+//! It's implemented in `vm_linux.rs` and `vm_windows.rs` (and `vm_miri.rs` under Miri).
 //!
 //! # Regions
 //!
 //! In descending order of size:
 //!
 //! 1. Reserved (`RESERVED_SIZE` = 6 GiB)
-//!    The address range we obtain from `VirtualAlloc(MEM_RESERVE)`.
-//!    Address space only, no physical memory committed.
+//!    The address range we obtain from `VirtualMemory::reserve`.
+//!    Address space only, no memory committed.
+//!    On Linux, the parts outside the Container are freed as soon as the Container is located
+//!    (see `VirtualMemory::trim`), so only the Container remains reserved.
 //!
 //! 2. Container (`CONTAINER_SIZE` = 2 GiB, `CONTAINER_ALIGN`-aligned = 4 GiB-aligned)
 //!    The 4 GiB-aligned region within Reserved where the Arena lives.
@@ -15,12 +23,12 @@
 //!
 //! 3. Block (`BLOCK_SIZE` = `CONTAINER_SIZE - 16`)
 //!    The cross-platform notion of the Arena's region (sized by the `BLOCK_SIZE` constant).
-//!    We avoid using this term here - this Windows implementation works with the page-aligned Container instead,
+//!    We avoid using this term here - this implementation works with the page-aligned Container instead,
 //!    which is 16 bytes larger than Block. Those 16 trailing bytes are committed but never touched by
 //!    the allocator (the cursor never goes above `ChunkFooter`).
 //!
 //! 4. Committed (page-aligned, dynamic)
-//!    Pages within Container backed by physical memory (via `VirtualAlloc(MEM_COMMIT)`).
+//!    Pages within Container which are committed (via `VirtualMemory::commit`).
 //!    `start_ptr..container_end_ptr`.
 //!    The start expands downwards as the Arena grows.
 //!    End is fixed at end of Container's region.
@@ -34,7 +42,7 @@
 //! # Diagram
 //!
 //! ```txt
-//!                                                           RESERVED (size 6 GiB, align 4 KiB)
+//!                                                           RESERVED (size 6 GiB, page-aligned)
 //! <-------------------------------------------------------> Reserved address space (`RESERVED_SIZE` bytes)
 //!
 //!                                                           CONTAINER (size 2 GiB, align 4 GiB)
@@ -45,36 +53,33 @@
 //!                                     ^^                    16 trailing bytes (in Container, past Block)
 //!
 //!                                                           COMMITTED (page-aligned, dynamic)
-//!                                 <---->                    Initially: `FIRST_ALLOCATION_GOAL` bytes
+//!                                 <---->                    Initially: `INITIAL_COMMIT_SIZE` bytes
 //!                    <----------------->                    After growth: Doubles, capped at `CONTAINER_SIZE`
 //!                    ^                 ^
 //!                    start_ptr         container_end_ptr (fixed)
 //!
 //!                                                           CHUNK (same start as Committed, same end as Block)
-//!                                 <-->                      Initial: `INITIAL_CHUNK_SIZE` = `FIRST_ALLOCATION_GOAL - 16`
+//!                                 <-->                      Initial: `INITIAL_CHUNK_SIZE` = `INITIAL_COMMIT_SIZE - 16`
 //!                    <--------------->                      After growth: `committed_size - 16`
 //!                                     ^^                    16 trailing bytes (in Committed, past Chunk)
 //! ```
 //!
 //! # Allocation strategy
 //!
-//! We use `VirtualAlloc(MEM_RESERVE)` to reserve `CONTAINER_SIZE + CONTAINER_ALIGN` bytes of address space,
-//! then locate a `CONTAINER_ALIGN`-aligned Container inside it. Over-reservation gives us room to find
-//! an aligned position.
+//! We reserve `CONTAINER_SIZE + CONTAINER_ALIGN` bytes of address space, then locate
+//! a `CONTAINER_ALIGN`-aligned Container inside it. Over-reservation gives us room to find an aligned position.
 //!
-//! `VirtualAlloc` only guarantees alignment to the OS allocation granularity (typically 64 KiB),
-//! so we have to align manually. The over-reservation only consumes address space, not physical memory,
-//! so the cost is negligible on 64-bit Windows (~128 TB of user-mode address space).
+//! The OS only guarantees the reservation is aligned on the page size (Linux), or the allocation granularity
+//! (Windows, typically 64 KiB), so we have to align manually. The over-reservation only consumes address space,
+//! not physical memory, so the cost is negligible on 64-bit systems (~128 TB of user-mode address space).
+//! On Linux, the excess is freed once the Container has been located.
 //!
-//! Initially we commit only the last `FIRST_ALLOCATION_GOAL` bytes of the Container (16 KiB).
+//! Initially we commit only the last `INITIAL_COMMIT_SIZE` bytes of the Container
+//! (`FIRST_ALLOCATION_GOAL` = 16 KiB, rounded up to a multiple of `PAGE_SIZE`).
 //! This region will contain the `ChunkFooter` at its end, and space for the first batch of allocations.
 //! 16 KiB covers the majority of real-world JS/TS files, so in many cases arenas never need to grow.
 //! Additional pages are committed lazily by `grow_fixed_size_chunk` as the bump allocator needs them,
 //! using a doubling strategy.
-//!
-//! Reserve + commit also avoids `std`'s workaround for high-alignment allocations on Windows, which over-allocates
-//! and stores the real allocation pointer in a hidden slot, committing an extra page just for that pointer.
-//! <https://github.com/rust-lang/rust/blob/556d20a834126d2d0ac20743b9792b8474d6d03c/library/std/src/sys/alloc/windows.rs#L120-L137>
 //!
 //! # Location of `ChunkFooter`
 //!
@@ -85,27 +90,7 @@
 use std::alloc::Layout;
 use std::cmp::max;
 use std::cmp::min;
-#[cfg(not(miri))]
-use std::ffi::c_void;
-use std::io;
-#[cfg(not(miri))]
-use std::ptr;
 use std::ptr::NonNull;
-
-#[cfg(not(miri))]
-use windows_sys::Win32::System::Memory::MEM_COMMIT;
-#[cfg(not(miri))]
-use windows_sys::Win32::System::Memory::MEM_RELEASE;
-#[cfg(not(miri))]
-use windows_sys::Win32::System::Memory::MEM_RESERVE;
-#[cfg(not(miri))]
-use windows_sys::Win32::System::Memory::PAGE_NOACCESS;
-#[cfg(not(miri))]
-use windows_sys::Win32::System::Memory::PAGE_READWRITE;
-#[cfg(not(miri))]
-use windows_sys::Win32::System::Memory::VirtualAlloc;
-#[cfg(not(miri))]
-use windows_sys::Win32::System::Memory::VirtualFree;
 
 use super::super::Arena;
 use super::super::CHUNK_ALIGN;
@@ -116,49 +101,10 @@ use super::super::utils::is_pointer_aligned_to;
 use super::super::utils::round_down_to;
 use super::super::utils::round_mut_ptr_down_to;
 use super::super::utils::round_up_to;
-use crate::generated::fixed_size_constants::BLOCK_ALIGN;
-use crate::generated::fixed_size_constants::BLOCK_SIZE;
-
-/// Page size on Windows. 4 KiB on every shipping Windows target (x86, x86_64, aarch64, etc).
-///
-/// Strictly the page size is queryable at runtime via `GetSystemInfo` / `SYSTEM_INFO::dwPageSize`
-/// rather than statically guaranteed, but Microsoft has used 4 KiB on these architectures
-/// for the entire history of Windows NT and changing it would break ABI for the existing software
-/// ecosystem - so it's stable in practice.
-///
-/// Source: Raymond Chen, "What are the page sizes used by Windows on various processors?":
-/// <https://devblogs.microsoft.com/oldnewthing/20210510-00/?p=105200>
-///
-/// # If `PAGE_SIZE` is wrong
-///
-/// Hardcoding 4 KiB does not introduce undefined behaviour even if the actual page size is larger
-/// (e.g. 16 KiB or 64 KiB).
-/// When `VirtualAlloc(MEM_COMMIT)` is called with an address or size that isn't aligned to the actual page,
-/// Windows rounds the address down and the size up to the actual page boundary, so the range that gets committed
-/// is always a *superset* of what we requested. Three properties keep this sound:
-///
-/// 1. The Container is aligned for any plausible page size.
-///    `CONTAINER_ALIGN` (4 GiB) and `CONTAINER_SIZE` (2 GiB) are multiples of any page size up to 2 GiB,
-///    so the rounded range never exits the Container at either end.
-///
-/// 2. We never write outside our tracked committed region (`start_ptr..container_end_ptr`).
-///    The tracked region is always a subset of what the OS actually committed, so we never touch uncommitted memory.
-///
-/// 3. Subsequent grows may re-commit pages that an earlier rounding-up already committed.
-///    Microsoft documents this as guaranteed success, not an error:
-///
-///    > An attempt to commit a page that is already committed does not cause the function to fail.
-///    > This means that you can commit pages without first determining the current commitment state of each page.
-///
-///    > `VirtualAlloc` cannot reserve a reserved page. It can commit a page that is already committed.
-///    > This means you can commit a range of pages, regardless of whether they have already been committed,
-///    > and the function will not fail.
-///
-///    Source: <https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc>
-///
-/// The cost of being wrong: A few extra pages committed beyond what we track, and possibly some
-/// redundant `VirtualAlloc(MEM_COMMIT)` calls. No UB.
-const PAGE_SIZE: usize = 4096;
+use super::PAGE_SIZE;
+use super::VirtualMemory;
+use crate::fixed_size::BLOCK_ALIGN;
+use crate::fixed_size::BLOCK_SIZE;
 
 /// Alignment of the Container region.
 /// Same as the cross-platform `BLOCK_ALIGN`.
@@ -168,8 +114,8 @@ const CONTAINER_ALIGN: usize = BLOCK_ALIGN;
 ///
 /// The `-16` baked into `BLOCK_SIZE` is there to leave room for a `malloc`-style allocator's per-allocation metadata
 /// (see comments in `arena/create.rs`).
-/// This doesn't apply to `VirtualAlloc` - the OS tracks reservations in kernel structures, not in user space.
-/// So on Windows we work in terms of the page-aligned size, which makes the committed-region tracking cleaner.
+/// This doesn't apply to reserving virtual memory - the OS tracks reservations in kernel structures,
+/// not in user space. So we work in terms of the page-aligned size, which makes the committed-region tracking cleaner.
 /// The committed size is always a multiple of `PAGE_SIZE`.
 ///
 /// The 16 trailing bytes (Container minus Block) are inside our reservation but never used by the `Arena`.
@@ -184,12 +130,13 @@ const CONTAINER_SIZE: usize = match round_up_to(BLOCK_SIZE, PAGE_SIZE) {
 /// `CONTAINER_SIZE + CONTAINER_ALIGN` is page-aligned (both terms are).
 const RESERVED_SIZE: usize = CONTAINER_SIZE + CONTAINER_ALIGN;
 
-/// Layout of Reserved region. Stored in `ChunkFooter::layout` for record-keeping.
-/// `VirtualFree(MEM_RELEASE)` only needs the start address, so the layout's contents don't matter
-/// for deallocation. However our `#[cfg(miri)]` stub does need the actual reserved size.
-const RESERVED_LAYOUT: Layout = match Layout::from_size_align(RESERVED_SIZE, PAGE_SIZE) {
-    Ok(layout) => layout,
-    Err(_) => unreachable!(),
+/// Size of the region at the end of the Container which is committed initially.
+///
+/// `FIRST_ALLOCATION_GOAL` (16 KiB), rounded up to a multiple of `PAGE_SIZE`.
+/// So 16 KiB, unless `PAGE_SIZE` is larger (64 KiB on Linux).
+const INITIAL_COMMIT_SIZE: usize = match round_up_to(FIRST_ALLOCATION_GOAL, PAGE_SIZE) {
+    Some(x) => x,
+    None => panic!(),
 };
 
 const _: () = {
@@ -197,20 +144,18 @@ const _: () = {
     assert!(CONTAINER_ALIGN.is_power_of_two());
     assert!(CONTAINER_SIZE <= CONTAINER_ALIGN);
     // Initial commit must fit inside the Block, and be a multiple of `PAGE_SIZE`
-    // so we can pass it directly to `VirtualAlloc(MEM_COMMIT)`
-    assert!(FIRST_ALLOCATION_GOAL <= BLOCK_SIZE);
-    assert!(FIRST_ALLOCATION_GOAL.is_multiple_of(PAGE_SIZE));
+    // so we can pass it directly to `VirtualMemory::commit`
+    assert!(INITIAL_COMMIT_SIZE <= BLOCK_SIZE);
+    assert!(INITIAL_COMMIT_SIZE.is_multiple_of(PAGE_SIZE));
     // Container alignment must be a multiple of page size, so the Container is itself page-aligned
     assert!(CONTAINER_ALIGN.is_multiple_of(PAGE_SIZE));
-    // `RESERVED_SIZE` must be a multiple of `PAGE_SIZE`. `VirtualAlloc(MEM_RESERVE)` would round it up anyway.
+    // `RESERVED_SIZE` must be a multiple of `PAGE_SIZE`. The OS would round it up anyway.
     // We make it explicit so we don't depend on that behaviour.
     assert!(RESERVED_SIZE.is_multiple_of(PAGE_SIZE));
 };
 
-const _: () = assert!(RESERVED_LAYOUT.size() > 0);
-
 /// Offset within the Container of the start of the initially committed region (which contains the `ChunkFooter`).
-const INITIAL_COMMITTED_START_OFFSET: usize = CONTAINER_SIZE - FIRST_ALLOCATION_GOAL;
+const INITIAL_COMMITTED_START_OFFSET: usize = CONTAINER_SIZE - INITIAL_COMMIT_SIZE;
 
 /// Initial Chunk size = bytes from start of initially committed region to Block's end.
 /// This is the `size` we pass to `Arena::from_raw_parts` in [`Arena::new_fixed_size`].
@@ -225,31 +170,34 @@ const _: () = {
     assert!(INITIAL_COMMITTED_START_OFFSET.is_multiple_of(PAGE_SIZE));
     // The `ChunkFooter` must live entirely within the initially committed region.
     // Footer occupies `BLOCK_SIZE - CHUNK_FOOTER_SIZE..BLOCK_SIZE` within the Container.
-    // Initial commit covers `CONTAINER_SIZE - FIRST_ALLOCATION_GOAL..CONTAINER_SIZE`.
+    // Initial commit covers `CONTAINER_SIZE - INITIAL_COMMIT_SIZE..CONTAINER_SIZE`.
     // So footer start must be `>= initial commit start`.
     assert!(BLOCK_SIZE - CHUNK_FOOTER_SIZE >= INITIAL_COMMITTED_START_OFFSET);
 };
 
 impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
-    /// Construct a static-sized [`Arena`] backed by a Windows virtual-memory reservation.
+    /// Construct a static-sized [`Arena`] backed by a virtual memory reservation.
     ///
     /// Reserves `RESERVED_SIZE` bytes of address space.
     /// Within that, locates the Container region (`CONTAINER_SIZE` bytes (2 GiB), aligned on `CONTAINER_ALIGN` (4 GiB)).
+    /// Then frees the rest of the reservation, if the platform allows it.
     ///
-    /// Commits the last `FIRST_ALLOCATION_GOAL` bytes of the Container region (where the `ChunkFooter` lives).
+    /// Commits the last `INITIAL_COMMIT_SIZE` bytes of the Container region (where the `ChunkFooter` lives).
     /// Subsequent allocations can grow the committed region downwards on demand via `grow_fixed_size_chunk`.
     /// The `Arena` cannot grow beyond `CONTAINER_SIZE` bytes (2 GiB) - it cannot add further chunks.
     ///
-    /// Returns `None` if the reservation or initial commit fails.
+    /// `id` is stored in the `ChunkFooter`, and can be retrieved with [`Arena::fixed_size_id`].
+    ///
+    /// Returns `None` if reserving, trimming, or the initial commit fails.
     ///
     /// See module-level docs for the rationale and platform-specific allocation strategy.
     ///
     /// # Panics
     ///
-    /// Panics if `VirtualFree` fails while releasing the reservation after a failed commit (should never happen).
-    pub fn new_fixed_size() -> Option<Self> {
+    /// Panics if freeing the reservation fails after a failed trim or commit (should never happen).
+    pub fn new_fixed_size(id: u32) -> Option<Self> {
         // Reserve `CONTAINER_SIZE + CONTAINER_ALIGN` bytes of address space, without committing any pages
-        let reservation_ptr = Mmap::reserve(RESERVED_SIZE).ok()?;
+        let reservation_ptr = VirtualMemory::reserve(RESERVED_SIZE).ok()?;
 
         // Find `CONTAINER_ALIGN`-aligned `container_ptr` within the reservation, by rounding up.
         // If `reservation_ptr` is already 4 GiB-aligned, `container_ptr == reservation_ptr`.
@@ -274,6 +222,25 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
         };
         debug_assert!(is_pointer_aligned_to(container_ptr, CONTAINER_ALIGN));
 
+        // Free the parts of the reservation outside the Container, if the platform allows it.
+        // `backing_ptr` and `backing_size` describe what remains of the reservation.
+        // If trimming fails, `trim` frees the whole reservation, so just return `None`.
+        // SAFETY: `reservation_ptr` was just returned by `VirtualMemory::reserve(RESERVED_SIZE)`.
+        // `container_ptr` is derived from `reservation_ptr` (via `add`, above).
+        // The Container lies within the reservation (see above).
+        // `container_ptr` is aligned on `CONTAINER_ALIGN`, which is a multiple of `PAGE_SIZE` (asserted above).
+        // `CONTAINER_SIZE` is a multiple of `PAGE_SIZE` by construction.
+        // Nothing outside the Container is accessed after this.
+        let (backing_ptr, backing_size) = unsafe {
+            VirtualMemory::trim(
+                reservation_ptr,
+                RESERVED_SIZE,
+                container_ptr,
+                CONTAINER_SIZE,
+            )
+        }
+        .ok()?;
+
         // Get pointer to the start of the initial committed region within the Container
         // (the region that contains `ChunkFooter`).
         // SAFETY: `INITIAL_COMMITTED_START_OFFSET < CONTAINER_SIZE`, and the Container's `CONTAINER_SIZE` bytes
@@ -281,17 +248,25 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
         let committed_ptr = unsafe { container_ptr.add(INITIAL_COMMITTED_START_OFFSET) };
         debug_assert!(is_pointer_aligned_to(committed_ptr, PAGE_SIZE));
 
-        // Commit the initial region - the last `FIRST_ALLOCATION_GOAL` bytes of the Container.
-        // SAFETY: `committed_ptr` is page-aligned and within the reservation we just made.
-        let commit_result = unsafe { Mmap::commit(committed_ptr, FIRST_ALLOCATION_GOAL) };
+        // Commit the initial region - the last `INITIAL_COMMIT_SIZE` bytes of the Container.
+        // SAFETY: `committed_ptr` is page-aligned and within the Container, which remains reserved after trimming.
+        let commit_result = unsafe { VirtualMemory::commit(committed_ptr, INITIAL_COMMIT_SIZE) };
         if commit_result.is_err() {
-            // Commit failed - release the reservation before returning.
-            // SAFETY: `reservation_ptr` was just returned by `Mmap::reserve(RESERVED_SIZE)`.
-            unsafe { Mmap::free(reservation_ptr, RESERVED_SIZE) }.unwrap_or_else(|err| {
-                panic!("`VirtualFree` failed during cleanup: {err}");
+            // Commit failed - free the reservation before returning.
+            // SAFETY: `backing_ptr` and `backing_size` were just returned by `VirtualMemory::trim`.
+            unsafe { VirtualMemory::free(backing_ptr, backing_size) }.unwrap_or_else(|err| {
+                panic!("Freeing virtual memory reservation failed during cleanup: {err}");
             });
             return None;
         }
+
+        // Layout of what remains of the reservation, to store in `ChunkFooter` for record-keeping.
+        // `dealloc_fixed_size_arena_chunk` passes its size to `VirtualMemory::free`.
+        // SAFETY: `PAGE_SIZE` is a power of 2 (asserted above).
+        // `VirtualMemory::trim` returns a size no larger than the reservation's size (`RESERVED_SIZE`),
+        // which is a multiple of `PAGE_SIZE`, and much less than `isize::MAX`. So rounding `backing_size`
+        // up to a multiple of `PAGE_SIZE` cannot exceed `isize::MAX`.
+        let backing_layout = unsafe { Layout::from_size_align_unchecked(backing_size, PAGE_SIZE) };
 
         // Construct the Arena via `from_raw_parts`.
         //
@@ -303,19 +278,22 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
         // * `committed_ptr` is page-aligned (so `CHUNK_ALIGN`-aligned, since `PAGE_SIZE >= CHUNK_ALIGN`).
         // * `INITIAL_CHUNK_SIZE` is asserted statically to be `>= CHUNK_FOOTER_SIZE` and a multiple of `CHUNK_ALIGN`.
         // * `committed_ptr..committed_ptr + INITIAL_CHUNK_SIZE` lies within
-        //   `reservation_ptr..reservation_ptr + RESERVED_SIZE`: The Container is within the reservation,
-        //   and `committed_ptr + INITIAL_CHUNK_SIZE` = Block end <= Container end <= Reserved end.
-        // * The reservation was made via `VirtualAlloc` with `MEM_RESERVE`. The Arena's `Drop` impl
-        //   delegates to `dealloc_fixed_size_arena_chunk` (because `is_fixed_size` is `true`),
-        //   which correctly calls `VirtualFree(MEM_RELEASE)` on the reservation.
+        //   `backing_ptr..backing_ptr + backing_size`: The Container is within what remains of the reservation
+        //   after trimming, and `committed_ptr + INITIAL_CHUNK_SIZE` = Block end <= Container end.
+        // * `backing_ptr` and `backing_size` describe what remains of a reservation made by `VirtualMemory::reserve`.
+        //   The Arena's `Drop` impl delegates to `dealloc_fixed_size_arena_chunk` (because `is_fixed_size` is `true`),
+        //   which frees it by passing `backing_ptr` and `backing_layout.size()` to `VirtualMemory::free`.
         // * The initially committed region contains both `committed_ptr` and the `ChunkFooter` slot,
         //   so writes there are valid.
+        // * The chunk region is the committed part of a block reserved by this function,
+        //   so the chunk can grow by committing more memory in the Container.
         let arena = unsafe {
             Self::from_raw_parts(
                 committed_ptr,
                 INITIAL_CHUNK_SIZE,
-                reservation_ptr,
-                RESERVED_LAYOUT,
+                backing_ptr,
+                backing_layout,
+                id,
             )
         };
 
@@ -329,17 +307,17 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
     ///
     /// If the chunk can be grown in place to accommodate the request:
     /// * Returns `Some(new_ptr)`, where `new_ptr` is the pointer to write the layout at.
-    /// * Updates `start_ptr`.
-    /// * Does NOT update `cursor_ptr` - that is left to the caller.
+    /// * Updates `start_ptr`, and records the new value in `ChunkFooter::cursor_ptr`.
+    /// * Does NOT update `Arena::cursor_ptr` - that is left to the caller.
     ///
     /// Returns `None` if growth is not possible, due to any of:
     /// * All of Container region is already committed, so no further growth is possible.
     /// * There is insufficient space for `layout`, even with whole Container region committed.
-    /// * `VirtualAlloc(MEM_COMMIT)` failed.
+    /// * `VirtualMemory::commit` failed.
     ///
     /// # SAFETY
     ///
-    /// * `Arena` must be fixed-size (created via `Arena::new_fixed_size`).
+    /// * `Arena` must be fixed-size (created via `Arena::new_fixed_size`, or via `Arena::from_fixed_size_block`).
     /// * Arena must not be able to accommodate an allocation of `layout` within current chunk, prior to growing it.
     pub(in super::super) unsafe fn grow_fixed_size_chunk(
         &self,
@@ -381,13 +359,9 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
         // Bail if `new_ptr` is out of bounds of the Container.
         // The wrapping-sub trick (same as in `try_alloc_layout_fast`) detects this with a single branch.
         //
-        // This handles three cases:
+        // This handles two cases:
         // 1. The request is too large to fit, even with the whole Container fully committed.
         // 2. The Container is already fully committed (`chunk_start_addr == container_start_addr`).
-        // 3. The arena was created via `Arena::from_raw_parts` from an externally-managed buffer
-        //    (e.g. NAPI parser with raw transfer enabled), which creates Arena with `start_ptr` at start of Container.
-        //    Same logic as the fully-committed case. We must not `VirtualAlloc(MEM_COMMIT)` on these -
-        //    the backing memory wasn't reserved via `VirtualAlloc`.
         if new_ptr.addr().wrapping_sub(container_start_addr) > isize::MAX as usize {
             return None;
         }
@@ -421,18 +395,31 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
         debug_assert!(delta_committed > 0);
 
         // SAFETY: `new_committed_start_addr >= container_start_addr`, so subtracting `delta_committed`
-        // from `chunk_start_ptr` stays in-bounds of the reservation
+        // from `chunk_start_ptr` stays in-bounds of the Container, which remains reserved after trimming
         let new_committed_start_ptr = unsafe { chunk_start_ptr.sub(delta_committed) };
         debug_assert!(is_pointer_aligned_to(new_committed_start_ptr, PAGE_SIZE));
 
         // Commit the new pages: `new_committed_start_ptr..chunk_start_ptr`.
-        // SAFETY: `new_committed_start_ptr` is page-aligned and within the reservation. `delta_committed` is non-zero.
-        let commit_result = unsafe { Mmap::commit(new_committed_start_ptr, delta_committed) };
+        // SAFETY: `new_committed_start_ptr` is page-aligned, and `new_committed_start_ptr..chunk_start_ptr`
+        // is within the Container, which remains reserved after trimming. `delta_committed` is non-zero.
+        let commit_result =
+            unsafe { VirtualMemory::commit(new_committed_start_ptr, delta_committed) };
         if commit_result.is_err() {
             return None;
         }
 
         self.start_ptr.set(new_committed_start_ptr);
+
+        // Record new start of committed region in `ChunkFooter` too.
+        // SAFETY: Caller guarantees `Arena` is fixed-size, so it has a current chunk.
+        // `current_chunk_footer_ptr` always points to a valid `ChunkFooter`.
+        let footer = unsafe {
+            self.current_chunk_footer_ptr
+                .get()
+                .unwrap_unchecked()
+                .as_ref()
+        };
+        footer.cursor_ptr.set(new_committed_start_ptr);
 
         Some(new_ptr)
     }
@@ -441,10 +428,9 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
 /// Deallocate the chunk whose footer is pointed to by `footer_ptr`, when the chunk is fixed size,
 /// created via `Arena::new_fixed_size`.
 ///
-/// `dealloc_chunk` in `drop` module delegates to this function when chunk's `is_fixed_size` flag is set.
-/// `free_fixed_size_allocator` in `pool/fixed_size.rs` also uses this function for deallocation.
+/// `release_fixed_size_chunk` calls this function when the last owner of the chunk releases it.
 ///
-/// This releases the entire reservation (committed and uncommitted parts) via `VirtualFree`.
+/// This frees what remains of the reservation (committed and uncommitted parts) via `VirtualMemory::free`.
 ///
 /// # SAFETY
 ///
@@ -470,228 +456,11 @@ pub unsafe fn dealloc_fixed_size_arena_chunk(footer_ptr: NonNull<ChunkFooter>) {
     );
 
     // SAFETY: Each `ChunkFooter`'s `backing_alloc_ptr` and `layout` describe its backing allocation.
-    // Caller guarantees chunk was created with `Arena::new_fixed_size`, so backing allocation was made
-    // via `Mmap::reserve` with `layout.size()` bytes.
-    unsafe { Mmap::free(backing_alloc_ptr, layout.size()) }.unwrap_or_else(|err| {
-        panic!("`VirtualFree` failed: {err}");
+    // Caller guarantees chunk was created with `Arena::new_fixed_size`, so `backing_alloc_ptr` and `layout.size()`
+    // are the pointer and size returned by `VirtualMemory::trim` for a reservation made by `VirtualMemory::reserve`.
+    unsafe { VirtualMemory::free(backing_alloc_ptr, layout.size()) }.unwrap_or_else(|err| {
+        panic!("Freeing virtual memory reservation failed: {err}");
     });
-}
-
-/// Windows-specific allocator wrapper around `VirtualAlloc` and `VirtualFree`.
-///
-/// Stateless namespace - all operations are associated functions, not methods.
-/// The OS owns the bookkeeping, we just pass the reservation pointer back in for each operation.
-///
-/// # Usage flow
-///
-/// ```ignore
-/// const RESERVED_SIZE: usize = 1 << 32; // 4 GiB
-/// let start_ptr = Mmap::reserve(RESERVED_SIZE).unwrap();
-///
-/// // Offset pointers to anywhere within reservation using `add` and `sub`
-/// // (not `wrapping_add` / `wrapping_sub`), even though this memory is not committed yet
-/// let end_ptr = unsafe { start_ptr.add(RESERVED_SIZE) };
-/// let mid_ptr = unsafe { end_ptr.sub(RESERVED_SIZE / 2) };
-/// let start_ptr2 = unsafe { mid_ptr.sub(RESERVED_SIZE / 2) };
-/// assert_eq!(start_ptr, start_ptr2);
-///
-/// // Commit a range of memory in the middle
-/// const COMMIT_SIZE: usize = 4 * 1024; // 4 KiB
-/// unsafe { Mmap::commit(mid_ptr, COMMIT_SIZE) }.unwrap();
-///
-/// // Write data to the committed region
-/// unsafe { mid_ptr.write(123_u8) };
-///
-/// // Get reference to data, and/or read data back via a different pointer
-/// // derived from original reservation pointer
-/// let value = {
-///     let value_ref: &u8 = unsafe { start_ptr.add(RESERVED_SIZE / 2).as_ref() };
-///     *value_ref
-/// };
-/// assert_eq!(value, 123);
-///
-/// // Get distance between any two pointers pointing anywhere within reservation,
-/// // both derived from the pointer returned by `Mmap::reserve`,
-/// // even though this crosses through committed and uncommitted regions
-/// let size = unsafe { end_ptr.offset_from_unsigned(start_ptr) };
-/// assert_eq!(size, RESERVED_SIZE);
-///
-/// // Free the whole reservation, including both committed and uncommitted regions
-/// unsafe { Mmap::free(start_ptr, RESERVED_SIZE) }.unwrap();
-/// ```
-///
-/// # Pointer provenance
-///
-/// The pointer returned by [`reserve`] has provenance covering the entire reservation,
-/// including pages that have not yet been committed. The whole reservation is considered a single
-/// "allocation" in Rust's memory model. Any pointers derived from it via `.add()` / `.sub()`
-/// inherit that provenance and remain valid for reading and writing once
-/// [`commit`] has made the relevant pages accessible.
-///
-/// We do not need to use the pointer returned from `VirtualAlloc(MEM_COMMIT)` for that, and
-/// in fact must not, because doing so would split the chunk across multiple provenances and
-/// break pointer arithmetic that crosses commit boundaries (it would be UB).
-///
-/// ## Evidence for this interpretation
-///
-/// `MEM_COMMIT` is a page-state change within an existing reservation, not the creation of a
-/// new Rust allocation. Ralf Jung (who maintains Rust's memory model) has explicitly endorsed
-/// treating an `mmap` or `VirtualAlloc` reservation as a single Rust allocation:
-/// <https://github.com/rust-lang/unsafe-code-guidelines/issues/430#issuecomment-1697423817>
-/// <https://github.com/rust-lang/miri/issues/4187>
-///
-/// `wasmtime` and `mmap-rs` rely on the same pattern in production code.
-/// Microsoft's own documentation describes `MEM_COMMIT` as "changing the state of a region of pages",
-/// rather than allocating, and the canonical MS example code accesses committed pages
-/// via the original `VirtualAlloc(MEM_RESERVE)` pointer.
-///
-/// The pattern here almost exactly matches the code in `wasmtime`:
-/// <https://github.com/bytecodealliance/wasmtime/blob/386a3280dee61f5c4120ce7cde621c1039e383d5/crates/wasmtime/src/runtime/vm/sys/windows/mmap.rs>
-///
-/// # `windows-sys` crate
-///
-/// `Mmap` uses the battle-tested [`windows-sys`] crate for `VirtualAlloc` and `VirtualFree`.
-///
-/// Documentation for the underlying APIs:
-/// <https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc>
-/// <https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualfree>
-///
-/// [`reserve`]: Self::reserve
-/// [`commit`]: Self::commit
-/// [`windows-sys`]: https://crates.io/crates/windows-sys
-struct Mmap;
-
-#[cfg(not(miri))]
-impl Mmap {
-    /// Reserve `size` bytes of address space, without committing any physical memory.
-    ///
-    /// Returns `Ok` with the pointer to the start of the reserved region,
-    /// or `Err` carrying the OS error if `VirtualAlloc(MEM_RESERVE)` fails.
-    ///
-    /// `size` should be a multiple of the page size.
-    /// Windows rounds up internally if not, but passing a page-aligned value avoids depending on that behaviour.
-    fn reserve(size: usize) -> io::Result<NonNull<u8>> {
-        // SAFETY: `VirtualAlloc(null, _, MEM_RESERVE, _)` is always safe to call.
-        // We're asking the OS to pick the address. Returns null on failure.
-        let reservation_ptr =
-            unsafe { VirtualAlloc(ptr::null(), size, MEM_RESERVE, PAGE_NOACCESS) };
-        NonNull::new(reservation_ptr.cast::<u8>()).ok_or_else(io::Error::last_os_error)
-    }
-
-    /// Commit `size` bytes of physical memory at `ptr`, mapped read+write.
-    ///
-    /// Returns `Err` carrying the OS error if `VirtualAlloc(MEM_COMMIT)` fails.
-    ///
-    /// # SAFETY
-    ///
-    /// * `ptr..ptr + size` must lie within an existing reservation made via [`reserve`].
-    /// * `ptr` must be page-aligned.
-    /// * `size` must be greater than 0.
-    ///
-    /// [`reserve`]: Self::reserve
-    unsafe fn commit(ptr: NonNull<u8>, size: usize) -> io::Result<()> {
-        // SAFETY: Caller guarantees the range lies within an existing reservation.
-        // On success, returns a non-null pointer to the start of the committed page range.
-        // This equals `ptr` only when `ptr` is aligned to the OS page size. If not, it's rounded down.
-        // We discard the pointer either way - see `Mmap` type-level doc comment for why.
-        // Returns null on failure.
-        let result = unsafe {
-            VirtualAlloc(
-                ptr.as_ptr().cast::<c_void>(),
-                size,
-                MEM_COMMIT,
-                PAGE_READWRITE,
-            )
-        };
-        if result.is_null() {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(())
-        }
-    }
-
-    /// Free a reservation made via [`reserve`].
-    ///
-    /// Releases both committed and uncommitted pages within the reserved region in a single call.
-    ///
-    /// Returns `Err` carrying the OS error if `VirtualFree(MEM_RELEASE)` fails.
-    ///
-    /// `size` is unused here (`VirtualFree(MEM_RELEASE)` doesn't need it) but is part of the API
-    /// so the `#[cfg(miri)]` stub can pass it to `std::alloc::dealloc`. In release builds,
-    /// after inlining, the unused load of `layout.size()` at the call site will be optimized out.
-    ///
-    /// # SAFETY
-    ///
-    /// * `reservation_ptr` must be the start of a reservation made by [`reserve`]
-    ///   (either the original pointer, or one derived from it, with the same address).
-    /// * `size` must be the same value passed to [`reserve`].
-    /// * This reservation must not have been already freed.
-    ///
-    /// [`reserve`]: Self::reserve
-    #[expect(unused_variables)]
-    unsafe fn free(reservation_ptr: NonNull<u8>, size: usize) -> io::Result<()> {
-        // `MEM_RELEASE` requires `size = 0`. Docs state:
-        // > If the `dwFreeType` parameter is `MEM_RELEASE`, this parameter must be 0 (zero).
-        //
-        // This releases both committed and uncommitted regions. Docs state:
-        // > The function does not fail if you attempt to release pages that are in different states,
-        // > some reserved and some committed. This means that you can release a range of pages
-        // > without first determining the current commitment state.
-        //
-        // Returns non-zero on success. Docs state:
-        // > If the function succeeds, the return value is nonzero.
-        //
-        // SAFETY: Caller guarantees `reservation_ptr` is the start of a live reservation.
-        let result =
-            unsafe { VirtualFree(reservation_ptr.as_ptr().cast::<c_void>(), 0, MEM_RELEASE) };
-        if result == 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(())
-        }
-    }
-}
-
-/// Miri stub for [`Mmap`].
-/// Models the reservation as a single `std::alloc::alloc` allocation and `commit` as a no-op
-/// (under Miri, the whole region is already accessible from `alloc`).
-///
-/// This lets `cargo miri test` exercise the bump allocator and grow logic in this file under Miri's
-/// pointer-aliasing checker, even though Miri doesn't yet support `VirtualAlloc` directly
-/// (see <https://github.com/rust-lang/miri/issues/4187>).
-/// Modeled on `wasmtime`'s approach of swapping in a pure-Rust stub for OS-specific syscalls under Miri.
-#[cfg(miri)]
-impl Mmap {
-    fn reserve(size: usize) -> io::Result<NonNull<u8>> {
-        if size == 0 {
-            return Err(io::Error::other("cannot reserve zero bytes"));
-        }
-        let layout = Layout::from_size_align(size, PAGE_SIZE)
-            .map_err(|_| io::Error::other("invalid layout"))?;
-        // SAFETY: Checked above that `size` is non-zero
-        let ptr = unsafe { std::alloc::alloc(layout) };
-        NonNull::new(ptr).ok_or_else(|| io::Error::other("alloc failed"))
-    }
-
-    unsafe fn commit(_ptr: NonNull<u8>, _size: usize) -> io::Result<()> {
-        // No-op. The whole region is already accessible memory from `alloc`.
-        //
-        // Note: `wasmtime` models this operation as zero-filling the region, but we don't want to do that.
-        // 1. It would make tests under Miri slower.
-        // 2. We want Miri to catch if we write to uninitialized memory.
-        //    Actually, `VirtualAlloc(MEM_COMMIT)` zero-fills pages, so committed pages aren't uninitialized,
-        //    but we don't want to rely on that.
-        Ok(())
-    }
-
-    unsafe fn free(reservation_ptr: NonNull<u8>, size: usize) -> io::Result<()> {
-        let layout = Layout::from_size_align(size, PAGE_SIZE)
-            .map_err(|_| io::Error::other("invalid layout"))?;
-        // SAFETY: Caller guarantees `reservation_ptr` was returned by `reserve` with the same `size`,
-        // so `layout` matches the original allocation
-        unsafe { std::alloc::dealloc(reservation_ptr.as_ptr(), layout) };
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -700,16 +469,28 @@ mod tests {
 
     use super::*;
 
+    /// Address of start of the chunk's committed region.
+    ///
+    /// Also checks that `ChunkFooter` records the same start pointer as the `Arena`.
+    fn committed_start_addr(arena: &Arena) -> usize {
+        let start_ptr = arena.start_ptr.get();
+        let footer_ptr = arena.current_chunk_footer_ptr.get().unwrap();
+        // SAFETY: `footer_ptr` always points to a valid `ChunkFooter`
+        let footer = unsafe { footer_ptr.as_ref() };
+        assert_eq!(footer.cursor_ptr.get(), start_ptr);
+        start_ptr.addr().get()
+    }
+
     /// Size of the chunk's data region (chunk size minus the `ChunkFooter`).
     fn data_capacity(arena: &Arena) -> usize {
-        let start_addr = arena.start_ptr.get().addr().get();
+        let start_addr = committed_start_addr(arena);
         let data_end_addr = arena.data_end_ptr().addr().get();
         data_end_addr - start_addr
     }
 
     /// Bytes still available for allocation in the current chunk (cursor minus start).
     fn available(arena: &Arena) -> usize {
-        let start_addr = arena.start_ptr.get().addr().get();
+        let start_addr = committed_start_addr(arena);
         let cursor_addr = arena.cursor_ptr().addr().get();
         cursor_addr - start_addr
     }
@@ -722,11 +503,11 @@ mod tests {
 
     #[test]
     fn growth_flow() {
-        let arena: Arena = Arena::new_fixed_size().unwrap();
-        let initial_start_addr = arena.start_ptr.get().addr().get();
+        let arena: Arena = Arena::new_fixed_size(0).unwrap();
+        let initial_start_addr = committed_start_addr(&arena);
 
-        // 1. Initial chunk is sized for `FIRST_ALLOCATION_GOAL`
-        let initial_capacity = FIRST_ALLOCATION_GOAL - OVERHEAD;
+        // 1. Initial chunk is sized for `INITIAL_COMMIT_SIZE`
+        let initial_capacity = INITIAL_COMMIT_SIZE - OVERHEAD;
         assert_eq!(data_capacity(&arena), initial_capacity);
         assert_eq!(available(&arena), initial_capacity);
 
@@ -735,24 +516,26 @@ mod tests {
         assert_eq!(*byte_a, 0xAA);
         let mut consumed = 1;
 
-        // 2. Bulk allocation that fits within initial capacity - chunk doesn't grow, `start_ptr` unchanged
-        let alloc_size1 = 8 * 1024;
+        // 2. Bulk allocation that fits within initial capacity - chunk doesn't grow, `start_ptr` unchanged.
+        // 8 KiB if `INITIAL_COMMIT_SIZE` is 16 KiB.
+        let alloc_size1 = INITIAL_COMMIT_SIZE / 2;
         arena.alloc_layout(Layout::from_size_align(alloc_size1, 1).unwrap());
         consumed += alloc_size1;
-        assert_eq!(arena.start_ptr.get().addr().get(), initial_start_addr);
+        assert_eq!(committed_start_addr(&arena), initial_start_addr);
         assert_eq!(data_capacity(&arena), initial_capacity);
         assert_eq!(available(&arena), initial_capacity - consumed);
 
         // 3. Bulk allocation that overflows current chunk - chunk grows in place, committed region doubles.
-        // `start_ptr` moves down by `FIRST_ALLOCATION_GOAL` (the previous committed size). If a new
+        // `start_ptr` moves down by `INITIAL_COMMIT_SIZE` (the previous committed size). If a new
         // chunk had been allocated instead of growing in place, `start_ptr` would be at an unrelated address.
-        let alloc_size2 = 12 * 1024;
+        // 12 KiB if `INITIAL_COMMIT_SIZE` is 16 KiB.
+        let alloc_size2 = INITIAL_COMMIT_SIZE / 4 * 3;
         arena.alloc_layout(Layout::from_size_align(alloc_size2, 1).unwrap());
         consumed += alloc_size2;
-        let capacity_after_grow1 = 2 * FIRST_ALLOCATION_GOAL - OVERHEAD;
+        let capacity_after_grow1 = 2 * INITIAL_COMMIT_SIZE - OVERHEAD;
         assert_eq!(
-            arena.start_ptr.get().addr().get(),
-            initial_start_addr - FIRST_ALLOCATION_GOAL
+            committed_start_addr(&arena),
+            initial_start_addr - INITIAL_COMMIT_SIZE
         );
         assert_eq!(data_capacity(&arena), capacity_after_grow1);
         assert_eq!(available(&arena), capacity_after_grow1 - consumed);
@@ -764,15 +547,16 @@ mod tests {
         consumed += 1;
 
         // 4. Another overflow - chunk grows in place again. `start_ptr` moves down by another
-        // `2 * FIRST_ALLOCATION_GOAL` (committed size before this grow), so `3 * FIRST_ALLOCATION_GOAL`
+        // `2 * INITIAL_COMMIT_SIZE` (committed size before this grow), so `3 * INITIAL_COMMIT_SIZE`
         // total below the initial position.
-        let alloc_size3 = 20 * 1024;
+        // 20 KiB if `INITIAL_COMMIT_SIZE` is 16 KiB.
+        let alloc_size3 = INITIAL_COMMIT_SIZE / 4 * 5;
         arena.alloc_layout(Layout::from_size_align(alloc_size3, 1).unwrap());
         consumed += alloc_size3;
-        let capacity_after_grow2 = 4 * FIRST_ALLOCATION_GOAL - OVERHEAD;
+        let capacity_after_grow2 = 4 * INITIAL_COMMIT_SIZE - OVERHEAD;
         assert_eq!(
-            arena.start_ptr.get().addr().get(),
-            initial_start_addr - 3 * FIRST_ALLOCATION_GOAL
+            committed_start_addr(&arena),
+            initial_start_addr - 3 * INITIAL_COMMIT_SIZE
         );
         assert_eq!(data_capacity(&arena), capacity_after_grow2);
         assert_eq!(available(&arena), capacity_after_grow2 - consumed);
@@ -781,7 +565,7 @@ mod tests {
         assert_eq!(*byte_a, 0xAA);
         assert_eq!(*byte_b, 0xBB);
 
-        // 5. Dropping releases the reservation via `Mmap::free` and doesn't panic
+        // 5. Dropping frees the reservation via `VirtualMemory::free` and doesn't panic
         drop(arena);
     }
 
@@ -793,9 +577,9 @@ mod tests {
     /// pinned at exactly `CONTAINER_SIZE` (the whole Container).
     #[test]
     fn grow_capped_at_container_size() {
-        let arena: Arena = Arena::new_fixed_size().unwrap();
-        let initial_start_addr = arena.start_ptr.get().addr().get();
-        let container_end_addr = initial_start_addr + FIRST_ALLOCATION_GOAL;
+        let arena: Arena = Arena::new_fixed_size(0).unwrap();
+        let initial_start_addr = committed_start_addr(&arena);
+        let container_end_addr = initial_start_addr + INITIAL_COMMIT_SIZE;
 
         // Step 1: A large allocation that pushes committed region just past `CONTAINER_SIZE / 2`.
         // Allocating `CONTAINER_SIZE / 2` bytes lands `new_ptr` 64 bytes inside a page
@@ -806,7 +590,7 @@ mod tests {
         arena.alloc_layout(Layout::from_size_align(alloc_size1, 1).unwrap());
         let committed_after_1 = CONTAINER_SIZE / 2 + PAGE_SIZE;
         assert_eq!(
-            arena.start_ptr.get().addr().get(),
+            committed_start_addr(&arena),
             container_end_addr - committed_after_1
         );
         assert_eq!(data_capacity(&arena), committed_after_1 - OVERHEAD);
@@ -823,7 +607,7 @@ mod tests {
         let alloc_size2 = 100 * 1024; // 100 KiB - much less than the remaining ~1 GiB
         arena.alloc_layout(Layout::from_size_align(alloc_size2, 1).unwrap());
         assert_eq!(
-            arena.start_ptr.get().addr().get(),
+            committed_start_addr(&arena),
             container_end_addr - CONTAINER_SIZE
         );
         assert_eq!(data_capacity(&arena), CONTAINER_SIZE - OVERHEAD);
@@ -835,21 +619,21 @@ mod tests {
 
     #[test]
     fn alloc_max_capacity_succeeds() {
-        let arena: Arena = Arena::new_fixed_size().unwrap();
+        let arena: Arena = Arena::new_fixed_size(0).unwrap();
         arena.alloc_layout(Layout::from_size_align(MAX_ALLOCATION, 1).unwrap());
     }
 
     #[test]
     #[should_panic(expected = "out of memory")]
     fn alloc_one_byte_beyond_max_capacity_panics() {
-        let arena: Arena = Arena::new_fixed_size().unwrap();
+        let arena: Arena = Arena::new_fixed_size(0).unwrap();
         arena.alloc_layout(Layout::from_size_align(MAX_ALLOCATION + 1, 1).unwrap());
     }
 
     #[test]
     #[should_panic(expected = "out of memory")]
     fn alloc_isize_max_panics() {
-        let arena: Arena = Arena::new_fixed_size().unwrap();
+        let arena: Arena = Arena::new_fixed_size(0).unwrap();
         arena.alloc_layout(Layout::from_size_align(isize::MAX as usize, 1).unwrap());
     }
 
@@ -865,28 +649,30 @@ mod tests {
     #[test]
     fn grow_page_rounding_boundaries() {
         // Case A: `new_ptr.addr()` is page-aligned, so `round_down` is identity.
-        // For this, `alloc_size = (k+1) * PAGE_SIZE - OVERHEAD`
+        // For this, `alloc_size = pages * PAGE_SIZE - OVERHEAD`
         // (cursor starts `OVERHEAD` bytes below the container's top page boundary).
-        // Smallest `k` with `alloc_size > 2 * FIRST_ALLOCATION_GOAL - OVERHEAD = 32704` (the doubling threshold)
-        // is `k = 8`.
+        // Smallest `pages` with `alloc_size > 2 * INITIAL_COMMIT_SIZE - OVERHEAD` (the doubling threshold)
+        // is `2 * INITIAL_COMMIT_SIZE / PAGE_SIZE + 1`.
+        // If `INITIAL_COMMIT_SIZE` is 16 KiB and `PAGE_SIZE` is 4 KiB, that's 9 pages.
+        let pages = 2 * INITIAL_COMMIT_SIZE / PAGE_SIZE + 1;
         {
-            let arena: Arena = Arena::new_fixed_size().unwrap();
-            let alloc_size = 9 * PAGE_SIZE - OVERHEAD;
+            let arena: Arena = Arena::new_fixed_size(0).unwrap();
+            let alloc_size = pages * PAGE_SIZE - OVERHEAD;
             arena.alloc_layout(Layout::from_size_align(alloc_size, 1).unwrap());
-            // Committed = 9 * PAGE_SIZE. Allocation exactly fills the chunk
-            assert_eq!(data_capacity(&arena), 9 * PAGE_SIZE - OVERHEAD);
+            // Committed = `pages * PAGE_SIZE`. Allocation exactly fills the chunk
+            assert_eq!(data_capacity(&arena), pages * PAGE_SIZE - OVERHEAD);
             assert_eq!(available(&arena), 0);
         }
 
         // Case B: `new_ptr.addr()` is 1 byte below a page boundary - max rounding pulls committed
         // up by another full page.
         {
-            let arena: Arena = Arena::new_fixed_size().unwrap();
-            // 1 byte more than an alloc_size that would give an 8-page commit
-            let alloc_size = 8 * PAGE_SIZE - OVERHEAD + 1;
+            let arena: Arena = Arena::new_fixed_size(0).unwrap();
+            // 1 byte more than an alloc_size that would give a `pages - 1` page commit
+            let alloc_size = (pages - 1) * PAGE_SIZE - OVERHEAD + 1;
             arena.alloc_layout(Layout::from_size_align(alloc_size, 1).unwrap());
-            // Same committed size as Case A: rounding stretched it to 9 pages
-            assert_eq!(data_capacity(&arena), 9 * PAGE_SIZE - OVERHEAD);
+            // Same committed size as Case A: rounding stretched it to `pages` pages
+            assert_eq!(data_capacity(&arena), pages * PAGE_SIZE - OVERHEAD);
             // `PAGE_SIZE - 1` bytes left over (the rounding distance)
             assert_eq!(available(&arena), PAGE_SIZE - 1);
         }
@@ -898,23 +684,20 @@ mod tests {
     /// so subsequent allocations reuse the previously-committed memory without triggering another grow.
     #[test]
     fn reset_preserves_grown_chunk() {
-        let mut arena: Arena = Arena::new_fixed_size().unwrap();
-        let initial_start_addr = arena.start_ptr.get().addr().get();
+        let mut arena: Arena = Arena::new_fixed_size(0).unwrap();
+        let initial_start_addr = committed_start_addr(&arena);
 
         // Trigger a grow by allocating just over initial capacity
-        arena.alloc_layout(Layout::from_size_align(FIRST_ALLOCATION_GOAL, 1).unwrap());
-        let capacity_after_grow = 2 * FIRST_ALLOCATION_GOAL - OVERHEAD;
-        let start_after_grow = initial_start_addr - FIRST_ALLOCATION_GOAL;
-        assert_eq!(arena.start_ptr.get().addr().get(), start_after_grow);
+        arena.alloc_layout(Layout::from_size_align(INITIAL_COMMIT_SIZE, 1).unwrap());
+        let capacity_after_grow = 2 * INITIAL_COMMIT_SIZE - OVERHEAD;
+        let start_after_grow = initial_start_addr - INITIAL_COMMIT_SIZE;
+        assert_eq!(committed_start_addr(&arena), start_after_grow);
         assert_eq!(data_capacity(&arena), capacity_after_grow);
-        assert_eq!(
-            available(&arena),
-            capacity_after_grow - FIRST_ALLOCATION_GOAL
-        );
+        assert_eq!(available(&arena), capacity_after_grow - INITIAL_COMMIT_SIZE);
 
         // Reset: cursor returns to the top, but the grown chunk persists
         arena.reset();
-        assert_eq!(arena.start_ptr.get().addr().get(), start_after_grow);
+        assert_eq!(committed_start_addr(&arena), start_after_grow);
         assert_eq!(data_capacity(&arena), capacity_after_grow);
         assert_eq!(available(&arena), capacity_after_grow);
 
@@ -925,7 +708,7 @@ mod tests {
         // Allocate the rest of the (already-grown) chunk - should not trigger a new grow
         let remaining = available(&arena);
         arena.alloc_layout(Layout::from_size_align(remaining, 1).unwrap());
-        assert_eq!(arena.start_ptr.get().addr().get(), start_after_grow);
+        assert_eq!(committed_start_addr(&arena), start_after_grow);
         assert_eq!(data_capacity(&arena), capacity_after_grow);
         assert_eq!(available(&arena), 0);
     }

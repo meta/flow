@@ -21,7 +21,6 @@ use flow_oxc_allocator::GetAllocator;
 use flow_oxc_span::SPAN;
 use flow_oxc_span::Span;
 use flow_oxc_str::Str;
-use flow_oxc_syntax::number::NumberBase;
 use flow_oxc_syntax::operator::UnaryOperator;
 use flow_oxc_syntax::scope::ScopeId;
 
@@ -33,7 +32,7 @@ impl<'a> Expression<'a> {
     #[inline]
     pub fn new_number_0(span: Span, builder: &impl GetAstBuilder<'a>) -> Self {
         let builder = builder.builder();
-        Expression::new_numeric_literal(span, 0.0, None, NumberBase::Decimal, builder)
+        Expression::new_numeric_literal(span, 0.0, None, builder)
     }
 
     /// Build an [`Expression`] representing `void 0`.
@@ -54,7 +53,7 @@ impl<'a> Expression<'a> {
     #[inline]
     pub fn new_nan(span: Span, builder: &impl GetAstBuilder<'a>) -> Self {
         let builder = builder.builder();
-        Expression::new_numeric_literal(span, f64::NAN, None, NumberBase::Decimal, builder)
+        Expression::new_numeric_literal(span, f64::NAN, None, builder)
     }
 }
 

@@ -15,6 +15,7 @@ use std::ptr::NonNull;
 use std::slice::SliceIndex;
 use std::{self};
 
+use flow_oxc_data_structures::buffered_vec::BufferedVecBacking;
 #[cfg(feature = "serialize")]
 use flow_oxc_estree::ConcatElement;
 #[cfg(feature = "serialize")]
@@ -65,6 +66,65 @@ pub struct Vec<'alloc, T>(InnerVec<'alloc, T>);
 /// threads to both allocate into same arena simultaneously. `Arena` is not thread-safe, and this would
 /// be undefined behavior.
 unsafe impl<T: Sync> Sync for Vec<'_, T> {}
+
+impl<T> BufferedVecBacking for Vec<'_, T> {
+    type Item = T;
+
+    #[inline]
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    #[inline]
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    #[inline]
+    fn capacity(&self) -> usize {
+        self.0.capacity()
+    }
+
+    #[inline]
+    fn as_slice(&self) -> &[T] {
+        self.0.as_slice()
+    }
+
+    #[inline]
+    fn as_mut_slice(&mut self) -> &mut [T] {
+        self.0.as_mut_slice()
+    }
+
+    #[inline]
+    fn reserve(&mut self, additional: usize) {
+        self.0.reserve(additional);
+    }
+
+    #[inline]
+    fn reserve_exact(&mut self, additional: usize) {
+        self.0.reserve_exact(additional);
+    }
+
+    #[inline]
+    fn push(&mut self, value: T) {
+        self.0.push(value);
+    }
+
+    #[inline]
+    fn extend(&mut self, iter: impl IntoIterator<Item = T>) {
+        self.0.extend(iter);
+    }
+
+    #[inline]
+    fn truncate(&mut self, len: usize) {
+        self.0.truncate(len);
+    }
+
+    #[inline]
+    fn pop(&mut self) -> Option<T> {
+        self.0.pop()
+    }
+}
 
 impl<'alloc, T> Vec<'alloc, T> {
     /// Const assertion that `T` is not `Drop`.

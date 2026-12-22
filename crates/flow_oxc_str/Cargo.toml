@@ -11,11 +11,12 @@ doctest = false
 [dependencies]
 compact_str = { version = "0.10.0", features = ["serde"] }
 flow_oxc_allocator = { path = "../flow_oxc_allocator" }
+flow_oxc_span = { path = "../flow_oxc_span" }
 hashbrown = { version = "0.17.2", features = ["inline-more"], default-features = false }
 memchr = "2.8.4"
 
 [dev-dependencies]
-flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "fieldless_enum", "inline_string", "stack", "types"] }
+flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "brands", "buffered_vec", "fieldless_enum", "inline_string", "non_null", "stack", "types"] }
 
 [lints.rust]
 unexpected_cfgs = "allow"

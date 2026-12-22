@@ -10,9 +10,9 @@ use std::mem::size_of;
 
 use oxc_index::nonmax::NonMaxU32;
 
+use crate::label::*;
 use crate::module_record::*;
 use crate::node::*;
-use crate::number::*;
 use crate::operator::*;
 use crate::reference::*;
 use crate::scope::*;
@@ -20,6 +20,10 @@ use crate::symbol::*;
 
 #[cfg(target_pointer_width = "64")]
 const _: () = {
+    // Padding: 0 bytes
+    assert!(size_of::<LabelId>() == 4);
+    assert!(align_of::<LabelId>() == 4);
+
     // Padding: 0 bytes
     assert!(size_of::<NonMaxU32>() == 4);
     assert!(align_of::<NonMaxU32>() == 4);
@@ -72,12 +76,6 @@ const _: () = {
     assert!(size_of::<NodeId>() == 4);
     assert!(align_of::<NodeId>() == 4);
 
-    assert!(size_of::<NumberBase>() == 1);
-    assert!(align_of::<NumberBase>() == 1);
-
-    assert!(size_of::<BigintBase>() == 1);
-    assert!(align_of::<BigintBase>() == 1);
-
     assert!(size_of::<AssignmentOperator>() == 1);
     assert!(align_of::<AssignmentOperator>() == 1);
 
@@ -98,16 +96,28 @@ const _: () = {
     assert!(align_of::<ReferenceId>() == 4);
 
     // Padding: 0 bytes
+    assert!(size_of::<ReferenceFlags>() == 1);
+    assert!(align_of::<ReferenceFlags>() == 1);
+
+    // Padding: 0 bytes
     assert!(size_of::<ScopeId>() == 4);
     assert!(align_of::<ScopeId>() == 4);
 
     // Padding: 0 bytes
     assert!(size_of::<SymbolId>() == 4);
     assert!(align_of::<SymbolId>() == 4);
+
+    // Padding: 0 bytes
+    assert!(size_of::<SymbolFlags>() == 4);
+    assert!(align_of::<SymbolFlags>() == 4);
 };
 
 #[cfg(target_pointer_width = "32")]
 const _: () = if cfg!(target_family = "wasm") || align_of::<u64>() == 8 {
+    // Padding: 0 bytes
+    assert!(size_of::<LabelId>() == 4);
+    assert!(align_of::<LabelId>() == 4);
+
     // Padding: 0 bytes
     assert!(size_of::<NonMaxU32>() == 4);
     assert!(align_of::<NonMaxU32>() == 4);
@@ -160,12 +170,6 @@ const _: () = if cfg!(target_family = "wasm") || align_of::<u64>() == 8 {
     assert!(size_of::<NodeId>() == 4);
     assert!(align_of::<NodeId>() == 4);
 
-    assert!(size_of::<NumberBase>() == 1);
-    assert!(align_of::<NumberBase>() == 1);
-
-    assert!(size_of::<BigintBase>() == 1);
-    assert!(align_of::<BigintBase>() == 1);
-
     assert!(size_of::<AssignmentOperator>() == 1);
     assert!(align_of::<AssignmentOperator>() == 1);
 
@@ -186,12 +190,20 @@ const _: () = if cfg!(target_family = "wasm") || align_of::<u64>() == 8 {
     assert!(align_of::<ReferenceId>() == 4);
 
     // Padding: 0 bytes
+    assert!(size_of::<ReferenceFlags>() == 1);
+    assert!(align_of::<ReferenceFlags>() == 1);
+
+    // Padding: 0 bytes
     assert!(size_of::<ScopeId>() == 4);
     assert!(align_of::<ScopeId>() == 4);
 
     // Padding: 0 bytes
     assert!(size_of::<SymbolId>() == 4);
     assert!(align_of::<SymbolId>() == 4);
+
+    // Padding: 0 bytes
+    assert!(size_of::<SymbolFlags>() == 4);
+    assert!(align_of::<SymbolFlags>() == 4);
 };
 
 #[cfg(not(any(target_pointer_width = "64", target_pointer_width = "32")))]

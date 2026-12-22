@@ -141,6 +141,7 @@ impl<'a> MayHaveSideEffects<'a> for BindingPattern<'a> {
                     || array_pattern
                         .elements
                         .iter()
+                        .filter_map(ArrayPatternElement::as_binding_pattern)
                         .any(|el| el.may_have_side_effects(ctx))
             }
             BindingPattern::ObjectPattern(object_pattern) => {

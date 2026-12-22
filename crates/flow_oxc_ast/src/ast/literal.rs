@@ -26,8 +26,6 @@ use flow_oxc_str::JSStr;
 use flow_oxc_str::Str;
 use flow_oxc_syntax::GetNodeId;
 use flow_oxc_syntax::node::NodeId;
-use flow_oxc_syntax::number::BigintBase;
-use flow_oxc_syntax::number::NumberBase;
 
 /// Boolean literal
 ///
@@ -82,10 +80,6 @@ pub struct NumericLiteral<'a> {
     #[content_eq(skip)]
     #[estree(json_safe, from_span)]
     pub raw: Option<Str<'a>>,
-    /// The base representation used by the literal in source code
-    #[content_eq(skip)]
-    #[estree(skip)]
-    pub base: NumberBase,
 }
 
 /// String literal
@@ -132,10 +126,6 @@ pub struct BigIntLiteral<'a> {
     #[content_eq(skip)]
     #[estree(json_safe, from_span)]
     pub raw: Option<Str<'a>>,
-    /// The base representation used by the literal in source code
-    #[content_eq(skip)]
-    #[estree(skip)]
-    pub base: BigintBase,
 }
 
 /// Regular expression literal
@@ -210,7 +200,10 @@ bitflags! {
     /// Regular expression flags.
     ///
     /// <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions#advanced_searching_with_flags>
+    #[ast]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    #[generate_derive(CloneIn, ContentEq, Dummy, ESTree)]
+    #[estree(no_type, via = RegExpFlagsConverter)]
     pub struct RegExpFlags: u8 {
         /// Global flag
         ///
@@ -248,10 +241,3 @@ bitflags! {
         const V = 1 << 7;
     }
 }
-
-/// Dummy type to communicate the content of `RegExpFlags` to `oxc_ast_tools`.
-#[ast(foreign = RegExpFlags)]
-#[generate_derive(ESTree)]
-#[estree(no_type, via = RegExpFlagsConverter)]
-#[expect(dead_code)]
-struct RegExpFlagsAlias(#[estree(skip)] u8);

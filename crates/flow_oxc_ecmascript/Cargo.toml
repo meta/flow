@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 flow_oxc_ast = { path = "../flow_oxc_ast" }
-flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "fieldless_enum", "inline_string", "stack", "types"] }
+flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "brands", "buffered_vec", "fieldless_enum", "inline_string", "non_null", "stack", "types"] }
 flow_oxc_span = { path = "../flow_oxc_span" }
 flow_oxc_str = { path = "../flow_oxc_str" }
 flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["to_js_string"] }

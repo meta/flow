@@ -6,8 +6,8 @@ use std::ptr::NonNull;
 
 use super::super::Arena;
 use super::super::ChunkFooter;
-use crate::generated::fixed_size_constants::BLOCK_ALIGN;
-use crate::generated::fixed_size_constants::BLOCK_SIZE;
+use crate::fixed_size::BLOCK_ALIGN;
+use crate::fixed_size::BLOCK_SIZE;
 
 // System allocator on Mac OS refuses allocations with 4 GiB alignment, so we over-allocate
 // `BLOCK_SIZE + TWO_GIB` (4 GiB - 16) bytes with 2 GiB alignment, and then use either the 1st or 2nd half
@@ -15,15 +15,11 @@ use crate::generated::fixed_size_constants::BLOCK_SIZE;
 // <https://github.com/rust-lang/rust/blob/556d20a834126d2d0ac20743b9792b8474d6d03c/library/std/src/sys/alloc/unix.rs#L16-L27>
 // <https://github.com/rust-lang/rust/issues/30170>
 //
-// On Linux MUSL, allocation requests with 4 GiB alignment succeed, but then produce a segfault when the allocation
-// is freed. So we use the same trick as on Mac OS - over-allocate with 2 GiB alignment.
+// Other platforms which use this implementation (all except Linux, Android, and Windows) use the same strategy.
+// Some allocators don't handle allocations with 4 GiB alignment correctly, so this is the safest option.
+// e.g. Linux MUSL accepts them, but then segfaults when the allocation is freed.
 // <https://github.com/oxc-project/oxc/issues/22339>
 // <https://www.openwall.com/lists/musl/2026/05/12/>
-//
-// On Linux GLIBC, allocation requests with 4 GiB alignment work correctly, so we could request exactly what we need.
-// But it makes little difference in practice - because all allocations are aligned on 4 GiB, the effective limit
-// on number of fixed-size arenas is the same either way.
-// For simplicity, we just use the same allocation strategy on all Linux variants.
 
 const TWO_GIB: usize = 1 << 31;
 const FOUR_GIB: usize = 1 << 32;
@@ -51,10 +47,12 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
     /// The returned [`Arena`] uses a single chunk of `BLOCK_SIZE` bytes, aligned on `BLOCK_ALIGN`.
     /// It cannot grow.
     ///
+    /// `id` is stored in the `ChunkFooter`, and can be retrieved with [`Arena::fixed_size_id`].
+    ///
     /// Returns `None` if the allocation fails.
     ///
     /// See module-level docs for the rationale and platform-specific allocation strategy.
-    pub fn new_fixed_size() -> Option<Self> {
+    pub fn new_fixed_size(id: u32) -> Option<Self> {
         // Allocate block of memory.
         // SAFETY: `ALLOC_LAYOUT` does not have zero size.
         let alloc_ptr = unsafe { System.alloc(ALLOC_LAYOUT) };
@@ -81,7 +79,8 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
         // * `chunk_ptr` has high alignment (4 GiB).
         // * `BLOCK_SIZE` is large and a multiple of 16.
         // * `chunk_ptr` and `alloc_ptr` have permission for writes.
-        let arena = unsafe { Self::from_raw_parts(chunk_ptr, BLOCK_SIZE, alloc_ptr, ALLOC_LAYOUT) };
+        let arena =
+            unsafe { Self::from_raw_parts(chunk_ptr, BLOCK_SIZE, alloc_ptr, ALLOC_LAYOUT, id) };
 
         Some(arena)
     }
@@ -95,19 +94,20 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
     ///
     /// If the chunk could not be grown in place to accommodate the request, returns `None`.
     ///
-    /// On Linux and Mac OS, fixed size chunks cannot currently be grown in place, so always returns `None`.
+    /// On platforms which use this implementation (Mac OS and others), fixed size chunks cannot
+    /// currently be grown in place, so always returns `None`.
     ///
     /// # SAFETY
     ///
-    /// * `Arena` must be fixed-size (created via `Arena::new_fixed_size`).
+    /// * `Arena` must be fixed-size (created via `Arena::new_fixed_size`, or via `Arena::from_fixed_size_block`).
     /// * Arena must not be able to accommodate an allocation of `layout` within current chunk, prior to growing it.
-    #[expect(unused_variables)]
-    #[cfg_attr(not(debug_assertions), expect(clippy::unused_self))]
     #[inline(always)] // Because it's a no-op
     pub(in super::super) unsafe fn grow_fixed_size_chunk(
         &self,
         layout: Layout,
     ) -> Option<NonNull<u8>> {
+        let _ = (self, layout);
+
         #[cfg(debug_assertions)]
         {
             let footer_ptr = self
@@ -129,8 +129,7 @@ impl<const MIN_ALIGN: usize> Arena<MIN_ALIGN> {
 /// Deallocate the chunk whose footer is pointed to by `footer_ptr`, when the chunk is fixed size
 /// (created via `Arena::from_raw_parts` or `Arena::new_fixed_size`).
 ///
-/// `dealloc_chunk` in `drop` module delegates to this function when chunk's `is_fixed_size` flag is set.
-/// `free_fixed_size_allocator` in `pool/fixed_size.rs` also uses this function for deallocation.
+/// `release_fixed_size_chunk` calls this function when the last owner of the chunk releases it.
 ///
 /// # SAFETY
 ///

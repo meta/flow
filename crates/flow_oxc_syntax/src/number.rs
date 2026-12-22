@@ -1,46 +1,15 @@
 // @lint-ignore-every LICENSELINT
-use flow_oxc_allocator::CloneIn;
-use flow_oxc_allocator::Dummy;
-use flow_oxc_ast_macros::ast;
-use flow_oxc_span::ContentEq;
-
-#[ast]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[generate_derive(CloneIn, Dummy, ContentEq)]
-pub enum NumberBase {
-    Float = 0,
-    Decimal = 1,
-    Binary = 2,
-    Octal = 3,
-    Hex = 4,
-}
-
-impl NumberBase {
-    pub fn is_base_10(self) -> bool {
-        matches!(self, Self::Float | Self::Decimal)
-    }
-}
-
-#[ast]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[generate_derive(CloneIn, Dummy, ContentEq)]
-pub enum BigintBase {
-    Decimal = 0,
-    Binary = 1,
-    Octal = 2,
-    Hex = 3,
-}
-
-impl BigintBase {
-    pub fn is_base_10(self) -> bool {
-        self == Self::Decimal
-    }
-}
+#[cfg(feature = "to_js_string")]
+use flow_oxc_str::CompactStr;
 
 /// <https://tc39.es/ecma262/#sec-numeric-types-number-tostring>
 #[cfg(feature = "to_js_string")]
 pub trait ToJsString {
     fn to_js_string(&self) -> String;
+
+    /// Like [`ToJsString::to_js_string`], but returns a [`CompactStr`], which stores the result
+    /// inline on 64-bit targets.
+    fn to_js_compact_str(&self) -> CompactStr;
 }
 
 #[cfg(feature = "to_js_string")]
@@ -133,5 +102,9 @@ impl ToJsString for f64 {
             out.push_str(&e.to_string());
         }
         out
+    }
+
+    fn to_js_compact_str(&self) -> CompactStr {
+        CompactStr::from(self.to_js_string())
     }
 }

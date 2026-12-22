@@ -179,8 +179,6 @@ pub use flow_oxc_span::SourceType;
 pub use flow_oxc_span::Span;
 pub use flow_oxc_str::Ident;
 pub use flow_oxc_str::Str;
-pub use flow_oxc_syntax::number::BigintBase;
-pub use flow_oxc_syntax::number::NumberBase;
 pub use flow_oxc_syntax::operator::AssignmentOperator;
 pub use flow_oxc_syntax::operator::BinaryOperator;
 pub use flow_oxc_syntax::operator::LogicalOperator;

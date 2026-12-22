@@ -281,7 +281,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 if !p.cur_kind().is_literal_property_name() {
                     return p.unexpected();
                 }
-                let (key, _) = p.parse_property_name();
+                let key = p.parse_property_name();
                 p.expect(Kind::Colon);
                 (key, p.parse_flow_match_pattern(depth), false)
             };

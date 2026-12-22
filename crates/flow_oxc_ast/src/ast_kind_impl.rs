@@ -515,6 +515,14 @@ impl<'a> AstKind<'a> {
                     .display()
             )
             .into(),
+            Self::ObjectMethodProperty(p) => format!(
+                "ObjectMethodProperty({})",
+                p.key
+                    .name()
+                    .unwrap_or_else(|| StaticPropertyName::from(COMPUTED))
+                    .display()
+            )
+            .into(),
             Self::ArrayAssignmentTarget(_) => "ArrayAssignmentTarget".into(),
             Self::ObjectAssignmentTarget(_) => "ObjectAssignmentTarget".into(),
             Self::AssignmentTargetWithDefault(_) => "AssignmentTargetWithDefault".into(),
@@ -975,7 +983,6 @@ mod tests {
             node_id: Cell::new(NodeId::DUMMY),
             value: 42.0,
             raw: None,
-            base: flow_oxc_syntax::number::NumberBase::Decimal,
         };
         let num_kind = AstKind::NumericLiteral(&num_lit);
         assert!(!num_kind.has_argument_with_span(test_span));
@@ -999,7 +1006,6 @@ mod tests {
             node_id: Cell::new(NodeId::DUMMY),
             value: 42.0,
             raw: None,
-            base: flow_oxc_syntax::number::NumberBase::Decimal,
         };
         let num_kind = AstKind::NumericLiteral(&num_lit);
         assert!(!num_kind.is_callee_with_span(test_span));

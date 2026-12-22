@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 allocator-api2 = "0.2.21"
-flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "fieldless_enum", "inline_string", "stack", "types"] }
+flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "brands", "buffered_vec", "fieldless_enum", "inline_string", "non_null", "stack", "types"] }
 hashbrown = { version = "0.17.2", features = ["allocator-api2", "inline-more"], default-features = false }
 rustc-hash = "2.1.5"
 

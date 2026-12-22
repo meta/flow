@@ -20,5 +20,8 @@ textwrap = { version = "0.16.3", features = ["terminal_size"] }
 unicode-segmentation = "1.14.0"
 unicode-width = "0.2.3"
 
+[dev-dependencies]
+insta = { version = "1.49.0", features = ["glob", "json", "redactions"] }
+
 [lints.rust]
 unexpected_cfgs = "allow"

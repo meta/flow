@@ -1,5 +1,6 @@
 // @lint-ignore-every LICENSELINT
 use flow_oxc_ast::ast::ArrayPattern;
+use flow_oxc_ast::ast::ArrayPatternElement;
 use flow_oxc_ast::ast::AssignmentPattern;
 use flow_oxc_ast::ast::BindingIdentifier;
 use flow_oxc_ast::ast::BindingPattern;
@@ -43,7 +44,11 @@ impl<'a> BoundNames<'a> for BindingIdentifier<'a> {
 
 impl<'a> BoundNames<'a> for ArrayPattern<'a> {
     fn bound_names<F: FnMut(&BindingIdentifier<'a>)>(&self, f: &mut F) {
-        for elem in self.elements.iter().flatten() {
+        for elem in self
+            .elements
+            .iter()
+            .filter_map(ArrayPatternElement::as_binding_pattern)
+        {
             elem.bound_names(f);
         }
         if let Some(rest) = &self.rest {

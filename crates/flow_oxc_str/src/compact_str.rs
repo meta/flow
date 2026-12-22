@@ -1,11 +1,16 @@
 // @lint-ignore-every LICENSELINT
 use std::borrow::Borrow;
 use std::borrow::Cow;
-use std::fmt;
-use std::hash;
+use std::fmt::Debug;
+use std::fmt::Display;
+use std::fmt::{self};
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::ops::Deref;
+use std::ops::Index;
 
 use compact_str::CompactString;
+use flow_oxc_span::Span;
 #[cfg(feature = "serialize")]
 use serde::Deserialize;
 #[cfg(feature = "serialize")]
@@ -116,6 +121,7 @@ impl From<CompactStr> for Cow<'_, str> {
         value.0.into()
     }
 }
+
 impl From<Cow<'_, str>> for CompactStr {
     fn from(value: Cow<'_, str>) -> Self {
         match value {
@@ -142,6 +148,14 @@ impl AsRef<str> for CompactStr {
 impl Borrow<str> for CompactStr {
     fn borrow(&self) -> &str {
         self.as_str()
+    }
+}
+
+impl Index<Span> for CompactStr {
+    type Output = str;
+
+    fn index(&self, index: Span) -> &Self::Output {
+        &self.as_str()[index.start as usize..index.end as usize]
     }
 }
 
@@ -175,21 +189,21 @@ impl PartialEq<str> for CompactStr {
     }
 }
 
-impl hash::Hash for CompactStr {
-    fn hash<H: hash::Hasher>(&self, hasher: &mut H) {
+impl Hash for CompactStr {
+    fn hash<H: Hasher>(&self, hasher: &mut H) {
         self.as_str().hash(hasher);
     }
 }
 
-impl fmt::Debug for CompactStr {
+impl Debug for CompactStr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(self.as_str(), f)
+        Debug::fmt(self.as_str(), f)
     }
 }
 
-impl fmt::Display for CompactStr {
+impl Display for CompactStr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self.as_str(), f)
+        Display::fmt(self.as_str(), f)
     }
 }
 
@@ -214,7 +228,7 @@ impl schemars::JsonSchema for CompactStr {
         false
     }
 
-    fn schema_name() -> std::string::String {
+    fn schema_name() -> String {
         "String".to_string()
     }
 

@@ -13,7 +13,8 @@
 
 use std::alloc::Layout;
 use std::cmp;
-use std::fmt;
+use std::fmt::Display;
+use std::fmt::{self};
 use std::mem;
 use std::ptr::NonNull;
 use std::ptr::{self};
@@ -41,7 +42,7 @@ pub struct AllocErr;
 
 // (we need this for downstream impl of trait Error)
 // #[unstable(feature = "allocator_api", issue = "32838")]
-impl fmt::Display for AllocErr {
+impl Display for AllocErr {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str("memory allocation failed")
     }
@@ -63,7 +64,7 @@ impl CannotReallocInPlace {
 
 // (we need this for downstream impl of trait Error)
 // #[unstable(feature = "allocator_api", issue = "32838")]
-impl fmt::Display for CannotReallocInPlace {
+impl Display for CannotReallocInPlace {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}", self.description())
     }

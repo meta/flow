@@ -26,6 +26,7 @@ use flow_oxc_estree::ESTree;
 use flow_oxc_estree::JsonSafeString;
 #[cfg(feature = "serialize")]
 use flow_oxc_estree::Serializer as ESTreeSerializer;
+use flow_oxc_span::ContentEq;
 #[cfg(feature = "serialize")]
 use serde::Serialize;
 #[cfg(feature = "serialize")]
@@ -480,6 +481,13 @@ impl Debug for Ident<'_> {
     }
 }
 
+impl ContentEq for Ident<'_> {
+    #[inline]
+    fn content_eq(&self, other: &Self) -> bool {
+        self == other
+    }
+}
+
 impl<'new_alloc> CloneIn<'new_alloc> for Ident<'_> {
     type Cloned = Ident<'new_alloc>;
 
@@ -658,9 +666,9 @@ mod test {
     #[test]
     fn ident_size() {
         #[cfg(target_pointer_width = "64")]
-        assert_eq!(std::mem::size_of::<Ident<'_>>(), 16);
+        assert_eq!(size_of::<Ident<'_>>(), 16);
         #[cfg(target_pointer_width = "32")]
-        assert_eq!(std::mem::size_of::<Ident<'_>>(), 12);
+        assert_eq!(size_of::<Ident<'_>>(), 12);
     }
 
     #[test]
@@ -760,7 +768,7 @@ mod test {
     fn ident_deref() {
         let ident = Ident::from("hello");
         // Should be able to call str methods
-        assert!(ident.starts_with("hel")); // spellchecker:disable-line
+        assert!(ident.starts_with("hel"));
         assert_eq!(ident.len(), 5);
     }
 

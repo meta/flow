@@ -101,6 +101,13 @@ impl GetNodeId for ObjectProperty<'_> {
     }
 }
 
+impl GetNodeId for ObjectMethodProperty<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
 impl GetNodeId for PropertyKey<'_> {
     #[inline]
     fn node_id(&self) -> NodeId {
@@ -284,6 +291,13 @@ impl GetNodeId for ObjectAssignmentTarget<'_> {
 }
 
 impl GetNodeId for AssignmentTargetRest<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for ArrayAssignmentTargetElement<'_> {
     #[inline]
     fn node_id(&self) -> NodeId {
         self.node_id()
@@ -599,6 +613,13 @@ impl GetNodeId for BindingProperty<'_> {
 }
 
 impl GetNodeId for ArrayPattern<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for ArrayPatternElement<'_> {
     #[inline]
     fn node_id(&self) -> NodeId {
         self.node_id()

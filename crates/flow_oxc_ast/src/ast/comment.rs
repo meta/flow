@@ -2,9 +2,7 @@
 use std::cell::Cell;
 
 use bitflags::bitflags;
-use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::CloneIn;
-use flow_oxc_allocator::CloneInSemanticIds;
 use flow_oxc_ast_macros::ast;
 use flow_oxc_estree::ESTree;
 use flow_oxc_span::ContentEq;
@@ -134,8 +132,10 @@ pub enum CommentContent {
 }
 
 bitflags! {
-    #[derive(Default, Debug, Clone, Copy, Eq, PartialEq)]
     /// State of newlines around a comment.
+    #[ast]
+    #[derive(Default, Debug, Clone, Copy, Eq, PartialEq)]
+    #[generate_derive(CloneIn, ContentEq)]
     pub struct CommentNewlines: u8 {
         /// Preceded by a newline
         const Leading = 1 << 0;
@@ -143,29 +143,6 @@ bitflags! {
         const Trailing = 1 << 1;
         /// No newlines before or after
         const None = 0;
-    }
-}
-
-/// Dummy type to communicate the content of `CommentFlags` to `oxc_ast_tools`.
-#[ast(foreign = CommentNewlines)]
-#[expect(dead_code)]
-struct CommentNewlinesAlias(u8);
-
-impl ContentEq for CommentNewlines {
-    fn content_eq(&self, other: &Self) -> bool {
-        self == other
-    }
-}
-
-impl<'alloc> CloneIn<'alloc> for CommentNewlines {
-    type Cloned = Self;
-
-    fn clone_in_impl(
-        &self,
-        _with_semantic_ids: CloneInSemanticIds,
-        _: &'alloc Allocator,
-    ) -> Self::Cloned {
-        *self
     }
 }
 

@@ -76,7 +76,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 !matches!(
                     p.cur_kind(),
                     Kind::Pipe | Kind::Amp | Kind::LAngle | Kind::Dot3
-                ) && p.is_start_of_type(false)
+                ) && p.is_start_of_type()
             }),
             _ => false,
         }
@@ -208,7 +208,8 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 ),
             ));
         }
-        let (key, computed) = self.parse_property_name();
+        let key = self.parse_property_name();
+        let computed = key.is_computed();
         let optional = self.eat(Kind::Question);
         self.expect(Kind::Colon);
         let value = self.parse_ts_type();

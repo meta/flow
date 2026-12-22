@@ -8,6 +8,7 @@ use flow_oxc_span::Span;
 use flow_oxc_str::Ident;
 use flow_oxc_str::JSStr;
 use flow_oxc_str::format_compact_str;
+use flow_oxc_syntax::number::ToJsString;
 use flow_oxc_syntax::operator::UnaryOperator;
 use flow_oxc_syntax::scope::ScopeFlags;
 use flow_oxc_syntax::symbol::SymbolId;
@@ -296,6 +297,24 @@ impl<'a> Expression<'a> {
         }
     }
 
+    /// Returns `true` if this [`Expression`] is a `DecoratorMemberExpression`: an identifier
+    /// followed by any number of `.name` or `.#name` accesses, e.g. `a`, `a.b`, `a.#b.c`.
+    ///
+    /// Only that, or a single call of it (`DecoratorCallExpression`), may follow `@` without
+    /// parentheses. See <https://github.com/tc39/proposal-decorators>.
+    pub fn is_decorator_member_expression(&self) -> bool {
+        match self {
+            Expression::Identifier(_) => true,
+            Expression::StaticMemberExpression(member) => {
+                member.object.is_decorator_member_expression()
+            }
+            Expression::PrivateFieldExpression(field) => {
+                field.object.is_decorator_member_expression()
+            }
+            _ => false,
+        }
+    }
+
     /// Returns `true` if this [`Expression`] is an [`IdentifierReference`].
     pub fn is_identifier_reference(&self) -> bool {
         matches!(self, Expression::Identifier(_))
@@ -457,6 +476,24 @@ impl ArrayExpressionElement<'_> {
     }
 }
 
+impl ArrayPatternElement<'_> {
+    /// Returns `true` if this array pattern element is an [elision](Elision).
+    /// e.g. the second element in `const [a, , b] = arr;`.
+    #[inline]
+    pub fn is_elision(&self) -> bool {
+        matches!(self, Self::Elision(_))
+    }
+}
+
+impl ArrayAssignmentTargetElement<'_> {
+    /// Returns `true` if this array assignment target element is an [elision](Elision).
+    /// e.g. the second element in `[a, , b] = arr;`.
+    #[inline]
+    pub fn is_elision(&self) -> bool {
+        matches!(self, Self::Elision(_))
+    }
+}
+
 impl<'a> From<Argument<'a>> for ArrayExpressionElement<'a> {
     fn from(argument: Argument<'a>) -> Self {
         match argument {
@@ -467,16 +504,12 @@ impl<'a> From<Argument<'a>> for ArrayExpressionElement<'a> {
 }
 
 impl<'a> ObjectExpression<'a> {
-    /// Finds the first [`ObjectProperty`] whose static key matches `name`.
+    /// Finds the first property or method whose static key matches `name`.
     /// Spread properties are skipped.
-    pub fn find_property(&self, name: &str) -> Option<&ObjectProperty<'a>> {
-        self.properties.iter().find_map(|prop| {
-            let ObjectPropertyKind::ObjectProperty(prop) = prop else {
-                return None;
-            };
-            prop.key
-                .is_specific_static_name(name)
-                .then_some(prop.as_ref())
+    pub fn find_property(&self, name: &str) -> Option<&ObjectPropertyKind<'a>> {
+        self.properties.iter().find(|prop| {
+            prop.key()
+                .is_some_and(|key| key.is_specific_static_name(name))
         })
     }
 }
@@ -488,40 +521,101 @@ impl<'a> ObjectPropertyKind<'a> {
         matches!(self, Self::SpreadProperty(_))
     }
 
-    /// Returns [`Some`] for non-spread [object properties](ObjectProperty).
+    /// Returns [`Some`] for [object properties](ObjectProperty).
+    ///
+    /// Returns `None` for methods and spread properties.
     #[inline]
     pub fn as_property(&self) -> Option<&ObjectProperty<'a>> {
         match self {
             Self::ObjectProperty(prop) => Some(prop),
+            Self::MethodProperty(_) | Self::SpreadProperty(_) => None,
+        }
+    }
+
+    /// Returns the key of a property or method.
+    ///
+    /// Returns `None` for spread properties.
+    #[inline]
+    pub fn key(&self) -> Option<&PropertyKey<'a>> {
+        match self {
+            Self::ObjectProperty(prop) => Some(&prop.key),
+            Self::MethodProperty(prop) => Some(&prop.key),
             Self::SpreadProperty(_) => None,
         }
     }
 }
 
 impl<'a> PropertyKey<'a> {
-    /// Returns the static name of this property, if it has one, or `None` otherwise.
+    /// Returns `true` if this property key is computed.
+    ///
+    /// ## Example
+    ///
+    /// - `[a]: 1` and `["a"]: 1` in `{ [a]: 1, ["a"]: 1 }` are computed
+    /// - `a: 1` and `"a": 1` in `{ a: 1, "a": 1 }` are not computed
+    #[inline]
+    pub fn is_computed(&self) -> bool {
+        self.is_expression()
+    }
+
+    /// Returns the name of this property key if it is a non-computed identifier or literal,
+    /// or `None` otherwise.
+    ///
+    /// Use this method where syntax matters, e.g. `{ "__proto__": a }` sets the prototype,
+    /// but `{ ["__proto__"]: a }` does not.
     ///
     /// ## Example
     ///
     /// - `a: 1` in `{ a: 1 }` would return `a`
-    /// - `#a: 1` in `class C { #a: 1 }` would return `None`
     /// - `'a': 1` in `{ 'a': 1 }` would return `a`
-    /// - `[a]: 1` in `{ [a]: 1 }` would return `None`
-    pub fn static_name(&self) -> Option<StaticPropertyName<'a>> {
+    /// - `1: 1` in `{ 1: 1 }` would return `1`
+    /// - `['a']: 1` in `{ ['a']: 1 }` would return `None`
+    /// - `#a = 1` in `class C { #a = 1 }` would return `None`
+    pub fn literal_name(&self) -> Option<StaticPropertyName<'a>> {
         match self {
             Self::StaticIdentifier(ident) => Some(StaticPropertyName::from(ident.name)),
+            Self::StaticStringLiteral(lit) => Some(StaticPropertyName::from(lit.value)),
+            Self::StaticNumericLiteral(lit) => {
+                Some(StaticPropertyName::Owned(lit.value.to_js_compact_str()))
+            }
+            Self::StaticBigIntLiteral(lit) => Some(StaticPropertyName::from(lit.value.as_str())),
+            _ => None,
+        }
+    }
+
+    /// Returns the name of a key supported by [`Self::literal_name`] or a computed string,
+    /// number, bigint, regular expression, `null`, or template literal without substitutions.
+    /// Returns `None` for other keys.
+    ///
+    /// ## Example
+    ///
+    /// - `a: 1` in `{ a: 1 }` would return `a`
+    /// - `'a': 1` in `{ 'a': 1 }` would return `a`
+    /// - `['a']: 1` in `{ ['a']: 1 }` would return `a`
+    /// - `[a]: 1` in `{ [a]: 1 }` would return `None`
+    /// - `[true]` and `[-1]` in `{ [true]: 1, [-1]: 1 }` would return `None`
+    /// - `#a = 1` in `class C { #a = 1 }` would return `None`
+    pub fn static_name(&self) -> Option<StaticPropertyName<'a>> {
+        match self {
             Self::StringLiteral(lit) => Some(StaticPropertyName::from(lit.value)),
             Self::RegExpLiteral(lit) => Some(StaticPropertyName::Owned(format_compact_str!(
                 "{}", lit.regex
             ))),
-            Self::NumericLiteral(lit) => Some(StaticPropertyName::Owned(format_compact_str!(
-                "{}", lit.value
-            ))),
+            Self::NumericLiteral(lit) => {
+                Some(StaticPropertyName::Owned(lit.value.to_js_compact_str()))
+            }
             Self::BigIntLiteral(lit) => Some(StaticPropertyName::from(lit.value.as_str())),
             Self::NullLiteral(_) => Some(StaticPropertyName::from("null")),
             Self::TemplateLiteral(lit) => lit.single_quasi().map(StaticPropertyName::from),
-            _ => None,
+            _ => self.literal_name(),
         }
+    }
+
+    /// Returns `true` if the non-computed name of this property key is exactly equal to the
+    /// given name.
+    ///
+    /// See [`PropertyKey::literal_name`].
+    pub fn is_specific_literal_name(&self, name: &str) -> bool {
+        self.literal_name().is_some_and(|n| n == name)
     }
 
     /// Returns `true` if the static name of this property key is exactly equal to the given name.
@@ -582,13 +676,14 @@ impl<'a> PropertyKey<'a> {
         }
     }
 
-    /// Returns `true` if this property key is a string literal with the given value.
+    /// Returns `true` if this property key is a string literal with the given value,
+    /// whether or not it is computed.
     pub fn is_specific_string_literal(&self, string: &str) -> bool {
-        matches!(self, Self::StringLiteral(s) if s.value == string)
+        matches!(self, Self::StaticStringLiteral(s) | Self::StringLiteral(s) if s.value == string)
     }
 }
 
-impl PropertyKind {
+impl ObjectMethodKind {
     /// Returns `true` if this property is a getter or setter.
     ///
     /// Analogous to [`MethodDefinitionKind::is_accessor`].
@@ -1354,7 +1449,7 @@ impl<'a> BindingPattern<'a> {
                 pattern
                     .elements
                     .iter()
-                    .filter_map(|item| item.as_ref())
+                    .filter_map(ArrayPatternElement::as_binding_pattern)
                     .for_each(|item| item.append_binding_identifiers(idents));
                 if let Some(rest) = &pattern.rest {
                     rest.argument.append_binding_identifiers(idents);
@@ -1394,7 +1489,7 @@ impl<'a> BindingPattern<'a> {
                 pattern
                     .elements
                     .iter()
-                    .filter_map(|item| item.as_ref())
+                    .filter_map(ArrayPatternElement::as_binding_pattern)
                     .for_each(|item| item.append_symbol_ids(symbol_ids));
                 if let Some(rest) = &pattern.rest {
                     rest.argument.append_symbol_ids(symbol_ids);
@@ -1437,7 +1532,7 @@ impl<'a> BindingPattern<'a> {
                 pattern
                     .elements
                     .iter()
-                    .filter_map(|item| item.as_ref())
+                    .filter_map(ArrayPatternElement::as_binding_pattern)
                     .all(|item| item.all_binding_identifiers(predicate))
                     && pattern
                         .rest
@@ -1857,14 +1952,7 @@ impl<'a> ClassElement<'a> {
     /// }
     /// ```
     pub fn computed(&self) -> bool {
-        match self {
-            Self::TSIndexSignature(_) | Self::StaticBlock(_) | Self::FlowObjectTypeIndexer(_) => {
-                false
-            }
-            Self::MethodDefinition(def) => def.computed,
-            Self::PropertyDefinition(def) => def.computed,
-            Self::AccessorProperty(def) => def.computed,
-        }
+        self.property_key().is_some_and(PropertyKey::is_computed)
     }
 
     /// Returns the [accessibility][`TSAccessibility`] of this [`ClassElement`], if any is indicated.
@@ -2016,7 +2104,7 @@ impl MethodDefinitionKind {
 
     /// Returns `true` if this method is a getter or a setter.
     ///
-    /// Analogous to [`PropertyKind::is_accessor`].
+    /// Analogous to [`ObjectMethodKind::is_accessor`].
     pub fn is_accessor(self) -> bool {
         matches!(self, Self::Get | Self::Set)
     }

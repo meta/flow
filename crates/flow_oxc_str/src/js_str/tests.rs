@@ -1,7 +1,11 @@
 // @lint-ignore-every LICENSELINT
 use std::collections::hash_map::DefaultHasher;
+use std::fmt::Display;
 use std::hash::Hash;
 use std::hash::Hasher;
+use std::iter;
+use std::mem;
+use std::ops::Deref;
 
 use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::CloneIn;
@@ -77,9 +81,9 @@ fn layouts_and_traits() {
     assert!(implements!(JSStr: Send));
     assert!(implements!(JSStr: Sync));
     assert!(implements!(JSStr: Copy));
-    assert!(implements!(JSStr: !std::fmt::Display));
+    assert!(implements!(JSStr: !Display));
     assert!(implements!(JSStr: !AsRef<str>));
-    assert!(implements!(JSStr: !std::ops::Deref));
+    assert!(implements!(JSStr: !Deref));
     assert!(implements!(JSStr: !Ord));
 
     assert!(implements!(JSStrBuilder: !Send));
@@ -337,7 +341,7 @@ fn randomized_appends_and_associativity() {
         let mut builder = JSStrBuilder::new_in(&&allocator);
         for _ in 0..if cfg!(miri) { 6 } else { 32 } {
             let len = next() as usize % 9;
-            let units = std::iter::repeat_with(|| {
+            let units = iter::repeat_with(|| {
                 let value = next();
                 if value.is_multiple_of(4) {
                     0xD800 | u16::try_from((value >> 8) & 0x7FF).unwrap()
@@ -918,7 +922,7 @@ fn rfind_calls_the_predicate_from_the_end() {
 
     // Like `str::rfind`, a predicate that matches on its first call finds the last code point.
     let mut first = true;
-    assert_eq!(value.rfind(|_: char| std::mem::take(&mut first)), Some(4));
+    assert_eq!(value.rfind(|_: char| mem::take(&mut first)), Some(4));
     let mut first = true;
-    assert_eq!("ab".rfind(|_: char| std::mem::take(&mut first)), Some(1));
+    assert_eq!("ab".rfind(|_: char| mem::take(&mut first)), Some(1));
 }

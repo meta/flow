@@ -11,7 +11,8 @@
 // All methods which just delegate to `hashbrown::HashMap` methods marked `#[inline(always)]`
 #![expect(clippy::inline_always)]
 
-use std::fmt;
+use std::fmt::Debug;
+use std::fmt::{self};
 use std::hash::BuildHasher;
 use std::hash::Hash;
 use std::mem::ManuallyDrop;
@@ -58,7 +59,7 @@ pub struct HashMap<'alloc, K, V, S = FxBuildHasher>(
     pub(crate) ManuallyDrop<InnerHashMap<'alloc, K, V, S>>,
 );
 
-impl<K: fmt::Debug, V: fmt::Debug, S> fmt::Debug for HashMap<'_, K, V, S> {
+impl<K: Debug, V: Debug, S> Debug for HashMap<'_, K, V, S> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_map().entries(self.0.iter()).finish()
     }

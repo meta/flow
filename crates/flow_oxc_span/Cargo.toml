@@ -9,11 +9,9 @@ edition = "2024"
 doctest = false
 
 [dependencies]
-compact_str = { version = "0.10.0", features = ["serde"] }
 flow_oxc_allocator = { path = "../flow_oxc_allocator" }
 flow_oxc_ast_macros = { path = "../flow_oxc_ast_macros" }
 flow_oxc_estree = { path = "../flow_oxc_estree" }
-flow_oxc_str = { path = "../flow_oxc_str" }
 
 [lints.rust]
 unexpected_cfgs = "allow"

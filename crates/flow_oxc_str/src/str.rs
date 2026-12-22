@@ -1,8 +1,11 @@
 // @lint-ignore-every LICENSELINT
 use std::borrow::Borrow;
 use std::borrow::Cow;
-use std::fmt;
-use std::hash;
+use std::fmt::Debug;
+use std::fmt::Display;
+use std::fmt::{self};
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::ops::Deref;
 
 use flow_oxc_allocator::Allocator;
@@ -16,6 +19,7 @@ use flow_oxc_allocator::GetAllocator;
 use flow_oxc_estree::ESTree;
 #[cfg(feature = "serialize")]
 use flow_oxc_estree::Serializer as ESTreeSerializer;
+use flow_oxc_span::ContentEq;
 #[cfg(feature = "serialize")]
 use serde::Serialize;
 #[cfg(feature = "serialize")]
@@ -280,22 +284,29 @@ impl PartialEq<Str<'_>> for Cow<'_, str> {
     }
 }
 
-impl hash::Hash for Str<'_> {
+impl Hash for Str<'_> {
     #[inline]
-    fn hash<H: hash::Hasher>(&self, hasher: &mut H) {
+    fn hash<H: Hasher>(&self, hasher: &mut H) {
         self.as_str().hash(hasher);
     }
 }
 
-impl fmt::Debug for Str<'_> {
+impl Debug for Str<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(self.as_str(), f)
+        Debug::fmt(self.as_str(), f)
     }
 }
 
-impl fmt::Display for Str<'_> {
+impl Display for Str<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self.as_str(), f)
+        Display::fmt(self.as_str(), f)
+    }
+}
+
+impl ContentEq for Str<'_> {
+    #[inline]
+    fn content_eq(&self, other: &Self) -> bool {
+        self == other
     }
 }
 

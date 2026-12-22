@@ -1,7 +1,10 @@
 // @lint-ignore-every LICENSELINT
+use flow_oxc_syntax::identifier::is_identifier_part_unicode;
+
 use super::Kind;
 use super::Lexer;
 use super::RegExpFlags;
+use super::Span;
 use super::Token;
 use super::search::SafeByteMatchTable;
 use super::search::byte_search;
@@ -21,14 +24,12 @@ impl<C: Config> Lexer<'_, C> {
     /// Which means the parser needs to re-tokenize on `PrimaryExpression`,
     /// `RegularExpressionLiteral` only appear on the right hand side of `PrimaryExpression`
     pub(crate) fn next_regex(&mut self, kind: Kind) -> (Token, u32, RegExpFlags) {
-        self.token.set_start(
-            self.offset()
-                - match kind {
-                    Kind::Slash => 1,
-                    Kind::SlashEq => 2,
-                    _ => unreachable!(),
-                },
-        );
+        self.token_start = self.offset()
+            - match kind {
+                Kind::Slash => 1,
+                Kind::SlashEq => 2,
+                _ => unreachable!(),
+            };
         let (pattern_end, flags) = self.read_regex();
         let token = self.finish_next_retokenized(Kind::RegExp);
         (token, pattern_end, flags)
@@ -41,28 +42,54 @@ impl<C: Config> Lexer<'_, C> {
         let pattern_end = self.offset() - 1; // -1 to exclude `/`
         let mut flags = RegExpFlags::empty();
 
-        while let Some(b @ (b'$' | b'_' | b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9')) =
-            self.peek_byte()
-        {
-            self.consume_char();
-            let Ok(flag) = RegExpFlags::try_from(b) else {
-                self.error(diagnostics::reg_exp_flag(
-                    b as char,
-                    self.current_offset().expand_left(1),
-                ));
-                continue;
-            };
-            if flags.contains(flag) {
-                self.error(diagnostics::reg_exp_flag_twice(
-                    b as char,
-                    self.current_offset().expand_left(1),
-                ));
-                continue;
+        loop {
+            match self.peek_byte() {
+                Some(b @ (b'$' | b'_' | b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9')) => {
+                    self.consume_char();
+                    let Ok(flag) = RegExpFlags::try_from(b) else {
+                        self.error(diagnostics::reg_exp_flag(
+                            b as char,
+                            self.current_offset().expand_left(1),
+                        ));
+                        continue;
+                    };
+                    if flags.contains(flag) {
+                        self.error(diagnostics::reg_exp_flag_twice(
+                            b as char,
+                            self.current_offset().expand_left(1),
+                        ));
+                        continue;
+                    }
+                    flags |= flag;
+                }
+                Some(b) if !b.is_ascii() => {
+                    if !self.consume_non_ascii_regex_flag() {
+                        break;
+                    }
+                }
+                _ => break,
             }
-            flags |= flag;
         }
 
         (pattern_end, flags)
+    }
+
+    /// Consume a non-ASCII `IdentifierPartChar` after a regex, and report it as an invalid flag.
+    /// Returns `false` if the next char is not one.
+    /// Must only be called when the next byte is not ASCII.
+    #[cold]
+    fn consume_non_ascii_regex_flag(&mut self) -> bool {
+        let start = self.offset();
+        let c = self.peek_char().unwrap();
+        if !is_identifier_part_unicode(c) {
+            return false;
+        }
+        self.consume_char();
+        self.error(diagnostics::reg_exp_flag(
+            c,
+            Span::new(start, self.offset()),
+        ));
+        true
     }
 
     /// Skip ordinary bytes in batches, interpreting only delimiters, escapes and line terminators.

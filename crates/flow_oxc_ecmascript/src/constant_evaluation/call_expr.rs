@@ -250,57 +250,11 @@ fn try_fold_string_substring_or_slice<'a>(
 #[cfg(test)]
 mod substring_tests {
     use flow_oxc_allocator::Allocator;
-    use flow_oxc_allocator::GetAllocator;
     use flow_oxc_ast::builder::AstBuilder;
-    use flow_oxc_ast::builder::GetAstBuilder;
     use flow_oxc_span::SPAN;
 
+    use super::super::tests::TestContext;
     use super::*;
-    use crate::GlobalContext;
-    use crate::side_effects::MayHaveSideEffectsContext;
-    use crate::side_effects::PropertyReadSideEffects;
-
-    struct Context<'a>(AstBuilder<'a>);
-
-    impl<'a> GetAllocator<'a> for Context<'a> {
-        fn allocator(&self) -> &'a Allocator {
-            self.0.allocator()
-        }
-    }
-
-    impl<'a> GetAstBuilder<'a> for Context<'a> {
-        type Builder = AstBuilder<'a>;
-
-        fn builder(&self) -> &AstBuilder<'a> {
-            &self.0
-        }
-    }
-
-    impl<'a> GlobalContext<'a> for Context<'a> {
-        fn is_global_reference(&self, _: &IdentifierReference<'a>) -> bool {
-            false
-        }
-    }
-
-    impl<'a> MayHaveSideEffectsContext<'a> for Context<'a> {
-        fn annotations(&self) -> bool {
-            false
-        }
-
-        fn manual_pure_functions(&self, _: &Expression) -> bool {
-            false
-        }
-
-        fn property_read_side_effects(&self) -> PropertyReadSideEffects {
-            PropertyReadSideEffects::All
-        }
-
-        fn unknown_global_side_effects(&self) -> bool {
-            true
-        }
-    }
-
-    impl<'a> ConstantEvaluationCtx<'a> for Context<'a> {}
 
     #[test]
     fn substring_allocates_for_the_clamped_window() {
@@ -313,17 +267,11 @@ mod substring_tests {
             ("é😀", 4.0, None, ""),
         ] {
             let allocator = Allocator::new();
-            let ctx = Context(AstBuilder::new(&allocator));
+            let ctx = TestContext(AstBuilder::new(&allocator));
             let object = Expression::new_string_literal(SPAN, JSStr::from(text), None, &ctx);
             let args = ArenaVec::from_iter_in(
                 std::iter::once(start).chain(end).map(|value| {
-                    Argument::from(Expression::new_numeric_literal(
-                        SPAN,
-                        value,
-                        None,
-                        NumberBase::Decimal,
-                        &ctx,
-                    ))
+                    Argument::from(Expression::new_numeric_literal(SPAN, value, None, &ctx))
                 }),
                 &ctx,
             );

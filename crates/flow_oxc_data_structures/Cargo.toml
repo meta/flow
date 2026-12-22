@@ -11,9 +11,12 @@ doctest = false
 [features]
 assert_unchecked = []
 branch_hints = []
-default = ["assert_unchecked", "branch_hints", "fieldless_enum", "inline_string", "stack", "types"]
+brands = []
+buffered_vec = []
+default = ["assert_unchecked", "branch_hints", "brands", "buffered_vec", "fieldless_enum", "inline_string", "non_null", "stack", "types"]
 fieldless_enum = []
 inline_string = []
+non_null = []
 stack = []
 types = []
 

@@ -2,8 +2,9 @@
 //! Utility functions for `Arena`.
 
 use std::alloc::Layout;
-use std::hint::unreachable_unchecked;
 use std::ptr::NonNull;
+
+use flow_oxc_data_structures::unreachable_unchecked;
 
 pub use super::bumpalo_alloc::AllocErr;
 
@@ -65,8 +66,7 @@ pub unsafe fn round_up_to_unchecked(n: usize, divisor: usize) -> usize {
     if let Some(x) = round_up_to(n, divisor) {
         x
     } else {
-        debug_assert!(false, "round_up_to_unchecked failed");
-        unsafe { unreachable_unchecked() }
+        unsafe { unreachable_unchecked!("`round_up_to_unchecked` failed") };
     }
 }
 
