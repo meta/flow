@@ -220,8 +220,12 @@ impl<'a> Converter<'a> {
                             .iter()
                             .map(|c| {
                                 let test = c.test.as_ref().map(|e| self.convert_expression(e));
-                                let case_test_loc =
-                                    c.test.as_ref().map(|e| self.spans.loc(e.span()));
+                                let case_test_loc = c.test.as_ref().map(|e| {
+                                    self.spans.loc(Span::new(
+                                        c.span.start,
+                                        e.span().end.max(c.span.start),
+                                    ))
+                                });
                                 stmt::switch::Case {
                                     loc: self.spans.loc(c.span),
                                     test,
@@ -2031,6 +2035,23 @@ declare module Foo {
             );
         } else {
             panic!("expected Match");
+        }
+
+        // 7. Switch case_test_loc spans from `case` through `test`, distinct from `test.loc()`
+        let sw_prog = parse_flow("switch (x) { case 'a': break; default: break; }");
+        if let stmt::StatementInner::Switch { inner: sw, .. } = sw_prog.statements[0].deref() {
+            let case0 = &sw.cases[0];
+            let test0 = case0.test.as_ref().expect("case 0 should have test");
+            let case_test_loc = case0
+                .case_test_loc
+                .as_ref()
+                .expect("case 0 should have case_test_loc");
+            assert_ne!(case_test_loc, test0.loc());
+            assert_eq!(case_test_loc.start, case0.loc.start);
+            assert_eq!(case_test_loc.end, test0.loc().end);
+            assert!(sw.cases[1].case_test_loc.is_none());
+        } else {
+            panic!("expected Switch");
         }
     }
 }
