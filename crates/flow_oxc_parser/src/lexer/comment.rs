@@ -1,0 +1,364 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_ast::CommentKind;
+use flow_oxc_data_structures::branch_hints::cold_path;
+use flow_oxc_span::Span;
+use flow_oxc_syntax::line_terminator::is_line_terminator;
+use memchr::memmem::Finder;
+
+use super::Kind;
+use super::Lexer;
+use super::search::SafeByteMatchTable;
+use super::search::byte_search;
+use super::search::safe_byte_match_table;
+use super::source::SourcePosition;
+use crate::config::LexerConfig as Config;
+use crate::diagnostics;
+
+// Irregular line breaks - '\u{2028}' (LS) and '\u{2029}' (PS)
+const LS_OR_PS_FIRST: u8 = 0xE2;
+const LS_BYTES_2_AND_3: [u8; 2] = [0x80, 0xA8];
+const PS_BYTES_2_AND_3: [u8; 2] = [0x80, 0xA9];
+
+static LINE_BREAK_TABLE: SafeByteMatchTable =
+    safe_byte_match_table!(|b| matches!(b, b'\r' | b'\n' | LS_OR_PS_FIRST));
+
+static MULTILINE_COMMENT_START_TABLE: SafeByteMatchTable =
+    safe_byte_match_table!(|b| matches!(b, b'*' | b'\r' | b'\n' | LS_OR_PS_FIRST));
+
+impl<'a, C: Config> Lexer<'a, C> {
+    /// Section 12.4 Single Line Comment
+    pub(super) fn skip_single_line_comment(&mut self, kind: CommentKind) -> Kind {
+        let start = self.source.position();
+        let remaining = self.source.remaining().as_bytes();
+        let Some(index) = memchr::memchr3(b'\r', b'\n', LS_OR_PS_FIRST, remaining) else {
+            self.source.advance_to_end();
+            self.trivia_builder.add_line_comment(
+                self.token.start(),
+                self.offset(),
+                kind,
+                self.source.whole(),
+            );
+            return Kind::Skip;
+        };
+        // SAFETY: The match is an in-bounds ASCII byte or a UTF-8 leading byte.
+        let end = unsafe { start.add(index) };
+        if remaining[index] == LS_OR_PS_FIRST {
+            // Keep the scalar scanner for Unicode, where repeated matches can be very close.
+            self.source.set_position(end);
+            return self.skip_single_line_comment_unicode(kind);
+        }
+        self.trivia_builder.add_line_comment(
+            self.token.start(),
+            self.source.offset_of(end),
+            kind,
+            self.source.whole(),
+        );
+        // SAFETY: Consume the matching ASCII line break.
+        self.source.set_position(unsafe { end.add(1) });
+        self.token.set_is_on_new_line(true);
+        Kind::Skip
+    }
+
+    #[cold]
+    fn skip_single_line_comment_unicode(&mut self, kind: CommentKind) -> Kind {
+        byte_search! {
+            lexer: self,
+            table: LINE_BREAK_TABLE,
+            continue_if: (next_byte, pos) {
+                // Match found. Decide whether to continue searching.
+                // If this is end of comment, create trivia, and advance `pos` to after line break.
+                // Do that here rather than in `handle_match`, to avoid branching twice on value of
+                // the matched byte.
+                #[expect(clippy::if_not_else)]
+                if next_byte != LS_OR_PS_FIRST {
+                    // `\r` or `\n`
+                    self.trivia_builder
+                        .add_line_comment(self.token.start(), self.source.offset_of(pos), kind, self.source.whole());
+                    // SAFETY: Safe to consume `\r` or `\n` as both are ASCII
+                    pos = unsafe { pos.add(1) };
+                    // We've found the end. Do not continue searching.
+                    false
+                } else {
+                    // `0xE2`. Could be first byte of LS/PS, or could be some other Unicode char.
+                    // Either way, Unicode is uncommon, so make this a cold branch.
+                    cold_path();
+                    // SAFETY: Next byte is `0xE2` which is always 1st byte of a 3-byte UTF-8 char.
+                    // So safe to advance `pos` by 1 and read 2 bytes.
+                    let next2 = unsafe { pos.add(1).read2() };
+                    if matches!(next2, LS_BYTES_2_AND_3 | PS_BYTES_2_AND_3) {
+                        // Irregular line break
+                        self.trivia_builder
+                            .add_line_comment(self.token.start(), self.source.offset_of(pos), kind, self.source.whole());
+                        // Advance `pos` to after this char.
+                        // SAFETY: `0xE2` is always 1st byte of a 3-byte UTF-8 char,
+                        // so consuming 3 bytes will place `pos` on next UTF-8 char boundary.
+                        pos = unsafe { pos.add(3) };
+                        // We've found the end. Do not continue searching.
+                        false
+                    } else {
+                        // Some other Unicode char beginning with `0xE2`.
+                        // Skip 3 bytes (macro skips 1 already, so skip 2 here), and continue searching.
+                        // SAFETY: `0xE2` is always 1st byte of a 3-byte UTF-8 char,
+                        // so consuming 3 bytes will place `pos` on next UTF-8 char boundary.
+                        pos = unsafe { pos.add(2) };
+                        true
+                    }
+                }
+            },
+            handle_eof: {
+                self.trivia_builder.add_line_comment(self.token.start(), self.offset(), kind, self.source.whole());
+                return Kind::Skip;
+            },
+        };
+
+        self.token.set_is_on_new_line(true);
+        Kind::Skip
+    }
+
+    /// Section 12.4 Multi Line Comment
+    pub(super) fn skip_multi_line_comment(&mut self) -> Kind {
+        if self.comment_syntax_enabled {
+            cold_path();
+            if !self.in_jsx_tag
+                && let Some(kind) = self.try_read_flow_comment_syntax()
+            {
+                return kind;
+            }
+            if self.in_comment_syntax {
+                return self.skip_multi_line_comment_in_comment_syntax();
+            }
+        }
+
+        // We need to identify if comment contains line breaks or not
+        // (`CommentKind::SingleLineBlock` or `CommentKind::MultiLineBlock`).
+        // So we have to use the loop below for the first line of the comment even if
+        // `Token`'s `is_on_new_line` flag is already set.
+        // If the loop finds a line break before end of the comment, we then switch to
+        // the faster `skip_multi_line_comment_after_line_break` which searches
+        // for the end of the comment using `memchr`.
+
+        byte_search! {
+            lexer: self,
+            table: MULTILINE_COMMENT_START_TABLE,
+            continue_if: (next_byte, pos) {
+                // Match found. Decide whether to continue searching.
+                if next_byte == b'*' {
+                    // SAFETY: Next byte is `*` (ASCII) so after it is UTF-8 char boundary
+                    let after_star = unsafe { pos.add(1) };
+                    if after_star.is_not_end_of(&self.source) {
+                        // If next byte isn't `/`, continue
+                        // SAFETY: Have checked there's at least 1 further byte to read
+                        if unsafe { after_star.read() } == b'/' {
+                            // Consume `*/`
+                            // SAFETY: Consuming `*/` leaves `pos` on a UTF-8 char boundary
+                            pos = unsafe { pos.add(2) };
+                            false
+                        } else {
+                            true
+                        }
+                    } else {
+                        // This is last byte in file. Continue to `handle_eof`.
+                        // This is illegal in valid JS, so mark this branch cold.
+                        cold_path();
+                        true
+                    }
+                } else if next_byte == LS_OR_PS_FIRST {
+                    // `0xE2`. Could be first byte of LS/PS, or could be some other Unicode char.
+                    // Either way, Unicode is uncommon, so make this a cold branch.
+                    cold_path();
+                    // SAFETY: Next byte is `0xE2` which is always 1st byte of a 3-byte UTF-8 char.
+                    // So safe to advance `pos` by 1 and read 2 bytes.
+                    let next2 = unsafe { pos.add(1).read2() };
+                    if matches!(next2, LS_BYTES_2_AND_3 | PS_BYTES_2_AND_3) {
+                        // Irregular line break
+                        self.token.set_is_on_new_line(true);
+                        // SAFETY: Consuming this 3-byte UTF-8 char leaves a UTF-8 char boundary.
+                        let after_line_break = unsafe { pos.add(3) };
+                        return self.skip_multi_line_comment_after_line_break(after_line_break);
+                    }
+                    // Some other Unicode char beginning with `0xE2`.
+                    // Skip 3 bytes (macro skips 1 already, so skip 2 here), and continue searching.
+                    // SAFETY: `0xE2` is always 1st byte of a 3-byte UTF-8 char,
+                    // so consuming 3 bytes will place `pos` on next UTF-8 char boundary.
+                    pos = unsafe { pos.add(2) };
+                    true
+                } else {
+                    // Regular line break.
+                    // No need to look for more line breaks, so switch to faster search just for `*/`.
+                    self.token.set_is_on_new_line(true);
+                    // SAFETY: Regular line breaks are ASCII, so skipping 1 byte is a UTF-8 char boundary.
+                    let after_line_break = unsafe { pos.add(1) };
+                    return self.skip_multi_line_comment_after_line_break(after_line_break);
+                }
+            },
+            handle_eof: {
+                self.error(diagnostics::unterminated_multi_line_comment(self.unterminated_range()));
+                return Kind::Eof;
+            },
+        };
+
+        self.trivia_builder.add_block_comment(
+            self.token.start(),
+            self.offset(),
+            CommentKind::SingleLineBlock,
+            self.source.whole(),
+        );
+        Kind::Skip
+    }
+
+    /// Recognize Flow comment syntax markers (`/*::`, `/*:`, `/*flow-include`) after `/*`.
+    #[cold]
+    fn try_read_flow_comment_syntax(&mut self) -> Option<Kind> {
+        let remainder = self.source.remaining();
+        let mut ws_chars = 0;
+        let mut ws_bytes = 0;
+        let mut saw_newline = false;
+        for c in remainder.chars() {
+            if !c.is_whitespace() {
+                break;
+            }
+            if is_line_terminator(c) {
+                saw_newline = true;
+            }
+            ws_chars += 1;
+            ws_bytes += c.len_utf8();
+        }
+        let after_ws = &remainder[ws_bytes..];
+        let (marker_chars, is_colon) = if after_ws.starts_with("::") {
+            (2, false)
+        } else if after_ws.starts_with(':') {
+            (1, true)
+        } else if after_ws.starts_with("flow-include") {
+            ("flow-include".len(), false)
+        } else {
+            return None;
+        };
+
+        for _ in 0..(ws_chars + marker_chars) {
+            self.consume_char();
+        }
+
+        if self.in_comment_syntax {
+            self.error(diagnostics::unexpected_token(Span::new(
+                self.token.start(),
+                self.offset(),
+            )));
+        }
+        self.in_comment_syntax = true;
+
+        if is_colon {
+            Some(Kind::Colon)
+        } else {
+            if saw_newline {
+                self.token.set_is_on_new_line(true);
+                self.trivia_builder.handle_newline();
+            }
+            Some(Kind::Skip)
+        }
+    }
+
+    /// Scan an inner block comment inside Flow comment syntax, where `*-/` closes the comment
+    /// and an unescaped `*/` is a syntax error.
+    #[cold]
+    fn skip_multi_line_comment_in_comment_syntax(&mut self) -> Kind {
+        let mut is_multiline = false;
+        while let Some(c) = self.next_char() {
+            if c == '*' {
+                if self.next_ascii_byte_eq(b'/') {
+                    let end = self.offset();
+                    self.error(diagnostics::unescaped_block_comment_end_in_flow_comment(
+                        Span::new(end - 2, end),
+                    ));
+                    let kind = if is_multiline {
+                        CommentKind::MultiLineBlock
+                    } else {
+                        CommentKind::SingleLineBlock
+                    };
+                    self.trivia_builder.add_block_comment(
+                        self.token.start(),
+                        end,
+                        kind,
+                        self.source.whole(),
+                    );
+                    return Kind::Skip;
+                }
+                if self.peek_2_bytes() == Some([b'-', b'/']) {
+                    self.consume_2_chars();
+                    let kind = if is_multiline {
+                        CommentKind::FlowEscapedMultiLineBlock
+                    } else {
+                        CommentKind::FlowEscapedSingleLineBlock
+                    };
+                    self.trivia_builder.add_block_comment(
+                        self.token.start(),
+                        self.offset(),
+                        kind,
+                        self.source.whole(),
+                    );
+                    return Kind::Skip;
+                }
+            } else if is_line_terminator(c) {
+                is_multiline = true;
+                self.token.set_is_on_new_line(true);
+            }
+        }
+        self.in_comment_syntax = false;
+        self.error(diagnostics::unterminated_multi_line_comment(
+            self.unterminated_range(),
+        ));
+        Kind::Eof
+    }
+
+    fn skip_multi_line_comment_after_line_break(&mut self, pos: SourcePosition<'a>) -> Kind {
+        // Can use `memchr` here as only searching for 1 pattern.
+        // Cache `Finder` instance on `Lexer` as there's a significant cost to creating it.
+        // `Finder::new` isn't a const function, so can't make it a `static`, and `lazy_static!`
+        // has a cost each time it's deref-ed. Creating `Finder` unconditionally in `Lexer::new`
+        // would be efficient for files containing multi-line comments, but would impose pointless
+        // cost on files which don't. So this is the fastest solution.
+        let finder = self
+            .multi_line_comment_end_finder
+            .get_or_insert_with(|| Finder::new("*/"));
+
+        let remaining = self.source.str_from_pos_to_end(pos).as_bytes();
+        if let Some(index) = finder.find(remaining) {
+            // SAFETY: `pos + index + 2` is end of `*/`, so a valid `SourcePosition`
+            self.source.set_position(unsafe { pos.add(index + 2) });
+            self.trivia_builder.add_block_comment(
+                self.token.start(),
+                self.offset(),
+                CommentKind::MultiLineBlock,
+                self.source.whole(),
+            );
+            Kind::Skip
+        } else {
+            self.source.advance_to_end();
+            self.error(diagnostics::unterminated_multi_line_comment(
+                self.unterminated_range(),
+            ));
+            Kind::Eof
+        }
+    }
+
+    /// Section 12.5 Hashbang Comments.
+    ///
+    /// # SAFETY
+    /// Next 2 bytes must be `#!`.
+    pub(super) unsafe fn read_hashbang_comment(&mut self) -> Kind {
+        debug_assert_eq!(self.peek_2_bytes(), Some([b'#', b'!']));
+
+        // SAFETY: Caller guarantees next 2 bytes are `#!`
+        unsafe {
+            self.source.next_byte_unchecked();
+            self.source.next_byte_unchecked();
+        }
+
+        while let Some(c) = self.peek_char() {
+            if is_line_terminator(c) {
+                break;
+            }
+            self.consume_char();
+        }
+        Kind::HashbangComment
+    }
+}
