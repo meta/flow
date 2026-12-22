@@ -70,7 +70,7 @@ impl<'a> Converter<'a> {
             .map(|c| match_::Case {
                 loc: self.spans.loc(c.span),
                 pattern: self.convert_flow_match_pattern(&c.pattern),
-                body: self.convert_statement_placeholder(&c.body),
+                body: self.convert_statement(&c.body),
                 guard: c.guard.as_ref().map(|g| self.convert_expression(g)),
                 comments: None,
                 invalid_syntax: match_::InvalidSyntax {

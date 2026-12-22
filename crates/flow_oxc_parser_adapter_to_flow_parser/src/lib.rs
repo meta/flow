@@ -16,6 +16,7 @@ pub mod literal;
 pub mod matching;
 pub mod pattern;
 pub mod span;
+pub mod statement;
 pub mod types;
 
 use std::cell::Cell;
@@ -128,10 +129,8 @@ impl<'a> Converter<'a> {
         for dir in &program.directives {
             statements.push(literal::convert_directive(&self.spans, dir));
         }
-        // Statement conversion is added in subsequent diffs; emit placeholder empty
-        // statements only while scaffolding.
         for stmt in &program.body {
-            statements.push(literal::make_empty_stmt(&self.spans, oxc_stmt_span(stmt)));
+            statements.push(self.convert_statement(stmt));
         }
         let interpreter = program
             .hashbang
@@ -146,39 +145,6 @@ impl<'a> Converter<'a> {
             all_comments,
         }
     }
-
-    // Replaced by `statement.rs` in the next diff.
-    pub(crate) fn convert_statement_placeholder(
-        &self,
-        stmt: &oxc::Statement<'_>,
-    ) -> ast::statement::Statement<Loc, Loc> {
-        literal::make_empty_stmt(&self.spans, oxc_stmt_span(stmt))
-    }
-
-    pub(crate) fn convert_function_body(
-        &self,
-        body: &oxc::FunctionBody<'_>,
-    ) -> (Loc, ast::statement::Block<Loc, Loc>) {
-        let mut stmts = Vec::with_capacity(body.directives.len() + body.statements.len());
-        for dir in &body.directives {
-            stmts.push(literal::convert_directive(&self.spans, dir));
-        }
-        for stmt in &body.statements {
-            stmts.push(self.convert_statement_placeholder(stmt));
-        }
-        (
-            self.spans.loc(body.span),
-            ast::statement::Block {
-                body: Arc::from(stmts),
-                comments: None,
-            },
-        )
-    }
-}
-
-fn oxc_stmt_span(stmt: &oxc::Statement<'_>) -> flow_oxc_span::Span {
-    use flow_oxc_span::GetSpan;
-    stmt.span()
 }
 
 /// Map `flow_parser`'s [`CommentSyntaxMode`] into `flow_oxc_parser`'s [`FlowCommentSyntaxMode`].

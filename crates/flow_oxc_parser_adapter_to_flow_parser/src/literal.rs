@@ -9,10 +9,8 @@
 
 use std::sync::Arc;
 
-use dupe::Dupe;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_oxc_ast::ast as oxc;
-use flow_oxc_span::Span;
 use flow_oxc_str::JSStr;
 use flow_parser::ast;
 use flow_parser::loc::Loc;
@@ -183,16 +181,5 @@ pub fn make_null_literal_expr(loc: Loc) -> ast::expression::Expression<Loc, Loc>
     ast::expression::Expression::new(ast::expression::ExpressionInner::NullLiteral {
         loc,
         inner: Arc::new(None),
-    })
-}
-
-pub fn make_empty_stmt(
-    spans: &SpanConverter<'_>,
-    span: Span,
-) -> ast::statement::Statement<Loc, Loc> {
-    let loc = spans.loc(span);
-    ast::statement::Statement::new(ast::statement::StatementInner::Empty {
-        loc: loc.dupe(),
-        inner: Arc::new(ast::statement::Empty { comments: None }),
     })
 }

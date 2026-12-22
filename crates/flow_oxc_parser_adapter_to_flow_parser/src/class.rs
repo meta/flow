@@ -120,11 +120,7 @@ impl<'a> Converter<'a> {
     fn convert_class_element(&self, el: &oxc::ClassElement<'_>) -> class::BodyElement<Loc, Loc> {
         match el {
             oxc::ClassElement::StaticBlock(sb) => {
-                let stmts = sb
-                    .body
-                    .iter()
-                    .map(|s| self.convert_statement_placeholder(s))
-                    .collect();
+                let stmts = sb.body.iter().map(|s| self.convert_statement(s)).collect();
                 class::BodyElement::StaticBlock(class::StaticBlock {
                     loc: self.spans.loc(sb.span),
                     body: stmts,
