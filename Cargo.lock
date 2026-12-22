@@ -1442,6 +1442,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "flow_oxc_parser_adapter_to_flow_parser"
+version = "0.0.0"
+dependencies = [
+ "dupe",
+ "flow_data_structure_wrapper",
+ "flow_oxc_allocator",
+ "flow_oxc_ast",
+ "flow_oxc_diagnostics",
+ "flow_oxc_parser",
+ "flow_oxc_span",
+ "flow_oxc_str",
+ "flow_parser",
+]
+
+[[package]]
 name = "flow_oxc_regular_expression"
 version = "0.0.0"
 dependencies = [

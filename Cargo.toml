@@ -59,6 +59,7 @@ members = [
   "crates/flow_oxc_ecmascript",
   "crates/flow_oxc_estree",
   "crates/flow_oxc_parser",
+  "crates/flow_oxc_parser_adapter_to_flow_parser",
   "crates/flow_oxc_regular_expression",
   "crates/flow_oxc_span",
   "crates/flow_oxc_str",

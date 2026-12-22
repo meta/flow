@@ -1,0 +1,408 @@
+/*
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+//! Adapter that parses with `flow_oxc_parser` and converts the resulting
+//! `flow_oxc_ast` into `flow_parser`'s AST (`Program<Loc, Loc>`).
+
+pub mod comment;
+pub mod literal;
+pub mod span;
+
+use std::cell::Cell;
+use std::cell::RefCell;
+use std::path::Path;
+use std::sync::Arc;
+
+use dupe::Dupe;
+use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_oxc_allocator::Allocator;
+use flow_oxc_ast::ast as oxc;
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_parser::FlowCommentSyntaxMode;
+use flow_oxc_parser::ParseOptions as OxcParseOptions;
+use flow_oxc_parser::Parser;
+use flow_oxc_span::SourceType;
+use flow_parser::CommentSyntaxMode;
+use flow_parser::ParseOptions;
+use flow_parser::ast;
+use flow_parser::file_key::FileKey;
+use flow_parser::loc::LOC_NONE;
+use flow_parser::loc::Loc;
+use flow_parser::parse_error::ParseError;
+
+use crate::span::SpanConverter;
+
+/// State shared while converting one `flow_oxc_ast::ast::Program` into a
+/// `flow_parser::ast::Program<Loc, Loc>`.
+pub struct Converter<'a> {
+    pub(crate) spans: SpanConverter<'a>,
+    pub(crate) is_flow: bool,
+    pub(crate) module_ref_prefix: Option<FlowSmolStr>,
+    pub(crate) ambient_depth: Cell<u32>,
+    pub(crate) comments: &'a [oxc::Comment],
+    pub(crate) extra_errors: RefCell<Vec<(Loc, ParseError)>>,
+}
+
+impl<'a> Converter<'a> {
+    pub fn new(source_text: &'a str, file_key: Option<FileKey>) -> Self {
+        Self::with_is_flow(source_text, file_key, true)
+    }
+
+    pub fn with_is_flow(source_text: &'a str, file_key: Option<FileKey>, is_flow: bool) -> Self {
+        Self {
+            spans: SpanConverter::new(source_text, file_key),
+            is_flow,
+            module_ref_prefix: None,
+            ambient_depth: Cell::new(0),
+            comments: &[],
+            extra_errors: RefCell::new(Vec::new()),
+        }
+    }
+
+    pub fn with_context(
+        source_text: &'a str,
+        file_key: Option<FileKey>,
+        is_flow: bool,
+        module_ref_prefix: Option<FlowSmolStr>,
+        is_dts: bool,
+        comments: &'a [oxc::Comment],
+    ) -> Self {
+        Self {
+            spans: SpanConverter::new(source_text, file_key),
+            is_flow,
+            module_ref_prefix,
+            ambient_depth: Cell::new(if is_dts { 1 } else { 0 }),
+            comments,
+            extra_errors: RefCell::new(Vec::new()),
+        }
+    }
+
+    pub fn is_flow(&self) -> bool {
+        self.is_flow
+    }
+
+    pub fn module_ref_prefix(&self) -> Option<&str> {
+        self.module_ref_prefix.as_deref()
+    }
+
+    pub fn is_ambient(&self) -> bool {
+        self.ambient_depth.get() > 0
+    }
+
+    pub fn with_ambient<T>(&self, f: impl FnOnce() -> T) -> T {
+        let prev = self.ambient_depth.get();
+        self.ambient_depth.set(prev + 1);
+        let res = f();
+        self.ambient_depth.set(prev);
+        res
+    }
+
+    pub fn comments_for(&self, span: flow_oxc_span::Span) -> Option<ast::Syntax<Loc, ()>> {
+        comment::attach_comments(&self.spans, self.comments, span)
+    }
+
+    pub fn push_error(&self, loc: Loc, error: ParseError) {
+        self.extra_errors.borrow_mut().push((loc, error));
+    }
+
+    pub fn into_extra_errors(self) -> Vec<(Loc, ParseError)> {
+        self.extra_errors.into_inner()
+    }
+
+    pub fn spans(&self) -> &SpanConverter<'a> {
+        &self.spans
+    }
+
+    pub fn convert_program(&self, program: &oxc::Program<'_>) -> ast::Program<Loc, Loc> {
+        let mut statements = Vec::with_capacity(program.directives.len() + program.body.len());
+        for dir in &program.directives {
+            statements.push(literal::convert_directive(&self.spans, dir));
+        }
+        // Statement conversion is added in subsequent diffs; emit placeholder empty
+        // statements only while scaffolding.
+        for stmt in &program.body {
+            statements.push(literal::make_empty_stmt(&self.spans, oxc_stmt_span(stmt)));
+        }
+        let interpreter = program
+            .hashbang
+            .as_ref()
+            .map(|hb| literal::convert_hashbang(&self.spans, hb));
+        let all_comments = comment::convert_comments(&self.spans, &program.comments);
+        ast::Program {
+            loc: self.spans.loc(program.span),
+            statements: Arc::from(statements),
+            interpreter,
+            comments: None,
+            all_comments,
+        }
+    }
+}
+
+fn oxc_stmt_span(stmt: &oxc::Statement<'_>) -> flow_oxc_span::Span {
+    use flow_oxc_span::GetSpan;
+    stmt.span()
+}
+
+/// Map `flow_parser`'s [`CommentSyntaxMode`] into `flow_oxc_parser`'s [`FlowCommentSyntaxMode`].
+pub fn to_oxc_comment_syntax_mode(mode: CommentSyntaxMode) -> FlowCommentSyntaxMode {
+    match mode {
+        CommentSyntaxMode::Recognize => FlowCommentSyntaxMode::Recognize,
+        CommentSyntaxMode::IgnoreFileWithFormatDirective => {
+            FlowCommentSyntaxMode::IgnoreFileWithFormatDirective
+        }
+        CommentSyntaxMode::IgnoreAll => FlowCommentSyntaxMode::IgnoreAll,
+        CommentSyntaxMode::RecognizeOnlyForFileWithNoformat => {
+            FlowCommentSyntaxMode::RecognizeOnlyForFileWithNoformat
+        }
+    }
+}
+
+/// Choose the [`SourceType`] for a Flow/JS/TS file path and parse options.
+pub fn source_type_for_file(
+    file_key: Option<&FileKey>,
+    parse_options: Option<&ParseOptions>,
+) -> SourceType {
+    let path_str = file_key.map(|k| k.as_str()).unwrap_or("");
+    let is_ts_ext = path_str.ends_with(".ts")
+        || path_str.ends_with(".tsx")
+        || path_str.ends_with(".mts")
+        || path_str.ends_with(".cts");
+    if is_ts_ext && let Ok(st) = SourceType::from_path(Path::new(path_str)) {
+        return st;
+    }
+    let enable_flow = parse_options.is_none_or(|opts| opts.types);
+    let base = if path_str.ends_with(".mjs") {
+        SourceType::mjs()
+    } else if path_str.ends_with(".cjs") {
+        SourceType::cjs()
+    } else {
+        SourceType::unambiguous()
+    };
+    base.with_flow(enable_flow).with_jsx(true)
+}
+
+/// Convert an already-parsed `flow_oxc_ast` [`oxc::Program`] and its diagnostics into
+/// a `flow_parser` [`ast::Program<Loc, Loc>`] and error list.
+pub fn convert_program(
+    source_text: &str,
+    file_key: Option<FileKey>,
+    program: &oxc::Program<'_>,
+    diagnostics: &[OxcDiagnostic],
+) -> (ast::Program<Loc, Loc>, Vec<(Loc, ParseError)>) {
+    convert_program_with_options(source_text, file_key, program, diagnostics, None)
+}
+
+fn convert_program_with_options(
+    source_text: &str,
+    file_key: Option<FileKey>,
+    program: &oxc::Program<'_>,
+    diagnostics: &[OxcDiagnostic],
+    module_ref_prefix: Option<FlowSmolStr>,
+) -> (ast::Program<Loc, Loc>, Vec<(Loc, ParseError)>) {
+    let converter = Converter::with_context(
+        source_text,
+        file_key,
+        program.source_type.is_flow(),
+        module_ref_prefix,
+        program.source_type.is_typescript_definition(),
+        &program.comments,
+    );
+    let ast = converter.convert_program(program);
+    let mut errors = comment::convert_diagnostics(&converter.spans, diagnostics);
+    errors.extend(converter.into_extra_errors());
+    (ast, errors)
+}
+
+/// Parse a source file with `flow_oxc_parser` and convert it to a `flow_parser` AST.
+pub fn parse_program_file(
+    parse_options: Option<ParseOptions>,
+    file_name: FileKey,
+    content: Result<&str, ()>,
+) -> (ast::Program<Loc, Loc>, Vec<(Loc, ParseError)>) {
+    let Ok(source_text) = content else {
+        let loc = Loc {
+            source: Some(file_name),
+            ..LOC_NONE
+        };
+        let empty = ast::Program {
+            loc: loc.dupe(),
+            statements: Arc::from([]),
+            interpreter: None,
+            comments: None,
+            all_comments: Arc::from([]),
+        };
+        return (empty, vec![(loc, ParseError::MalformedUnicode)]);
+    };
+    parse_with_file_opt(parse_options, Some(file_name), source_text)
+}
+
+/// Parse a source buffer without a `FileKey` (e.g. unsaved LSP documents).
+pub fn parse_program_without_file(
+    parse_options: Option<ParseOptions>,
+    content: Result<&str, ()>,
+) -> (ast::Program<Loc, Loc>, Vec<(Loc, ParseError)>) {
+    let Ok(source_text) = content else {
+        let empty = ast::Program {
+            loc: LOC_NONE,
+            statements: Arc::from([]),
+            interpreter: None,
+            comments: None,
+            all_comments: Arc::from([]),
+        };
+        return (empty, vec![(LOC_NONE, ParseError::MalformedUnicode)]);
+    };
+    parse_with_file_opt(parse_options, None, source_text)
+}
+
+fn parse_with_file_opt(
+    parse_options: Option<ParseOptions>,
+    file_name: Option<FileKey>,
+    source_text: &str,
+) -> (ast::Program<Loc, Loc>, Vec<(Loc, ParseError)>) {
+    let source_type = source_type_for_file(file_name.as_ref(), parse_options.as_ref());
+    let comment_mode = parse_options
+        .as_ref()
+        .map_or(FlowCommentSyntaxMode::Recognize, |opts| {
+            to_oxc_comment_syntax_mode(opts.comment_syntax)
+        });
+    let module_ref_prefix = parse_options.and_then(|opts| opts.module_ref_prefix);
+    let oxc_options = OxcParseOptions {
+        preserve_parens: false,
+        flow_comment_syntax: comment_mode,
+        ..OxcParseOptions::default()
+    };
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source_text, source_type)
+        .with_options(oxc_options)
+        .parse();
+    convert_program_with_options(
+        source_text,
+        file_name,
+        &ret.program,
+        &ret.diagnostics,
+        module_ref_prefix,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ops::Deref;
+
+    use flow_oxc_span::Span;
+    use flow_parser::file_key::FileKeyInner;
+    use flow_parser::loc::Position;
+
+    use super::*;
+
+    fn test_file(name: &str) -> FileKey {
+        FileKey::new(FileKeyInner::SourceFile(name.to_owned()))
+    }
+
+    #[test]
+    fn span_converter_handles_ascii_crlf_unicode_and_line_separators() {
+        let src = "abc\r\n日本語\nxy\u{2028}z\rq";
+        let file = test_file("test.js");
+        let conv = SpanConverter::new(src, Some(file.dupe()));
+
+        assert_eq!(conv.position(0), Position { line: 1, column: 0 });
+        assert_eq!(conv.position(3), Position { line: 1, column: 3 });
+        // After \r\n (bytes 3..5), line 2 starts at byte 5
+        assert_eq!(conv.position(5), Position { line: 2, column: 0 });
+        // "日本語" is 9 UTF-8 bytes
+        assert_eq!(conv.position(14), Position { line: 2, column: 9 });
+        // After \n (byte 14), line 3 starts at byte 15
+        assert_eq!(conv.position(15), Position { line: 3, column: 0 });
+        // "xy" is 2 bytes, U+2028 is 3 bytes (17..20)
+        assert_eq!(conv.position(20), Position { line: 4, column: 0 });
+        // "z" is 1 byte (20), \r is 1 byte (21), "q" starts at byte 22
+        assert_eq!(conv.position(22), Position { line: 5, column: 0 });
+
+        let loc = conv.loc(Span::new(5, 14));
+        assert_eq!(loc.source, Some(file));
+        assert_eq!(loc.start, Position { line: 2, column: 0 });
+        assert_eq!(loc.end, Position { line: 2, column: 9 });
+        assert_eq!(conv.slice(Span::new(5, 14)), "日本語");
+    }
+
+    #[test]
+    fn converts_comments_directives_and_hashbang() {
+        let src = "#!/usr/bin/env node\n'use strict';\n// line comment\n/* block */\n";
+        let file = test_file("test.js");
+        let (prog, errors) = parse_program_file(None, file.dupe(), Ok(src));
+        assert!(errors.is_empty(), "unexpected errors: {errors:?}");
+        assert_eq!(
+            prog.interpreter.as_ref().map(|(_, s)| s.as_str()),
+            Some("/usr/bin/env node")
+        );
+        assert_eq!(prog.statements.len(), 1);
+        match prog.statements[0].deref() {
+            ast::statement::StatementInner::Expression { inner, .. } => {
+                assert_eq!(inner.directive.as_deref(), Some("use strict"));
+            }
+            other => panic!("expected directive statement, got {other:?}"),
+        }
+        assert_eq!(prog.all_comments.len(), 2);
+        assert_eq!(prog.all_comments[0].kind, ast::CommentKind::Line);
+        assert_eq!(&*prog.all_comments[0].text, " line comment");
+        assert_eq!(prog.all_comments[1].kind, ast::CommentKind::Block);
+        assert_eq!(&*prog.all_comments[1].text, " block ");
+    }
+
+    #[test]
+    fn converts_literals_and_diagnostics() {
+        let allocator = Allocator::default();
+        let src = "const a = 42; const b = 9007199254740993n; const c = /foo/gi; const d = 'hi';";
+        let ret = Parser::new(&allocator, src, SourceType::mjs()).parse();
+        assert!(ret.diagnostics.is_empty());
+        let spans = SpanConverter::new(src, None);
+
+        // Verify diagnostic conversion on invalid syntax
+        let bad_src = "const = ;";
+        let (_, errs) = parse_program_file(None, test_file("bad.js"), Ok(bad_src));
+        assert!(!errs.is_empty(), "expected syntax error");
+        assert_eq!(errs[0].0.start.line, 1);
+
+        // Verify literal helpers directly
+        if let oxc::Statement::VariableDeclaration(decl) = &ret.program.body[0]
+            && let Some(oxc::Expression::NumericLiteral(num)) = &decl.declarations[0].init
+        {
+            let converted = literal::convert_numeric_literal(&spans, num);
+            assert_eq!(converted.value, 42.0);
+            assert_eq!(converted.raw.as_str(), "42");
+        } else {
+            panic!("expected numeric literal");
+        }
+        if let oxc::Statement::VariableDeclaration(decl) = &ret.program.body[1]
+            && let Some(oxc::Expression::BigIntLiteral(bi)) = &decl.declarations[0].init
+        {
+            let converted = literal::convert_bigint_literal(&spans, bi);
+            assert_eq!(converted.value, Some(9007199254740993));
+            assert_eq!(converted.raw.as_str(), "9007199254740993n");
+        } else {
+            panic!("expected bigint literal");
+        }
+        if let oxc::Statement::VariableDeclaration(decl) = &ret.program.body[2]
+            && let Some(oxc::Expression::RegExpLiteral(re)) = &decl.declarations[0].init
+        {
+            let converted = literal::convert_regexp_literal(&spans, re);
+            assert_eq!(converted.pattern.as_str(), "foo");
+            assert_eq!(converted.flags, "gi");
+            assert_eq!(converted.raw, "/foo/gi");
+        } else {
+            panic!("expected regexp literal");
+        }
+        if let oxc::Statement::VariableDeclaration(decl) = &ret.program.body[3]
+            && let Some(oxc::Expression::StringLiteral(s)) = &decl.declarations[0].init
+        {
+            let converted = literal::convert_string_literal(&spans, s);
+            assert_eq!(converted.value.as_str(), "hi");
+            assert_eq!(converted.raw.as_str(), "'hi'");
+        } else {
+            panic!("expected string literal");
+        }
+    }
+}
