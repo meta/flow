@@ -218,8 +218,11 @@ pub struct EstreeStructAttrs {
     pub flatten: bool,
     pub no_type: bool,
     pub no_parent: bool,
+    pub no_ts_def: bool,
     pub rename: Option<String>,
     pub via: Option<String>,
+    pub ts_alias: Option<String>,
+    pub add_ts_def: Option<String>,
     pub add_fields: Vec<(String, String)>,
     pub field_order: Vec<String>,
 }
@@ -232,6 +235,7 @@ pub struct EstreeFieldAttrs {
     pub from_span: bool,
     pub rename: Option<String>,
     pub via: Option<String>,
+    pub ts_type: Option<String>,
     pub prepend_to: Option<String>,
     pub append_to: Option<String>,
     pub is_ts: bool,
@@ -242,7 +246,10 @@ pub struct EstreeFieldAttrs {
 pub struct EstreeEnumAttrs {
     pub skip: bool,
     pub no_rename_variants: bool,
+    pub no_ts_def: bool,
     pub via: Option<String>,
+    pub ts_alias: Option<String>,
+    pub add_ts_def: Option<String>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -319,6 +326,7 @@ pub struct MetaDef {
     pub name: String,
     pub raw_deser: Option<String>,
     pub raw_deser_inline: bool,
+    pub ts_type: Option<String>,
     pub is_ts: bool,
     pub is_js: bool,
 }
@@ -479,6 +487,7 @@ impl Schema {
                     skip: false,
                     no_rename_variants: true,
                     via: None,
+                    ..EstreeEnumAttrs::default()
                 },
                 own_variants: vec![
                     VariantDef {
@@ -1231,6 +1240,7 @@ fn parse_meta_struct(item: &syn::ItemStruct) -> MetaDef {
         name: item.ident.to_string(),
         raw_deser: None,
         raw_deser_inline: false,
+        ts_type: None,
         is_ts: has_attr(&item.attrs, "ts"),
         is_js: has_attr(&item.attrs, "js_only"),
     };
@@ -1240,6 +1250,7 @@ fn parse_meta_struct(item: &syn::ItemStruct) -> MetaDef {
                 match part {
                     EstreePart::Tag(t) if t == "raw_deser_inline" => def.raw_deser_inline = true,
                     EstreePart::KeyVal(k, v) if k == "raw_deser" => def.raw_deser = Some(v),
+                    EstreePart::KeyVal(k, v) if k == "ts_type" => def.ts_type = Some(v),
                     _ => {}
                 }
             }
@@ -1259,11 +1270,14 @@ fn parse_ast_struct(krate: &str, item: &syn::ItemStruct) -> StructDef {
                         "flatten" => estree.flatten = true,
                         "no_type" => estree.no_type = true,
                         "no_parent" => estree.no_parent = true,
+                        "no_ts_def" => estree.no_ts_def = true,
                         _ => {}
                     },
                     EstreePart::KeyVal(k, v) => match k.as_str() {
                         "rename" => estree.rename = Some(v),
                         "via" => estree.via = Some(v),
+                        "ts_alias" => estree.ts_alias = Some(v),
+                        "add_ts_def" => estree.add_ts_def = Some(v),
                         _ => {}
                     },
                     EstreePart::List(k, items) => match k.as_str() {
@@ -1312,6 +1326,7 @@ fn parse_ast_struct(krate: &str, item: &syn::ItemStruct) -> StructDef {
                                 EstreePart::KeyVal(k, v) => match k.as_str() {
                                     "rename" => f_estree.rename = Some(v),
                                     "via" => f_estree.via = Some(v),
+                                    "ts_type" => f_estree.ts_type = Some(v),
                                     "prepend_to" => f_estree.prepend_to = Some(v),
                                     "append_to" => f_estree.append_to = Some(v),
                                     _ => {}
@@ -1365,9 +1380,15 @@ fn parse_ast_enum(krate: &str, item: &syn::ItemEnum) -> EnumDef {
                     EstreePart::Tag(t) => match t.as_str() {
                         "skip" => estree.skip = true,
                         "no_rename_variants" => estree.no_rename_variants = true,
+                        "no_ts_def" => estree.no_ts_def = true,
                         _ => {}
                     },
-                    EstreePart::KeyVal(k, v) if k == "via" => estree.via = Some(v),
+                    EstreePart::KeyVal(k, v) => match k.as_str() {
+                        "via" => estree.via = Some(v),
+                        "ts_alias" => estree.ts_alias = Some(v),
+                        "add_ts_def" => estree.add_ts_def = Some(v),
+                        _ => {}
+                    },
                     _ => {}
                 }
             }

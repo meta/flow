@@ -103,6 +103,8 @@ const _: () = {
     assert!(align_of::<Option<Expression<'_>>>() == 4);
     assert!(size_of::<Option<FlowDeclareClassExtends<'_>>>() == 8);
     assert!(align_of::<Option<FlowDeclareClassExtends<'_>>>() == 4);
+    assert!(size_of::<Option<FlowEnumExplicitType>>() == 1);
+    assert!(align_of::<Option<FlowEnumExplicitType>>() == 1);
     assert!(size_of::<Option<ForStatementInit<'_>>>() == 8);
     assert!(align_of::<Option<ForStatementInit<'_>>>() == 4);
     assert!(size_of::<Option<Hashbang<'_>>>() == 20);

@@ -10,10 +10,19 @@
   },
   "files": [
     "babel-plugin.js",
+    "oxc-based.js",
+    "oxc-based.d.ts",
     "dist",
     "README.md"
   ],
   "main": "dist/index.js",
+  "typesVersions": {
+    "*": {
+      "oxc-based": [
+        "oxc-based.d.ts"
+      ]
+    }
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/meta/flow.git",

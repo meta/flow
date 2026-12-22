@@ -86,6 +86,22 @@ module.exports = {
       'babel-plugin.js',
     ),
 
+    '^flow-parser/oxc-based$': path.resolve(
+      __dirname,
+      'flow-parser',
+      'dist',
+      'oxc-based',
+      'index.js',
+    ),
+
+    '^flow-parser/oxc-based/(.*)$': path.resolve(
+      __dirname,
+      'flow-parser',
+      'dist',
+      'oxc-based',
+      '$1',
+    ),
+
     // flow-parser
     '.*/FlowParserWASM$': path.resolve(
       __dirname,

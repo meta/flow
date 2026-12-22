@@ -46,6 +46,30 @@ else
   exit 1
 fi
 
+FB_BUILD_OXC_WASM_PARSER="$THIS_DIR/facebook/buildFlowOxcWasmParser.sh"
+OSS_BUILD_OXC_WASM_PARSER="$THIS_DIR/buildFlowOxcParserWasm.sh"
+if [[ -n "${2:-}" ]]; then
+  if [[ ! -f "$2" ]]; then
+    echo "OXC WASM parser path does not exist: $2" 1>&2
+    exit 1
+  fi
+  OXC_WASM_PARSER="$2"
+elif [[ -n "${FLOW_OXC_PARSER_WASM_PATH:-}" ]]; then
+  if [[ ! -f "$FLOW_OXC_PARSER_WASM_PATH" ]]; then
+    echo "FLOW_OXC_PARSER_WASM_PATH does not exist: $FLOW_OXC_PARSER_WASM_PATH" 1>&2
+    exit 1
+  fi
+  OXC_WASM_PARSER="$FLOW_OXC_PARSER_WASM_PATH"
+elif [[ -f "$FB_BUILD_OXC_WASM_PARSER" ]]; then
+  OXC_WASM_PARSER=$("$FB_BUILD_OXC_WASM_PARSER")
+elif [[ -f "$OSS_BUILD_OXC_WASM_PARSER" ]]; then
+  OXC_WASM_PARSER="$THIS_DIR/../flow-parser/dist/flow_oxc_parser.wasm"
+  "$OSS_BUILD_OXC_WASM_PARSER" "$OXC_WASM_PARSER"
+else
+  echo "Failed to get Oxc WASM parser" 1>&2
+  exit 1
+fi
+
 package_src_dir() {
   local package="$1"
   if [[ "$package" == "flow-parser" ]]; then
@@ -162,6 +186,19 @@ for package in "${PACKAGES[@]}"; do
   fi
   yarn babel --config-file="$THIS_DIR/../babel.config.js" "$PACKAGE_DIST_DIR" --out-dir="$PACKAGE_DIST_DIR"
 done
+
+# Compile the TypeScript `flow-parser/oxc-based` runtime, emit `.d.ts` typings,
+# and drop `flow_oxc_parser.wasm` into `flow-parser/dist/` after Babel finishes
+# so `flow-remove-types` / Babel do not reprocess the generated TS/JS outputs.
+node "$THIS_DIR/../node_modules/typescript/bin/tsc" -p "$THIS_DIR/../flow-parser/oxc-based-src/tsconfig.json"
+mkdir -p "$THIS_DIR/../flow-parser/dist/oxc-based/generated"
+cp "$THIS_DIR/../flow-parser/oxc-based-src/generated/"*.js \
+   "$THIS_DIR/../flow-parser/oxc-based-src/generated/"*.d.ts \
+   "$THIS_DIR/../flow-parser/dist/oxc-based/generated/"
+OXC_WASM_DEST="$THIS_DIR/../flow-parser/dist/flow_oxc_parser.wasm"
+if [[ "$OXC_WASM_PARSER" != "$OXC_WASM_DEST" ]]; then
+  cp "$OXC_WASM_PARSER" "$OXC_WASM_DEST"
+fi
 
 # Validate that the generated flow files are sane
 # We don't bother validating the raw-js files as they are validated by babel first

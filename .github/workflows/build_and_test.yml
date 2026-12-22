@@ -195,7 +195,7 @@ jobs:
       uses: dtolnay/rust-toolchain@nightly
       with:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
-        targets: wasm32-unknown-emscripten
+        targets: wasm32-unknown-emscripten, wasm32-unknown-unknown
         components: rust-src
     - name: Install Emscripten
       run: |
@@ -225,6 +225,8 @@ jobs:
         test "$("${EM_BINARYEN_ROOT}/bin/wasm-opt" --version)" = "wasm-opt version ${BINARYEN_VERSION} (version_${BINARYEN_VERSION})"
     - name: Build flow-parser WASM artifact
       run: packages/scripts/buildFlowParserWasm.sh "${RUNNER_TEMP}/flow-parser-wasm.js"
+    - name: Build flow-parser oxc-based WASM artifact
+      run: WASM_OPT="${EM_BINARYEN_ROOT}/bin/wasm-opt" packages/scripts/buildFlowOxcParserWasm.sh "${RUNNER_TEMP}/flow_oxc_parser.wasm"
     - name: Install package dependencies
       working-directory: packages
       run: yarn install --frozen-lockfile
@@ -233,10 +235,12 @@ jobs:
       run: yarn install --frozen-lockfile
     - name: Build packages
       working-directory: packages
-      run: ./scripts/build.sh "${RUNNER_TEMP}/flow-parser-wasm.js"
+      run: ./scripts/build.sh "${RUNNER_TEMP}/flow-parser-wasm.js" "${RUNNER_TEMP}/flow_oxc_parser.wasm"
     - name: Test packages
       working-directory: packages
-      run: yarn test -- --testPathPatterns='flow-parser|babel-plugin-syntax-flow-parser|flow-eslint|flow-transform|flow-api-translator'
+      run: |
+        yarn test -- --testPathPatterns='flow-parser|babel-plugin-syntax-flow-parser|flow-eslint|flow-transform|flow-api-translator'
+        node --test flow-parser/oxc-based-src/test/oxc-based.test.js
     - name: Create package artifact
       run: |
         mkdir -p \

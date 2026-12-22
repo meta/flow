@@ -36,18 +36,8 @@ pub struct DeserVariant {
 pub const VARIANTS: &[DeserVariant] = &[
     DeserVariant {
         is_ts: true,
-        range: false,
-        filename: "deserialize_ts.js",
-    },
-    DeserVariant {
-        is_ts: true,
         range: true,
         filename: "deserialize_ts_range.js",
-    },
-    DeserVariant {
-        is_ts: false,
-        range: false,
-        filename: "deserialize_js.js",
     },
     DeserVariant {
         is_ts: false,
@@ -203,10 +193,10 @@ fn generate_deserializer(schema: &Schema, variant: DeserVariant) -> (String, BTr
          let sourceStartPos = 0, sourceEndPos = 0, firstNonAsciiPos = 0;\n\n\
          const { fromCharCode } = String;\n\
          const hasBuffer = typeof Buffer === 'function';\n\
-         const utf8Slice = hasBuffer ? Buffer.prototype.utf8Slice : null;\n\
-         const latin1Slice = hasBuffer ? Buffer.prototype.latin1Slice : null;\n\
-         const textDecoder = hasBuffer ? null : new TextDecoder('utf-8');\n\
-         const latin1Decoder = hasBuffer ? null : new TextDecoder('latin1');\n\n\
+         const utf8Slice = hasBuffer && typeof Buffer.prototype.utf8Slice === 'function' ? Buffer.prototype.utf8Slice : null;\n\
+         const latin1Slice = hasBuffer && typeof Buffer.prototype.latin1Slice === 'function' ? Buffer.prototype.latin1Slice : null;\n\
+         const textDecoder = utf8Slice !== null ? null : new TextDecoder('utf-8');\n\
+         const latin1Decoder = latin1Slice !== null ? null : new TextDecoder('latin1');\n\n\
          function decodeUtf8(buf, start, end) {\n\
          \x20 if (utf8Slice !== null) return utf8Slice.call(buf, start, end);\n\
          \x20 return textDecoder.decode(buf.subarray(start, end));\n\
@@ -369,6 +359,17 @@ fn emit_struct(ctx: &mut EmitCtx<'_>, sdef: &StructDef, out: &mut String) {
     if !sdef.estree.no_type && !fields.contains_key("type") {
         let type_name = sdef.estree.rename.as_deref().unwrap_or(&sdef.name);
         fields.shift_insert(0, "type".to_string(), format!("'{type_name}'"));
+    }
+
+    // Surface Flow's `enum E of <type>` explicit type (`explicit_type` is `#[estree(skip)]` in
+    // `flow_oxc_ast`, but needed by `Transforms.transformEnumSyntax` to distinguish symbol enums).
+    if sdef.name == "TSEnumBody" && ctx.variant.is_ts
+        && let Some(explicit_field) = sdef.fields.iter().find(|f| f.name == "explicit_type")
+    {
+        ctx.register_type(&explicit_field.ty);
+        let f_fn = explicit_field.ty.deser_fn_name();
+        let pos = pos_expr(explicit_field.offset_32);
+        fields.insert("explicitType".to_string(), format!("{f_fn}({pos})"));
     }
 
     // Hoist any fields referenced by `THIS.<field>` or needed by `range: [start, end]`.
@@ -1053,7 +1054,7 @@ fn generate_visitor_keys(schema: &Schema) -> String {
         }
     }
 
-    // Special ESTree node shapes synthesized by converters (`TSModuleDeclaration`, `TSParameterProperty`, `JSXIdentifier`).
+    // Special ESTree node shapes synthesized by converters or JS compatibility adapters.
     keys.entry("TSModuleDeclaration".to_string())
         .or_default()
         .extend(["id".to_string(), "attributes".to_string(), "body".to_string()]);
@@ -1062,6 +1063,26 @@ fn generate_visitor_keys(schema: &Schema) -> String {
         .extend(["decorators".to_string(), "parameter".to_string()]);
     keys.entry("RestElement".to_string()).or_default();
     keys.entry("AssignmentPattern".to_string()).or_default();
+    keys.entry("File".to_string())
+        .or_default()
+        .push("program".to_string());
+    keys.entry("InterpreterDirective".to_string()).or_default();
+    keys.entry("ExportNamespaceSpecifier".to_string())
+        .or_default()
+        .push("exported".to_string());
+    let prog_keys = keys.entry("Program".to_string()).or_default();
+    prog_keys.retain(|k| k != "hashbang");
+    prog_keys.push("interpreter".to_string());
+    keys.entry("OptionalCallExpression".to_string())
+        .or_default()
+        .extend([
+            "callee".to_string(),
+            "typeArguments".to_string(),
+            "arguments".to_string(),
+        ]);
+    keys.entry("OptionalMemberExpression".to_string())
+        .or_default()
+        .extend(["object".to_string(), "property".to_string()]);
 
     // Deduplicate while preserving insertion order.
     for list in keys.values_mut() {
@@ -1084,7 +1105,7 @@ fn generate_visitor_keys(schema: &Schema) -> String {
         )
         .expect("writing to String cannot fail");
     }
-    out.push_str("});\n\nmodule.exports = visitorKeys;\n");
+    out.push_str("});\n\nmodule.exports = { visitorKeys };\n");
     out
 }
 

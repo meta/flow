@@ -1488,12 +1488,7 @@ dependencies = [
  "flow_oxc_span",
  "flow_oxc_str",
  "flow_oxc_syntax",
- "indexmap",
- "proc-macro2",
- "quote",
- "regex",
  "rustc-hash",
- "syn 3.0.10",
 ]
 
 [[package]]
