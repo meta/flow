@@ -30,7 +30,6 @@ use flow_env_builder::env_api::EnvInfo;
 use flow_env_builder::env_api::EnvInvariantFailure;
 use flow_env_builder::env_api::EnvKey;
 use flow_env_builder::env_api::EnvMap;
-use flow_env_builder::env_api::EnvSet;
 use flow_env_builder::env_api::Refinement;
 use flow_env_builder::env_api::RefinementKind;
 use flow_env_builder::env_api::Values;
@@ -4868,62 +4867,44 @@ pub fn build_ordering<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
     let providers = &env.providers;
 
     let graph = build_graph::<A, B, Cx, F>(cx, autocomplete_hooks, env, map)?;
-    let order_graph: EnvMap<ALoc, EnvSet<ALoc>> = {
-        let mut result = EnvMap::empty();
-        for (k, deps) in graph.iter() {
-            let mut set = EnvSet::empty();
-            for key in deps.keys() {
-                set.insert(key.dupe());
-            }
-            result.insert(k.dupe(), set);
-        }
-        result
-    };
-    let roots: EnvSet<ALoc> = {
-        let mut set = EnvSet::empty();
-        for key in order_graph.keys() {
-            set.insert(key.dupe());
-        }
-        set
-    };
-
-    let tarjan_graph: BTreeMap<EnvKey<ALoc>, BTreeSet<EnvKey<ALoc>>> = order_graph
-        .iter()
-        .map(|(k, v)| (k.dupe(), v.iter().cloned().collect()))
+    let keys: Vec<&EnvKey<ALoc>> = graph.keys().collect();
+    // Edges as indices into `keys`. A dependency outside `keys` is a missing root.
+    let edges: Result<BTreeMap<usize, BTreeSet<usize>>, usize> = graph
+        .values()
+        .enumerate()
+        .map(|(i, deps)| {
+            let deps: Result<BTreeSet<usize>, usize> =
+                deps.keys().map(|k| keys.binary_search(&k)).collect();
+            deps.map(|deps| (i, deps))
+        })
         .collect();
-    let tarjan_graph = Graph::of_map(tarjan_graph);
-
-    // The topsort returns components in reverse topological order, so we reverse to get
-    // dependencies before dependents.
-    let mut sort_result: Vec<Vec1<EnvKey<ALoc>>> = topsort(roots.iter().duped(), &tarjan_graph);
-    sort_result.reverse();
-    let all_deps: EnvSet<ALoc> = {
-        let mut set = EnvSet::empty();
-        for deps in order_graph.values() {
-            for key in deps.iter() {
-                set.insert(key.dupe());
-            }
-        }
-        set
-    };
-    let missing_roots: Vec<ALoc> = all_deps
-        .iter()
-        .filter(|l| !roots.contains(l))
-        .map(|l| l.loc.dupe())
-        .collect();
-    if !missing_roots.is_empty() {
-        let all: Vec<ALoc> = all_deps.iter().map(|l| l.loc.dupe()).collect();
-        let roots_locs: Vec<ALoc> = roots.iter().map(|l| l.loc.dupe()).collect();
-        let error_loc = missing_roots[0].dupe();
+    let Ok(edges) = edges else {
+        let all_deps: BTreeSet<&EnvKey<ALoc>> =
+            graph.values().flat_map(|deps| deps.keys()).collect();
+        let missing_roots: Vec<ALoc> = all_deps
+            .iter()
+            .filter(|k| !graph.contains_key(**k))
+            .map(|k| k.loc.dupe())
+            .collect();
+        let all: Vec<ALoc> = all_deps.iter().map(|k| k.loc.dupe()).collect();
+        let roots: Vec<ALoc> = keys.iter().map(|k| k.loc.dupe()).collect();
         return Err(Box::new(ErrorMessage::EInternal(Box::new((
-            error_loc,
+            missing_roots[0].dupe(),
             InternalError::EnvInvariant(EnvInvariantFailure::NameDefOrderingFailure {
                 all,
                 missing_roots,
-                roots: roots_locs,
+                roots,
             }),
         )))));
-    }
+    };
+
+    // The topsort returns components in reverse topological order, so we reverse to get
+    // dependencies before dependents.
+    let mut sort_result: Vec<Vec1<EnvKey<ALoc>>> = topsort(0..keys.len(), &Graph::of_map(edges))
+        .into_iter()
+        .map(|component| component.mapped(|i| keys[i].dupe()))
+        .collect();
+    sort_result.reverse();
 
     let mut results: Vec<OrderingResult> = Vec::new();
     for component in sort_result {
@@ -4944,12 +4925,11 @@ pub fn build_ordering<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
         let element_of_loc =
             |key: &EnvKey<ALoc>| -> std::result::Result<Element, Box<ErrorMessage<ALoc>>> {
                 let (def, _, _, reason, definition_kind) = env_map_find(key, map)?;
-                let self_deps = env_map_find(key, &order_graph)?;
-                if self_deps.contains(key) {
+                let depends = env_map_find(key, &graph)?;
+                if depends.contains_key(key) {
                     if recursively_resolvable(def) {
                         Ok(Element::Resolvable(key.dupe()))
                     } else {
-                        let depends = env_map_find(key, &graph)?;
                         let self_recursion = env_map_find(key, depends)?;
                         let recursion: Vec<ALoc> =
                             self_recursion.iter().map(|l| l.dupe()).collect();
@@ -5007,7 +4987,7 @@ pub fn build_ordering<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
                 // BFS search
                 fn shortest_cycle(
                     targ: &EnvKey<ALoc>,
-                    order_graph: &EnvMap<ALoc, EnvSet<ALoc>>,
+                    graph: &EnvMap<ALoc, EnvMap<ALoc, Vec1<ALoc>>>,
                 ) -> Option<Vec<EnvKey<ALoc>>> {
                     let mut seen: BTreeSet<EnvKey<ALoc>> = BTreeSet::new();
                     let mut parents: BTreeMap<EnvKey<ALoc>, EnvKey<ALoc>> = BTreeMap::new();
@@ -5016,11 +4996,11 @@ pub fn build_ordering<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
 
                     // BFS loop
                     while let Some(cur) = q.pop_front() {
-                        let adj = match order_graph.get(&cur) {
+                        let adj = match graph.get(&cur) {
                             Some(adj) => adj,
                             None => continue,
                         };
-                        if adj.contains(targ) {
+                        if adj.contains_key(targ) {
                             fn path(
                                 x: EnvKey<ALoc>,
                                 parents: &BTreeMap<EnvKey<ALoc>, EnvKey<ALoc>>,
@@ -5039,7 +5019,7 @@ pub fn build_ordering<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
                             return Some(cycle);
                         } else {
                             seen.insert(cur.dupe());
-                            for next in adj.iter() {
+                            for next in adj.keys() {
                                 if !seen.contains(next) {
                                     q.push_back(next.dupe());
                                     parents.insert(next.dupe(), cur.dupe());
@@ -5054,7 +5034,7 @@ pub fn build_ordering<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
                 for payload in &component_list {
                     if let Some((def, _, _, _, _)) = map.get(payload) {
                         if !recursively_resolvable(def) {
-                            if let Some(cycle) = shortest_cycle(payload, &order_graph) {
+                            if let Some(cycle) = shortest_cycle(payload, &graph) {
                                 for elt in cycle {
                                     cycle_elts.insert(elt);
                                 }
