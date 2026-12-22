@@ -217,7 +217,7 @@ mod token_handlers {
         };
     }
 
-    token_handlers!(fresh: AMP, ATR, CRT, EXL, PIP, PLS, PRC, QST);
+    token_handlers!(fresh: AMP, CRT, EXL, PIP, PLS, PRC, QST);
 
     token_handlers!(zero: ZER);
 
@@ -228,7 +228,7 @@ mod token_handlers {
     );
 
     token_handlers!(
-        general: ERR, ESC, HAS, ISP, SLH, SPS, TPL, UER, UNI,
+        general: ATR, ERR, ESC, HAS, ISP, SLH, SPS, TPL, UER, UNI,
     );
 
     // `A..=Z`, `h`, `j`, `q`, `x`, `z`, `_`, `$`: no keyword starts with these bytes.
