@@ -189,7 +189,7 @@ impl<'a> Converter<'a> {
                     result_out: loc,
                 }),
             },
-            oxc::Expression::CallExpression(call) => self.convert_call_expression(call, false),
+            oxc::Expression::CallExpression(call) => self.convert_call_expression(call, false).0,
             oxc::Expression::NewExpression(new_expr) => expr::ExpressionInner::New {
                 loc,
                 inner: Arc::new(expr::New {
@@ -604,25 +604,47 @@ impl<'a> Converter<'a> {
         }
     }
 
+    fn convert_chain_base(
+        &self,
+        e: &oxc::Expression<'_>,
+        optional: bool,
+        in_chain: bool,
+    ) -> (expr::Expression<Loc, Loc>, bool, Option<Loc>) {
+        if !in_chain {
+            return (self.convert_expression(e), false, None);
+        }
+        if !optional && let oxc::Expression::TSNonNullExpression(nn) = e {
+            let (inner, inner_has_optional) = self.convert_expr_in_chain(&nn.expression);
+            if inner_has_optional {
+                return (
+                    inner,
+                    true,
+                    Some(self.spans.point_loc(nn.span.end.saturating_sub(1))),
+                );
+            }
+            let loc = self.spans.loc(nn.span);
+            let unary = expr::Expression::new(expr::ExpressionInner::Unary {
+                loc,
+                inner: Arc::new(expr::Unary {
+                    operator: expr::UnaryOperator::Nonnull,
+                    argument: inner,
+                    comments: None,
+                }),
+            });
+            return (unary, false, None);
+        }
+        let (base, base_has_optional) = self.convert_expr_in_chain(e);
+        (base, base_has_optional, None)
+    }
+
     fn convert_call_expression(
         &self,
         call: &oxc::CallExpression<'_>,
         in_chain: bool,
-    ) -> expr::ExpressionInner<Loc, Loc> {
+    ) -> (expr::ExpressionInner<Loc, Loc>, bool) {
         let loc = self.spans.loc(call.span);
-        let (callee, assert_nonnull_loc) = if in_chain
-            && !call.optional
-            && let oxc::Expression::TSNonNullExpression(nn) = &call.callee
-        {
-            (
-                self.convert_expr_in_chain(&nn.expression),
-                Some(self.spans.point_loc(nn.span.end.saturating_sub(1))),
-            )
-        } else if in_chain {
-            (self.convert_expr_in_chain(&call.callee), None)
-        } else {
-            (self.convert_expression(&call.callee), None)
-        };
+        let (callee, callee_has_optional, assert_nonnull_loc) =
+            self.convert_chain_base(&call.callee, call.optional, in_chain);
         let call_node = expr::Call {
             callee,
             targs: call
@@ -632,7 +654,7 @@ impl<'a> Converter<'a> {
             arguments: self.convert_arg_list(call.span, &call.arguments),
             comments: None,
         };
-        if in_chain || call.optional {
+        if call.optional || callee_has_optional {
             let optional = if call.optional {
                 expr::OptionalCallKind::Optional
             } else if let Some(assertion_loc) = assert_nonnull_loc {
@@ -640,26 +662,32 @@ impl<'a> Converter<'a> {
             } else {
                 expr::OptionalCallKind::NonOptional
             };
-            expr::ExpressionInner::OptionalCall {
-                loc: loc.dupe(),
-                inner: Arc::new(expr::OptionalCall {
-                    call: call_node,
-                    filtered_out: loc,
-                    optional,
-                }),
-            }
+            (
+                expr::ExpressionInner::OptionalCall {
+                    loc: loc.dupe(),
+                    inner: Arc::new(expr::OptionalCall {
+                        call: call_node,
+                        filtered_out: loc,
+                        optional,
+                    }),
+                },
+                true,
+            )
         } else {
-            expr::ExpressionInner::Call {
-                loc,
-                inner: Arc::new(call_node),
-            }
+            (
+                expr::ExpressionInner::Call {
+                    loc,
+                    inner: Arc::new(call_node),
+                },
+                false,
+            )
         }
     }
 
     fn convert_chain_element(&self, elem: &oxc::ChainElement<'_>) -> expr::Expression<Loc, Loc> {
         match elem {
             oxc::ChainElement::CallExpression(call) => {
-                expr::Expression::new(self.convert_call_expression(call, true))
+                expr::Expression::new(self.convert_call_expression(call, true).0)
             }
             oxc::ChainElement::TSNonNullExpression(nn) => {
                 let loc = self.spans.loc(nn.span);
@@ -667,27 +695,28 @@ impl<'a> Converter<'a> {
                     loc,
                     inner: Arc::new(expr::Unary {
                         operator: expr::UnaryOperator::Nonnull,
-                        argument: self.convert_expr_in_chain(&nn.expression),
+                        argument: self.convert_expr_in_chain(&nn.expression).0,
                         comments: None,
                     }),
                 })
             }
             oxc::ChainElement::ComputedMemberExpression(m) => {
-                self.convert_computed_member_inner(m, true)
+                self.convert_computed_member_inner(m, true).0
             }
             oxc::ChainElement::StaticMemberExpression(m) => {
-                self.convert_static_member_inner(m, true)
+                self.convert_static_member_inner(m, true).0
             }
             oxc::ChainElement::PrivateFieldExpression(m) => {
-                self.convert_private_field_inner(m, true)
+                self.convert_private_field_inner(m, true).0
             }
         }
     }
 
-    fn convert_expr_in_chain(&self, e: &oxc::Expression<'_>) -> expr::Expression<Loc, Loc> {
+    fn convert_expr_in_chain(&self, e: &oxc::Expression<'_>) -> (expr::Expression<Loc, Loc>, bool) {
         match e {
             oxc::Expression::CallExpression(call) => {
-                expr::Expression::new(self.convert_call_expression(call, true))
+                let (inner, has_optional) = self.convert_call_expression(call, true);
+                (expr::Expression::new(inner), has_optional)
             }
             oxc::Expression::ComputedMemberExpression(m) => {
                 self.convert_computed_member_inner(m, true)
@@ -696,16 +725,20 @@ impl<'a> Converter<'a> {
             oxc::Expression::PrivateFieldExpression(m) => self.convert_private_field_inner(m, true),
             oxc::Expression::TSNonNullExpression(nn) => {
                 let loc = self.spans.loc(nn.span);
-                expr::Expression::new(expr::ExpressionInner::Unary {
-                    loc,
-                    inner: Arc::new(expr::Unary {
-                        operator: expr::UnaryOperator::Nonnull,
-                        argument: self.convert_expr_in_chain(&nn.expression),
-                        comments: None,
+                let (argument, has_optional) = self.convert_expr_in_chain(&nn.expression);
+                (
+                    expr::Expression::new(expr::ExpressionInner::Unary {
+                        loc,
+                        inner: Arc::new(expr::Unary {
+                            operator: expr::UnaryOperator::Nonnull,
+                            argument,
+                            comments: None,
+                        }),
                     }),
-                })
+                    has_optional,
+                )
             }
-            other => self.convert_expression(other),
+            other => (self.convert_expression(other), false),
         }
     }
 
@@ -713,28 +746,17 @@ impl<'a> Converter<'a> {
         &self,
         m: &oxc::ComputedMemberExpression<'_>,
     ) -> expr::Expression<Loc, Loc> {
-        self.convert_computed_member_inner(m, false)
+        self.convert_computed_member_inner(m, false).0
     }
 
     fn convert_computed_member_inner(
         &self,
         m: &oxc::ComputedMemberExpression<'_>,
         in_chain: bool,
-    ) -> expr::Expression<Loc, Loc> {
+    ) -> (expr::Expression<Loc, Loc>, bool) {
         let loc = self.spans.loc(m.span);
-        let (object, assert_nonnull_loc) = if in_chain
-            && !m.optional
-            && let oxc::Expression::TSNonNullExpression(nn) = &m.object
-        {
-            (
-                self.convert_expr_in_chain(&nn.expression),
-                Some(self.spans.point_loc(nn.span.end.saturating_sub(1))),
-            )
-        } else if in_chain {
-            (self.convert_expr_in_chain(&m.object), None)
-        } else {
-            (self.convert_expression(&m.object), None)
-        };
+        let (object, obj_has_optional, assert_nonnull_loc) =
+            self.convert_chain_base(&m.object, m.optional, in_chain);
         let member = expr::Member {
             object,
             property: expr::member::Property::PropertyExpression(
@@ -742,35 +764,30 @@ impl<'a> Converter<'a> {
             ),
             comments: None,
         };
-        self.wrap_member(loc, member, m.optional, in_chain, assert_nonnull_loc)
+        self.wrap_member(
+            loc,
+            member,
+            m.optional,
+            obj_has_optional,
+            assert_nonnull_loc,
+        )
     }
 
     pub fn convert_static_member(
         &self,
         m: &oxc::StaticMemberExpression<'_>,
     ) -> expr::Expression<Loc, Loc> {
-        self.convert_static_member_inner(m, false)
+        self.convert_static_member_inner(m, false).0
     }
 
     fn convert_static_member_inner(
         &self,
         m: &oxc::StaticMemberExpression<'_>,
         in_chain: bool,
-    ) -> expr::Expression<Loc, Loc> {
+    ) -> (expr::Expression<Loc, Loc>, bool) {
         let loc = self.spans.loc(m.span);
-        let (object, assert_nonnull_loc) = if in_chain
-            && !m.optional
-            && let oxc::Expression::TSNonNullExpression(nn) = &m.object
-        {
-            (
-                self.convert_expr_in_chain(&nn.expression),
-                Some(self.spans.point_loc(nn.span.end.saturating_sub(1))),
-            )
-        } else if in_chain {
-            (self.convert_expr_in_chain(&m.object), None)
-        } else {
-            (self.convert_expression(&m.object), None)
-        };
+        let (object, obj_has_optional, assert_nonnull_loc) =
+            self.convert_chain_base(&m.object, m.optional, in_chain);
         let member = expr::Member {
             object,
             property: expr::member::Property::PropertyIdentifier(literal::convert_identifier_name(
@@ -779,35 +796,30 @@ impl<'a> Converter<'a> {
             )),
             comments: None,
         };
-        self.wrap_member(loc, member, m.optional, in_chain, assert_nonnull_loc)
+        self.wrap_member(
+            loc,
+            member,
+            m.optional,
+            obj_has_optional,
+            assert_nonnull_loc,
+        )
     }
 
     pub fn convert_private_field(
         &self,
         m: &oxc::PrivateFieldExpression<'_>,
     ) -> expr::Expression<Loc, Loc> {
-        self.convert_private_field_inner(m, false)
+        self.convert_private_field_inner(m, false).0
     }
 
     fn convert_private_field_inner(
         &self,
         m: &oxc::PrivateFieldExpression<'_>,
         in_chain: bool,
-    ) -> expr::Expression<Loc, Loc> {
+    ) -> (expr::Expression<Loc, Loc>, bool) {
         let loc = self.spans.loc(m.span);
-        let (object, assert_nonnull_loc) = if in_chain
-            && !m.optional
-            && let oxc::Expression::TSNonNullExpression(nn) = &m.object
-        {
-            (
-                self.convert_expr_in_chain(&nn.expression),
-                Some(self.spans.point_loc(nn.span.end.saturating_sub(1))),
-            )
-        } else if in_chain {
-            (self.convert_expr_in_chain(&m.object), None)
-        } else {
-            (self.convert_expression(&m.object), None)
-        };
+        let (object, obj_has_optional, assert_nonnull_loc) =
+            self.convert_chain_base(&m.object, m.optional, in_chain);
         let member = expr::Member {
             object,
             property: expr::member::Property::PropertyPrivateName(
@@ -815,7 +827,13 @@ impl<'a> Converter<'a> {
             ),
             comments: None,
         };
-        self.wrap_member(loc, member, m.optional, in_chain, assert_nonnull_loc)
+        self.wrap_member(
+            loc,
+            member,
+            m.optional,
+            obj_has_optional,
+            assert_nonnull_loc,
+        )
     }
 
     fn wrap_member(
@@ -823,10 +841,10 @@ impl<'a> Converter<'a> {
         loc: Loc,
         member: expr::Member<Loc, Loc>,
         optional: bool,
-        in_chain: bool,
+        base_has_optional: bool,
         assert_nonnull_loc: Option<Loc>,
-    ) -> expr::Expression<Loc, Loc> {
-        if in_chain || optional {
+    ) -> (expr::Expression<Loc, Loc>, bool) {
+        if optional || base_has_optional {
             let opt_kind = if optional {
                 expr::OptionalMemberKind::Optional
             } else if let Some(assertion_loc) = assert_nonnull_loc {
@@ -834,19 +852,25 @@ impl<'a> Converter<'a> {
             } else {
                 expr::OptionalMemberKind::NonOptional
             };
-            expr::Expression::new(expr::ExpressionInner::OptionalMember {
-                loc: loc.dupe(),
-                inner: Arc::new(expr::OptionalMember {
-                    member,
-                    filtered_out: loc,
-                    optional: opt_kind,
+            (
+                expr::Expression::new(expr::ExpressionInner::OptionalMember {
+                    loc: loc.dupe(),
+                    inner: Arc::new(expr::OptionalMember {
+                        member,
+                        filtered_out: loc,
+                        optional: opt_kind,
+                    }),
                 }),
-            })
+                true,
+            )
         } else {
-            expr::Expression::new(expr::ExpressionInner::Member {
-                loc,
-                inner: Arc::new(member),
-            })
+            (
+                expr::Expression::new(expr::ExpressionInner::Member {
+                    loc,
+                    inner: Arc::new(member),
+                }),
+                false,
+            )
         }
     }
 }
@@ -1015,6 +1039,84 @@ mod tests {
         assert!(matches!(
             parse_flow_expr("<T>(x: T, { y }: Obj, ...rest: Array<T>): T => x;").deref(),
             expr::ExpressionInner::ArrowFunction { .. }
+        ));
+    }
+
+    #[test]
+    fn optional_chain_keeps_prefix_before_first_optional_non_optional() {
+        // `Object.entries(x).find(f)?.[1]` -> `OptionalMember(Call(Member(Call(Member(Object, entries), x), find), f), 1)`
+        let e = parse_flow_expr("Object.entries(x).find(f)?.[1];");
+        let expr::ExpressionInner::OptionalMember { inner: opt, .. } = e.deref() else {
+            panic!("expected outer OptionalMember");
+        };
+        assert_eq!(opt.optional, expr::OptionalMemberKind::Optional);
+        let expr::ExpressionInner::Call {
+            inner: find_call, ..
+        } = opt.member.object.deref()
+        else {
+            panic!(
+                "expected plain Call before `?.`, got: {:?}",
+                opt.member.object
+            );
+        };
+        let expr::ExpressionInner::Member {
+            inner: find_mem, ..
+        } = find_call.callee.deref()
+        else {
+            panic!("expected plain Member `.find`");
+        };
+        let expr::ExpressionInner::Call {
+            inner: entries_call,
+            ..
+        } = find_mem.object.deref()
+        else {
+            panic!("expected plain Call `Object.entries(x)`");
+        };
+        assert!(matches!(
+            entries_call.callee.deref(),
+            expr::ExpressionInner::Member { .. }
+        ));
+
+        // Non-null assertion before `?.` stays `Unary(Nonnull)` inside plain `Member`.
+        let e = parse_flow_expr("a!.b?.c;");
+        let expr::ExpressionInner::OptionalMember { inner: opt_c, .. } = e.deref() else {
+            panic!("expected OptionalMember `?.c`");
+        };
+        let expr::ExpressionInner::Member { inner: mem_b, .. } = opt_c.member.object.deref() else {
+            panic!("expected plain Member `a!.b`");
+        };
+        assert!(matches!(
+            mem_b.object.deref(),
+            expr::ExpressionInner::Unary { inner, .. }
+                if inner.operator == expr::UnaryOperator::Nonnull
+        ));
+
+        // Non-null assertion after `?.` stays `OptionalMemberKind::AssertNonnull`.
+        let e = parse_flow_expr("a?.b!.c;");
+        let expr::ExpressionInner::OptionalMember { inner: opt_c, .. } = e.deref() else {
+            panic!("expected OptionalMember `!.c`");
+        };
+        assert!(matches!(
+            opt_c.optional,
+            expr::OptionalMemberKind::AssertNonnull { .. }
+        ));
+        assert!(matches!(
+            opt_c.member.object.deref(),
+            expr::ExpressionInner::OptionalMember { inner, .. }
+                if inner.optional == expr::OptionalMemberKind::Optional
+        ));
+
+        // Parenthesized optional chain does not bleed into following `.c` before `?.d`.
+        let e = parse_flow_expr("(a?.b).c?.d;");
+        let expr::ExpressionInner::OptionalMember { inner: opt_d, .. } = e.deref() else {
+            panic!("expected OptionalMember `?.d`");
+        };
+        let expr::ExpressionInner::Member { inner: mem_c, .. } = opt_d.member.object.deref() else {
+            panic!("expected plain Member `(a?.b).c`");
+        };
+        assert!(matches!(
+            mem_c.object.deref(),
+            expr::ExpressionInner::OptionalMember { .. }
         ));
     }
 }
