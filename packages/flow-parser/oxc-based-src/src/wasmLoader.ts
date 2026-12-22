@@ -69,21 +69,41 @@ type DeserializerFn = (
 const hasBuffer = typeof Buffer === 'function';
 const textEncoder: TextEncoder | null = hasBuffer ? null : new TextEncoder();
 
-// Lazy-loaded specialized range deserializers (`ts` vs `js`).
-const deserializers: [DeserializerFn | null, DeserializerFn | null] = [null, null];
+// Eagerly load the inline base64 WASM bundle (matching `FlowParserWASM.js`),
+// so `parse()` never calls `fs.readFileSync` and works when callers mock `fs`.
+let inlineWasmBase64: string | null = null;
+try {
+  const loaded = require('../../FlowOxcParserWASM.js') as unknown;
+  if (typeof loaded === 'string' && loaded.length > 0) {
+    inlineWasmBase64 = loaded;
+  }
+} catch {
+  // Inline bundle may be absent when running with an explicit `.wasm` path.
+}
+
+function decodeBase64(base64: string): Uint8Array {
+  if (hasBuffer) {
+    return Buffer.from(base64, 'base64');
+  }
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+// Eagerly load the specialized range deserializers (`ts` vs `js`) so `parse()`
+// never triggers `require()` / `fs.readFileSync` when callers mock `fs`.
+const tsDeserializer = (
+  require('../generated/deserialize_ts_range.js') as { deserialize: DeserializerFn }
+).deserialize;
+const jsDeserializer = (
+  require('../generated/deserialize_js_range.js') as { deserialize: DeserializerFn }
+).deserialize;
 
 function getDeserializer(isTs: boolean): DeserializerFn {
-  const idx = isTs ? 0 : 1;
-  let fn = deserializers[idx];
-  if (fn === null) {
-    const mod = (
-      isTs
-        ? require('../generated/deserialize_ts_range.js')
-        : require('../generated/deserialize_js_range.js')
-    ) as { deserialize: DeserializerFn };
-    fn = deserializers[idx] = mod.deserialize;
-  }
-  return fn;
+  return isTs ? tsDeserializer : jsDeserializer;
 }
 
 let compiledModule: WebAssembly.Module | null = null;
@@ -129,7 +149,13 @@ function toWasmBytes(
   if (wasmInput instanceof ArrayBuffer) {
     return new Uint8Array(wasmInput);
   }
-  return readWasmBytesFromFs(wasmInput);
+  if (typeof wasmInput === 'string' || process.env.FLOW_OXC_PARSER_WASM_PATH) {
+    return readWasmBytesFromFs(wasmInput);
+  }
+  if (inlineWasmBase64 !== null) {
+    return decodeBase64(inlineWasmBase64);
+  }
+  return readWasmBytesFromFs();
 }
 
 function installInstance(mod: WebAssembly.Module, instance: WebAssembly.Instance): void {

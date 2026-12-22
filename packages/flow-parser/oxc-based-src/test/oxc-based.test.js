@@ -615,4 +615,41 @@ match (res) {
     assert.equal(bigAst.body[19999].declaration.id.name, 'fn_19999');
     assert.equal(bigAst.body[19999].loc.start.line, 20001);
   });
+
+  it('initializes WASM without calling fs.readFileSync (safe when fs is mocked)', () => {
+    const fs = require('node:fs');
+    const loaderPath = require.resolve('../../dist/oxc-based/src/wasmLoader.js');
+    const savedCache = require.cache[loaderPath];
+    delete require.cache[loaderPath];
+    // Load a fresh wasmLoader instance (uninitialized WASM), then mock fs.readFileSync
+    // before the first parse call — mirroring Jest tests that mock `fs` after module load.
+    const freshLoader = require(loaderPath);
+
+    const origReadFileSync = fs.readFileSync;
+    fs.readFileSync = () => {
+      throw new Error('fs.readFileSync must not be called for default inline WASM');
+    };
+    try {
+      const flowRes = freshLoader.parseRawInternal('test.js', 'const x: number = 1;', {
+        flow: 'all',
+        sourceType: 'module',
+      });
+      assert.equal(flowRes.fatalError, false);
+      assert.equal(flowRes.data.errors.length, 0);
+
+      const jsRes = freshLoader.parseRawInternal('test.js', 'const x = 1;', {
+        flow: 'require-pragma',
+        sourceType: 'module',
+      });
+      assert.equal(jsRes.fatalError, false);
+      assert.equal(jsRes.data.errors.length, 0);
+    } finally {
+      fs.readFileSync = origReadFileSync;
+      if (savedCache) {
+        require.cache[loaderPath] = savedCache;
+      } else {
+        delete require.cache[loaderPath];
+      }
+    }
+  });
 });

@@ -63,7 +63,8 @@ elif [[ -n "${FLOW_OXC_PARSER_WASM_PATH:-}" ]]; then
 elif [[ -f "$FB_BUILD_OXC_WASM_PARSER" ]]; then
   OXC_WASM_PARSER=$("$FB_BUILD_OXC_WASM_PARSER")
 elif [[ -f "$OSS_BUILD_OXC_WASM_PARSER" ]]; then
-  OXC_WASM_PARSER="$THIS_DIR/../flow-parser/dist/flow_oxc_parser.wasm"
+  OXC_WASM_TMP="$(mktemp "${TMPDIR:-/tmp}/flow_oxc_parser.XXXXXX.wasm")"
+  OXC_WASM_PARSER="$OXC_WASM_TMP"
   "$OSS_BUILD_OXC_WASM_PARSER" "$OXC_WASM_PARSER"
 else
   echo "Failed to get Oxc WASM parser" 1>&2
@@ -188,16 +189,16 @@ for package in "${PACKAGES[@]}"; do
 done
 
 # Compile the TypeScript `flow-parser/oxc-based` runtime, emit `.d.ts` typings,
-# and drop `flow_oxc_parser.wasm` into `flow-parser/dist/` after Babel finishes
-# so `flow-remove-types` / Babel do not reprocess the generated TS/JS outputs.
+# and generate the inline-WASM JS bundle `FlowOxcParserWASM.js` after Babel
+# finishes so `flow-remove-types` / Babel do not reprocess the generated outputs.
 node "$THIS_DIR/../node_modules/typescript/bin/tsc" -p "$THIS_DIR/../flow-parser/oxc-based-src/tsconfig.json"
 mkdir -p "$THIS_DIR/../flow-parser/dist/oxc-based/generated"
 cp "$THIS_DIR/../flow-parser/oxc-based-src/generated/"*.js \
    "$THIS_DIR/../flow-parser/oxc-based-src/generated/"*.d.ts \
    "$THIS_DIR/../flow-parser/dist/oxc-based/generated/"
-OXC_WASM_DEST="$THIS_DIR/../flow-parser/dist/flow_oxc_parser.wasm"
-if [[ "$OXC_WASM_PARSER" != "$OXC_WASM_DEST" ]]; then
-  cp "$OXC_WASM_PARSER" "$OXC_WASM_DEST"
+node "$THIS_DIR/genFlowOxcWasmParser.js" "$OXC_WASM_PARSER"
+if [[ -n "${OXC_WASM_TMP:-}" ]]; then
+  rm -f "$OXC_WASM_TMP"
 fi
 
 # Validate that the generated flow files are sane
