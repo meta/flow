@@ -93,10 +93,11 @@ impl DependencyInfo {
     }
 
     pub fn of_map(pool: &ThreadPool, map: PartialDependencyGraph) -> Self {
-        let _ = pool;
         let (sig_dependency_map, implementation_dependency_map) = split_dependency_maps(map.inner);
-        let sig_dependency_graph = Graph::of_map(sig_dependency_map);
-        let implementation_dependency_graph = Graph::of_map(implementation_dependency_map);
+        let (sig_dependency_graph, implementation_dependency_graph) = pool.join(
+            || Graph::of_map(sig_dependency_map),
+            || Graph::of_map(implementation_dependency_map),
+        );
         Self {
             sig_dependency_graph,
             implementation_dependency_graph,

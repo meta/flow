@@ -242,6 +242,27 @@ impl ThreadPool {
         }
     }
 
+    // See rayon::ThreadPool::join
+    pub fn join<A, B, RA, RB>(&self, oper_a: A, oper_b: B) -> (RA, RB)
+    where
+        A: FnOnce() -> RA + Send,
+        B: FnOnce() -> RB + Send,
+        RA: Send,
+        RB: Send,
+    {
+        #[cfg(target_arch = "wasm32")]
+        {
+            (oper_a(), oper_b())
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            match &self.0 {
+                None => (oper_a(), oper_b()),
+                Some(pool) => pool.join(oper_a, oper_b),
+            }
+        }
+    }
+
     /// Get the number of worker threads in the pool.
     ///
     /// Returns the number of threads for calculating optimal batch sizes.
