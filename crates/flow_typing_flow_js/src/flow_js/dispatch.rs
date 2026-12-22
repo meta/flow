@@ -4809,16 +4809,18 @@ fn lookup_at<'cx>(
                 strictness_kind,
             },
         ) => {
+            let use_op = use_op_of_lookup_action(action);
             let mut missing = vec![];
             for (propref, up) in lookup_targets(propref, action) {
                 match flow_js_utils::get_prop_t_kit::get_obj_prop::<FlowJs>(
                     cx,
                     env,
                     &trace,
-                    &unknown_use(),
+                    &use_op,
                     false,
                     true,
                     flow_js_utils::get_prop_t_kit::is_write_lookup_action(action, up),
+                    *ignore_dicts,
                     o,
                     propref,
                     reason_op,

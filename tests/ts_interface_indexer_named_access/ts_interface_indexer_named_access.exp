@@ -252,6 +252,46 @@ References:
                         ^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.js:61:20
+
+Cannot call `checkTSAttrOmitted` with object literal bound to `props` because object literal [1] is incompatible with
+``interface {"aria-label"?: TSAttrChild["aria-label"]; [`data-${string}`]: TSAttrChild[`data-${string}...`` [2]. For
+example, `123` [3] is incompatible with `string` [4]. [incompatible-type]
+
+   consumer.js:61:20
+   61| checkTSAttrOmitted({'aria-label': 123}); // ERROR: number is incompatible with string | undefined
+                          ^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   typescript.ts:45:3
+   45|   [P in K]: T[P];
+         ^^^^^^^^^^^^^^ [2]
+   consumer.js:61:35
+   61| checkTSAttrOmitted({'aria-label': 123}); // ERROR: number is incompatible with string | undefined
+                                         ^^^ [3]
+   typescript.ts:51:18
+   51|   'aria-label'?: string;
+                        ^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:68:1
+
+Cannot get `childOverParentObj[anyStrKey]` because `string` [1] is incompatible with `` `base-${string}` `` [2].
+[incompatible-type]
+
+   consumer.js:68:1
+   68| childOverParentObj[anyStrKey]; // ERROR: Pass 2 fails on Base's closer indexer with real use_op
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   consumer.js:65:26
+   65| declare const anyStrKey: string;
+                                ^^^^^^ [1]
+   typescript.ts:71:9
+   71|   [key: `base-${string}`]: string;
+               ^^^^^^^^^^^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------------------------------- ts_consumer.ts:7:1
 
 Cannot cast `flowValueInTs` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -348,4 +388,4 @@ References:
 
 
 
-Found 22 errors
+Found 24 errors

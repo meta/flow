@@ -211,3 +211,38 @@ interface M2 extends M {
   declare const y: {readonly a: number};
   y as Readonly<interface {[key: string]: number}>; // OK
 }
+
+// Indexed access through an intermediate interface whose indexer does not match
+interface InheritedPropBase {
+  prop: string;
+  greet(): string;
+}
+interface MidNarrowIndexer extends InheritedPropBase {
+  [key: StringPrefix<'data-'>]: number;
+}
+interface LeafOfNarrowIndexer extends MidNarrowIndexer {}
+{
+  declare const x: LeafOfNarrowIndexer;
+  x['prop'] as string; // OK
+  x['data-a'] as number; // OK
+  x['greet']() as string; // OK
+  x['xxx']; // ERROR
+
+  type PropKey = 'prop';
+  declare const p: LeafOfNarrowIndexer[PropKey];
+  p as string; // OK
+}
+
+interface InheritedStrIndexerBase {
+  [key: string]: boolean;
+}
+interface MidNumIndexer extends InheritedStrIndexerBase {
+  [key: number]: number;
+}
+interface LeafOfNumIndexer extends MidNumIndexer {}
+{
+  declare const x: LeafOfNumIndexer;
+  x['foo'] as boolean; // OK
+  x[0] as number; // OK
+  x[true]; // ERROR
+}

@@ -1,4 +1,4 @@
-import {tsMap} from './typescript';
+import {tsMap, checkTSAttrOmitted, childOverParentObj} from './typescript';
 import {flowMap as sharedFlowMap} from './flow_declarations';
 
 const tsValue = tsMap.applicationKey;
@@ -56,3 +56,13 @@ flowCombined.knownMethod() as number;
 // neither end is TypeScript, so named access stays strict.
 const sharedValue = sharedFlowMap.applicationKey; // ERROR: neither end of the access is TypeScript
 sharedValue as number;
+
+checkTSAttrOmitted({'aria-label': 'ok', 'data-testid': 't'});
+checkTSAttrOmitted({'aria-label': 123}); // ERROR: number is incompatible with string | undefined
+
+declare const parentKey: `parent-${string}`;
+declare const otherKey: `other-${string}`;
+declare const anyStrKey: string;
+childOverParentObj[parentKey] as number; // OK
+childOverParentObj[otherKey] as boolean; // OK: skips Base and ParentObj to reach Other
+childOverParentObj[anyStrKey]; // ERROR: Pass 2 fails on Base's closer indexer with real use_op

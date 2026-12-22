@@ -40,3 +40,40 @@ interface TSCombined extends TSIndexedBase, TSExplicitMethods {}
 
 declare const tsCombined: TSCombined;
 tsCombined.knownMethod() as number;
+
+type MyPick<T, K extends keyof T> = {
+  [P in K]: T[P];
+};
+type MyExclude<T, U> = T extends U ? never : T;
+type MyOmit<T, K extends keyof any> = MyPick<T, MyExclude<keyof T, K>>;
+
+interface TSAttrParent {
+  'aria-label'?: string;
+  omitted?: number;
+}
+
+interface TSAttrBase extends MyOmit<TSAttrParent, 'omitted'> {
+  [key: `data-${string}`]: string | undefined;
+}
+
+interface TSAttrChild extends TSAttrBase {
+  extra?: number;
+}
+
+export type TSAttrOmitted = MyOmit<TSAttrChild, 'extra'>;
+export declare function checkTSAttrOmitted(props: TSAttrOmitted): void;
+
+type ParentObjWithIndexer = {
+  [key: `parent-${string}`]: number;
+};
+
+interface BaseOverParentObj extends ParentObjWithIndexer {
+  [key: `base-${string}`]: string;
+}
+
+interface OtherSiblingIndexer {
+  [key: `other-${string}`]: boolean;
+}
+
+export interface ChildOverParentObjAndOther extends BaseOverParentObj, OtherSiblingIndexer {}
+export declare const childOverParentObj: ChildOverParentObjAndOther;

@@ -8711,6 +8711,9 @@ pub struct CgLookupArgs {
     pub ids: flow_typing_type::type_::properties::Set,
     /// The prototype chain followed so far; see [flow_typing_type::type_::ChainAlternative].
     pub chain: Chain,
+    /// Whether indexed-access lookups skip non-matching indexers on intermediate ancestors so
+    /// supertype properties and indexers are checked before failing.
+    pub ignore_dicts: bool,
     /// The language of the file the access is written in.
     pub access_strictness_kind: TypeStrictnessKind,
 }
@@ -10444,6 +10447,7 @@ pub mod get_prop_t_kit {
                 use_op: use_op.dupe(),
                 ids,
                 chain: [ChainLink::of_instance(inst)].into_iter().collect(),
+                ignore_dicts: true,
                 access_strictness_kind,
             },
         )
@@ -10553,6 +10557,7 @@ pub mod get_prop_t_kit {
         skip_optional: bool,
         never_union_void_on_computed_prop_access: bool,
         for_write: bool,
+        ignore_dicts: bool,
         o: &ObjType,
         propref: &PropRef,
         reason_op: &Reason,
@@ -10637,7 +10642,13 @@ pub mod get_prop_t_kit {
                 .map(|(prop, _)| (prop, PropertySource::IndexerProperty)))
             }
             (PropRef::Computed { type_: k, .. }, [dict]) => {
-                F::dict_read_check(cx, env, *trace, use_op, (k, &dict.key))?;
+                if ignore_dicts {
+                    if !computed_prop_matches_indexer::<F>(cx, env, trace, use_op, k, &dict.key)? {
+                        return Ok(None);
+                    }
+                } else {
+                    F::dict_read_check(cx, env, *trace, use_op, (k, &dict.key))?;
+                }
                 Ok(Some((
                     single_dict_prop(dict, union_void_if_instructed),
                     PropertySource::IndexerProperty,
@@ -10652,7 +10663,7 @@ pub mod get_prop_t_kit {
                 dicts,
                 k,
                 for_write,
-                true,
+                !ignore_dicts,
                 true,
                 union_void_if_instructed,
             )?
@@ -10686,6 +10697,7 @@ pub mod get_prop_t_kit {
             &use_op,
             skip_optional,
             from_annot,
+            false,
             false,
             o,
             propref,
@@ -10741,6 +10753,7 @@ pub mod get_prop_t_kit {
                         use_op,
                         ids: [o.props_tmap.dupe()].into_iter().collect(),
                         chain: [ChainLink::of_object(&o.props_tmap)].into_iter().collect(),
+                        ignore_dicts: false,
                         access_strictness_kind,
                     };
                     F::cg_lookup(cx, env, *trace, l, true, o.proto_t.dupe(), data)
