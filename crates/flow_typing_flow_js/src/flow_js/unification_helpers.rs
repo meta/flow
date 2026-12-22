@@ -322,6 +322,7 @@ fn __unify_inner<'cx>(
                                 deref!(ArrayATData {
                                     elem_t: elem_t1,
                                     tuple_view: tv1,
+                                    fresh: false,
                                     ..
                                 }),
                             ),
@@ -329,23 +330,25 @@ fn __unify_inner<'cx>(
                                 deref!(ArrayATData {
                                     elem_t: elem_t2,
                                     tuple_view: tv2,
+                                    fresh: false,
                                     ..
                                 }),
                             ),
-                        ) => {
+                        ) if !(tv1.is_some() && tv2.is_some()) => {
                             let Some(env) = env.push_unify_unless_loop(t1, t2) else {
                                 return Ok(());
                             };
                             let env = &env;
-                            let ts1 = tv1
-                                .as_ref()
-                                .map(|tv| tuple_ts_of_elements(&tv.elements))
-                                .unwrap_or_default();
-                            let ts2 = tv2
-                                .as_ref()
-                                .map(|tv| tuple_ts_of_elements(&tv.elements))
-                                .unwrap_or_default();
-                            array_unify(cx, env, trace, use_op, (&ts1, elem_t1, &ts2, elem_t2))?;
+                            rec_unify(
+                                cx,
+                                env,
+                                trace,
+                                use_op,
+                                UnifyCause::Uncategorized,
+                                None,
+                                elem_t1,
+                                elem_t2,
+                            )?;
                             return Ok(());
                         }
                         (
@@ -482,6 +485,8 @@ fn __unify_inner<'cx>(
                 (DefTInner::ObjT(l_obj), DefTInner::ObjT(u_obj))
                     if l_obj.call_t.is_none()
                         && u_obj.call_t.is_none()
+                        && obj_type::get_dicts(&l_obj.flags.obj_kind).is_empty()
+                            == obj_type::get_dicts(&u_obj.flags.obj_kind).is_empty()
                         && matches!(
                             (l_obj.proto_t.deref(), u_obj.proto_t.deref()),
                             (TypeInner::ObjProtoT(_), TypeInner::ObjProtoT(_))
@@ -655,16 +660,51 @@ fn __unify_inner<'cx>(
                             &rest2.2,
                         )?;
                     }
-                    return rec_unify(
-                        cx,
-                        env,
-                        trace,
-                        use_op,
-                        UnifyCause::Uncategorized,
-                        None,
-                        &funtype1.return_t,
-                        &funtype2.return_t,
-                    );
+                    let ignores1 = subtyping_kit::ignores_return(cx, funtype1, |cx, t| {
+                        FlowJs::possible_concrete_types_for_inspection_with_env(
+                            cx,
+                            env,
+                            Some(trace),
+                            reason_of_t(t),
+                            t,
+                        )
+                    })?;
+                    let ignores2 = subtyping_kit::ignores_return(cx, funtype2, |cx, t| {
+                        FlowJs::possible_concrete_types_for_inspection_with_env(
+                            cx,
+                            env,
+                            Some(trace),
+                            reason_of_t(t),
+                            t,
+                        )
+                    })?;
+                    return match (ignores1, ignores2) {
+                        (true, true) => Ok(()),
+                        (true, false) => rec_flow_t(
+                            cx,
+                            env,
+                            trace,
+                            use_op,
+                            (&funtype1.return_t, &funtype2.return_t),
+                        ),
+                        (false, true) => rec_flow_t(
+                            cx,
+                            env,
+                            trace,
+                            unify_flip(use_op),
+                            (&funtype2.return_t, &funtype1.return_t),
+                        ),
+                        (false, false) => rec_unify(
+                            cx,
+                            env,
+                            trace,
+                            use_op,
+                            UnifyCause::Uncategorized,
+                            None,
+                            &funtype1.return_t,
+                            &funtype2.return_t,
+                        ),
+                    };
                 }
                 // Fall through to the outer match for remaining DefT cases
                 _ => return naive_unify(cx, env, trace, use_op, t1, t2),
@@ -1278,97 +1318,4 @@ pub(super) fn naive_unify<'cx>(
 ) -> Result<(), FlowJsException> {
     rec_flow_t(cx, env, trace, use_op.dupe(), (t1, t2))?;
     rec_flow_t(cx, env, trace, unify_flip(use_op), (t2, t1))
-}
-
-// TODO: either ensure that array_unify is the same as array_flow both ways, or
-// document why not.
-pub(super) fn array_unify<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    use_op: UseOp,
-    (ts1, e1, ts2, e2): (&[Type], &Type, &[Type], &Type),
-) -> Result<(), FlowJsException> {
-    let mut iter1 = ts1.iter();
-    let mut iter2 = ts2.iter();
-    loop {
-        match (iter1.next(), iter2.next()) {
-            (Some(t1), Some(t2)) => {
-                // specific element1 = specific element2
-                rec_unify(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    UnifyCause::Uncategorized,
-                    None,
-                    t1,
-                    t2,
-                )?;
-            }
-            (Some(t1), None) => {
-                rec_unify(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    UnifyCause::Uncategorized,
-                    None,
-                    t1,
-                    e2,
-                )?;
-                for t in iter1 {
-                    rec_unify(
-                        cx,
-                        env,
-                        trace,
-                        use_op.dupe(),
-                        UnifyCause::Uncategorized,
-                        None,
-                        t,
-                        e2,
-                    )?;
-                }
-                return Ok(());
-            }
-            (None, Some(t2)) => {
-                rec_unify(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    UnifyCause::Uncategorized,
-                    None,
-                    t2,
-                    e1,
-                )?;
-                for t in iter2 {
-                    rec_unify(
-                        cx,
-                        env,
-                        trace,
-                        use_op.dupe(),
-                        UnifyCause::Uncategorized,
-                        None,
-                        t,
-                        e1,
-                    )?;
-                }
-                return Ok(());
-            }
-            (None, None) => {
-                // general element1 = general element2
-                return rec_unify(
-                    cx,
-                    env,
-                    trace,
-                    use_op,
-                    UnifyCause::Uncategorized,
-                    None,
-                    e1,
-                    e2,
-                );
-            }
-        }
-    }
 }
