@@ -16,6 +16,7 @@ use clap::Args;
 use clap::Parser;
 use clap::Subcommand;
 use dupe::Dupe;
+use flow_codemods::annotate_array_tuples::AnnotateArrayTuplesMapper;
 use flow_codemods::annotate_exports::AnnotateExportsMapper;
 use flow_codemods::annotate_exports::signature_verification_error_stats::SignatureVerificationErrorStats;
 use flow_codemods::annotate_literal_declarations::AnnotateLiteralDeclarationsMapper;
@@ -59,6 +60,10 @@ struct CliArgs {
 
 #[derive(Subcommand, Debug)]
 enum CodemodSubcommand {
+    /// Annotates array literals used as tuples under experimental.no_array_tuple_view.
+    #[command(name = "annotate-array-tuples")]
+    AnnotateArrayTuples(annotate_array_tuples_command::AnnotateArrayTuplesArgs),
+
     /// Annotates parts of input that are visible from the exports as required by Flow types-first mode.
     #[command(name = "annotate-exports")]
     AnnotateExports(annotate_exports_command::AnnotateExportsArgs),
@@ -931,8 +936,103 @@ mod fix_errors_command {
     }
 }
 
+mod annotate_array_tuples_command {
+    use super::*;
+
+    #[derive(Clone, Debug)]
+    struct RuntimeConfig {
+        max_type_size: i32,
+        fix_generic_bounds: bool,
+    }
+
+    static RUNTIME_CONFIG: OnceLock<RuntimeConfig> = OnceLock::new();
+
+    #[derive(Args, Debug)]
+    pub(super) struct AnnotateArrayTuplesArgs {
+        #[command(flatten)]
+        pub(super) codemod: CodemodFlagsArgs,
+
+        /// The maximum number of nodes allowed in a single type annotation (default: 200)
+        #[arg(long = "max-type-size", default_value_t = 200)]
+        pub(super) max_type_size: i32,
+
+        /// Rewrite generic tuple helper bounds (`| []` for mapped `ReadonlyArray<T>`, `Array<T>` -> `ReadonlyArray<T>` for rest params)
+        #[arg(long = "fix-generic-bounds")]
+        pub(super) fix_generic_bounds: bool,
+    }
+
+    fn visit<'cx>(
+        options: &Options,
+        ast: &ast::Program<Loc, Loc>,
+        cctx: &mut flow_codemods::utils::codemod_context::typed::TypedCodemodContext<'cx>,
+    ) -> flow_services_code_action::insert_type_utils::Acc<
+        flow_services_code_action::insert_type_utils::UnitStats,
+    > {
+        let config = RUNTIME_CONFIG.get().unwrap();
+        let mut mapper =
+            AnnotateArrayTuplesMapper::new(config.max_type_size, config.fix_generic_bounds, cctx);
+        let ast_prime = mapper.program(ast.clone());
+        let acc = mapper.acc();
+        save_ast_diff(options, &cctx.file, ast, &ast_prime);
+        acc
+    }
+
+    struct RunnerConfig;
+
+    impl SimpleTypedRunnerConfig for RunnerConfig {
+        type Accumulator = flow_services_code_action::insert_type_utils::Acc<
+            flow_services_code_action::insert_type_utils::UnitStats,
+        >;
+
+        fn reporter() -> codemod_report::CodemodReport<Self::Accumulator> {
+            insert_type_acc_reporter()
+        }
+
+        fn expand_roots(
+            _env: &flow_server_env::server_env::Env,
+            _options: &Options,
+            roots: BTreeSet<FileKey>,
+        ) -> BTreeSet<FileKey> {
+            roots
+        }
+
+        fn check_options(mut options: Options) -> Options {
+            options.no_array_tuple_view = true;
+            options
+        }
+
+        fn visit(
+            options: &Options,
+            ast: &ast::Program<Loc, Loc>,
+            cctx: &mut flow_codemods::utils::codemod_context::typed::TypedCodemodContext<'_>,
+        ) -> Self::Accumulator {
+            annotate_array_tuples_command::visit(options, ast, cctx)
+        }
+    }
+
+    pub(super) fn main(args: AnnotateArrayTuplesArgs) {
+        RUNTIME_CONFIG
+            .set(RuntimeConfig {
+                max_type_size: args.max_type_size,
+                fix_generic_bounds: args.fix_generic_bounds,
+            })
+            .expect("annotate-array-tuples config already initialized");
+        let prepared = prepare_codemod(args.codemod.into_codemod_params(), false);
+        MakeMain::<codemod_runner::MakeSimpleTypedRunner<RunnerConfig>>::main(
+            &prepared.options,
+            prepared.write,
+            prepared.repeat,
+            prepared.log_level,
+            prepared.roots,
+        );
+    }
+}
+
 fn main(args: CliArgs) {
     match args.subcommand {
+        CodemodSubcommand::AnnotateArrayTuples(sub_args) => {
+            annotate_array_tuples_command::main(sub_args)
+        }
         CodemodSubcommand::AnnotateExports(sub_args) => annotate_exports_command::main(sub_args),
         CodemodSubcommand::AnnotateLiteralDeclaration(sub_args) => {
             annotate_literal_declaration_command::main(sub_args)

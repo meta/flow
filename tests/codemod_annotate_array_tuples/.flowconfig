@@ -1,0 +1,4 @@
+[options]
+all=false
+builtin_lib=core-only
+experimental.no_array_tuple_view=true
