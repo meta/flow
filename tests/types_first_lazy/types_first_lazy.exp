@@ -42,7 +42,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:11:1
 
-Cannot cast `f(...)` to `S` because `string` [1] is incompatible with `T` [2]. [incompatible-type]
+Cannot cast `f(...)` to `S` because `string` [1] is incompatible with `S` [2]. [incompatible-type]
 
    test.js:11:1
    11| f("") as S; // error: string (argument) ~/~> number, string (return) ~/~> number

@@ -1,6 +1,6 @@
 Error -------------------------------------------------------------------------------------------------- aliases.js:3:14
 
-Cannot assign `"hello world"` to `x` because `"hello world"` [1] is incompatible with `S` [2]. [incompatible-type]
+Cannot assign `"hello world"` to `x` because `"hello world"` [1] is incompatible with `T` [2]. [incompatible-type]
 
    aliases.js:3:14
    3| const x: T = "hello world"; // err
@@ -14,7 +14,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- aliases.js:7:14
 
-Cannot assign `"hello world"` to `y` because `"hello world"` [1] is incompatible with `S` [2]. [incompatible-type]
+Cannot assign `"hello world"` to `y` because `"hello world"` [1] is incompatible with `T` [2]. [incompatible-type]
 
    aliases.js:7:14
    7| const y: A = "hello world"; // err
@@ -546,12 +546,12 @@ References:
               ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ immediate_cycle.js:1:10
+Error ------------------------------------------------------------------------------------------- immediate_cycle.js:1:7
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
    1| const x: X = {}; // error {} ~> empty
-               ^
+            ^
 
 
 Error --------------------------------------------------------------------------------------------------- import.js:8:12

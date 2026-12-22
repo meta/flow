@@ -1,6 +1,6 @@
 Error ---------------------------------------------------------------------------------------------------- nested.js:8:1
 
-Cannot cast `true` to `N` because `true` [1] is incompatible with `T` [2]. [incompatible-type]
+Cannot cast `true` to `N` because `true` [1] is incompatible with `N` [2]. [incompatible-type]
 
    nested.js:8:1
    8| true as N; // error
@@ -22,7 +22,7 @@ Cannot resolve module `./does-not-exist`. [cannot-resolve-module]
 
 Error ------------------------------------------------------------------------------------------------------ test.js:8:1
 
-Cannot cast `'s'` to `A1` because `"s"` [1] is incompatible with `NS.T` [2]. [incompatible-type]
+Cannot cast `'s'` to `A1` because `"s"` [1] is incompatible with `A1` [2]. [incompatible-type]
 
    test.js:8:1
    8| 's' as A1; // error
@@ -91,7 +91,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:25:1
 
-Cannot cast `1` to `B1` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+Cannot cast `1` to `B1` because `1` [1] is incompatible with `B1` [2]. [incompatible-type]
 
    test.js:25:1
    25| 1 as B1; // error
@@ -155,7 +155,7 @@ it as an annotation. [value-as-type]
 
 Error ----------------------------------------------------------------------------------------------------- union.js:9:1
 
-Cannot cast `true` to `S` because `true` [1] is incompatible with `NS.T` [2]. [incompatible-type]
+Cannot cast `true` to `S` because `true` [1] is incompatible with `S` [2]. [incompatible-type]
 
    union.js:9:1
    9| true as S; // error
@@ -201,7 +201,7 @@ definition. To get the type of a non-class value, use `typeof`. [value-as-type]
 
 Error ---------------------------------------------------------------------------------------------------- union.js:22:1
 
-Cannot cast `1` to `K` because `1` [1] is incompatible with `<<anonymous class>>` [2]. [incompatible-type]
+Cannot cast `1` to `K` because `1` [1] is incompatible with `K` [2]. [incompatible-type]
 
    union.js:22:1
    22| 1 as K; // error

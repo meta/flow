@@ -49,12 +49,12 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "optional": false,
                         "polarity": "neutral",
                         "type": {
-                          "$ref": 5
+                          "$ref": 2
                         }
                       }
                     },
                     "proto_t": {
-                      "$ref": 6
+                      "$ref": 5
                     }
                   }
                 },
@@ -65,13 +65,13 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "kind": "Union",
                 "members": [
                   {
-                    "$ref": 7
+                    "$ref": 6
                   },
                   {
                     "$ref": 3
                   },
                   {
-                    "$ref": 8
+                    "$ref": 7
                   }
                 ]
               },
@@ -91,12 +91,12 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "optional": false,
                         "polarity": "neutral",
                         "type": {
-                          "$ref": 5
+                          "$ref": 2
                         }
                       }
                     },
                     "proto_t": {
-                      "$ref": 6
+                      "$ref": 5
                     }
                   }
                 },
@@ -111,42 +111,21 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "reason": "cycle.js:1:6-9"
               },
               "5": {
-                "kind": "Union",
-                "members": [
-                  {
-                    "$ref": 7
-                  },
-                  {
-                    "$ref": 8
-                  },
-                  {
-                    "$ref": 9
-                  }
-                ]
-              },
-              "6": {
                 "kind": "ObjProto"
               },
-              "7": {
+              "6": {
                 "def": {
                   "kind": "Null"
                 },
                 "kind": "Def",
                 "reason": "cycle.js:1:20-24"
               },
-              "8": {
+              "7": {
                 "def": {
                   "kind": "Void"
                 },
                 "kind": "Def",
                 "reason": "cycle.js:1:20-24"
-              },
-              "9": {
-                "kind": "Annot",
-                "type": {
-                  "$ref": 3
-                },
-                "use_desc": false
               }
             },
             "schema": {
@@ -389,7 +368,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "optional": false,
                         "polarity": "neutral",
                         "type": {
-                          "$ref": 7
+                          "$ref": 4
                         }
                       },
                       "q": {
@@ -397,12 +376,12 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "optional": false,
                         "polarity": "neutral",
                         "type": {
-                          "$ref": 7
+                          "$ref": 4
                         }
                       }
                     },
                     "proto_t": {
-                      "$ref": 8
+                      "$ref": 7
                     }
                   }
                 },
@@ -439,7 +418,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "optional": false,
                         "polarity": "neutral",
                         "type": {
-                          "$ref": 7
+                          "$ref": 4
                         }
                       },
                       "q": {
@@ -447,12 +426,12 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "optional": false,
                         "polarity": "neutral",
                         "type": {
-                          "$ref": 7
+                          "$ref": 4
                         }
                       }
                     },
                     "proto_t": {
-                      "$ref": 8
+                      "$ref": 7
                     }
                   }
                 },
@@ -460,13 +439,6 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "reason": "shared.js:2:10-21: \`U\`"
               },
               "7": {
-                "kind": "Annot",
-                "type": {
-                  "$ref": 4
-                },
-                "use_desc": false
-              },
-              "8": {
                 "kind": "ObjProto"
               }
             },

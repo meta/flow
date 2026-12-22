@@ -2107,12 +2107,15 @@ pub(super) fn eval_top_level_eval_t<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     concretize_seen: Option<&ConcretizeSeen>,
+    preserve_alias: bool,
     t: Type,
 ) -> Result<Type, FlowJsException> {
     match t.deref() {
-        TypeInner::EvalT { .. } => eval_top_level_eval_t_slow(cx, env, trace, concretize_seen, t),
+        TypeInner::EvalT { .. } => {
+            eval_top_level_eval_t_slow(cx, env, trace, concretize_seen, preserve_alias, t)
+        }
         TypeInner::OpenT(tvar) if tvar.implicit_type_param().is_none() => {
-            eval_top_level_eval_t_slow(cx, env, trace, concretize_seen, t)
+            eval_top_level_eval_t_slow(cx, env, trace, concretize_seen, preserve_alias, t)
         }
         _ => Ok(t),
     }
@@ -2124,6 +2127,7 @@ fn eval_top_level_eval_t_slow<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     concretize_seen: Option<&ConcretizeSeen>,
+    preserve_alias: bool,
     t: Type,
 ) -> Result<Type, FlowJsException> {
     let mut inline_seen = [0i32; 8];
@@ -2187,6 +2191,16 @@ fn eval_top_level_eval_t_slow<'cx>(
         id: eval_id,
     } = cur.deref()
     {
+        let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
+        if preserve_alias
+            && !matches!(d.deref(), Destructor::ReactDRO(_))
+            && matches!(
+                orig_reason.desc(false),
+                Some(VirtualReasonDesc::RTypeAlias(data)) if data.1.is_some()
+            )
+        {
+            break;
+        }
         let Some(next_env) = eval_env.push_eval_unless_loop(eval_id) else {
             if !evaluated && let Some(cached) = cx.get_evaluated(eval_id) {
                 let unwrapped = unwrap_non_implicit(
@@ -2204,7 +2218,6 @@ fn eval_top_level_eval_t_slow<'cx>(
             break;
         };
         eval_env = next_env;
-        let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
         eval_trace = DepthTrace::rec_trace(eval_trace);
         let next = eval_helpers::mk_type_destructor(
             cx,
@@ -2255,7 +2268,7 @@ pub(super) fn perform_elem_action<'cx>(
 ) -> Result<(), FlowJsException> {
     match (action, restrict_deletes) {
         (ElemAction::ReadElem(deref!(ReadElemData { tout, .. })), _) => {
-            let value = eval_top_level_eval_t(cx, env, trace, None, value.dupe())?;
+            let value = eval_top_level_eval_t(cx, env, trace, None, true, value.dupe())?;
             tout.add(value);
         }
         (

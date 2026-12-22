@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use std::collections::VecDeque;
 use std::ops::Deref;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::LazyLock;
 
 use dupe::Dupe;
@@ -2014,6 +2015,51 @@ pub mod invalid_cyclic_type_validation {
             }
             Ok(())
         })
+    }
+}
+
+/// Attaches `RTypeAlias(name, Some(name_loc), ...)` to `t`. When `t` is a lazy `OpenT`
+/// (e.g. `type A = B`), deferring via `map_on_resolved_type` attaches the alias directly
+/// to the resolved type instead of an `OpenT` shell that later unwrapping strips away.
+pub fn with_type_alias_reason<'cx>(
+    cx: &mut Context<'cx>,
+    name: FlowSmolStr,
+    name_loc: ALoc,
+    force_post_component: bool,
+    t: &Type,
+) -> Type {
+    let apply_reason = move |reason: Reason| {
+        reason.update_desc(|desc| {
+            Some(VirtualReasonDesc::RTypeAlias(Arc::new((
+                name.dupe(),
+                Some(name_loc.dupe()),
+                desc.map(Arc::new),
+            ))))
+        })
+    };
+    match t.deref() {
+        TypeInner::OpenT(tvar) => {
+            let reason = apply_reason(tvar.reason().dupe());
+            map_on_resolved_type(
+                cx,
+                reason,
+                force_post_component,
+                t.dupe(),
+                move |cx, resolved| {
+                    let resolved = if force_post_component {
+                        unwrap_fully_resolved_open_t(cx, &resolved, false)?
+                    } else {
+                        resolved
+                    };
+                    if matches!(resolved.deref(), TypeInner::NominalT { .. }) {
+                        Ok(resolved)
+                    } else {
+                        Ok(type_util::mod_reason_of_t(&apply_reason, &resolved))
+                    }
+                },
+            )
+        }
+        _ => type_util::mod_reason_of_t(&apply_reason, t),
     }
 }
 

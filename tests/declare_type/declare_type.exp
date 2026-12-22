@@ -47,7 +47,7 @@ References:
 
 Error -------------------------------------------------------------------------------------- import_declare_type.js:28:1
 
-Cannot cast `3` to `Bar` because `3` [1] is incompatible with `A` [2]. [incompatible-type]
+Cannot cast `3` to `Bar` because `3` [1] is incompatible with `Bar` [2]. [incompatible-type]
 
    import_declare_type.js:28:1
    28| 3 as Bar; // error : number ~> A

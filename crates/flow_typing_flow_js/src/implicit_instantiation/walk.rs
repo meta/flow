@@ -11824,6 +11824,20 @@ fn pin_bounds<'cx>(
         if lowers.is_empty() {
             return None;
         }
+        if lowers.len() == 1
+            && let TypeInner::UnionT(r, _) = lowers[0].deref()
+            && matches!(
+                r.desc(false),
+                Some(flow_common::reason::VirtualReasonDesc::RTypeAlias(data)) if data.1.is_some()
+            )
+            && !flow_js_utils::tvar_visitors::has_placeholders(cx, &lowers[0])
+            && !(filter_empty
+                && union_flatten_list(std::iter::once(lowers[0].dupe())).iter().any(|m| {
+                    matches!(m.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT))
+                }))
+        {
+            return Some(lowers[0].dupe());
+        }
         let has_branch_locs = lowers.iter().any(|t| {
             matches!(
                 t.deref(),

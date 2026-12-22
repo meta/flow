@@ -16,6 +16,7 @@ use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
+use flow_common::reason::VirtualReasonDesc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
 use flow_typing_context::Narrowing;
@@ -3478,6 +3479,14 @@ fn flow_obj_to_obj<'cx>(
         [(name, l_prop_t, u_prop_t)] => {
             let lower_loc = match l_prop_t.deref() {
                 OpenT(tvar) if let Some(call_loc) = tvar.call_result_loc() => call_loc.dupe(),
+                OpenT(tvar)
+                    if matches!(
+                        tvar.reason().desc(false),
+                        Some(VirtualReasonDesc::RType(_) | VirtualReasonDesc::RTypeAlias(_))
+                    ) =>
+                {
+                    tvar.reason().loc().dupe()
+                }
                 OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
                     Some(t) => type_util::loc_of_t(&t).dupe(),
                     None => tvar.reason().loc().dupe(),

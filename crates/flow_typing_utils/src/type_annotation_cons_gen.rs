@@ -519,9 +519,6 @@ pub fn mk_instance<'a>(
             }
         }
     };
-    Type::new(TypeInner::AnnotT(
-        instance_reason.dupe(),
-        map_on_resolved_type(cx, instance_reason, force_post_component, l, f),
-        use_desc,
-    ))
+    let _ = use_desc;
+    map_on_resolved_type(cx, instance_reason, force_post_component, l, f)
 }

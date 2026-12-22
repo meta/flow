@@ -99,22 +99,22 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
    test.js:42:1
-      42| Array.from(form) as Array<number>; // ERROR
-          ^^^^^^^^^^^^^^^^
+     42| Array.from(form) as Array<number>; // ERROR
+         ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.dom.d.ts:44702:40
-   44702|     [Symbol.iterator](): ArrayIterator<Element>;
-                                                 ^^^^^^^ [1]
+   <BUILTINS>/react.global.d.ts:56:11
+     56| interface Element {}
+                   ^^^^^^^ [1]
    test.js:42:27
-      42| Array.from(form) as Array<number>; // ERROR
-                                    ^^^^^^ [2]
+     42| Array.from(form) as Array<number>; // ERROR
+                                   ^^^^^^ [2]
    <BUILTINS>/lib.es5.js:1488:59
-    1488|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
-                                                                    ^^^^^^^^ [3]
+   1488|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
+                                                                   ^^^^^^^^ [3]
    test.js:42:21
-      42| Array.from(form) as Array<number>; // ERROR
-                              ^^^^^^^^^^^^^ [4]
+     42| Array.from(form) as Array<number>; // ERROR
+                             ^^^^^^^^^^^^^ [4]
 
 
 

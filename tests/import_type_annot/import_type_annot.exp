@@ -63,7 +63,7 @@ or enum definition. To get the type of a non-class value, use `typeof`. [value-a
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:1
 
-Cannot cast `0` to `ImportedClass` because `0` [1] is incompatible with `MyClass` [2]. [incompatible-type]
+Cannot cast `0` to `ImportedClass` because `0` [1] is incompatible with `ImportedClass` [2]. [incompatible-type]
 
    test.js:9:1
    9| 0 as ImportedClass; // ERROR: number ~> MyClass
@@ -78,7 +78,7 @@ References:
 Error ----------------------------------------------------------------------------------------------------- test.js:14:2
 
 Cannot cast object literal to `ImportedType` because property `count` is missing in object literal [1] but exists in
-`MyType` [2]. [incompatible-type]
+`ImportedType` [2]. [incompatible-type]
 
    test.js:14:2
    14| ({name: "test"}) as ImportedType; // ERROR: missing count
@@ -96,7 +96,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
 
-Cannot cast `0` to `Inner` because `0` [1] is incompatible with `MyClass` [2]. [incompatible-type]
+Cannot cast `0` to `Inner` because `0` [1] is incompatible with `Inner` [2]. [incompatible-type]
 
    test.js:19:1
    19| 0 as Inner; // ERROR: number ~> Inner
@@ -124,7 +124,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:29:1
 
-Cannot cast `0` to `Sig.ImportedClass` because `0` [1] is incompatible with `MyClass` [2]. [incompatible-type]
+Cannot cast `0` to `Sig.ImportedClass` because `0` [1] is incompatible with `Sig.ImportedClass` [2]. [incompatible-type]
 
    test.js:29:1
    29| 0 as Sig.ImportedClass; // ERROR: number ~> MyClass
@@ -139,7 +139,7 @@ References:
 Error ----------------------------------------------------------------------------------------------------- test.js:30:2
 
 Cannot cast object literal to `Sig.ImportedType` because property `count` is missing in object literal [1] but exists in
-`MyType` [2]. [incompatible-type]
+`Sig.ImportedType` [2]. [incompatible-type]
 
    test.js:30:2
    30| ({name: "test"}) as Sig.ImportedType; // ERROR: missing count
@@ -157,7 +157,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:32:1
 
-Cannot cast `0` to `Sig.Inner` because `0` [1] is incompatible with `MyClass` [2]. [incompatible-type]
+Cannot cast `0` to `Sig.Inner` because `0` [1] is incompatible with `Sig.Inner` [2]. [incompatible-type]
 
    test.js:32:1
    32| 0 as Sig.Inner; // ERROR: number ~> Inner
@@ -171,7 +171,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:33:1
 
-Cannot cast `0` to `Sig.T` because `0` [1] is incompatible with `T` [2]. [incompatible-type]
+Cannot cast `0` to `Sig.T` because `0` [1] is incompatible with `Sig.T` [2]. [incompatible-type]
 
    test.js:33:1
    33| 0 as Sig.T; // ERROR: number ~> boolean

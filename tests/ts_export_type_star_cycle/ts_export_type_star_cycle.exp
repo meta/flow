@@ -16,7 +16,7 @@ Cannot import the type `fn` as a value. Use `import type` instead. [import-type-
 
 Error ----------------------------------------------------------------------------------------------------- test.js:15:1
 
-Cannot cast `alias` to `string` because `W` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `alias` to `string` because `L` [1] is incompatible with `string` [2]. [incompatible-type]
 
    test.js:15:1
    15| alias as string; // ERROR
@@ -33,7 +33,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:20:1
 
-Cannot cast `reexportedAlias` to `string` because `W` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `reexportedAlias` to `string` because `L` [1] is incompatible with `string` [2]. [incompatible-type]
 
    test.js:20:1
    20| reexportedAlias as string; // ERROR

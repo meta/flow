@@ -2525,10 +2525,16 @@ fn element_type_fallback_loc(use_op: &UseOp, reason: &Reason, index_type: &Type)
     while let TypeInner::AnnotT(_, inner, _) = cur.deref() {
         cur = inner;
     }
-    if let TypeInner::OpenT(tvar) = cur.deref()
-        && let Some(implicit) = tvar.implicit_type_param()
-    {
-        return implicit.targ_loc.dupe();
+    if let TypeInner::OpenT(tvar) = cur.deref() {
+        if let Some(implicit) = tvar.implicit_type_param() {
+            return implicit.targ_loc.dupe();
+        }
+        if matches!(
+            tvar.reason().desc(false),
+            Some(VirtualReasonDesc::RType(_) | VirtualReasonDesc::RTypeAlias(_))
+        ) {
+            return Some(tvar.reason().loc().dupe());
+        }
     }
     if let TypeInner::AnnotT(r, _, _) = index_type.deref() {
         return Some(r.loc().dupe());

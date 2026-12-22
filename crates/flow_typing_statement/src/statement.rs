@@ -5151,17 +5151,12 @@ pub fn type_alias<'a>(
     let t = right_ast.loc().1.dupe();
     let name_clone = name.dupe();
     let name_loc_clone = name_loc.dupe();
-    let normal_type_alias = || {
-        let alias_t = mod_reason_of_t(
-            &|reason: Reason| {
-                reason.update_desc(|desc| {
-                    Some(VirtualReasonDesc::RTypeAlias(Arc::new((
-                        name_clone.dupe(),
-                        Some(name_loc_clone.dupe()),
-                        desc.map(Arc::new),
-                    ))))
-                })
-            },
+    let normal_type_alias = |cx: &mut Context<'a>| {
+        let alias_t = flow_js_utils::with_type_alias_reason(
+            cx,
+            name_clone.dupe(),
+            name_loc_clone.dupe(),
+            true,
             &t,
         );
         poly_type_of_tparams(
@@ -5236,10 +5231,10 @@ pub fn type_alias<'a>(
                     PolyTKind::Regular,
                 )
             }
-            _ => normal_type_alias(),
+            _ => normal_type_alias(cx),
         }
     } else {
-        normal_type_alias()
+        normal_type_alias(cx)
     };
     let type_alias_ast = statement::TypeAlias {
         id: ast::Identifier::new(ast::IdentifierInner {

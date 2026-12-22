@@ -1387,9 +1387,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:134:3
 
-Cannot return `otherData` because: [incompatible-type]
- - Either `{account: {activities: number, ...}, ...}` [1] is incompatible with `Readonly<T>` [1].
- - Or `{account: {activities: number, ...}, ...}` [1] is incompatible with `Readonly<T>` [2].
+Cannot return `otherData` because `{account: {activities: number, ...}, ...}` [1] is incompatible with
+`Readonly<T>` [2]. [incompatible-type]
 
    misc.js:134:3
    134|   otherData;
@@ -1399,16 +1398,15 @@ References:
    misc.js:126:16
    126|   | {response: {account: {activities: number, ...}, ...}, ...}
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   misc.js:127:16
-   127|   | {response: {account: {...}, ...}, ...};
-                       ^^^^^^^^^^^^^^^^^^^^^ [2]
+   misc.js:129:14
+   129| type LLETR = LLETT['response'];
+                     ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:134:3
 
-Cannot return `otherData` because: [incompatible-type]
- - Either `{account: {...}, ...}` [1] is incompatible with `Readonly<T>` [2].
- - Or `{account: {...}, ...}` [1] is incompatible with `Readonly<T>` [1].
+Cannot return `otherData` because `{account: {...}, ...}` [1] is incompatible with `Readonly<T>` [2].
+[incompatible-type]
 
    misc.js:134:3
    134|   otherData;
@@ -1418,9 +1416,9 @@ References:
    misc.js:127:16
    127|   | {response: {account: {...}, ...}, ...};
                        ^^^^^^^^^^^^^^^^^^^^^ [1]
-   misc.js:126:16
-   126|   | {response: {account: {activities: number, ...}, ...}, ...}
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   misc.js:129:14
+   129| type LLETR = LLETT['response'];
+                     ^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- misc.js:156:10
@@ -1527,9 +1525,9 @@ References:
    react.js:65:12
    65|     return <Component {...props} commentsConfig={42} />;
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   react.js:61:51
+   react.js:61:36
    61| export function withCommentsConfig<TProps extends PCCP>(
-                                                         ^^^^ [2]
+                                          ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ recursive_bound.js:15:3

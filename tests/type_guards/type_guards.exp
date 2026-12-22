@@ -3214,7 +3214,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:202:5
 
-Cannot cast `x` to `empty` because `$FbtResultBase` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x` to `empty` because `FbtElement` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    refinement.js:202:5
    202|     x as empty; // error Fbt ~> empty

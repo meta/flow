@@ -9696,7 +9696,7 @@ fn __flow_impl<'cx>(
                 let resolved = cx.resolve_tvar(tvar_id);
                 let resolved = if tvar.implicit_type_param().is_none() && visitor.should_evaluate(l)
                 {
-                    helpers::eval_top_level_eval_t(cx, env, trace, Some(&u.seen), resolved)?
+                    helpers::eval_top_level_eval_t(cx, env, trace, Some(&u.seen), false, resolved)?
                 } else {
                     resolved
                 };
@@ -9801,7 +9801,7 @@ fn __flow_impl<'cx>(
                 )));
             }
             let t = if visitor.should_evaluate(l) {
-                helpers::eval_top_level_eval_t(cx, env, trace, Some(&data.seen), t.dupe())?
+                helpers::eval_top_level_eval_t(cx, env, trace, Some(&data.seen), false, t.dupe())?
             } else {
                 t.dupe()
             };

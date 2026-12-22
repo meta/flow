@@ -178,7 +178,7 @@ References:
 
 Error ------------------------------------------------------------------------------- libdef_namespace_type_reads.js:2:1
 
-Cannot cast `1` to `LibMulti.Alias` because `1` [1] is incompatible with `LibMulti.Shared` [2]. [incompatible-type]
+Cannot cast `1` to `LibMulti.Alias` because `1` [1] is incompatible with `LibMulti.Alias` [2]. [incompatible-type]
 
    libdef_namespace_type_reads.js:2:1
    2| 1 as LibMulti.Alias; // err: number ~> string
@@ -192,7 +192,7 @@ References:
 
 Error ------------------------------------------------------------------------------- libdef_namespace_type_reads.js:5:1
 
-Cannot cast empty string to `LibOther.Alias` because `""` [1] is incompatible with `LibOther.Shared` [2].
+Cannot cast empty string to `LibOther.Alias` because `""` [1] is incompatible with `LibOther.Alias` [2].
 [incompatible-type]
 
    libdef_namespace_type_reads.js:5:1
@@ -207,8 +207,7 @@ References:
 
 Error ------------------------------------------------------------------------------- libdef_namespace_type_reads.js:8:1
 
-Cannot cast `1` to `LibSameBody.Alias` because `1` [1] is incompatible with `LibSameBody.Shared` [2].
-[incompatible-type]
+Cannot cast `1` to `LibSameBody.Alias` because `1` [1] is incompatible with `LibSameBody.Alias` [2]. [incompatible-type]
 
    libdef_namespace_type_reads.js:8:1
     8| 1 as LibSameBody.Alias; // err: number ~> boolean
@@ -222,7 +221,7 @@ References:
 
 Error ------------------------------------------------------------------------------ libdef_namespace_type_reads.js:11:1
 
-Cannot cast `1` to `LibForward.Alias` because `1` [1] is incompatible with `LibForward.Later` [2]. [incompatible-type]
+Cannot cast `1` to `LibForward.Alias` because `1` [1] is incompatible with `LibForward.Alias` [2]. [incompatible-type]
 
    libdef_namespace_type_reads.js:11:1
    11| 1 as LibForward.Alias; // err: number ~> string
@@ -272,7 +271,7 @@ References:
 
 Error ------------------------------------------------------------------------------ libdef_namespace_type_reads.js:20:1
 
-Cannot cast `LibNestedMerge.Inner.value` to `"other"` because `LibNestedMerge.Inner.Shared` [1] is incompatible with
+Cannot cast `LibNestedMerge.Inner.value` to `"other"` because `LibNestedMerge.Inner.Alias` [1] is incompatible with
 `"other"` [2]. [incompatible-type]
 
    libdef_namespace_type_reads.js:20:1
@@ -342,7 +341,7 @@ References:
 
 Error -------------------------------------------------------------------------------- local_multiple_namespaces.js:29:1
 
-Cannot cast `1` to `Alias` because `1` [1] is incompatible with `Shared` [2]. [incompatible-type]
+Cannot cast `1` to `Alias` because `1` [1] is incompatible with `Alias` [2]. [incompatible-type]
 
    local_multiple_namespaces.js:29:1
    29| 1 as LocalSameBody.Alias; // err: number ~> boolean
@@ -356,7 +355,7 @@ References:
 
 Error -------------------------------------------------------------------------------- local_multiple_namespaces.js:40:1
 
-Cannot cast `1` to `Alias` because `1` [1] is incompatible with `Later` [2]. [incompatible-type]
+Cannot cast `1` to `Alias` because `1` [1] is incompatible with `Alias` [2]. [incompatible-type]
 
    local_multiple_namespaces.js:40:1
    40| 1 as LocalForward.Alias; // err: number ~> string
@@ -384,7 +383,7 @@ References:
 
 Error -------------------------------------------------------------------------------- local_multiple_namespaces.js:66:1
 
-Cannot cast `"other"` to `Alias` because `"other"` [1] is incompatible with `Later` [2]. [incompatible-type]
+Cannot cast `"other"` to `Alias` because `"other"` [1] is incompatible with `Alias` [2]. [incompatible-type]
 
    local_multiple_namespaces.js:66:1
    66| "other" as LocalNestedForward.Inner.Alias; // err: "other" ~> "nested forward"
@@ -434,7 +433,7 @@ References:
 
 Error ------------------------------------------------------------------------------- local_multiple_namespaces.js:106:1
 
-Cannot cast `LocalNestedMerge.Inner.value` to `"other"` because `Shared` [1] is incompatible with `"other"` [2].
+Cannot cast `LocalNestedMerge.Inner.value` to `"other"` because `Alias` [1] is incompatible with `"other"` [2].
 [incompatible-type]
 
    local_multiple_namespaces.js:106:1

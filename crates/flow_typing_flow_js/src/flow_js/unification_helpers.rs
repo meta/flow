@@ -141,6 +141,14 @@ fn add_invariant_subtyping_error<'cx>(
             TypeInner::OpenT(tvar) if let Some(call_loc) = tvar.call_result_loc() => {
                 call_loc.dupe()
             }
+            TypeInner::OpenT(tvar)
+                if matches!(
+                    tvar.reason().desc(false),
+                    Some(VirtualReasonDesc::RType(_) | VirtualReasonDesc::RTypeAlias(_))
+                ) =>
+            {
+                tvar.reason().loc().dupe()
+            }
             TypeInner::OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
                 Some(t) => loc_of_t(&t).dupe(),
                 None => tvar.reason().loc().dupe(),

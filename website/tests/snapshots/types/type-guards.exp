@@ -143,9 +143,9 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                   ^^^^^^
 
 References:
-   -:17:29
-     17|     (response): response is Success => response.type === 'success'
-                                     ^^^^^^^ [1]
+   -:2:16
+      2| type Success = Readonly<{type: 'success', value: 23}>;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    -:15:57
      15| function filterError1(response: Array<Response>): Array<Error> {
                                                                  ^^^^^ [2]

@@ -98,7 +98,7 @@ bypass the check.
 Error ----------------------------------------------------------------------------------------------------- test.js:66:1
 
 All branches are incompatible: [incompatible-use]
- - Either cannot call `overloadedDeepB` with `deepA` bound to `x` because `A12` [1] is incompatible with `number` [2].
+ - Either cannot call `overloadedDeepB` with `deepA` bound to `x` because `DeepA` [1] is incompatible with `number` [2].
  - Or cannot call `overloadedDeepB` because the recursion limit was exceeded.
     - Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType`
       to bypass the check.
@@ -148,302 +148,302 @@ bypass the check.
        ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:97:15
+Error --------------------------------------------------------------------------------------------------- test.js:100:15
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   97| declare const deepList: L17;
-                     ^^^^^^^^
+   100| declare const deepList: L17;
+                      ^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:102:33
+Error --------------------------------------------------------------------------------------------------- test.js:105:33
 
 Cannot instantiate `RecCond` because the recursion limit was exceeded. [RecursionLimitError]
 
 Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
 bypass the check.
 
-   102| declare const memberLimit: ({a: RecCond<1>} | {a: string})['a'];
+   105| declare const memberLimit: ({a: RecCond<1>} | {a: string})['a'];
                                         ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:103:1
+Error ---------------------------------------------------------------------------------------------------- test.js:106:1
 
 Cannot cast `memberLimit` to `boolean` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
 
-   test.js:103:1
-   103| memberLimit as boolean; // error: string ~> boolean
+   test.js:106:1
+   106| memberLimit as boolean; // error: string ~> boolean
         ^^^^^^^^^^^
 
 References:
-   test.js:102:51
-   102| declare const memberLimit: ({a: RecCond<1>} | {a: string})['a'];
+   test.js:105:51
+   105| declare const memberLimit: ({a: RecCond<1>} | {a: string})['a'];
                                                           ^^^^^^ [1]
-   test.js:103:16
-   103| memberLimit as boolean; // error: string ~> boolean
+   test.js:106:16
+   106| memberLimit as boolean; // error: string ~> boolean
                        ^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:112:23
+Error --------------------------------------------------------------------------------------------------- test.js:115:23
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   112| function limitedMatch(x: M5) {
+   115| function limitedMatch(x: M5) {
                               ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:113:3
+Error ---------------------------------------------------------------------------------------------------- test.js:116:3
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   113|   match (x) { _ => {} }
+   116|   match (x) { _ => {} }
           ^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:118:28
+Error --------------------------------------------------------------------------------------------------- test.js:121:28
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   118| function limitedRefinement(x: P | M5) {
+   121| function limitedRefinement(x: P | M5) {
                                    ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:120:5
+Error ---------------------------------------------------------------------------------------------------- test.js:123:5
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   120|     x;
+   123|     x;
             ^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:125:28
+Error --------------------------------------------------------------------------------------------------- test.js:128:28
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   125| function partialRefinement(x: null | 'shallow' | L17) {
+   128| function partialRefinement(x: null | 'shallow' | L17) {
                                    ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:127:5
+Error ---------------------------------------------------------------------------------------------------- test.js:130:5
 
 Cannot cast `x` to `"shallow" | null` because the recursion limit was exceeded. [RecursionLimitError]
 
 Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
 bypass the check.
 
-   127|     x as 'shallow' | null;
+   130|     x as 'shallow' | null;
             ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:127:5
+Error ---------------------------------------------------------------------------------------------------- test.js:130:5
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   127|     x as 'shallow' | null;
+   130|     x as 'shallow' | null;
             ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:134:5
+Error ---------------------------------------------------------------------------------------------------- test.js:137:5
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   134|     x as P; // error: [number] is still possible
+   137|     x as P; // error: [number] is still possible
             ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:134:5
+Error ---------------------------------------------------------------------------------------------------- test.js:137:5
 
 Cannot cast `x` to `P` because `[number]` [1] is incompatible with `P` [2]. [incompatible-type]
 
-   test.js:134:5
-   134|     x as P; // error: [number] is still possible
+   test.js:137:5
+   137|     x as P; // error: [number] is still possible
             ^
 
 References:
-   test.js:132:36
-   132| function partialConstructor(x: P | [number]) {
+   test.js:135:36
+   135| function partialConstructor(x: P | [number]) {
                                            ^^^^^^^^ [1]
-   test.js:117:7
-   117| class P {}
+   test.js:120:7
+   120| class P {}
               ^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:139:24
+Error --------------------------------------------------------------------------------------------------- test.js:142:24
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   139| function limitedAssert(x: null | 'shallow' | L17): asserts x {
+   142| function limitedAssert(x: null | 'shallow' | L17): asserts x {
                                ^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:139:52
+Error --------------------------------------------------------------------------------------------------- test.js:142:52
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   139| function limitedAssert(x: null | 'shallow' | L17): asserts x {
+   142| function limitedAssert(x: null | 'shallow' | L17): asserts x {
                                                            ^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:145:5
+Error ---------------------------------------------------------------------------------------------------- test.js:148:5
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   145|     x as number; // error: [number] is still possible
+   148|     x as number; // error: [number] is still possible
             ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:145:5
+Error ---------------------------------------------------------------------------------------------------- test.js:148:5
 
 Cannot cast `x` to `number` because `[number]` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:145:5
-   145|     x as number; // error: [number] is still possible
+   test.js:148:5
+   148|     x as number; // error: [number] is still possible
             ^
 
 References:
-   test.js:143:35
-   143| function partialGuard(x: number | [number], guard: (a: unknown) => a is number | L17) {
+   test.js:146:35
+   146| function partialGuard(x: number | [number], guard: (a: unknown) => a is number | L17) {
                                           ^^^^^^^^ [1]
-   test.js:145:10
-   145|     x as number; // error: [number] is still possible
+   test.js:148:10
+   148|     x as number; // error: [number] is still possible
                  ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:164:33
+Error --------------------------------------------------------------------------------------------------- test.js:167:33
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   164| function enumSwitchDefaultLimit(x: LimitEnum | L17): number {
+   167| function enumSwitchDefaultLimit(x: LimitEnum | L17): number {
                                         ^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:175:36
+Error --------------------------------------------------------------------------------------------------- test.js:178:36
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   175| function enumSwitchIncompleteLimit(x: LimitEnum | L17): number { // error: missing return
+   178| function enumSwitchIncompleteLimit(x: LimitEnum | L17): number { // error: missing return
                                            ^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:175:57
+Error --------------------------------------------------------------------------------------------------- test.js:178:57
 
 Cannot expect `number` as the return type of function because `number` [1] is incompatible with `undefined` [1].
 [incompatible-type]
 
-   175| function enumSwitchIncompleteLimit(x: LimitEnum | L17): number { // error: missing return
+   178| function enumSwitchIncompleteLimit(x: LimitEnum | L17): number { // error: missing return
                                                                 ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:176:3
+Error ---------------------------------------------------------------------------------------------------- test.js:179:3
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
           v-----------
-   176|   switch (x) {
-   177|     case LimitEnum.A:
-   178|       return 1;
-   179|     case LimitEnum.B:
-   180|       return 2;
-   181|   }
+   179|   switch (x) {
+   180|     case LimitEnum.A:
+   181|       return 1;
+   182|     case LimitEnum.B:
+   183|       return 2;
+   184|   }
           ^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:184:35
+Error --------------------------------------------------------------------------------------------------- test.js:187:35
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   184| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+   187| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
                                           ^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:184:56
+Error --------------------------------------------------------------------------------------------------- test.js:187:56
 
 Cannot expect `number` as the return type of function because `number` [1] is incompatible with `undefined` [1].
 [incompatible-type]
 
-   184| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+   187| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
                                                                ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:185:3
+Error ---------------------------------------------------------------------------------------------------- test.js:188:3
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
           v-----------
-   185|   switch (x) {
-   186|     case LimitEnum.A:
-   187|       return 1;
-   188|     case LimitEnum.B:
-   189|       return 2;
-   190|   }
+   188|   switch (x) {
+   189|     case LimitEnum.A:
+   190|       return 1;
+   191|     case LimitEnum.B:
+   192|       return 2;
+   193|   }
           ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:186:5
+Error ---------------------------------------------------------------------------------------------------- test.js:189:5
 
 Cannot compare `L17 | LimitEnum` [1] to `LimitEnum` [2], because `empty` [1] is empty.  [invalid-compare]
 
-   test.js:186:5
-   186|     case LimitEnum.A:
+   test.js:189:5
+   189|     case LimitEnum.A:
             ^^^^^^^^^^^^^^^^
 
 References:
-   test.js:184:35
-   184| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+   test.js:187:35
+   187| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
                                           ^ [1]
-   test.js:186:10
-   186|     case LimitEnum.A:
+   test.js:189:10
+   189|     case LimitEnum.A:
                  ^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:188:5
+Error ---------------------------------------------------------------------------------------------------- test.js:191:5
 
 Cannot compare `L17 | LimitEnum` [1] to `LimitEnum` [2], because `empty` [1] is empty.  [invalid-compare]
 
-   test.js:188:5
-   188|     case LimitEnum.B:
+   test.js:191:5
+   191|     case LimitEnum.B:
             ^^^^^^^^^^^^^^^^
 
 References:
-   test.js:184:35
-   184| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
+   test.js:187:35
+   187| function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missing return
                                           ^ [1]
-   test.js:188:10
-   188|     case LimitEnum.B:
+   test.js:191:10
+   191|     case LimitEnum.B:
                  ^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:201:31
+Error --------------------------------------------------------------------------------------------------- test.js:205:31
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   201| type InterLimit = LimitEnum & U7;
+   205| type InterLimit = LimitEnum & U8;
                                       ^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:203:31
+Error --------------------------------------------------------------------------------------------------- test.js:207:31
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   203| function enumSwitchInterLimit(x: InterLimit): number { // ok: exhaustive over LimitEnum
+   207| function enumSwitchInterLimit(x: InterLimit): number { // ok: exhaustive over LimitEnum
                                       ^
 
 

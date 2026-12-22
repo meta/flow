@@ -88,6 +88,14 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
 
 Error ------------------------------------------------------------------------------------------ recursive_types.js:1:14
 
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   1| export const x: x = 0; // error recursive
+                   ^
+
+
+Error ------------------------------------------------------------------------------------------ recursive_types.js:1:14
+
 Invalid type annotation for `x`. It contains a reference [1] to the binding being declared. [recursive-definition]
 
    recursive_types.js:1:14
@@ -98,14 +106,6 @@ References:
    recursive_types.js:1:17
    1| export const x: x = 0; // error recursive
                       ^ [1]
-
-
-Error ------------------------------------------------------------------------------------------ recursive_types.js:1:17
-
-Invalid trivially recursive definition of this type.  [recursive-definition]
-
-   1| export const x: x = 0; // error recursive
-                      ^
 
 
 Error ------------------------------------------------------------------------------------------ recursive_types.js:3:14

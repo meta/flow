@@ -8,7 +8,7 @@ Cannot resolve name `Qux`. [cannot-resolve-name]
 
 Error ---------------------------------------------------------------------------------------------------- body.ts:30:24
 
-Cannot assign `1` to `l2` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
+Cannot assign `1` to `l2` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
    body.ts:30:24
    30| export const l2: L.T = 1; // error: number ~> string
@@ -76,7 +76,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ test.js:7:1
 
-Cannot cast `1` to `T` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
+Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
    test.js:7:1
    7| 1 as N.T; // error: number ~> string
@@ -90,7 +90,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:1
 
-Cannot cast `1` to `T` because property `r` is missing in `Number` [1] but exists in `Readable` [2]. [incompatible-type]
+Cannot cast `1` to `T` because property `r` is missing in `Number` [1] but exists in `T` [2]. [incompatible-type]
 
    test.js:9:1
     9| 1 as M.T; // error
@@ -180,7 +180,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:22:1
 
-Cannot cast `1` to `FmT` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+Cannot cast `1` to `FmT` because `1` [1] is incompatible with `FmT` [2]. [incompatible-type]
 
    test.js:22:1
    22| 1 as FmT; // error

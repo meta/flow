@@ -1474,9 +1474,9 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
           ^^^^^
 
 References:
-   libs/defs.d.ts:18:20
-    18|   [index: number]: Elem;
-                           ^^^^ [1]
+   libs/defs.d.ts:22:15
+    22| declare class Elem {
+                      ^^^^ [1]
    test.js:148:18
    148|   elems as Array<string>; // ERROR: Elem ~> string
                          ^^^^^^ [2]

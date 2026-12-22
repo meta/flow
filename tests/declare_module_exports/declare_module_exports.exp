@@ -111,7 +111,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- main.js:33:1
 
-Cannot cast `"str"` to `BT` because `"str"` [1] is incompatible with `AT` [2]. [incompatible-type]
+Cannot cast `"str"` to `BT` because `"str"` [1] is incompatible with `BT` [2]. [incompatible-type]
 
    main.js:33:1
    33| "str" as BT; // Error: string ~> number

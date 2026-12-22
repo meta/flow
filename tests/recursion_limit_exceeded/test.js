@@ -90,10 +90,13 @@ declare var keysCycleB: keyof typeof keysCycleA;
 keysCycleB as string;
 
 // 11. Spread in an array literal (the recursion limit does not escape the literal)
+type Wrap<T> = T;
 type L0 = [number];
-type L1 = L0; type L2 = L1; type L3 = L2; type L4 = L3; type L5 = L4; type L6 = L5;
-type L7 = L6; type L8 = L7; type L9 = L8; type L10 = L9; type L11 = L10; type L12 = L11;
-type L13 = L12; type L14 = L13; type L15 = L14; type L16 = L15; type L17 = L16;
+type L1 = Wrap<L0>; type L2 = Wrap<L1>; type L3 = Wrap<L2>; type L4 = Wrap<L3>;
+type L5 = Wrap<L4>; type L6 = Wrap<L5>; type L7 = Wrap<L6>; type L8 = Wrap<L7>;
+type L9 = Wrap<L8>; type L10 = Wrap<L9>; type L11 = Wrap<L10>; type L12 = Wrap<L11>;
+type L13 = Wrap<L12>; type L14 = Wrap<L13>; type L15 = Wrap<L14>; type L16 = Wrap<L15>;
+type L17 = Wrap<L16>;
 declare const deepList: L17;
 [...deepList];
 
@@ -191,14 +194,15 @@ function enumSwitchDeepFirstLimit(x: L17 | LimitEnum): number { // error: missin
 }
 
 type U0 = unknown;
-type U1 = U0;
-type U2 = U1;
-type U3 = U2;
-type U4 = U3;
-type U5 = U4;
-type U6 = U5;
-type U7 = U6;
-type InterLimit = LimitEnum & U7;
+type U1 = Wrap<U0>;
+type U2 = Wrap<U1>;
+type U3 = Wrap<U2>;
+type U4 = Wrap<U3>;
+type U5 = Wrap<U4>;
+type U6 = Wrap<U5>;
+type U7 = Wrap<U6>;
+type U8 = Wrap<U7>;
+type InterLimit = LimitEnum & U8;
 
 function enumSwitchInterLimit(x: InterLimit): number { // ok: exhaustive over LimitEnum
   switch (x) {

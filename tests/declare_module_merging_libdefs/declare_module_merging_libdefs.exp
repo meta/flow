@@ -78,7 +78,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
 
-Cannot cast `1` to `FromSecond` because `1` [1] is incompatible with `Second` [2]. [incompatible-type]
+Cannot cast `1` to `FromSecond` because `1` [1] is incompatible with `FromSecond` [2]. [incompatible-type]
 
    test.js:19:1
    19| 1 as FromSecond; // error: number ~> string
@@ -178,7 +178,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:59:1
 
-Cannot cast `1` to `Nested.FromSecond` because `1` [1] is incompatible with `Nested.SecondType` [2]. [incompatible-type]
+Cannot cast `1` to `Nested.FromSecond` because `1` [1] is incompatible with `Nested.FromSecond` [2]. [incompatible-type]
 
    test.js:59:1
    59| 1 as Nested.FromSecond; // error: number ~> string
@@ -192,7 +192,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:60:1
 
-Cannot cast empty string to `Nested.FromFirst` because `""` [1] is incompatible with `Nested.FirstType` [2].
+Cannot cast empty string to `Nested.FromFirst` because `""` [1] is incompatible with `Nested.FromFirst` [2].
 [incompatible-type]
 
    test.js:60:1

@@ -6829,19 +6829,8 @@ fn merge_type_alias<'cx>(
             }
             None => {
                 let id_loc = reason_clone.loc().dupe();
-                let name_for_alias = name_owned.dupe();
-                let t = type_util::mod_reason_of_t(
-                    &move |reason: Reason| {
-                        reason.update_desc(|desc| {
-                            Some(RTypeAlias(Arc::new((
-                                name_for_alias.dupe(),
-                                Some(id_loc.dupe()),
-                                desc.map(Arc::new),
-                            ))))
-                        })
-                    },
-                    &t,
-                );
+                let t =
+                    flow_js_utils::with_type_alias_reason(cx, name_owned.dupe(), id_loc, false, &t);
                 Type::new(type_::TypeInner::DefT(
                     reason_clone.dupe(),
                     type_::DefT::new(type_::DefTInner::TypeT(type_::TypeTKind::TypeAliasKind, t)),

@@ -1,6 +1,6 @@
 Error ----------------------------------------------------------------- annotation_inference_regression_test/test.js:2:1
 
-Cannot cast `1` to `renders C` because `1` [1] does not render `C` [2]. [incompatible-type]
+Cannot cast `1` to `R` because `1` [1] does not render `C` [2]. [incompatible-type]
 
    annotation_inference_regression_test/test.js:2:1
    2| 1 as R; // error

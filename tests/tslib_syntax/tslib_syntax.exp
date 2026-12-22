@@ -783,7 +783,7 @@ References:
 
 Error ---------------------------------------------------------------------------- declare_type_only_export_usage.js:3:1
 
-Cannot cast `'oops'` to `X` because `"oops"` [1] is incompatible with `SomeOtherType` [2]. [incompatible-type]
+Cannot cast `'oops'` to `X` because `"oops"` [1] is incompatible with `X` [2]. [incompatible-type]
 
    declare_type_only_export_usage.js:3:1
    3| 'oops' as X; // ERROR - string is not number
@@ -1692,9 +1692,9 @@ Cannot get `m.Literal` because property `Literal` is missing in `{}` [1]. [prop-
                    ^^^^^^^
 
 References:
-   mapped_type_as.js:187:25
-   187| function badGenericRead<N extends ASTNode>(m: GenericRemap<N>): N {
-                                ^ [1]
+   mapped_type_as.js:186:40
+   186| type GenericRemap<N extends ASTNode> = {[K in N as K['type']]: K};
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- mapped_type_as.js:189:10

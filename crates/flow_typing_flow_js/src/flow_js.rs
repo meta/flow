@@ -314,7 +314,7 @@ impl FlowJs {
         trace: DepthTrace,
         t: Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::eval_top_level_eval_t(cx, env, trace, None, t)
+        helpers::eval_top_level_eval_t(cx, env, trace, None, false, t)
     }
 
     pub(super) fn rec_flow_t_with_env<'cx>(
