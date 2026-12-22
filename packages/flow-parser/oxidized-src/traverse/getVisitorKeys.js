@@ -15,7 +15,7 @@ import type {VisitorKeys as VisitorKeysType} from '../generated/ESTreeVisitorKey
 
 import FlowVisitorKeys from '../generated/ESTreeVisitorKeys';
 
-export function isNode(thing: unknown) /*: implies thing is {readonly [string]: unknown} */ {
+export function isNode(thing: unknown) /*: implies thing is {readonly [key: string]: unknown} */ {
   return (
     typeof thing === 'object' && thing != null && typeof thing.type === 'string'
   );

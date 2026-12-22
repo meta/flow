@@ -20,8 +20,8 @@ const FlowParser = require('flow-parser');
 /*::
 type BabelParserOptions = {...ParserOptions, attachComment?: boolean};
 type CommentPlacement = 'leading' | 'trailing' | 'inner';
-type VisitorKeys = {readonly [string]: ?ReadonlyArray<string>};
-type ASTObject = {readonly [string]: unknown};
+type VisitorKeys = {readonly [key: string]: ?ReadonlyArray<string>};
+type ASTObject = {readonly [key: string]: unknown};
 type LocatedNode = {
   readonly node: ASTObject,
   readonly type: string,
