@@ -1,0 +1,668 @@
+Error ---------------------------------------------------------------------------------------------------- basic.js:4:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   basic.js:4:13
+     4|   arguments.forEach(() => {}); // error: prop-missing on IArguments
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- basic.js:5:13
+
+Cannot call `arguments.map` because property `map` is missing in `IArguments` [1]. [prop-missing]
+
+   basic.js:5:13
+     5|   arguments.map((x: unknown) => x); // error: prop-missing on IArguments
+                    ^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- basic.js:6:13
+
+Cannot call `arguments.slice` because property `slice` is missing in `IArguments` [1]. [prop-missing]
+
+   basic.js:6:13
+     6|   arguments.slice(); // error: prop-missing on IArguments
+                    ^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- basic.js:23:3
+
+Cannot cast `arguments` to `Array<any>` because `IArguments` [1] is incompatible with `Array<any>` [2].
+[incompatible-type]
+
+   basic.js:23:3
+     23|   arguments as Array<any>; // error: IArguments ~> Array
+           ^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+    131| interface IArguments {
+                   ^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
+                       ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- basic.js:24:3
+
+Cannot cast `arguments.length` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   basic.js:24:3
+    24|   arguments.length as string; // error: number ~> string
+          ^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:393:13
+   393|     length: number;
+                    ^^^^^^ [1]
+   basic.js:24:23
+    24|   arguments.length as string; // error: number ~> string
+                              ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- exports.js:7:41
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   7| export const exportedArrow = (): typeof arguments => (null as any); // error: cannot-resolve-name
+                                              ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- imports.js:11:14
+
+Cannot call `exportedFn().forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   imports.js:11:14
+    11| exportedFn().forEach(() => {}); // error: prop-missing
+                     ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- imports.js:14:18
+
+Cannot call `exportedDeclFn().forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   imports.js:14:18
+    14| exportedDeclFn().forEach(() => {}); // error: prop-missing
+                         ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- imports.js:18:6
+
+Cannot call `ec.x.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   imports.js:18:6
+    18| ec.x.forEach(() => {}); // error: prop-missing
+             ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- imports.js:21:15
+
+Cannot call `exportedObj.y.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   imports.js:21:15
+    21| exportedObj.y.forEach(() => {}); // error: prop-missing
+                      ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- imports.js:24:19
+
+Cannot call `exportedTypeAlias` with `123` bound to `x` because `123` [1] is incompatible with `arguments` [2].
+[incompatible-type]
+
+   imports.js:24:19
+   24| exportedTypeAlias(123); // error: number ~> string
+                         ^^^ [1]
+
+References:
+   exports_type_alias.js:1:18
+    1| type arguments = string;
+                        ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- non_strict.js:23:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   non_strict.js:23:13
+    23|   arguments.forEach(() => {}); // error: prop-missing
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- non_strict.js:28:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   non_strict.js:28:13
+    28|   arguments.forEach(() => {}); // error: prop-missing
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- non_strict.js:32:3
+
+Cannot reassign constant `arguments` [1]. [reassign-const]
+
+   non_strict.js:32:3
+   32|   arguments = 1; // error: reassign-const (def_loc is signature header)
+         ^^^^^^^^^
+
+References:
+   non_strict.js:31:1
+   31| function reassign() {
+       ^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- scoping.js:2:1
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   2| arguments; // error: cannot-resolve-name
+      ^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- scoping.js:3:24
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   3| const topArrow = () => arguments; // error: cannot-resolve-name
+                             ^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- scoping.js:4:25
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   4| type TopTypeof = typeof arguments; // error: cannot-resolve-name
+                              ^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- scoping.js:6:16
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   6|   x: unknown = arguments; // error: cannot-resolve-name
+                     ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:12:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:12:13
+    12|   arguments.forEach(() => {}); // error: prop-missing
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:15:15
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:15:15
+    15|     arguments.forEach(() => {}); // error: prop-missing
+                      ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:29:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:29:13
+    29|   arguments.forEach(() => {}); // error: prop-missing
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:34:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:34:13
+    34|   arguments.forEach(() => {}); // error: prop-missing
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:41:15
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:41:15
+    41|     arguments.forEach(() => {}); // error: prop-missing
+                      ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:45:15
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:45:15
+    45|     arguments.forEach(() => {}); // error: prop-missing
+                      ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:49:15
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:49:15
+    49|     arguments.forEach(() => {}); // error: prop-missing
+                      ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:53:15
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:53:15
+    53|     arguments.forEach(() => {}); // error: prop-missing
+                      ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:67:15
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:67:15
+    67|     arguments.forEach(() => {}); // error: prop-missing
+                      ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:90:18
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   90|     x: unknown = arguments, // error: illegal-arguments
+                        ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:91:25
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   91|     static y: unknown = arguments, // error: illegal-arguments
+                               ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:105:5
+
+Cannot call `a.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:105:5
+   105|   a.forEach(() => {}); // error: prop-missing
+            ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:110:5
+
+Cannot call `x.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:110:5
+   110|   x.forEach(() => {}); // error: prop-missing
+            ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:115:10
+
+Cannot call `declFn().forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   scoping.js:115:10
+   115| declFn().forEach(() => {}); // error: prop-missing
+                 ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:119:15
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   119|   m(): typeof arguments; // error: cannot-resolve-name
+                      ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:125:18
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   125|     x: unknown = arguments; // error: illegal-arguments
+                         ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:126:30
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   126|     y: () => unknown = () => arguments; // error: illegal-arguments
+                                     ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:130:25
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   130|     static s: unknown = arguments; // error: illegal-arguments
+                                ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:131:19
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   131|     #p: unknown = arguments; // error: illegal-arguments
+                          ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:132:27
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   132|     static #sp: unknown = arguments; // error: illegal-arguments
+                                  ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:135:54
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   135|     typeofInInit: unknown = ((null as any) as typeof arguments); // error: illegal-arguments
+                                                             ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:136:22
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   136|     refiA: unknown = arguments
+                             ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:137:35
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   137|       ? (((null as any) as typeof arguments), arguments) // error: illegal-arguments (3x)
+                                          ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:137:47
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   137|       ? (((null as any) as typeof arguments), arguments) // error: illegal-arguments (3x)
+                                                      ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:139:22
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   139|     refiB: unknown = arguments
+                             ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:140:10
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   140|       ? (arguments, ((null as any) as typeof arguments)) // error: illegal-arguments (3x)
+                 ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:140:46
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   140|       ? (arguments, ((null as any) as typeof arguments)) // error: illegal-arguments (3x)
+                                                     ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:143:20
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   143|       d: unknown = arguments; // error: illegal-arguments
+                           ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:156:3
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   156|   arguments; // error: cannot-resolve-name
+          ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- scoping.js:162:5
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   162|     arguments; // error: cannot-resolve-name
+            ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ scoping.js:172:22
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   172|   declare const bad: arguments; // error: cannot-resolve-name
+                             ^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- ts_file.ts:8:13
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   8| const top = arguments; // error: cannot-resolve-name
+                  ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- ts_file.ts:12:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   ts_file.ts:12:13
+    12|   arguments.forEach(() => {}); // error: prop-missing
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- ts_file.ts:15:12
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   15|   let bad: arguments; // error: cannot-resolve-name
+                  ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- ts_file.ts:18:18
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   18|     x: unknown = arguments; // error: illegal-arguments
+                        ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- ts_file.ts:19:30
+
+Cannot reference `arguments` in property initializers. [illegal-arguments]
+
+   19|     y: () => unknown = () => arguments; // error: illegal-arguments
+                                    ^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- ts_file.ts:31:8
+
+Cannot call `ac.m().forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   ts_file.ts:31:8
+    31| ac.m().forEach(() => {}); // error: prop-missing
+               ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- ts_type_alias.ts:13:24
+
+Cannot assign `123` to `n` because `123` [1] is incompatible with `arguments` [2]. [incompatible-type]
+
+   ts_type_alias.ts:13:24
+   13|   const n: arguments = 123; // error: number ~> string
+                              ^^^ [1]
+
+References:
+   ts_type_alias.ts:8:18
+    8| type arguments = string;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- ts_type_alias.ts:14:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   ts_type_alias.ts:14:13
+    14|   arguments.forEach(() => {}); // error: prop-missing
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- type_alias_coexistence.js:8:13
+
+Cannot call `arguments.forEach` because property `forEach` is missing in `IArguments` [1]. [prop-missing]
+
+   type_alias_coexistence.js:8:13
+     8|   arguments.forEach(() => {}); // error: prop-missing
+                    ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+   131| interface IArguments {
+                  ^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------- type_alias_coexistence.js:14:24
+
+Cannot assign `123` to `n` because `123` [1] is incompatible with `arguments` [2]. [incompatible-type]
+
+   type_alias_coexistence.js:14:24
+   14|   const n: arguments = 123; // error: number ~> string
+                              ^^^ [1]
+
+References:
+   type_alias_coexistence.js:3:18
+    3| type arguments = string;
+                        ^^^^^^ [2]
+
+
+
+Found 59 errors

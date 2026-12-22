@@ -2079,6 +2079,9 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
             string_of_aloc(None, loc),
             prop.display_smol_str()
         ),
+        ErrorMessage::EIllegalArguments(loc) => {
+            format!("EIllegalArguments ({})", string_of_aloc(None, loc))
+        }
         ErrorMessage::EUnexpectedThisType(loc) => {
             format!("EUnexpectedThisType ({})", string_of_aloc(None, loc))
         }

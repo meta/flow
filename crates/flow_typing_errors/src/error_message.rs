@@ -3644,6 +3644,8 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 
     EInvalidExactObjectIntersection(Box<EInvalidExactObjectIntersectionData<L>>),
 
+    EIllegalArguments(L),
+
     EUnexpectedThisType(L),
 
     ETypeParamArity(L, i32),
@@ -5482,6 +5484,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 exact_object_loc: f(exact_object_loc),
                 exact_object_desc,
             })),
+
+            EIllegalArguments(loc) => EIllegalArguments(f(loc)),
 
             EUnexpectedThisType(loc) => EUnexpectedThisType(f(loc)),
 
@@ -9768,6 +9772,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             | Self::EAmbiguousNumericKeyWithVariance(loc)
             | Self::EHookRuleViolation(deref!(EHookRuleViolationData { call_loc: loc, .. }))
             | Self::EExportsAnnot(loc)
+            | Self::EIllegalArguments(loc)
             | Self::EUnexpectedThisType(loc)
             | Self::EAssignConstLikeBinding(deref!(EAssignConstLikeBindingData { loc, .. }))
             | Self::EMalformedCode(loc)
@@ -10933,6 +10938,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     desc: expect_type_desc(exact_object_desc),
                 },
             }),
+
+            ErrorMessage::EIllegalArguments(_) => Normal(Message::MessageIllegalArguments),
 
             ErrorMessage::EUnexpectedThisType(_) => Normal(Message::MessageUnexpectedUseOfThisType),
 
@@ -14223,6 +14230,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     ExactnessErrorKind::UnexpectedIndexer => Some(CannotSpreadIndexer),
                 }
             }
+            ErrorMessage::EIllegalArguments(_) => Some(IllegalArguments),
             ErrorMessage::EUnexpectedThisType { .. } => Some(IllegalThis),
             ErrorMessage::EUnionSpeculationFailed(
                 deref!(EUnionSpeculationFailedData { use_op, .. }),

@@ -40,7 +40,8 @@ pub enum WriteStateInner<L: LocSig> {
     ClassStaticThis(VirtualReason<L>),
     ClassInstanceSuper(VirtualReason<L>),
     ClassStaticSuper(VirtualReason<L>),
-    ModuleScoped(FlowSmolStr),
+    FunctionArguments(L),
+    IllegalArguments(L),
     Global(FlowSmolStr),
     Loc(VirtualReason<L>),
     EmptyArray {
@@ -87,7 +88,10 @@ impl<L: LocSig + std::hash::Hash> std::hash::Hash for WriteStateInner<L> {
             | WriteStateInner::IllegalWrite(r)
             | WriteStateInner::Undefined(r)
             | WriteStateInner::Number(r) => r.hash(state),
-            WriteStateInner::ModuleScoped(s) | WriteStateInner::Global(s) => s.hash(state),
+            WriteStateInner::FunctionArguments(l) | WriteStateInner::IllegalArguments(l) => {
+                l.hash(state);
+            }
+            WriteStateInner::Global(s) => s.hash(state),
             WriteStateInner::EmptyArray {
                 reason,
                 arr_providers,
@@ -222,7 +226,8 @@ where
         WriteStateInner::ClassStaticThis(_) => "This(static)".to_string(),
         WriteStateInner::ClassInstanceSuper(_) => "Super(instance)".to_string(),
         WriteStateInner::ClassStaticSuper(_) => "Super(static)".to_string(),
-        WriteStateInner::ModuleScoped(name) => format!("ModuleScoped {}", name),
+        WriteStateInner::FunctionArguments(_) => "Arguments(function)".to_string(),
+        WriteStateInner::IllegalArguments(_) => "Arguments(illegal)".to_string(),
         WriteStateInner::Global(name) => format!("Global {}", name),
         WriteStateInner::Undefined(_) => "undefined".to_string(),
         WriteStateInner::Number(_) => "number".to_string(),
@@ -259,6 +264,17 @@ pub fn is_global_undefined<L: LocSig>(t: &Val<L>) -> bool {
 
 pub fn is_global<L: LocSig>(t: &Val<L>) -> bool {
     matches!(t.write_state.inner(), WriteStateInner::Global(_))
+}
+
+pub fn is_function_arguments<L: LocSig>(t: &Val<L>) -> bool {
+    matches!(t.write_state.inner(), WriteStateInner::FunctionArguments(_))
+}
+
+pub fn is_implicit_arguments<L: LocSig>(t: &Val<L>) -> bool {
+    matches!(
+        t.write_state.inner(),
+        WriteStateInner::FunctionArguments(_) | WriteStateInner::IllegalArguments(_)
+    )
 }
 
 pub fn is_undeclared<L: LocSig>(t: &Val<L>) -> bool {
@@ -499,7 +515,8 @@ fn normalize<L: LocSig>(t: &WriteStateInner<L>) -> BTreeSet<WriteStateInner<L>> 
         | WriteStateInner::ClassStaticThis(_)
         | WriteStateInner::ClassInstanceSuper(_)
         | WriteStateInner::ClassStaticSuper(_)
-        | WriteStateInner::ModuleScoped(_)
+        | WriteStateInner::FunctionArguments(_)
+        | WriteStateInner::IllegalArguments(_)
         | WriteStateInner::Global(_)
         | WriteStateInner::Loc(_)
         | WriteStateInner::EmptyArray { .. }
@@ -567,8 +584,12 @@ pub fn class_static_super<L: LocSig>(cache: &mut ValCache<L>, reason: VirtualRea
     mk_with_write_state(cache, WriteStateInner::ClassStaticSuper(reason))
 }
 
-pub fn module_scoped<L: LocSig>(cache: &mut ValCache<L>, name: FlowSmolStr) -> Val<L> {
-    mk_with_write_state(cache, WriteStateInner::ModuleScoped(name))
+pub fn function_arguments<L: LocSig>(cache: &mut ValCache<L>, loc: L) -> Val<L> {
+    mk_with_write_state(cache, WriteStateInner::FunctionArguments(loc))
+}
+
+pub fn illegal_arguments<L: LocSig>(cache: &mut ValCache<L>, loc: L) -> Val<L> {
+    mk_with_write_state(cache, WriteStateInner::IllegalArguments(loc))
 }
 
 pub fn global<L: LocSig>(cache: &mut ValCache<L>, name: FlowSmolStr) -> Val<L> {
@@ -653,7 +674,8 @@ fn simplify_val<L: LocSig>(
                     refinement_id: *refinement_id as i32,
                     write_id: Some(val_t.id as i32),
                 },
-                WriteStateInner::ModuleScoped(name) => WriteLoc::ModuleScoped(name.dupe()),
+                WriteStateInner::FunctionArguments(loc) => WriteLoc::FunctionArguments(loc.dupe()),
+                WriteStateInner::IllegalArguments(loc) => WriteLoc::IllegalArguments(loc.dupe()),
                 WriteStateInner::Global(name) => WriteLoc::Global(name.dupe()),
                 WriteStateInner::PHI(_) => {
                     panic!("A normalized value cannot be a PHI")
@@ -772,7 +794,9 @@ where
             WriteStateInner::ClassStaticThis(_) => BTreeSet::new(),
             WriteStateInner::ClassInstanceSuper(_) => BTreeSet::new(),
             WriteStateInner::ClassStaticSuper(_) => BTreeSet::new(),
-            WriteStateInner::ModuleScoped(_) => BTreeSet::new(),
+            WriteStateInner::FunctionArguments(_) | WriteStateInner::IllegalArguments(_) => {
+                BTreeSet::new()
+            }
             WriteStateInner::Global(_) => BTreeSet::new(),
             WriteStateInner::Projection(_) => BTreeSet::new(),
         }

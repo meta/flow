@@ -16,6 +16,40 @@ References:
                   ^^^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ arguments.js:2:17
+
+`IArguments` [1] is incompatible with `ReadonlyArray<empty>` [2]. [incompatible-type]
+
+   arguments.js:2:17
+      2|   const a = [...arguments]; // Error: IArguments is not ReadonlyArray
+                         ^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+    131| interface IArguments {
+                   ^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- arguments.js:3:8
+
+Cannot call `g` because `IArguments` [1] is incompatible with `ReadonlyArray<empty>` [2]. [incompatible-type]
+
+   arguments.js:3:8
+      3|   g(...arguments); // Error: IArguments is not ReadonlyArray
+                ^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:131:11
+    131| interface IArguments {
+                   ^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1173:15
+   1173| declare class ReadonlyArray<T> {
+                       ^^^^^^^^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------- iterables.js:2:5
 
 `Iterable<number, any, any>` [1] is incompatible with `ReadonlyArray<empty>` [2]. [incompatible-type]
@@ -202,4 +236,4 @@ References:
 
 
 
-Found 11 errors
+Found 13 errors

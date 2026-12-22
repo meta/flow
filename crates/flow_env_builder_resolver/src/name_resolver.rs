@@ -492,6 +492,24 @@ mod full_env {
             || (v.def_loc.is_none() && v.kind == BindingsKind::Var)
     }
 
+    fn function_scope_read_value_matching(
+        x: &VarKey,
+        scope: &FunctionScope,
+        pred: impl Fn(&EnvVal) -> bool,
+    ) -> Option<EnvVal> {
+        if let Some(stack) = scope.value_local_stacked_env.get(x)
+            && let Some(v) = stack.iter().rev().find(|v| pred(v))
+        {
+            return Some(v.dupe());
+        }
+        scope
+            .value_captured
+            .borrow()
+            .get(x)
+            .filter(|v| pred(v))
+            .duped()
+    }
+
     fn function_scope_read_type_or_value(
         x: &VarKey,
         scope: &FunctionScope,
@@ -505,22 +523,13 @@ mod full_env {
             // a global, which the checker looks up as a builtin of either. Walk the value stack
             // in TS so a nearer value-only binding does not hide an outer `TsImport`, namespace,
             // or top-level global.
-            None if is_ts => {
-                if let Some(stack) = scope.value_local_stacked_env.get(x)
-                    && let Some(v) = stack.iter().rev().find(|v| value_names_type_in_ts(v))
-                {
-                    return Some((v.dupe(), TypeLookupNamespace::Value));
-                }
-                scope
-                    .value_captured
-                    .borrow()
-                    .get(x)
-                    .filter(|v| value_names_type_in_ts(v))
-                    .map(|v| (v.dupe(), TypeLookupNamespace::Value))
-            }
-            None => function_scope_read_value(x, scope)
-                .filter(|v| v.kind != BindingsKind::FunctionTypeParameter)
+            None if is_ts => function_scope_read_value_matching(x, scope, value_names_type_in_ts)
                 .map(|v| (v, TypeLookupNamespace::Value)),
+            None => function_scope_read_value_matching(x, scope, |v| {
+                !ssa_val::is_implicit_arguments(&v.havoc)
+            })
+            .filter(|v| v.kind != BindingsKind::FunctionTypeParameter)
+            .map(|v| (v, TypeLookupNamespace::Value)),
         }
     }
 
@@ -1828,8 +1837,6 @@ fn error_for_assignment_kind(
     }
 }
 
-const MODULE_SCOPED_VARS: &[&str] = &["arguments"];
-
 fn initialize_globals(
     is_lib: bool,
     exclude_syms: &FlowOrdSet<FlowSmolStr>,
@@ -1918,23 +1925,6 @@ fn initialize_globals(
             kind_at_loc: BTreeMap::new(),
         });
         values.set_heap_refinements(&entry, heap_refinements);
-        globals.insert(key, entry);
-    }
-
-    for &name in MODULE_SCOPED_VARS {
-        let name_str = FlowSmolStr::new_inline(name);
-        let key = VarKey::Name(name_str.dupe());
-        let module_scoped_val = ssa_val::module_scoped(cache, name_str);
-        let entry = EnvVal::new(EnvValInner {
-            id: values.add(&key, module_scoped_val.dupe()),
-            havoc: module_scoped_val,
-            writes_by_closure_provider_val: None,
-            def_loc: None,
-            invalidated_by_call: true,
-            invalidated_by_all: true,
-            kind: BindingsKind::Var,
-            kind_at_loc: BTreeMap::new(),
-        });
         globals.insert(key, entry);
     }
 
@@ -2370,7 +2360,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             on_tparams(self, has_this_param, ft)
         } else {
             if let Some(annot) = jsdoc_annot {
-                self.visit_jsdoc_type_annot(annot)?;
+                self.with_function_arguments(func.sig_loc.dupe(), |this| {
+                    this.visit_jsdoc_type_annot(annot)
+                })?;
             }
             on_default(self, has_this_param)
         };
@@ -2392,17 +2384,19 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             allow_fn_sig,
             allow_this,
             |this, has_this_param, ft| {
-                scope_builder::scoped_type_params(
-                    this,
-                    true,
-                    ft.tparams.as_ref(),
-                    true,
-                    &|this_inner, f| this_inner.hoist_annotations(|this_inner2| f(this_inner2)),
-                    &|this_inner| {
-                        this_inner.visit_jsdoc_func_type_body(ft)?;
-                        visit(this_inner, has_this_param)
-                    },
-                )
+                this.with_function_arguments(func.sig_loc.dupe(), |this| {
+                    scope_builder::scoped_type_params(
+                        this,
+                        true,
+                        ft.tparams.as_ref(),
+                        true,
+                        &|this_inner, f| this_inner.hoist_annotations(|this_inner2| f(this_inner2)),
+                        &|this_inner| {
+                            this_inner.visit_jsdoc_func_type_body(ft)?;
+                            visit(this_inner, has_this_param)
+                        },
+                    )
+                })
             },
             |this, has_this_param| visit(this, has_this_param),
         )
@@ -3845,6 +3839,82 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 self.pop_env(snapshot);
                 Err(e)
             }
+        }
+    }
+
+    fn with_arguments_binding<T, F: FnOnce(&mut Self) -> Result<T, AbruptCompletion>>(
+        &mut self,
+        def_loc: Option<ALoc>,
+        kind: BindingsKind,
+        val: Val<ALoc>,
+        visit: F,
+    ) -> Result<T, AbruptCompletion> {
+        let name = FlowSmolStr::new_inline("arguments");
+        let key = VarKey::Name(name);
+        let env_val = EnvVal::new(EnvValInner {
+            id: self.env_state.env.add_binding(&key, val.dupe()),
+            havoc: val,
+            writes_by_closure_provider_val: None,
+            def_loc,
+            invalidated_by_call: true,
+            invalidated_by_all: true,
+            kind,
+            kind_at_loc: BTreeMap::new(),
+        });
+        let mut value_env = BTreeMap::new();
+        value_env.insert(key, env_val);
+        let snapshot = self
+            .env_state
+            .env
+            .push_new_bindings(value_env, BTreeMap::new());
+        let result = visit(self);
+        self.pop_env(snapshot);
+        result
+    }
+
+    fn with_function_arguments<T, F: FnOnce(&mut Self) -> Result<T, AbruptCompletion>>(
+        &mut self,
+        loc: ALoc,
+        visit: F,
+    ) -> Result<T, AbruptCompletion> {
+        let val = ssa_val::function_arguments(&mut *self.cache.borrow_mut(), loc.dupe());
+        self.with_arguments_binding(Some(loc), BindingsKind::Const, val, visit)
+    }
+
+    fn with_illegal_arguments_if_function_arguments<
+        T,
+        F: FnOnce(&mut Self) -> Result<T, AbruptCompletion>,
+    >(
+        &mut self,
+        loc: ALoc,
+        visit: F,
+    ) -> Result<T, AbruptCompletion> {
+        let has_function_arguments = self
+            .env_read_opt(&FlowSmolStr::new_inline("arguments"))
+            .is_some_and(|env_val| ssa_val::is_function_arguments(&env_val.havoc));
+        if has_function_arguments {
+            let val = ssa_val::illegal_arguments(&mut *self.cache.borrow_mut(), loc.dupe());
+            self.with_arguments_binding(Some(loc), BindingsKind::Const, val, visit)
+        } else {
+            visit(self)
+        }
+    }
+
+    fn with_no_implicit_arguments<T, F: FnOnce(&mut Self) -> Result<T, AbruptCompletion>>(
+        &mut self,
+        visit: F,
+    ) -> Result<T, AbruptCompletion> {
+        let has_implicit_arguments = self
+            .env_read_opt(&FlowSmolStr::new_inline("arguments"))
+            .is_some_and(|env_val| ssa_val::is_implicit_arguments(&env_val.havoc));
+        if has_implicit_arguments {
+            let val = ssa_val::global(
+                &mut *self.cache.borrow_mut(),
+                FlowSmolStr::new_inline("arguments"),
+            );
+            self.with_arguments_binding(None, BindingsKind::Var, val, visit)
+        } else {
+            visit(self)
         }
     }
 
@@ -6839,44 +6909,56 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                             key: VarKey::Synthetic(SyntheticVar::MaybeExhaustivelyChecked),
                             kind: BindingsKind::Internal,
                         });
-                        r2.with_scoped_bindings(ThisSuperBindingEnv::FunctionEnv, &bindings, |r3| {
-                            r3.cx.add_exhaustive_check(loc.dupe(), (vec![], false));
-                            scope_builder::component_body_with_params(
-                                r3,
-                                r3.enable_enums,
-                                true,
-                                body,
-                                params,
-                            )?;
+                        r2.with_no_implicit_arguments(|r2| {
+                            r2.with_scoped_bindings(
+                                ThisSuperBindingEnv::FunctionEnv,
+                                &bindings,
+                                |r3| {
+                                    r3.cx.add_exhaustive_check(loc.dupe(), (vec![], false));
+                                    scope_builder::component_body_with_params(
+                                        r3,
+                                        r3.enable_enums,
+                                        true,
+                                        body,
+                                        params,
+                                    )?;
 
-                            if let Some(env_val) = r3.synthetic_env_read_opt(SyntheticVar::MaybeExhaustivelyChecked) {
-                                let val = r3.env_state.env.val(&env_val);
-                                let mut cache = HashMap::new();
-                                let simplified = ssa_val::simplify(
-                                    &mut cache,
-                                    None,
-                                    ssa_val::ValBindingKind::InternalBinding,
-                                    None,
-                                    &val,
-                                );
-                                let mut locs: Vec<ALoc> = Vec::new();
-                                let mut uninitialized = false;
-                                for write_loc in simplified.write_locs.iter() {
-                                    match write_loc {
-                                        env_api::WriteLoc::Uninitialized { .. } => uninitialized = true,
-                                        env_api::WriteLoc::Write(r) => locs.push(r.loc().dupe()),
-                                        _ => {
-                                            panic!(
-                                                "Env invariant: Unexpected env state for maybe_exhaustively_checked at {:?}",
-                                                loc
-                                            );
+                                    if let Some(env_val) = r3.synthetic_env_read_opt(
+                                        SyntheticVar::MaybeExhaustivelyChecked,
+                                    ) {
+                                        let val = r3.env_state.env.val(&env_val);
+                                        let mut cache = HashMap::new();
+                                        let simplified = ssa_val::simplify(
+                                            &mut cache,
+                                            None,
+                                            ssa_val::ValBindingKind::InternalBinding,
+                                            None,
+                                            &val,
+                                        );
+                                        let mut locs: Vec<ALoc> = Vec::new();
+                                        let mut uninitialized = false;
+                                        for write_loc in simplified.write_locs.iter() {
+                                            match write_loc {
+                                                env_api::WriteLoc::Uninitialized { .. } => {
+                                                    uninitialized = true
+                                                }
+                                                env_api::WriteLoc::Write(r) => {
+                                                    locs.push(r.loc().dupe())
+                                                }
+                                                _ => {
+                                                    panic!(
+                                                        "Env invariant: Unexpected env state for maybe_exhaustively_checked at {:?}",
+                                                        loc
+                                                    );
+                                                }
+                                            }
                                         }
+                                        r3.cx.add_exhaustive_check(loc, (locs, uninitialized));
                                     }
-                                }
-                                r3.cx.add_exhaustive_check(loc, (locs, uninitialized));
-                            }
 
-                            Ok(())
+                                    Ok(())
+                                },
+                            )
                         })
                     });
                     r.env_state.type_guard_name = saved_type_guard_name;
@@ -6894,6 +6976,46 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         };
 
         self.under_uninitialized_env(|resolver| resolver.expecting_abrupt_completions(f))
+    }
+
+    fn visit_non_arrow_function_sig_and_body(
+        &mut self,
+        is_arrow_this: bool,
+        hoist_tparams: bool,
+        loc: &ALoc,
+        func: &flow_parser::ast::function::Function<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        let generator_return_loc = match (func.generator, &func.return_) {
+            (false, _) => None,
+            (
+                true,
+                ast::function::ReturnAnnot::Available(ast::types::Annotation { loc, .. })
+                | ast::function::ReturnAnnot::Missing(loc)
+                | ast::function::ReturnAnnot::TypeGuard(ast::types::TypeGuardAnnotation {
+                    loc, ..
+                }),
+            ) => Some(loc),
+        };
+        self.with_function_arguments(func.sig_loc.dupe(), |this| {
+            scope_builder::scoped_type_params(
+                this,
+                true,
+                func.tparams.as_ref(),
+                hoist_tparams,
+                &|this2, f| this2.hoist_annotations(|this3| f(this3)),
+                &|this2| {
+                    this2.lambda(
+                        is_arrow_this,
+                        loc,
+                        generator_return_loc,
+                        &func.params,
+                        &func.return_,
+                        func.predicate.as_ref(),
+                        &func.body,
+                    )
+                },
+            )
+        })
     }
 
     // Helper for function expressions - adapted from scope_builder
@@ -6935,6 +7057,36 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 )
             },
         )
+    }
+
+    fn non_arrow_function_expression(
+        &mut self,
+        is_arrow_this: bool,
+        loc: &ALoc,
+        expr: &flow_parser::ast::function::Function<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        let bindings = match &expr.id {
+            Some(name) => Bindings::singleton(flow_analysis::bindings::Entry {
+                loc: name.loc.dupe(),
+                key: VarKey::Name(name.name.dupe()),
+                kind: BindingsKind::Function,
+            }),
+            None => Bindings::empty(),
+        };
+        self.with_bindings(true, loc.dupe(), bindings, |this| {
+            if is_arrow_this {
+                if let Some(id) = &expr.id {
+                    this.function_identifier(id)?;
+                }
+            } else {
+                this.this_binding_function_id_opt(
+                    loc.dupe(),
+                    expr.params.this_.is_some(),
+                    expr.id.as_ref(),
+                )?;
+            }
+            this.visit_non_arrow_function_sig_and_body(is_arrow_this, false, loc, expr)
+        })
     }
 
     fn class_impl(
@@ -7301,7 +7453,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         loc: &ALoc,
         func: &flow_parser::ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        self.arrow_function(loc, func)
+        self.non_arrow_function_expression(true, loc, func)
     }
 
     // A method with a `this` parameter binds `this` like a function expression, but its value
@@ -7311,36 +7463,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         loc: &ALoc,
         func: &flow_parser::ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        scope_builder::function_expression_without_name(
-            self,
-            self.enable_enums,
-            true,
-            false,
-            loc,
-            func,
-            &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
-            |_, _, _, _| Ok(()),
-            |this,
-             _enable_enums,
-             _with_types,
-             is_arrow,
-             fun_loc,
-             generator_return_loc,
-             params,
-             return_,
-             predicate,
-             body| {
-                this.lambda(
-                    is_arrow,
-                    fun_loc,
-                    generator_return_loc,
-                    params,
-                    return_,
-                    predicate,
-                    body,
-                )
-            },
-        )
+        self.visit_non_arrow_function_sig_and_body(false, false, loc, func)
     }
 
     fn delete(&mut self, loc: ALoc, argument: &Expression<ALoc, ALoc>) {
@@ -12092,62 +12215,35 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                         }),
                     ) => Some(loc),
                 };
-                scope_builder::scoped_type_params(
-                    this,
-                    true,
-                    ft.tparams.as_ref(),
-                    true,
-                    &|this_inner, f| this_inner.hoist_annotations(|this_inner2| f(this_inner2)),
-                    &|this_inner| {
-                        this_inner.visit_jsdoc_func_type_body(ft)?;
-                        this_inner.lambda(
-                            false,
-                            loc,
-                            generator_return_loc,
-                            &func.params,
-                            &func.return_,
-                            func.predicate.as_ref(),
-                            &func.body,
-                        )
-                    },
-                )
+                this.with_function_arguments(func.sig_loc.dupe(), |this| {
+                    scope_builder::scoped_type_params(
+                        this,
+                        true,
+                        ft.tparams.as_ref(),
+                        true,
+                        &|this_inner, f| this_inner.hoist_annotations(|this_inner2| f(this_inner2)),
+                        &|this_inner| {
+                            this_inner.visit_jsdoc_func_type_body(ft)?;
+                            this_inner.lambda(
+                                false,
+                                loc,
+                                generator_return_loc,
+                                &func.params,
+                                &func.return_,
+                                func.predicate.as_ref(),
+                                &func.body,
+                            )
+                        },
+                    )
+                })
             },
             |this, has_this_param| {
-                scope_builder::function_declaration(
-                    this,
-                    this.enable_enums,
-                    true,
-                    loc,
-                    func,
-                    &|this_inner, f| this_inner.hoist_annotations(|this_inner2| f(this_inner2)),
-                    |this_inner, fun_loc, has_this_annot, id| {
-                        this_inner.this_binding_function_id_opt(
-                            fun_loc.dupe(),
-                            has_this_annot || has_this_param,
-                            id,
-                        )
-                    },
-                    |this_inner,
-                     _enable_enums,
-                     _with_types,
-                     is_arrow,
-                     fun_loc,
-                     generator_return_loc,
-                     params,
-                     return_,
-                     predicate,
-                     body| {
-                        this_inner.lambda(
-                            is_arrow,
-                            fun_loc,
-                            generator_return_loc,
-                            params,
-                            return_,
-                            predicate,
-                            body,
-                        )
-                    },
-                )
+                this.this_binding_function_id_opt(
+                    loc.dupe(),
+                    func.params.this_.is_some() || has_this_param,
+                    func.id.as_ref(),
+                )?;
+                this.visit_non_arrow_function_sig_and_body(false, true, loc, func)
             },
         )
     }
@@ -12157,7 +12253,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         func: &flow_parser::ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        self.function_expression_without_name(false, loc, func)
+        self.non_arrow_function_expression(false, loc, func)
     }
 
     fn arrow_function(
@@ -12483,8 +12579,16 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         {
             self.report_declared_function_implementation(id);
         }
-        scope_builder::declare_function(self, loc, expr, &|this, f| {
-            this.hoist_annotations(|this_inner| f(this_inner))
+        if let Some(id) = &expr.id {
+            self.function_identifier(id)?;
+        }
+        self.with_function_arguments(loc.dupe(), |this| {
+            this.type_annotation(&expr.annot)?;
+            if let Some(predicate) = &expr.predicate {
+                this.predicate(predicate)?;
+            }
+            this.syntax_opt(expr.comments.as_ref())?;
+            this.hoist_annotations(|this_inner| this_inner.type_annotation(&expr.annot))
         })
     }
 
@@ -12763,9 +12867,39 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         {
             self.env_state.field_initializer = FieldInitializer::Running(uninitialized);
         }
-        let result = ast_visitor::class_property_value_default(self, value);
+        let result = match value {
+            ast::class::property::Value::Initialized(expr) => self
+                .with_illegal_arguments_if_function_arguments(expr.loc().dupe(), |this| {
+                    ast_visitor::class_property_value_default(this, value)
+                }),
+            ast::class::property::Value::Declared | ast::class::property::Value::Uninitialized => {
+                ast_visitor::class_property_value_default(self, value)
+            }
+        };
         self.env_state.field_initializer = FieldInitializer::None;
         result
+    }
+
+    fn class_declare_method(
+        &mut self,
+        decl_meth: &flow_parser::ast::class::DeclareMethod<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        self.object_key(&decl_meth.key)?;
+        self.with_function_arguments(decl_meth.loc.dupe(), |this| {
+            this.type_annotation(&decl_meth.annot)
+        })?;
+        self.syntax_opt(decl_meth.comments.as_ref())
+    }
+
+    fn class_abstract_method(
+        &mut self,
+        abs_meth: &flow_parser::ast::class::AbstractMethod<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        self.object_key(&abs_meth.key)?;
+        self.with_function_arguments(abs_meth.loc.dupe(), |this| {
+            this.function_type(&abs_meth.annot.1)
+        })?;
+        self.syntax_opt(abs_meth.comments.as_ref())
     }
 
     fn class_private_field(
@@ -12911,7 +13045,17 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         self.under_uninitialized_env(|this| {
             let env = this.env_snapshot();
             this.run(
-                |this2| ast_visitor::record_declaration_property_default(this2, prop),
+                |this2| {
+                    this2.object_key(&prop.key)?;
+                    this2.type_annotation(&prop.annot)?;
+                    if let Some(default_value) = &prop.default_value {
+                        this2.with_illegal_arguments_if_function_arguments(
+                            default_value.loc().dupe(),
+                            |this3| this3.expression(default_value),
+                        )?;
+                    }
+                    this2.syntax_opt(prop.comments.as_ref())
+                },
                 |this2| {
                     this2.reset_env(&env);
                     Ok(())
@@ -12919,6 +13063,18 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             )
         })?;
         Ok(())
+    }
+
+    fn record_declaration_static_property(
+        &mut self,
+        prop: &flow_parser::ast::statement::record_declaration::StaticProperty<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        self.object_key(&prop.key)?;
+        self.type_annotation(&prop.annot)?;
+        self.with_illegal_arguments_if_function_arguments(prop.value.loc().dupe(), |this| {
+            this.expression(&prop.value)
+        })?;
+        self.syntax_opt(prop.comments.as_ref())
     }
 
     fn object(

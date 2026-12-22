@@ -806,6 +806,14 @@ Cannot resolve name `Foo`. [cannot-resolve-name]
               ^^^
 
 
+Error --------------------------------------------------------------------------------------------- module_scoped.js:1:1
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   1| arguments; // error: cannot-resolve-name
+      ^^^^^^^^^
+
+
 Error --------------------------------------------------------------------------------------------- module_scoped.js:3:6
 
 Cannot call `eval` with `1` bound to `x` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -2267,4 +2275,4 @@ Cannot resolve name `unboundFunction2`. [cannot-resolve-name]
 
 
 
-Found 170 errors
+Found 171 errors

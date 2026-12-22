@@ -981,7 +981,7 @@ fn annot_or_hint_with_jsdoc<'arena, 'ast>(
     clippy::too_many_arguments,
     reason = "shared getter/setter JSDoc fallback helper for class and object accessors"
 )]
-fn accessor_with_jsdoc<'arena, 'ast>(
+fn accessor_with_jsdoc<'arena: 'ast, 'ast>(
     is_getter: bool,
     opts: &TypeSigOptions,
     scope: ScopeId,
@@ -998,12 +998,16 @@ fn accessor_with_jsdoc<'arena, 'ast>(
             let (id_loc_node, t) = match outer_loc {
                 Some(fn_loc) => {
                     let (_fn_loc_node, t) = push_loc_with_jsdoc(tbls, fn_loc, &ja.loc, |tbls| {
-                        annot(opts, scope, scopes, tbls, xs, &ja.annotation)
+                        let args_loc = tbls.push_loc(ja.loc.dupe());
+                        let args_scope = push_arguments_scope(scope, scopes, tbls, args_loc);
+                        annot(opts, args_scope, scopes, tbls, xs, &ja.annotation)
                     });
                     (tbls.push_loc(id_loc), t)
                 }
                 None => push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
-                    annot(opts, scope, scopes, tbls, xs, &ja.annotation)
+                    let args_loc = tbls.push_loc(ja.loc.dupe());
+                    let args_scope = push_arguments_scope(scope, scopes, tbls, args_loc);
+                    annot(opts, args_scope, scopes, tbls, xs, &ja.annotation)
                 }),
             };
             if is_getter {
@@ -13353,7 +13357,7 @@ fn class_implements<'arena, 'ast>(
     acc
 }
 
-fn getter_def<'arena, 'ast>(
+fn getter_def<'arena: 'ast, 'ast>(
     opts: &TypeSigOptions,
     scope: ScopeId,
     scopes: &mut scope::Scopes<'arena, 'ast>,
@@ -13362,6 +13366,7 @@ fn getter_def<'arena, 'ast>(
     id_loc: LocNode<'arena>,
     f: &ast::function::Function<Loc, Loc>,
 ) -> Accessor<LocNode<'arena>, Parsed<'arena, 'ast>> {
+    let scope = push_arguments_scope(scope, scopes, tbls, id_loc.dupe());
     let t = function_return_annot(
         ExpectedAnnotationSort::FunctionReturn,
         None,
@@ -13375,7 +13380,7 @@ fn getter_def<'arena, 'ast>(
     Accessor::Get(Box::new((id_loc, t)))
 }
 
-fn setter_def<'arena, 'ast>(
+fn setter_def<'arena: 'ast, 'ast>(
     opts: &TypeSigOptions,
     scope: ScopeId,
     scopes: &mut scope::Scopes<'arena, 'ast>,
@@ -13385,6 +13390,7 @@ fn setter_def<'arena, 'ast>(
     f: &ast::function::Function<Loc, Loc>,
 ) -> Accessor<LocNode<'arena>, Parsed<'arena, 'ast>> {
     use ast::pattern::Pattern;
+    let scope = push_arguments_scope(scope, scopes, tbls, id_loc.dupe());
     let params = &f.params.params;
     match &**params {
         [param] => match param {
@@ -13819,7 +13825,7 @@ fn expression<'arena: 'ast, 'ast>(
                 async_, generator, ..
             } = inner.as_ref();
             let mut xs = tparam_stack::TParamStack::new();
-            let def = function_def(
+            let def = arrow_function_def(
                 opts,
                 scope,
                 scopes,
@@ -14828,6 +14834,34 @@ fn rest_param<'arena: 'ast, 'ast>(
     }
 }
 
+fn push_arguments_scope<'arena: 'ast, 'ast>(
+    scope: ScopeId,
+    scopes: &mut scope::Scopes<'arena, 'ast>,
+    tbls: &mut Tables<'arena, 'ast>,
+    fn_loc: LocNode<'arena>,
+) -> ScopeId {
+    let args_scope = scope::push_lex(scopes, scope);
+    let strictness_kind = tbls.strictness_kind;
+    let ref_loc = fn_loc.dupe();
+    scope::bind_param(
+        args_scope,
+        scopes,
+        tbls,
+        fn_loc,
+        FlowSmolStr::new_inline("arguments"),
+        tbls.lazy(Box::new(move |_, _, _| Parsed::BuiltinTyRef {
+            ref_loc,
+            name: FlowSmolStr::new_inline("IArguments"),
+            strictness_kind,
+        })),
+        BTreeSet::new(),
+        0,
+        true,
+        |_, _, _| {},
+    );
+    args_scope
+}
+
 fn function_def_helper<'arena: 'ast, 'ast>(
     opts: &TypeSigOptions,
     scope: ScopeId,
@@ -15055,6 +15089,19 @@ fn function_def<'arena: 'ast, 'ast>(
     fn_loc: LocNode<'arena>,
     f: &'ast ast::function::Function<Loc, Loc>,
 ) -> FunSig<LocNode<'arena>, Parsed<'arena, 'ast>> {
+    let scope = push_arguments_scope(scope, scopes, tbls, fn_loc.dupe());
+    function_def_helper(opts, scope, scopes, tbls, xs, false, None, fn_loc, f)
+}
+
+fn arrow_function_def<'arena: 'ast, 'ast>(
+    opts: &TypeSigOptions,
+    scope: ScopeId,
+    scopes: &mut scope::Scopes<'arena, 'ast>,
+    tbls: &mut Tables<'arena, 'ast>,
+    xs: &mut tparam_stack::TParamStack,
+    fn_loc: LocNode<'arena>,
+    f: &'ast ast::function::Function<Loc, Loc>,
+) -> FunSig<LocNode<'arena>, Parsed<'arena, 'ast>> {
     function_def_helper(opts, scope, scopes, tbls, xs, false, None, fn_loc, f)
 }
 
@@ -15075,6 +15122,7 @@ fn constructor_def<'arena: 'ast, 'ast>(
     )>,
 ) {
     let mut param_props = Vec::new();
+    let scope = push_arguments_scope(scope, scopes, tbls, fn_loc.dupe());
     let sig = function_def_helper(
         opts,
         scope,
@@ -15434,7 +15482,10 @@ fn class_def<'arena: 'ast, 'ast>(
                         Some((ja_loc, f)) => {
                             let (fn_loc_node, def) =
                                 push_loc_with_jsdoc(tbls, fn_loc.dupe(), ja_loc, |tbls| {
-                                    function_type(false, opts, scope, scopes, tbls, xs, f)
+                                    let args_loc = tbls.push_loc(ja_loc.dupe());
+                                    let args_scope =
+                                        push_arguments_scope(scope, scopes, tbls, args_loc);
+                                    function_type(false, opts, args_scope, scopes, tbls, xs, f)
                                 });
                             let id_loc = tbls.push_loc(key_loc);
                             (fn_loc_node, id_loc, def)
@@ -15968,9 +16019,11 @@ fn class_def<'arena: 'ast, 'ast>(
                     match kind {
                         class::MethodKind::Get => {
                             let id_loc_node = tbls.push_loc(name_loc);
+                            let args_scope =
+                                push_arguments_scope(scope, scopes, tbls, id_loc_node.dupe());
                             let getter = getter_type(
                                 opts,
-                                scope,
+                                args_scope,
                                 scopes,
                                 tbls,
                                 &mut xs,
@@ -15981,9 +16034,11 @@ fn class_def<'arena: 'ast, 'ast>(
                         }
                         class::MethodKind::Set => {
                             let id_loc_node = tbls.push_loc(name_loc);
+                            let args_scope =
+                                push_arguments_scope(scope, scopes, tbls, id_loc_node.dupe());
                             let setter = setter_type(
                                 opts,
-                                scope,
+                                args_scope,
                                 scopes,
                                 tbls,
                                 &mut xs,
@@ -15995,10 +16050,12 @@ fn class_def<'arena: 'ast, 'ast>(
                         class::MethodKind::Method | class::MethodKind::Constructor => {
                             let id_loc_node = tbls.push_loc(name_loc);
                             let fn_loc_node = tbls.push_loc(annot_loc.dupe());
+                            let args_scope =
+                                push_arguments_scope(scope, scopes, tbls, fn_loc_node.dupe());
                             let def = function_type(
                                 *kind == class::MethodKind::Method,
                                 opts,
-                                scope,
+                                args_scope,
                                 scopes,
                                 tbls,
                                 &mut xs,
@@ -16038,7 +16095,9 @@ fn class_def<'arena: 'ast, 'ast>(
                     let ref_loc = tbls.push_loc(ck.expression.loc().dupe());
                     let key_ref = expression_for_computed_key(scope, tbls, &ck.expression);
                     let fn_loc_node = tbls.push_loc(annot_loc.dupe());
-                    let def = function_type(true, opts, scope, scopes, tbls, &mut xs, f.as_ref());
+                    let args_scope = push_arguments_scope(scope, scopes, tbls, fn_loc_node.dupe());
+                    let def =
+                        function_type(true, opts, args_scope, scopes, tbls, &mut xs, f.as_ref());
                     acc.add_computed_method(
                         *is_static,
                         key_ref,
@@ -16064,10 +16123,11 @@ fn class_def<'arena: 'ast, 'ast>(
                 if let TypeInner::Function { inner: f, .. } = annotation.deref() {
                     let ref_loc = tbls.push_loc(ck.expression.loc().dupe());
                     let key_ref = expression_for_computed_key(scope, tbls, &ck.expression);
+                    let args_scope = push_arguments_scope(scope, scopes, tbls, ref_loc.dupe());
                     let accessor = if *kind == class::MethodKind::Get {
-                        getter_type(opts, scope, scopes, tbls, &mut xs, ref_loc, f.as_ref())
+                        getter_type(opts, args_scope, scopes, tbls, &mut xs, ref_loc, f.as_ref())
                     } else {
-                        setter_type(opts, scope, scopes, tbls, &mut xs, ref_loc, f.as_ref())
+                        setter_type(opts, args_scope, scopes, tbls, &mut xs, ref_loc, f.as_ref())
                     };
                     acc.add_computed_accessor(*is_static, key_ref, accessor);
                 }
@@ -16085,7 +16145,8 @@ fn class_def<'arena: 'ast, 'ast>(
             {
                 let id_loc = tbls.push_loc(key_loc);
                 let fn_loc = tbls.push_loc(fn_loc.dupe());
-                let def = function_type(true, opts, scope, scopes, tbls, &mut xs, f);
+                let args_scope = push_arguments_scope(scope, scopes, tbls, fn_loc.dupe());
+                let def = function_type(true, opts, args_scope, scopes, tbls, &mut xs, f);
                 acc.add_method(
                     false,
                     name.dupe(),
@@ -16332,10 +16393,12 @@ fn object_literal<'arena: 'ast, 'ast>(
                 {
                     let (fn_loc, def) =
                         push_loc_with_jsdoc(tbls, prop_loc.dupe(), &ja.loc, |tbls| {
+                            let args_loc = tbls.push_loc(ja.loc.dupe());
+                            let args_scope = push_arguments_scope(scope, scopes, tbls, args_loc);
                             function_type(
                                 false,
                                 opts,
-                                scope,
+                                args_scope,
                                 scopes,
                                 tbls,
                                 &mut tparam_stack::TParamStack::new(),
@@ -16975,7 +17038,7 @@ fn const_var_init_decl<'arena: 'ast, 'ast>(
             let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
                 tbls.splice(splice_loc.dupe(), |tbls| {
                     let mut xs = tparam_stack::TParamStack::new();
-                    function_def(opts, scope, scopes, tbls, &mut xs, splice_loc, f)
+                    arrow_function_def(opts, scope, scopes, tbls, &mut xs, splice_loc, f)
                 })
             }));
 
@@ -17508,8 +17571,9 @@ fn function_decl<'arena: 'ast, 'ast>(
         if let (Some(jsdoc_loc), Some(ja)) = (pre_jsdoc_loc, jsdoc_annot)
             && let TypeInner::Function { inner: f, .. } = ja.annotation.deref()
         {
-            tbls.splice(jsdoc_loc, |tbls| {
-                function_type(false, opts, scope, scopes, tbls, &mut xs, f.as_ref())
+            tbls.splice(jsdoc_loc.dupe(), |tbls| {
+                let args_scope = push_arguments_scope(scope, scopes, tbls, jsdoc_loc);
+                function_type(false, opts, args_scope, scopes, tbls, &mut xs, f.as_ref())
             })
         } else {
             tbls.splice(id_loc_node_for_def.dupe(), |tbls| {
@@ -17713,13 +17777,15 @@ fn declare_function_decl<'arena: 'ast, 'ast>(
             let t = &fn_annot.annotation;
 
             let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
-                tbls.splice(fn_loc_node_for_def, |tbls| {
+                tbls.splice(fn_loc_node_for_def.dupe(), |tbls| {
                     use ast::types as T;
                     match t.deref() {
                         T::TypeInner::Function {
                             loc: _,
                             inner: fn_type,
                         } => {
+                            let scope =
+                                push_arguments_scope(scope, scopes, tbls, fn_loc_node_for_def);
                             let T::Function {
                                 tparams: tps,
                                 params: params_inner,
@@ -19414,13 +19480,22 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                     scope::cjs_clobber(scopes, scope, t);
                 }
                 ast::statement::ExportAssignmentRhs::DeclareFunction(
-                    _,
+                    fn_loc,
                     ast::statement::DeclareFunction {
                         annot: annot_field, ..
                     },
                 ) => {
                     let mut xs = tparam_stack::TParamStack::new();
-                    let t = annot(opts, scope, scopes, tbls, &mut xs, &annot_field.annotation);
+                    let fn_loc_node = tbls.push_loc(fn_loc.dupe());
+                    let args_scope = push_arguments_scope(scope, scopes, tbls, fn_loc_node);
+                    let t = annot(
+                        opts,
+                        args_scope,
+                        scopes,
+                        tbls,
+                        &mut xs,
+                        &annot_field.annotation,
+                    );
                     scope::cjs_clobber(scopes, scope, t);
                 }
             }

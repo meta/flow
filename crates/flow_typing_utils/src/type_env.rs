@@ -1628,8 +1628,26 @@ fn possibly_refined_write_state_of_state<'cx>(
                         );
                         base(find_write_exn(cx, DefLocType::ClassStaticSuperLoc, wr), vec![])
                     }
-                    (WriteLoc::ModuleScoped(_), _) => {
-                        base(any_t::at(AnySource::AnnotatedAny, loc.dupe()), vec![])
+                    (WriteLoc::IllegalArguments(_), _) => base(
+                        any_t::make(AnySource::AnyError(None), reason.dupe()),
+                        vec![CacheableEnvError::IllegalArguments],
+                    ),
+                    (WriteLoc::FunctionArguments(_), _) => {
+                        match flow_typing_flow_common::flow_js_utils::lookup_builtin_type_result(
+                            cx,
+                            "IArguments",
+                            reason.dupe(),
+                        ) {
+                            Ok(builtin_t) => {
+                                let t = flow_js::mk_instance_non_speculating(
+                                    cx,
+                                    &reason,
+                                    &builtin_t,
+                                )?;
+                                base(t, vec![])
+                            }
+                            Err((t, errs)) => base(t, errs),
+                        }
                     }
                     (WriteLoc::Unreachable(uloc), _) => {
                         let r = mk_reason(None, uloc.dupe());

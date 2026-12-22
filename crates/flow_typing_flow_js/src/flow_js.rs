@@ -2571,6 +2571,21 @@ pub fn get_builtin_type_non_speculating<'cx>(
     ))
 }
 
+pub fn mk_instance_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    c: &Type,
+) -> Result<Type, JobError> {
+    flow_js_utils::flow_js_result_to_job_error(helpers::mk_instance(
+        cx,
+        &FlowJsEnv::entry(),
+        None,
+        None,
+        reason,
+        c,
+    ))
+}
+
 pub fn get_builtin_react_type_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     reason: &Reason,

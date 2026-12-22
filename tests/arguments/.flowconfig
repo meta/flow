@@ -1,0 +1,8 @@
+[options]
+builtin_lib=core-only
+all=true
+component_syntax=true
+experimental.records=true
+experimental.typescript_library_definition_support=true
+module.file_ext=.js
+module.file_ext=.ts

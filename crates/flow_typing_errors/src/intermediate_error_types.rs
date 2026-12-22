@@ -2729,6 +2729,8 @@ pub enum Message<L: Dupe> {
         specialized: bool,
     },
 
+    MessageIllegalArguments,
+
     MessageUnexpectedUseOfThisType,
 
     MessageUninitializedInstanceProperty(PropertyAssignmentKind),

@@ -157,7 +157,8 @@ where
             WriteLoc::ClassStaticThis(_) => "This(static)".to_string(),
             WriteLoc::ClassInstanceSuper(_) => "Super(instance)".to_string(),
             WriteLoc::ClassStaticSuper(_) => "Super(static)".to_string(),
-            WriteLoc::ModuleScoped(name) => format!("ModuleScoped {}", name),
+            WriteLoc::FunctionArguments(_) => "Arguments(function)".to_string(),
+            WriteLoc::IllegalArguments(_) => "Arguments(illegal)".to_string(),
             WriteLoc::Global(name) => format!("Global {}", name),
             WriteLoc::Unreachable(_) => "unreachable".to_string(),
             WriteLoc::Undefined(_) => "undefined".to_string(),
@@ -5055,16 +5056,44 @@ fn test_arguments_eval_read() {
         r#"
 arguments;
 eval;
+function f() {
+  arguments;
+  const a = () => arguments;
+  class C {
+    x = arguments;
+    y = () => arguments;
+    m() { arguments; }
+  }
+}
+const topArrow = () => arguments;
 "#,
     );
     assert_eq!(
         result,
         r#"[
   (2, 0) to (2, 9) => {
-    ModuleScoped arguments
+    Global arguments
   };
   (3, 0) to (3, 4) => {
     Global eval
+  };
+  (5, 2) to (5, 11) => {
+    Arguments(function)
+  };
+  (6, 18) to (6, 27) => {
+    Arguments(function)
+  };
+  (8, 8) to (8, 17) => {
+    Arguments(illegal)
+  };
+  (9, 14) to (9, 23) => {
+    Arguments(illegal)
+  };
+  (10, 10) to (10, 19) => {
+    Arguments(function)
+  };
+  (13, 23) to (13, 32) => {
+    Global arguments
   }]"#
     );
 }

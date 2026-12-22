@@ -10827,6 +10827,11 @@ where
                     text("functions, intersections, and type parameters do not narrow."),
                 ])
             }
+            MessageIllegalArguments => friendly::Message(vec![
+                text("Cannot reference "),
+                code("arguments"),
+                text(" in property initializers."),
+            ]),
             MessageUnexpectedUseOfThisType => friendly::Message(vec![
                 text("Unexpected use of "),
                 code("this"),

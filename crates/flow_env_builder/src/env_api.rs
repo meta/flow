@@ -70,6 +70,7 @@ pub enum CacheableEnvError<L> {
     ReferencedBeforeDeclaration { def_loc: L, name: FlowSmolStr },
     BuiltinNameLookupFailed(FlowSmolStr),
     UmdGlobalValueInModule(FlowSmolStr),
+    IllegalArguments,
 }
 
 #[derive(Debug, Clone)]
@@ -271,7 +272,8 @@ pub enum WriteLoc<L: Dupe + Eq + Ord + Hash> {
     ClassStaticThis(VirtualReason<L>),
     ClassInstanceSuper(VirtualReason<L>),
     ClassStaticSuper(VirtualReason<L>),
-    ModuleScoped(FlowSmolStr),
+    FunctionArguments(L),
+    IllegalArguments(L),
     Global(FlowSmolStr),
     Projection(L),
     Unreachable(L),
@@ -757,7 +759,8 @@ where
             | WriteLoc::ClassStaticThis(_)
             | WriteLoc::ClassInstanceSuper(_)
             | WriteLoc::ClassStaticSuper(_)
-            | WriteLoc::ModuleScoped(_) => false,
+            | WriteLoc::FunctionArguments(_)
+            | WriteLoc::IllegalArguments(_) => false,
         })
     }
     no_local_defs(&read.write_locs)
@@ -847,7 +850,7 @@ pub fn writes_of_write_loc<L: LocSig>(
             WriteLoc::ClassStaticSuper(r) => {
                 acc.push(EnvKey::new(DefLocType::ClassStaticSuperLoc, r.loc().dupe()));
             }
-            WriteLoc::ModuleScoped(_) => {}
+            WriteLoc::FunctionArguments(_) | WriteLoc::IllegalArguments(_) => {}
             WriteLoc::Global(_) => {}
             WriteLoc::Projection(l) => {
                 acc.push(EnvKey::new(DefLocType::OrdinaryNameLoc, l.dupe()));

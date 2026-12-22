@@ -4070,6 +4070,7 @@ fn emit_cacheable_env_error_with_env<'cx>(
                 name,
             }))
         }
+        CacheableEnvError::IllegalArguments => ErrorMessage::EIllegalArguments(loc),
     };
     add_output_with_env(cx, env, msg).unwrap()
 }
