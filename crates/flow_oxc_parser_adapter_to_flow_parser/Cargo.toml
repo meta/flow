@@ -14,4 +14,5 @@ flow_oxc_diagnostics = { path = "../flow_oxc_diagnostics" }
 flow_oxc_parser = { path = "../flow_oxc_parser", features = ["regular_expression"] }
 flow_oxc_span = { path = "../flow_oxc_span" }
 flow_oxc_str = { path = "../flow_oxc_str" }
+flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["to_js_string"] }
 flow_parser = { path = "../flow_parser" }

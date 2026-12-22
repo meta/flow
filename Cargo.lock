@@ -1453,6 +1453,7 @@ dependencies = [
  "flow_oxc_parser",
  "flow_oxc_span",
  "flow_oxc_str",
+ "flow_oxc_syntax",
  "flow_parser",
 ]
 

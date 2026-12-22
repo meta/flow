@@ -11,6 +11,7 @@
 pub mod comment;
 pub mod literal;
 pub mod span;
+pub mod types;
 
 use std::cell::Cell;
 use std::cell::RefCell;
