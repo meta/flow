@@ -12,6 +12,7 @@
 
 pub mod class;
 pub mod convert;
+pub mod enum_lowering;
 pub mod error;
 pub mod expression;
 pub mod gen_id;
@@ -110,6 +111,8 @@ pub struct Lowerer<'a, 'b> {
     pub(crate) source_text: &'b str,
     pub(crate) metadata: LoweringMetadata,
     pub(crate) gen_id: GenId,
+    pub(crate) next_enum_placeholder: usize,
+    pub(crate) imported_enum_runtime: Option<String>,
     pub(crate) error: Option<LoweringError>,
 }
 
@@ -137,6 +140,8 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             source_text,
             metadata: LoweringMetadata::default(),
             gen_id,
+            next_enum_placeholder: 0,
+            imported_enum_runtime: None,
             error: None,
         }
     }
@@ -173,7 +178,8 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             directives.push(convert::convert_directive(d, &self));
         }
 
-        let body = self.lower_statement_list(&program.body);
+        let mut body = self.lower_statement_list(&program.body);
+        self.maybe_prepend_enum_runtime_import(&mut body);
 
         let mut comments = ArenaVec::with_capacity_in(program.comments.len(), &self);
         for c in &program.comments {

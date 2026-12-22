@@ -13,6 +13,7 @@ use flow_oxc_span::GetSpan;
 use oxc_allocator::Box as ArenaBox;
 use oxc_allocator::Vec as ArenaVec;
 use oxc_ast::ast as oxc;
+use oxc_span::Span;
 use oxc_syntax::operator::AssignmentOperator;
 
 use crate::Lowerer;
@@ -331,12 +332,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 )));
             }
             flow_ast::Statement::TSEnumDeclaration(en) => {
-                if !en.declare {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(en.span),
-                        "TSEnumDeclaration",
-                    ));
-                }
+                self.lower_enum_statement_into(en, out);
             }
             flow_ast::Statement::FlowComponentDeclaration(comp) => {
                 if !comp.declare && comp.body.is_some() {
@@ -674,13 +670,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 oxc::Declaration::ClassDeclaration(ArenaBox::new_in(lowered, self))
             }
             flow_ast::Declaration::TSEnumDeclaration(en) => {
-                if !en.declare {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(en.span),
-                        "TSEnumDeclaration",
-                    ));
+                if en.declare {
+                    return;
                 }
-                return;
+                self.lower_enum_declaration(en)
             }
             flow_ast::Declaration::FlowComponentDeclaration(comp) => {
                 if !comp.declare && comp.body.is_some() {
@@ -825,12 +818,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 oxc::ExportDefaultDeclarationKind::ClassDeclaration(ArenaBox::new_in(lowered, self))
             }
             flow_ast::ExportDefaultDeclarationKind::TSEnumDeclaration(en) => {
-                if !en.declare {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(en.span),
-                        "TSEnumDeclaration",
-                    ));
-                }
+                self.lower_export_default_enum_into(span, en, out);
                 return;
             }
             flow_ast::ExportDefaultDeclarationKind::FlowComponentDeclaration(comp) => {
@@ -901,5 +889,29 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             flow_ast::WithClauseKeyword::Assert => oxc::WithClauseKeyword::Assert,
         };
         oxc::WithClause::new(convert::convert_span(wc.span), keyword, with_entries, self)
+    }
+
+    pub(crate) fn make_const_decl(
+        &self,
+        span: Span,
+        id: oxc::BindingPattern<'b>,
+        init: oxc::Expression<'b>,
+    ) -> oxc::VariableDeclaration<'b> {
+        let mut declarations = ArenaVec::with_capacity_in(1, self);
+        declarations.push(oxc::VariableDeclarator::new(
+            span,
+            id,
+            None,
+            Some(init),
+            false,
+            self,
+        ));
+        oxc::VariableDeclaration::new(
+            span,
+            oxc::VariableDeclarationKind::Const,
+            declarations,
+            false,
+            self,
+        )
     }
 }
