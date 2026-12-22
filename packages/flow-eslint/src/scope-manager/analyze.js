@@ -11,12 +11,18 @@
 'use strict';
 
 import type {Program} from 'flow-estree';
+import type {VisitorKeysType} from 'flow-parser';
 
 import {FlowVisitorKeys} from 'flow-parser';
 import {Referencer} from './referencer';
 import {ScopeManager} from './ScopeManager';
 
 type AnalyzeOptions = Readonly<{
+  /**
+   * Custom visitor keys for AST traversal (defaults to `FlowVisitorKeys`).
+   */
+  childVisitorKeys?: VisitorKeysType,
+
   /**
    * Whether the whole script is executed under node.js environment.
    * When enabled, the scope manager adds a function scope immediately following the global scope.
@@ -152,7 +158,7 @@ function analyze(
   });
   const referencer = new Referencer(
     {
-      childVisitorKeys: FlowVisitorKeys,
+      childVisitorKeys: providedOptions?.childVisitorKeys ?? FlowVisitorKeys,
       fbtSupport: providedOptions?.fbt ?? DEFAULT_OPTIONS.fbt,
       jsxPragma: getJsxPragma(ast, providedOptions),
       jsxFragmentName: getJsxFragmentPragma(ast, providedOptions),

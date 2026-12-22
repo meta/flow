@@ -41,7 +41,7 @@ class ComponentScope extends ScopeBase<
   //         console.log(a)
   //     }
   __isValidResolution(ref: Reference, variable: Variable): boolean {
-    const bodyStart = this.block.body.range[0] ?? -1;
+    const bodyStart = this.block.body?.range[0] ?? -1;
 
     // It's invalid resolution in the following case:
     return !(

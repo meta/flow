@@ -85,7 +85,20 @@ class ClassVisitor extends Visitor {
         .defineIdentifier(id, new ClassNameDefinition(id, node));
     }
 
-    this._referencer.visit(node.superClass);
+    const isAmbient =
+      node.type === 'ClassDeclaration' &&
+      // $FlowExpectedError[prop-missing] - Oxc ClassDeclaration carries `declare`
+      node.declare === true;
+    if (
+      isAmbient &&
+      node.superClass != null &&
+      (node.superClass.type === 'Identifier' ||
+        node.superClass.type === 'MemberExpression')
+    ) {
+      this.visitType(node.superClass);
+    } else {
+      this._referencer.visit(node.superClass);
+    }
 
     // visit the type param declarations
     this.visitType(node.typeParameters);
@@ -107,18 +120,34 @@ class ClassVisitor extends Visitor {
     node.decorators?.forEach(d => this._referencer.visit(d));
 
     if (node.computed) {
-      this._referencer.visit(node.key);
+      const isAmbientClass =
+        this._classNode.type === 'ClassDeclaration' &&
+        // $FlowExpectedError[prop-missing] - Oxc ClassDeclaration carries `declare`
+        this._classNode.declare === true;
+      const key = node.key;
+      if (isAmbientClass && key.type === 'Identifier') {
+        this._referencer.currentScope().referenceDualValueType(key);
+      } else {
+        this._referencer.visit(key);
+      }
     }
 
     if (node.value) {
       const value = node.value;
-      if (node.type === 'PropertyDefinition') {
+      const nodeType: string = node.type;
+      if (
+        nodeType === 'PropertyDefinition' ||
+        nodeType === 'AccessorProperty'
+      ) {
         this._referencer.scopeManager.nestClassFieldInitializerScope(value);
       }
 
       this._referencer.visit(value);
 
-      if (node.type === 'PropertyDefinition') {
+      if (
+        nodeType === 'PropertyDefinition' ||
+        nodeType === 'AccessorProperty'
+      ) {
         this._referencer.close(value);
       }
     }
@@ -131,7 +160,12 @@ class ClassVisitor extends Visitor {
       this._referencer.visit(node.key);
     }
 
-    this._referencer.visitFunction(node.value);
+    const valueType: string = node.value.type;
+    if (valueType === 'TSEmptyBodyFunctionExpression') {
+      this.visitType(node.value);
+    } else {
+      this._referencer.visitFunction(node.value);
+    }
   }
 
   visitStaticBlock(node: StaticBlock): void {
@@ -161,11 +195,30 @@ class ClassVisitor extends Visitor {
     this.visitPropertyDefinition(node);
   }
 
+  AccessorProperty(node: PropertyDefinition): void {
+    this.visitPropertyDefinition(node);
+  }
+
   MethodDefinition(node: MethodDefinition): void {
     this.visitMethod(node);
   }
 
   AbstractMethodDefinition(node: AbstractMethodDefinition): void {
+    if (node.computed) {
+      this._referencer.visit(node.key);
+    }
+    this.visitType(node.value);
+  }
+
+  TSAbstractMethodDefinition(
+    node: Readonly<{
+      computed: boolean,
+      decorators?: ?ReadonlyArray<ESNode>,
+      key: ESNode,
+      value: ESNode,
+    }>,
+  ): void {
+    node.decorators?.forEach(d => this._referencer.visit(d));
     if (node.computed) {
       this._referencer.visit(node.key);
     }
@@ -180,6 +233,36 @@ class ClassVisitor extends Visitor {
     this.visitType(node.variance);
   }
 
+  TSAbstractPropertyDefinition(
+    node: Readonly<{
+      computed: boolean,
+      decorators?: ?ReadonlyArray<ESNode>,
+      key: ESNode,
+      typeAnnotation?: ?ESNode,
+    }>,
+  ): void {
+    node.decorators?.forEach(d => this._referencer.visit(d));
+    if (node.computed) {
+      this._referencer.visit(node.key);
+    }
+    this.visitType(node.typeAnnotation);
+  }
+
+  TSAbstractAccessorProperty(
+    node: Readonly<{
+      computed: boolean,
+      decorators?: ?ReadonlyArray<ESNode>,
+      key: ESNode,
+      typeAnnotation?: ?ESNode,
+    }>,
+  ): void {
+    node.decorators?.forEach(d => this._referencer.visit(d));
+    if (node.computed) {
+      this._referencer.visit(node.key);
+    }
+    this.visitType(node.typeAnnotation);
+  }
+
   DeclareMethodDefinition(node: DeclareMethodDefinition): void {
     if (node.computed) {
       this._referencer.visit(node.key);
@@ -188,6 +271,14 @@ class ClassVisitor extends Visitor {
   }
 
   ObjectTypeIndexer(node: ObjectTypeIndexer): void {
+    this.visitType(node);
+  }
+
+  TSIndexSignature(node: ESNode): void {
+    this.visitType(node);
+  }
+
+  FlowObjectTypeIndexer(node: ESNode): void {
     this.visitType(node);
   }
 

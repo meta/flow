@@ -23,20 +23,26 @@ class TypeParameterDefinition extends DefinitionBase<
 > {
   declare readonly type: typeof DefinitionType.TypeParameter;
 
-  constructor(node: TypeParameterDefinition['node']) {
+  constructor(node: TypeParameterDefinition['node'], name?: Identifier) {
     // The ScopeManager API expects an Identifier node that can be referenced
-    // for each definition. TypeParameter nodes do not actually contain an
-    // Identifier node, so we create a fake one with the correct name,
-    // location, and parent so that it is still usable with the ScopeManager.
-    const id: Identifier = {
-      type: 'Identifier',
-      loc: node.loc,
-      name: node.name,
-      parent: node,
-      range: node.range,
-      optional: false,
-      typeAnnotation: null,
-    };
+    // for each definition. Legacy Flow TypeParameter nodes store `name` as a
+    // string, while Oxc TSTypeParameter nodes store an Identifier directly
+    // (and TSMappedType passes `node.key` as `name`).
+    const id: Identifier =
+      name != null
+        ? name
+        : typeof node.name === 'string'
+          ? {
+              type: 'Identifier',
+              loc: node.loc,
+              name: node.name,
+              parent: node,
+              range: node.range,
+              optional: false,
+              typeAnnotation: null,
+            }
+          : // $FlowExpectedError[incompatible-type] - Oxc TSTypeParameter.name is an Identifier
+            node.name;
     super(DefinitionType.TypeParameter, id, node, null);
   }
 

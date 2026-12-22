@@ -60,6 +60,15 @@ class ImportBindingDefinition extends DefinitionBase<
       case 'ImportNamespaceSpecifier':
         this.isVariableDefinition = true;
         break;
+
+      default: {
+        // Oxc TSImportEqualsDeclaration
+        // $FlowExpectedError[prop-missing]
+        const importKind: ?string = node.importKind;
+        this.isVariableDefinition =
+          importKind !== 'type' && importKind !== 'typeof';
+        break;
+      }
     }
   }
 

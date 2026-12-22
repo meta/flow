@@ -94,6 +94,7 @@ import {ExportVisitor} from './ExportVisitor';
 import {ImportVisitor} from './ImportVisitor';
 import {PatternVisitor} from './PatternVisitor';
 import {ReferenceFlag} from './Reference';
+import {ScopeType} from '../scope';
 import {ScopeManager} from '../ScopeManager';
 import {TypeVisitor} from './TypeVisitor';
 import {Visitor} from './Visitor';
@@ -103,10 +104,37 @@ import {
   EnumDefinition,
   FunctionNameDefinition,
   HookNameDefinition,
+  ImportBindingDefinition,
+  NamespaceNameDefinition,
   ParameterDefinition,
   RecordNameDefinition,
   VariableDefinition,
 } from '../definition';
+
+function isAmbientDeclaration(node: ESNode): boolean {
+  const nodeType: string = node.type;
+  return (
+    // $FlowExpectedError[prop-missing] - Oxc AST declarations carry `declare`
+    node.declare === true ||
+    nodeType === 'FlowDeclareFunction' ||
+    nodeType === 'FlowDeclareClass'
+  );
+}
+
+function isConstAssertionType(node: ESNode): boolean {
+  const nodeType: string = node.type;
+  if (nodeType !== 'TSTypeReference') {
+    return false;
+  }
+  // $FlowExpectedError[prop-missing] - Oxc TSTypeReference fields
+  const {typeArguments, typeName} = node;
+  return (
+    typeArguments == null &&
+    typeName != null &&
+    typeName.type === 'Identifier' &&
+    typeName.name === 'const'
+  );
+}
 
 function getJsxName(name: JSXTagNameExpression): string {
   switch (name.type) {
@@ -221,8 +249,36 @@ class Referencer extends Visitor {
 
   visitExpressionTarget(node: ESNode): ESNode {
     let target = node;
-    while (target.type === 'NonNullExpression') {
-      target = target.expression;
+    while (true) {
+      const targetType: string = target.type;
+      if (
+        targetType === 'NonNullExpression' ||
+        targetType === 'TSNonNullExpression'
+      ) {
+        // $FlowExpectedError[incompatible-type] - Oxc TSNonNullExpression
+        const exprNode: interface {readonly expression: ESNode} = target;
+        target = exprNode.expression;
+      } else if (
+        targetType === 'TSAsExpression' ||
+        targetType === 'TSSatisfiesExpression' ||
+        targetType === 'TSTypeAssertion'
+      ) {
+        const assertionNode: interface {
+          readonly expression: ESNode,
+          readonly typeAnnotation: ESNode,
+        } =
+          // $FlowExpectedError[incompatible-type] - Oxc TS assertion target
+          target;
+        if (
+          targetType === 'TSSatisfiesExpression' ||
+          !isConstAssertionType(assertionNode.typeAnnotation)
+        ) {
+          this.visitType(assertionNode.typeAnnotation);
+        }
+        target = assertionNode.expression;
+      } else {
+        break;
+      }
     }
     return target;
   }
@@ -251,8 +307,9 @@ class Referencer extends Visitor {
         },
       );
     } else {
+      const leftTarget = this.visitExpressionTarget(node.left);
       this.visitPattern(
-        node.left,
+        leftTarget,
         (pattern, info) => {
           const maybeImplicitGlobal = !this.currentScope().isStrict
             ? {
@@ -345,6 +402,27 @@ class Referencer extends Visitor {
         for (const decorator of parameterProperty.decorators ?? []) {
           this.visit(decorator);
         }
+        continue;
+      }
+      if (parameterProperty.type === 'TSParameterProperty') {
+        for (const decorator of parameterProperty.decorators ?? []) {
+          this.visit(decorator);
+        }
+        this.visitPattern(
+          parameterProperty.parameter,
+          (pattern, info) => {
+            this.currentScope().defineIdentifier(
+              pattern,
+              new ParameterDefinition(pattern, node, info.rest),
+            );
+
+            this.referencingDefaultValue(pattern, info.assignments, null, true);
+          },
+          typeAnnotation => {
+            this.visitType(typeAnnotation);
+          },
+          {processRightHandNodes: true},
+        );
         continue;
       }
       if (param.type === 'Identifier' && param.name === 'this') {
@@ -467,7 +545,9 @@ class Referencer extends Visitor {
               false,
             );
           },
-          () => {},
+          typeAnnotation => {
+            this.visitType(typeAnnotation);
+          },
           {processRightHandNodes: true},
         );
       } else if (left.type === 'Identifier') {
@@ -557,12 +637,27 @@ class Referencer extends Visitor {
       ExportVisitor.visit(this, node);
     } else {
       this.visit(node.declaration);
+      if (isAmbientDeclaration(node.declaration)) {
+        for (const variable of this.scopeManager.getDeclaredVariables(
+          node.declaration,
+        )) {
+          variable.eslintUsed = true;
+        }
+      }
     }
   }
 
   ExportNamedDeclaration(node: ExportNamedDeclaration): void {
-    if (node.declaration) {
-      this.visit(node.declaration);
+    const declaration = node.declaration;
+    if (declaration != null) {
+      this.visit(declaration);
+      if (isAmbientDeclaration(declaration)) {
+        for (const variable of this.scopeManager.getDeclaredVariables(
+          declaration,
+        )) {
+          variable.eslintUsed = true;
+        }
+      }
     } else {
       ExportVisitor.visit(this, node);
     }
@@ -693,8 +788,22 @@ class Referencer extends Visitor {
     // import assertions are module metadata and thus have no variables to reference
   }
 
+  _isInsideDeclareModuleScope(): boolean {
+    let scope: ?Scope = this.currentScope();
+    while (scope != null) {
+      if (scope.type === ScopeType.DeclareModule) {
+        return true;
+      }
+      scope = scope.upper;
+    }
+    return false;
+  }
+
   ImportDeclaration(node: ImportDeclaration): void {
-    if (!this.scopeManager.isES6() || !this.scopeManager.isModule()) {
+    if (
+      !this.scopeManager.isES6() ||
+      (!this.scopeManager.isModule() && !this._isInsideDeclareModuleScope())
+    ) {
       throw new Error(
         'ImportDeclaration should appear when the mode is ES6 and in the module context.',
       );
@@ -888,10 +997,12 @@ class Referencer extends Visitor {
             null,
           );
         },
-        () => {},
+        typeAnnotation => {
+          this.visitType(typeAnnotation);
+        },
       );
     } else {
-      this.visitChildren(node);
+      this.visit(argument);
     }
   }
 
@@ -1081,6 +1192,522 @@ class Referencer extends Visitor {
         break;
       }
     }
+  }
+
+  //
+  // Oxc-based AST visitors
+  //
+
+  TSAsExpression(
+    node: Readonly<{expression: ESNode, typeAnnotation: ESNode}>,
+  ): void {
+    this.visit(node.expression);
+    if (!isConstAssertionType(node.typeAnnotation)) {
+      this.visitType(node.typeAnnotation);
+    }
+  }
+
+  TSSatisfiesExpression(
+    node: Readonly<{expression: ESNode, typeAnnotation: ESNode}>,
+  ): void {
+    this.visit(node.expression);
+    this.visitType(node.typeAnnotation);
+  }
+
+  TSTypeAssertion(
+    node: Readonly<{expression: ESNode, typeAnnotation: ESNode}>,
+  ): void {
+    if (!isConstAssertionType(node.typeAnnotation)) {
+      this.visitType(node.typeAnnotation);
+    }
+    this.visit(node.expression);
+  }
+
+  TSInstantiationExpression(
+    node: Readonly<{expression: ESNode, typeArguments: ?ESNode}>,
+  ): void {
+    this.visit(node.expression);
+    this.visitType(node.typeArguments);
+  }
+
+  FlowTypeCastExpression(
+    node: Readonly<{expression: ESNode, typeAnnotation: ESNode}>,
+  ): void {
+    this.visit(node.expression);
+    this.visitType(node.typeAnnotation);
+  }
+
+  TSEnumDeclaration(
+    node: Readonly<{
+      body?: ?Readonly<{
+        members: ReadonlyArray<
+          Readonly<{computed?: boolean, id: ESNode, initializer?: ?ESNode}>,
+        >,
+      }>,
+      id: Identifier,
+    }>,
+  ): void {
+    this.currentScope().defineIdentifier(
+      node.id,
+      // $FlowExpectedError[incompatible-type] - Oxc TSEnumDeclaration
+      new EnumDefinition(node.id, node),
+    );
+    const members = node.body?.members ?? [];
+    for (const member of members) {
+      if (member.computed === true) {
+        this.visit(member.id);
+      }
+    }
+    if (members.some(member => member.initializer != null)) {
+      // $FlowExpectedError[incompatible-type] - Oxc TSEnumDeclaration member scope
+      this.scopeManager.nestBlockScope(node);
+      for (const member of members) {
+        if (member.computed !== true && member.id.type === 'Identifier') {
+          const memberId = member.id;
+          this.currentScope().defineIdentifier(
+            memberId,
+            // $FlowExpectedError[incompatible-type] - enum member binding for sibling initializers
+            new VariableDefinition(memberId, member, node),
+          );
+          const variable = this.currentScope().set.get(memberId.name);
+          if (variable != null) {
+            variable.eslintUsed = true;
+          }
+        }
+      }
+      for (const member of members) {
+        if (member.initializer != null) {
+          this.visit(member.initializer);
+        }
+      }
+      // $FlowExpectedError[incompatible-type] - Oxc TSEnumDeclaration member scope
+      this.close(node);
+    }
+  }
+
+  TSModuleDeclaration(
+    node: Readonly<{
+      body?: ?ESNode,
+      declare?: boolean,
+      global?: boolean,
+      id: ESNode,
+      kind: 'module' | 'namespace' | 'global',
+      loc?: ?Readonly<{source?: ?string}>,
+    }>,
+  ): void {
+    const isExternalModule =
+      node.kind === 'module' &&
+      (node.id.type === 'Literal' ||
+        (node.declare === true &&
+          node.id.type === 'Identifier' &&
+          !/\.[cm]?tsx?$/i.test(node.loc?.source ?? '')));
+
+    if (isExternalModule) {
+      if (node.body != null) {
+        // $FlowExpectedError[incompatible-type] - Oxc TSModuleDeclaration
+        this.scopeManager.nestDeclareModuleScope(node);
+        this.visit(node.body);
+        // $FlowExpectedError[incompatible-type] - Oxc TSModuleDeclaration
+        this.close(node);
+      }
+      return;
+    }
+
+    if (node.global !== true && node.kind !== 'global') {
+      let idNode = node.id;
+      while ((idNode.type as string) === 'TSQualifiedName') {
+        // $FlowExpectedError[incompatible-type] - Oxc TSQualifiedName
+        const qual: interface {readonly left: ESNode} = idNode;
+        idNode = qual.left;
+      }
+      if (idNode.type === 'Identifier') {
+        this.currentScope().defineIdentifier(
+          idNode,
+          // $FlowExpectedError[incompatible-type] - Oxc TSModuleDeclaration
+          new NamespaceNameDefinition(idNode, node),
+        );
+      }
+    }
+
+    if (node.body != null) {
+      // $FlowExpectedError[incompatible-type] - Oxc TSModuleDeclaration
+      this.scopeManager.nestDeclareNamespaceScope(node);
+      this.visit(node.body);
+      // $FlowExpectedError[incompatible-type] - Oxc TSModuleDeclaration
+      this.close(node);
+    }
+  }
+
+  TSImportEqualsDeclaration(
+    node: Readonly<{
+      id: Identifier,
+      importKind?: string,
+      moduleReference: ESNode,
+    }>,
+  ): void {
+    this.currentScope().defineIdentifier(
+      node.id,
+      // $FlowExpectedError[incompatible-type] - Oxc TSImportEqualsDeclaration
+      new ImportBindingDefinition(node.id, node, node),
+    );
+    const modRef = node.moduleReference;
+    if ((modRef.type as string) !== 'TSExternalModuleReference') {
+      if (modRef.type === 'Identifier') {
+        this.currentScope().referenceDualValueType(modRef);
+      } else {
+        this.visitType(modRef);
+      }
+    }
+  }
+
+  TSExportAssignment(node: Readonly<{expression: ESNode}>): void {
+    const expr = node.expression;
+    if (expr.type === 'Identifier') {
+      this.currentScope().referenceDualValueType(expr);
+    } else {
+      this.visit(expr);
+    }
+  }
+
+  TSNamespaceExportDeclaration(_node: ESNode): void {
+    // `export as namespace Foo;` declares a UMD global without referencing local bindings
+  }
+
+  FlowComponentDeclaration(
+    node: Readonly<{
+      body: ?BlockStatement,
+      declare?: boolean,
+      id: Identifier,
+      params: Readonly<{
+        items: ReadonlyArray<
+          Readonly<{
+            initializer: ?ESNode,
+            local: ESNode,
+            name: ESNode,
+            typeAnnotation: ?ESNode,
+          }>,
+        >,
+        rest: ?Readonly<{
+          argument: ESNode,
+          typeAnnotation: ?ESNode,
+        }>,
+      }>,
+      renders: ?ESNode,
+      typeParameters: ?ESNode,
+    }>,
+  ): void {
+    if (node.declare === true || node.body == null) {
+      // $FlowExpectedError[incompatible-type] - Oxc FlowComponentDeclaration
+      this.visitType(node);
+      return;
+    }
+
+    const id = node.id;
+    this.currentScope().defineIdentifier(
+      id,
+      // $FlowExpectedError[incompatible-type] - Oxc FlowComponentDeclaration
+      new ComponentNameDefinition(id, node),
+    );
+
+    // $FlowExpectedError[incompatible-type] - Oxc FlowComponentDeclaration
+    this.scopeManager.nestComponentScope(node);
+
+    this.visitType(node.typeParameters);
+    this.visitType(node.renders);
+
+    for (const param of node.params.items) {
+      const initializer = param.initializer;
+      this.visitPattern(
+        param.local,
+        (pattern, info) => {
+          this.currentScope().defineIdentifier(
+            pattern,
+            // $FlowExpectedError[incompatible-type] - Oxc FlowComponentDeclaration
+            new ParameterDefinition(pattern, node, info.rest),
+          );
+          if (initializer != null) {
+            this.currentScope().referenceValue(
+              pattern,
+              ReferenceFlag.Write,
+              // $FlowExpectedError[incompatible-type] - Oxc Expression
+              initializer,
+              null,
+              true,
+            );
+          }
+          this.referencingDefaultValue(pattern, info.assignments, null, true);
+        },
+        typeAnnotation => {
+          this.visitType(typeAnnotation);
+        },
+        {processRightHandNodes: true},
+      );
+      this.visitType(param.typeAnnotation);
+      if (initializer != null) {
+        this.visit(initializer);
+      }
+    }
+
+    const rest = node.params.rest;
+    if (rest != null) {
+      this.visitPattern(
+        rest.argument,
+        (pattern, info) => {
+          this.currentScope().defineIdentifier(
+            pattern,
+            new ParameterDefinition(
+              pattern,
+              // $FlowExpectedError[incompatible-type] - Oxc FlowComponentDeclaration
+              node,
+              pattern === rest.argument || info.rest,
+            ),
+          );
+          this.referencingDefaultValue(pattern, info.assignments, null, true);
+        },
+        typeAnnotation => {
+          this.visitType(typeAnnotation);
+        },
+        {processRightHandNodes: true},
+      );
+      this.visitType(rest.typeAnnotation);
+    }
+
+    this.visitChildren(node.body);
+
+    // $FlowExpectedError[incompatible-type] - Oxc FlowComponentDeclaration
+    this.close(node);
+  }
+
+  FlowHookDeclaration(
+    node: Readonly<{
+      body: ?BlockStatement,
+      declare?: boolean,
+      id: ?Identifier,
+      params: ReadonlyArray<ESNode>,
+      returnType: ?ESNode,
+      typeParameters: ?ESNode,
+    }>,
+  ): void {
+    if (node.declare === true || node.body == null) {
+      // $FlowExpectedError[incompatible-type] - Oxc FlowHookDeclaration
+      this.visitType(node);
+      return;
+    }
+
+    const id = node.id;
+    if (id != null) {
+      this.currentScope().defineIdentifier(
+        id,
+        // $FlowExpectedError[incompatible-type] - Oxc FlowHookDeclaration
+        new HookNameDefinition(id, node),
+      );
+    }
+
+    // $FlowExpectedError[incompatible-type] - Oxc FlowHookDeclaration
+    this.scopeManager.nestHookScope(node);
+
+    this.visitType(node.typeParameters);
+    this.visitType(node.returnType);
+
+    for (const param of node.params) {
+      if (param.type === 'Identifier' && param.name === 'this') {
+        this.visitType(param.typeAnnotation);
+        continue;
+      }
+      this.visitPattern(
+        param,
+        (pattern, info) => {
+          this.currentScope().defineIdentifier(
+            pattern,
+            // $FlowExpectedError[incompatible-type] - Oxc FlowHookDeclaration
+            new ParameterDefinition(pattern, node, info.rest),
+          );
+          this.referencingDefaultValue(pattern, info.assignments, null, true);
+        },
+        typeAnnotation => {
+          this.visitType(typeAnnotation);
+        },
+        {processRightHandNodes: true},
+      );
+    }
+
+    this.visitChildren(node.body);
+
+    // $FlowExpectedError[incompatible-type] - Oxc FlowHookDeclaration
+    this.close(node);
+  }
+
+  FlowRecordDeclaration(
+    node: Readonly<{
+      body: Readonly<{
+        body: ReadonlyArray<
+          Readonly<{
+            computed?: boolean,
+            decorators?: ?ReadonlyArray<ESNode>,
+            key?: ?ESNode,
+            type: string,
+            typeAnnotation?: ?ESNode,
+            value?: ?ESNode,
+          }>,
+        >,
+      }>,
+      decorators?: ?ReadonlyArray<ESNode>,
+      id: ?Identifier,
+      implements?: ?ReadonlyArray<ESNode>,
+      superClass?: ?ESNode,
+      superTypeArguments?: ?ESNode,
+      typeParameters?: ?ESNode,
+    }>,
+  ): void {
+    const id = node.id;
+    if (id != null) {
+      this.currentScope().defineIdentifier(
+        id,
+        // $FlowExpectedError[incompatible-type] - Oxc FlowRecordDeclaration
+        new RecordNameDefinition(id, node),
+      );
+    }
+
+    node.decorators?.forEach(d => this.visit(d));
+
+    // $FlowExpectedError[incompatible-type] - Oxc FlowRecordDeclaration
+    this.scopeManager.nestRecordScope(node);
+
+    this.visitType(node.typeParameters);
+    this.visit(node.superClass);
+    this.visitType(node.superTypeArguments);
+    node.implements?.forEach(imp => this.visitType(imp));
+
+    for (const element of node.body.body) {
+      const elType = element.type;
+      if (elType === 'PropertyDefinition' || elType === 'AccessorProperty') {
+        element.decorators?.forEach(d => this.visit(d));
+        if (element.computed === true) {
+          this.visit(element.key);
+        }
+        this.visitType(element.typeAnnotation);
+        if (element.value != null) {
+          this.visit(element.value);
+        }
+      } else if (elType === 'MethodDefinition') {
+        element.decorators?.forEach(d => this.visit(d));
+        if (element.computed === true) {
+          this.visit(element.key);
+        }
+        const fnVal = element.value;
+        if (fnVal != null) {
+          if ((fnVal.type as string) === 'TSEmptyBodyFunctionExpression') {
+            this.visitType(fnVal);
+          } else {
+            // $FlowExpectedError[incompatible-type] - MethodDefinition.value is FunctionExpression
+            this.visitFunction(fnVal);
+          }
+        }
+      } else if (elType === 'StaticBlock') {
+        // $FlowExpectedError[incompatible-type] - Oxc StaticBlock
+        this.scopeManager.nestClassStaticBlockScope(element);
+        // $FlowExpectedError[incompatible-type] - Oxc StaticBlock
+        this.visitChildren(element);
+        // $FlowExpectedError[incompatible-type] - Oxc StaticBlock
+        this.close(element);
+      }
+    }
+
+    // $FlowExpectedError[incompatible-type] - Oxc FlowRecordDeclaration
+    this.close(node);
+  }
+
+  FlowRecordExpression(
+    node: Readonly<{
+      constructor: ESNode,
+      properties: ESNode,
+      typeArguments: ?ESNode,
+    }>,
+  ): void {
+    this.visit(node.constructor);
+    this.visitType(node.typeArguments);
+    this.visit(node.properties);
+  }
+
+  FlowMatchExpressionCase(node: ESNode): void {
+    // $FlowExpectedError[incompatible-type] - Oxc FlowMatchExpressionCase
+    this.scopeManager.nestMatchCaseScope(node);
+    this.visitChildren(node);
+    this.close(node);
+  }
+
+  FlowMatchStatementCase(node: ESNode): void {
+    // $FlowExpectedError[incompatible-type] - Oxc FlowMatchStatementCase
+    this.scopeManager.nestMatchCaseScope(node);
+    this.visitChildren(node);
+    this.close(node);
+  }
+
+  FlowMatchBindingPattern(
+    node: Readonly<{id: Identifier, kind: string}>,
+  ): void {
+    const variableTargetScope =
+      node.kind === 'var'
+        ? this.currentScope().variableScope
+        : this.currentScope();
+
+    variableTargetScope.defineIdentifier(
+      node.id,
+      // $FlowExpectedError[incompatible-type] - Oxc FlowMatchBindingPattern
+      new VariableDefinition(node.id, node, node),
+    );
+  }
+
+  FlowMatchObjectPatternProperty(node: Readonly<{pattern: ESNode}>): void {
+    this.visit(node.pattern);
+  }
+
+  FlowMatchAsPattern(
+    node: Readonly<{id: Identifier, kind: ?string, pattern: ESNode}>,
+  ): void {
+    this.visit(node.pattern);
+    const variableTargetScope =
+      node.kind === 'var'
+        ? this.currentScope().variableScope
+        : this.currentScope();
+    variableTargetScope.defineIdentifier(
+      node.id,
+      // $FlowExpectedError[incompatible-type] - Oxc FlowMatchAsPattern
+      new VariableDefinition(node.id, node, node),
+    );
+  }
+
+  // Oxc type node passthrough visitors
+  TSTypeAliasDeclaration(node: ESNode): void {
+    this.visitType(node);
+  }
+
+  TSInterfaceDeclaration(node: ESNode): void {
+    this.visitType(node);
+  }
+
+  TSDeclareFunction(node: ESNode): void {
+    this.visitType(node);
+  }
+
+  TSTypeAnnotation(node: ESNode): void {
+    this.visitType(node);
+  }
+
+  FlowOpaqueTypeDeclaration(node: ESNode): void {
+    this.visitType(node);
+  }
+
+  FlowDeclareClass(node: ESNode): void {
+    this.visitType(node);
+  }
+
+  FlowDeclareFunction(node: ESNode): void {
+    this.visitType(node);
+  }
+
+  FlowDeclareModuleExports(node: ESNode): void {
+    this.visitType(node);
   }
 }
 

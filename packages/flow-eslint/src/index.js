@@ -17,8 +17,48 @@ import type {PartialAnalyzeOptions, ScopeManager} from './scope-manager';
 import * as HermesParser from 'flow-parser';
 import {analyze} from './scope-manager';
 
+type ParserModule = Readonly<{
+  FlowVisitorKeys: VisitorKeysType,
+  SimpleTraverser: typeof HermesParser.SimpleTraverser,
+  parse: (
+    code: string,
+    options?: Readonly<{
+      allowReturnOutsideFunction?: boolean,
+      enableExperimentalComponentSyntax?: boolean,
+      enableExperimentalFlowMatchSyntax?: boolean,
+      enableExperimentalFlowRecordSyntax?: boolean,
+      flow?: 'all' | 'detect' | 'require-pragma',
+      sourceFilename?: string,
+      sourceType?: 'module' | 'script',
+      tokens?: boolean,
+    }>,
+  ) => Program,
+}>;
+
+let oxcParserModule: ?ParserModule = null;
+
+function getParser(options?: ParseForESLintOptions): ParserModule {
+  if (options?.useOxcParser === true) {
+    if (oxcParserModule == null) {
+      // $FlowExpectedError[untyped-import] - `flow-parser/oxc-based` ships `.d.ts` typings
+      oxcParserModule = require('flow-parser/oxc-based') as ParserModule;
+    }
+    return oxcParserModule;
+  }
+  return {
+    FlowVisitorKeys: HermesParser.FlowVisitorKeys,
+    SimpleTraverser: HermesParser.SimpleTraverser,
+    parse: HermesParser.parse,
+  };
+}
+
 type ParseForESLintOptions = Readonly<{
   ...PartialAnalyzeOptions,
+  /**
+   * ESLint passes `filePath` rather than `sourceFilename`; used as a fallback
+   * for extension-based detection when `useOxcParser` is enabled.
+   */
+  filePath?: string,
   /**
    * Which files may use Flow syntax; see flow-parser's `flow` option.
    * Defaults to `'all'`.
@@ -29,9 +69,23 @@ type ParseForESLintOptions = Readonly<{
    * (`.d.ts`, `.js.flow`) by extension.
    */
   sourceFilename?: string,
+  /**
+   * Opt in to `flow-parser/oxc-based` instead of `flow-parser`.
+   * Defaults to `false`.
+   */
+  useOxcParser?: boolean,
 }>;
 
 function parse(code: string, options?: ParseForESLintOptions): Program {
+  const parser = getParser(options);
+  const fallbackFilename =
+    options?.useOxcParser === true &&
+    options.filePath != null &&
+    options.filePath !== '<input>' &&
+    options.filePath !== '<text>'
+      ? options.filePath
+      : undefined;
+  const sourceFilename = options?.sourceFilename ?? fallbackFilename;
   const parserOptions = {
     allowReturnOutsideFunction: true,
     flow: options?.flow ?? ('all' as 'all'),
@@ -43,21 +97,23 @@ function parse(code: string, options?: ParseForESLintOptions): Program {
       options?.enableExperimentalFlowMatchSyntax ?? true,
     enableExperimentalFlowRecordSyntax:
       options?.enableExperimentalFlowRecordSyntax ?? true,
-    ...(options?.sourceFilename != null
-      ? {sourceFilename: options.sourceFilename}
-      : null),
+    ...(sourceFilename != null ? {sourceFilename} : null),
   };
 
   try {
-    const ast = HermesParser.parse(code, parserOptions);
+    const ast = parser.parse(code, parserOptions);
     return ast;
   } catch (e) {
     // Format error location for ESLint
     if (e instanceof SyntaxError) {
       // $FlowFixMe[prop-missing]
-      e.lineNumber = e.loc.line;
-      // $FlowFixMe[prop-missing]
-      e.column = e.loc.column;
+      const loc: ?Readonly<{column: number, line: number}> = e.loc;
+      if (loc != null) {
+        // $FlowFixMe[prop-missing]
+        e.lineNumber = loc.line;
+        // $FlowFixMe[prop-missing]
+        e.column = loc.column;
+      }
     }
 
     throw e;
@@ -81,10 +137,11 @@ function parseForESLint(
   code: string,
   options?: ParseForESLintOptions,
 ): ParseForESLintReturn {
+  const parser = getParser(options);
   const ast = parse(code, options);
 
   // set the parent pointers
-  HermesParser.SimpleTraverser.traverse(ast, {
+  parser.SimpleTraverser.traverse(ast, {
     enter(node, parent) {
       // $FlowExpectedError[cannot-write]
       node.parent = parent;
@@ -93,16 +150,21 @@ function parseForESLint(
   });
 
   const {
+    filePath: _filePath,
     flow: _flow,
     sourceFilename: _sourceFilename,
+    useOxcParser: _useOxcParser,
     ...analyzeOptions
   } = options ?? {};
-  const scopeManager = analyze(ast, analyzeOptions);
+  const scopeManager = analyze(ast, {
+    ...analyzeOptions,
+    childVisitorKeys: parser.FlowVisitorKeys,
+  });
 
   return {
     ast,
     scopeManager,
-    visitorKeys: VisitorKeys,
+    visitorKeys: parser.FlowVisitorKeys,
   };
 }
 

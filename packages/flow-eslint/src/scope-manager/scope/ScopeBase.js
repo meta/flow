@@ -36,7 +36,6 @@ import type {
 } from '../referencer/Reference';
 import type {ScopeManager} from '../ScopeManager';
 
-import {isStringLiteral} from 'flow-estree';
 import {ScopeType} from './ScopeType';
 import {createIdGenerator} from '../ID';
 import {
@@ -99,7 +98,7 @@ function isStrictScope(scope: Scope, isMethodDefinition: boolean): boolean {
     }
     const expr = stmt.expression;
 
-    if (!isStringLiteral(expr)) {
+    if (expr.type !== 'Literal' || typeof expr.value !== 'string') {
       break;
     }
     return expr.value === 'use strict';

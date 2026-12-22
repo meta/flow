@@ -46,14 +46,16 @@ type PatternVisitorTypeAnnotationCallback = (
 
 
 function isPattern(node: ESNode): boolean {
+  const nodeType: string = node.type;
   return (
-    node.type === 'Identifier' ||
-    node.type === 'ObjectPattern' ||
-    node.type === 'ArrayPattern' ||
-    node.type === 'SpreadElement' ||
-    node.type === 'RestElement' ||
-    node.type === 'AssignmentPattern' ||
-    node.type === 'ParameterProperty'
+    nodeType === 'Identifier' ||
+    nodeType === 'ObjectPattern' ||
+    nodeType === 'ArrayPattern' ||
+    nodeType === 'SpreadElement' ||
+    nodeType === 'RestElement' ||
+    nodeType === 'AssignmentPattern' ||
+    nodeType === 'ParameterProperty' ||
+    nodeType === 'TSParameterProperty'
   );
 }
 
@@ -85,11 +87,20 @@ class PatternVisitor extends VisitorBase {
   // Visitors
   //
 
+  _pushDecorators(
+    node: interface {readonly decorators?: ?ReadonlyArray<ESNode>},
+  ): void {
+    if (node.decorators != null && node.decorators.length > 0) {
+      this.rightHandNodes.push(...node.decorators);
+    }
+  }
+
   ArrayExpression(node: ArrayExpression): void {
     this.visitArray(node.elements);
   }
 
   ArrayPattern(pattern: ArrayPattern): void {
+    this._pushDecorators(pattern);
     for (const element of pattern.elements) {
       this.visit(element);
     }
@@ -106,10 +117,17 @@ class PatternVisitor extends VisitorBase {
   }
 
   AssignmentPattern(pattern: AssignmentPattern): void {
+    this._pushDecorators(pattern);
     this._assignments.push(pattern);
     this.visit(pattern.left);
     this.rightHandNodes.push(pattern.right);
     this._assignments.pop();
+    // $FlowExpectedError[prop-missing] - Oxc AssignmentPattern may carry typeAnnotation
+    const typeAnnotation: ?TypeAnnotation = pattern.typeAnnotation;
+    if (typeAnnotation != null) {
+      // $FlowExpectedError[incompatible-type]
+      this._typeAnnotationCallback(typeAnnotation, pattern);
+    }
   }
 
   CallExpression(node: CallExpression): void {
@@ -121,6 +139,7 @@ class PatternVisitor extends VisitorBase {
   }
 
   Identifier(pattern: Identifier): void {
+    this._pushDecorators(pattern);
     const lastRestElement =
       this._restElements[this._restElements.length - 1] ?? null;
 
@@ -145,6 +164,7 @@ class PatternVisitor extends VisitorBase {
   }
 
   ObjectPattern(pattern: ObjectPattern): void {
+    this._pushDecorators(pattern);
     for (const property of pattern.properties) {
       this.visit(property);
     }
@@ -170,6 +190,16 @@ class PatternVisitor extends VisitorBase {
     this.rightHandNodes.push(...pattern.decorators);
   }
 
+  TSParameterProperty(
+    pattern: Readonly<{
+      decorators?: ?ReadonlyArray<ESNode>,
+      parameter: ESNode,
+    }>,
+  ): void {
+    this._pushDecorators(pattern);
+    this.visit(pattern.parameter);
+  }
+
   Property(property: Property): void {
     // Computed property's key is a right hand node.
     if (property.computed) {
@@ -183,18 +213,76 @@ class PatternVisitor extends VisitorBase {
   }
 
   RestElement(pattern: RestElement): void {
+    this._pushDecorators(pattern);
     this._restElements.push(pattern);
     this.visit(pattern.argument);
     this._restElements.pop();
+    // $FlowExpectedError[prop-missing] - Oxc RestElement carries typeAnnotation directly
+    const typeAnnotation: ?TypeAnnotation = pattern.typeAnnotation;
+    if (typeAnnotation != null) {
+      // $FlowExpectedError[incompatible-type]
+      this._typeAnnotationCallback(typeAnnotation, pattern);
+    }
   }
 
   SpreadElement(node: SpreadElement): void {
     this.visit(node.argument);
   }
 
+  TSNonNullExpression(node: Readonly<{expression: ESNode}>): void {
+    this.visit(node.expression);
+  }
+
+  TSAsExpression(
+    node: Readonly<{expression: ESNode, typeAnnotation: ESNode}>,
+  ): void {
+    this.visit(node.expression);
+    if (!isConstAssertionType(node.typeAnnotation)) {
+      // $FlowExpectedError[incompatible-type] - Oxc TSAsExpression typeAnnotation
+      this._typeAnnotationCallback(node.typeAnnotation, node);
+    }
+  }
+
+  TSSatisfiesExpression(
+    node: Readonly<{expression: ESNode, typeAnnotation: ESNode}>,
+  ): void {
+    this.visit(node.expression);
+    // $FlowExpectedError[incompatible-type] - Oxc TSSatisfiesExpression typeAnnotation
+    this._typeAnnotationCallback(node.typeAnnotation, node);
+  }
+
+  TSTypeAssertion(
+    node: Readonly<{expression: ESNode, typeAnnotation: ESNode}>,
+  ): void {
+    this.visit(node.expression);
+    if (!isConstAssertionType(node.typeAnnotation)) {
+      // $FlowExpectedError[incompatible-type] - Oxc TSTypeAssertion typeAnnotation
+      this._typeAnnotationCallback(node.typeAnnotation, node);
+    }
+  }
+
   TypeAnnotation(_node: TypeAnnotation): void {
     // we don't want to visit types implicitly
   }
+
+  TSTypeAnnotation(_node: ESNode): void {
+    // we don't want to visit types implicitly
+  }
+}
+
+function isConstAssertionType(node: ESNode): boolean {
+  const nodeType: string = node.type;
+  if (nodeType !== 'TSTypeReference') {
+    return false;
+  }
+  // $FlowExpectedError[prop-missing] - Oxc TSTypeReference fields
+  const {typeArguments, typeName} = node;
+  return (
+    typeArguments == null &&
+    typeName != null &&
+    typeName.type === 'Identifier' &&
+    typeName.name === 'const'
+  );
 }
 
 export type {
