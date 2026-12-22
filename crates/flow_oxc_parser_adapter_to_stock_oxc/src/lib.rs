@@ -11,6 +11,7 @@
 //! `flow_parser::babel_adapter`.
 
 pub mod class;
+pub mod component_lowering;
 pub mod convert;
 pub mod enum_lowering;
 pub mod error;
@@ -18,6 +19,7 @@ pub mod expression;
 pub mod gen_id;
 pub mod jsx;
 pub mod pattern;
+pub mod record_lowering;
 pub mod statement;
 
 use std::collections::HashSet;

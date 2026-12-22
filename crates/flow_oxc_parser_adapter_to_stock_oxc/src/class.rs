@@ -66,6 +66,13 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         oxc::Decorator::new(convert::convert_span(d.span), expr, self)
     }
 
+    pub(crate) fn lower_class_element_public(
+        &mut self,
+        el: &flow_ast::ClassElement<'_>,
+    ) -> Option<oxc::ClassElement<'b>> {
+        self.lower_class_element(el)
+    }
+
     fn lower_class_element(
         &mut self,
         el: &flow_ast::ClassElement<'_>,

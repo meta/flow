@@ -319,14 +319,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 if c.declare {
                     return;
                 }
-                if c.r#type == flow_ast::ClassType::FlowRecordDeclaration {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(c.span),
-                        "FlowRecordDeclaration",
-                    ));
-                    return;
-                }
-                let lowered = self.lower_class(c);
+                let lowered = if c.r#type == flow_ast::ClassType::FlowRecordDeclaration {
+                    self.lower_record_declaration(c)
+                } else {
+                    self.lower_class(c)
+                };
                 out.push(oxc::Statement::ClassDeclaration(ArenaBox::new_in(
                     lowered, self,
                 )));
@@ -335,12 +332,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.lower_enum_statement_into(en, out);
             }
             flow_ast::Statement::FlowComponentDeclaration(comp) => {
-                if !comp.declare && comp.body.is_some() {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(comp.span),
-                        "FlowComponentDeclaration",
-                    ));
-                }
+                self.lower_component_statement_into(comp, out);
             }
             flow_ast::Statement::TSImportEqualsDeclaration(ie) => {
                 if ie.import_kind == flow_ast::ImportOrExportKind::Value {
@@ -659,14 +651,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 if c.declare {
                     return;
                 }
-                if c.r#type == flow_ast::ClassType::FlowRecordDeclaration {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(c.span),
-                        "FlowRecordDeclaration",
-                    ));
-                    return;
-                }
-                let lowered = self.lower_class(c);
+                let lowered = if c.r#type == flow_ast::ClassType::FlowRecordDeclaration {
+                    self.lower_record_declaration(c)
+                } else {
+                    self.lower_class(c)
+                };
                 oxc::Declaration::ClassDeclaration(ArenaBox::new_in(lowered, self))
             }
             flow_ast::Declaration::TSEnumDeclaration(en) => {
@@ -676,12 +665,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.lower_enum_declaration(en)
             }
             flow_ast::Declaration::FlowComponentDeclaration(comp) => {
-                if !comp.declare && comp.body.is_some() {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(comp.span),
-                        "FlowComponentDeclaration",
-                    ));
-                }
+                self.lower_export_component_into(span, comp, out);
                 return;
             }
             flow_ast::Declaration::TSImportEqualsDeclaration(ie) => {
@@ -807,14 +791,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 if c.declare {
                     return;
                 }
-                if c.r#type == flow_ast::ClassType::FlowRecordDeclaration {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(c.span),
-                        "FlowRecordDeclaration",
-                    ));
-                    return;
-                }
-                let lowered = self.lower_class(c);
+                let lowered = if c.r#type == flow_ast::ClassType::FlowRecordDeclaration {
+                    self.lower_record_declaration(c)
+                } else {
+                    self.lower_class(c)
+                };
                 oxc::ExportDefaultDeclarationKind::ClassDeclaration(ArenaBox::new_in(lowered, self))
             }
             flow_ast::ExportDefaultDeclarationKind::TSEnumDeclaration(en) => {
@@ -822,12 +803,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 return;
             }
             flow_ast::ExportDefaultDeclarationKind::FlowComponentDeclaration(comp) => {
-                if !comp.declare && comp.body.is_some() {
-                    self.record_error(LoweringError::unsupported(
-                        convert::convert_span(comp.span),
-                        "FlowComponentDeclaration",
-                    ));
-                }
+                self.lower_export_default_component_into(span, comp, out);
                 return;
             }
             // Ambient / type-only default exports are stripped.

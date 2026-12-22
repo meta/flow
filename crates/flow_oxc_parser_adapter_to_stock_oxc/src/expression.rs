@@ -361,11 +361,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.record_error(LoweringError::unsupported(span, "FlowMatchExpression"));
                 convert::make_identifier_expr(span, "undefined", self)
             }
-            flow_ast::Expression::FlowRecordExpression(r) => {
-                let span = convert::convert_span(r.span);
-                self.record_error(LoweringError::unsupported(span, "FlowRecordExpression"));
-                convert::make_identifier_expr(span, "undefined", self)
-            }
+            flow_ast::Expression::FlowRecordExpression(r) => self.lower_record_expression(r),
         }
     }
 
