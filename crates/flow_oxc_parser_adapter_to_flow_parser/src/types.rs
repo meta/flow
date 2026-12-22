@@ -1116,7 +1116,24 @@ impl<'a> Converter<'a> {
                             optional: p.optional,
                         }
                     }
-                    _ => types::function::ParamKind::Anonymous(annot),
+                    pat => {
+                        let mut converted = self.convert_binding_pattern(
+                            pat,
+                            p.type_annotation.as_deref(),
+                            p.optional,
+                        );
+                        if p.type_annotation.is_none() {
+                            let any_annot = types::AnnotationOrHint::Available(types::Annotation {
+                                loc: loc.dupe(),
+                                annotation: types::Type::new(types::TypeInner::Any {
+                                    loc: loc.dupe(),
+                                    comments: None,
+                                }),
+                            });
+                            converted = attach_missing_pattern_annot(converted, any_annot);
+                        }
+                        types::function::ParamKind::Destructuring(converted)
+                    }
                 };
                 types::function::Param {
                     loc,
@@ -1745,41 +1762,7 @@ impl<'a> Converter<'a> {
         &self,
         key: &oxc::PropertyKey<'_>,
     ) -> ast::expression::object::Key<Loc, Loc> {
-        match key {
-            oxc::PropertyKey::StaticIdentifier(id) => ast::expression::object::Key::Identifier(
-                literal::convert_identifier_name(&self.spans, id),
-            ),
-            oxc::PropertyKey::StaticStringLiteral(s) => {
-                ast::expression::object::Key::StringLiteral((
-                    self.spans.loc(s.span),
-                    literal::convert_string_literal(&self.spans, s),
-                ))
-            }
-            oxc::PropertyKey::StaticNumericLiteral(n) => {
-                ast::expression::object::Key::NumberLiteral((
-                    self.spans.loc(n.span),
-                    literal::convert_numeric_literal(&self.spans, n),
-                ))
-            }
-            oxc::PropertyKey::StaticBigIntLiteral(b) => {
-                ast::expression::object::Key::BigIntLiteral((
-                    self.spans.loc(b.span),
-                    literal::convert_bigint_literal(&self.spans, b),
-                ))
-            }
-            oxc::PropertyKey::PrivateIdentifier(p) => ast::expression::object::Key::PrivateName(
-                literal::convert_private_identifier(&self.spans, p),
-            ),
-            other => {
-                let loc = self.spans.loc(other.span());
-                // Computed expression keys in type signatures are wired once expression conversion lands.
-                ast::expression::object::Key::Computed(ast::ComputedKey {
-                    loc: loc.dupe(),
-                    expression: literal::make_null_literal_expr(loc),
-                    comments: None,
-                })
-            }
-        }
+        self.convert_object_property_key(key)
     }
 }
 

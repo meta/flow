@@ -9,7 +9,9 @@
 //! `flow_oxc_ast` into `flow_parser`'s AST (`Program<Loc, Loc>`).
 
 pub mod comment;
+pub mod expression;
 pub mod literal;
+pub mod pattern;
 pub mod span;
 pub mod types;
 
@@ -140,6 +142,55 @@ impl<'a> Converter<'a> {
             comments: None,
             all_comments,
         }
+    }
+
+    // Replaced by dedicated modules in subsequent diffs (A4: jsx/class/matching, A5: statement).
+    pub(crate) fn convert_jsx_element_expr(
+        &self,
+        el: &oxc::JSXElement<'_>,
+    ) -> ast::expression::Expression<Loc, Loc> {
+        literal::make_null_literal_expr(self.spans.loc(el.span))
+    }
+
+    pub(crate) fn convert_jsx_fragment_expr(
+        &self,
+        frag: &oxc::JSXFragment<'_>,
+    ) -> ast::expression::Expression<Loc, Loc> {
+        literal::make_null_literal_expr(self.spans.loc(frag.span))
+    }
+
+    pub(crate) fn convert_class_expression(
+        &self,
+        cls: &oxc::Class<'_>,
+    ) -> ast::expression::Expression<Loc, Loc> {
+        literal::make_null_literal_expr(self.spans.loc(cls.span))
+    }
+
+    pub(crate) fn convert_flow_match_expression(
+        &self,
+        m: &oxc::FlowMatchExpression<'_>,
+    ) -> ast::expression::Expression<Loc, Loc> {
+        literal::make_null_literal_expr(self.spans.loc(m.span))
+    }
+
+    pub(crate) fn convert_function_body(
+        &self,
+        body: &oxc::FunctionBody<'_>,
+    ) -> (Loc, ast::statement::Block<Loc, Loc>) {
+        let mut stmts = Vec::with_capacity(body.directives.len() + body.statements.len());
+        for dir in &body.directives {
+            stmts.push(literal::convert_directive(&self.spans, dir));
+        }
+        for stmt in &body.statements {
+            stmts.push(literal::make_empty_stmt(&self.spans, oxc_stmt_span(stmt)));
+        }
+        (
+            self.spans.loc(body.span),
+            ast::statement::Block {
+                body: Arc::from(stmts),
+                comments: None,
+            },
+        )
     }
 }
 
