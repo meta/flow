@@ -1391,8 +1391,8 @@ const PREDICATE_TOKENS: &[(&str, &str, &str)] = &[
 /// Generate `flow-estree/src/generated/predicates.js`.
 ///
 /// The output follows upstream `hermes-estree/src/generated/predicates.js`'s
-/// layout while also covering Flow-specific serialized nodes: a
-/// `/*:: import type { … } from '../types'; */` block followed by per-node
+/// layout while also covering Flow-specific serialized nodes: an
+/// `import type { … } from '../types';` block followed by per-node
 /// type-guard predicates, then literal/comment predicates, then 90+ token
 /// predicates. The body is generated mechanically from `SCHEMA` plus the
 /// hand-curated `PREDICATE_TOKENS` table copied from upstream's
@@ -1481,26 +1481,16 @@ fn generate_estree_predicates() {
     );
     print!("{header}");
 
-    // Import block. Order matches upstream's `nodeTypesToImport` push order:
-    //   1. hard-coded prefix (ESNode, Token, AFunction, ClassMember, six
-    //      literal subtypes)
+    // Import block. Order:
+    //   1. ESNode, Token
     //   2. special-case nodes (Identifier, JSXIdentifier, JSXText)
     //   3. alphabetized bare-node estree types
     //   4. `Literal`
     //   5. `LineComment`, `BlockComment`
     //   6. `MostTokens`
-    println!("/*::");
     println!("import type {{");
     println!("  ESNode,");
     println!("  Token,");
-    println!("  AFunction,");
-    println!("  ClassMember,");
-    println!("  BigIntLiteral,");
-    println!("  BooleanLiteral,");
-    println!("  NullLiteral,");
-    println!("  NumericLiteral,");
-    println!("  RegExpLiteral,");
-    println!("  StringLiteral,");
     for special in PREDICATE_SPECIAL_NODES {
         println!("  {special},");
     }
@@ -1512,7 +1502,6 @@ fn generate_estree_predicates() {
     println!("  BlockComment,");
     println!("  MostTokens,");
     println!("}} from '../types';");
-    println!("*/");
     println!();
 
     // Special-case predicates (Identifier / JSXIdentifier / JSXText) —
@@ -1522,7 +1511,7 @@ fn generate_estree_predicates() {
     for special in PREDICATE_SPECIAL_NODES {
         println!();
         println!(
-            "export function is{special}(node /*: ESNode | Token */) /*: implies node is ({special} | MostTokens) */ {{"
+            "export function is{special}(node: ESNode | Token): implies node is ({special} | MostTokens) {{"
         );
         println!("  return node.type === '{special}';");
         println!("}}");
@@ -1534,9 +1523,7 @@ fn generate_estree_predicates() {
     // upstream template-string output.
     for name in bare_nodes.iter() {
         println!();
-        println!(
-            "export function is{name}(node /*: ESNode | Token */) /*: implies node is {name} */ {{"
-        );
+        println!("export function is{name}(node: ESNode | Token): implies node is {name} {{");
         println!("  return node.type === '{name}';");
         println!("}}");
         print!("    ");
@@ -1546,9 +1533,7 @@ fn generate_estree_predicates() {
     // `Literal` predicate — appended after the bare-node block (mirrors
     // upstream's `.concat('Literal')` on the iteration list).
     println!();
-    println!(
-        "export function isLiteral(node /*: ESNode | Token */) /*: implies node is Literal */ {{"
-    );
+    println!("export function isLiteral(node: ESNode | Token): implies node is Literal {{");
     println!("  return node.type === 'Literal';");
     println!("}}");
     print!("    ");
@@ -1559,7 +1544,7 @@ fn generate_estree_predicates() {
     for (token_type, comment_name) in [("Line", "LineComment"), ("Block", "BlockComment")] {
         println!();
         println!(
-            "export function is{comment_name}(node /*: ESNode | Token */) /*: implies node is (MostTokens | {comment_name}) */ {{"
+            "export function is{comment_name}(node: ESNode | Token): implies node is (MostTokens | {comment_name}) {{"
         );
         println!("  return node.type === '{token_type}';");
         println!("}}");
@@ -1575,7 +1560,7 @@ fn generate_estree_predicates() {
         println!();
         if *token_type == "Identifier" {
             println!(
-                "export function is{name}Keyword(node /*: ESNode | Token */) /*: implies node is (Identifier | MostTokens) */ {{"
+                "export function is{name}Keyword(node: ESNode | Token): implies node is (Identifier | MostTokens) {{"
             );
             println!("  return (");
             println!("    (node.type === 'Identifier' && node.name === '{token}') ||");
@@ -1584,7 +1569,7 @@ fn generate_estree_predicates() {
             println!("}}");
         } else {
             println!(
-                "export function is{name}Token(node /*: ESNode | Token */) /*: implies node is MostTokens */ {{"
+                "export function is{name}Token(node: ESNode | Token): implies node is MostTokens {{"
             );
             println!("  return node.type === '{token_type}' && node.value === '{token}';");
             println!("}}");

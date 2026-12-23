@@ -15,7 +15,9 @@ import type {VisitorKeys as VisitorKeysType} from '../generated/ESTreeVisitorKey
 
 import FlowVisitorKeys from '../generated/ESTreeVisitorKeys';
 
-export function isNode(thing: unknown) /*: implies thing is {readonly [key: string]: unknown} */ {
+export function isNode(
+  thing: unknown,
+): implies thing is {readonly [key: string]: unknown} {
   return (
     typeof thing === 'object' && thing != null && typeof thing.type === 'string'
   );
@@ -25,7 +27,7 @@ export type {VisitorKeysType};
 export function getVisitorKeys<T extends ESNode>(
   node: T,
   visitorKeys?: ?VisitorKeysType,
-) /*: ReadonlyArray<keyof T> */ {
+): ReadonlyArray<keyof T> {
   const keys = (visitorKeys ?? FlowVisitorKeys)[node.type];
   if (keys == null) {
     throw new Error(`No visitor keys found for node type "${node.type}".`);

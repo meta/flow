@@ -37,7 +37,7 @@ export type ParserOptions = {
   },
 };
 
-export const ParserOptionsKeys /*: ReadonlySet<keyof ParserOptions> */ = new Set([
+export const ParserOptionsKeys: ReadonlySet<keyof ParserOptions> = new Set([
   'allowReturnOutsideFunction',
   'babel',
   'flow',

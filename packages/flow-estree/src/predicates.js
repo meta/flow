@@ -9,7 +9,6 @@
 
 'use strict';
 
-/*::
 import type {
   ESNode,
   Token,
@@ -17,12 +16,9 @@ import type {
   BlockComment,
   LineComment,
   AFunction,
-  PropertyDefinition,
   PropertyDefinitionWithNonComputedName,
-  MethodDefinition,
   MethodDefinitionConstructor,
   MethodDefinitionWithNonComputedName,
-  MemberExpression,
   MemberExpressionWithNonComputedName,
   ObjectPropertyWithShorthandStaticName,
   ObjectPropertyWithNonShorthandStaticName,
@@ -32,33 +28,31 @@ import type {
   ClassMemberWithNonComputedName,
   ClassDeclaration,
   ClassExpression,
-  Literal,
   BigIntLiteral,
   BooleanLiteral,
   NullLiteral,
   NumericLiteral,
   RegExpLiteral,
   StringLiteral,
-  Identifier,
-  EnumDefaultedMember,
   Expression,
   Statement,
 } from './types';
-*/
 
 export * from './generated/predicates';
 
-export function isClass(node /*: ESNode */) /*: implies node is (ClassDeclaration | ClassExpression) */ {
+export function isClass(
+  node: ESNode,
+): implies node is ClassDeclaration | ClassExpression {
   return node.type === 'ClassDeclaration' || node.type === 'ClassExpression';
 }
 
 export function isPropertyDefinitionWithNonComputedName(
-  node /*: ESNode */,
-) /*: implies node is PropertyDefinitionWithNonComputedName */ {
+  node: ESNode,
+): implies node is PropertyDefinitionWithNonComputedName {
   return node.type === 'PropertyDefinition' && node.computed === false;
 }
 
-export function isClassMember(node /*: ESNode */) /*: implies node is ClassMember */ {
+export function isClassMember(node: ESNode): implies node is ClassMember {
   return (
     node.type === 'PropertyDefinition' ||
     node.type === 'MethodDefinition' ||
@@ -71,8 +65,8 @@ export function isClassMember(node /*: ESNode */) /*: implies node is ClassMembe
 }
 
 export function isClassMemberWithNonComputedName(
-  node /*: ESNode */,
-) /*: implies node is ClassMemberWithNonComputedName */ {
+  node: ESNode,
+): implies node is ClassMemberWithNonComputedName {
   return (
     (node.type === 'PropertyDefinition' ||
       node.type === 'MethodDefinition' ||
@@ -82,11 +76,13 @@ export function isClassMemberWithNonComputedName(
   );
 }
 
-export function isComment(node /*: ESNode | Token */) /*: implies node is (MostTokens | BlockComment | LineComment) */ {
+export function isComment(
+  node: ESNode | Token,
+): implies node is MostTokens | BlockComment | LineComment {
   return node.type === 'Block' || node.type === 'Line';
 }
 
-export function isFunction(node /*: ESNode */) /*: implies node is AFunction */ {
+export function isFunction(node: ESNode): implies node is AFunction {
   return (
     node.type === 'ArrowFunctionExpression' ||
     node.type === 'FunctionDeclaration' ||
@@ -95,56 +91,68 @@ export function isFunction(node /*: ESNode */) /*: implies node is AFunction */ 
 }
 
 export function isMethodDefinitionWithNonComputedName(
-  node /*: ESNode */,
-) /*: implies node is (MethodDefinitionConstructor | MethodDefinitionWithNonComputedName) */ {
+  node: ESNode,
+): implies node is
+  | MethodDefinitionConstructor
+  | MethodDefinitionWithNonComputedName {
   return node.type === 'MethodDefinition' && node.computed === false;
 }
 
 export function isMemberExpressionWithNonComputedProperty(
-  node /*: ESNode */,
-) /*: implies node is MemberExpressionWithNonComputedName */ {
+  node: ESNode,
+): implies node is MemberExpressionWithNonComputedName {
   return node.type === 'MemberExpression' && node.computed === false;
 }
 
 export function isOptionalMemberExpressionWithNonComputedProperty(
-  node /*: ESNode */,
-) /*: implies node is MemberExpressionWithNonComputedName */ {
+  node: ESNode,
+): implies node is MemberExpressionWithNonComputedName {
   return node.type === 'MemberExpression' && node.computed === false;
 }
 
-export function isObjectPropertyWithShorthand(node /*: ESNode */) /*: implies node is (ObjectPropertyWithShorthandStaticName | DestructuringObjectPropertyWithShorthandStaticName) */ {
+export function isObjectPropertyWithShorthand(
+  node: ESNode,
+): implies node is
+  | ObjectPropertyWithShorthandStaticName
+  | DestructuringObjectPropertyWithShorthandStaticName {
   return node.type === 'Property' && node.shorthand === true;
 }
 
-export function isObjectPropertyWithNonComputedName(node /*: ESNode */) /*: implies node is (ObjectPropertyWithNonShorthandStaticName | ObjectPropertyWithShorthandStaticName | DestructuringObjectPropertyWithNonShorthandStaticName | DestructuringObjectPropertyWithShorthandStaticName) */ {
+export function isObjectPropertyWithNonComputedName(
+  node: ESNode,
+): implies node is
+  | ObjectPropertyWithNonShorthandStaticName
+  | ObjectPropertyWithShorthandStaticName
+  | DestructuringObjectPropertyWithNonShorthandStaticName
+  | DestructuringObjectPropertyWithShorthandStaticName {
   return node.type === 'Property' && node.computed === false;
 }
 
-export function isBigIntLiteral(node /*: ESNode */) /*: implies node is BigIntLiteral */ {
+export function isBigIntLiteral(node: ESNode): implies node is BigIntLiteral {
   return node.type === 'Literal' && node.literalType === 'bigint';
 }
 
-export function isBooleanLiteral(node /*: ESNode */) /*: implies node is BooleanLiteral */ {
+export function isBooleanLiteral(node: ESNode): implies node is BooleanLiteral {
   return node.type === 'Literal' && node.literalType === 'boolean';
 }
 
-export function isNullLiteral(node /*: ESNode */) /*: implies node is NullLiteral */ {
+export function isNullLiteral(node: ESNode): implies node is NullLiteral {
   return node.type === 'Literal' && node.literalType === 'null';
 }
 
-export function isNumericLiteral(node /*: ESNode */) /*: implies node is NumericLiteral */ {
+export function isNumericLiteral(node: ESNode): implies node is NumericLiteral {
   return node.type === 'Literal' && node.literalType === 'numeric';
 }
 
-export function isRegExpLiteral(node /*: ESNode */) /*: implies node is RegExpLiteral */ {
-  return node.type === 'Literal' &&  node.literalType === 'regexp';
+export function isRegExpLiteral(node: ESNode): implies node is RegExpLiteral {
+  return node.type === 'Literal' && node.literalType === 'regexp';
 }
 
-export function isStringLiteral(node /*: ESNode */) /*: implies node is StringLiteral */ {
+export function isStringLiteral(node: ESNode): implies node is StringLiteral {
   return node.type === 'Literal' && node.literalType === 'string';
 }
 
-export function isExpression(node /*: ESNode */) /*: implies node is Expression */ {
+export function isExpression(node: ESNode): implies node is Expression {
   return (
     node.type === 'ThisExpression' ||
     node.type === 'ArrayExpression' ||
@@ -183,7 +191,7 @@ export function isExpression(node /*: ESNode */) /*: implies node is Expression 
   );
 }
 
-export function isStatement(node /*: ESNode */) /*: implies node is Statement */ {
+export function isStatement(node: ESNode): implies node is Statement {
   return (
     node.type === 'BlockStatement' ||
     node.type === 'BreakStatement' ||

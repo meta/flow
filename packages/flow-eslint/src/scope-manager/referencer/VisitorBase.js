@@ -19,7 +19,9 @@ type VisitorOptions = Readonly<{
   childVisitorKeys?: VisitorKeysType | null,
 }>;
 
-function isNode(node: unknown) /*: implies node is {readonly [key: string]: unknown} */ {
+function isNode(
+  node: unknown,
+): implies node is {readonly [key: string]: unknown} {
   return (
     typeof node === 'object' && node != null && typeof node.type === 'string'
   );

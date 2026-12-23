@@ -10,29 +10,22 @@
 
 import type {
   ESNode,
-  // Used in flow comments
-  // eslint-disable-next-line no-unused-vars
   ExportAllDeclaration,
-  // Used in flow comments
-  // eslint-disable-next-line no-unused-vars
   ExportDefaultDeclaration,
-  // Used in flow comments
-  // eslint-disable-next-line no-unused-vars
   ExportNamedDeclaration,
-  // Used in flow comments
-  // eslint-disable-next-line no-unused-vars
   ImportDeclaration,
   ModuleDeclaration,
   Statement,
 } from 'flow-estree';
 import type {DetachedNode} from '../../../detachedNode';
 
-function isModuleDeclaration(node: ESNode) /*: node is (
+function isModuleDeclaration(
+  node: ESNode,
+): node is
   | ImportDeclaration
   | ExportNamedDeclaration
   | ExportDefaultDeclaration
-  | ExportAllDeclaration
-) */ {
+  | ExportAllDeclaration {
   return (
     node.type === 'ImportDeclaration' ||
     node.type === 'ExportNamedDeclaration' ||
