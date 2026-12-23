@@ -173,11 +173,17 @@ function installInstance(mod: WebAssembly.Module, instance: WebAssembly.Instance
 }
 
 function recoverFromWasmTrap(): void {
+  wasmExports = null;
+  cachedBuffer = null;
+  cachedU8 = null;
+  cachedI32 = null;
+  cachedF64 = null;
   if (compiledModule !== null) {
-    installInstance(compiledModule, new WebAssembly.Instance(compiledModule, {}));
-  } else {
-    wasmExports = null;
-    cachedBuffer = null;
+    try {
+      installInstance(compiledModule, new WebAssembly.Instance(compiledModule, {}));
+    } catch {
+      // Leave wasmExports null so ensureInitialized() retries on the next call.
+    }
   }
 }
 
@@ -185,6 +191,10 @@ export function initSync(
   wasmInput?: string | Uint8Array | ArrayBuffer | ArrayBufferView,
 ): void {
   if (wasmExports !== null && wasmInput === undefined) {
+    return;
+  }
+  if (wasmInput === undefined && compiledModule !== null) {
+    installInstance(compiledModule, new WebAssembly.Instance(compiledModule, {}));
     return;
   }
   const bytes = toWasmBytes(wasmInput);
@@ -372,9 +382,7 @@ export function parseRawInternal(
     const filenameByteLen = filename ? writeUtf8(filename, exports.alloc_filename) : 0;
     metaPtr = exports.parse_raw(sourceByteLen, filenameByteLen, flags, langAndMode) >>> 0;
   } catch (err: unknown) {
-    if (err instanceof WebAssembly.RuntimeError) {
-      recoverFromWasmTrap();
-    }
+    recoverFromWasmTrap();
     throw err;
   }
   refreshViews();
@@ -429,9 +437,7 @@ export function resetAllocator(): void {
     try {
       wasmExports.reset_allocator();
     } catch (err: unknown) {
-      if (err instanceof WebAssembly.RuntimeError) {
-        recoverFromWasmTrap();
-      }
+      recoverFromWasmTrap();
       throw err;
     }
   }

@@ -597,11 +597,45 @@ match (res) {
   });
 
   it('recovers automatically after a WASM trap and handles large files (memory.grow)', () => {
-    const deep = '('.repeat(3000) + '1' + ')'.repeat(3000);
-    assert.throws(() => parse(deep, { flow: 'all' }), WebAssembly.RuntimeError);
+    const { execFileSync } = require('node:child_process');
+    const inlineWasmBase64 = require('../../dist/FlowOxcParserWASM.js');
+    const inlineMod = new WebAssembly.Module(Buffer.from(inlineWasmBase64, 'base64'));
+    const inlineInst = new WebAssembly.Instance(inlineMod, {});
+    assert.ok(
+      inlineInst.exports.memory.buffer.byteLength >= 4 * 1024 * 1024,
+      `expected >= 4 MiB WASM stack, got ${inlineInst.exports.memory.buffer.byteLength} bytes`,
+    );
+
+    const deep = '('.repeat(20000) + '1' + ')'.repeat(20000);
+    assert.throws(
+      () => parse(deep, { flow: 'all' }),
+      (err) => err instanceof WebAssembly.RuntimeError || err instanceof RangeError,
+    );
 
     const ok = parse('const afterTrap = 123;');
     assert.equal(ok.body[0].declarations[0].id.name, 'afterTrap');
+
+    // Exercise both stack-overflow failure modes deterministically:
+    // - small V8 stack (`--stack-size=256`) throws `RangeError` inside WASM
+    // - large V8 stack (`--stack-size=3072`) overflows the 4 MiB WASM shadow stack (`WebAssembly.RuntimeError`)
+    const entryPath = require.resolve('../../oxc-based.js');
+    const childScript = `
+      const assert = require('node:assert/strict');
+      const { parse } = require(process.argv[1]);
+      const expected = process.argv[2] === 'RuntimeError' ? WebAssembly.RuntimeError : RangeError;
+      const deep = '('.repeat(20000) + '1' + ')'.repeat(20000);
+      assert.throws(() => parse(deep, { flow: 'all' }), expected);
+      const ok = parse('const afterTrap = 123;');
+      assert.equal(ok.body[0].declarations[0].id.name, 'afterTrap');
+    `;
+    execFileSync(process.execPath, ['--stack-size=256', '-e', childScript, entryPath, 'RangeError']);
+    execFileSync(process.execPath, [
+      '--stack-size=3072',
+      '-e',
+      childScript,
+      entryPath,
+      'RuntimeError',
+    ]);
 
     // ~1.7 MB Flow file forces WASM memory.grow
     const lines = ['// @flow'];
