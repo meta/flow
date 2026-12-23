@@ -4614,12 +4614,65 @@ fn null_literal(
     )
 }
 
+fn estree_template_element_loc(
+    tl_loc: &Loc,
+    index: usize,
+    prev_expr_loc: Option<&Loc>,
+    loc: &Loc,
+    tail: bool,
+) -> Loc {
+    // Malformed templates emit an `imaginary_quasi` whose loc equals the
+    // preceding expression's loc (no `}` / `` ` `` delimiters exist in source).
+    if index > 0 && prev_expr_loc == Some(loc) {
+        return loc.dupe();
+    }
+    let start = if index == 0 {
+        tl_loc.start
+    } else {
+        crate::loc::Position {
+            line: loc.start.line,
+            column: (loc.start.column - 1).max(0),
+        }
+    };
+    let end = if tail {
+        tl_loc.end
+    } else {
+        let end_col = loc.end.column + 2;
+        let end_col = if loc.end.line == tl_loc.end.line {
+            end_col.min(tl_loc.end.column)
+        } else {
+            end_col
+        };
+        crate::loc::Position {
+            line: loc.end.line,
+            column: end_col,
+        }
+    };
+    Loc {
+        source: loc.source.dupe(),
+        start,
+        end,
+    }
+}
+
 fn template_literal(
     offset_table: &OffsetTable,
     config: &Config,
     loc: &Loc,
     lit: &ast::expression::TemplateLiteral<Loc, Loc>,
 ) -> Value {
+    let quasis: Vec<Value> = lit
+        .quasis
+        .iter()
+        .enumerate()
+        .map(|(i, q)| {
+            let prev_expr_loc = i
+                .checked_sub(1)
+                .and_then(|j| lit.expressions.get(j))
+                .map(|e| e.loc());
+            template_element(offset_table, config, loc, i, prev_expr_loc, q)
+        })
+        .collect();
     node(
         offset_table,
         config,
@@ -4627,10 +4680,7 @@ fn template_literal(
         loc,
         lit.comments.as_ref(),
         vec![
-            (
-                "quasis",
-                array_of_list(&lit.quasis, |q| template_element(offset_table, config, q)),
-            ),
+            ("quasis", Value::Array(quasis)),
             (
                 "expressions",
                 array_of_list(&lit.expressions, |e| {
@@ -4644,17 +4694,22 @@ fn template_literal(
 fn template_element(
     offset_table: &OffsetTable,
     config: &Config,
+    tl_loc: &Loc,
+    index: usize,
+    prev_expr_loc: Option<&Loc>,
     element: &ast::expression::template_literal::Element<Loc>,
 ) -> Value {
     let value = obj(vec![
         ("raw", string(&element.value.raw)),
         ("cooked", string(&element.value.cooked)),
     ]);
+    let elem_loc =
+        estree_template_element_loc(tl_loc, index, prev_expr_loc, &element.loc, element.tail);
     node(
         offset_table,
         config,
         "TemplateElement",
-        &element.loc,
+        &elem_loc,
         None,
         vec![("value", value), ("tail", bool_value(element.tail))],
     )
@@ -5081,6 +5136,18 @@ fn template_literal_type(
     loc: &Loc,
     lit: &ast::types::TypeTemplateLiteral<Loc, Loc>,
 ) -> Value {
+    let quasis: Vec<Value> = lit
+        .quasis
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            let prev_type_loc = i
+                .checked_sub(1)
+                .and_then(|j| lit.types.get(j))
+                .map(|t| t.loc());
+            template_element_type(offset_table, config, loc, i, prev_type_loc, e)
+        })
+        .collect();
     node(
         offset_table,
         config,
@@ -5088,12 +5155,7 @@ fn template_literal_type(
         loc,
         lit.comments.as_ref(),
         vec![
-            (
-                "quasis",
-                array_of_list(&lit.quasis, |e| {
-                    template_element_type(offset_table, config, e)
-                }),
-            ),
+            ("quasis", Value::Array(quasis)),
             (
                 "types",
                 array_of_list(&lit.types, |t| type_(offset_table, config, t)),
@@ -5105,17 +5167,22 @@ fn template_literal_type(
 fn template_element_type(
     offset_table: &OffsetTable,
     config: &Config,
+    tl_loc: &Loc,
+    index: usize,
+    prev_type_loc: Option<&Loc>,
     element: &ast::types::type_template_literal::Element<Loc>,
 ) -> Value {
     let value = obj(vec![
         ("raw", string(&element.value.raw)),
         ("cooked", string(&element.value.cooked)),
     ]);
+    let elem_loc =
+        estree_template_element_loc(tl_loc, index, prev_type_loc, &element.loc, element.tail);
     node(
         offset_table,
         config,
         "TemplateElement",
-        &element.loc,
+        &elem_loc,
         None,
         vec![("value", value), ("tail", bool_value(element.tail))],
     )

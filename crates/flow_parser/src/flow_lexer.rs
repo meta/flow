@@ -800,7 +800,7 @@ fn template_part(
     escape_errors: &mut LexErrors,
     cooked: &mut String,
     raw: &mut String,
-) -> bool {
+) -> (bool, usize) {
     loop {
         let offset = lexer.span().end;
         let remainder = lexer.remainder();
@@ -808,15 +808,15 @@ fn template_part(
             let end_offset = lexer.source().len();
             let loc = env.loc_of_offsets(end_offset, end_offset);
             errors.push(loc, ParseError::UnexpectedTokenIllegal);
-            return true;
+            return (true, end_offset);
         }
         if remainder.starts_with('`') {
             lexer.bump(1);
-            return true;
+            return (true, offset);
         }
         if remainder.starts_with("${") {
             lexer.bump(2);
-            return false;
+            return (false, offset);
         }
         if remainder.starts_with('\\') {
             raw.push('\\');
@@ -1168,20 +1168,27 @@ fn token_base_inner<'a>(
         MainToken::Backtick => {
             let mut value = String::new();
             let mut raw = String::new();
-            let start = env.pos_at_offset(lexer.span().start);
+            let token_start = env.pos_at_offset(lexer.span().start);
+            let content_start = env.pos_at_offset(lexer.span().end);
             let mut escape_errors = LexErrors::empty();
-            let is_tail =
+            let (is_tail, content_end_offset) =
                 template_part(lexer, env, errors, &mut escape_errors, &mut value, &mut raw);
-            let end = env.pos_at_offset(lexer.span().end);
-            let loc = Loc {
+            let token_end = env.pos_at_offset(lexer.span().end);
+            let content_end = env.pos_at_offset(content_end_offset);
+            let token_loc = Loc {
                 source: env.source(),
-                start,
-                end,
+                start: token_start,
+                end: token_end,
+            };
+            let content_loc = Loc {
+                source: env.source(),
+                start: content_start,
+                end: content_end,
             };
             TokenResult::Token(
-                loc.dupe(),
+                token_loc,
                 TokenKind::TTemplatePart(TemplatePart {
-                    loc,
+                    loc: content_loc,
                     value: FlowSmolStr::new(&value),
                     raw: FlowSmolStr::new(&raw),
                     head: true,
@@ -2721,22 +2728,29 @@ fn template_tail_inner<'a>(
             TokenResult::Comment(c)
         }
         MainToken::RCurly => {
-            let start = env.pos_at_offset(lexer.span().start);
+            let token_start = env.pos_at_offset(lexer.span().start);
+            let content_start = env.pos_at_offset(lexer.span().end);
             let mut value = String::new();
             let mut raw = String::new();
             let mut escape_errors = LexErrors::empty();
-            let is_tail =
+            let (is_tail, content_end_offset) =
                 template_part(lexer, env, errors, &mut escape_errors, &mut value, &mut raw);
-            let end = env.pos_at_offset(lexer.span().end);
-            let loc = Loc {
+            let token_end = env.pos_at_offset(lexer.span().end);
+            let content_end = env.pos_at_offset(content_end_offset);
+            let token_loc = Loc {
                 source: env.source(),
-                start,
-                end,
+                start: token_start,
+                end: token_end,
+            };
+            let content_loc = Loc {
+                source: env.source(),
+                start: content_start,
+                end: content_end,
             };
             TokenResult::Token(
-                loc.dupe(),
+                token_loc,
                 TokenKind::TTemplatePart(TemplatePart {
-                    loc,
+                    loc: content_loc,
                     value: FlowSmolStr::new(&value),
                     raw: FlowSmolStr::new(&raw),
                     head: false,

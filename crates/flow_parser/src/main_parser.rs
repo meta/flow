@@ -1693,4 +1693,93 @@ mod tests {
         assert_eq!(leading.len(), 1);
         assert_eq!(leading[0].text.trim(), "leading b");
     }
+
+    #[test]
+    fn template_literal_quasi_locs_exclude_delimiters() {
+        let (program, errors) = parse_program_without_file(false, None, None, Ok("`down`;"));
+        assert!(errors.is_empty(), "{errors:?}");
+        let crate::ast::statement::StatementInner::Expression { inner, .. } =
+            &*program.statements[0]
+        else {
+            panic!("expected ExpressionStatement");
+        };
+        let crate::ast::expression::ExpressionInner::TemplateLiteral { loc, inner: tl } =
+            &*inner.expression
+        else {
+            panic!("expected TemplateLiteral");
+        };
+        assert_eq!((loc.start.column, loc.end.column), (0, 6));
+        assert_eq!(
+            (tl.quasis[0].loc.start.column, tl.quasis[0].loc.end.column),
+            (1, 5)
+        );
+
+        let (program, errors) = parse_program_without_file(false, None, None, Ok("`a${x}b`;"));
+        assert!(errors.is_empty(), "{errors:?}");
+        let crate::ast::statement::StatementInner::Expression { inner, .. } =
+            &*program.statements[0]
+        else {
+            panic!("expected ExpressionStatement");
+        };
+        let crate::ast::expression::ExpressionInner::TemplateLiteral { loc, inner: tl } =
+            &*inner.expression
+        else {
+            panic!("expected TemplateLiteral");
+        };
+        assert_eq!((loc.start.column, loc.end.column), (0, 8));
+        assert_eq!(
+            (tl.quasis[0].loc.start.column, tl.quasis[0].loc.end.column),
+            (1, 2)
+        );
+        assert_eq!(
+            (tl.quasis[1].loc.start.column, tl.quasis[1].loc.end.column),
+            (6, 7)
+        );
+
+        let (program, errors) =
+            parse_program_without_file(false, None, None, Ok("type T = `a${string}b`;"));
+        assert!(errors.is_empty(), "{errors:?}");
+        let crate::ast::statement::StatementInner::TypeAlias { inner, .. } =
+            &*program.statements[0]
+        else {
+            panic!("expected TypeAlias");
+        };
+        let crate::ast::types::TypeInner::TemplateLiteral { loc, inner: tl } = &*inner.right else {
+            panic!("expected TemplateLiteral type");
+        };
+        assert_eq!((loc.start.column, loc.end.column), (9, 22));
+        assert_eq!(
+            (tl.quasis[0].loc.start.column, tl.quasis[0].loc.end.column),
+            (10, 11)
+        );
+        assert_eq!(
+            (tl.quasis[1].loc.start.column, tl.quasis[1].loc.end.column),
+            (20, 21)
+        );
+
+        // Malformed templates with `imaginary_quasi` must not panic or shift spans in ESTree translation.
+        for malformed in [
+            "`a${\nx",
+            "`${\u{00A0}x",
+            "`hello ${10;test`",
+            "`${",
+            "type T = `a${\nstring",
+            "type T = `${\u{00A0}string",
+        ] {
+            let (program, errors) = parse_program_without_file(false, None, None, Ok(malformed));
+            assert!(!errors.is_empty(), "expected error for `{malformed}`");
+            let offset_table = crate::offset_utils::OffsetTable::make(malformed);
+            for offset_style in [
+                crate::estree_translator::OffsetStyle::Utf8Bytes,
+                crate::estree_translator::OffsetStyle::JsIndices,
+            ] {
+                let config = crate::estree_translator::Config {
+                    include_locs: true,
+                    include_filename: false,
+                    offset_style,
+                };
+                let _ = crate::estree_translator::program(&offset_table, &config, &program);
+            }
+        }
+    }
 }

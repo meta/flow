@@ -1751,24 +1751,36 @@ module.exports = suite(
                   parent: {
                     parent: {
                       parent: {
+                        parent: {
+                          range: {
+                            end: {
+                              character: 0,
+                              line: 15,
+                            },
+                            start: {
+                              character: 0,
+                              line: 0,
+                            },
+                          },
+                        },
                         range: {
                           end: {
-                            character: 0,
-                            line: 15,
+                            character: 2,
+                            line: 6,
                           },
                           start: {
                             character: 0,
-                            line: 0,
+                            line: 2,
                           },
                         },
                       },
                       range: {
                         end: {
-                          character: 2,
+                          character: 1,
                           line: 6,
                         },
                         start: {
-                          character: 0,
+                          character: 6,
                           line: 2,
                         },
                       },
@@ -1779,18 +1791,18 @@ module.exports = suite(
                         line: 6,
                       },
                       start: {
-                        character: 6,
+                        character: 10,
                         line: 2,
                       },
                     },
                   },
                   range: {
                     end: {
-                      character: 1,
+                      character: 0,
                       line: 6,
                     },
                     start: {
-                      character: 10,
+                      character: 11,
                       line: 2,
                     },
                   },
@@ -1938,11 +1950,11 @@ module.exports = suite(
                   },
                   range: {
                     end: {
-                      character: 1,
+                      character: 0,
                       line: 14,
                     },
                     start: {
-                      character: 13,
+                      character: 14,
                       line: 10,
                     },
                   },

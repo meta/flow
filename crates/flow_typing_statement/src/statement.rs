@@ -9271,11 +9271,10 @@ fn expression_<'a>(
             let (t, expressions) = match inner.quasis.as_ref() {
                 [head] => {
                     let expression::template_literal::Element {
-                        loc: elem_loc,
                         value: expression::template_literal::Value { cooked, .. },
                         ..
                     } = head;
-                    let t = string_literal_value(cx, &syntactic_flags, elem_loc.dupe(), cooked)?;
+                    let t = string_literal_value(cx, &syntactic_flags, loc.dupe(), cooked)?;
                     (t, vec![])
                 }
                 _ => {

@@ -2081,9 +2081,14 @@ impl<'a> Serializer<'a> {
         // 65: TemplateLiteral — quasis(NodeList) expressions(NodeList)
         self.write_node_header(NodeKind::TemplateLiteral, loc);
         self.buf.push(tl.quasis.len() as u32);
-        for quasi in tl.quasis.iter() {
+        for (i, quasi) in tl.quasis.iter().enumerate() {
             // 66: TemplateElement — tail(Bool) cooked(String) raw(String)
-            let quasi_loc = self.template_element_loc(&quasi.loc, quasi.tail);
+            let prev_expr_loc = i
+                .checked_sub(1)
+                .and_then(|j| tl.expressions.get(j))
+                .map(|e| e.loc());
+            let quasi_loc =
+                self.template_element_loc(loc, i, prev_expr_loc, &quasi.loc, quasi.tail);
             self.write_node_header(NodeKind::TemplateElement, &quasi_loc);
             self.write_bool(quasi.tail);
             self.write_template_cooked_value(&quasi.value.raw, &quasi.value.cooked);
@@ -2095,20 +2100,43 @@ impl<'a> Serializer<'a> {
         }
     }
 
-    fn template_element_loc(&self, loc: &Loc, tail: bool) -> Loc {
-        if !self.is_babel() {
+    fn template_element_loc(
+        &self,
+        tl_loc: &Loc,
+        index: usize,
+        prev_expr_loc: Option<&Loc>,
+        loc: &Loc,
+        tail: bool,
+    ) -> Loc {
+        if self.is_babel() || (index > 0 && prev_expr_loc == Some(loc)) {
             return loc.clone();
         }
+        let start = if index == 0 {
+            tl_loc.start
+        } else {
+            Position {
+                line: loc.start.line,
+                column: (loc.start.column - 1).max(0),
+            }
+        };
+        let end = if tail {
+            tl_loc.end
+        } else {
+            let end_col = loc.end.column + 2;
+            let end_col = if loc.end.line == tl_loc.end.line {
+                end_col.min(tl_loc.end.column)
+            } else {
+                end_col
+            };
+            Position {
+                line: loc.end.line,
+                column: end_col,
+            }
+        };
         Loc {
             source: loc.source.clone(),
-            start: Position {
-                line: loc.start.line,
-                column: loc.start.column + 1,
-            },
-            end: Position {
-                line: loc.end.line,
-                column: loc.end.column - if tail { 1 } else { 2 },
-            },
+            start,
+            end,
         }
     }
 
@@ -4548,9 +4576,14 @@ impl<'a> Serializer<'a> {
         // 218: TemplateLiteralTypeAnnotation — quasis(NodeList) types(NodeList)
         self.write_node_header(NodeKind::TemplateLiteralTypeAnnotation, loc);
         self.buf.push(inner.quasis.len() as u32);
-        for quasi in inner.quasis.iter() {
+        for (i, quasi) in inner.quasis.iter().enumerate() {
             // Reuse TemplateElement node kind (66)
-            let quasi_loc = self.template_element_loc(&quasi.loc, quasi.tail);
+            let prev_type_loc = i
+                .checked_sub(1)
+                .and_then(|j| inner.types.get(j))
+                .map(|t| t.loc());
+            let quasi_loc =
+                self.template_element_loc(loc, i, prev_type_loc, &quasi.loc, quasi.tail);
             self.write_node_header(NodeKind::TemplateElement, &quasi_loc);
             self.write_bool(quasi.tail);
             self.write_template_cooked_value(&quasi.value.raw, &quasi.value.cooked);

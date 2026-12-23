@@ -2743,9 +2743,10 @@ fn template_literal(
             match peek::token(env) {
                 TokenKind::TRcurly => {
                     eat::rescan_as_template_from(env, prev_lex_cursor);
-                    let (loc, part, is_tail) = match peek::token(env) {
+                    let (token_loc, part, is_tail) = match peek::token(env) {
                         TokenKind::TTemplatePart(template_part) => {
                             let template_part = template_part.clone();
+                            let token_loc = peek::loc(env).dupe();
                             let loc = template_part.loc.dupe();
                             eat::token(env)?;
                             if !is_tagged && let Some(escape_errors) = template_part.escape_errors {
@@ -2754,20 +2755,20 @@ fn template_literal(
                                 }
                             }
                             let element = expression::template_literal::Element {
-                                loc: loc.dupe(),
+                                loc,
                                 value: expression::template_literal::Value {
                                     cooked: template_part.value,
                                     raw: template_part.raw,
                                 },
                                 tail: template_part.tail,
                             };
-                            (loc, element, template_part.tail)
+                            (token_loc, element, template_part.tail)
                         }
                         t => unreachable!("Expected template part, but got {:?}", t),
                     };
                     quasis.push(part);
                     if is_tail {
-                        return Ok((loc, quasis, expressions));
+                        return Ok((token_loc, quasis, expressions));
                     }
                 }
                 _ => {
@@ -2788,7 +2789,8 @@ fn template_literal(
         }
     }
 
-    let start_loc = part.loc.dupe();
+    let start_token_loc = peek::loc(env).dupe();
+    let start_part_loc = part.loc.dupe();
     let cooked = part.value.dupe();
     let raw = part.raw.dupe();
     let is_tail = part.tail;
@@ -2807,20 +2809,20 @@ fn template_literal(
 
     let (end_loc, quasis, expressions) = {
         let head = expression::template_literal::Element {
-            loc: start_loc.dupe(),
+            loc: start_part_loc,
             value: expression::template_literal::Value { cooked, raw },
             tail: is_tail,
         };
 
         if is_tail {
-            (start_loc.dupe(), vec![head], vec![])
+            (start_token_loc.dupe(), vec![head], vec![])
         } else {
             template_parts(env, is_tagged, vec![head], vec![])?
         }
     };
 
     let trailing = eat::trailing_comments(env);
-    let loc = Loc::between(&start_loc, &end_loc);
+    let loc = Loc::between(&start_token_loc, &end_loc);
     Ok((
         loc,
         expression::TemplateLiteral {
