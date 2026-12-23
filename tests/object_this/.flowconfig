@@ -1,7 +1,6 @@
 [options]
 all=true
 builtin_lib=core-only
-experimental.object_this=true
 
 [lints]
 unsafe-getters-setters=off

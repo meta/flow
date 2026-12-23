@@ -124,24 +124,44 @@ References:
                         ^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- empty.js:49:15
+Error --------------------------------------------------------------------------------------------------- empty.js:49:20
 
-Cannot reference `this` from within method `f` [1]. For safety, Flow restricts access to `this` inside object methods
-since these methods may be unbound and rebound. Consider replacing the reference to `this` with the name of the object,
-or rewriting the object as a class. [object-this-reference]
+Cannot get `this.b` because property `b` is missing in object literal [1]. [prop-missing]
 
-   empty.js:49:15
-   49|       let b = this.b; // Error: object-this-reference
-                     ^^^^
+   empty.js:49:20
+   49|       let b = this.b; // Error: prop-missing
+                          ^
 
 References:
-   empty.js:48:5
-           v----
+   empty.js:47:13
+                   v
+   47|   let obj = {
    48|     f() {
-   49|       let b = this.b; // Error: object-this-reference
-   50|       b = 42; // no error since `this` is any-typed above.
+   49|       let b = this.b; // Error: prop-missing
+   50|       b = 42; // Error: incompatible-type (number ~> undefined)
    51|     },
-           ^ [1]
+   52|   };
+         ^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- empty.js:50:11
+
+Cannot assign `42` to `b` because `42` [1] is incompatible with `undefined` [2]. [incompatible-type]
+
+All writes to `b` must be compatible with the type of its initializer [3]. Add an annotation to `b` [3] if a different
+type is desired.
+
+   empty.js:50:11
+   50|       b = 42; // Error: incompatible-type (number ~> undefined)
+                 ^^ [1]
+
+References:
+   empty.js:49:15
+   49|       let b = this.b; // Error: prop-missing
+                     ^^^^^^ [2]
+   empty.js:49:11
+   49|       let b = this.b; // Error: prop-missing
+                 ^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- empty.js:74:8
@@ -749,4 +769,4 @@ Unreachable code. [unreachable-code]
 
 
 
-Found 29 errors
+Found 30 errors

@@ -592,7 +592,7 @@ optional.js:19:10,19:10
 
 recursive.js
 At recursive.js:3:25
-any
+{m(): any}
 recursive.js:3:24,3:27
 
 At recursive.js:8:11

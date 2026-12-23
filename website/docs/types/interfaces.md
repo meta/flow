@@ -57,7 +57,7 @@ acceptsObj(o); // Works!
 acceptsObj(foo); // Error!
 ```
 
-The underlying reason is receiver safety: Flow preserves the receiver requirement of class instance and interface methods when they are extracted. Letting a class or interface value flow into an object type would erase that requirement, since object-type methods have no implicit receiver requirement. Plain object-literal methods carry no implicit receiver requirement because Flow bans `this` references in their bodies.
+The underlying reason is receiver safety: Flow preserves the receiver requirement of class instance and interface methods when they are extracted. Letting a class or interface value flow into an object type would erase that requirement, since object-type methods have no implicit receiver requirement unless they declare an explicit `this` parameter. Plain object-literal methods without `this` carry no receiver requirement, while object-literal methods that reference `this` retain their receiver requirement and satisfy an interface rather than a plain object type.
 
 So three kinds of values relate to the two structural type shapes asymmetrically:
 

@@ -11,8 +11,7 @@ class A {
 let z = () => { return this };
 
 let o = {
-    // $FlowExpectedError[object-this-reference]
-    foo() { return this; }
+    foo() { return this; } // Error: missing return annot
 }
 
 let f = function () { return this.x }

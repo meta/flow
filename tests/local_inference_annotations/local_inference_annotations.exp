@@ -969,11 +969,19 @@ Missing an annotation on return. [missing-local-annot]
                                     
 
 
-Error ---------------------------------------------------------------------------------------------------- this.js:18:18
+Error ---------------------------------------------------------------------------------------------------- this.js:14:10
+
+Missing an annotation on return. [missing-local-annot]
+
+   14|     foo() { return this; } // Error: missing return annot
+                
+
+
+Error ---------------------------------------------------------------------------------------------------- this.js:17:18
 
 Missing an annotation on `this`. [missing-this-annot]
 
-   18| let f = function () { return this.x }
+   17| let f = function () { return this.x }
                         ^^
 
 
@@ -1026,4 +1034,4 @@ Missing an annotation on this parameter. [missing-local-annot]
 
 
 
-Found 122 errors
+Found 123 errors

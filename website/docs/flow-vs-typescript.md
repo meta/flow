@@ -105,7 +105,7 @@ How Flow types objects, classes, and interfaces: the exact-by-default object rul
 | [`implements` / `extends` clauses](#toc-implements-extends-rhs) | Can target object-shaped utility types like `Pick<T, K>` or `Omit<T, K>`. | Must name an interface or class, not an object type alias. |
 | [Primitives vs. interfaces](#toc-primitives-interfaces) | Primitives satisfy object/interface shapes that exist on the boxed prototype. | Primitives are not subtypes of object types or interfaces. |
 | [Object combination](#toc-type-spread) | Intersections are the standard way to combine object types. | Use object type spread (`{...A, ...B}`); intersections, while supported for inexact objects, don't work for exact objects. |
-| [`this` bindings](#toc-method-extraction) | An implicit method receiver is lost when the method is extracted; `this` in object literals is allowed. | Extracted class instance and interface methods retain their receiver requirement; `this` in object literals is banned. |
+| [`this` bindings](#toc-method-extraction) | An implicit method receiver is lost when the method is extracted. | Extracted class, interface, and `this`-using object-literal methods retain their receiver requirement. |
 | [Tuple spread after an optional element](#toc-tuple-spread-optional) | Allowed; the resulting tuple type doesn't match the runtime layout when the optional element is absent. | Rejected when the source tuple's arity isn't statically fixed. |
 
 #### Object exactness {#toc-object-exactness}
@@ -250,7 +250,7 @@ acceptsObj(someI);           // ERROR: same [class-object-subtyping] code
 
 The standard fix when you hit this in Flow is to switch the parameter type from object type to interface.
 
-A further consequence of the kind distinction concerns `this`: Flow rejects `this` inside object-literal methods with `[object-this-reference]`, so those methods have no implicit receiver requirement. Class instance and interface methods do have one, and an extracted method [preserves it](#toc-method-extraction). Allowing a class or interface value to flow into an object type would erase that requirement, so Flow keeps the kinds distinct.
+A further consequence of the kind distinction concerns `this`: methods on plain object types carry no implicit receiver requirement unless they declare an explicit `this` parameter, whereas class instance and interface methods do have one and [preserve it](#toc-method-extraction) when extracted (as do object-literal methods that reference `this`). Allowing a class or interface value to flow into an object type would erase that requirement, so Flow keeps the kinds distinct.
 
 One more note: TypeScript's structural treatment of classes is *almost* total: `const c: C = {x: 1}` type-checks in TS even though `c` is annotated as a class instance. TS has a handful of nominal carve-outs on top of the structural default: ECMAScript `#private` fields, the `private` / `protected` access modifiers (both of which block assignability across distinct declarations), and `unique symbol` - but they're exceptions to an otherwise structural model. Classes are nominal in Flow by default; you don't need an additional marker to make distinct classes incompatible. This is why Flow's class/object error is a frequent surprise for TS users.
 
@@ -335,15 +335,15 @@ o.count as number; // OK
 const p = {label: 'a', ...c}; // ERROR: `c` may have a `label` property
 ```
 
-#### Extracted methods retain `this`; object literals ban it {#toc-method-extraction}
+#### Extracted methods retain `this` {#toc-method-extraction}
 
-Flow's `this`-related rules head off the same runtime crash: a method body running with `this` undefined. Flow allows extracting class instance and interface methods, but preserves their receiver requirement so an unsafe call fails. For object literals, Flow rejects `this` references so there is no implicit receiver requirement to preserve.
+Flow's `this`-related rules head off the same runtime crash: a method body running with `this` undefined. Flow allows extracting class instance, interface, and object-literal methods, and preserves their receiver requirement so an unsafe call fails.
 
 |   | `this` usage | Method extraction |
 |---|---|---|
 | **Class instance methods** | Allowed | Allowed; receiver requirement retained |
 | **Class static methods** | Allowed | Allowed; receiver retained only when the method uses `this` or declares it explicitly |
-| **Object literals** | *Banned* | Allowed |
+| **Object-literal methods** | Allowed (`super` banned) | Allowed; receiver retained only when the method uses `this` or declares it explicitly |
 
 **• Method extraction from a class instance.** TypeScript treats methods as plain function values and lets them be extracted silently: calling the extracted version runs the method body with `this` undefined, and any access through `this.field` crashes.
 
@@ -396,17 +396,22 @@ const tick = counter.incr;
 tick(); // Runtime crash! `this` is undefined, so `++this.count` throws
 ```
 
-Flow forbids the construct itself with `[object-this-reference]`, so the unsafe extraction never gets the chance to be attempted:
+Flow allows `this` inside object-literal methods, getters, and setters (typing `this` from the contextual type or the containing object literal), and preserves the receiver requirement on extracted methods just like class methods:
 
 ```js flow-check
 // Flow:
 const counter = {
   count: 0,
-  incr(): number { return ++this.count; } // ERROR: [object-this-reference]
+  incr(): number { return ++this.count; },
 };
+counter.incr(); // OK
+const tick = counter.incr; // OK: `tick` retains its receiver requirement
+tick(); // ERROR: the required receiver is missing
+const tickFixed = () => counter.incr(); // OK - arrow captures `this`
+tickFixed(); // OK
 ```
 
-The Flow rewrite is to use the name of the object literal binding directly instead of `this`.
+If you want a freely extractable method with no receiver requirement, reference the object binding directly instead of `this`:
 
 ```js flow-check
 // Flow:
@@ -420,7 +425,7 @@ const tick = counter.incr; // Extraction allowed: no `this` in the function
 tick(); // OK
 ```
 
-Method-shorthand on plain object *types* (`{m(x: number): number}`) carries no `this` context to lose, so extraction is fine there; this is also why a class instance can't flow into an object type but an object literal can.
+Method-shorthand on plain object *types* (`{m(x: number): number}`) carries no `this` context to lose, so extraction is fine there; an object literal whose method references `this` therefore satisfies an `interface` rather than a plain object type. Note that `super` inside object-literal methods remains disallowed with `[object-this-reference]`.
 
 #### Tuple spread after an optional element is banned {#toc-tuple-spread-optional}
 
@@ -1576,10 +1581,7 @@ No equivalent. Flow's transforms emit Flow Enums as a runtime object rather than
 
 ### `ThisType<T>` utility {#toc-this-type-utility}
 
-TypeScript's `ThisType<T>` is a marker used inside a contextual type to rewire `this` to `T` within the methods of an object literal. Flow does not implement that rewiring. The two language differences that make `ThisType<T>` useful in TypeScript are absent in Flow:
-
-- Object literals [reject `this` references](#toc-method-extraction) outright, so there is no object-literal method body whose `this` Flow could rewire.
-- Class instance and interface methods retain their [`this` requirement](#toc-method-extraction) when extracted, which cannot be reassigned by an external marker.
+TypeScript's `ThisType<T>` is a marker used inside a contextual type to rewire `this` to `T` within the methods of an object literal. Flow recognizes `ThisType<T>` in TypeScript files (`.ts`/`.d.ts`) and library definitions for contextual object-literal `this` typing, but does not expose it as a built-in utility in `.js` Flow files. In Flow files, declare an explicit `this` parameter on the method or annotate the object with an interface or contextual type instead.
 
 ### Expressions with type arguments {#toc-expression-type-args}
 

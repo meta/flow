@@ -698,7 +698,7 @@ Keep the call bound (`counter.increment()`), bind the method to its original rec
 
 Instance methods retain a receiver requirement even when their bodies do not reference `this`. An unannotated static method retains one only when its body uses `this`; an explicit `this` parameter always applies.
 
-Method shorthand on a plain [object type](./objects.md#toc-object-methods) has no implicit receiver type because usage of `this` in object literals is banned. Such methods can be extracted and called directly unless they declare an explicit `this` parameter.
+Method shorthand on a plain [object type](./objects.md#toc-object-methods) has no implicit receiver type, so such methods can be extracted and called directly unless they declare an explicit `this` parameter. Object-literal methods that reference `this` retain their receiver requirement just like class methods and cannot flow into a plain object type's unannotated method shorthand.
 
 ### Rebinding `this` with `call`, `apply` and `bind` {#toc-this-rebinding}
 

@@ -217,7 +217,7 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         lint_severities,
         max_header_tokens: 10,
         no_array_tuple_view: bool_config(config, "experimental.no_array_tuple_view", false),
-        object_this: bool_config(config, "experimental.object_this", false),
+        object_this: true,
         oxc_type_feature_parser_rules,
         react_rules: Arc::from([
             ReactRule::ValidateRefAccessDuringRender,
@@ -1535,6 +1535,34 @@ mod tests {
         assert!(
             off_result.is_err(),
             "experimental.oxc_type_feature_parser_rules=off should be rejected: {off_result:?}"
+        );
+    }
+
+    #[test]
+    fn check_content_supports_object_this() {
+        let ok = check_content_value(
+            "const counter = {\n\
+               count: 0,\n\
+               incr(): number { return ++this.count; },\n\
+             };\n\
+             counter.incr() as number;\n",
+        );
+        assert!(
+            diagnostics(&ok).is_empty(),
+            "object literal `this` should work by default: {ok}"
+        );
+
+        let err = check_content_value(
+            "const counter = {\n\
+               count: 0,\n\
+               bad(): string { return this.count; },\n\
+             };\n",
+        );
+        assert!(
+            diagnostics(&err)
+                .iter()
+                .any(|diagnostic| level_is(diagnostic, "error")),
+            "object literal `this` should report type mismatches: {err}"
         );
     }
 }

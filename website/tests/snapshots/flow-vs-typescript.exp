@@ -243,20 +243,19 @@ References:
 Found 1 error
 
 === block 12 ===
-Error ------------------------------------------------------------------------- -:5:29
+Error -------------------------------------------------------------------------- -:9:1
 
-Cannot reference `this` from within method `incr` [1]. For safety, Flow restricts access to `this` inside object methods
-since these methods may be unbound and rebound. Consider replacing the reference to `this` with the name of the object,
-or rewriting the object as a class. [object-this-reference]
+Cannot call `tick` as a standalone function because its `this` parameter requires `{count: number, incr(): number}` [1]
+as the receiver. Call it as a method, or bind it to its receiver before calling it. [incompatible-exact]
 
-   -:5:29
-   5|   incr(): number { return ++this.count; } // ERROR: [object-this-reference]
-                                  ^^^^
+   -:9:1
+   9| tick(); // ERROR: the required receiver is missing
+      ^^^^
 
 References:
-   -:5:3
-   5|   incr(): number { return ++this.count; } // ERROR: [object-this-reference]
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   -:5:7
+   5|   incr(): number { return ++this.count; },
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Found 1 error

@@ -46,8 +46,8 @@ function fn_completely_unannotated() {
 function obj_this_empty() {
   let obj = {
     f() {
-      let b = this.b; // Error: object-this-reference
-      b = 42; // no error since `this` is any-typed above.
+      let b = this.b; // Error: prop-missing
+      b = 42; // Error: incompatible-type (number ~> undefined)
     },
   };
 }

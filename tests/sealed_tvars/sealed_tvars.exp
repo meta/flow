@@ -472,22 +472,6 @@ References:
                                                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- synthesizable_object.js:2:38
-
-Cannot reference `this` from within method `foo` [1]. For safety, Flow restricts access to `this` inside object methods
-since these methods may be unbound and rebound. Consider replacing the reference to `this` with the name of the object,
-or rewriting the object as a class. [object-this-reference]
-
-   synthesizable_object.js:2:38
-   2|   foo() { SynthesizableObject.foo(); this; }, // Illegal this. Methods don't bind this.
-                                           ^^^^
-
-References:
-   synthesizable_object.js:2:3
-   2|   foo() { SynthesizableObject.foo(); this; }, // Illegal this. Methods don't bind this.
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ----------------------------------------------------------------------------------------------------- this.js:3:11
 
 Missing an annotation on `this`. [missing-this-annot]
@@ -513,4 +497,4 @@ Missing an annotation on `this`. [missing-this-annot]
 
 
 
-Found 43 errors
+Found 42 errors

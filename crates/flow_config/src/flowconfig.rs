@@ -372,7 +372,7 @@ pub mod opts {
             no_array_tuple_view: false,
             no_implicit_override: false,
             no_unchecked_indexed_access: false,
-            object_this: false,
+            object_this: true,
             node_modules_errors: false,
             node_main_fields: vec!["main".to_owned()],
             node_package_export_conditions: vec![],
@@ -2219,14 +2219,7 @@ pub mod opts {
                 )
             }),
             ("experimental.object_this", |values, config| {
-                parse_boolean(
-                    |opts, v| {
-                        opts.object_this = v;
-                        Ok(())
-                    },
-                    values,
-                    config,
-                )
+                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             ("experimental.oxc_parser", |values, config| {
                 parse_boolean(

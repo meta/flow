@@ -147,19 +147,20 @@ const b = {
 b.foo = () => { return 2; } // Error!
 ```
 
-Additionally, object methods do not allow the use of `this` in their bodies, in order to guarantee simple behavior
-for their `this` parameters. Prefer to reference the object by name instead of using `this`.
+Object methods, getters, and setters can reference `this`. Flow types `this` from the contextual type when one is available, or from the containing object literal's own shape otherwise (methods returning a value that depends on `this` need a return annotation when not contextually typed). Methods that reference `this` retain their receiver requirement when extracted, so calling an extracted method without its receiver is an error; methods that do not reference `this` can still be extracted freely.
 
 ```js flow-check
-const a = {
-  x: 3,
-  foo() { return this.x; } // Error!
-}
-const b = {
-  x: 3,
-  foo(): number { return b.x; } // Works!
-}
+const counter = {
+  count: 0,
+  incr(): number { return ++this.count; },
+  reset() { this.count = 0; },
+};
+counter.incr(); // Works!
+const tick = counter.incr;
+tick(); // Error! Receiver is missing
 ```
+
+Because `this`-using methods preserve their receiver requirement, an object literal with such a method satisfies an [interface](./interfaces.md) rather than a plain object type whose method shorthand allows unbinding. Referencing the object binding directly (instead of `this`) avoids the receiver requirement when you want free extraction.
 
 Because method shorthand is read-only while a function-typed field is mutable, the two have different variance at the property. Method shorthand only triggers function-input contravariance, so a wider-input function can flow into a narrower-input method slot. A mutable function-typed field is [invariant](../lang/variance.md), so the same assignment is rejected:
 
