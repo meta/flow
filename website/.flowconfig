@@ -13,6 +13,7 @@ libs
 
 [options]
 all=true
+comment_syntax_support=ignore-file-with-format-directive
 unsuppressable_error_codes=missing-function-type-param-name
 unsuppressable_error_codes=missing-dictionary-key-label
 unsuppressable_error_codes=unsupported-exact-object-type
