@@ -66,6 +66,7 @@ use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::intersection_kit;
+use flow_typing_flow_js::natural_inference;
 use flow_typing_type::type_;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::DestructorConditionalTypeData;
@@ -4753,12 +4754,16 @@ fn merge_value<'cx>(
         Value::ArrayLit(inner) => {
             let loc = &inner.loc;
             let reason = reason::mk_reason(None, loc.dupe());
-            let t = merge_impl(env, cx, file, &inner.elem_t, as_const, false);
-            let ts: Vec<Type> = inner
-                .elements
-                .iter()
-                .map(|t| merge_impl(env, cx, file, t, as_const, false))
-                .collect();
+            let merge_elem = |cx: &mut Context<'cx>, t: &Pack::Packed<ALoc>| {
+                let t = merge_impl(env, cx, file, t, as_const, false);
+                if as_const {
+                    natural_inference::fix_literal_type(cx, t)
+                } else {
+                    t
+                }
+            };
+            let t = merge_elem(cx, &inner.elem_t);
+            let ts: Vec<Type> = inner.elements.iter().map(|t| merge_elem(cx, t)).collect();
             let elem_t = if ts.is_empty() {
                 t.dupe()
             } else {
@@ -5154,6 +5159,11 @@ fn merge_obj_value_prop<'cx>(
         }
         ObjValueProp::ObjValueField(deref!((id_loc, t, polarity))) => {
             let type_ = merge_impl(env, cx, file, t, as_const, false);
+            let type_ = if as_const {
+                natural_inference::fix_literal_type(cx, type_)
+            } else {
+                type_
+            };
             let polarity = if as_const || frozen {
                 Polarity::Positive
             } else {

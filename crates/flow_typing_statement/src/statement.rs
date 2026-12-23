@@ -6021,7 +6021,11 @@ fn object_prop<'a>(
                                     || frozen == FrozenKind::FrozenProp
                                     || jsdoc_types.is_readonly_object_property(prop_loc),
                             );
-                            let t_clone = t;
+                            let t_clone = if as_const || frozen == FrozenKind::FrozenProp {
+                                natural_inference::fix_literal_type(cx, t)
+                            } else {
+                                t
+                            };
                             let extra_locs = if *shorthand {
                                 Some(type_::FieldExtraLocs::inline_shorthand())
                             } else {
@@ -6674,19 +6678,21 @@ fn object_<'a>(
                         v,
                     )?;
                     let jsdoc_types = cx.jsdoc_types();
-                    let vt = if let Some(annot) = jsdoc_types.object_property(normal_prop.loc()) {
-                        let (vloc, vty) = v_typed.loc();
-                        let cast_t = cast_with_jsdoc_annot(
+                    let (vloc, vty) = v_typed.loc().clone();
+                    let vty = if let Some(annot) = jsdoc_types.object_property(normal_prop.loc()) {
+                        cast_with_jsdoc_annot(
                             cx,
                             FlowOrdMap::default(),
                             annot,
                             mk_expression_reference(v),
-                            vty,
-                        )?;
-                        (vloc.dupe(), cast_t)
+                            &vty,
+                        )?
+                    } else if as_const {
+                        natural_inference::fix_literal_type(cx, vty)
                     } else {
-                        v_typed.loc().clone()
+                        vty
                     };
+                    let vt = (vloc, vty);
                     let is_readonly = jsdoc_types.is_readonly_object_property(normal_prop.loc());
                     let computed = mk_computed(
                         cx,
@@ -7124,7 +7130,9 @@ pub fn mk_object_this_type<'a>(
                             acc = acc.add_proto(t);
                             continue;
                         }
-                        if !as_const && !frozen {
+                        if as_const || frozen {
+                            vt = natural_inference::fix_literal_type(cx, vt);
+                        } else {
                             vt = natural_inference::convert_literal_type(
                                 cx,
                                 |_, _| natural_inference::SingletonAction::DoNotKeep,
@@ -7644,9 +7652,13 @@ fn array_elements<'a>(
                     )?;
                     let (loc, t) = e_prime.loc();
                     let loc = loc.dupe();
-                    let t = t.dupe();
+                    let t = if as_const {
+                        natural_inference::fix_literal_type(cx, t.dupe())
+                    } else {
+                        t.dupe()
+                    };
                     let reason = mk_reason(None, loc);
-                    let elem = mk_tuple_element(reason, t.dupe(), None, false, Polarity::Neutral);
+                    let elem = mk_tuple_element(reason, t, None, false, Polarity::Neutral);
                     (
                         type_::UnresolvedParam::UnresolvedArg(Box::new(type_::UnresolvedArgData(
                             elem, None,
@@ -8135,7 +8147,7 @@ fn expression_<'a>(
         ExpressionInner::AsConstExpression { inner, .. } => {
             let e = expression(None, None, Some(true), cx, &inner.expression)?;
             check_const_assertion(cx, &e);
-            let t = e.loc().1.dupe();
+            let t = natural_inference::fix_literal_type(cx, e.loc().1.dupe());
             expression::Expression::new(ExpressionInner::AsConstExpression {
                 loc: (loc, t),
                 inner: (expression::AsConstExpression {

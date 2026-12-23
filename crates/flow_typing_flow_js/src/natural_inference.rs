@@ -22,6 +22,7 @@ use flow_parser::ast::VariableKind;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
 use flow_typing_context::TypingMode;
+use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::type_subst;
 use flow_typing_tvar;
 use flow_typing_type::type_::ArrLiteral;
@@ -251,13 +252,11 @@ fn unique_symbol_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
 }
 
 // Template literals from values generalize to `string`, exactly like string
-// literals. There is no separate const form: keeping the template as-is is
-// already the precise form that `const` type parameters want.
+// literals.
 fn template_literal_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
     match action {
-        SingletonAction::KeepAsIs
-        | SingletonAction::KeepAsChecked
-        | SingletonAction::KeepAsConst => t,
+        SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
+        SingletonAction::KeepAsConst => annot_literal_of_t(&t),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
             r.dupe().replace_desc(None),
             DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
@@ -1283,6 +1282,23 @@ pub fn adjust_unique_symbol_precision<'cx>(
         |_| syntactic_flags.decl == Some(VariableKind::Const),
     );
     t
+}
+
+/// The type of a value of type `t` once its literal types are fixed, so that nothing widens them
+/// later. This is TypeScript's `getRegularTypeOfLiteralType`.
+pub fn fix_literal_type<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
+    match t.deref() {
+        TypeInner::OpenT(tvar) => {
+            let reason = tvar.reason().dupe();
+            flow_js_utils::map_on_resolved_type(cx, reason, false, t, |cx, t| {
+                Ok(fix_literal_type(cx, t))
+            })
+        }
+        _ if is_generalization_candidate(cx, &t) => {
+            convert_literal_type(cx, |_, _| SingletonAction::KeepAsConst, t)
+        }
+        _ => t,
+    }
 }
 
 pub fn try_generalize<'cx>(

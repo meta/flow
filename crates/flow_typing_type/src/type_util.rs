@@ -299,8 +299,22 @@ pub fn annot_literal_of_t(t: &Type) -> Type {
     use crate::type_::DefTInner;
     use crate::type_::UniqueSymbolTData;
 
-    let TypeInner::DefT(reason, def) = t.deref() else {
-        return t.dupe();
+    let (reason, def) = match t.deref() {
+        TypeInner::DefT(reason, def) => (reason, def),
+        TypeInner::TemplateLiteralT {
+            reason,
+            quasis,
+            types,
+            from_annot: false,
+        } => {
+            return Type::new(TypeInner::TemplateLiteralT {
+                reason: reason.dupe(),
+                quasis: quasis.clone(),
+                types: types.clone(),
+                from_annot: true,
+            });
+        }
+        _ => return t.dupe(),
     };
     let literal = match def.deref() {
         DefTInner::SingletonStrT {
