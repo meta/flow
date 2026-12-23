@@ -18,7 +18,6 @@ use flow_common::hint::Hint;
 use flow_common::hint::HintKind;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
-use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast::VariableKind;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
@@ -28,14 +27,12 @@ use flow_typing_tvar;
 use flow_typing_type::type_::ArrLiteral;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
-use flow_typing_type::type_::BigIntLiteral;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::FieldData;
 use flow_typing_type::type_::FrozenKind;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::Literal;
-use flow_typing_type::type_::NumberLiteral;
 use flow_typing_type::type_::ObjLiteral;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::Property;
@@ -60,6 +57,7 @@ use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::union_rep::UnionKind;
+use flow_typing_type::type_util::annot_literal_of_t;
 use flow_typing_type::type_util::mod_reason_of_t;
 use flow_typing_type::type_util::non_literal_of_t;
 use flow_typing_type::type_util::non_object_literal_of_t;
@@ -197,16 +195,10 @@ impl LiteralMapCx {
 }
 
 // Free-function versions of singleton handlers, parameterized by SingletonAction.
-fn singleton_str_action(action: SingletonAction, t: Type, r: &Reason, value: &FlowSmolStr) -> Type {
+fn singleton_str_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
     match action {
         SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
-        SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
-            r.dupe(),
-            DefT::new(DefTInner::SingletonStrT {
-                from_annot: true,
-                value: value.dupe(),
-            }),
-        )),
+        SingletonAction::KeepAsConst => annot_literal_of_t(&t),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
             r.dupe().replace_desc(None),
             DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
@@ -214,21 +206,10 @@ fn singleton_str_action(action: SingletonAction, t: Type, r: &Reason, value: &Fl
     }
 }
 
-fn singleton_num_action(
-    action: SingletonAction,
-    t: Type,
-    r: &Reason,
-    value: &NumberLiteral,
-) -> Type {
+fn singleton_num_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
     match action {
         SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
-        SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
-            r.dupe(),
-            DefT::new(DefTInner::SingletonNumT {
-                from_annot: true,
-                value: value.dupe(),
-            }),
-        )),
+        SingletonAction::KeepAsConst => annot_literal_of_t(&t),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
             r.dupe().replace_desc(None),
             DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
@@ -236,16 +217,10 @@ fn singleton_num_action(
     }
 }
 
-fn singleton_bool_action(action: SingletonAction, t: Type, r: &Reason, value: bool) -> Type {
+fn singleton_bool_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
     match action {
         SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
-        SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
-            r.dupe(),
-            DefT::new(DefTInner::SingletonBoolT {
-                from_annot: true,
-                value,
-            }),
-        )),
+        SingletonAction::KeepAsConst => annot_literal_of_t(&t),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
             r.dupe().replace_desc(None),
             DefT::new(DefTInner::BoolGeneralT),
@@ -253,21 +228,10 @@ fn singleton_bool_action(action: SingletonAction, t: Type, r: &Reason, value: bo
     }
 }
 
-fn singleton_bigint_action(
-    action: SingletonAction,
-    t: Type,
-    r: &Reason,
-    value: &BigIntLiteral,
-) -> Type {
+fn singleton_bigint_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
     match action {
         SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
-        SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
-            r.dupe(),
-            DefT::new(DefTInner::SingletonBigIntT {
-                from_annot: true,
-                value: value.dupe(),
-            }),
-        )),
+        SingletonAction::KeepAsConst => annot_literal_of_t(&t),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
             r.dupe().replace_desc(None),
             DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
@@ -275,21 +239,10 @@ fn singleton_bigint_action(
     }
 }
 
-fn unique_symbol_action(
-    action: SingletonAction,
-    t: Type,
-    r: &Reason,
-    data: &UniqueSymbolTData,
-) -> Type {
+fn unique_symbol_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
     match action {
         SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
-        SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
-            r.dupe(),
-            DefT::new(DefTInner::UniqueSymbolT(UniqueSymbolTData {
-                symbol: data.symbol.dupe(),
-                from_annot: true,
-            })),
-        )),
+        SingletonAction::KeepAsConst => annot_literal_of_t(&t),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
             r.dupe().replace_desc(None),
             DefT::new(DefTInner::SymbolT),
@@ -557,32 +510,28 @@ fn literal_type_mapper_type_dispatch<'cx>(
         },
         TypeInner::DefT(r, def_t) => match def_t.deref() {
             DefTInner::SingletonStrT {
-                from_annot: false,
-                value,
+                from_annot: false, ..
             } => singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
-                singleton_str_action(a, t.dupe(), r, value)
+                singleton_str_action(a, t.dupe(), r)
             }),
             DefTInner::SingletonNumT {
-                from_annot: false,
-                value,
+                from_annot: false, ..
             } => singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
-                singleton_num_action(a, t.dupe(), r, value)
+                singleton_num_action(a, t.dupe(), r)
             }),
             DefTInner::SingletonBoolT {
-                from_annot: false,
-                value,
+                from_annot: false, ..
             } => singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
-                singleton_bool_action(a, t.dupe(), r, *value)
+                singleton_bool_action(a, t.dupe(), r)
             }),
             DefTInner::SingletonBigIntT {
-                from_annot: false,
-                value,
+                from_annot: false, ..
             } => singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
-                singleton_bigint_action(a, t.dupe(), r, value)
+                singleton_bigint_action(a, t.dupe(), r)
             }),
             DefTInner::UniqueSymbolT(data) if !data.from_annot => {
                 singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
-                    unique_symbol_action(a, t.dupe(), r, data)
+                    unique_symbol_action(a, t.dupe(), r)
                 })
             }
             _ => LiteralMapAction::Done(t.dupe()),

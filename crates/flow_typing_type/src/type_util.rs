@@ -292,6 +292,56 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
     }
 }
 
+/// `t` with the literal type inferred for a value turned into the literal type an annotation
+/// writes, which natural inference never widens.
+pub fn annot_literal_of_t(t: &Type) -> Type {
+    use crate::type_::DefT;
+    use crate::type_::DefTInner;
+    use crate::type_::UniqueSymbolTData;
+
+    let TypeInner::DefT(reason, def) = t.deref() else {
+        return t.dupe();
+    };
+    let literal = match def.deref() {
+        DefTInner::SingletonStrT {
+            from_annot: false,
+            value,
+        } => DefTInner::SingletonStrT {
+            from_annot: true,
+            value: value.dupe(),
+        },
+        DefTInner::SingletonNumT {
+            from_annot: false,
+            value,
+        } => DefTInner::SingletonNumT {
+            from_annot: true,
+            value: value.dupe(),
+        },
+        DefTInner::SingletonBoolT {
+            from_annot: false,
+            value,
+        } => DefTInner::SingletonBoolT {
+            from_annot: true,
+            value: *value,
+        },
+        DefTInner::SingletonBigIntT {
+            from_annot: false,
+            value,
+        } => DefTInner::SingletonBigIntT {
+            from_annot: true,
+            value: value.dupe(),
+        },
+        DefTInner::UniqueSymbolT(data) if !data.from_annot => {
+            DefTInner::UniqueSymbolT(UniqueSymbolTData {
+                symbol: data.symbol.dupe(),
+                from_annot: true,
+            })
+        }
+        _ => return t.dupe(),
+    };
+    Type::new(TypeInner::DefT(reason.dupe(), DefT::new(literal)))
+}
+
 /// Clears literal status on a top-level object or array type.
 pub fn non_literal_of_t(t: &Type) -> Type {
     use crate::type_::DefT;
