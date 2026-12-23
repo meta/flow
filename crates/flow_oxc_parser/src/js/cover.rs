@@ -171,7 +171,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 if parse_element {
                     let parameter = if let Some(identifier) = first_identifier.take() {
                         self.parse_cover_identifier_element_rest(identifier)
-                    } else if self.at(Kind::Ident) {
+                    } else if self.at(Kind::Ident) && !self.is_flow_match() {
                         let identifier = self.parse_cover_identifier();
                         self.parse_cover_identifier_element_rest(identifier)
                     } else {
@@ -413,7 +413,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                         return Some(CoverParameter::Start);
                     }
                 }
-                if kind.is_identifier() {
+                if kind.is_identifier() && !self.is_flow_match() {
                     let identifier = self.parse_cover_identifier();
                     return self.parse_cover_identifier_element_rest(identifier);
                 }

@@ -1234,9 +1234,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     /// Only lexer state changes, and it is restored.
     fn can_start_type_arguments_in_expression(&mut self) -> bool {
         let checkpoint = self.lexer.checkpoint();
-        let first = self.lexer.next_token().kind();
+        let first = self.lexer.next_token();
         let can_start = if self.at(Kind::ShiftLeft) {
-            self.can_start_type_parameters_after(first)
+            self.can_start_type_parameters_after(first.kind())
         } else {
             self.can_start_type_argument_after(first)
         };
@@ -1267,7 +1267,8 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     /// The lexer is positioned after `first`. The checks mirror `parse_non_array_type`,
     /// `parse_postfix_type_rest`, `parse_type_argument` and their callers, and must be kept in
     /// step with them.
-    fn can_start_type_argument_after(&mut self, first: Kind) -> bool {
+    fn can_start_type_argument_after(&mut self, first_token: Token) -> bool {
+        let first = first_token.kind();
         let is_name = matches!(
             first,
             Kind::Ident
@@ -1292,6 +1293,38 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             return !self.is_reserved_type_argument_start(first);
         }
         let mut next = self.lexer.next_token().kind();
+        // Flow contextual type keywords (`component(...)`, `hook (...) => T`,
+        // `renders* T`) lex as `Kind::Ident`; leave them to speculative
+        // parsing when followed by a token that can continue them.
+        if self.source_type.is_flow() && first == Kind::Ident {
+            match self.token_source(&first_token) {
+                "component" | "hook" if matches!(next, Kind::LParen | Kind::LAngle) => {
+                    return true;
+                }
+                "renders"
+                    if matches!(
+                        next,
+                        Kind::Star
+                            | Kind::Question
+                            | Kind::Question2
+                            | Kind::LParen
+                            | Kind::LBrack
+                            | Kind::LCurly
+                            | Kind::Typeof
+                            | Kind::Str
+                            | Kind::Null
+                            | Kind::True
+                            | Kind::False
+                            | Kind::This
+                            | Kind::Interface
+                    ) || next.is_identifier_name()
+                        || next.is_number() =>
+                {
+                    return true;
+                }
+                _ => {}
+            }
+        }
         while is_name && next == Kind::Dot {
             if !self.lexer.next_token().kind().is_identifier_name() {
                 return false;
@@ -1310,6 +1343,10 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             | Kind::Pipe
             | Kind::Extends
             | Kind::Is => true,
+            // Flow optional indexed access: `T?.[K]`.
+            Kind::QuestionDot if self.source_type.is_flow() => {
+                self.lexer.next_token().kind() == Kind::LBrack
+            }
             // JSDoc `T?` ends the primary type, so what follows it cannot start another type.
             // This tells it apart from a conditional expression: `a < b ? c : d`.
             Kind::Question => {

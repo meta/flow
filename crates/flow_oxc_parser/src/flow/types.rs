@@ -332,4 +332,166 @@ mod tests {
             "TypeScript mapped type should still reject trailing comma"
         );
     }
+
+    #[test]
+    fn flow_call_type_arguments_react_and_renders() {
+        use flow_oxc_ast::ast::Expression;
+        use flow_oxc_ast::ast::Statement;
+        use flow_oxc_ast::ast::TSType;
+
+        let allocator = Allocator::default();
+        let flow = SourceType::mjs().with_flow(true);
+        for (source, check) in [
+            (
+                "ModuleResource.read<component(xstyle?: StaticStyles<>)>(injectedStories);",
+                (|ty: &TSType<'_>| matches!(ty, TSType::FlowComponentType(_)))
+                    as fn(&TSType<'_>) -> bool,
+            ),
+            (
+                "BootloaderResource.read<component(...RouteResourceProps)>(resource);",
+                |ty| matches!(ty, TSType::FlowComponentType(_)),
+            ),
+            ("jest.requireActual<component<T>(x: T)>(m);", |ty| {
+                matches!(ty, TSType::FlowComponentType(_))
+            }),
+            (
+                "jest.requireActual<hook () => ChatContextValue>('mod');",
+                |ty| matches!(ty, TSType::FlowFunctionType(_)),
+            ),
+            ("jest.requireActual<hook <T>(x: T) => T>('mod');", |ty| {
+                matches!(ty, TSType::FlowFunctionType(_))
+            }),
+            ("useState<renders GeoStep>(init);", |ty| {
+                matches!(ty, TSType::FlowRendersType(_))
+            }),
+            ("useState<renders? GeoStep>(init);", |ty| {
+                matches!(ty, TSType::FlowRendersType(_))
+            }),
+            ("useState<renders* GeoStep>(init);", |ty| {
+                matches!(ty, TSType::FlowRendersType(_))
+            }),
+            ("useState<renders?? GeoStep>(init);", |ty| {
+                matches!(ty, TSType::FlowRendersType(_))
+            }),
+            ("useState<Obj?.['key']>(init);", |ty| {
+                matches!(ty, TSType::FlowOptionalIndexedAccessType(_))
+            }),
+            ("fn<A.B?.[K]>(x);", |ty| {
+                matches!(ty, TSType::FlowOptionalIndexedAccessType(_))
+            }),
+        ] {
+            let ret = Parser::new(&allocator, source, flow).parse();
+            assert!(
+                ret.diagnostics.is_empty(),
+                "expected no errors for {source}, got: {:?}",
+                ret.diagnostics
+            );
+            let Statement::ExpressionStatement(stmt) = &ret.program.body[0] else {
+                panic!("expected ExpressionStatement for {source}");
+            };
+            let Expression::CallExpression(call) = &stmt.expression else {
+                panic!(
+                    "expected CallExpression (not comparison misparse) for {source}, got {:?}",
+                    stmt.expression
+                );
+            };
+            let type_args = call
+                .type_arguments
+                .as_ref()
+                .unwrap_or_else(|| panic!("expected type_arguments for {source}"));
+            assert_eq!(
+                type_args.params.len(),
+                1,
+                "expected 1 type arg for {source}"
+            );
+            assert!(
+                check(&type_args.params[0]),
+                "unexpected type arg AST for {source}: {:?}",
+                type_args.params[0]
+            );
+        }
+
+        // Plain relational comparisons with variables named `component` / `renders` must still parse.
+        for cmp in [
+            "a < component(b);",
+            "a < component(b) > c;",
+            "a < renders * b;",
+            "a < renders * b > c;",
+            "if (a < component) {}",
+            "a < b?.c;",
+        ] {
+            let ret = Parser::new(&allocator, cmp, flow).parse();
+            assert!(
+                ret.diagnostics.is_empty(),
+                "expected no errors for {cmp}, got: {:?}",
+                ret.diagnostics
+            );
+        }
+    }
+
+    #[test]
+    fn flow_parenthesized_match_expression() {
+        use flow_oxc_ast::ast::Expression;
+        use flow_oxc_ast::ast::Statement;
+
+        let allocator = Allocator::default();
+        let flow = SourceType::mjs().with_flow(true);
+        for source in [
+            "const x = (match (a) { 1 => 2, _ => 3 });",
+            "const x = cond ? <A /> : (match (v) { 'a' => <B />, _ => null });",
+            "const x = (a, match (b) { 1 => 2 });",
+            "const x = (match (b) { 1 => 2 }, a);",
+            "const x = ((match (a) { 1 => 2 }) + 1);",
+            "const x = (match (a) { 1 => 2 } as number);",
+            "async(match (a) { 1 => 2 });",
+            "const x = (match(a));",
+            "const f = (match) => match;",
+            "const g = (match = 1) => match;",
+            "const h = (match: number) => match;",
+        ] {
+            let ret = Parser::new(&allocator, source, flow).parse();
+            assert!(
+                ret.diagnostics.is_empty(),
+                "expected no errors for {source}, got: {:?}",
+                ret.diagnostics
+            );
+        }
+
+        let ret = Parser::new(&allocator, "(match (a) { 1 => 2 });", flow).parse();
+        assert!(ret.diagnostics.is_empty(), "{:?}", ret.diagnostics);
+        let Statement::ExpressionStatement(stmt) = &ret.program.body[0] else {
+            panic!("expected ExpressionStatement");
+        };
+        let Expression::ParenthesizedExpression(paren) = &stmt.expression else {
+            panic!(
+                "expected ParenthesizedExpression, got {:?}",
+                stmt.expression
+            );
+        };
+        assert!(
+            matches!(paren.expression, Expression::FlowMatchExpression(_)),
+            "expected FlowMatchExpression, got {:?}",
+            paren.expression
+        );
+
+        let pure_ret = Parser::new(&allocator, "(/*#__PURE__*/ match(a));", flow).parse();
+        assert!(
+            pure_ret.diagnostics.is_empty(),
+            "{:?}",
+            pure_ret.diagnostics
+        );
+        let Statement::ExpressionStatement(pure_stmt) = &pure_ret.program.body[0] else {
+            panic!("expected ExpressionStatement");
+        };
+        let Expression::ParenthesizedExpression(pure_paren) = &pure_stmt.expression else {
+            panic!("expected ParenthesizedExpression");
+        };
+        let Expression::CallExpression(call) = &pure_paren.expression else {
+            panic!("expected CallExpression");
+        };
+        assert!(
+            call.pure,
+            "expected /*#__PURE__*/ to be preserved on (match(a))"
+        );
+    }
 }

@@ -1771,6 +1771,10 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                     | Kind::Semicolon
                     | Kind::Colon
             ) {
+                let mut primary = primary;
+                if let Some(comments) = pure_comments {
+                    self.apply_pure_comments_to_call(comments, &mut primary);
+                }
                 return primary;
             }
             let lhs = self.parse_primary_expression_rest(start, primary, pure_comments);

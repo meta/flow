@@ -68,7 +68,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         let end = 'list: {
             let kind = self.cur_kind();
             let mut identifier = None;
-            if kind == Kind::Ident {
+            if kind == Kind::Ident && !self.is_flow_match() {
                 let ident = self.parse_cover_identifier();
                 // `(a)` and `(a) => …`
                 if self.at(Kind::RParen) {
@@ -90,7 +90,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             let first_parsed = if identifier.is_some() {
                 Self::continues_identifier_expression(self.cur_kind())
             } else {
-                Self::cannot_start_binding_element(kind)
+                Self::cannot_start_binding_element(kind) || self.is_flow_match()
             };
             if first_parsed {
                 match self.parse_parenthesized_expression_first_element(
