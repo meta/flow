@@ -30,20 +30,22 @@ impl<'a> Converter<'a> {
         &self,
         body: &oxc::FunctionBody<'_>,
     ) -> (Loc, stmt::Block<Loc, Loc>) {
-        let mut stmts = Vec::with_capacity(body.directives.len() + body.statements.len());
-        for dir in &body.directives {
-            stmts.push(literal::convert_directive(&self.spans, dir));
-        }
-        for s in &body.statements {
-            stmts.push(self.convert_statement(s));
-        }
-        (
-            self.spans.loc(body.span),
-            stmt::Block {
-                body: Arc::from(stmts),
-                comments: None,
-            },
-        )
+        self.without_ambient(|| {
+            let mut stmts = Vec::with_capacity(body.directives.len() + body.statements.len());
+            for dir in &body.directives {
+                stmts.push(literal::convert_directive(&self.spans, dir));
+            }
+            for s in &body.statements {
+                stmts.push(self.convert_statement(s));
+            }
+            (
+                self.spans.loc(body.span),
+                stmt::Block {
+                    body: Arc::from(stmts),
+                    comments: None,
+                },
+            )
+        })
     }
 
     pub fn convert_block_statement(
@@ -515,7 +517,7 @@ impl<'a> Converter<'a> {
 
     fn convert_class_declaration(&self, c: &oxc::Class<'_>) -> stmt::Statement<Loc, Loc> {
         let loc = self.spans.loc(c.span);
-        if c.declare
+        if (c.declare || (!self.is_flow && self.is_ambient() && c.decorators.is_empty()))
             && let Some(id) = &c.id
         {
             return self.convert_ambient_class_declaration(c, id);
@@ -533,23 +535,7 @@ impl<'a> Converter<'a> {
     ) -> stmt::Statement<Loc, Loc> {
         let loc = self.spans.loc(c.span);
         let extends = c.heritage.as_ref().and_then(|h| {
-            let generic_id = self.expr_to_generic_id(&h.expression)?;
-            let start = h.expression.span().start;
-            let end = h
-                .type_arguments
-                .as_deref()
-                .map_or(h.expression.span().end, |a| a.span.end);
-            Some((
-                self.spans.loc(Span::new(start, end)),
-                stmt::DeclareClassExtends::ExtendsIdent(types::Generic {
-                    id: generic_id,
-                    targs: h
-                        .type_arguments
-                        .as_deref()
-                        .map(|a| self.convert_type_args(a)),
-                    comments: None,
-                }),
-            ))
+            self.expr_to_declare_class_extends(&h.expression, h.type_arguments.as_deref())
         });
         let properties: Arc<[_]> = c
             .body
@@ -582,6 +568,57 @@ impl<'a> Converter<'a> {
                 comments: None,
             }),
         })
+    }
+
+    fn expr_to_declare_class_extends(
+        &self,
+        expr: &oxc::Expression<'_>,
+        targs: Option<&oxc::TSTypeParameterInstantiation<'_>>,
+    ) -> Option<(Loc, stmt::DeclareClassExtends<Loc, Loc>)> {
+        match expr {
+            oxc::Expression::ParenthesizedExpression(paren) => {
+                self.expr_to_declare_class_extends(&paren.expression, targs)
+            }
+            oxc::Expression::CallExpression(call) => {
+                if targs.is_some() || call.arguments.len() != 1 {
+                    return None;
+                }
+                let (callee_loc, callee_gen) = match self
+                    .expr_to_declare_class_extends(&call.callee, call.type_arguments.as_deref())?
+                {
+                    (loc, stmt::DeclareClassExtends::ExtendsIdent(generic)) => (loc, generic),
+                    _ => return None,
+                };
+                let first_arg = call.arguments.first()?.as_expression()?;
+                let arg = self.expr_to_declare_class_extends(first_arg, None)?;
+                Some((
+                    self.spans.loc(call.span),
+                    stmt::DeclareClassExtends::ExtendsCall {
+                        callee: (callee_loc, callee_gen),
+                        arg: Box::new(arg),
+                    },
+                ))
+            }
+            oxc::Expression::TSInstantiationExpression(inst) => {
+                if targs.is_some() {
+                    return None;
+                }
+                self.expr_to_declare_class_extends(&inst.expression, Some(&inst.type_arguments))
+            }
+            _ => {
+                let generic_id = self.expr_to_generic_id(expr)?;
+                let start = expr.span().start;
+                let end = targs.map_or(expr.span().end, |a| a.span.end);
+                Some((
+                    self.spans.loc(Span::new(start, end)),
+                    stmt::DeclareClassExtends::ExtendsIdent(types::Generic {
+                        id: generic_id,
+                        targs: targs.map(|a| self.convert_type_args(a)),
+                        comments: None,
+                    }),
+                ))
+            }
+        }
     }
 
     fn expr_to_generic_id(
@@ -1185,7 +1222,7 @@ impl<'a> Converter<'a> {
         ns: &oxc::TSNamespaceDeclaration<'_>,
     ) -> stmt::Statement<Loc, Loc> {
         let loc = self.spans.loc(ns.span);
-        let body = self.with_ambient(|| match &ns.body {
+        let convert_body = || match &ns.body {
             oxc::TSNamespaceDeclarationBody::TSModuleBlock(b) => self.convert_ts_module_block(b),
             oxc::TSNamespaceDeclarationBody::TSNamespaceDeclaration(inner) => {
                 let inner_stmt = self.convert_namespace_declaration(inner);
@@ -1197,7 +1234,12 @@ impl<'a> Converter<'a> {
                     },
                 )
             }
-        });
+        };
+        let body = if ns.declare {
+            self.with_ambient(convert_body)
+        } else {
+            convert_body()
+        };
         // In Flow files, unquoted `declare module Foo { ... }` produces a DeclareModule
         // (unlike TS `.d.ts` where `declare module Foo { ... }` is a DeclareNamespace).
         if self.is_flow && ns.kind == oxc::TSNamespaceDeclarationKind::Module {
@@ -1505,16 +1547,32 @@ impl<'a> Converter<'a> {
             .iter()
             .map(|s| self.convert_export_specifier(s, false))
             .collect();
+        let specifiers = Some(stmt::export_named_declaration::Specifier::ExportSpecifiers(
+            specifiers,
+        ));
+        let export_kind = convert_export_kind(en.export_kind);
+        if export_kind == stmt::ExportKind::ExportValue
+            && crate::span::starts_with_keyword(self.spans.slice(en.span), "declare")
+        {
+            return stmt::Statement::new(stmt::StatementInner::DeclareExportDeclaration {
+                loc,
+                inner: Arc::new(stmt::DeclareExportDeclaration {
+                    default: None,
+                    declaration: None,
+                    specifiers,
+                    source: None,
+                    comments: self.comments_for(en.span),
+                }),
+            });
+        }
         stmt::Statement::new(stmt::StatementInner::ExportNamedDeclaration {
             loc,
             inner: Arc::new(stmt::ExportNamedDeclaration {
                 declaration: None,
-                specifiers: Some(stmt::export_named_declaration::Specifier::ExportSpecifiers(
-                    specifiers,
-                )),
+                specifiers,
                 source: None,
                 attributes: None,
-                export_kind: convert_export_kind(en.export_kind),
+                export_kind,
                 phase: None,
                 comments: None,
             }),
@@ -1531,22 +1589,39 @@ impl<'a> Converter<'a> {
             .iter()
             .map(|s| self.convert_export_specifier(s, true))
             .collect();
+        let specifiers = Some(stmt::export_named_declaration::Specifier::ExportSpecifiers(
+            specifiers,
+        ));
+        let source = Some((
+            self.spans.loc(ef.source.span),
+            literal::convert_string_literal(&self.spans, &ef.source),
+        ));
+        let export_kind = convert_export_kind(ef.export_kind);
+        if export_kind == stmt::ExportKind::ExportValue
+            && crate::span::starts_with_keyword(self.spans.slice(ef.span), "declare")
+        {
+            return stmt::Statement::new(stmt::StatementInner::DeclareExportDeclaration {
+                loc,
+                inner: Arc::new(stmt::DeclareExportDeclaration {
+                    default: None,
+                    declaration: None,
+                    specifiers,
+                    source,
+                    comments: self.comments_for(ef.span),
+                }),
+            });
+        }
         stmt::Statement::new(stmt::StatementInner::ExportNamedDeclaration {
             loc,
             inner: Arc::new(stmt::ExportNamedDeclaration {
                 declaration: None,
-                specifiers: Some(stmt::export_named_declaration::Specifier::ExportSpecifiers(
-                    specifiers,
-                )),
-                source: Some((
-                    self.spans.loc(ef.source.span),
-                    literal::convert_string_literal(&self.spans, &ef.source),
-                )),
+                specifiers,
+                source,
                 attributes: ef
                     .with_clause
                     .as_deref()
                     .map(|wc| self.convert_with_clause(wc)),
-                export_kind: convert_export_kind(ef.export_kind),
+                export_kind,
                 phase: None,
                 comments: None,
             }),
@@ -1574,19 +1649,48 @@ impl<'a> Converter<'a> {
             );
             specifier = None;
         }
+        let batch_start = crate::span::find_token_byte(
+            self.spans.source_text(),
+            ea.span.start,
+            ea.span.end,
+            b'*',
+        )
+        .unwrap_or(ea.span.start);
+        let batch_loc = self
+            .spans
+            .loc(Span::new(batch_start, (batch_start + 1).min(ea.span.end)));
+        let specifiers = Some(
+            stmt::export_named_declaration::Specifier::ExportBatchSpecifier(
+                stmt::export_named_declaration::ExportBatchSpecifier {
+                    loc: batch_loc,
+                    specifier,
+                },
+            ),
+        );
+        let source = Some((
+            self.spans.loc(ea.source.span),
+            literal::convert_string_literal(&self.spans, &ea.source),
+        ));
+        if export_kind == stmt::ExportKind::ExportValue
+            && crate::span::starts_with_keyword(self.spans.slice(ea.span), "declare")
+        {
+            return stmt::Statement::new(stmt::StatementInner::DeclareExportDeclaration {
+                loc,
+                inner: Arc::new(stmt::DeclareExportDeclaration {
+                    default: None,
+                    declaration: None,
+                    specifiers,
+                    source,
+                    comments: self.comments_for(ea.span),
+                }),
+            });
+        }
         stmt::Statement::new(stmt::StatementInner::ExportNamedDeclaration {
-            loc: loc.dupe(),
+            loc,
             inner: Arc::new(stmt::ExportNamedDeclaration {
                 declaration: None,
-                specifiers: Some(
-                    stmt::export_named_declaration::Specifier::ExportBatchSpecifier(
-                        stmt::export_named_declaration::ExportBatchSpecifier { loc, specifier },
-                    ),
-                ),
-                source: Some((
-                    self.spans.loc(ea.source.span),
-                    literal::convert_string_literal(&self.spans, &ea.source),
-                )),
+                specifiers,
+                source,
                 attributes: ea
                     .with_clause
                     .as_deref()

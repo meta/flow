@@ -105,3 +105,52 @@ impl<'a> SpanConverter<'a> {
         }
     }
 }
+
+/// Find the byte offset of the first `needle` byte inside `source[start..end]`,
+/// ignoring comments.
+pub(crate) fn find_token_byte(source: &str, start: u32, end: u32, needle: u8) -> Option<u32> {
+    let slice = source.get(start as usize..end as usize)?;
+    let bytes = slice.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+        } else if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            i += 2;
+            while i < bytes.len() {
+                if matches!(bytes[i], b'\n' | b'\r') {
+                    i += 1;
+                    break;
+                }
+                if bytes[i] == 0xE2
+                    && bytes.get(i + 1) == Some(&0x80)
+                    && matches!(bytes.get(i + 2), Some(0xA8 | 0xA9))
+                {
+                    i += 3;
+                    break;
+                }
+                i += 1;
+            }
+        } else if bytes[i] == needle {
+            return Some(start + i as u32);
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+/// Whether `s` begins with `keyword` followed by a non-identifier-character boundary.
+pub(crate) fn starts_with_keyword(s: &str, keyword: &str) -> bool {
+    let Some(after) = s.strip_prefix(keyword) else {
+        return false;
+    };
+    after
+        .chars()
+        .next()
+        .is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '$'))
+}

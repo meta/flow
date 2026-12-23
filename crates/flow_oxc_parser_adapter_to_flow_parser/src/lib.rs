@@ -108,6 +108,13 @@ impl<'a> Converter<'a> {
         res
     }
 
+    pub fn without_ambient<T>(&self, f: impl FnOnce() -> T) -> T {
+        let prev = self.ambient_depth.replace(0);
+        let res = f();
+        self.ambient_depth.set(prev);
+        res
+    }
+
     pub fn comments_for(&self, span: flow_oxc_span::Span) -> Option<ast::Syntax<Loc, ()>> {
         comment::attach_comments(&self.spans, self.comments, span)
     }
@@ -193,7 +200,7 @@ pub fn convert_program(
     program: &oxc::Program<'_>,
     diagnostics: &[OxcDiagnostic],
 ) -> (ast::Program<Loc, Loc>, Vec<(Loc, ParseError)>) {
-    convert_program_with_options(source_text, file_key, program, diagnostics, None)
+    convert_program_with_options(source_text, file_key, program, diagnostics, None, false)
 }
 
 fn convert_program_with_options(
@@ -202,13 +209,15 @@ fn convert_program_with_options(
     program: &oxc::Program<'_>,
     diagnostics: &[OxcDiagnostic],
     module_ref_prefix: Option<FlowSmolStr>,
+    explicit_ambient: bool,
 ) -> (ast::Program<Loc, Loc>, Vec<(Loc, ParseError)>) {
+    let is_ambient = explicit_ambient || program.source_type.is_typescript_definition();
     let converter = Converter::with_context(
         source_text,
         file_key,
         program.source_type.is_flow(),
         module_ref_prefix,
-        program.source_type.is_typescript_definition(),
+        is_ambient,
         &program.comments,
     );
     let ast = converter.convert_program(program);
@@ -269,9 +278,14 @@ fn parse_with_file_opt(
         .map_or(FlowCommentSyntaxMode::Recognize, |opts| {
             to_oxc_comment_syntax_mode(opts.comment_syntax)
         });
+    let allow_return_outside_function = parse_options
+        .as_ref()
+        .is_some_and(|opts| opts.allow_return_outside_function);
+    let explicit_ambient = parse_options.as_ref().is_some_and(|opts| opts.ambient);
     let module_ref_prefix = parse_options.and_then(|opts| opts.module_ref_prefix);
     let oxc_options = OxcParseOptions {
         preserve_parens: false,
+        allow_return_outside_function,
         flow_comment_syntax: comment_mode,
         ..OxcParseOptions::default()
     };
@@ -285,6 +299,7 @@ fn parse_with_file_opt(
         &ret.program,
         &ret.diagnostics,
         module_ref_prefix,
+        explicit_ambient,
     )
 }
 
@@ -510,5 +525,141 @@ declare class M {
             let (_, errs) = parse_program_file(None, test_file("a.js"), Ok(bad));
             assert!(!errs.is_empty(), "expected error for `{bad}`");
         }
+    }
+
+    #[test]
+    fn ambient_dts_declare_class_and_declare_export() {
+        // `.d.ts` ambient classes become DeclareClass, while `.js.flow` stays ClassDeclaration.
+        let (dts_prog, errs) = parse_program_file(
+            None,
+            test_file("def.d.ts"),
+            Ok("export class C { prop: string; }"),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        assert!(matches!(
+            dts_prog.statements[0].deref(),
+            ast::statement::StatementInner::DeclareExportDeclaration { .. }
+        ));
+        let (flow_prog, errs) = parse_program_file(
+            None,
+            test_file("def.js.flow"),
+            Ok("export class C { [k: string]: number; }"),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        assert!(matches!(
+            flow_prog.statements[0].deref(),
+            ast::statement::StatementInner::ExportNamedDeclaration { .. }
+        ));
+
+        // `declare export { ... }` / `declare export *` become DeclareExportDeclaration;
+        // `declare export type { ... }` / `declare export type *` preserve ExportType.
+        let (prog, errs) = parse_program_file(
+            None,
+            test_file("a.js"),
+            Ok(
+                "declare function F(): void;\ndeclare export { F as default };\ndeclare export * from 'm';\ntype T = number;\ndeclare export type { T };\ndeclare export type * from 'm';",
+            ),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        assert!(matches!(
+            prog.statements[1].deref(),
+            ast::statement::StatementInner::DeclareExportDeclaration { .. }
+        ));
+        assert!(matches!(
+            prog.statements[2].deref(),
+            ast::statement::StatementInner::DeclareExportDeclaration { .. }
+        ));
+        assert!(matches!(
+            prog.statements[4].deref(),
+            ast::statement::StatementInner::ExportNamedDeclaration { inner, .. }
+                if inner.export_kind == ast::statement::ExportKind::ExportType
+        ));
+        assert!(matches!(
+            prog.statements[5].deref(),
+            ast::statement::StatementInner::ExportNamedDeclaration { inner, .. }
+                if inner.export_kind == ast::statement::ExportKind::ExportType
+        ));
+
+        // `declare class` extends call (`ExtendsCall`).
+        let (prog, errs) = parse_program_file(
+            None,
+            test_file("a.js"),
+            Ok("declare class C<T> extends M<T>(NS.Base<T>) {}"),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::DeclareClass { inner: dc, .. } =
+            prog.statements[0].deref()
+        else {
+            panic!("expected DeclareClass");
+        };
+        assert!(matches!(
+            dc.extends.as_ref().map(|(_, e)| e),
+            Some(ast::statement::DeclareClassExtends::ExtendsCall { .. })
+        ));
+
+        // Function bodies inside ambient files clear ambient depth (`without_ambient`).
+        let (fn_prog, errs) = parse_program_file(
+            Some(ParseOptions {
+                ambient: true,
+                ..ParseOptions::default()
+            }),
+            test_file("foo.js"),
+            Ok("function f() { let x; x = 1; return x; }"),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::FunctionDeclaration { inner: func, .. } =
+            fn_prog.statements[0].deref()
+        else {
+            panic!("expected FunctionDeclaration");
+        };
+        let ast::function::Body::BodyBlock((_, block)) = &func.body else {
+            panic!("expected BodyBlock");
+        };
+        assert!(matches!(
+            block.body[0].deref(),
+            ast::statement::StatementInner::VariableDeclaration { .. }
+        ));
+
+        // Non-ambient `namespace N { export class C { ... } }` in `.ts` stays `ClassDeclaration`.
+        let (ts_ns_prog, errs) = parse_program_file(
+            None,
+            test_file("ns.ts"),
+            Ok(
+                "namespace N { export class C { m(): number { return 1; } static { let x = 1; } } }",
+            ),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::DeclareNamespace { inner: ns, .. } =
+            ts_ns_prog.statements[0].deref()
+        else {
+            panic!("expected DeclareNamespace");
+        };
+        assert!(matches!(
+            ns.body.1.body[0].deref(),
+            ast::statement::StatementInner::ExportNamedDeclaration { .. }
+        ));
+
+        // Static blocks clear ambient depth (`without_ambient`).
+        let (sb_prog, errs) = parse_program_file(
+            Some(ParseOptions {
+                ambient: true,
+                ..ParseOptions::default()
+            }),
+            test_file("sb.js"),
+            Ok("class C { static { let x; x = 1; } }"),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::ClassDeclaration { inner: cls, .. } =
+            sb_prog.statements[0].deref()
+        else {
+            panic!("expected ClassDeclaration");
+        };
+        let ast::class::BodyElement::StaticBlock(sb) = &cls.body.body[0] else {
+            panic!("expected StaticBlock");
+        };
+        assert!(matches!(
+            sb.body[0].deref(),
+            ast::statement::StatementInner::VariableDeclaration { .. }
+        ));
     }
 }
