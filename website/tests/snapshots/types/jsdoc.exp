@@ -303,6 +303,23 @@ References:
 Found 2 errors
 
 === block 7 ===
+Error ------------------------------------------------------------------------------- -:16:18
+
+Cannot assign `'raw'` to `badToken` because `"raw"` [1] is incompatible with `Token` [2]. [incompatible-type]
+
+   -:16:18
+   16| const badToken = 'raw'; // ERROR: ambient @opaque has no implementation type
+                        ^^^^^ [1]
+
+References:
+   -:10:13
+   10| /** @opaque Token extends {string} */
+                   ^^^^^ [2]
+
+
+Found 1 error
+
+=== block 8 ===
 Error -------------------------------------------------------------------------------- -:17:3
 
 Cannot implement `Runnable` [1] with `BadWorker` because in property `run` > the return value: `string` [2] is
@@ -329,7 +346,7 @@ References:
 
 Found 1 error
 
-=== block 8 ===
+=== block 9 ===
 Error ------------------------------------------------------------------------------- -:17:10
 
 Cannot assign `0` to `this.port` because property `port` is not writable. [cannot-write]
@@ -354,7 +371,7 @@ Cannot assign `true` to `flags.debug` because property `debug` is not writable. 
 
 Found 3 errors
 
-=== block 9 ===
+=== block 10 ===
 Error -------------------------------------------------------------------------------- -:7:12
 
 Cannot assign `undefined` to `nullable` because: [incompatible-type]

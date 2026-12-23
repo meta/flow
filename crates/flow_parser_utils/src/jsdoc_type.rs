@@ -1457,8 +1457,8 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
     }
 }
 
-/// Declares the type alias of each JSDoc `@typedef` comment that sits between two statements of
-/// the program or of a block, as TypeScript binds them: exported at the top level, local in a
+/// Declares the type alias or opaque type of each JSDoc `@typedef` / `@opaque` comment that sits
+/// between two statements of the program or of a block: exported at the top level, local in a
 /// block. An export spans its whole comment, so that code inserted before it lands outside the
 /// comment.
 pub fn declare_typedefs(
@@ -1469,15 +1469,18 @@ pub fn declare_typedefs(
     if !check_jsdoc || !enabled_for_file(file) {
         return program;
     }
-    let typedefs: Vec<(Loc, jsdoc::Typedef)> = program
+    let typedefs: Vec<(Loc, jsdoc::TypeDecl)> = program
         .all_comments
         .iter()
-        .filter(|c| c.kind == CommentKind::Block && c.text.contains("@typedef"))
+        .filter(|c| {
+            c.kind == CommentKind::Block
+                && (c.text.contains("@typedef") || c.text.contains("@opaque"))
+        })
         .filter_map(|c| Some((c, jsdoc::parse(&c.text)?)))
         .flat_map(|(c, doc)| {
-            doc.parse_typedefs(&c.loc)
+            doc.parse_type_decls(&c.loc)
                 .into_iter()
-                .map(|typedef| (c.loc.dupe(), typedef))
+                .map(|decl| (c.loc.dupe(), decl))
         })
         .collect();
     if typedefs.is_empty() {
@@ -1487,7 +1490,7 @@ pub fn declare_typedefs(
 }
 
 struct TypedefDeclarer {
-    typedefs: Vec<(Loc, jsdoc::Typedef)>,
+    typedefs: Vec<(Loc, jsdoc::TypeDecl)>,
 }
 
 impl TypedefDeclarer {
@@ -1536,33 +1539,93 @@ impl TypedefDeclarer {
 
 fn typedef_statement(
     comment_loc: &Loc,
-    typedef: &jsdoc::Typedef,
+    decl: &jsdoc::TypeDecl,
     export: bool,
 ) -> statement::Statement<Loc, Loc> {
-    let alias = statement::Statement::new(statement::StatementInner::TypeAlias {
-        loc: typedef.loc.dupe(),
-        inner: Arc::new(statement::TypeAlias {
-            id: typedef.id.dupe(),
-            tparams: typedef.tparams.clone(),
-            right: typedef.right.dupe(),
-            comments: None,
-        }),
-    });
-    if !export {
-        return alias;
+    match decl {
+        jsdoc::TypeDecl::Typedef(typedef) => {
+            let alias = statement::Statement::new(statement::StatementInner::TypeAlias {
+                loc: typedef.loc.dupe(),
+                inner: Arc::new(statement::TypeAlias {
+                    id: typedef.id.dupe(),
+                    tparams: typedef.tparams.clone(),
+                    right: typedef.right.dupe(),
+                    comments: None,
+                }),
+            });
+            if !export {
+                return alias;
+            }
+            statement::Statement::new(statement::StatementInner::ExportNamedDeclaration {
+                loc: comment_loc.dupe(),
+                inner: Arc::new(statement::ExportNamedDeclaration {
+                    declaration: Some(alias),
+                    specifiers: None,
+                    source: None,
+                    attributes: None,
+                    export_kind: statement::ExportKind::ExportType,
+                    phase: None,
+                    comments: None,
+                }),
+            })
+        }
+        jsdoc::TypeDecl::Opaque(opaque) => {
+            let otype = Arc::new(statement::OpaqueType {
+                id: opaque.id.dupe(),
+                tparams: opaque.tparams.clone(),
+                impl_type: opaque.impl_type.clone(),
+                lower_bound: opaque.lower_bound.clone(),
+                upper_bound: opaque.upper_bound.clone(),
+                legacy_upper_bound: None,
+                comments: None,
+            });
+            if opaque.impl_type.is_some() {
+                let stmt = statement::Statement::new(statement::StatementInner::OpaqueType {
+                    loc: opaque.loc.dupe(),
+                    inner: otype,
+                });
+                if !export {
+                    return stmt;
+                }
+                statement::Statement::new(statement::StatementInner::ExportNamedDeclaration {
+                    loc: comment_loc.dupe(),
+                    inner: Arc::new(statement::ExportNamedDeclaration {
+                        declaration: Some(stmt),
+                        specifiers: None,
+                        source: None,
+                        attributes: None,
+                        export_kind: statement::ExportKind::ExportType,
+                        phase: None,
+                        comments: None,
+                    }),
+                })
+            } else {
+                if !export {
+                    return statement::Statement::new(
+                        statement::StatementInner::DeclareOpaqueType {
+                            loc: opaque.loc.dupe(),
+                            inner: otype,
+                        },
+                    );
+                }
+                statement::Statement::new(statement::StatementInner::DeclareExportDeclaration {
+                    loc: comment_loc.dupe(),
+                    inner: Arc::new(statement::DeclareExportDeclaration {
+                        default: None,
+                        declaration: Some(
+                            statement::declare_export_declaration::Declaration::NamedOpaqueType {
+                                loc: opaque.loc.dupe(),
+                                declaration: otype,
+                            },
+                        ),
+                        specifiers: None,
+                        source: None,
+                        comments: None,
+                    }),
+                })
+            }
+        }
     }
-    statement::Statement::new(statement::StatementInner::ExportNamedDeclaration {
-        loc: comment_loc.dupe(),
-        inner: Arc::new(statement::ExportNamedDeclaration {
-            declaration: Some(alias),
-            specifiers: None,
-            source: None,
-            attributes: None,
-            export_kind: statement::ExportKind::ExportType,
-            phase: None,
-            comments: None,
-        }),
-    })
 }
 
 impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, !> for TypedefDeclarer {

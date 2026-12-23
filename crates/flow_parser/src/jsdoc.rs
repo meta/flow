@@ -63,12 +63,29 @@ pub struct TypeTag {
 }
 
 /// `@typedef {Type} Name`, with the raw name and its position kept like the type's, and the
-/// `@template` tags written before it, after any earlier typedef.
+/// `@template` tags written before it, after any earlier typedef or opaque declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypedefTag {
     pub type_: TypeTag,
     pub name: TypeTag,
     pub templates: Vec<TemplateTag>,
+}
+
+/// Flow-specific `@opaque Name [super {Lower}] [extends {Upper}] [= {Impl}]`, with the
+/// `@template` tags written before it, after any earlier typedef or opaque declaration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpaqueTag {
+    pub name: TypeTag,
+    pub lower_bound: Option<TypeTag>,
+    pub upper_bound: Option<TypeTag>,
+    pub impl_type: Option<TypeTag>,
+    pub templates: Vec<TemplateTag>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypeDeclTag {
+    Typedef(TypedefTag),
+    Opaque(OpaqueTag),
 }
 
 /// `@template {Constraint} T, U`. As in TypeScript, the constraint bounds the first parameter
@@ -100,18 +117,34 @@ pub struct Typedef {
     pub right: types::Type<Loc, Loc>,
 }
 
+/// The opaque type declared by an `@opaque` tag. `loc` spans its type parameters, name, bounds,
+/// and implementation type.
+pub struct OpaqueTypedef {
+    pub loc: Loc,
+    pub id: Identifier<Loc, Loc>,
+    pub tparams: Option<types::TypeParams<Loc, Loc>>,
+    pub lower_bound: Option<types::Type<Loc, Loc>>,
+    pub upper_bound: Option<types::Type<Loc, Loc>>,
+    pub impl_type: Option<types::Type<Loc, Loc>>,
+}
+
+pub enum TypeDecl {
+    Typedef(Typedef),
+    Opaque(OpaqueTypedef),
+}
+
 pub struct Jsdoc {
     description: Option<String>,
     params: Params,
     deprecated: Option<String>,
     type_tag: Option<TypeTag>,
-    typedef_tags: Vec<TypedefTag>,
-    /// `@template` tags not yet followed by a `@typedef`.
+    type_decl_tags: Vec<TypeDeclTag>,
+    /// `@template` tags not yet followed by a `@typedef` or `@opaque`.
     template_tags: Vec<TemplateTag>,
     implements_tags: Vec<TypeTag>,
     readonly_tag: Option<TypeTag>,
-    /// The line offset and column where the text read by the last `@typedef`, `@template`, or
-    /// `@implements` tag ends. An `@` before it is part of that text, not a tag.
+    /// The line offset and column where the text read by the last `@typedef`, `@opaque`,
+    /// `@template`, or `@implements` tag ends. An `@` before it is part of that text, not a tag.
     tag_text_end: (i32, i32),
     unrecognized_tags: UnrecognizedTags,
 }
@@ -137,8 +170,8 @@ impl Jsdoc {
         self.type_tag.as_ref()
     }
 
-    pub fn typedef_tags(&self) -> &[TypedefTag] {
-        &self.typedef_tags
+    pub fn type_decl_tags(&self) -> &[TypeDeclTag] {
+        &self.type_decl_tags
     }
 
     pub fn implements_tags(&self) -> &[TypeTag] {
@@ -170,30 +203,67 @@ impl Jsdoc {
         }))
     }
 
-    /// The type aliases declared by the `@typedef` tags of this comment. An object typedef that
-    /// lists its properties with `@property` tags is not supported, and declares nothing.
-    pub fn parse_typedefs(&self, comment_loc: &Loc) -> Vec<Typedef> {
+    /// The type aliases and opaque types declared by the `@typedef` and `@opaque` tags of this
+    /// comment, in source order. An object typedef that lists its properties with `@property` tags
+    /// is not supported, and declares nothing.
+    pub fn parse_type_decls(&self, comment_loc: &Loc) -> Vec<TypeDecl> {
         let has_property_tags = self
             .unrecognized_tags
             .0
             .iter()
             .any(|(name, _)| matches!(name.as_str(), "property" | "prop"));
-        self.typedef_tags
+        self.type_decl_tags
             .iter()
-            .filter(|tag| !(has_property_tags && is_object_type_reference(&tag.type_.raw)))
-            .filter_map(|tag| {
-                let tparams = type_params(comment_loc, &tag.templates)?;
-                let id = tag
-                    .name
-                    .parse(comment_loc, type_parser::parse_jsdoc_type_identifier)?;
-                let right = tag.type_.parse_jsdoc_type(comment_loc)?;
-                let first_loc = tparams.as_ref().map_or_else(|| right.loc(), |tps| &tps.loc);
-                Some(Typedef {
-                    loc: Loc::between(first_loc, &id.loc),
-                    id,
-                    tparams,
-                    right,
-                })
+            .filter_map(|tag| match tag {
+                TypeDeclTag::Typedef(tag) => {
+                    if has_property_tags && is_object_type_reference(&tag.type_.raw) {
+                        return None;
+                    }
+                    let tparams = type_params(comment_loc, &tag.templates)?;
+                    let id = tag
+                        .name
+                        .parse(comment_loc, type_parser::parse_jsdoc_type_identifier)?;
+                    let right = tag.type_.parse_jsdoc_type(comment_loc)?;
+                    let first_loc = tparams.as_ref().map_or_else(|| right.loc(), |tps| &tps.loc);
+                    Some(TypeDecl::Typedef(Typedef {
+                        loc: Loc::between(first_loc, &id.loc),
+                        id,
+                        tparams,
+                        right,
+                    }))
+                }
+                TypeDeclTag::Opaque(tag) => {
+                    let tparams = type_params(comment_loc, &tag.templates)?;
+                    let id = tag
+                        .name
+                        .parse(comment_loc, type_parser::parse_jsdoc_type_identifier)?;
+                    let lower_bound = match &tag.lower_bound {
+                        Some(bound) => Some(bound.parse_jsdoc_type(comment_loc)?),
+                        None => None,
+                    };
+                    let upper_bound = match &tag.upper_bound {
+                        Some(bound) => Some(bound.parse_jsdoc_type(comment_loc)?),
+                        None => None,
+                    };
+                    let impl_type = match &tag.impl_type {
+                        Some(impl_ty) => Some(impl_ty.parse_jsdoc_type(comment_loc)?),
+                        None => None,
+                    };
+                    let first_loc = tparams.as_ref().map_or(&id.loc, |tps| &tps.loc);
+                    let last_loc = impl_type
+                        .as_ref()
+                        .or(upper_bound.as_ref())
+                        .or(lower_bound.as_ref())
+                        .map_or(&id.loc, |t| t.loc());
+                    Some(TypeDecl::Opaque(OpaqueTypedef {
+                        loc: Loc::between(first_loc, last_loc),
+                        id,
+                        tparams,
+                        lower_bound,
+                        upper_bound,
+                        impl_type,
+                    }))
+                }
             })
             .collect()
     }
@@ -587,7 +657,7 @@ mod parser {
             params: Params(vec![]),
             deprecated: None,
             type_tag: None,
-            typedef_tags: vec![],
+            type_decl_tags: vec![],
             template_tags: vec![],
             implements_tags: vec![],
             readonly_tag: None,
@@ -1259,11 +1329,112 @@ mod parser {
         jsdoc.type_tag = None;
         jsdoc.implements_tags.clear();
         jsdoc.readonly_tag = None;
-        jsdoc.typedef_tags.push(TypedefTag {
+        jsdoc.type_decl_tags.push(TypeDeclTag::Typedef(TypedefTag {
             type_,
             name,
             templates,
-        });
+        }));
+        true
+    }
+
+    /// Reads a single `super {Type}`, `extends {Type}`, or `= {Type}` clause on `@opaque`.
+    /// Returns:
+    /// - `Ok(None)` without advancing `lexer` when no clause starts here.
+    /// - `Ok(Some((rank, tag)))` where rank is `0` (`super`), `1` (`extends`), or `2` (`=`).
+    /// - `Err(())` when a clause starts with `=` without `{` or has an unclosed `{`.
+    fn read_next_opaque_clause(lexer: &mut Lexer) -> Result<Option<(u8, TypeTag)>, ()> {
+        let mut probe = lexer.clone();
+        skip_whitespace_and_margins(&mut probe);
+        let (rank, require_brace) = if probe.peek() == Some('=') {
+            probe.next();
+            (2u8, true)
+        } else {
+            let word = read_name(&mut probe);
+            match word.raw.as_str() {
+                "super" => (0u8, false),
+                "extends" => (1u8, false),
+                _ => return Ok(None),
+            }
+        };
+        skip_whitespace_and_margins(&mut probe);
+        if probe.peek() != Some('{') {
+            return if require_brace { Err(()) } else { Ok(None) };
+        }
+        probe.next();
+        let (line_offset, column) = (probe.line, probe.column);
+        let Some(raw) = read_braced_type(&mut probe) else {
+            return Err(());
+        };
+        *lexer = probe;
+        Ok(Some((
+            rank,
+            TypeTag {
+                raw,
+                line_offset,
+                column,
+            },
+        )))
+    }
+
+    /// Records `@opaque Name [super {Lower}] [extends {Upper}] [= {Impl}]`, read by a lexer
+    /// positioned right after the tag name. Like `@typedef`, it hides preceding `@type`,
+    /// `@implements`, and `@readonly` tags.
+    fn opaque_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) -> bool {
+        let templates = std::mem::take(&mut jsdoc.template_tags);
+        skip_whitespace_and_margins(lexer);
+        let name = read_name(lexer);
+        // Dotted names (`NS.Member`), inline generic syntax (`Box<T>`), and legacy colon bounds
+        // (`Foo: {T}`) are not supported.
+        if name.raw.is_empty() || matches!(lexer.peek(), Some('.' | '<' | ':')) {
+            return false;
+        }
+        // Reject omitted name before `super {T}` or `extends {T}`.
+        if matches!(name.raw.as_str(), "super" | "extends") {
+            let mut probe = lexer.clone();
+            skip_whitespace_and_margins(&mut probe);
+            if probe.peek() == Some('{') {
+                return false;
+            }
+        }
+        let mut lower_bound = None;
+        let mut upper_bound = None;
+        let mut impl_type = None;
+        let mut last_rank: Option<u8> = None;
+        loop {
+            match read_next_opaque_clause(lexer) {
+                Ok(None) => break,
+                Err(()) => return false,
+                Ok(Some((rank, clause))) => {
+                    // Advance `tag_text_end` past each closed `{...}` clause even if a later
+                    // clause fails, so `@` tokens inside multiline template literals in earlier
+                    // clauses cannot leak as standalone tags.
+                    let pos = (lexer.line, lexer.column);
+                    if pos > jsdoc.tag_text_end {
+                        jsdoc.tag_text_end = pos;
+                    }
+                    if last_rank.is_some_and(|prev| rank <= prev) {
+                        return false;
+                    }
+                    last_rank = Some(rank);
+                    match rank {
+                        0 => lower_bound = Some(clause),
+                        1 => upper_bound = Some(clause),
+                        2 => impl_type = Some(clause),
+                        _ => return false,
+                    }
+                }
+            }
+        }
+        jsdoc.type_tag = None;
+        jsdoc.implements_tags.clear();
+        jsdoc.readonly_tag = None;
+        jsdoc.type_decl_tags.push(TypeDeclTag::Opaque(OpaqueTag {
+            name,
+            lower_bound,
+            upper_bound,
+            impl_type,
+            templates,
+        }));
         true
     }
 
@@ -1569,11 +1740,12 @@ mod parser {
                 }
             }
             // The tags stay among the unrecognized ones, which documentation displays.
-            "typedef" | "template" | "implements" => {
+            "typedef" | "opaque" | "template" | "implements" => {
                 if (tag_line, tag_col) >= jsdoc.tag_text_end {
                     let mut tag_lexer = lexer.clone();
                     let parsed = match name.as_str() {
                         "typedef" => typedef_tag(jsdoc, &mut tag_lexer),
+                        "opaque" => opaque_tag(jsdoc, &mut tag_lexer),
                         "template" => template_tag(jsdoc, &mut tag_lexer),
                         "implements" => implements_tag(jsdoc, &mut tag_lexer),
                         _ => false,
@@ -1663,15 +1835,15 @@ pub fn of_comments<M: Dupe, T: Dupe>(comments: Option<&ast::Syntax<M, T>>) -> Op
     of_comment_list(&syntax.leading)
 }
 
-/// Find and parse the last JSDoc block comment carrying a `@type` tag, or a `@typedef` tag, which
-/// hides the `@type` tags before it.
+/// Find and parse the last JSDoc block comment carrying a `@type` tag, or a `@typedef` / `@opaque`
+/// tag, which hides the `@type` tags before it.
 pub fn find_last_type_tag<M: Dupe>(comments: &[ast::Comment<M>]) -> Option<(&M, Jsdoc)> {
     comments.iter().rev().find_map(|c| {
         if c.kind != ast::CommentKind::Block {
             return None;
         }
         let doc = parse(&c.text)?;
-        if doc.type_tag().is_none() && doc.typedef_tags().is_empty() {
+        if doc.type_tag().is_none() && doc.type_decl_tags().is_empty() {
             return None;
         }
         Some((&c.loc, doc))
@@ -1711,7 +1883,7 @@ mod implements_tests {
         assert_eq!(impls.interfaces.len(), 2);
 
         let doc2 = parse("* @typedef {{a: number}} A @implements {A} ").unwrap();
-        assert_eq!(doc2.typedef_tags().len(), 1);
+        assert_eq!(doc2.type_decl_tags().len(), 1);
         assert_eq!(doc2.implements_tags().len(), 1);
     }
 
@@ -1745,9 +1917,133 @@ mod implements_tests {
     #[test]
     fn typedef_followed_by_implements_keeps_both() {
         let doc = parse("*\n * @typedef {{a: number}} A\n * @implements {A}\n ").unwrap();
-        assert_eq!(doc.typedef_tags().len(), 1);
+        assert_eq!(doc.type_decl_tags().len(), 1);
         assert_eq!(doc.implements_tags().len(), 1);
         assert!(doc.parse_implements(&dummy_loc()).is_some());
+    }
+
+    #[test]
+    fn parses_opaque_forms_and_edge_cases() {
+        let doc = parse(
+            "*\n \
+             * @opaque Token\n \
+             * @opaque Frag extends {import('relay-runtime').FragmentType}\n \
+             * @opaque ID super {'a'} extends {string} = {string}\n \
+             * @template {string} K\n \
+             * @template [out V=number]\n \
+             * @opaque Handle extends {Base<K, V>}\n \
+             ",
+        )
+        .unwrap();
+        let decls = doc.parse_type_decls(&dummy_loc());
+        assert_eq!(decls.len(), 4);
+        match &decls[0] {
+            TypeDecl::Opaque(o) => {
+                assert_eq!(o.id.name.as_str(), "Token");
+                assert!(o.lower_bound.is_none());
+                assert!(o.upper_bound.is_none());
+                assert!(o.impl_type.is_none());
+                assert!(o.tparams.is_none());
+            }
+            _ => panic!("expected opaque"),
+        }
+        match &decls[1] {
+            TypeDecl::Opaque(o) => {
+                assert_eq!(o.id.name.as_str(), "Frag");
+                assert!(o.lower_bound.is_none());
+                assert!(o.upper_bound.is_some());
+                assert!(o.impl_type.is_none());
+            }
+            _ => panic!("expected opaque"),
+        }
+        match &decls[2] {
+            TypeDecl::Opaque(o) => {
+                assert_eq!(o.id.name.as_str(), "ID");
+                assert!(o.lower_bound.is_some());
+                assert!(o.upper_bound.is_some());
+                assert!(o.impl_type.is_some());
+            }
+            _ => panic!("expected opaque"),
+        }
+        match &decls[3] {
+            TypeDecl::Opaque(o) => {
+                assert_eq!(o.id.name.as_str(), "Handle");
+                assert_eq!(o.tparams.as_ref().unwrap().params.len(), 2);
+                assert!(o.upper_bound.is_some());
+                assert!(o.impl_type.is_none());
+            }
+            _ => panic!("expected opaque"),
+        }
+
+        // Description starting with `super`/`extends`/`=` without `{` is not treated as a clause.
+        let desc_doc = parse("* @opaque Foo super cool type ").unwrap();
+        let desc_decls = desc_doc.parse_type_decls(&dummy_loc());
+        assert_eq!(desc_decls.len(), 1);
+        assert!(matches!(
+            &desc_decls[0],
+            TypeDecl::Opaque(o) if o.id.name.as_str() == "Foo" && o.lower_bound.is_none()
+        ));
+
+        // Misordered and duplicate clauses are rejected.
+        for bad in [
+            "* @opaque Bad extends {string} super {'a'} ",
+            "* @opaque Bad = {string} extends {number} ",
+            "* @opaque Bad = {number} super {string} ",
+            "* @opaque Bad super {'a'} super {string} ",
+            "* @opaque Bad extends {string} extends {number} ",
+            "* @opaque Bad = {string} = {number} ",
+            "* @opaque Box<T> = {Array<T>} ",
+            "* @opaque Legacy: {string} ",
+            "* @opaque NoBrace = string ",
+            "* @opaque extends {string} ",
+            "* @opaque super {'a'} ",
+        ] {
+            assert!(
+                parse(bad).unwrap().type_decl_tags().is_empty(),
+                "should reject: {bad}"
+            );
+        }
+
+        // Unclosed brace does not swallow a following tag, and earlier closed clauses do not leak
+        // `@`-tags inside multiline template literals.
+        let unclosed = parse("*\n * @opaque Broken extends {Unclosed\n * @opaque Good\n ").unwrap();
+        assert_eq!(unclosed.parse_type_decls(&dummy_loc()).len(), 1);
+
+        let no_leak = parse(
+            "*\n \
+             * @opaque BrokenTpl super {`\n \
+             * @opaque LeakedOp = {number}\n \
+             * @type {number}\n \
+             * `} = {Unclosed\n \
+             * @opaque AfterGood\n \
+             ",
+        )
+        .unwrap();
+        assert!(no_leak.type_tag().is_none());
+        let no_leak_decls = no_leak.parse_type_decls(&dummy_loc());
+        assert_eq!(no_leak_decls.len(), 1);
+        assert!(matches!(
+            &no_leak_decls[0],
+            TypeDecl::Opaque(o) if o.id.name.as_str() == "AfterGood"
+        ));
+
+        // `@opaque` hides preceding `@type`, `@implements`, and `@readonly`, and preserves following tags.
+        let hidden =
+            parse("*\n * @readonly\n * @type {string}\n * @implements {Foo}\n * @opaque Hidden\n ")
+                .unwrap();
+        assert!(hidden.type_tag().is_none());
+        assert!(hidden.implements_tags().is_empty());
+        assert!(!hidden.is_readonly());
+        assert_eq!(hidden.type_decl_tags().len(), 1);
+
+        let same_line = parse("* @opaque SameLine @type {SameLine} ").unwrap();
+        assert_eq!(same_line.type_decl_tags().len(), 1);
+        assert!(same_line.parse_type(&dummy_loc()).is_some());
+
+        // Tag inside template literal bound is not parsed as a separate tag.
+        let in_template =
+            parse("*\n * @opaque Outer extends {`\n * @opaque Inner\n * `}\n ").unwrap();
+        assert_eq!(in_template.parse_type_decls(&dummy_loc()).len(), 1);
     }
 
     #[test]

@@ -16892,33 +16892,63 @@ fn opaque_type_decl<'arena: 'ast, 'ast>(
     } = decl;
     let name = &id.name;
 
+    // A JSDoc `@template T` before `@opaque Name ...` places the type parameters before the
+    // name. Their locations are spliced in at an unmarked anchor node pushed before the name's
+    // to keep source order, while bounds and implementation stay after the name.
+    let tparams_anchor = tps
+        .as_ref()
+        .filter(|tps| loc_lt(&tps.loc, &id.loc))
+        .map(|tps| tbls.push_loc(tps.loc.dupe()));
     let id_loc_node = tbls.push_loc(id.loc.dupe());
     let id_loc_node_for_def = id_loc_node.dupe();
     let name_string = name.clone();
 
     let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
-        tbls.splice(id_loc_node_for_def.dupe(), |tbls| {
-            let mut xs = tparam_stack::TParamStack::new();
-            let tparams = tparams(opts, scope, scopes, tbls, &mut xs, tps.as_ref());
-            let lower_bound = lower_bound
-                .as_ref()
-                .map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
-            let upper_bound_final = upper_bound.as_ref().or(legacy_upper_bound.as_ref());
-            let upper_bound =
-                upper_bound_final.map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
-            let body = impl_type
-                .as_ref()
-                .map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
-            Def::OpaqueType(Box::new(DefOpaqueType {
-                id_loc: id_loc_node_for_def,
-                name: name_string,
-                tparams,
-                lower_bound,
-                upper_bound,
-                body,
-                strictness_kind: tbls.strictness_kind,
-            }))
-        })
+        let mut xs = tparam_stack::TParamStack::new();
+        let (tparams, lower_bound, upper_bound, body) = match tparams_anchor {
+            Some(anchor) => {
+                let tparams = tbls.splice(anchor, |tbls| {
+                    tparams(opts, scope, scopes, tbls, &mut xs, tps.as_ref())
+                });
+                let (lower_bound, upper_bound, body) =
+                    tbls.splice(id_loc_node_for_def.dupe(), |tbls| {
+                        let lower_bound = lower_bound
+                            .as_ref()
+                            .map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
+                        let upper_bound_final =
+                            upper_bound.as_ref().or(legacy_upper_bound.as_ref());
+                        let upper_bound =
+                            upper_bound_final.map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
+                        let body = impl_type
+                            .as_ref()
+                            .map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
+                        (lower_bound, upper_bound, body)
+                    });
+                (tparams, lower_bound, upper_bound, body)
+            }
+            None => tbls.splice(id_loc_node_for_def.dupe(), |tbls| {
+                let tparams = tparams(opts, scope, scopes, tbls, &mut xs, tps.as_ref());
+                let lower_bound = lower_bound
+                    .as_ref()
+                    .map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
+                let upper_bound_final = upper_bound.as_ref().or(legacy_upper_bound.as_ref());
+                let upper_bound =
+                    upper_bound_final.map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
+                let body = impl_type
+                    .as_ref()
+                    .map(|t| annot(opts, scope, scopes, tbls, &mut xs, t));
+                (tparams, lower_bound, upper_bound, body)
+            }),
+        };
+        Def::OpaqueType(Box::new(DefOpaqueType {
+            id_loc: id_loc_node_for_def,
+            name: name_string,
+            tparams,
+            lower_bound,
+            upper_bound,
+            body,
+            strictness_kind: tbls.strictness_kind,
+        }))
     }));
 
     scope::bind_type(opts, scope, scopes, tbls, id_loc_node, name.clone(), def, k);

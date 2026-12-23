@@ -25,3 +25,6 @@ class IgnoredImplements {
   r: number = 1;
 }
 new IgnoredImplements().r = 2; // OK: @readonly ignored in .ts files
+
+/** @opaque IgnoredTsOpaque = {number} */
+declare const o: IgnoredTsOpaque; // ERROR: @opaque ignored in .ts files

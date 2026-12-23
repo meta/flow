@@ -16,6 +16,9 @@ ignoredFn('ok'); // OK
 /** @typedef {number} IgnoredTypedef */
 declare const t: IgnoredTypedef; // ERROR
 
+/** @opaque IgnoredOpaque = {number} */
+declare const o: IgnoredOpaque; // ERROR
+
 interface I {
   x: number;
 }

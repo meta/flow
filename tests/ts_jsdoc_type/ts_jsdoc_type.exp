@@ -2664,6 +2664,14 @@ Cannot resolve name `IgnoredTypedef`. [cannot-resolve-name]
                         ^^^^^^^^^^^^^^
 
 
+Error ---------------------------------------------------------------------------------- no_check_jsdoc_ignored.js:20:18
+
+Cannot resolve name `IgnoredOpaque`. [cannot-resolve-name]
+
+   20| declare const o: IgnoredOpaque; // ERROR
+                        ^^^^^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------- no_pragma_first_line.js:7:13
 
 Cannot assign `false` to `firstLine` because: [incompatible-type]
@@ -2681,6 +2689,552 @@ References:
    no_pragma_first_line.js:3:20
    3|  * @type {number | string}
                          ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- opaque.js:9:1
+
+Cannot cast `1` to `Token` because `1` [1] is incompatible with `Token` [2]. [incompatible-type]
+
+   opaque.js:9:1
+   9| 1 as Token; // ERROR: ambient @opaque is opaque even inside its own file
+      ^ [1]
+
+References:
+   opaque.js:6:13
+   6| /** @opaque Token */
+                  ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- opaque.js:10:1
+
+Cannot cast `token` to `number` because `Token` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   opaque.js:10:1
+   10| token as number; // ERROR
+       ^^^^^
+
+References:
+   opaque.js:6:13
+    6| /** @opaque Token */
+                   ^^^^^ [1]
+   opaque.js:10:10
+   10| token as number; // ERROR
+                ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- opaque.js:15:1
+
+Cannot cast `frag` to `number` because `BaseTag` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   opaque.js:15:1
+   15| frag as number; // ERROR
+       ^^^^
+
+References:
+   opaque.js:4:28
+    4| declare export opaque type BaseTag;
+                                  ^^^^^^^ [1]
+   opaque.js:15:9
+   15| frag as number; // ERROR
+               ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- opaque.js:18:1
+
+Cannot cast `'yes'` to `IsInterface<Frag>` because `"yes"` [1] is incompatible with `"no"` [2]. [incompatible-type]
+
+   opaque.js:18:1
+   18| 'yes' as IsInterface<Frag>; // ERROR
+       ^^^^^ [1]
+
+References:
+   opaque.js:16:56
+   16| type IsInterface<T> = T extends interface {} ? 'yes' : 'no';
+                                                              ^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- opaque.js:23:1
+
+Cannot cast `'b'` to `Bounded` because `"b"` [1] is incompatible with `"a"` [2]. [incompatible-type]
+
+   opaque.js:23:1
+   23| 'b' as Bounded; // ERROR
+       ^^^ [1]
+
+References:
+   opaque.js:20:28
+   20| /** @opaque Bounded super {'a'} extends {string} */
+                                  ^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- opaque.js:25:1
+
+Cannot cast `bounded` to `"a"` because `string` [1] is incompatible with `"a"` [2]. [incompatible-type]
+
+   opaque.js:25:1
+   25| bounded as 'a'; // ERROR
+       ^^^^^^^
+
+References:
+   opaque.js:20:42
+   20| /** @opaque Bounded super {'a'} extends {string} */
+                                                ^^^^^^ [1]
+   opaque.js:25:12
+   25| bounded as 'a'; // ERROR
+                  ^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- opaque.js:48:42
+
+`string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   opaque.js:48:42
+   48| /** @opaque BadUpper extends {number} = {string} */ // ERROR
+                                                ^^^^^^ [1]
+
+References:
+   opaque.js:48:31
+   48| /** @opaque BadUpper extends {number} = {string} */ // ERROR
+                                     ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- opaque.js:49:29
+
+`number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   opaque.js:49:29
+   49| /** @opaque BadLower super {number} extends {string} = {string} */ // ERROR
+                                   ^^^^^^ [1]
+
+References:
+   opaque.js:49:46
+   49| /** @opaque BadLower super {number} extends {string} = {string} */ // ERROR
+                                                    ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- opaque.js:49:29
+
+`number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   opaque.js:49:29
+   49| /** @opaque BadLower super {number} extends {string} = {string} */ // ERROR
+                                   ^^^^^^ [1]
+
+References:
+   opaque.js:49:57
+   49| /** @opaque BadLower super {number} extends {string} = {string} */ // ERROR
+                                                               ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- opaque.js:50:31
+
+`number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   opaque.js:50:31
+   50| /** @opaque BadAmbient super {number} extends {string} */ // ERROR
+                                     ^^^^^^ [1]
+
+References:
+   opaque.js:50:48
+   50| /** @opaque BadAmbient super {number} extends {string} */ // ERROR
+                                                      ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- opaque.js:74:33
+
+Cannot instantiate `Handle` because in type argument `K`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   opaque.js:74:33
+   74| declare const badHandle: Handle<number>; // ERROR: number does not satisfy string
+                                       ^^^^^^ [1]
+
+References:
+   opaque.js:68:15
+   68|  * @template {string} K
+                     ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- opaque.js:83:2
+
+Cannot cast array literal to `MixedIDs` because in array element: `1` [1] is incompatible with `Str` [2].
+[incompatible-type]
+
+   opaque.js:83:2
+   83| [1] as MixedIDs; // ERROR
+        ^ [1]
+
+References:
+   opaque.js:78:14
+   78|  * @typedef {string} Str
+                    ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- opaque.js:98:3
+
+Cannot cast `'x'` to `LocalAmbient` because `"x"` [1] is incompatible with `LocalAmbient` [2]. [incompatible-type]
+
+   opaque.js:98:3
+   98|   'x' as LocalAmbient; // ERROR: ambient is opaque inside block too
+         ^^^ [1]
+
+References:
+   opaque.js:93:15
+   93|   /** @opaque LocalAmbient extends {string} */
+                     ^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:101:12
+
+Cannot resolve name `LocalOpaque`. [cannot-resolve-name]
+
+   101| /** @type {LocalOpaque} */
+                   ^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- opaque.js:108:1
+
+Cannot cast `1` to `Described` because `1` [1] is incompatible with `Described` [2]. [incompatible-type]
+
+   opaque.js:108:1
+   108| 1 as Described; // ERROR
+        ^ [1]
+
+References:
+   opaque.js:105:13
+   105| /** @opaque Described super clean opaque token */
+                    ^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:111:29
+
+Cannot resolve name `Missing`. [cannot-resolve-name]
+
+   111| /** @opaque Broken extends {Missing} */ // ERROR
+                                    ^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:121:25
+
+Cannot resolve name `BadOrder`. [cannot-resolve-name]
+
+   121| declare const badOrder: BadOrder; // ERROR: BadOrder is not declared
+                                ^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:122:29
+
+Cannot resolve name `BadImplOrder`. [cannot-resolve-name]
+
+   122| declare const badImplOrder: BadImplOrder; // ERROR: BadImplOrder is not declared
+                                    ^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:123:23
+
+Cannot resolve name `BadDup`. [cannot-resolve-name]
+
+   123| declare const badDup: BadDup; // ERROR: BadDup is not declared
+                              ^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:124:27
+
+Cannot resolve name `BadGeneric`. [cannot-resolve-name]
+
+   124| declare const badGeneric: BadGeneric; // ERROR: BadGeneric is not declared
+                                  ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:125:27
+
+Cannot resolve name `BadNoBrace`. [cannot-resolve-name]
+
+   125| declare const badNoBrace: BadNoBrace; // ERROR: BadNoBrace is not declared
+                                  ^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- opaque.js:129:6
+
+Cannot declare `Dup` [1] because the name is already bound. [name-already-bound]
+
+   opaque.js:129:6
+   129| type Dup = string; // ERROR
+             ^^^
+
+References:
+   opaque.js:128:13
+   128| /** @opaque Dup */
+                    ^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:144:27
+
+Cannot assign empty string to `shownAfter` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   opaque.js:144:27
+   144| export const shownAfter = ''; // ERROR
+                                  ^^ [1]
+
+References:
+   opaque.js:141:26
+   141|  * @opaque ShownAfter = {number}
+                                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- opaque.js:152:28
+
+Cannot resolve name `InnerOpaque`. [cannot-resolve-name]
+
+   152| declare const innerOpaque: InnerOpaque; // ERROR
+                                   ^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:10:3
+
+Cannot import `LocalOpaque` because there is no `LocalOpaque` export in `./opaque`. [missing-export]
+
+   10|   LocalOpaque, // ERROR: LocalOpaque is not exported
+         ^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------- opaque_consumer.js:21:24
+
+Cannot assign `'u1'` to `badUid` because `"u1"` [1] is incompatible with `UserID` [2]. [incompatible-type]
+
+   opaque_consumer.js:21:24
+   21| const badUid: UserID = 'u1'; // ERROR
+                              ^^^^ [1]
+
+References:
+   opaque.js:27:13
+   27| /** @opaque UserID = {string} */
+                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- opaque_consumer.js:22:27
+
+Cannot assign `uid` to `badUnwrap` because `UserID` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   opaque_consumer.js:22:27
+   22| const badUnwrap: string = uid; // ERROR
+                                 ^^^
+
+References:
+   opaque.js:27:13
+   27| /** @opaque UserID = {string} */
+                   ^^^^^^ [1]
+   opaque_consumer.js:22:18
+   22| const badUnwrap: string = uid; // ERROR
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- opaque_consumer.js:27:23
+
+Cannot assign `'hi'` to `badLbl` because `"hi"` [1] is incompatible with `Label` [2]. [incompatible-type]
+
+   opaque_consumer.js:27:23
+   27| const badLbl: Label = 'hi'; // ERROR
+                             ^^^^ [1]
+
+References:
+   opaque.js:37:13
+   37| /** @opaque Label extends {string} = {string} */
+                   ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- opaque_consumer.js:31:17
+
+Cannot assign `'b'` to `t2` because `"b"` [1] is incompatible with `"a"` [2]. [incompatible-type]
+
+   opaque_consumer.js:31:17
+   31| const t2: Tag = 'b'; // ERROR ('b' is only in impl, not lower bound)
+                       ^^^ [1]
+
+References:
+   opaque.js:43:24
+   43| /** @opaque Tag super {'a'} extends {string} = {'a' | 'b'} */
+                              ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:37:1
+
+Cannot cast `frag` to `number` because `BaseTag` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   opaque_consumer.js:37:1
+   37| frag as number; // ERROR
+       ^^^^
+
+References:
+   opaque.js:4:28
+    4| declare export opaque type BaseTag;
+                                  ^^^^^^^ [1]
+   opaque_consumer.js:37:9
+   37| frag as number; // ERROR
+               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:40:1
+
+Cannot cast `'yes'` to `IsInterface<Frag>` because `"yes"` [1] is incompatible with `"no"` [2]. [incompatible-type]
+
+   opaque_consumer.js:40:1
+   40| 'yes' as IsInterface<Frag>; // ERROR
+       ^^^^^ [1]
+
+References:
+   opaque_consumer.js:38:56
+   38| type IsInterface<T> = T extends interface {} ? 'yes' : 'no';
+                                                              ^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:44:1
+
+Cannot cast `1` to `Token` because `1` [1] is incompatible with `Token` [2]. [incompatible-type]
+
+   opaque_consumer.js:44:1
+   44| 1 as Token; // ERROR
+       ^ [1]
+
+References:
+   opaque.js:6:13
+    6| /** @opaque Token */
+                   ^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:45:1
+
+Cannot cast `tok` to `string` because `Token` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   opaque_consumer.js:45:1
+   45| tok as string; // ERROR
+       ^^^
+
+References:
+   opaque.js:6:13
+    6| /** @opaque Token */
+                   ^^^^^ [1]
+   opaque_consumer.js:45:8
+   45| tok as string; // ERROR
+              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:48:1
+
+Cannot cast `'b'` to `Bounded` because `"b"` [1] is incompatible with `"a"` [2]. [incompatible-type]
+
+   opaque_consumer.js:48:1
+   48| 'b' as Bounded; // ERROR
+       ^^^ [1]
+
+References:
+   opaque.js:20:28
+   20| /** @opaque Bounded super {'a'} extends {string} */
+                                  ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:54:1
+
+Cannot cast `box` to `Array<number>` because `ReadonlyArray<number>` [1] is incompatible with `Array<number>` [2].
+[incompatible-type]
+
+   opaque_consumer.js:54:1
+   54| box as Array<number>; // ERROR
+       ^^^
+
+References:
+   opaque.js:55:25
+   55|  * @opaque Box extends {ReadonlyArray<T>} = {Array<T>}
+                               ^^^^^^^^^^^^^^^^ [1]
+   opaque_consumer.js:54:8
+   54| box as Array<number>; // ERROR
+              ^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:55:1
+
+Cannot cast array literal to `Box<number>` because array literal [1] is incompatible with `Box<number>` [2].
+[incompatible-type]
+
+   opaque_consumer.js:55:1
+   55| [1] as Box<number>; // ERROR
+       ^^^ [1]
+
+References:
+   opaque.js:55:12
+   55|  * @opaque Box extends {ReadonlyArray<T>} = {Array<T>}
+                  ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- opaque_consumer.js:59:28
+
+Cannot instantiate `Handle` because in type argument `K`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   opaque_consumer.js:59:28
+   59| declare const badH: Handle<number>; // ERROR
+                                  ^^^^^^ [1]
+
+References:
+   opaque.js:68:15
+   68|  * @template {string} K
+                     ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:64:1
+
+Cannot cast `'x'` to `CjsOpaque` because `"x"` [1] is incompatible with `CjsOpaque` [2]. [incompatible-type]
+
+   opaque_consumer.js:64:1
+   64| 'x' as CjsOpaque; // ERROR
+       ^^^ [1]
+
+References:
+   cjs_provider.js:13:13
+   13| /** @opaque CjsOpaque extends {string} = {string} */
+                   ^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_consumer.js:68:1
+
+Cannot cast `'x'` to `DocOpaque` because `"x"` [1] is incompatible with `DocOpaque` [2]. [incompatible-type]
+
+   opaque_consumer.js:68:1
+   68| 'x' as DocOpaque; // ERROR
+       ^^^ [1]
+
+References:
+   opaque_docblock.js:4:12
+    4|  * @opaque DocOpaque extends {string}
+                  ^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_docblock.js:7:36
+
+Cannot assign `'a'` to `docblockOpaqueTyped` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   opaque_docblock.js:7:36
+   7| export const docblockOpaqueTyped = 'a'; // ERROR
+                                         ^^^ [1]
+
+References:
+   opaque_docblock.js:5:11
+   5|  * @type {number}
+                ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ opaque_docblock.js:11:1
+
+Cannot cast `'a'` to `DocOpaque` because `"a"` [1] is incompatible with `DocOpaque` [2]. [incompatible-type]
+
+   opaque_docblock.js:11:1
+   11| 'a' as DocOpaque; // ERROR
+       ^^^ [1]
+
+References:
+   opaque_docblock.js:4:12
+    4|  * @opaque DocOpaque extends {string}
+                  ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ readonly.js:42:10
@@ -2981,6 +3535,14 @@ References:
    ts_ignored.ts:16:12
    16| const bad: string = x; // ERROR
                   ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- ts_ignored.ts:30:18
+
+Cannot resolve name `IgnoredTsOpaque`. [cannot-resolve-name]
+
+   30| declare const o: IgnoredTsOpaque; // ERROR: @opaque ignored in .ts files
+                        ^^^^^^^^^^^^^^^
 
 
 Error ----------------------------------------------------------------------------------------- typedef_consumer.js:3:26
@@ -3472,4 +4034,4 @@ References:
 
 
 
-Found 244 errors
+Found 287 errors

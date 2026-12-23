@@ -238,6 +238,45 @@ Key `@typedef` and `@template` rules:
 - **Template parameters**: `@template` attaches only to the next `@typedef` in the same comment (for generic functions, write `<T>(...) => ...` inside `@type`). Multiple parameters can be comma-separated (`@template A, B`). A `{Constraint}` bounds the first parameter of that `@template` tag, `[T=Default]` sets a default type, and `in` / `out` variance modifiers are supported (put the modifier inside the brackets when combining with a default, e.g. `@template [out T=number]`).
 - **Forward references**: Like `type` aliases, `@typedef` names can be referenced earlier in the same scope.
 
+## Opaque Types with `@opaque` {#toc-opaque}
+
+Flow also supports a Flow-specific `@opaque` JSDoc tag to declare [opaque type aliases](./opaque-types.md) in `@check-jsdoc` files:
+
+```
+@opaque Name [super {Lower}] [extends {Upper}] [= {Impl}]
+```
+
+- With `= {Impl}`, `@opaque` declares an `opaque type` that is transparent inside the defining file and opaque outside.
+- Without `= {Impl}`, `@opaque` declares an ambient `declare opaque type` that is opaque everywhere, including inside the defining file.
+- Like `@typedef`, a top-level `@opaque` is automatically exported, a block-scoped `@opaque` is local to that block, and `@template` tags directly above `@opaque` in the same comment declare its type parameters.
+
+```js flow-check
+// @check-jsdoc
+
+/** @opaque UserID extends {string} = {string} */
+/** @type {(s: string) => UserID} */
+export function makeUserID(s) {
+  return s; // OK: transparent inside defining file
+}
+
+/** @opaque Token extends {string} */
+/** @type {(t: Token) => string} */
+export function readToken(t) {
+  return t; // OK: Token extends string
+}
+/** @type {Token} */
+const badToken = 'raw'; // ERROR: ambient @opaque has no implementation type
+
+/**
+ * @template T
+ * @opaque Box extends {ReadonlyArray<T>} = {Array<T>}
+ */
+/** @type {<T>(items: Array<T>) => Box<T>} */
+export function makeBox(items) {
+  return items; // OK
+}
+```
+
 ## Class Interfaces with `@implements` {#toc-implements}
 
 Use `@implements {Interface}` (or `@implements Interface`) on a class declaration, `export default class`, `const C = class {}`, `module.exports = class {}`, or an object property holding a class expression to check that the class implements an interface (matching TypeScript's `@implements` tag):
@@ -363,7 +402,7 @@ Flow also accepts common JSDoc and Closure Compiler type forms inside `{...}`:
 
 ## Limitations {#toc-limitations}
 
-- **Unsupported tags**: Only `@type`, `@typedef`, and `@template` are type-checked. Tags such as `@param`, `@returns`, `@property`/`@prop`, `@callback`, and `@import` are not checked. Use a function `@type` instead of `@param`/`@returns`, an inline object type in `@typedef` instead of `@property`, and inline `import('./mod').T` instead of `@import`.
+- **Unsupported tags**: Only `@type`, `@typedef`, `@opaque`, `@template`, `@implements`, and `@readonly` are type-checked. Tags such as `@param`, `@returns`, `@property`/`@prop`, `@callback`, and `@import` are not checked. Use a function `@type` instead of `@param`/`@returns`, an inline object type in `@typedef` instead of `@property`, and inline `import('./mod').T` instead of `@import`.
 - **No parenthesized casts**: `/** @type {T} */ (expr)` is not supported. Annotate a variable or property declaration instead.
 - **No `@type {const}` assertions**: `@type {const}` does not narrow values like `as const`.
 - **No dotted `@typedef` names**: Names such as `@typedef {number} NS.Member` are not declared.

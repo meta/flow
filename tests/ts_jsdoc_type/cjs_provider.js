@@ -10,3 +10,4 @@ exports.foo = 1;
 exports.bar = (x) => numToStr(x);
 
 /** @typedef {number} CjsNum */
+/** @opaque CjsOpaque extends {string} = {string} */
