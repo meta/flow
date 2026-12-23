@@ -4,22 +4,29 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @format
  */
 
 import getFlowMeta from './initialized-flow-provider.mjs';
 
-/*:: type UnwrapPromise<T> = T extends Promise<infer V> ? V : T */
+/**
+ * @template T
+ * @typedef {T extends Promise<infer V> ? V : T} UnwrapPromise
+ */
 
-const parseOptions = (rest /*: string */) /*: {[key: string]: boolean} */ => {
-  const options /*: {[key: string]: boolean} */ = {};
+/** @type {(rest: string) => {[key: string]: boolean}} */
+const parseOptions = rest => {
+  /** @type {{[key: string]: boolean}} */
+  const options = {};
   for (const tok of rest.split(/\s+/).filter(Boolean)) {
     if (tok === 'first-error') options.firstErrorOnly = true;
   }
   return options;
 };
 
-const matchNode = (node /*: any */) /*: {[key: string]: boolean} | null */ => {
+/** @type {(node: any) => {[key: string]: boolean} | null} */
+const matchNode = node => {
   if (node.type !== 'code') return null;
   const meta = node.meta || '';
   if (meta === 'flow-check') return {};
@@ -28,8 +35,8 @@ const matchNode = (node /*: any */) /*: {[key: string]: boolean} | null */ => {
 };
 
 const transformNode = async (
-  node /*: any */,
-  options /*: {[key: string]: boolean} */,
+  /** @type {any} */ node,
+  /** @type {{[key: string]: boolean}} */ options,
 ) => [
   {
     type: 'code',
@@ -39,10 +46,10 @@ const transformNode = async (
   },
 ];
 
-export default () /*: any */ => {
-  const transformer = async (
-    node /*: any */,
-  ) /*: Promise<UnwrapPromise<ReturnType<typeof transformNode>> | null> */ => {
+/** @type {() => any} */
+export default () => {
+  /** @type {(node: any) => Promise<UnwrapPromise<ReturnType<typeof transformNode>> | null>} */
+  const transformer = async node => {
     const options = matchNode(node);
     if (options != null) {
       return transformNode(node, options);

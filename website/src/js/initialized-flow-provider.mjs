@@ -4,53 +4,64 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @format
  */
 
 import {spawn} from 'child_process';
 
-/*::
-type CheckContentsLocation = {
-  start: {line: number, column: number},
-  end: {line: number, column: number},
-};
+/**
+ * @typedef {{
+ *   start: {line: number, column: number},
+ *   end: {line: number, column: number},
+ * }} CheckContentsLocation
+ */
 
-type CheckContentsMessage = {
-  descr: string,
-  loc: CheckContentsLocation,
-};
+/**
+ * @typedef {{
+ *   descr: string,
+ *   loc: CheckContentsLocation,
+ * }} CheckContentsMessage
+ */
 
-type CheckContentsExtraMessage = {
-  descr: string,
-  loc?: CheckContentsLocation,
-};
+/**
+ * @typedef {{
+ *   descr: string,
+ *   loc?: CheckContentsLocation,
+ * }} CheckContentsExtraMessage
+ */
 
-type CheckContentsInfoTree = {
-  message: Array<CheckContentsExtraMessage>,
-  children?: Array<CheckContentsInfoTree>,
-};
+/**
+ * @typedef {{
+ *   message: Array<CheckContentsExtraMessage>,
+ *   children?: Array<CheckContentsInfoTree>,
+ * }} CheckContentsInfoTree
+ */
 
-type CheckContentsResult = {
-  errors: Array<{
-    message: Array<CheckContentsMessage>,
-    extra?: Array<CheckContentsInfoTree>,
-    error_codes: ?Array<string>,
-  }>,
-};
+/**
+ * @typedef {{
+ *   errors: Array<{
+ *     message: Array<CheckContentsMessage>,
+ *     extra?: Array<CheckContentsInfoTree>,
+ *     error_codes: Array<string> | null | undefined,
+ *   }>,
+ * }} CheckContentsResult
+ */
 
-type ReferenceLocation = {
-  line: number,
-  column: number,
-};
-*/
+/**
+ * @typedef {{
+ *   line: number,
+ *   column: number,
+ * }} ReferenceLocation
+ */
 
 const MAX_UNRESOLVED_CHECK_CONTENTS = 10;
 let unresolvedCheckContents = 0;
-const checkContentsQueue /*: Array<() => unknown> */ = [];
+/** @type {Array<() => unknown>} */
+const checkContentsQueue = [];
 
-async function checkContents(
-  input /*: string */,
-) /*: Promise<CheckContentsResult> */ {
+/** @type {(input: string) => Promise<CheckContentsResult>} */
+async function checkContents(input) {
   const flowProcess = spawn(process.env.FLOW_BIN_PATH || 'flow', [
     'check-contents',
     '--json',
@@ -65,41 +76,43 @@ async function checkContents(
   return JSON.parse(json);
 }
 
-async function rateLimitedCheckContents(
-  input /*: string */,
-) /*: Promise<CheckContentsResult> */ {
-  return new Promise(
-    /*:: <CheckContentsResult> */ (resolve, reject) => {
-      const run = async () => {
-        unresolvedCheckContents++;
-        try {
-          resolve(await checkContents(input));
-        } catch (error) {
-          reject(error);
-        } finally {
-          unresolvedCheckContents--;
-          const next = checkContentsQueue.shift();
-          if (next != null) {
-            next();
-          }
+/** @type {(input: string) => Promise<CheckContentsResult>} */
+async function rateLimitedCheckContents(input) {
+  return new Promise((resolve, reject) => {
+    const run = async () => {
+      unresolvedCheckContents++;
+      try {
+        resolve(await checkContents(input));
+      } catch (error) {
+        reject(error);
+      } finally {
+        unresolvedCheckContents--;
+        const next = checkContentsQueue.shift();
+        if (next != null) {
+          next();
         }
-      };
-
-      if (unresolvedCheckContents < MAX_UNRESOLVED_CHECK_CONTENTS) {
-        run();
-      } else {
-        checkContentsQueue.push(run);
       }
-    },
-  );
+    };
+
+    if (unresolvedCheckContents < MAX_UNRESOLVED_CHECK_CONTENTS) {
+      run();
+    } else {
+      checkContentsQueue.push(run);
+    }
+  });
 }
 
-function getReferenceLocations(
-  extra /*: ?Array<CheckContentsInfoTree> */,
-) /*: {[key: string]: ReferenceLocation} */ {
-  const referenceLocations /*: {[key: string]: ReferenceLocation} */ = {};
+/**
+ * @type {(
+ *   extra: Array<CheckContentsInfoTree> | null | undefined,
+ * ) => {[key: string]: ReferenceLocation}}
+ */
+function getReferenceLocations(extra) {
+  /** @type {{[key: string]: ReferenceLocation}} */
+  const referenceLocations = {};
 
-  const visitInfoTree = (infoTree /*: CheckContentsInfoTree */) => {
+  /** @type {(infoTree: CheckContentsInfoTree) => void} */
+  const visitInfoTree = infoTree => {
     for (const {descr, loc} of infoTree.message) {
       const match = /^\[(\d+)\]$/.exec(descr);
       if (match != null && loc != null) {
@@ -121,10 +134,13 @@ function getReferenceLocations(
   return referenceLocations;
 }
 
-export default async function getFlowMeta(
-  code /*: string */,
-  options /*: {[key: string]: boolean} */ = {},
-) /*: Promise<string> */ {
+/**
+ * @type {(
+ *   code: string,
+ *   options?: {[key: string]: boolean},
+ * ) => Promise<string>}
+ */
+export default async function getFlowMeta(code, options = {}) {
   if (process.env.NO_INLINE_FLOW_ERRORS) {
     return JSON.stringify({errors: [], options});
   }

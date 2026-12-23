@@ -4,6 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
+ * @check-jsdoc
  * @flow
  * @format
  */
@@ -12,7 +13,8 @@ const {execSync, spawnSync} = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-function getReleases() /*: Array<string> */ {
+/** @type {() => Array<string>} */
+function getReleases() {
   // GitHub API Docs: https://docs.github.com/en/rest/releases/releases
   const authHeader = process.env.GITHUB_TOKEN
     ? `-H "Authorization: Bearer ${process.env.GITHUB_TOKEN}"`
@@ -31,7 +33,8 @@ function getReleases() /*: Array<string> */ {
 
 const CACHE_FILE = '.docusaurus/flow-versions-cache.json';
 
-function getCachedReleases() /*: Array<string> */ {
+/** @type {() => Array<string>} */
+function getCachedReleases() {
   if (!process.env.INCLUDE_PAST_RELEASES) return [];
   if (fs.existsSync(CACHE_FILE)) {
     return JSON.parse(fs.readFileSync(CACHE_FILE).toString());
@@ -43,6 +46,7 @@ function getCachedReleases() /*: Array<string> */ {
   }
 }
 
-const allFlowVersions /*: Array<string> */ = ['master', ...getCachedReleases()];
+/** @type {Array<string>} */
+const allFlowVersions = ['master', ...getCachedReleases()];
 
 module.exports = allFlowVersions;

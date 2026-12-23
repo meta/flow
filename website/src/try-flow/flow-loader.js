@@ -16,7 +16,7 @@ declare function requirejs(
   resolve: (v: any) => void,
 ): void;
 
-const versionCache /*: Map<string, Promise<FlowJs>> */ = new Map();
+const versionCache: Map<string, Promise<FlowJs>> = new Map();
 
 const MASTER_VERSION = 'master';
 const FLOW_RELEASE_VERSION =
