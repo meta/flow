@@ -1139,6 +1139,7 @@ impl GetSpanMut for ClassElement<'_> {
             Self::AccessorProperty(it) => GetSpanMut::span_mut(&mut **it),
             Self::TSIndexSignature(it) => GetSpanMut::span_mut(&mut **it),
             Self::FlowObjectTypeIndexer(it) => GetSpanMut::span_mut(&mut **it),
+            Self::FlowObjectTypeCallProperty(it) => GetSpanMut::span_mut(&mut **it),
         }
     }
 }

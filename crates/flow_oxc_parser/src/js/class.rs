@@ -120,7 +120,12 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             });
             self.error(diagnostics::classes_can_only_extend_single_class(span));
         }
-        let body = self.parse_class_body();
+        let is_declare_class = modifiers.contains_declare();
+        let body = if is_declare_class {
+            self.context_add(Context::Ambient, |p| p.parse_class_body(true))
+        } else {
+            self.parse_class_body(false)
+        };
 
         let allowed = if self.is_ts {
             ModifierKinds::new([ModifierKind::Declare, ModifierKind::Abstract])
@@ -245,7 +250,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         extends
     }
 
-    fn parse_class_body(&mut self) -> ArenaBox<'a, ClassBody<'a>> {
+    fn parse_class_body(&mut self, is_declare_class: bool) -> ArenaBox<'a, ClassBody<'a>> {
         let start = self.cur_start();
         let class_elements = self.context_remove(Context::Decorator, |p| {
             p.parse_normal_list_breakable(Kind::LCurly, Kind::RCurly, |p| {
@@ -256,14 +261,14 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                         return None;
                     }
                 }
-                Some(Self::parse_class_element(p))
+                Some(p.parse_class_element(is_declare_class))
             })
         });
         ClassBody::boxed(self.end_span(start), class_elements, self)
     }
 
-    fn parse_class_element(&mut self) -> ClassElement<'a> {
-        let elem = self.parse_class_element_impl();
+    fn parse_class_element(&mut self, is_declare_class: bool) -> ClassElement<'a> {
+        let elem = self.parse_class_element_impl(is_declare_class);
         if let ClassElement::MethodDefinition(def) = &elem
             && !def.decorators.is_empty()
         {
@@ -280,7 +285,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         elem
     }
 
-    fn parse_class_element_impl(&mut self) -> ClassElement<'a> {
+    fn parse_class_element_impl(&mut self, is_declare_class: bool) -> ClassElement<'a> {
         fn verify_class_element_modifiers<C: Config>(
             parser: &mut ParserImpl<'_, C>,
             modifiers: &Modifiers,
@@ -325,6 +330,34 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 diagnostics::modifiers_cannot_appear_here,
             );
             return self.parse_class_static_block(start);
+        }
+
+        // Flow `declare class` call properties:
+        // `(...): R`, `<T>(...): R`, `static (...): R`, `static <T>(...): R`
+        if self.source_type.is_flow() && is_declare_class {
+            if matches!(self.cur_kind(), Kind::LParen | Kind::LAngle) {
+                self.report_decorators_not_valid_here(decorators);
+                self.verify_modifiers(
+                    &modifiers,
+                    ModifierKinds::none(),
+                    false,
+                    diagnostics::modifiers_cannot_appear_here,
+                );
+                return ClassElement::FlowObjectTypeCallProperty(
+                    self.parse_flow_call_property(start, false),
+                );
+            }
+            if modifiers.kinds() == ModifierKinds::none()
+                && self.at(Kind::Static)
+                && !self.cur_token().escaped()
+                && matches!(self.lexer.peek_token().kind(), Kind::LParen | Kind::LAngle)
+            {
+                self.report_decorators_not_valid_here(decorators);
+                self.bump_any(); // `static`
+                return ClassElement::FlowObjectTypeCallProperty(
+                    self.parse_flow_call_property(start, true),
+                );
+            }
         }
 
         let r#abstract = modifiers.contains(ModifierKind::Abstract);

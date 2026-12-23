@@ -2003,7 +2003,7 @@ export type FunctionType = 'FunctionDeclaration' | 'FunctionExpression' | 'TSDec
 
 export type ClassType = 'ClassDeclaration' | 'ClassExpression' | 'FlowRecordDeclaration';
 
-export type ClassElement = StaticBlock | MethodDefinition | PropertyDefinition | AccessorProperty | TSIndexSignature | FlowObjectTypeIndexer;
+export type ClassElement = StaticBlock | MethodDefinition | PropertyDefinition | AccessorProperty | TSIndexSignature | FlowObjectTypeIndexer | FlowObjectTypeCallProperty;
 
 export type MethodDefinitionType = 'MethodDefinition' | 'TSAbstractMethodDefinition';
 

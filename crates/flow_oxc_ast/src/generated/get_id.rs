@@ -5580,6 +5580,7 @@ impl ClassElement<'_> {
             Self::AccessorProperty(it) => it.node_id(),
             Self::TSIndexSignature(it) => it.node_id(),
             Self::FlowObjectTypeIndexer(it) => it.node_id(),
+            Self::FlowObjectTypeCallProperty(it) => it.node_id(),
         }
     }
     /// Set [`NodeId`] of [`ClassElement`].
@@ -5593,6 +5594,7 @@ impl ClassElement<'_> {
             Self::AccessorProperty(it) => it.set_node_id(node_id),
             Self::TSIndexSignature(it) => it.set_node_id(node_id),
             Self::FlowObjectTypeIndexer(it) => it.set_node_id(node_id),
+            Self::FlowObjectTypeCallProperty(it) => it.set_node_id(node_id),
         }
     }
 }

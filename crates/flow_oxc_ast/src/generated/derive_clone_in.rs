@@ -2678,6 +2678,9 @@ impl<'new_alloc> CloneIn<'new_alloc> for ClassElement<'_> {
             Self::FlowObjectTypeIndexer(it) => ClassElement::FlowObjectTypeIndexer(
                 CloneIn::clone_in_impl(it, with_semantic_ids, allocator),
             ),
+            Self::FlowObjectTypeCallProperty(it) => ClassElement::FlowObjectTypeCallProperty(
+                CloneIn::clone_in_impl(it, with_semantic_ids, allocator),
+            ),
         }
     }
 }

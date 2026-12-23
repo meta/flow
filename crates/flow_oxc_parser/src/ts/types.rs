@@ -1816,7 +1816,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         ))
     }
 
-    fn parse_return_type(&mut self, separator: Kind) -> TSType<'a> {
+    pub(crate) fn parse_return_type(&mut self, separator: Kind) -> TSType<'a> {
         self.expect(separator);
         self.context_remove(
             Context::DisallowConditionalTypes | Context::Await | Context::Yield,

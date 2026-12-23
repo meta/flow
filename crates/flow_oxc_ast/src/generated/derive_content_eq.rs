@@ -1326,6 +1326,9 @@ impl ContentEq for ClassElement<'_> {
             (Self::AccessorProperty(a), Self::AccessorProperty(b)) => a.content_eq(b),
             (Self::TSIndexSignature(a), Self::TSIndexSignature(b)) => a.content_eq(b),
             (Self::FlowObjectTypeIndexer(a), Self::FlowObjectTypeIndexer(b)) => a.content_eq(b),
+            (Self::FlowObjectTypeCallProperty(a), Self::FlowObjectTypeCallProperty(b)) => {
+                a.content_eq(b)
+            }
             _ => false,
         }
     }

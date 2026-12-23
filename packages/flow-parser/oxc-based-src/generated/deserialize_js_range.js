@@ -4644,6 +4644,7 @@ function deserializeClassElement(pos) {
     case 3: return deserializeBoxAccessorProperty(pos + 4);
     case 4: return deserializeBoxTSIndexSignature(pos + 4);
     case 5: return deserializeBoxFlowObjectTypeIndexer(pos + 4);
+    case 6: return deserializeBoxFlowObjectTypeCallProperty(pos + 4);
     default: throw new Error('Unexpected discriminant ' + uint8[pos] + ' for ClassElement');
   }
 }

@@ -150,6 +150,35 @@ impl<'a> Converter<'a> {
             oxc::ClassElement::FlowObjectTypeIndexer(idx) => {
                 class::BodyElement::IndexSignature(self.convert_flow_indexer(idx))
             }
+            oxc::ClassElement::FlowObjectTypeCallProperty(call) => {
+                // Only valid in `declare class` (converted in `convert_ambient_class_element`);
+                // emit a synthetic property placeholder if encountered on a non-ambient class.
+                let loc = self.spans.loc(call.span);
+                let fn_loc = self.spans.loc(call.value.span);
+                class::BodyElement::Property(class::Property {
+                    loc: loc.dupe(),
+                    key: expr::object::Key::Identifier(literal::make_identifier(
+                        self.spans.point_loc(call.span.start),
+                        "",
+                    )),
+                    value: class::property::Value::Uninitialized,
+                    annot: types::AnnotationOrHint::Available(types::Annotation {
+                        loc: fn_loc.dupe(),
+                        annotation: types::Type::new(types::TypeInner::Function {
+                            loc: fn_loc,
+                            inner: Arc::new(self.convert_flow_function_type(&call.value)),
+                        }),
+                    }),
+                    static_: call.r#static,
+                    override_: false,
+                    optional: false,
+                    definite: false,
+                    variance: None,
+                    ts_accessibility: None,
+                    decorators: Arc::from([]),
+                    comments: None,
+                })
+            }
         }
     }
 

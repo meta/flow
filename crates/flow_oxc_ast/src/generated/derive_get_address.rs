@@ -569,6 +569,7 @@ impl GetAddress for ClassElement<'_> {
             Self::AccessorProperty(it) => GetAddress::address(it),
             Self::TSIndexSignature(it) => GetAddress::address(it),
             Self::FlowObjectTypeIndexer(it) => GetAddress::address(it),
+            Self::FlowObjectTypeCallProperty(it) => GetAddress::address(it),
         }
     }
 }

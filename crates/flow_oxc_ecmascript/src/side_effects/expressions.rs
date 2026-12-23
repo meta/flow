@@ -429,7 +429,9 @@ impl<'a> MayHaveSideEffects<'a> for ClassElement<'a> {
                         .as_ref()
                         .is_some_and(|init| init.may_have_side_effects(ctx))
             }
-            ClassElement::TSIndexSignature(_) | ClassElement::FlowObjectTypeIndexer(_) => false,
+            ClassElement::TSIndexSignature(_)
+            | ClassElement::FlowObjectTypeIndexer(_)
+            | ClassElement::FlowObjectTypeCallProperty(_) => false,
         }
     }
 }

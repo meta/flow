@@ -16,7 +16,8 @@ impl PrivateBoundIdentifiers for ClassElement<'_> {
         match self {
             ClassElement::StaticBlock(_)
             | ClassElement::TSIndexSignature(_)
-            | ClassElement::FlowObjectTypeIndexer(_) => None,
+            | ClassElement::FlowObjectTypeIndexer(_)
+            | ClassElement::FlowObjectTypeCallProperty(_) => None,
             ClassElement::MethodDefinition(def) => def.private_bound_identifiers(),
             ClassElement::PropertyDefinition(def) => def.private_bound_identifiers(),
             ClassElement::AccessorProperty(def) => def.private_bound_identifiers(),

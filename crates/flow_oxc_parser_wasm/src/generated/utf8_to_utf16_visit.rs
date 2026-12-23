@@ -481,6 +481,7 @@ fn visit_ClassElement(node: &mut ClassElement<'_>, converter: &mut Utf8ToUtf16Co
         ClassElement::AccessorProperty(it) => { visit_AccessorProperty(it, converter); }
         ClassElement::TSIndexSignature(it) => { visit_TSIndexSignature(it, converter); }
         ClassElement::FlowObjectTypeIndexer(it) => { visit_FlowObjectTypeIndexer(it, converter); }
+        ClassElement::FlowObjectTypeCallProperty(it) => { visit_FlowObjectTypeCallProperty(it, converter); }
     }
 }
 

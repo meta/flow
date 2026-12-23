@@ -282,6 +282,10 @@ class ClassVisitor extends Visitor {
     this.visitType(node);
   }
 
+  FlowObjectTypeCallProperty(node: ESNode): void {
+    this.visitType(node);
+  }
+
   StaticBlock(node: StaticBlock): void {
     this.visitStaticBlock(node);
   }

@@ -1140,6 +1140,7 @@ impl GetSpan for ClassElement<'_> {
             Self::AccessorProperty(it) => GetSpan::span(&**it),
             Self::TSIndexSignature(it) => GetSpan::span(&**it),
             Self::FlowObjectTypeIndexer(it) => GetSpan::span(&**it),
+            Self::FlowObjectTypeCallProperty(it) => GetSpan::span(&**it),
         }
     }
 }

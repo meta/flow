@@ -180,7 +180,8 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 ))
             }
             flow_ast::ClassElement::TSIndexSignature(_)
-            | flow_ast::ClassElement::FlowObjectTypeIndexer(_) => None,
+            | flow_ast::ClassElement::FlowObjectTypeIndexer(_)
+            | flow_ast::ClassElement::FlowObjectTypeCallProperty(_) => None,
         }
     }
 }

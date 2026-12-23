@@ -7,6 +7,7 @@
 
 //! Flow extensions to the TypeScript type grammar.
 
+use flow_oxc_allocator::ArenaBox;
 use flow_oxc_allocator::ArenaVec;
 use flow_oxc_ast::ast::*;
 use flow_oxc_span::Span;
@@ -231,6 +232,88 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             None,
             self,
         ))
+    }
+
+    pub(crate) fn parse_flow_call_property(
+        &mut self,
+        start: u32,
+        r#static: bool,
+    ) -> ArenaBox<'a, FlowObjectTypeCallProperty<'a>> {
+        let fn_start = self.cur_start();
+        let type_parameters = self.parse_ts_type_parameters();
+        self.expect(Kind::LParen);
+        let mut this_param = None;
+        let mut params = ArenaVec::new_in(self);
+        let mut rest = None;
+        while !self.at(Kind::RParen) && !self.has_fatal_error() {
+            if this_param.is_none()
+                && params.is_empty()
+                && self.at(Kind::This)
+                && self.lexer.peek_token().kind() == Kind::Colon
+            {
+                let tp_start = self.cur_start();
+                let this_span = self.cur_token().span();
+                self.bump_any(); // `this`
+                let type_annotation = self.parse_ts_type_annotation();
+                this_param = Some(TSThisParameter::boxed(
+                    self.end_span(tp_start),
+                    this_span,
+                    type_annotation,
+                    self,
+                ));
+            } else if self.at(Kind::Dot3) {
+                let p_start = self.cur_start();
+                self.bump_any(); // `...`
+                let param = self.parse_flow_call_property_param(p_start);
+                rest = Some(self.alloc(param));
+                self.bump(Kind::Comma);
+                break;
+            } else {
+                let p_start = self.cur_start();
+                params.push(self.parse_flow_call_property_param(p_start));
+            }
+            if !self.eat(Kind::Comma) {
+                break;
+            }
+        }
+        self.expect(Kind::RParen);
+        let return_type = self.parse_return_type(Kind::Colon);
+        let fn_span = self.end_span(fn_start);
+        self.parse_type_member_semicolon();
+        let value = FlowFunctionType::boxed(
+            fn_span,
+            type_parameters,
+            this_param,
+            params,
+            rest,
+            return_type,
+            false,
+            self,
+        );
+        FlowObjectTypeCallProperty::boxed(self.end_span(start), value, r#static, self)
+    }
+
+    fn parse_flow_call_property_param(&mut self, start: u32) -> FlowFunctionTypeParameter<'a> {
+        let is_labeled = self.cur_kind().is_identifier_name()
+            && self.lookahead(|p| {
+                p.bump_any();
+                p.bump(Kind::Question);
+                p.at(Kind::Colon)
+            });
+        if is_labeled {
+            let is_this = self.at(Kind::This);
+            let name = self.parse_identifier_name();
+            if is_this {
+                self.error(crate::diagnostics::unexpected_token(name.span));
+            }
+            let optional = self.eat(Kind::Question);
+            self.expect(Kind::Colon);
+            let ty = self.parse_ts_type();
+            FlowFunctionTypeParameter::new(self.end_span(start), Some(name), ty, optional, self)
+        } else {
+            let ty = self.parse_ts_type();
+            FlowFunctionTypeParameter::new(self.end_span(start), None, ty, false, self)
+        }
     }
 
     pub(crate) fn parse_flow_tuple_type(

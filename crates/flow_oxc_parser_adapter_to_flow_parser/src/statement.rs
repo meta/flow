@@ -710,6 +710,18 @@ impl<'a> Converter<'a> {
             oxc::ClassElement::FlowObjectTypeIndexer(idx) => Some(
                 types::object::Property::Indexer(self.convert_flow_indexer(idx)),
             ),
+            oxc::ClassElement::FlowObjectTypeCallProperty(call) => {
+                let loc = self.spans.loc(call.span);
+                let fn_loc = self.spans.loc(call.value.span);
+                Some(types::object::Property::CallProperty(
+                    types::object::CallProperty {
+                        loc,
+                        value: (fn_loc, self.convert_flow_function_type(&call.value)),
+                        static_: call.r#static,
+                        comments: None,
+                    },
+                ))
+            }
             oxc::ClassElement::AccessorProperty(_) | oxc::ClassElement::StaticBlock(_) => None,
         }
     }

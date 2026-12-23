@@ -2344,6 +2344,8 @@ pub enum ClassElement<'a> {
     TSIndexSignature(Box<'a, TSIndexSignature<'a>>) = 4,
     /// Flow indexer, e.g. `[string]: number`
     FlowObjectTypeIndexer(Box<'a, FlowObjectTypeIndexer<'a>>) = 5,
+    /// Flow call property, e.g. `(x: number): string` or `static (x: number): string`
+    FlowObjectTypeCallProperty(Box<'a, FlowObjectTypeCallProperty<'a>>) = 6,
 }
 
 #[ast(visit)]

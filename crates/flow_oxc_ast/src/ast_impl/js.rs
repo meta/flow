@@ -1938,6 +1938,7 @@ impl<'a> ClassElement<'a> {
             Self::PropertyDefinition(def) => def.r#static,
             Self::AccessorProperty(def) => def.r#static,
             Self::FlowObjectTypeIndexer(indexer) => indexer.r#static,
+            Self::FlowObjectTypeCallProperty(call) => call.r#static,
         }
     }
 
@@ -1961,7 +1962,8 @@ impl<'a> ClassElement<'a> {
             Self::StaticBlock(_)
             | Self::TSIndexSignature(_)
             | Self::AccessorProperty(_)
-            | Self::FlowObjectTypeIndexer(_) => None,
+            | Self::FlowObjectTypeIndexer(_)
+            | Self::FlowObjectTypeCallProperty(_) => None,
             Self::MethodDefinition(def) => def.accessibility,
             Self::PropertyDefinition(def) => def.accessibility,
         }
@@ -1975,7 +1977,8 @@ impl<'a> ClassElement<'a> {
             | Self::StaticBlock(_)
             | Self::PropertyDefinition(_)
             | Self::AccessorProperty(_)
-            | Self::FlowObjectTypeIndexer(_) => None,
+            | Self::FlowObjectTypeIndexer(_)
+            | Self::FlowObjectTypeCallProperty(_) => None,
             Self::MethodDefinition(def) => Some(def.kind),
         }
     }
@@ -1985,9 +1988,10 @@ impl<'a> ClassElement<'a> {
     /// This is either the name of the method, property name, or accessor name.
     pub fn property_key(&self) -> Option<&PropertyKey<'a>> {
         match self {
-            Self::TSIndexSignature(_) | Self::StaticBlock(_) | Self::FlowObjectTypeIndexer(_) => {
-                None
-            }
+            Self::TSIndexSignature(_)
+            | Self::StaticBlock(_)
+            | Self::FlowObjectTypeIndexer(_)
+            | Self::FlowObjectTypeCallProperty(_) => None,
             Self::MethodDefinition(def) => Some(&def.key),
             Self::PropertyDefinition(def) => Some(&def.key),
             Self::AccessorProperty(def) => Some(&def.key),
@@ -1998,9 +2002,10 @@ impl<'a> ClassElement<'a> {
     /// computed members that use literals.
     pub fn static_name(&self) -> Option<StaticPropertyName<'a>> {
         match self {
-            Self::TSIndexSignature(_) | Self::StaticBlock(_) | Self::FlowObjectTypeIndexer(_) => {
-                None
-            }
+            Self::TSIndexSignature(_)
+            | Self::StaticBlock(_)
+            | Self::FlowObjectTypeIndexer(_)
+            | Self::FlowObjectTypeCallProperty(_) => None,
             Self::MethodDefinition(def) => def.key.static_name(),
             Self::PropertyDefinition(def) => def.key.static_name(),
             Self::AccessorProperty(def) => def.key.static_name(),
@@ -2023,7 +2028,8 @@ impl<'a> ClassElement<'a> {
             | Self::StaticBlock(_)
             | Self::AccessorProperty(_)
             | Self::TSIndexSignature(_)
-            | Self::FlowObjectTypeIndexer(_) => false,
+            | Self::FlowObjectTypeIndexer(_)
+            | Self::FlowObjectTypeCallProperty(_) => false,
             Self::MethodDefinition(method) => method.value.body.is_none(),
         }
     }
@@ -2032,7 +2038,9 @@ impl<'a> ClassElement<'a> {
     /// abstract properties, function overload signatures, or `declare`.
     pub fn is_typescript_syntax(&self) -> bool {
         match self {
-            Self::TSIndexSignature(_) | Self::FlowObjectTypeIndexer(_) => true,
+            Self::TSIndexSignature(_)
+            | Self::FlowObjectTypeIndexer(_)
+            | Self::FlowObjectTypeCallProperty(_) => true,
             Self::MethodDefinition(method) => method.value.is_typescript_syntax(),
             Self::PropertyDefinition(property) => {
                 property.r#type == PropertyDefinitionType::TSAbstractPropertyDefinition
@@ -2048,9 +2056,10 @@ impl<'a> ClassElement<'a> {
             Self::MethodDefinition(method) => !method.decorators.is_empty(),
             Self::PropertyDefinition(property) => !property.decorators.is_empty(),
             Self::AccessorProperty(property) => !property.decorators.is_empty(),
-            Self::StaticBlock(_) | Self::TSIndexSignature(_) | Self::FlowObjectTypeIndexer(_) => {
-                false
-            }
+            Self::StaticBlock(_)
+            | Self::TSIndexSignature(_)
+            | Self::FlowObjectTypeIndexer(_)
+            | Self::FlowObjectTypeCallProperty(_) => false,
         }
     }
 
@@ -2067,9 +2076,10 @@ impl<'a> ClassElement<'a> {
             Self::MethodDefinition(method) => method.r#type.is_abstract(),
             Self::AccessorProperty(accessor) => accessor.r#type.is_abstract(),
             Self::PropertyDefinition(property) => property.r#type.is_abstract(),
-            Self::StaticBlock(_) | Self::TSIndexSignature(_) | Self::FlowObjectTypeIndexer(_) => {
-                false
-            }
+            Self::StaticBlock(_)
+            | Self::TSIndexSignature(_)
+            | Self::FlowObjectTypeIndexer(_)
+            | Self::FlowObjectTypeCallProperty(_) => false,
         }
     }
 }

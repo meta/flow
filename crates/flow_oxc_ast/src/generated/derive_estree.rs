@@ -1618,6 +1618,7 @@ impl ESTree for ClassElement<'_> {
             Self::AccessorProperty(it) => it.serialize(serializer),
             Self::TSIndexSignature(it) => it.serialize(serializer),
             Self::FlowObjectTypeIndexer(it) => it.serialize(serializer),
+            Self::FlowObjectTypeCallProperty(it) => it.serialize(serializer),
         }
     }
 }

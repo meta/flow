@@ -405,4 +405,110 @@ mod tests {
             panic!("expected string literal");
         }
     }
+
+    #[test]
+    fn declare_class_call_properties() {
+        let src = r#"
+declare class C {
+  (...text: string[]): string;
+  static (options?: { a?: number }, offset?: number): string;
+  static <T>(iter: ?Array<T>): C;
+  static m(): void;
+}
+class Runtime {
+  static(x: number): number { return x; }
+}
+"#;
+        let (prog, errs) = parse_program_file(None, test_file("a.js"), Ok(src));
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::DeclareClass { inner: dc, .. } =
+            prog.statements[0].deref()
+        else {
+            panic!("expected DeclareClass");
+        };
+        assert_eq!(dc.body.1.properties.len(), 4);
+        match &dc.body.1.properties[0] {
+            ast::types::object::Property::CallProperty(cp) => {
+                assert!(!cp.static_);
+                assert!(cp.value.1.params.rest.is_some());
+            }
+            other => panic!("expected instance CallProperty, got {other:?}"),
+        }
+        match &dc.body.1.properties[1] {
+            ast::types::object::Property::CallProperty(cp) => {
+                assert!(cp.static_);
+                assert_eq!(cp.value.1.params.params.len(), 2);
+            }
+            other => panic!("expected static CallProperty, got {other:?}"),
+        }
+        match &dc.body.1.properties[2] {
+            ast::types::object::Property::CallProperty(cp) => {
+                assert!(cp.static_);
+                assert!(cp.value.1.tparams.is_some());
+            }
+            other => panic!("expected generic static CallProperty, got {other:?}"),
+        }
+        assert!(matches!(
+            &dc.body.1.properties[3],
+            ast::types::object::Property::NormalProperty(p) if p.static_ && p.method
+        ));
+        // Runtime class method named `static` stays a regular method.
+        let ast::statement::StatementInner::ClassDeclaration { inner: cls, .. } =
+            prog.statements[1].deref()
+        else {
+            panic!("expected ClassDeclaration");
+        };
+        assert!(matches!(
+            &cls.body.body[0],
+            ast::class::BodyElement::Method(m) if !m.static_
+        ));
+
+        // Methods named `static` with modifiers stay normal methods, not call properties.
+        let mod_src = r#"
+declare class M {
+  static static(): void;
+  abstract static(): void;
+  override static(): void;
+}
+"#;
+        let (prog, errs) = parse_program_file(None, test_file("a.js"), Ok(mod_src));
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::DeclareClass { inner: dc, .. } =
+            prog.statements[0].deref()
+        else {
+            panic!("expected DeclareClass");
+        };
+        assert_eq!(dc.body.1.properties.len(), 3);
+        assert!(dc.body.1.properties.iter().all(|p| matches!(
+            p,
+            ast::types::object::Property::NormalProperty(np) if np.method
+        )));
+
+        // Non-`declare` `class` inside Flow `declare module` keeps `static(...)` as a method.
+        let dm_src = "declare module 'm' { class C { static(x: number): void; } }";
+        let (prog, errs) = parse_program_file(None, test_file("a.js"), Ok(dm_src));
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::DeclareModule { inner: dm, .. } =
+            prog.statements[0].deref()
+        else {
+            panic!("expected DeclareModule");
+        };
+        let ast::statement::StatementInner::ClassDeclaration { inner: cls, .. } =
+            dm.body.1.body[0].deref()
+        else {
+            panic!("expected ClassDeclaration");
+        };
+        assert!(matches!(
+            &cls.body.body[0],
+            ast::class::BodyElement::DeclareMethod(m) if !m.static_
+        ));
+        for bad in [
+            "declare class C { (this?: C): void; }",
+            "declare class C { (a: number, this: C): void; }",
+            "declare class C { (...this: Array<C>): void; }",
+        ] {
+            let (_, errs) = parse_program_file(None, test_file("a.js"), Ok(bad));
+            assert!(!errs.is_empty(), "expected error for `{bad}`");
+        }
+    }
 }
