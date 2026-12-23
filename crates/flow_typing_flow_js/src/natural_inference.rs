@@ -22,7 +22,6 @@ use flow_parser::ast::VariableKind;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
 use flow_typing_context::TypingMode;
-use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::type_subst;
 use flow_typing_tvar;
 use flow_typing_type::type_::ArrLiteral;
@@ -252,11 +251,13 @@ fn unique_symbol_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
 }
 
 // Template literals from values generalize to `string`, exactly like string
-// literals.
+// literals. There is no separate const form: keeping the template as-is is
+// already the precise form that `const` type parameters want.
 fn template_literal_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
     match action {
-        SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
-        SingletonAction::KeepAsConst => annot_literal_of_t(&t),
+        SingletonAction::KeepAsIs
+        | SingletonAction::KeepAsChecked
+        | SingletonAction::KeepAsConst => t,
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
             r.dupe().replace_desc(None),
             DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
@@ -389,6 +390,16 @@ fn singleton_map_action(
     }
 }
 
+/// Whether `def` is the type of an annotation that names an object or array. The literal types in
+/// it are not generalized, unlike those in the type of the object or array itself.
+fn is_annotation_of_value(def: &DefT) -> bool {
+    match def.deref() {
+        DefTInner::ArrT(arr) => arr.literal().is_annotation(),
+        DefTInner::ObjT(o) => o.literal.is_annotation(),
+        _ => false,
+    }
+}
+
 // Both LiteralTypeMapper and ConvertLiteralTypeToConstMapper delegate to this.
 fn literal_type_mapper_type_dispatch<'cx>(
     singleton_action: &dyn Fn(&Context<'_>, &ALoc) -> SingletonAction,
@@ -401,6 +412,9 @@ fn literal_type_mapper_type_dispatch<'cx>(
             t: t.dupe(),
             stripped: false,
         },
+        TypeInner::DefT(_, def_t) if is_annotation_of_value(def_t) => {
+            LiteralMapAction::Done(t.dupe())
+        }
         TypeInner::DefT(r, def_t)
             if let DefTInner::ArrT(arr) = def_t.deref()
                 && arr.literal().is_literal() =>
@@ -722,6 +736,7 @@ fn is_literal_type<'cx>(cx: &mut Context<'cx>, seen: &mut BTreeSet<i32>, t: &Typ
                 false
             }
         }
+        TypeInner::DefT(_, def_t) if is_annotation_of_value(def_t) => false,
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::ArrT(arr) => arr.literal().is_literal(),
             DefTInner::ObjT(o) => o.literal.is_literal(),
@@ -837,6 +852,7 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, ()>
                     flow_typing_flow_common::flow_cache::eval::id(cx, x_prime, new_defer_use)
                 }
             }
+            TypeInner::DefT(_, def_t) if is_annotation_of_value(def_t) => t,
             TypeInner::OpenT(_)
             | TypeInner::PlaceholderT(_)
             | TypeInner::DefT(..)
@@ -1282,28 +1298,6 @@ pub fn adjust_unique_symbol_precision<'cx>(
         |_| syntactic_flags.decl == Some(VariableKind::Const),
     );
     t
-}
-
-/// The type of a value of type `t` once its literal types are fixed, so that nothing widens them
-/// later. This is TypeScript's `getRegularTypeOfLiteralType`.
-pub fn fix_literal_type<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
-    if is_generalization_candidate(cx, &t) {
-        convert_literal_type(cx, |_, _| SingletonAction::KeepAsConst, t)
-    } else {
-        t
-    }
-}
-
-/// `fix_literal_type`, for a `t` that is only read when the result is.
-pub fn lazily_fix_literal_type<'cx>(cx: &mut Context<'cx>, reason: Reason, t: Type) -> Type {
-    match t.deref() {
-        TypeInner::OpenT(_) => {
-            flow_js_utils::map_on_resolved_type(cx, reason, false, t, |cx, t| {
-                Ok(fix_literal_type(cx, t))
-            })
-        }
-        _ => fix_literal_type(cx, t),
-    }
 }
 
 pub fn try_generalize<'cx>(

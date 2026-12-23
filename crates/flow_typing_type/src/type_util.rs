@@ -356,6 +356,31 @@ pub fn annot_literal_of_t(t: &Type) -> Type {
     Type::new(TypeInner::DefT(reason.dupe(), DefT::new(literal)))
 }
 
+/// The type of an annotation that names a value of type `t`: natural inference only generalizes the
+/// types of values.
+pub fn annot_of_value_t(t: &Type) -> Type {
+    use crate::type_::DefT;
+    use crate::type_::DefTInner;
+    use crate::type_::ObjType;
+
+    let TypeInner::DefT(reason, def) = t.deref() else {
+        return annot_literal_of_t(t);
+    };
+    let def = match def.deref() {
+        DefTInner::ArrT(arr) => DefTInner::ArrT(Rc::new(
+            arr.as_ref()
+                .clone()
+                .with_literal(arr.literal().annotation(), arr.fresh()),
+        )),
+        DefTInner::ObjT(o) => DefTInner::ObjT(Rc::new(ObjType {
+            literal: o.literal.annotation(),
+            ..o.as_ref().clone()
+        })),
+        _ => return annot_literal_of_t(t),
+    };
+    Type::new(TypeInner::DefT(reason.dupe(), DefT::new(def)))
+}
+
 /// Clears literal status on a top-level object or array type.
 pub fn non_literal_of_t(t: &Type) -> Type {
     use crate::type_::DefT;

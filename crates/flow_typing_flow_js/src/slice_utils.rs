@@ -105,8 +105,6 @@ use flow_typing_type::type_::void;
 use flow_typing_type::type_util;
 use vec1::Vec1;
 
-use crate::natural_inference;
-
 fn sliced_interface_source(inst: &InstType) -> Option<Rc<SlicedInterfaceOrigin>> {
     if let Some(origin) = &inst.sliced_origin {
         return Some(origin.dupe());
@@ -1275,15 +1273,7 @@ pub fn spread_mk_object<'cx>(
             let new_p = property::map_t_with_polarity(
                 p,
                 Polarity::object_literal_polarity(positive_polarity),
-                |t| {
-                    let t = mk_dro(t.dupe());
-                    if positive_polarity {
-                        let reason = type_util::reason_of_t(&t).dupe();
-                        natural_inference::lazily_fix_literal_type(cx, reason, t)
-                    } else {
-                        t
-                    }
-                },
+                |t| mk_dro(t.dupe()),
             );
             let new_p = if !positive_polarity && target.strictness_kind().is_typescript_loose() {
                 match new_p.deref() {

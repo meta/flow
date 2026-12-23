@@ -6244,7 +6244,7 @@ pub mod import_typeof_t_kit {
                     reason,
                     DefT::new(DefTInner::TypeT(
                         TypeTKind::ImportTypeofKind,
-                        type_util::annot_literal_of_t(l),
+                        type_util::annot_of_value_t(l),
                     )),
                 )),
             },
@@ -6253,7 +6253,7 @@ pub mod import_typeof_t_kit {
                 reason,
                 DefT::new(DefTInner::TypeT(
                     TypeTKind::ImportTypeofKind,
-                    type_util::annot_literal_of_t(l),
+                    type_util::annot_of_value_t(l),
                 )),
             )),
         }

@@ -1730,7 +1730,7 @@ pub(super) fn generic_tuple_meta(nominal_type: &NominalType) -> (TypeStrictnessK
             deref!(DefTInner::ArrT(deref!(ArrType::ROArrayAT(deref!(
                 ROArrayATData { literal, .. }
             ))))),
-        )) => *literal,
+        )) => literal.value(),
         _ => ArrLiteral::NonLiteral,
     };
     (strictness_kind, literal)

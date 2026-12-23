@@ -4914,6 +4914,18 @@ pub enum ArrLiteral {
     Expression,
     /// An array literal with a hint.
     LiteralExpression,
+    /// The type of an annotation that names an array, as `typeof` does. It is that of the array,
+    /// except that natural inference does not generalize the types of the elements.
+    Annotation(ArrLiteralOfValue),
+}
+
+/// The `ArrLiteral` of the array that an annotation names.
+#[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ArrLiteralOfValue {
+    NonLiteral,
+    Literal,
+    Expression,
+    LiteralExpression,
 }
 
 impl ArrLiteral {
@@ -4933,24 +4945,52 @@ impl ArrLiteral {
         }
     }
 
-    pub fn is_literal(self) -> bool {
+    pub fn annotation(self) -> Self {
+        ArrLiteral::Annotation(match self {
+            ArrLiteral::NonLiteral => ArrLiteralOfValue::NonLiteral,
+            ArrLiteral::Literal => ArrLiteralOfValue::Literal,
+            ArrLiteral::Expression => ArrLiteralOfValue::Expression,
+            ArrLiteral::LiteralExpression => ArrLiteralOfValue::LiteralExpression,
+            ArrLiteral::Annotation(literal) => literal,
+        })
+    }
+
+    /// The inverse of `annotation`.
+    pub fn value(self) -> Self {
         match self {
-            ArrLiteral::Literal | ArrLiteral::LiteralExpression => true,
-            ArrLiteral::NonLiteral | ArrLiteral::Expression => false,
+            ArrLiteral::Annotation(ArrLiteralOfValue::NonLiteral) => ArrLiteral::NonLiteral,
+            ArrLiteral::Annotation(ArrLiteralOfValue::Literal) => ArrLiteral::Literal,
+            ArrLiteral::Annotation(ArrLiteralOfValue::Expression) => ArrLiteral::Expression,
+            ArrLiteral::Annotation(ArrLiteralOfValue::LiteralExpression) => {
+                ArrLiteral::LiteralExpression
+            }
+            _ => self,
         }
     }
 
+    pub fn is_annotation(self) -> bool {
+        matches!(self, ArrLiteral::Annotation(_))
+    }
+
+    pub fn is_literal(self) -> bool {
+        matches!(
+            self.value(),
+            ArrLiteral::Literal | ArrLiteral::LiteralExpression
+        )
+    }
+
     pub fn is_expression(self) -> bool {
-        match self {
-            ArrLiteral::Expression | ArrLiteral::LiteralExpression => true,
-            ArrLiteral::NonLiteral | ArrLiteral::Literal => false,
-        }
+        matches!(
+            self.value(),
+            ArrLiteral::Expression | ArrLiteral::LiteralExpression
+        )
     }
 
     pub fn non_literal(self) -> Self {
         match self {
             ArrLiteral::NonLiteral | ArrLiteral::Literal => ArrLiteral::NonLiteral,
             ArrLiteral::Expression | ArrLiteral::LiteralExpression => ArrLiteral::Expression,
+            ArrLiteral::Annotation(_) => self.value().non_literal().annotation(),
         }
     }
 }
@@ -5022,6 +5062,19 @@ pub enum ObjLiteral {
     Expression,
     /// An object literal with a hint.
     LiteralExpression,
+    /// The type of an annotation that names an object, as `typeof` does. It is that of the object,
+    /// except that natural inference does not generalize the types of the properties.
+    Annotation(ObjLiteralOfValue),
+}
+
+/// The `ObjLiteral` of the object that an annotation names.
+#[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ObjLiteralOfValue {
+    NonLiteral,
+    Literal,
+    InlineNonLiteral,
+    Expression,
+    LiteralExpression,
 }
 
 impl ObjLiteral {
@@ -5041,22 +5094,53 @@ impl ObjLiteral {
         }
     }
 
-    pub fn is_literal(self) -> bool {
+    pub fn annotation(self) -> Self {
+        ObjLiteral::Annotation(match self {
+            ObjLiteral::NonLiteral => ObjLiteralOfValue::NonLiteral,
+            ObjLiteral::Literal => ObjLiteralOfValue::Literal,
+            ObjLiteral::InlineNonLiteral => ObjLiteralOfValue::InlineNonLiteral,
+            ObjLiteral::Expression => ObjLiteralOfValue::Expression,
+            ObjLiteral::LiteralExpression => ObjLiteralOfValue::LiteralExpression,
+            ObjLiteral::Annotation(literal) => literal,
+        })
+    }
+
+    /// The inverse of `annotation`.
+    pub fn value(self) -> Self {
         match self {
-            ObjLiteral::Literal | ObjLiteral::LiteralExpression => true,
-            ObjLiteral::NonLiteral | ObjLiteral::InlineNonLiteral | ObjLiteral::Expression => false,
+            ObjLiteral::Annotation(ObjLiteralOfValue::NonLiteral) => ObjLiteral::NonLiteral,
+            ObjLiteral::Annotation(ObjLiteralOfValue::Literal) => ObjLiteral::Literal,
+            ObjLiteral::Annotation(ObjLiteralOfValue::InlineNonLiteral) => {
+                ObjLiteral::InlineNonLiteral
+            }
+            ObjLiteral::Annotation(ObjLiteralOfValue::Expression) => ObjLiteral::Expression,
+            ObjLiteral::Annotation(ObjLiteralOfValue::LiteralExpression) => {
+                ObjLiteral::LiteralExpression
+            }
+            _ => self,
         }
+    }
+
+    pub fn is_annotation(self) -> bool {
+        matches!(self, ObjLiteral::Annotation(_))
+    }
+
+    pub fn is_literal(self) -> bool {
+        matches!(
+            self.value(),
+            ObjLiteral::Literal | ObjLiteral::LiteralExpression
+        )
     }
 
     pub fn is_expression(self) -> bool {
-        match self {
-            ObjLiteral::Expression | ObjLiteral::LiteralExpression => true,
-            ObjLiteral::NonLiteral | ObjLiteral::Literal | ObjLiteral::InlineNonLiteral => false,
-        }
+        matches!(
+            self.value(),
+            ObjLiteral::Expression | ObjLiteral::LiteralExpression
+        )
     }
 
     pub fn is_inline(self) -> bool {
-        !matches!(self, ObjLiteral::NonLiteral)
+        !matches!(self.value(), ObjLiteral::NonLiteral)
     }
 
     pub fn non_literal(self) -> Self {
@@ -5064,6 +5148,7 @@ impl ObjLiteral {
             ObjLiteral::NonLiteral => ObjLiteral::NonLiteral,
             ObjLiteral::Literal | ObjLiteral::InlineNonLiteral => ObjLiteral::InlineNonLiteral,
             ObjLiteral::Expression | ObjLiteral::LiteralExpression => ObjLiteral::Expression,
+            ObjLiteral::Annotation(_) => self.value().non_literal().annotation(),
         }
     }
 
@@ -5074,6 +5159,7 @@ impl ObjLiteral {
             | ObjLiteral::InlineNonLiteral
             | ObjLiteral::Expression
             | ObjLiteral::LiteralExpression => ObjLiteral::InlineNonLiteral,
+            ObjLiteral::Annotation(_) => self.value().non_object_literal().annotation(),
         }
     }
 }
