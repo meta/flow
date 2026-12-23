@@ -6,6 +6,7 @@
  */
 
 use std::cell::LazyCell;
+use std::cell::OnceCell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -496,6 +497,7 @@ pub struct ComponentT {
     delayed_forcing_tvars: FlowOrdSet<i32>,
     post_component_tvar_forcing_states: FlowVector<ForcingState<Cx>>,
     active_tvar_forcing_states: Vec<ForcingState<Cx>>,
+    ts_export_cycles: HashMap<FileKey, Vec<ALoc>>,
     /// The this-specializations under way: a class, the `this` it is specialized with, and what
     /// goes on with the instance. Ordered, as the constraint cache is, so that a lookup compares
     /// keys only until they differ.
@@ -630,6 +632,31 @@ pub enum ResolvedRequire {
     /// cannot-resolve-module.
     GlobalLibdefModule(FileKey),
 }
+
+/// The meaning of a TypeScript re-export, without forcing the imported type.
+#[derive(Clone, Dupe)]
+pub enum TsExportKind {
+    Value,
+    Type,
+    TypeOnlyValue,
+    Cyclic(Type),
+}
+
+/// One named edge in a signature that is still being merged.
+pub struct TsReExport {
+    pub loc: ALoc,
+    pub source: Rc<flow_lazy::Lazy<Cx, ResolvedRequire>>,
+    pub remote: FlowSmolStr,
+    pub kind: OnceCell<TsExportKind>,
+}
+
+/// Only classification is available on a back edge, never a partial module.
+pub type TsExportLookup = Rc<
+    dyn Fn(
+        &mut Context<'_>,
+        &FlowSmolStr,
+    ) -> Result<std::ops::ControlFlow<TsExportKind, Rc<TsReExport>>, JobError>,
+>;
 
 struct ContextInner {
     ccx: ComponentId,
@@ -984,6 +1011,7 @@ pub struct Context<'a> {
     /// file whose check forced it, however long the dependency context is cached.
     annot_error_dst: Option<ContextId>,
     validating_post_force_tvars: IntHashSet<i32>,
+    active_ts_exports: HashMap<FileKey, (ContextId, TsExportLookup)>,
 }
 
 /// A [Context] switched to another context until this is dropped.
@@ -1210,6 +1238,7 @@ fn make_ccx() -> ComponentT {
         delayed_forcing_tvars: CACHED_ORD_SET.with(|c| c.clone()),
         post_component_tvar_forcing_states: FlowVector::new(),
         active_tvar_forcing_states: Vec::new(),
+        ts_export_cycles: HashMap::new(),
         active_this_specializations: BTreeSet::new(),
         fully_forced_tvars: IntHashSet::default(),
         validated_cyclic_tvars: IntHashSet::default(),
@@ -1295,6 +1324,7 @@ impl<'a> Context<'a> {
             position,
             annot_error_dst: None,
             validating_post_force_tvars: IntHashSet::default(),
+            active_ts_exports: HashMap::new(),
         }
     }
 
@@ -3478,6 +3508,52 @@ impl<'a> Context<'a> {
 
     pub fn mark_validated_cyclic_tvar(&mut self, id: i32) {
         self.ccx_mut().validated_cyclic_tvars.insert(id);
+    }
+
+    /// Register a named lookup for the duration of this provider's signature merge.
+    pub fn with_ts_exports<R>(
+        &mut self,
+        lookup: TsExportLookup,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let file = self.file().dupe();
+        self.active_ts_exports
+            .insert(file.dupe(), (self.id(), lookup));
+        let result = f(self);
+        self.active_ts_exports.remove(&file);
+        result
+    }
+
+    /// Resolving the provider's full module thunk here would recurse into its own merge.
+    pub fn active_ts_exports(&self, file: &FileKey) -> Option<(ContextId, TsExportLookup)> {
+        self.active_ts_exports.get(file).duped()
+    }
+
+    /// Cache the diagnostic with the signature, not with the first importer to force it.
+    /// The latter might be checking an unrelated file or probing with errors suppressed.
+    pub fn record_ts_export_cycle(&mut self, loc: ALoc) {
+        if let Some(file) = loc.source() {
+            self.ccx_mut()
+                .ts_export_cycles
+                .entry(file.dupe())
+                .or_default()
+                .push(loc);
+        }
+    }
+
+    /// A circular re-export is an error in the provider that declares it.
+    pub fn report_ts_export_cycles(&mut self) {
+        if let Some(locs) = self
+            .find_in_fallbacks(|ccx| ccx.ts_export_cycles.get(self.file()))
+            .cloned()
+        {
+            for loc in locs {
+                self.add_error(error_of_msg(
+                    self.file().dupe(),
+                    ErrorMessage::ETrivialRecursiveDefinition(loc),
+                ));
+            }
+        }
     }
 
     pub fn is_validating_post_force_tvar(&self, id: i32) -> bool {

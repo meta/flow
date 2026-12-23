@@ -1,0 +1,306 @@
+Error --------------------------------------------------------------------------------------------- bridgePair.d.ts:9:17
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   9| export {copy as hop} from './pair'; // ERROR
+                      ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- client.js:4:5
+
+Cannot call `run` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   client.js:4:5
+   4| run('bad'); // ERROR
+          ^^^^^ [1]
+
+References:
+   impl.d.ts:9:32
+   9| export default function run(x: number): string;
+                                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- client.js:5:6
+
+Cannot call `copy` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   client.js:5:6
+   5| copy('bad'); // ERROR
+           ^^^^^ [1]
+
+References:
+   impl.d.ts:9:32
+   9| export default function run(x: number): string;
+                                     ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- client.js:6:21
+
+Cannot assign `copy(...)` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   client.js:6:21
+   6| const bad: number = copy(1); // ERROR
+                          ^^^^^^^
+
+References:
+   impl.d.ts:9:41
+   9| export default function run(x: number): string;
+                                              ^^^^^^ [1]
+   client.js:6:12
+   6| const bad: number = copy(1); // ERROR
+                 ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- client.js:8:27
+
+Cannot assign `again(...)` to `badAlias` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   client.js:8:27
+   8| const badAlias: boolean = again(1); // ERROR
+                                ^^^^^^^^
+
+References:
+   impl.d.ts:9:41
+   9| export default function run(x: number): string;
+                                              ^^^^^^ [1]
+   client.js:8:17
+   8| const badAlias: boolean = again(1); // ERROR
+                      ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- client.js:9:12
+
+Cannot call `runDefault` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   client.js:9:12
+   9| runDefault('bad'); // ERROR
+                 ^^^^^ [1]
+
+References:
+   impl.d.ts:9:32
+   9| export default function run(x: number): string;
+                                     ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- client.js:14:6
+
+Cannot call `back` with `1` bound to `x` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   client.js:14:6
+   14| back(1); // ERROR
+            ^ [1]
+
+References:
+   index.d.ts:28:26
+   28| export function other(x: boolean): number;
+                                ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- client.js:15:23
+
+Cannot assign `viaBridge(...)` to `wrong` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   client.js:15:23
+   15| const wrong: string = viaBridge(true); // ERROR
+                             ^^^^^^^^^^^^^^^
+
+References:
+   index.d.ts:28:36
+   28| export function other(x: boolean): number;
+                                          ^^^^^^ [1]
+   client.js:15:14
+   15| const wrong: string = viaBridge(true); // ERROR
+                    ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- client.js:19:18
+
+Cannot assign `'bad'` to `key` because `"bad"` [1] is incompatible with `Key` [2]. [incompatible-type]
+
+   client.js:19:18
+   19| const key: Key = 'bad'; // ERROR
+                        ^^^^^ [1]
+
+References:
+   index.d.ts:18:18
+   18| export type Id = number;
+                        ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- client.js:20:9
+
+Cannot import the type `Key` as a value. Use `import type` instead. [import-type-as-value]
+
+   20| import {Key as value} from '.'; // ERROR
+               ^^^
+
+
+Error --------------------------------------------------------------------------------------------------- client.js:26:8
+
+Cannot call `helper` with `false` bound to `x` because `false` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   client.js:26:8
+   26| helper(false); // ERROR
+              ^^^^^ [1]
+
+References:
+   impl.d.ts:12:27
+   12| export function helper(x: number): string;
+                                 ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- client.js:27:9
+
+Cannot import the type `helperAlias` as a value. Use `import type` instead. [import-type-as-value]
+
+   27| import {helperAlias} from '.'; // ERROR
+               ^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:21
+
+Cannot assign `copy(...)` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:11:21
+   11| const bad: number = copy(1); // ERROR
+                           ^^^^^^^
+
+References:
+   impl.d.ts:9:41
+    9| export default function run(x: number): string;
+                                               ^^^^^^ [1]
+   consumer.ts:11:12
+   11| const bad: number = copy(1); // ERROR
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.ts:12:5
+
+Cannot call `run` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:12:5
+   12| run('bad'); // ERROR
+           ^^^^^ [1]
+
+References:
+   impl.d.ts:9:32
+    9| export default function run(x: number): string;
+                                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:16
+
+Cannot assign `'bad'` to `id` because `"bad"` [1] is incompatible with `Explicit` [2]. [incompatible-type]
+
+   consumer.ts:13:16
+   13| const id: Id = 'bad'; // ERROR
+                      ^^^^^ [1]
+
+References:
+   index.d.ts:18:18
+   18| export type Id = number;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:18
+
+Cannot assign `'bad'` to `key` because `"bad"` [1] is incompatible with `Explicit` [2]. [incompatible-type]
+
+   consumer.ts:14:18
+   14| const key: Key = 'bad'; // ERROR
+                        ^^^^^ [1]
+
+References:
+   index.d.ts:18:18
+   18| export type Id = number;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.ts:17:1
+
+Cannot use type `Key` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
+
+   consumer.ts:17:1
+   17| Key; // ERROR
+       ^^^
+
+References:
+   consumer.ts:9:24
+    9| import {run, copy, Id, Key, Explicit} from '.';
+                              ^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.ts:23:7
+
+Cannot call `other` with `1` bound to `x` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   consumer.ts:23:7
+   23| other(1); // ERROR
+             ^ [1]
+
+References:
+   cycle.d.ts:10:26
+   10| export function other(x: boolean): number;
+                                ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:24:19
+
+Cannot assign `other(...)` to `b` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:24:19
+   24| const b: string = other(true); // ERROR
+                         ^^^^^^^^^^^
+
+References:
+   cycle.d.ts:10:36
+   10| export function other(x: boolean): number;
+                                          ^^^^^^ [1]
+   consumer.ts:24:10
+   24| const b: string = other(true); // ERROR
+                ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:26:11
+
+Cannot call `pairOther` with `1` bound to `x` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   consumer.ts:26:11
+   26| pairOther(1); // ERROR
+                 ^ [1]
+
+References:
+   pair.d.ts:10:26
+   10| export function other(x: boolean): number;
+                                ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:27:19
+
+Cannot assign `pairOther(...)` to `d` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:27:19
+   27| const d: string = pairOther(true); // ERROR
+                         ^^^^^^^^^^^^^^^
+
+References:
+   pair.d.ts:10:36
+   10| export function other(x: boolean): number;
+                                          ^^^^^^ [1]
+   consumer.ts:27:10
+   27| const d: string = pairOther(true); // ERROR
+                ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- cycle.d.ts:9:9
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   9| export {copy} from './cycle'; // ERROR
+              ^^^^
+
+
+
+Found 22 errors

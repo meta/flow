@@ -657,34 +657,13 @@ pub fn mk_check_file(
                             ts_pending_arr.len(),
                             "ts_pending_keys and ts_pending_arr length mismatch"
                         );
-                        let ts_pending: Vec<(
-                            FlowSmolStr,
-                            type_sig_merge::LazyTsPendingClassified,
-                        )> = ts_pending_keys
+                        let ts_pending = ts_pending_keys
                             .into_iter()
-                            .enumerate()
-                            .map(|(idx, name)| {
-                                let ts = type_sig_for_exports.dupe();
-                                let aloc = aloc_for_exports.dupe();
-                                let classified: type_sig_merge::LazyTsPendingClassified =
-                                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                        let pending = match &ts.module_kind {
-                                            Pack::ModuleKind::ESModule { ts_pending, .. } => {
-                                                ts_pending[idx].map(&|i| (*aloc)(i))
-                                            }
-                                            _ => unreachable!(
-                                                "ts_pending only constructed for ES modules"
-                                            ),
-                                        };
-                                        type_sig_merge::classify_ts_pending_export(
-                                            cx,
-                                            &cx.sig_file(file_id),
-                                            &pending,
-                                            strictness_kind,
-                                        )
-                                    }));
-                                (name, classified)
-                            })
+                            .zip(
+                                ts_pending_arr
+                                    .iter()
+                                    .map(|entry| entry.map(&|i| (*aloc_for_exports)(i))),
+                            )
                             .collect();
 
                         Exports::ESExports {
@@ -1038,7 +1017,7 @@ pub fn mk_check_file(
                         aloc_ast,
                     ));
                 }
-                type_inference::infer_file(
+                let typed_ast = type_inference::infer_file(
                     &lint_severities,
                     cx,
                     file_key,
@@ -1049,7 +1028,11 @@ pub fn mk_check_file(
                     aloc_ast,
                     type_sig_options,
                     current_type_sig,
-                )
+                )?;
+                if files::has_ts_ext(file_key) {
+                    cx.report_ts_export_cycles();
+                }
+                Ok(typed_ast)
             },
         )
     };

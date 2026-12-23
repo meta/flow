@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::ops::ControlFlow;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -62,6 +63,9 @@ use flow_typing_context::RemoteRefEntry;
 use flow_typing_context::ResolvedRequire;
 use flow_typing_context::SigFile;
 use flow_typing_context::SigFileId;
+use flow_typing_context::TsExportKind;
+use flow_typing_context::TsExportLookup;
+use flow_typing_context::TsReExport;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js::flow_js::FlowJs;
@@ -83,6 +87,7 @@ use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_util;
+use flow_utils_concurrency::job_error::JobError;
 use vec1::Vec1;
 
 use crate::type_annotation_cons_gen;
@@ -93,17 +98,6 @@ type LazyModuleType =
 
 pub type LazyExport = Rc<flow_lazy::Lazy<Cx, NamedSymbol>>;
 pub type LazyCjsExport = Rc<flow_lazy::Lazy<Cx, (Option<ALoc>, Type)>>;
-
-pub enum TsPendingClassified {
-    TsPendingType(NamedSymbol),
-    TsPendingValue(NamedSymbol),
-    /// A value its module re-exports for type-only use.
-    TsPendingTypeOnlyValue(NamedSymbol),
-}
-
-pub type LazyTsPendingClassified = Rc<
-    flow_lazy::Lazy<Cx, Result<TsPendingClassified, flow_utils_concurrency::job_error::JobError>>,
->;
 
 pub enum Exports {
     CJSExports {
@@ -119,7 +113,7 @@ pub enum Exports {
     ESExports {
         type_exports: BTreeMap<FlowSmolStr, LazyExport>,
         exports: BTreeMap<FlowSmolStr, LazyExport>,
-        ts_pending: Vec<(FlowSmolStr, LazyTsPendingClassified)>,
+        ts_pending: Vec<(FlowSmolStr, Pack::TsPendingExport<ALoc>)>,
         type_stars: Vec<(ALoc, Index<FlowImportSpecifier>)>,
         stars: Vec<(ALoc, Index<FlowImportSpecifier>)>,
         strict: bool,
@@ -2519,22 +2513,53 @@ pub fn merge_exports<'cx>(
                 .iter()
                 .map(|(key, lazy_val)| (Name::new(key.dupe()), lazy_val.get_forced(cx).clone()))
                 .collect();
+            let is_dts = is_dts_declaration_module(&reason, strictness_kind, is_ambient_module);
+            let stars: Vec<(ALoc, FromNs)> =
+                stars.iter().map(|s| merge_star(cx, file, s)).collect();
+            let type_stars: Vec<(ALoc, FromNs)> =
+                type_stars.iter().map(|s| merge_star(cx, file, s)).collect();
             let mut type_only_value_exports_map = type_::exports::T::new();
-            for (name, lazy_entry) in &ts_pending {
-                let classified = match lazy_entry.get_forced(cx) {
-                    Ok(c) => c,
-                    Err(e) => return Rc::new(flow_lazy::Lazy::new_forced(Err(e.dupe()))),
+            if !ts_pending.is_empty() {
+                // A named alias can refer to a binding supplied by a star. Only when a
+                // back edge needs one, classify it with the normal star-copy rules.
+                let star_exports = (!stars.is_empty() || !type_stars.is_empty()).then(|| {
+                    let stars = stars.clone();
+                    let type_stars = type_stars.clone();
+                    let r = reason.dupe();
+                    let lazy: LazyModuleType =
+                        Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                            let module = mk_es_module_t(cx, r, strict, None);
+                            copy_star_exports(cx, &stars, &type_stars, &module, is_dts)?;
+                            Ok(module)
+                        }));
+                    force_module_type_thunk(
+                        cx.id(),
+                        type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
+                            reason.dupe(),
+                            lazy,
+                        ),
+                    )
+                });
+                let kinds = match classify_ts_exports(
+                    cx,
+                    file,
+                    &ts_pending,
+                    &exports_map,
+                    &type_exports_map,
+                    star_exports,
+                    is_ambient_module,
+                ) {
+                    Ok(kinds) => kinds,
+                    Err(e) => return Rc::new(flow_lazy::Lazy::new_forced(Err(e))),
                 };
-                match classified {
-                    TsPendingClassified::TsPendingType(sym) => {
-                        type_exports_map.insert(Name::new(name.dupe()), sym.clone());
-                    }
-                    TsPendingClassified::TsPendingValue(sym) => {
-                        exports_map.insert(Name::new(name.dupe()), sym.clone());
-                    }
-                    TsPendingClassified::TsPendingTypeOnlyValue(sym) => {
-                        type_only_value_exports_map.insert(Name::new(name.dupe()), sym.clone());
-                    }
+                for ((name, entry), kind) in ts_pending.into_iter().zip(kinds) {
+                    let sym = merge_ts_export(cx, file, &entry, strictness_kind, &kind);
+                    let map = match kind {
+                        TsExportKind::Type => &mut type_exports_map,
+                        TsExportKind::Value | TsExportKind::Cyclic(_) => &mut exports_map,
+                        TsExportKind::TypeOnlyValue => &mut type_only_value_exports_map,
+                    };
+                    map.insert(Name::new(name), sym);
                 }
             }
             // Matching TypeScript's `canHaveSyntheticDefault`: check the module's own
@@ -2547,15 +2572,10 @@ pub fn merge_exports<'cx>(
             let has_own_es_module_flag = exports_map.contains_key(&es_module_key)
                 || type_exports_map.contains_key(&es_module_key)
                 || type_only_value_exports_map.contains_key(&es_module_key);
-            let is_dts = is_dts_declaration_module(&reason, strictness_kind, is_ambient_module);
             let make_synthetic_default =
                 can_have_synthetic_default(&reason, strictness_kind, is_ambient_module)
                     && !has_own_default
                     && !has_own_es_module_flag;
-            let stars: Vec<(ALoc, FromNs)> =
-                stars.iter().map(|s| merge_star(cx, file, s)).collect();
-            let type_stars: Vec<(ALoc, FromNs)> =
-                type_stars.iter().map(|s| merge_star(cx, file, s)).collect();
             let reason2 = reason.dupe();
             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                 let module_type =
@@ -7661,54 +7681,178 @@ pub fn merge_export<'cx>(
     }
 }
 
-pub fn classify_ts_pending_export<'cx>(
-    cx: &mut Context<'cx>,
+fn classify_ts_exports(
+    cx: &mut Context<'_>,
+    file: &SigFile,
+    pending: &[(FlowSmolStr, Pack::TsPendingExport<ALoc>)],
+    values: &type_::exports::T,
+    types: &type_::exports::T,
+    star_exports: Option<ModuleTypeThunk>,
+    is_ambient_module: bool,
+) -> Result<Vec<TsExportKind>, JobError> {
+    let edges: Rc<HashMap<_, _>> = Rc::new(
+        pending
+            .iter()
+            .filter_map(|(name, export)| {
+                let (loc, index, remote) = match export {
+                    Pack::TsPendingExport::TsExportRef {
+                        export_loc,
+                        import_provenance: Some((index, remote)),
+                        ..
+                    }
+                    | Pack::TsPendingExport::TsExportFrom {
+                        export_loc,
+                        mref: index,
+                        remote_name: remote,
+                    } => (export_loc, index, remote),
+                    Pack::TsPendingExport::TsExportRef {
+                        import_provenance: None,
+                        ..
+                    } => return None,
+                };
+                Some((
+                    name.dupe(),
+                    Rc::new(TsReExport {
+                        loc: loc.dupe(),
+                        source: file.dependencies.get(*index).1.dupe(),
+                        remote: remote.dupe(),
+                        kind: Default::default(),
+                    }),
+                ))
+            })
+            .collect(),
+    );
+    let classify = |cx: &mut Context<'_>| {
+        pending
+            .iter()
+            .map(|(name, _)| match edges.get(name) {
+                Some(edge) => classify_ts_re_export(cx, edge),
+                None => Ok(TsExportKind::Value),
+            })
+            .collect()
+    };
+    if is_ambient_module {
+        return classify(cx);
+    }
+    let values = values.dupe();
+    let types = types.dupe();
+    let by_name = edges.dupe();
+    let lookup: TsExportLookup = Rc::new(move |cx, name| {
+        let key = Name::new(name.dupe());
+        let kind = if values.contains_key(&key) {
+            TsExportKind::Value
+        } else if types.contains_key(&key) {
+            TsExportKind::Type
+        } else if let Some(edge) = by_name.get(name) {
+            return Ok(ControlFlow::Continue(edge.dupe()));
+        } else if let Some(stars) = &star_exports {
+            classify_ts_from_module(cx, stars, name)?
+        } else {
+            // As for a missing export on a completed module, the import checks existence.
+            TsExportKind::Value
+        };
+        Ok(ControlFlow::Break(kind))
+    });
+    cx.with_ts_exports(lookup, classify)
+}
+
+fn classify_ts_from_module(
+    cx: &mut Context<'_>,
+    module: &ModuleTypeThunk,
+    name: &FlowSmolStr,
+) -> Result<TsExportKind, JobError> {
+    let Ok(module) = module(cx)? else {
+        return Ok(TsExportKind::Value);
+    };
+    Ok(
+        match flow_js_utils::import_export_utils::classify_named_export(cx, &module, name) {
+            flow_js_utils::ExportClassification::FoundTypeOnly(_) => TsExportKind::Type,
+            flow_js_utils::ExportClassification::FoundTypeOnlyValue(_) => {
+                TsExportKind::TypeOnlyValue
+            }
+            _ => TsExportKind::Value,
+        },
+    )
+}
+
+// Follow only named edges between active signatures. Each ordinary module merge starts its
+// own walk: a sibling it classifies is not necessarily on the path to the requested name.
+fn classify_ts_re_export(
+    cx: &mut Context<'_>,
+    start: &Rc<TsReExport>,
+) -> Result<TsExportKind, JobError> {
+    if let Some(kind) = start.kind.get() {
+        return Ok(kind.dupe());
+    }
+    let mut path: Vec<Rc<TsReExport>> = Vec::new();
+    let mut visiting = HashMap::new();
+    let mut owner = cx.id();
+    let mut edge = start.dupe();
+    let kind = loop {
+        let mut cx = cx.switch_to(owner);
+        let ResolvedRequire::TypedModule(f, provider) = edge.source.get_forced(&mut cx) else {
+            break TsExportKind::Value;
+        };
+        if let Some(file) = provider
+            && let Some((id, lookup)) = cx.active_ts_exports(file)
+        {
+            cx.add_reachable_dep(file.dupe());
+            let next = match lookup(&mut cx.switch_to(id), &edge.remote)? {
+                ControlFlow::Break(kind) => break kind,
+                ControlFlow::Continue(next) => next,
+            };
+            if let Some(kind) = next.kind.get() {
+                break kind.dupe();
+            }
+            if let Some(index) = visiting.insert((id, edge.remote.dupe()), path.len()) {
+                // Pick the same closing edge regardless of which file a worker checked first.
+                // An alias leading into the cycle is not a member of it.
+                let loc = path[index..]
+                    .iter()
+                    .map(|alias| &alias.loc)
+                    .min()
+                    .unwrap_or(&edge.loc);
+                cx.record_ts_export_cycle(loc.dupe());
+                break TsExportKind::Cyclic(type_::any_t::error(reason::mk_reason(
+                    None,
+                    loc.dupe(),
+                )));
+            }
+            path.push(next.dupe());
+            owner = id;
+            edge = next;
+        } else {
+            break classify_ts_from_module(&mut cx, f, &edge.remote)?;
+        }
+    };
+    // A nested module merge can have completed this path via a back edge.
+    let kind = start.kind.get_or_init(|| kind).dupe();
+    for alias in path {
+        alias.kind.get_or_init(|| kind.dupe());
+    }
+    Ok(kind)
+}
+
+fn merge_ts_export(
+    cx: &mut Context<'_>,
     file: &SigFile,
     pending: &Pack::TsPendingExport<ALoc>,
     strictness_kind: TypeStrictnessKind,
-) -> Result<TsPendingClassified, flow_utils_concurrency::job_error::JobError> {
-    let mut classify_from_dep = |mref_index: &Index<FlowImportSpecifier>,
-                                 remote_name: &FlowSmolStr|
-     -> Result<
-        flow_js_utils::ExportClassification,
-        flow_utils_concurrency::job_error::JobError,
-    > {
-        let lazy_resolved = file.dependencies.get(mref_index.clone()).1.dupe();
-        let resolved = lazy_resolved.get_forced(cx).dupe();
-        match resolved {
-            ResolvedRequire::TypedModule(f, _) => match f(cx)? {
-                Ok(m) => Ok(flow_js_utils::import_export_utils::classify_named_export(
-                    cx,
-                    &m,
-                    remote_name,
-                )),
-                Err(_) => Ok(flow_js_utils::ExportClassification::ExportMissing),
-            },
-            _ => Ok(flow_js_utils::ExportClassification::ExportMissing),
-        }
-    };
-    let classification = match pending {
-        Pack::TsPendingExport::TsExportRef {
-            import_provenance: Some((mref_index, remote_name)),
-            ..
-        } => classify_from_dep(mref_index, remote_name)?,
-        Pack::TsPendingExport::TsExportRef {
-            import_provenance: None,
-            ..
-        } => flow_js_utils::ExportClassification::ExportMissing,
-        Pack::TsPendingExport::TsExportFrom {
-            mref, remote_name, ..
-        } => classify_from_dep(mref, remote_name)?,
-    };
-    let sym = match pending {
+    classification: &TsExportKind,
+) -> NamedSymbol {
+    if let TsExportKind::Cyclic(error) = classification {
+        let (Pack::TsPendingExport::TsExportRef { export_loc, .. }
+        | Pack::TsPendingExport::TsExportFrom { export_loc, .. }) = pending;
+        return NamedSymbol::new(Some(export_loc.dupe()), None, error.dupe(), None);
+    }
+    match pending {
         Pack::TsPendingExport::TsExportRef {
             export_loc, ref_, ..
         } => {
             let merged = merge_export(cx, file, &Pack::Export::ExportRef(ref_.clone()));
             let type_for_extends = if matches!(
                 classification,
-                flow_js_utils::ExportClassification::FoundTypeOnly(_)
-                    | flow_js_utils::ExportClassification::FoundTypeOnlyValue(_)
+                TsExportKind::Type | TsExportKind::TypeOnlyValue
             ) {
                 merged.type_for_extends.dupe()
             } else {
@@ -7739,28 +7883,12 @@ pub fn classify_ts_pending_export<'cx>(
                 export_loc.dupe(),
             );
             let type_ = merge_remote_ref(cx, file, reason.dupe(), &remote_ref_node);
-            let for_type = matches!(
-                classification,
-                flow_js_utils::ExportClassification::FoundTypeOnly(_)
-            );
+            let for_type = matches!(classification, TsExportKind::Type);
             let type_for_extends =
                 merge_remote_ref_for_extends(cx, file, reason, &remote_ref_node, for_type);
             NamedSymbol::new(Some(export_loc.dupe()), None, type_, Some(type_for_extends))
         }
-    };
-    Ok(match classification {
-        flow_js_utils::ExportClassification::FoundTypeOnly(_) => {
-            TsPendingClassified::TsPendingType(sym)
-        }
-        flow_js_utils::ExportClassification::FoundTypeOnlyValue(_) => {
-            TsPendingClassified::TsPendingTypeOnlyValue(sym)
-        }
-        flow_js_utils::ExportClassification::FoundValue(_)
-        | flow_js_utils::ExportClassification::UnknownButAllowedByEveryNamedExport
-        | flow_js_utils::ExportClassification::ExportMissing => {
-            TsPendingClassified::TsPendingValue(sym)
-        }
-    })
+    }
 }
 
 pub fn merge_resource_module_t<'cx>(
@@ -8355,28 +8483,10 @@ pub fn merge_builtins(
                         let exports = exports.iter().map(es_export_fn).collect::<Vec<_>>();
                         let exports: BTreeMap<FlowSmolStr, LazyExport> =
                             export_keys.into_iter().zip(exports).collect();
-                        let ts_pending: Vec<(FlowSmolStr, LazyTsPendingClassified)> =
-                            ts_pending_keys
-                                .into_iter()
-                                .zip(ts_pending_arr.iter())
-                                .map(|(name, pending)| {
-                                    let pending = pending.clone();
-                                    let aloc_fn = aloc_fn.dupe();
-                                    let classified: LazyTsPendingClassified = Rc::new(
-                                        flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                            let pending = pending.map(&*aloc_fn);
-                                            let file = cx.sig_file(file_id);
-                                            classify_ts_pending_export(
-                                                cx,
-                                                &file,
-                                                &pending,
-                                                strictness_kind,
-                                            )
-                                        }),
-                                    );
-                                    (name, classified)
-                                })
-                                .collect();
+                        let ts_pending = ts_pending_keys
+                            .into_iter()
+                            .zip(ts_pending_arr.iter().map(|entry| entry.map(&*aloc_fn)))
+                            .collect();
                         Exports::ESExports {
                             type_exports,
                             exports,
