@@ -1,3 +1,9 @@
 type A = {[string]: number};
 type B = {[k: string]: number};
 type C = {[string](): void};
+type D = {['a']: number};
+type E = {[1]: number, [-1]: boolean};
+type F = {[sym]: number};
+type G = {[Keys.a]: number};
+type H = {[string | number]: number};
+type I = {[Array<string>]: number};

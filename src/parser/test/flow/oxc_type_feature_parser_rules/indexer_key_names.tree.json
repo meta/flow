@@ -416,6 +416,982 @@
       },
       "type": "TypeAlias",
       "typeParameters": null
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 4
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 4
+          }
+        },
+        "name": "D",
+        "optional": false,
+        "range": [
+          95,
+          96
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 25,
+          "line": 4
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 4
+        }
+      },
+      "range": [
+        90,
+        115
+      ],
+      "right": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [
+          {
+            "id": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 14,
+                  "line": 4
+                },
+                "source": null,
+                "start": {
+                  "column": 11,
+                  "line": 4
+                }
+              },
+              "range": [
+                101,
+                104
+              ],
+              "raw": "'a'",
+              "type": "StringLiteralTypeAnnotation",
+              "value": "a"
+            },
+            "loc": {
+              "end": {
+                "column": 23,
+                "line": 4
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 4
+              }
+            },
+            "range": [
+              100,
+              113
+            ],
+            "static": false,
+            "type": "ObjectTypeIndexer",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 23,
+                  "line": 4
+                },
+                "source": null,
+                "start": {
+                  "column": 17,
+                  "line": 4
+                }
+              },
+              "range": [
+                107,
+                113
+              ],
+              "type": "NumberTypeAnnotation"
+            },
+            "variance": null
+          }
+        ],
+        "inexact": false,
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 24,
+            "line": 4
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 4
+          }
+        },
+        "properties": [],
+        "range": [
+          99,
+          114
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 5
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 5
+          }
+        },
+        "name": "E",
+        "optional": false,
+        "range": [
+          121,
+          122
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 38,
+          "line": 5
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 5
+        }
+      },
+      "range": [
+        116,
+        154
+      ],
+      "right": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [
+          {
+            "id": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 12,
+                  "line": 5
+                },
+                "source": null,
+                "start": {
+                  "column": 11,
+                  "line": 5
+                }
+              },
+              "range": [
+                127,
+                128
+              ],
+              "raw": "1",
+              "type": "NumberLiteralTypeAnnotation",
+              "value": 1
+            },
+            "loc": {
+              "end": {
+                "column": 21,
+                "line": 5
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 5
+              }
+            },
+            "range": [
+              126,
+              137
+            ],
+            "static": false,
+            "type": "ObjectTypeIndexer",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 21,
+                  "line": 5
+                },
+                "source": null,
+                "start": {
+                  "column": 15,
+                  "line": 5
+                }
+              },
+              "range": [
+                131,
+                137
+              ],
+              "type": "NumberTypeAnnotation"
+            },
+            "variance": null
+          },
+          {
+            "id": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 26,
+                  "line": 5
+                },
+                "source": null,
+                "start": {
+                  "column": 24,
+                  "line": 5
+                }
+              },
+              "range": [
+                140,
+                142
+              ],
+              "raw": "-1",
+              "type": "NumberLiteralTypeAnnotation",
+              "value": -1
+            },
+            "loc": {
+              "end": {
+                "column": 36,
+                "line": 5
+              },
+              "source": null,
+              "start": {
+                "column": 23,
+                "line": 5
+              }
+            },
+            "range": [
+              139,
+              152
+            ],
+            "static": false,
+            "type": "ObjectTypeIndexer",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 36,
+                  "line": 5
+                },
+                "source": null,
+                "start": {
+                  "column": 29,
+                  "line": 5
+                }
+              },
+              "range": [
+                145,
+                152
+              ],
+              "type": "BooleanTypeAnnotation"
+            },
+            "variance": null
+          }
+        ],
+        "inexact": false,
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 37,
+            "line": 5
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 5
+          }
+        },
+        "properties": [],
+        "range": [
+          125,
+          153
+        ],
+        "separator": "comma",
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 6
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 6
+          }
+        },
+        "name": "F",
+        "optional": false,
+        "range": [
+          160,
+          161
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 25,
+          "line": 6
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 6
+        }
+      },
+      "range": [
+        155,
+        180
+      ],
+      "right": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [
+          {
+            "id": null,
+            "key": {
+              "id": {
+                "loc": {
+                  "end": {
+                    "column": 14,
+                    "line": 6
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 11,
+                    "line": 6
+                  }
+                },
+                "name": "sym",
+                "optional": false,
+                "range": [
+                  166,
+                  169
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
+              },
+              "loc": {
+                "end": {
+                  "column": 14,
+                  "line": 6
+                },
+                "source": null,
+                "start": {
+                  "column": 11,
+                  "line": 6
+                }
+              },
+              "range": [
+                166,
+                169
+              ],
+              "type": "GenericTypeAnnotation",
+              "typeArguments": null
+            },
+            "loc": {
+              "end": {
+                "column": 23,
+                "line": 6
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 6
+              }
+            },
+            "range": [
+              165,
+              178
+            ],
+            "static": false,
+            "type": "ObjectTypeIndexer",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 23,
+                  "line": 6
+                },
+                "source": null,
+                "start": {
+                  "column": 17,
+                  "line": 6
+                }
+              },
+              "range": [
+                172,
+                178
+              ],
+              "type": "NumberTypeAnnotation"
+            },
+            "variance": null
+          }
+        ],
+        "inexact": false,
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 24,
+            "line": 6
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 6
+          }
+        },
+        "properties": [],
+        "range": [
+          164,
+          179
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 7
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 7
+          }
+        },
+        "name": "G",
+        "optional": false,
+        "range": [
+          186,
+          187
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 28,
+          "line": 7
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 7
+        }
+      },
+      "range": [
+        181,
+        209
+      ],
+      "right": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [
+          {
+            "id": null,
+            "key": {
+              "id": {
+                "id": {
+                  "loc": {
+                    "end": {
+                      "column": 17,
+                      "line": 7
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 16,
+                      "line": 7
+                    }
+                  },
+                  "name": "a",
+                  "optional": false,
+                  "range": [
+                    197,
+                    198
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "loc": {
+                  "end": {
+                    "column": 17,
+                    "line": 7
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 11,
+                    "line": 7
+                  }
+                },
+                "qualification": {
+                  "loc": {
+                    "end": {
+                      "column": 15,
+                      "line": 7
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 11,
+                      "line": 7
+                    }
+                  },
+                  "name": "Keys",
+                  "optional": false,
+                  "range": [
+                    192,
+                    196
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "range": [
+                  192,
+                  198
+                ],
+                "type": "QualifiedTypeIdentifier"
+              },
+              "loc": {
+                "end": {
+                  "column": 17,
+                  "line": 7
+                },
+                "source": null,
+                "start": {
+                  "column": 11,
+                  "line": 7
+                }
+              },
+              "range": [
+                192,
+                198
+              ],
+              "type": "GenericTypeAnnotation",
+              "typeArguments": null
+            },
+            "loc": {
+              "end": {
+                "column": 26,
+                "line": 7
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 7
+              }
+            },
+            "range": [
+              191,
+              207
+            ],
+            "static": false,
+            "type": "ObjectTypeIndexer",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 26,
+                  "line": 7
+                },
+                "source": null,
+                "start": {
+                  "column": 20,
+                  "line": 7
+                }
+              },
+              "range": [
+                201,
+                207
+              ],
+              "type": "NumberTypeAnnotation"
+            },
+            "variance": null
+          }
+        ],
+        "inexact": false,
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 27,
+            "line": 7
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 7
+          }
+        },
+        "properties": [],
+        "range": [
+          190,
+          208
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 8
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 8
+          }
+        },
+        "name": "H",
+        "optional": false,
+        "range": [
+          215,
+          216
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 37,
+          "line": 8
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 8
+        }
+      },
+      "range": [
+        210,
+        247
+      ],
+      "right": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [
+          {
+            "id": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 26,
+                  "line": 8
+                },
+                "source": null,
+                "start": {
+                  "column": 11,
+                  "line": 8
+                }
+              },
+              "range": [
+                221,
+                236
+              ],
+              "type": "UnionTypeAnnotation",
+              "types": [
+                {
+                  "loc": {
+                    "end": {
+                      "column": 17,
+                      "line": 8
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 11,
+                      "line": 8
+                    }
+                  },
+                  "range": [
+                    221,
+                    227
+                  ],
+                  "type": "StringTypeAnnotation"
+                },
+                {
+                  "loc": {
+                    "end": {
+                      "column": 26,
+                      "line": 8
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 20,
+                      "line": 8
+                    }
+                  },
+                  "range": [
+                    230,
+                    236
+                  ],
+                  "type": "NumberTypeAnnotation"
+                }
+              ]
+            },
+            "loc": {
+              "end": {
+                "column": 35,
+                "line": 8
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 8
+              }
+            },
+            "range": [
+              220,
+              245
+            ],
+            "static": false,
+            "type": "ObjectTypeIndexer",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 35,
+                  "line": 8
+                },
+                "source": null,
+                "start": {
+                  "column": 29,
+                  "line": 8
+                }
+              },
+              "range": [
+                239,
+                245
+              ],
+              "type": "NumberTypeAnnotation"
+            },
+            "variance": null
+          }
+        ],
+        "inexact": false,
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 36,
+            "line": 8
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 8
+          }
+        },
+        "properties": [],
+        "range": [
+          219,
+          246
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 9
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 9
+          }
+        },
+        "name": "I",
+        "optional": false,
+        "range": [
+          253,
+          254
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 35,
+          "line": 9
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 9
+        }
+      },
+      "range": [
+        248,
+        283
+      ],
+      "right": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [
+          {
+            "id": null,
+            "key": {
+              "id": {
+                "loc": {
+                  "end": {
+                    "column": 16,
+                    "line": 9
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 11,
+                    "line": 9
+                  }
+                },
+                "name": "Array",
+                "optional": false,
+                "range": [
+                  259,
+                  264
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
+              },
+              "loc": {
+                "end": {
+                  "column": 24,
+                  "line": 9
+                },
+                "source": null,
+                "start": {
+                  "column": 11,
+                  "line": 9
+                }
+              },
+              "range": [
+                259,
+                272
+              ],
+              "type": "GenericTypeAnnotation",
+              "typeArguments": {
+                "loc": {
+                  "end": {
+                    "column": 24,
+                    "line": 9
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 16,
+                    "line": 9
+                  }
+                },
+                "params": [
+                  {
+                    "loc": {
+                      "end": {
+                        "column": 23,
+                        "line": 9
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 17,
+                        "line": 9
+                      }
+                    },
+                    "range": [
+                      265,
+                      271
+                    ],
+                    "type": "StringTypeAnnotation"
+                  }
+                ],
+                "range": [
+                  264,
+                  272
+                ],
+                "type": "TypeParameterInstantiation"
+              }
+            },
+            "loc": {
+              "end": {
+                "column": 33,
+                "line": 9
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 9
+              }
+            },
+            "range": [
+              258,
+              281
+            ],
+            "static": false,
+            "type": "ObjectTypeIndexer",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 33,
+                  "line": 9
+                },
+                "source": null,
+                "start": {
+                  "column": 27,
+                  "line": 9
+                }
+              },
+              "range": [
+                275,
+                281
+              ],
+              "type": "NumberTypeAnnotation"
+            },
+            "variance": null
+          }
+        ],
+        "inexact": false,
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 34,
+            "line": 9
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 9
+          }
+        },
+        "properties": [],
+        "range": [
+          257,
+          282
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
     }
   ],
   "comments": [],
@@ -433,12 +1409,40 @@
         }
       },
       "message": "Missing a name on this indexer key. Write it as `[name: Type]`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 26,
+          "line": 8
+        },
+        "source": null,
+        "start": {
+          "column": 11,
+          "line": 8
+        }
+      },
+      "message": "Missing a name on this indexer key. Write it as `[name: Type]`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 24,
+          "line": 9
+        },
+        "source": null,
+        "start": {
+          "column": 11,
+          "line": 9
+        }
+      },
+      "message": "Missing a name on this indexer key. Write it as `[name: Type]`."
     }
   ],
   "loc": {
     "end": {
       "column": 0,
-      "line": 4
+      "line": 10
     },
     "source": null,
     "start": {
@@ -448,7 +1452,7 @@
   },
   "range": [
     0,
-    90
+    284
   ],
   "type": "Program"
 }

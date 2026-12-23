@@ -2,6 +2,9 @@ declare function named(x: string, ...rest: Array<number>): void;
 type Named = (x: number) => void;
 type InUnion = string | (() => void);
 type Indexer = {[key: string]: number};
+declare const sym: unique symbol;
+const strKey = 'k';
+type ComputedKeys = {['a']: number, [1]: boolean, [sym]: string, [strKey]: number};
 type Mapped<O extends {...}> = {[K in keyof O]: O[K]};
 type Members = {
   a: string

@@ -3489,7 +3489,9 @@ fn object_type(
         let computed_loc = Loc::between(&start_loc, peek::loc(env));
         expect::token(env, TokenKind::TRbracket)?;
         if !method_continuation(env) {
-            if env.oxc_type_feature_parser_rules().enables_wave1() {
+            if env.oxc_type_feature_parser_rules().enables_wave1()
+                && !is_possible_computed_property_key(&key_type)
+            {
                 env.error_at_without_rollback(
                     key_type.loc().dupe(),
                     ParseError::MissingIndexerKeyName,
@@ -3537,6 +3539,32 @@ fn object_type(
             key,
             is_class,
         )
+    }
+
+    /// Whether an unlabeled `[K]: V` key has a syntactic form that Flow (and
+    /// TypeScript/oxc) may interpret as a computed property key rather than an
+    /// unlabeled index signature: a string literal, a finite number literal, or
+    /// an unapplied bare/qualified identifier path. Mirrors `object_type_key_form`
+    /// in `flow_parser_utils`.
+    fn is_possible_computed_property_key(t: &types::Type<Loc, Loc>) -> bool {
+        match t.deref() {
+            TypeInner::StringLiteral { .. } => true,
+            TypeInner::NumberLiteral { literal, .. } => literal.value.is_finite(),
+            TypeInner::Generic { inner, .. } if inner.targs.is_none() => {
+                generic_id_is_value_path(&inner.id)
+            }
+            _ => false,
+        }
+    }
+
+    fn generic_id_is_value_path(mut id: &types::generic::Identifier<Loc, Loc>) -> bool {
+        loop {
+            match id {
+                types::generic::Identifier::Unqualified(_) => return true,
+                types::generic::Identifier::Qualified(qualified) => id = &qualified.qualification,
+                types::generic::Identifier::ImportTypeAnnot(_) => return false,
+            }
+        }
     }
 
     /// Turn a type parsed as a computed key into its value-level expression, or

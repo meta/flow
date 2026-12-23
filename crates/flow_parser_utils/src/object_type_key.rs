@@ -48,6 +48,9 @@ pub enum ObjectTypeKeyForm<'a, M: Dupe, T: Dupe> {
 /// Classify an unlabeled bracketed object-type key by the way it is written.
 /// A labeled key, `[label: K]`, is an index signature outright and must not
 /// reach here.
+///
+/// Keep in sync with `is_possible_computed_property_key` in
+/// `flow_parser::type_parser`, which mirrors the `Literal` and `Name` arms.
 pub fn object_type_key_form<'a, M: Dupe, T: Dupe>(
     key: &'a types::Type<M, T>,
 ) -> ObjectTypeKeyForm<'a, M, T> {
