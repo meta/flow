@@ -1,10 +1,12 @@
 // @lint-ignore-every LICENSELINT
 use std::alloc::GlobalAlloc;
 use std::alloc::Layout;
+use std::ops::Range;
 use std::ptr::NonNull;
 use std::ptr::{self};
 use std::slice;
 use std::str;
+use std::vec::Vec as StdVec;
 
 use flow_oxc_data_structures::assert_unchecked;
 
@@ -616,11 +618,10 @@ impl Allocator {
     /// In practice, this almost always means that the result returned from this function will be an
     /// over-estimate vs the amount of "live" data in the arena.
     ///
-    /// However, if you are using the result of this method to create a new `Allocator` to clone
-    /// an AST into, it is theoretically possible (though very unlikely) that it may be a slight
-    /// under-estimate of the capacity required in new allocator to clone the AST into, depending
-    /// on the order that `&str`s were allocated into arena in parser vs the order they get allocated
-    /// during cloning. The order allocations are made in affects the amount of padding bytes required.
+    /// It is not the capacity a clone of an AST needs. The parser keeps most strings as slices of
+    /// the source text, but a clone copies each of them separately, unless the options share the
+    /// source text, e.g. with [`CloneInOptions::share_source_cloned`]. Use [`CloneIn::clone_in_size`]
+    /// for that capacity.
     ///
     /// # Examples
     /// ```
@@ -657,12 +658,51 @@ impl Allocator {
     /// [`Vec`]: crate::Vec
     /// [`StringBuilder`]: crate::StringBuilder
     /// [`HashMap`]: crate::HashMap
+    /// [`CloneIn::clone_in_size`]: crate::CloneIn::clone_in_size
+    /// [`CloneInOptions::share_source_cloned`]: crate::CloneInOptions::share_source_cloned
     //
     // `#[inline(always)]` because just delegates to `Arena` method
     #[expect(clippy::inline_always)]
     #[inline(always)]
     pub fn used_bytes(&self) -> usize {
         self.arena.used_bytes()
+    }
+
+    /// Get address ranges of the memory which has been used in this [`Allocator`].
+    ///
+    /// Returns one range for each chunk of memory which the [`Allocator`] owns,
+    /// covering the part of the chunk which has been used so far.
+    /// Everything which has been allocated in this [`Allocator`] is within one of these ranges.
+    ///
+    /// Ranges are not in any particular order.
+    ///
+    /// The ranges are a snapshot. They become out of date when another allocation is made,
+    /// or the [`Allocator`] is reset.
+    ///
+    /// # Example
+    /// ```
+    /// use flow_oxc_allocator::Allocator;
+    ///
+    /// let allocator = Allocator::default();
+    /// let num = allocator.alloc(123u64);
+    /// let ptr = std::ptr::from_ref(num).cast::<u8>();
+    /// assert!(
+    ///     allocator
+    ///         .used_ranges()
+    ///         .iter()
+    ///         .any(|range| range.contains(&ptr))
+    /// );
+    /// ```
+    pub fn used_ranges(&self) -> StdVec<Range<*const u8>> {
+        // SAFETY: Nothing is allocated in the arena while the iterator is alive.
+        // The chunks' memory is not read, only their addresses.
+        let chunks = unsafe { self.arena.iter_allocated_chunks_raw() };
+        chunks
+            .map(|(start_ptr, len)| {
+                let start_ptr = start_ptr.as_ptr().cast_const();
+                start_ptr..start_ptr.wrapping_add(len)
+            })
+            .collect()
     }
 
     /// Get inner [`Arena`].

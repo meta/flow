@@ -6,14 +6,15 @@
     unused_imports,
     unused_variables,
     clippy::default_trait_access,
-    clippy::inline_always
+    clippy::inline_always,
+    clippy::match_same_arms
 )]
 
 use std::cell::Cell;
 
 use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::CloneIn;
-use flow_oxc_allocator::CloneInSemanticIds;
+use flow_oxc_allocator::CloneInOptions;
 
 use crate::operator::*;
 use crate::reference::*;
@@ -25,10 +26,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for AssignmentOperator {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -38,10 +44,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for BinaryOperator {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -51,10 +62,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for LogicalOperator {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -64,10 +80,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for UnaryOperator {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -77,10 +98,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for UpdateOperator {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -90,10 +116,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for ReferenceFlags {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -103,9 +134,14 @@ impl<'new_alloc> CloneIn<'new_alloc> for SymbolFlags {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }

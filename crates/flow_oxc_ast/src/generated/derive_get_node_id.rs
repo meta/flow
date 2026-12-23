@@ -5,6 +5,7 @@
 use flow_oxc_syntax::GetNodeId;
 use flow_oxc_syntax::node::NodeId;
 
+use crate::ast::flow::*;
 use crate::ast::js::*;
 use crate::ast::jsx::*;
 use crate::ast::literal::*;
@@ -1663,6 +1664,328 @@ impl GetNodeId for JSDocNonNullableType<'_> {
 }
 
 impl GetNodeId for JSDocUnknownType {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMixedKeyword {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowEmptyKeyword {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowExistsType {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowImplicitTypeArgument {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowNullableType<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowFunctionType<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowFunctionTypeParameter<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowComponentType<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowComponentTypeParameter<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowComponentTypeRestParameter<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowComponentParameterName<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowRendersType<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowObjectType<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowInterfaceType<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowOptionalIndexedAccessType<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowObjectTypeProperty<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowObjectTypeSpreadProperty<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowObjectTypeIndexer<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowObjectTypeCallProperty<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowObjectTypeInternalSlot<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowOpaqueTypeDeclaration<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowDeclareClass<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowDeclareClassExtends<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowDeclareClassExtendsCall<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowDeclareFunction<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowDeclareModuleExports<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowComponentDeclaration<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowComponentParameters<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowComponentParameter<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowComponentRestParameter<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowTypeCastExpression<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowRecordExpression<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchExpression<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchExpressionCase<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchStatement<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchStatementCase<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchPattern<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchWildcardPattern {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchBindingPattern<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchObjectPattern<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchObjectPatternProperty<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchArrayPattern<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchRestPattern<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchInstancePattern<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchOrPattern<'_> {
+    #[inline]
+    fn node_id(&self) -> NodeId {
+        self.node_id()
+    }
+}
+
+impl GetNodeId for FlowMatchAsPattern<'_> {
     #[inline]
     fn node_id(&self) -> NodeId {
         self.node_id()

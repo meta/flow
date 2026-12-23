@@ -5,8 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-//! Lowering adapter from Flow's forked `flow_oxc_ast` (`0.163.0`) into stock
-//! `oxc_ast` (`0.163.0`), stripping Flow/TypeScript type syntax and lowering
+//! Lowering adapter from Flow's forked `flow_oxc_ast` (`0.164.0`) into stock
+//! `oxc_ast` (`0.164.0`), stripping Flow/TypeScript type syntax and lowering
 //! Flow runtime syntax (hooks, enums, components, records, match) similarly to
 //! `flow_parser::babel_adapter`.
 
@@ -184,9 +184,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         let mut body = self.lower_statement_list(&program.body);
         self.maybe_prepend_enum_runtime_import(&mut body);
 
+        let mut flow_comment_owners = Vec::with_capacity(program.comments.len());
         let mut comments = ArenaVec::with_capacity_in(program.comments.len(), &self);
         for c in &program.comments {
             if let Some(converted) = convert::convert_comment(c) {
+                flow_comment_owners.push(c.node_id.get());
                 comments.push(converted);
             }
         }
@@ -206,6 +208,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             body,
             &self,
         );
+        convert::remap_comment_node_ids(program, &flow_comment_owners, &lowered);
 
         self.finish(lowered)
     }
@@ -385,5 +388,34 @@ function f(a: any, b: number = a ?? 1) {
         }
         let sem = SemanticBuilder::new().build(&lowered.program);
         assert!(sem.diagnostics.is_empty(), "{:?}", sem.diagnostics);
+    }
+
+    #[test]
+    fn preserves_comments_through_stock_oxc_codegen() {
+        let src = r#"// leading line comment
+/** jsdoc comment */
+const x: number = /* #__PURE__ */ make(1);
+/* webpackChunkName: "a" */
+const y = import('./a');
+"#;
+        let alloc = Allocator::new();
+        let lowered = parse_and_lower(&alloc, src, &LoweringOptions::default());
+        let code = ::oxc::codegen::Codegen::new().build(&lowered.program).code;
+        assert!(
+            code.contains("// leading line comment"),
+            "missing line comment in codegen output:\n{code}"
+        );
+        assert!(
+            code.contains("/** jsdoc comment */"),
+            "missing jsdoc comment in codegen output:\n{code}"
+        );
+        assert!(
+            code.contains("/* #__PURE__ */"),
+            "missing pure annotation in codegen output:\n{code}"
+        );
+        assert!(
+            code.contains("webpackChunkName"),
+            "missing webpack comment in codegen output:\n{code}"
+        );
     }
 }

@@ -54,6 +54,7 @@ members = [
   "crates/flow_oxc_allocator",
   "crates/flow_oxc_ast",
   "crates/flow_oxc_ast_macros",
+  "crates/flow_oxc_ast_visit",
   "crates/flow_oxc_data_structures",
   "crates/flow_oxc_diagnostics",
   "crates/flow_oxc_ecmascript",

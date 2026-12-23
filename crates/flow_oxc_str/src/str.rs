@@ -11,7 +11,7 @@ use std::ops::Deref;
 use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::ArenaStringBuilder;
 use flow_oxc_allocator::CloneIn;
-use flow_oxc_allocator::CloneInSemanticIds;
+use flow_oxc_allocator::CloneInOptions;
 use flow_oxc_allocator::Dummy;
 use flow_oxc_allocator::FromIn;
 use flow_oxc_allocator::GetAllocator;
@@ -134,10 +134,18 @@ impl<'new_alloc> CloneIn<'new_alloc> for Str<'_> {
     #[inline]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
-        Str::from_in(self.as_str(), allocator)
+        match options.shared_str(self.as_str()) {
+            Some(s) => Str::from(s),
+            None => Str::from_in(self.as_str(), allocator),
+        }
+    }
+
+    #[inline]
+    fn clone_in_size(&self, options: &CloneInOptions<'_, '_>) -> usize {
+        self.as_str().clone_in_size(options)
     }
 }
 

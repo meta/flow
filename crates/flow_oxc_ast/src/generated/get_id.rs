@@ -144,7 +144,8 @@ impl LabelIdentifier<'_> {
 
     /// Get [`LabelId`] of [`LabelIdentifier`].
     ///
-    /// Only use this method on a post-semantic AST where [`LabelId`]s are always defined.
+    /// Returns [`None`] before semantic analysis, and for a `break` or `continue` label
+    /// that does not resolve to an enclosing label.
     #[inline]
     pub fn label_id(&self) -> Option<LabelId> {
         self.label_id.get()

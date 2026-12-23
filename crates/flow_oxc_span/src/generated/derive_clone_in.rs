@@ -6,14 +6,15 @@
     unused_imports,
     unused_variables,
     clippy::default_trait_access,
-    clippy::inline_always
+    clippy::inline_always,
+    clippy::match_same_arms
 )]
 
 use std::cell::Cell;
 
 use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::CloneIn;
-use flow_oxc_allocator::CloneInSemanticIds;
+use flow_oxc_allocator::CloneInOptions;
 
 use crate::source_type::*;
 
@@ -22,15 +23,22 @@ impl<'new_alloc> CloneIn<'new_alloc> for SourceType {
 
     fn clone_in_impl(
         &self,
-        with_semantic_ids: CloneInSemanticIds,
+        options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         SourceType {
-            language: CloneIn::clone_in_impl(&self.language, with_semantic_ids, allocator),
-            module_kind: CloneIn::clone_in_impl(&self.module_kind, with_semantic_ids, allocator),
-            variant: CloneIn::clone_in_impl(&self.variant, with_semantic_ids, allocator),
-            extension: CloneIn::clone_in_impl(&self.extension, with_semantic_ids, allocator),
+            language: CloneIn::clone_in_impl(&self.language, options, allocator),
+            module_kind: CloneIn::clone_in_impl(&self.module_kind, options, allocator),
+            variant: CloneIn::clone_in_impl(&self.variant, options, allocator),
+            extension: CloneIn::clone_in_impl(&self.extension, options, allocator),
         }
+    }
+
+    fn clone_in_size(&self, options: &CloneInOptions<'_, '_>) -> usize {
+        CloneIn::clone_in_size(&self.language, options)
+            + CloneIn::clone_in_size(&self.module_kind, options)
+            + CloneIn::clone_in_size(&self.variant, options)
+            + CloneIn::clone_in_size(&self.extension, options)
     }
 }
 
@@ -40,10 +48,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for Language {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -53,10 +66,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for ModuleKind {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -66,10 +84,15 @@ impl<'new_alloc> CloneIn<'new_alloc> for LanguageVariant {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 
@@ -79,9 +102,14 @@ impl<'new_alloc> CloneIn<'new_alloc> for FileExtension {
     #[inline(always)]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        _options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
         *self
+    }
+
+    #[inline(always)]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }

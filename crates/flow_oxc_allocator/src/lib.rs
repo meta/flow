@@ -43,7 +43,7 @@ mod allocator_api2;
 #[cfg(feature = "bitset")]
 mod bitset;
 mod boxed;
-mod clone_in;
+pub mod clone_in;
 mod convert;
 #[cfg(all(
     feature = "fixed_size",
@@ -82,6 +82,7 @@ pub use bitset::BitSet;
 pub use boxed::Box;
 pub use boxed::Box as ArenaBox;
 pub use clone_in::CloneIn;
+pub use clone_in::CloneInOptions;
 pub use clone_in::CloneInSemanticIds;
 pub use convert::FromIn;
 pub use convert::IntoIn;

@@ -171,10 +171,10 @@ mod tests {
         use crate::ast::RegExp;
         use crate::ast::RegExpFlags;
         use crate::ast::RegExpPattern;
-        use crate::builder::AstBuilder;
+        use crate::builder::DummyAstBuilder;
 
         let allocator = Allocator::new();
-        let ast = AstBuilder::new(&allocator);
+        let ast = DummyAstBuilder::new(&allocator);
         for raw in [None, Some("/a/ig".into()), Some("/a/gi".into())] {
             let regex = RegExp {
                 pattern: RegExpPattern {
@@ -196,10 +196,10 @@ mod tests {
         use flow_oxc_span::SPAN;
 
         use crate::ast::PropertyKey;
-        use crate::builder::AstBuilder;
+        use crate::builder::DummyAstBuilder;
 
         let allocator = Allocator::new();
-        let ast = AstBuilder::new(&allocator);
+        let ast = DummyAstBuilder::new(&allocator);
         for (value, raw, name) in [
             (1e21, "1e21", "1e+21"),
             (1e-7, "1e-7", "1e-7"),

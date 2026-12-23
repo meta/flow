@@ -12,180 +12,40 @@ pub static ENUMS: phf::Map<&'static str, EnumDetails> = ::phf::Map {
     key: 16287231350648472473,
     disps: &[
         (0, 0),
-        (0, 0),
-        (0, 9),
+        (1, 0),
+        (0, 8),
+        (0, 2),
         (0, 0),
         (0, 5),
-        (0, 7),
-        (0, 19),
-        (0, 5),
-        (0, 46),
-        (0, 7),
-        (0, 27),
-        (0, 6),
-        (0, 57),
-        (0, 27),
         (0, 0),
-        (1, 22),
+        (1, 3),
+        (0, 3),
+        (0, 85),
+        (0, 49),
+        (0, 21),
+        (0, 56),
+        (0, 37),
+        (0, 61),
+        (0, 30),
+        (0, 10),
         (0, 2),
-        (0, 2),
-        (0, 1),
+        (0, 26),
         (0, 0),
-        (0, 79),
-        (0, 22),
+        (0, 14),
+        (1, 57),
         (0, 0),
-        (0, 23),
-        (0, 74),
-        (1, 52),
-        (0, 4),
-        (0, 15),
         (0, 1),
-        (6, 25),
-        (0, 62),
+        (0, 33),
+        (1, 13),
+        (0, 26),
+        (1, 15),
+        (1, 0),
+        (0, 72),
+        (2, 4),
     ],
     entries: &[
         (
-            "JSXMemberExpressionObject",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "ArrowFunctionBody",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[0],
-            },
-        ),
-        (
-            "CommentContent",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ExportLocalName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSEnumMemberName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "AssignmentTargetMaybeDefault",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[2],
-            },
-        ),
-        (
-            "FileExtension",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSModuleReference",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "PropertyDefinitionType",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "Declaration",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
             "FlowComponentParameterName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "MethodDefinitionKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "AssignmentOperator",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "Statement",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[6, 8],
-            },
-        ),
-        (
-            "JSXAttributeValue",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "ExportDefaultDeclarationKind",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[0],
-            },
-        ),
-        (
-            "TSTypeName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "ChainElement",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[1],
-            },
-        ),
-        (
-            "CommentKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ObjectPropertyKind",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "ModuleDeclaration",
             EnumDetails {
                 is_fieldless: false,
                 inherits: &[],
@@ -199,6 +59,76 @@ pub static ENUMS: phf::Map<&'static str, EnumDetails> = ::phf::Map {
             },
         ),
         (
+            "FlowRendersOperator",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "JSXExpression",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[0],
+            },
+        ),
+        (
+            "TSNamespaceDeclarationKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "PropertyDefinitionType",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "ImportOrExportKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "JSXMemberExpressionObject",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "SimpleAssignmentTarget",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[1],
+            },
+        ),
+        (
+            "CharacterClassEscapeKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "ClassElement",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "JSXAttributeItem",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
             "AccessorPropertyType",
             EnumDetails {
                 is_fieldless: true,
@@ -206,51 +136,58 @@ pub static ENUMS: phf::Map<&'static str, EnumDetails> = ::phf::Map {
             },
         ),
         (
-            "TSNamespaceDeclarationBody",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSSignature",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "ForStatementLeft",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[2],
-            },
-        ),
-        (
-            "AssignmentTargetProperty",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSLiteral",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "LookAroundAssertionKind",
+            "MethodDefinitionKind",
             EnumDetails {
                 is_fieldless: true,
                 inherits: &[],
             },
         ),
         (
-            "BinaryOperator",
+            "ArrayAssignmentTargetElement",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[5],
+            },
+        ),
+        (
+            "CharacterClassContentsKind",
             EnumDetails {
                 is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "FlowDeclareClassExtends",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "ImportPhase",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSTypeOperatorOperator",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSMethodSignatureKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "FlowMatchPattern",
+            EnumDetails {
+                is_fieldless: false,
                 inherits: &[],
             },
         ),
@@ -269,259 +206,28 @@ pub static ENUMS: phf::Map<&'static str, EnumDetails> = ::phf::Map {
             },
         ),
         (
-            "TSTypePredicateName",
+            "ObjectPropertyKind",
             EnumDetails {
                 is_fieldless: false,
                 inherits: &[],
             },
         ),
         (
-            "FlowEnumExplicitType",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ClassElement",
+            "ExportLocalName",
             EnumDetails {
                 is_fieldless: false,
                 inherits: &[],
             },
         ),
         (
-            "CharacterClassContentsKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "FlowObjectTypePropertyKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "UpdateOperator",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "FlowMatchPattern",
+            "AssignmentTargetPattern",
             EnumDetails {
                 is_fieldless: false,
                 inherits: &[],
             },
         ),
         (
-            "CharacterClassContents",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "ModuleExportName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "LogicalOperator",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ClassType",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "FormalParameterKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSType",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "CommentPlacement",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSTypeOperatorOperator",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "BindingPattern",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSMappedTypeModifierOperator",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "JSXAttributeName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSTupleElement",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[9],
-            },
-        ),
-        (
-            "ModuleKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ExportExportName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "ExportImportName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "ArrayPatternElement",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[7],
-            },
-        ),
-        (
-            "AssignmentTarget",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[3, 4],
-            },
-        ),
-        (
-            "TSNamespaceDeclarationKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ArrayExpressionElement",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[0],
-            },
-        ),
-        (
-            "ImportImportName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "UnaryOperator",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "SimpleAssignmentTarget",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[1],
-            },
-        ),
-        (
-            "JSXExpression",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[0],
-            },
-        ),
-        (
-            "CommentPosition",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "CharacterClassEscapeKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "Expression",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[1],
-            },
-        ),
-        (
-            "FlowRendersOperator",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ArrayAssignmentTargetElement",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[5],
-            },
-        ),
-        (
-            "ImportDeclarationSpecifier",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "MemberExpression",
+            "TSLiteral",
             EnumDetails {
                 is_fieldless: false,
                 inherits: &[],
@@ -535,9 +241,107 @@ pub static ENUMS: phf::Map<&'static str, EnumDetails> = ::phf::Map {
             },
         ),
         (
-            "TSMethodSignatureKind",
+            "Language",
             EnumDetails {
                 is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "ArrayPatternElement",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[7],
+            },
+        ),
+        (
+            "ModuleExportName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSSignature",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "JSXAttributeValue",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "MethodDefinitionType",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "ForStatementLeft",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[2],
+            },
+        ),
+        (
+            "ModuleDeclaration",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "CharacterClassContents",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSTypeQueryExprName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[10],
+            },
+        ),
+        (
+            "Term",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "ExportExportName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "ExportDefaultDeclarationKind",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[0],
+            },
+        ),
+        (
+            "ChainElement",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[1],
+            },
+        ),
+        (
+            "AssignmentTargetProperty",
+            EnumDetails {
+                is_fieldless: false,
                 inherits: &[],
             },
         ),
@@ -546,6 +350,272 @@ pub static ENUMS: phf::Map<&'static str, EnumDetails> = ::phf::Map {
             EnumDetails {
                 is_fieldless: false,
                 inherits: &[0],
+            },
+        ),
+        (
+            "TSTypeName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "BindingPattern",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "LookAroundAssertionKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "WithClauseKeyword",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "UpdateOperator",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "CommentKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "MemberExpression",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "ErrorSeverity",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSNamespaceDeclarationBody",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "ImportImportName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSTupleElement",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[9],
+            },
+        ),
+        (
+            "ImportDeclarationSpecifier",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "VariableDeclarationKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "JSXAttributeName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "UnaryOperator",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "AssignmentTargetMaybeDefault",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[2],
+            },
+        ),
+        (
+            "ArrayExpressionElement",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[0],
+            },
+        ),
+        (
+            "FlowObjectTypePropertyKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "FlowEnumExplicitType",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "JSXChild",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "CommentPlacement",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSModuleReference",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "AssignmentTarget",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[3, 4],
+            },
+        ),
+        (
+            "TSImportTypeQualifier",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "FunctionType",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "Declaration",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "AssignmentOperator",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "Expression",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[1],
+            },
+        ),
+        (
+            "CommentContent",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSTypePredicateName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "CharacterKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "BinaryOperator",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "ImportAttributeKey",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "ModuleKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "ArrowFunctionBody",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[0],
+            },
+        ),
+        (
+            "FormalParameterKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "LogicalOperator",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "ExportImportName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
             },
         ),
         (
@@ -563,119 +633,56 @@ pub static ENUMS: phf::Map<&'static str, EnumDetails> = ::phf::Map {
             },
         ),
         (
-            "CharacterKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "MethodDefinitionType",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "VariableDeclarationKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ImportAttributeKey",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "JSXChild",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "FlowDeclareClassExtends",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "Language",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "Term",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "AssignmentTargetPattern",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "WithClauseKeyword",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "FunctionType",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "JSXAttributeItem",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSTypeQueryExprName",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[10],
-            },
-        ),
-        (
-            "ImportPhase",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "ImportOrExportKind",
-            EnumDetails {
-                is_fieldless: true,
-                inherits: &[],
-            },
-        ),
-        (
-            "TSImportTypeQualifier",
-            EnumDetails {
-                is_fieldless: false,
-                inherits: &[],
-            },
-        ),
-        (
             "BoundaryAssertionKind",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSMappedTypeModifierOperator",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSType",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "TSEnumMemberName",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[],
+            },
+        ),
+        (
+            "Statement",
+            EnumDetails {
+                is_fieldless: false,
+                inherits: &[6, 8],
+            },
+        ),
+        (
+            "FileExtension",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "ClassType",
+            EnumDetails {
+                is_fieldless: true,
+                inherits: &[],
+            },
+        ),
+        (
+            "CommentPosition",
             EnumDetails {
                 is_fieldless: true,
                 inherits: &[],

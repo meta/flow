@@ -3,6 +3,7 @@ use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::ArenaBox;
 use flow_oxc_allocator::ArenaStringBuilder;
 use flow_oxc_allocator::ArenaVec;
+use flow_oxc_allocator::FromIn;
 use flow_oxc_allocator::GetAllocator;
 use flow_oxc_data_structures::buffered_vec::BufferedVec;
 use flow_oxc_diagnostics::Result;
@@ -25,6 +26,9 @@ pub struct PatternParser<'a> {
     reader: Reader<'a>,
     state: State<'a>,
     span_factory: SpanFactory,
+    /// `"General_Category"` string, allocated in arena.
+    /// `None` until it's first needed. Reused after that.
+    general_category_string: Option<Str<'a>>,
 }
 
 // Range endpoints are stored inline in `CharacterClassRange`. Delay boxing characters
@@ -66,6 +70,7 @@ impl<'a> PatternParser<'a> {
             reader,
             state: State::new(unicode_mode, unicode_sets_mode),
             span_factory: SpanFactory::new(span_offset),
+            general_category_string: None,
         }
     }
 
@@ -217,6 +222,26 @@ impl<'a> PatternParser<'a> {
     // ```
     // (Annex B)
     fn parse_term(&mut self) -> Result<Option<ast::Term<'a>>> {
+        // Fast path, not part of the grammar above.
+        // A non-SyntaxCharacter can only be a PatternCharacter in Atom,
+        // or an ExtendedPatternCharacter in ExtendedAtom (Annex B), and both parse the same.
+        let span_start = self.reader.offset();
+        if let Some(character) = self.parse_pattern_character(span_start) {
+            let Some(((min, max), greedy)) = self.consume_quantifier()? else {
+                return Ok(Some(character));
+            };
+            return Ok(Some(ast::Term::Quantifier(ArenaBox::new_in(
+                ast::Quantifier {
+                    span: self.span_factory.create(span_start, self.reader.offset()),
+                    greedy,
+                    min,
+                    max,
+                    body: character,
+                },
+                self,
+            ))));
+        }
+
         // [+UnicodeMode] Assertion
         // [+UnicodeMode] Atom Quantifier
         // [+UnicodeMode] Atom
@@ -400,23 +425,7 @@ impl<'a> PatternParser<'a> {
         let span_start = self.reader.offset();
 
         // PatternCharacter
-        if let Some(cp) = self
-            .reader
-            .peek()
-            .filter(|&cp| !character::is_syntax_character(cp))
-        {
-            let kind = Self::escape_kind_to_character_kind(self.reader.peek_escape_kind());
-            self.reader.advance();
-
-            return Ok(Some(ast::Term::Character(ArenaBox::new_in(
-                ast::Character {
-                    span: self.span_factory.create(span_start, self.reader.offset()),
-                    kind,
-                    value: cp,
-                },
-                self,
-            ))));
-        }
+        // Handled by the fast path in `parse_term()`.
 
         // .
         if self.reader.eat('.') {
@@ -465,6 +474,28 @@ impl<'a> PatternParser<'a> {
         }
 
         Ok(None)
+    }
+
+    // ```
+    // PatternCharacter ::
+    //   SourceCharacter but not SyntaxCharacter
+    // ```
+    fn parse_pattern_character(&mut self, span_start: u32) -> Option<ast::Term<'a>> {
+        let cp = self
+            .reader
+            .peek()
+            .filter(|&cp| !character::is_syntax_character(cp))?;
+        let kind = Self::escape_kind_to_character_kind(self.reader.peek_escape_kind());
+        self.reader.advance();
+
+        Some(ast::Term::Character(ArenaBox::new_in(
+            ast::Character {
+                span: self.span_factory.create(span_start, self.reader.offset()),
+                kind,
+                value: cp,
+            },
+            self,
+        )))
     }
 
     // ```
@@ -2084,11 +2115,12 @@ impl<'a> PatternParser<'a> {
             // [SS:EE] UnicodePropertyValueExpression :: LoneUnicodePropertyNameOrValue
             // It is a Syntax Error if the source text matched by LoneUnicodePropertyNameOrValue is not a Unicode property value or property value alias for the General_Category (gc) property listed in PropertyValueAliases.txt, nor a binary property or binary property alias listed in the “Property name and aliases” column of Table 66, nor a binary property of strings listed in the “Property name” column of Table 67.
             if unicode_property::is_valid_unicode_property("General_Category", &name_or_value) {
-                return Ok(Some((
-                    "General_Category".into(),
-                    Some(name_or_value),
-                    false,
-                )));
+                // Copy name into arena. All non-empty strings in AST must be in arena or source text.
+                // Only allocate it once, and reuse it after that.
+                let name = *self
+                    .general_category_string
+                    .get_or_insert_with(|| Str::from_in("General_Category", self.allocator));
+                return Ok(Some((name, Some(name_or_value), false)));
             }
             if unicode_property::is_valid_lone_unicode_property(&name_or_value) {
                 return Ok(Some((name_or_value, None, false)));

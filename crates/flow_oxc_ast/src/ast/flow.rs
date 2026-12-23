@@ -37,6 +37,7 @@ use flow_oxc_span::ContentEq;
 use flow_oxc_span::GetSpan;
 use flow_oxc_span::GetSpanMut;
 use flow_oxc_span::Span;
+use flow_oxc_syntax::node::GetNodeId;
 use flow_oxc_syntax::node::NodeId;
 use flow_oxc_syntax::scope::ScopeId;
 
@@ -48,7 +49,8 @@ use super::ts::*;
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMixedKeyword {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -58,7 +60,8 @@ pub struct FlowMixedKeyword {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowEmptyKeyword {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -68,7 +71,8 @@ pub struct FlowEmptyKeyword {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowExistsType {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -78,7 +82,8 @@ pub struct FlowExistsType {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowImplicitTypeArgument {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -88,7 +93,8 @@ pub struct FlowImplicitTypeArgument {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowNullableType<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -106,7 +112,8 @@ pub struct FlowNullableType<'a> {
 #[scope]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowFunctionType<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -124,7 +131,8 @@ pub struct FlowFunctionType<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowFunctionTypeParameter<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -144,7 +152,8 @@ pub struct FlowFunctionTypeParameter<'a> {
 #[scope]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowComponentType<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -158,7 +167,8 @@ pub struct FlowComponentType<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowComponentTypeParameter<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -170,7 +180,8 @@ pub struct FlowComponentTypeParameter<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowComponentTypeRestParameter<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -189,9 +200,11 @@ pub struct FlowComponentTypeRestParameter<'a> {
     TakeIn,
     ContentEq,
     ESTree,
+    GetNodeId,
     GetSpan,
     GetSpanMut
 )]
+#[ts]
 pub enum FlowComponentParameterName<'a> {
     Identifier(Box<'a, IdentifierName<'a>>) = 0,
     StringLiteral(Box<'a, StringLiteral<'a>>) = 1,
@@ -208,7 +221,8 @@ pub enum FlowComponentParameterName<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowRendersType<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -219,6 +233,7 @@ pub struct FlowRendersType<'a> {
 #[ast]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[generate_derive(CloneIn, Dummy, ContentEq, ESTree)]
+#[ts]
 pub enum FlowRendersOperator {
     /// `renders`
     Normal = 0,
@@ -238,7 +253,8 @@ pub enum FlowRendersOperator {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowObjectType<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -253,7 +269,8 @@ pub struct FlowObjectType<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowInterfaceType<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -268,7 +285,8 @@ pub struct FlowInterfaceType<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowOptionalIndexedAccessType<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -287,7 +305,8 @@ pub struct FlowOptionalIndexedAccessType<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowObjectTypeProperty<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -312,6 +331,7 @@ pub struct FlowObjectTypeProperty<'a> {
 #[ast]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[generate_derive(CloneIn, Dummy, ContentEq, ESTree)]
+#[ts]
 pub enum FlowObjectTypePropertyKind {
     Init = 0,
     Get = 1,
@@ -322,7 +342,8 @@ pub enum FlowObjectTypePropertyKind {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowObjectTypeSpreadProperty<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -333,7 +354,8 @@ pub struct FlowObjectTypeSpreadProperty<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowObjectTypeIndexer<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -350,7 +372,8 @@ pub struct FlowObjectTypeIndexer<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowObjectTypeCallProperty<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -362,7 +385,8 @@ pub struct FlowObjectTypeCallProperty<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowObjectTypeInternalSlot<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -384,7 +408,8 @@ pub struct FlowObjectTypeInternalSlot<'a> {
 #[scope]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowOpaqueTypeDeclaration<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -413,7 +438,8 @@ pub struct FlowOpaqueTypeDeclaration<'a> {
 #[scope]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowDeclareClass<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -433,7 +459,8 @@ pub struct FlowDeclareClass<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetAddress, GetSpan, GetSpanMut)]
+#[generate_derive(ContentEq, ESTree, GetAddress, GetNodeId, GetSpan, GetSpanMut)]
+#[ts]
 pub enum FlowDeclareClassExtends<'a> {
     TSInterfaceHeritage(Box<'a, TSInterfaceHeritage<'a>>) = 0,
     FlowDeclareClassExtendsCall(Box<'a, FlowDeclareClassExtendsCall<'a>>) = 1,
@@ -443,7 +470,8 @@ pub enum FlowDeclareClassExtends<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowDeclareClassExtendsCall<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -462,7 +490,8 @@ pub struct FlowDeclareClassExtendsCall<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowDeclareFunction<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -474,7 +503,8 @@ pub struct FlowDeclareFunction<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowDeclareModuleExports<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -492,7 +522,8 @@ pub struct FlowDeclareModuleExports<'a> {
 #[scope(flags = ScopeFlags::Function)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowComponentDeclaration<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -511,7 +542,8 @@ pub struct FlowComponentDeclaration<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowComponentParameters<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -523,7 +555,8 @@ pub struct FlowComponentParameters<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 #[plural(FlowComponentParameterList)]
 pub struct FlowComponentParameter<'a> {
     pub node_id: Cell<NodeId>,
@@ -540,7 +573,8 @@ pub struct FlowComponentParameter<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowComponentRestParameter<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -553,7 +587,8 @@ pub struct FlowComponentRestParameter<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowTypeCastExpression<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -565,7 +600,8 @@ pub struct FlowTypeCastExpression<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowRecordExpression<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -587,7 +623,8 @@ pub struct FlowRecordExpression<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchExpression<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -599,7 +636,8 @@ pub struct FlowMatchExpression<'a> {
 #[scope]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchExpressionCase<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -621,7 +659,8 @@ pub struct FlowMatchExpressionCase<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchStatement<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -633,7 +672,8 @@ pub struct FlowMatchStatement<'a> {
 #[scope]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchStatementCase<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -647,7 +687,8 @@ pub struct FlowMatchStatementCase<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetAddress, GetSpan, GetSpanMut)]
+#[generate_derive(ContentEq, ESTree, GetAddress, GetNodeId, GetSpan, GetSpanMut)]
+#[ts]
 pub enum FlowMatchPattern<'a> {
     /// `_`
     Wildcard(Box<'a, FlowMatchWildcardPattern>) = 0,
@@ -686,7 +727,8 @@ pub enum FlowMatchPattern<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchWildcardPattern {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -696,7 +738,8 @@ pub struct FlowMatchWildcardPattern {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchBindingPattern<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -707,7 +750,8 @@ pub struct FlowMatchBindingPattern<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchObjectPattern<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -719,7 +763,8 @@ pub struct FlowMatchObjectPattern<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchObjectPatternProperty<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -731,7 +776,8 @@ pub struct FlowMatchObjectPatternProperty<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchArrayPattern<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -743,7 +789,8 @@ pub struct FlowMatchArrayPattern<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchRestPattern<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -753,7 +800,8 @@ pub struct FlowMatchRestPattern<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchInstancePattern<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -765,7 +813,8 @@ pub struct FlowMatchInstancePattern<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchOrPattern<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -776,7 +825,8 @@ pub struct FlowMatchOrPattern<'a> {
 #[ast(visit)]
 #[derive(Debug)]
 #[generate_derive(CloneIn, Dummy, ReplaceWith, TakeIn)]
-#[generate_derive(ContentEq, ESTree, GetSpan, GetSpanMut, UnstableAddress)]
+#[generate_derive(ContentEq, ESTree, GetNodeId, GetSpan, GetSpanMut, UnstableAddress)]
+#[ts]
 pub struct FlowMatchAsPattern<'a> {
     pub node_id: Cell<NodeId>,
     pub span: Span,
@@ -790,6 +840,7 @@ pub struct FlowMatchAsPattern<'a> {
 #[ast]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[generate_derive(CloneIn, Dummy, ContentEq, ESTree)]
+#[ts]
 pub enum FlowEnumExplicitType {
     Boolean = 0,
     Number = 1,

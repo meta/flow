@@ -16,7 +16,7 @@ use std::str;
 use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::ArenaStringBuilder;
 use flow_oxc_allocator::CloneIn;
-use flow_oxc_allocator::CloneInSemanticIds;
+use flow_oxc_allocator::CloneInOptions;
 use flow_oxc_allocator::Dummy;
 use flow_oxc_allocator::FromIn;
 use flow_oxc_allocator::GetAllocator;
@@ -495,16 +495,24 @@ impl<'new_alloc> CloneIn<'new_alloc> for Ident<'_> {
     #[inline]
     fn clone_in_impl(
         &self,
-        _with_semantic_ids: CloneInSemanticIds,
+        options: &CloneInOptions<'new_alloc, '_>,
         allocator: &'new_alloc Allocator,
     ) -> Self::Cloned {
-        let s = allocator.alloc_str(self.as_str());
+        let s = options
+            .shared_str(self.as_str())
+            .unwrap_or_else(|| allocator.alloc_str(self.as_str()));
         let ptr = NonNull::from_ref(s).cast::<u8>();
         // SAFETY: `ptr` points to a `&str`, with length `self.ident_len()`.
-        // The `&str` was just allocated and so inherits the allocator lifetime.
+        // The `&str` is a slice of the text which `options` shares, or a copy in `allocator`,
+        // so it lives for `'new_alloc`.
         // `hash` is taken from an existing `Ident` containing the same string,
         // which was originally calculated with `ident_hash`.
         unsafe { Ident::from_raw(ptr, self.ident_len(), self.ident_hash_value()) }
+    }
+
+    #[inline]
+    fn clone_in_size(&self, options: &CloneInOptions<'_, '_>) -> usize {
+        self.as_str().clone_in_size(options)
     }
 }
 
@@ -542,6 +550,13 @@ impl<'alloc> FromIn<'alloc, Cow<'_, str>> for Ident<'alloc> {
     #[inline]
     fn from_in(s: Cow<'_, str>, allocator: &'alloc Allocator) -> Self {
         Self::from_in(&*s, allocator)
+    }
+}
+
+impl flow_oxc_allocator::hash_map::Equivalent<Ident<'_>> for &Ident<'_> {
+    #[inline]
+    fn equivalent(&self, key: &Ident<'_>) -> bool {
+        *self == key
     }
 }
 
@@ -746,11 +761,15 @@ mod test {
 
     #[test]
     fn ident_hashmap_ident_lookup() {
-        let mut map = IdentHashMap::default();
+        let mut map: IdentHashMap<'static, _> = IdentHashMap::default();
         map.insert(Ident::from("key1"), 1);
 
         let key = Ident::from("key1");
         assert_eq!(map.get(&key), Some(&1));
+
+        let name = String::from("key1");
+        let key = Ident::from(name.as_str());
+        assert_eq!(map.get_mut(&&key).copied(), Some(1));
     }
 
     #[test]

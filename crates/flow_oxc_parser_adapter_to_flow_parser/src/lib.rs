@@ -1337,4 +1337,34 @@ class Decorated {
             Some(ast::types::object::Separator::Semicolon)
         );
     }
+
+    #[test]
+    fn noinline_retarget_preserves_leading_comments() {
+        let src = "/* @__NOINLINE__ */ /* c1 */ (foo());";
+        let allocator = Allocator::default();
+        let ret = Parser::new(&allocator, src, SourceType::mjs().with_flow(true))
+            .with_options(flow_oxc_parser::ParseOptions {
+                preserve_parens: true,
+                ..flow_oxc_parser::ParseOptions::default()
+            })
+            .parse();
+        assert!(ret.diagnostics.is_empty(), "{:?}", ret.diagnostics);
+        let conv = Converter::with_context(
+            src,
+            Some(test_file("test.js")),
+            true,
+            None,
+            false,
+            &ret.program.comments,
+        );
+        let paren_start = src.find('(').expect("paren") as u32;
+        let attached = conv
+            .comments_for(flow_oxc_span::Span::new(paren_start, paren_start + 7))
+            .expect("leading comments on parenthesized expression");
+        assert!(
+            attached.leading.iter().any(|c| c.text.trim() == "c1"),
+            "expected /* c1 */ to be attached, got: {:?}",
+            attached.leading
+        );
+    }
 }

@@ -102,6 +102,12 @@ pub fn partition_active_comments(comments: &[OxcComment]) -> (Vec<OxcComment>, V
             CommentPosition::Trailing => trailing.push(c.clone()),
         }
     }
+    // `retarget_no_inline_comment` can move an earlier `@__NOINLINE__` comment's `attached_to`
+    // past a later comment on the same `(`. Sort only when out of order so binary search remains
+    // valid.
+    if !leading.is_sorted_by_key(|c| c.attached_to) {
+        leading.sort_by_key(|c| c.attached_to);
+    }
     (leading, trailing)
 }
 

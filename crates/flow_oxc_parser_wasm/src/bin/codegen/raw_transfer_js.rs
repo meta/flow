@@ -267,7 +267,7 @@ fn generate_deserializer(schema: &Schema, variant: DeserVariant) -> (String, BTr
          \x20 return fromCharCode.apply(null, arr);\n\
          }\n\n\
          function deserializeJSStr(pos) {\n\
-         \x20 if (uint8[pos + 8] === 0) return deserializeStr(pos);\n\
+         \x20 if ((int32[(pos >>> 2) + 2] & 1) === 0) return deserializeStr(pos);\n\
          \x20 const pos32 = pos >>> 2;\n\
          \x20 const len = int32[pos32 + 1] >>> 0;\n\
          \x20 pos = int32[pos32] >>> 0;\n\
@@ -417,7 +417,7 @@ fn collect_struct_fields(
             if ctx.schema.should_skip_field(field) {
                 continue;
             }
-            if (field.estree.is_ts && !ctx.variant.is_ts)
+            if (ctx.schema.is_ts_field(field, sdef) && !ctx.variant.is_ts)
                 || (field.estree.is_js && ctx.variant.is_ts)
             {
                 continue;
@@ -737,24 +737,11 @@ fn expand_raw_deser(
     base_offset: u32,
     dependent_fields: &mut HashSet<String>,
 ) -> String {
-    // 1. Apply 32-bit pointer adaptations for the 2 upstream 64-bit pointer-null checks,
-    //    unsigned 32-bit pointer reads above 2 GiB, and Flow declaration kinds in `exportKind`.
+    // 1. Apply unsigned 32-bit pointer read above 2 GiB and Flow declaration kinds in `exportKind`.
     let mut s = raw
         .replace(
-            "int32[restFieldPos32] !== 0 && int32[restFieldPos32 + 1] !== 0",
-            "int32[restFieldPos32] !== 0",
-        )
-        .replace(
-            "int32[initializerFieldPos32] !== 0 && int32[initializerFieldPos32 + 1] !== 0",
-            "int32[initializerFieldPos32] !== 0",
-        )
-        .replace(
-            "pos = int32[restFieldPos32];",
-            "pos = int32[restFieldPos32] >>> 0;",
-        )
-        .replace(
-            "pos = int32[initializerFieldPos32];",
-            "pos = int32[initializerFieldPos32] >>> 0;",
+            "pos = int32[POS_OFFSET.rest >> 2];",
+            "pos = int32[POS_OFFSET.rest >> 2] >>> 0;",
         )
         .replace(
             "THIS.declaration.type === 'TSInterfaceDeclaration'",

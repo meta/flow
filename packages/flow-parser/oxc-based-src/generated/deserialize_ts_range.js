@@ -84,7 +84,7 @@ function deserializeStr(pos) {
 }
 
 function deserializeJSStr(pos) {
-  if (uint8[pos + 8] === 0) return deserializeStr(pos);
+  if ((int32[(pos >>> 2) + 2] & 1) === 0) return deserializeStr(pos);
   const pos32 = pos >>> 2;
   const len = int32[pos32 + 1] >>> 0;
   pos = int32[pos32] >>> 0;
@@ -303,7 +303,7 @@ function deserializeProgram(pos) {
     const program = {
         type: 'Program',
         body: null,
-        sourceType: deserializeModuleKind(pos + 93),
+        sourceType: deserializeModuleKind(pos + 97),
         
         hashbang: null,
         
@@ -1414,10 +1414,8 @@ function deserializeFunction(pos) {
 
 function deserializeFormalParameters(pos) {
   const params = deserializeVecFormalParameter(pos + 16);
-        const restFieldPos32 = (pos >>> 2) + 8;
-        if (int32[restFieldPos32] !== 0) {
-            pos = int32[restFieldPos32] >>> 0;
-
+        pos = int32[(pos >>> 2) + 8] >>> 0;
+        if (pos !== 0) {
             let start, end,
                 
                 rest = {
@@ -1457,8 +1455,7 @@ function deserializeFormalParameters(pos) {
 function deserializeFormalParameter(pos) {
   let param;
         
-        const initializerFieldPos32 = (pos >>> 2) + 11;
-        const hasInitializer = int32[initializerFieldPos32] !== 0;
+        const hasInitializer = int32[(pos >>> 2) + 11] !== 0;
 
         if (true) {
             const accessibility = deserializeOptionTSAccessibility(pos + 13),
@@ -3977,9 +3974,9 @@ function deserializeEcmaScriptModule(pos) {
 function deserializeRawTransferData(pos) {
   return {
     program: deserializeProgram(pos),
-    comments: deserializeVecComment(pos + 96),
-    module: deserializeEcmaScriptModule(pos + 112),
-    errors: deserializeVecRawError(pos + 180),
+    comments: deserializeVecComment(pos + 100),
+    module: deserializeEcmaScriptModule(pos + 116),
+    errors: deserializeVecRawError(pos + 184),
   };
 }
 
@@ -6661,7 +6658,7 @@ function deserializeVecVariableDeclarator(pos) {
 }
 
 function deserializeOptionJSStr(pos) {
-  return (uint8[pos + 8] === 2) ? null : deserializeJSStr(pos);
+  return (int32[pos >>> 2] === 0) ? null : deserializeJSStr(pos);
 }
 
 function deserializeOptionStr(pos) {

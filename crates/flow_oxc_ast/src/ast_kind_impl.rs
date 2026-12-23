@@ -1024,10 +1024,10 @@ mod tests {
         use flow_oxc_allocator::Allocator;
         use flow_oxc_str::JSStrBuilder;
 
-        use crate::builder::AstBuilder;
+        use crate::builder::DummyAstBuilder;
 
         let allocator = Allocator::new();
-        let builder = AstBuilder::new(&allocator);
+        let builder = DummyAstBuilder::new(&allocator);
         let property_span = Span::new(4, 12);
         let cases: &[&[u16]] = &[
             &[],

@@ -5,6 +5,7 @@ use super::MayHaveSideEffects;
 use super::PropertyReadSideEffects;
 use super::context::MayHaveSideEffectsContext;
 use crate::DetermineValueType;
+use crate::ToBoolean;
 
 impl<'a> MayHaveSideEffects<'a> for Statement<'a> {
     fn may_have_side_effects(&self, ctx: &impl MayHaveSideEffectsContext<'a>) -> bool {
@@ -46,7 +47,9 @@ impl<'a> MayHaveSideEffects<'a> for BlockStatement<'a> {
 
 impl<'a> MayHaveSideEffects<'a> for DoWhileStatement<'a> {
     fn may_have_side_effects(&self, ctx: &impl MayHaveSideEffectsContext<'a>) -> bool {
-        self.test.may_have_side_effects(ctx) || self.body.may_have_side_effects(ctx)
+        self.test.to_boolean(ctx) != Some(false)
+            || self.test.may_have_side_effects(ctx)
+            || self.body.may_have_side_effects(ctx)
     }
 }
 
@@ -90,7 +93,7 @@ impl<'a> MayHaveSideEffects<'a> for TryStatement<'a> {
 
 impl<'a> MayHaveSideEffects<'a> for WhileStatement<'a> {
     fn may_have_side_effects(&self, ctx: &impl MayHaveSideEffectsContext<'a>) -> bool {
-        self.test.may_have_side_effects(ctx) || self.body.may_have_side_effects(ctx)
+        self.test.to_boolean(ctx) != Some(false) || self.test.may_have_side_effects(ctx)
     }
 }
 

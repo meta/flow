@@ -245,8 +245,23 @@ fn scan_long_comment_baseline(
 }
 
 impl<C: Config> Lexer<'_, C> {
+    /// Record that the current token follows a comment, and the number of comments before it.
+    #[inline]
+    fn set_follows_comment(&mut self) {
+        if !self.pending.follows_comment() {
+            self.pending.set_follows_comment();
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "Comment counts fit within u32"
+            )]
+            let len = self.trivia_builder.comments.len() as u32;
+            self.trivia_builder.token_comments_start = len;
+        }
+    }
+
     /// Section 12.4 Single Line Comment
     pub(super) fn skip_single_line_comment(&mut self, kind: CommentKind) -> Kind {
+        self.set_follows_comment();
         let start = self.source.position();
         let bytes = self.source.remaining().as_bytes();
         let mut scan = LineCommentScan {
@@ -300,6 +315,7 @@ impl<C: Config> Lexer<'_, C> {
             }
         }
 
+        self.set_follows_comment();
         let start = self.source.position();
         let mut scan = BlockCommentScan {
             has_line_break: false,
@@ -411,6 +427,7 @@ impl<C: Config> Lexer<'_, C> {
                     } else {
                         CommentKind::SingleLineBlock
                     };
+                    self.set_follows_comment();
                     self.trivia_builder.add_block_comment(
                         self.token_start,
                         end,
@@ -428,6 +445,7 @@ impl<C: Config> Lexer<'_, C> {
                     } else {
                         CommentKind::FlowEscapedSingleLineBlock
                     };
+                    self.set_follows_comment();
                     self.trivia_builder.add_block_comment(
                         self.token_start,
                         self.offset(),

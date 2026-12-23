@@ -13,6 +13,7 @@ bitflags = { version = "2.13.2", features = ["serde", "std"], default-features =
 cow-utils = "0.1.3"
 flow_oxc_allocator = { path = "../flow_oxc_allocator" }
 flow_oxc_ast = { path = "../flow_oxc_ast" }
+flow_oxc_ast_visit = { path = "../flow_oxc_ast_visit" }
 flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "brands", "buffered_vec", "fieldless_enum", "inline_string", "non_null", "stack", "types"] }
 flow_oxc_diagnostics = { path = "../flow_oxc_diagnostics" }
 flow_oxc_ecmascript = { path = "../flow_oxc_ecmascript" }

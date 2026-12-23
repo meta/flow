@@ -24,6 +24,7 @@ use flow_oxc_str::Ident;
 use flow_oxc_str::JSStr;
 use flow_oxc_str::Str;
 use flow_oxc_syntax::label::LabelId;
+use flow_oxc_syntax::node::NodeId;
 use flow_oxc_syntax::reference::ReferenceId;
 use flow_oxc_syntax::scope::ScopeId;
 use flow_oxc_syntax::symbol::SymbolId;
@@ -56,7 +57,7 @@ impl<'a> Program<'a> {
     ) -> Self {
         let builder = builder.builder();
         Program {
-            node_id: Cell::new(builder.node_id()),
+            node_id: Cell::new(NodeId::ROOT),
             span,
             source_type,
             source_text,
@@ -65,6 +66,7 @@ impl<'a> Program<'a> {
             directives: directives.into_in(builder.allocator()),
             body: body.into_in(builder.allocator()),
             scope_id: Default::default(),
+            next_node_id: NodeIdCounter::with_start_in(builder.next_node_id(), builder.allocator()),
         }
     }
 
@@ -93,7 +95,7 @@ impl<'a> Program<'a> {
     ) -> Self {
         let builder = builder.builder();
         Program {
-            node_id: Cell::new(builder.node_id()),
+            node_id: Cell::new(NodeId::ROOT),
             span,
             source_type,
             source_text,
@@ -102,6 +104,7 @@ impl<'a> Program<'a> {
             directives: directives.into_in(builder.allocator()),
             body: body.into_in(builder.allocator()),
             scope_id: Cell::new(Some(scope_id)),
+            next_node_id: NodeIdCounter::with_start_in(builder.next_node_id(), builder.allocator()),
         }
     }
 }
@@ -17204,6 +17207,29 @@ impl<'a> ClassElement<'a> {
             r#static,
             readonly,
             writeonly,
+            builder.builder(),
+        ))
+    }
+
+    /// Build a [`ClassElement::FlowObjectTypeCallProperty`].
+    ///
+    /// This node contains a [`FlowObjectTypeCallProperty`] that will be stored in the memory arena.
+    ///
+    /// ## Parameters
+    /// * `span`: The [`Span`] covering this node
+    /// * `value`
+    /// * `static`
+    #[inline]
+    pub fn new_flow_object_type_call_property(
+        span: Span,
+        value: ArenaBox<'a, FlowFunctionType<'a>>,
+        r#static: bool,
+        builder: &impl GetAstBuilder<'a>,
+    ) -> Self {
+        Self::FlowObjectTypeCallProperty(FlowObjectTypeCallProperty::boxed(
+            span,
+            value,
+            r#static,
             builder.builder(),
         ))
     }

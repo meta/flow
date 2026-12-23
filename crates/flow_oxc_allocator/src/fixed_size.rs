@@ -40,12 +40,14 @@ pub use fixed_size_constants::CHUNK_FOOTER_SIZE;
 pub use fixed_size_constants::CURSOR_MIN_ALIGN;
 pub use fixed_size_constants::RAW_METADATA_ALIGN;
 pub use fixed_size_constants::RAW_METADATA_SIZE;
+pub use fixed_size_constants::SOURCE_ALIGNMENT;
 pub use fixed_size_constants::SOURCE_PADDING;
 use flow_oxc_ast_macros::ast;
 
 use crate::Allocator;
 use crate::arena::Arena;
 use crate::arena::ChunkFooter;
+pub use crate::arena::fixed_size::MIN_CHUNK_START_OFFSET;
 use crate::arena::fixed_size::release_fixed_size_chunk;
 use crate::generated::fixed_size_constants;
 
@@ -54,6 +56,10 @@ impl Allocator {
     ///
     /// The returned [`Allocator`] uses a single block of `BLOCK_SIZE` bytes, aligned on `BLOCK_ALIGN`.
     /// It cannot grow beyond that size.
+    ///
+    /// It never allocates at the very start of the block. The block is aligned on 4 GiB, so the bottom 32 bits
+    /// of a pointer to any allocation in the block are never 0. This also applies to an [`Allocator`] created
+    /// with [`Allocator::from_fixed_size_block`] from the block.
     ///
     /// On Linux and Windows, memory is reserved up front, and committed lazily, as the [`Allocator`] needs it.
     /// On other platforms, memory is allocated via [`System`] allocator.

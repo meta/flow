@@ -382,7 +382,7 @@ const p = ({ x: 1, y: 2, 'k-v': 'b' });
             && let Some(init) = &mut vd.declarations[0].init
             && let flow_oxc_ast::ast::Expression::ParenthesizedExpression(paren) = init
         {
-            let ast = flow_oxc_ast::builder::AstBuilder::new(&flow_alloc);
+            let ast = flow_oxc_ast::builder::DummyAstBuilder::new(&flow_alloc);
             let flow_span = paren.span;
             let obj = match &mut paren.expression {
                 flow_oxc_ast::ast::Expression::ObjectExpression(o) => {

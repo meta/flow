@@ -486,7 +486,7 @@ fn emit_struct_field_ts(
     }
 
     let camel_name = field.estree_name();
-    let q = if field.estree.is_js || field.estree.is_ts {
+    let q = if field.estree.is_js || schema.is_ts_field(field, sdef) {
         "?"
     } else {
         ""

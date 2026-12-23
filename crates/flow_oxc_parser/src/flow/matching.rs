@@ -38,6 +38,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     pub(crate) fn parse_flow_match_statement(&mut self) -> Statement<'a> {
         let start = self.cur_start();
         let opening = self.lexer.peek_token().start();
+        let pure_comments = self.lexer.trivia_builder.previous_token_pure_comments();
         // Use the normal expression parser for the whole statement, including any call
         // continuations. Only the initial `match` is reserved for statement disambiguation;
         // matches in arguments are still expressions. A `{` ends the call without ASI.
@@ -49,6 +50,20 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             || !matches!(&expr, Expression::CallExpression(call) if matches!(&call.callee, Expression::Identifier(id) if id.span.start == start))
         {
             return self.parse_expression_statement(start, expr);
+        }
+        if let Some((comment_start, comment_end)) = pure_comments {
+            // `parse_expr` applied leading pure annotations to the provisional `match(...)` call;
+            // undo that now that the call is discarded in favor of a `FlowMatchStatement`.
+            let trivia = &mut self.lexer.trivia_builder;
+            for comment in &mut trivia.comments[comment_start as usize..comment_end.get() as usize]
+            {
+                if comment.content == CommentContent::Pure {
+                    comment.content = CommentContent::PureNotApplied;
+                }
+                if comment.node_id.replace(None).is_some() {
+                    trivia.unassigned_comments += 1;
+                }
+            }
         }
         let argument = self.flow_match_argument(opening, expr);
         let cases = self.parse_normal_list(Kind::LCurly, Kind::RCurly, |p| {
@@ -88,6 +103,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         let Expression::CallExpression(call) = call else {
             return self.unexpected();
         };
+        self.unassign_comments_keeping_annotations(call.span);
         let span = Span::new(opening, call.span.end);
         let mut arguments = call.unbox().arguments;
         if arguments.is_empty() {

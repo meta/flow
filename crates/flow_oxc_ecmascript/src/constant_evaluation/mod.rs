@@ -760,7 +760,7 @@ impl<'a> ConstantEvaluation<'a> for CallExpression<'a> {
 pub(super) mod tests {
     use flow_oxc_allocator::Allocator;
     use flow_oxc_allocator::GetAllocator;
-    use flow_oxc_ast::builder::AstBuilder;
+    use flow_oxc_ast::builder::DummyAstBuilder;
     use flow_oxc_ast::builder::GetAstBuilder;
     use flow_oxc_span::SPAN;
 
@@ -769,7 +769,7 @@ pub(super) mod tests {
     use crate::side_effects::MayHaveSideEffectsContext;
     use crate::side_effects::PropertyReadSideEffects;
 
-    pub(super) struct TestContext<'a>(pub(super) AstBuilder<'a>);
+    pub(super) struct TestContext<'a>(pub(super) DummyAstBuilder<'a>);
 
     impl<'a> GetAllocator<'a> for TestContext<'a> {
         fn allocator(&self) -> &'a Allocator {
@@ -778,9 +778,9 @@ pub(super) mod tests {
     }
 
     impl<'a> GetAstBuilder<'a> for TestContext<'a> {
-        type Builder = AstBuilder<'a>;
+        type Builder = DummyAstBuilder<'a>;
 
-        fn builder(&self) -> &AstBuilder<'a> {
+        fn builder(&self) -> &DummyAstBuilder<'a> {
             &self.0
         }
     }
@@ -815,7 +815,7 @@ pub(super) mod tests {
     fn left_nested_string_chain_allocations() {
         let chunk = "x".repeat(256);
         let allocator = Allocator::new();
-        let ctx = TestContext(AstBuilder::new(&allocator));
+        let ctx = TestContext(DummyAstBuilder::new(&allocator));
         let add = |left, right| {
             Expression::new_binary_expression(SPAN, left, BinaryOperator::Addition, right, &ctx)
         };

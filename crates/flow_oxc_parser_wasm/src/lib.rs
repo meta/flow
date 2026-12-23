@@ -84,6 +84,7 @@ pub fn parse_into_arena<'a>(
         preserve_parens: options.preserve_parens,
         allow_return_outside_function: options.allow_return_outside_function,
         enable_ident_hashes: false,
+        build_module_record: true,
         flow_comment_syntax: options.flow_comment_syntax,
         ..ParseOptions::default()
     };
@@ -94,7 +95,9 @@ pub fn parse_into_arena<'a>(
         .parse();
 
     let mut program = ret.program;
-    let mut module_record = ret.module_record;
+    let mut module_record = ret
+        .module_record
+        .expect("build_module_record is enabled for wasm raw transfer");
     let is_flow = ret.is_flow_language;
     let is_ts = options.is_ts_ast(program.source_type, is_flow);
     let fatal_error = ret.fatal_error;

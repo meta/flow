@@ -830,6 +830,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             self.error(diagnostics::ts_arrow_function_this_parameter(
                 this_param.span,
             ));
+            self.unassign_comments(this_param.span);
         }
 
         let return_type = if self.is_ts {

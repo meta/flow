@@ -577,4 +577,174 @@ mod tests {
             "expected /*#__PURE__*/ to be preserved on (match(a))"
         );
     }
+
+    #[test]
+    fn flow_type_arguments_trailing_comma() {
+        let allocator = Allocator::default();
+        let flow = SourceType::mjs().with_flow(true);
+        for source in [
+            "type A = Foo<string,>;",
+            "const x = f<number,>(1);",
+            "const y = new Bar<string, number,>();",
+        ] {
+            let ret = Parser::new(&allocator, source, flow).parse();
+            assert!(
+                ret.diagnostics.is_empty(),
+                "expected no errors for {source}, got: {:?}",
+                ret.diagnostics
+            );
+        }
+
+        let ts = SourceType::ts();
+        let ret = Parser::new(&allocator, "type A = Foo<string,>;", ts).parse();
+        assert!(
+            !ret.diagnostics.is_empty(),
+            "TypeScript type arguments should still reject trailing comma"
+        );
+    }
+
+    #[test]
+    fn flow_comment_attachment() {
+        use flow_oxc_ast::ast::Declaration;
+        use flow_oxc_ast::ast::Statement;
+        use flow_oxc_ast::ast::TSType;
+
+        use crate::FlowCommentSyntaxMode;
+        use crate::ParseOptions;
+
+        let allocator = Allocator::default();
+        let flow = SourceType::mjs().with_flow(true);
+
+        // Comments inside Flow hook types, TS/Flow function types with `this_param`,
+        // shorthand `FlowComponentParameter` and `FlowMatchObjectPatternProperty`,
+        // and inner escaped block comments inside Flow comment syntax all attach cleanly.
+        let src = "type H = hook (/* h_lead */ x: number) => void;\ntype F = (/* this_lead */ this: C, /* x_lead */ x: number) => void;\nfunction g(/* a_lead */ a: number) {}\n";
+        let ret = Parser::new(&allocator, src, flow).parse();
+        assert!(ret.diagnostics.is_empty(), "{:?}", ret.diagnostics);
+        assert_eq!(ret.program.comments.len(), 4);
+        let Statement::TSTypeAliasDeclaration(hook_alias) = &ret.program.body[0] else {
+            panic!("expected TSTypeAliasDeclaration");
+        };
+        let TSType::FlowFunctionType(hook_ft) = &hook_alias.type_annotation else {
+            panic!("expected FlowFunctionType");
+        };
+        let Statement::TSTypeAliasDeclaration(fn_alias) = &ret.program.body[1] else {
+            panic!("expected TSTypeAliasDeclaration");
+        };
+        let TSType::TSFunctionType(fn_ft) = &fn_alias.type_annotation else {
+            panic!("expected TSFunctionType");
+        };
+        let Statement::FunctionDeclaration(func) = &ret.program.body[2] else {
+            panic!("expected FunctionDeclaration");
+        };
+        assert_eq!(
+            ret.program.comments[0].node_id.get(),
+            Some(hook_ft.params[0].node_id())
+        );
+        assert_eq!(
+            ret.program.comments[1].node_id.get(),
+            Some(fn_ft.this_param.as_ref().expect("this_param").node_id())
+        );
+        assert_eq!(
+            ret.program.comments[2].node_id.get(),
+            Some(fn_ft.params.items[0].node_id())
+        );
+        assert_eq!(
+            ret.program.comments[3].node_id.get(),
+            Some(func.params.items[0].node_id())
+        );
+
+        // Shorthand `FlowComponentParameter` and `FlowMatchObjectPatternProperty`, plus inner
+        // escaped block comments inside Flow comment syntax, all attach cleanly.
+        let src2 = "component Foo(/* c1 */ bar: string) {\n  match (x) {\n    { /* c2 */ const foo } => {}\n  }\n}\nconst y /*: /* c3 *-/ number */ = 1;\n";
+        let ret2 = Parser::new(&allocator, src2, flow)
+            .with_options(ParseOptions {
+                flow_comment_syntax: FlowCommentSyntaxMode::Recognize,
+                ..ParseOptions::default()
+            })
+            .parse();
+        assert!(ret2.diagnostics.is_empty(), "{:?}", ret2.diagnostics);
+        assert_eq!(ret2.program.comments.len(), 3);
+        for comment in &ret2.program.comments {
+            assert!(
+                comment.node_id.get().is_some(),
+                "comment {:?} was not attached",
+                comment.span.source_text(src2)
+            );
+        }
+        let Statement::FlowComponentDeclaration(comp) = &ret2.program.body[0] else {
+            panic!("expected FlowComponentDeclaration");
+        };
+        assert_eq!(
+            ret2.program.comments[0].node_id.get(),
+            Some(comp.params.items[0].node_id())
+        );
+        let Declaration::VariableDeclaration(_) = ret2.program.body[1].to_declaration() else {
+            panic!("expected VariableDeclaration");
+        };
+    }
+
+    #[test]
+    fn flow_enum_numeric_string_member_names() {
+        let allocator = Allocator::default();
+        let flow = SourceType::mjs().with_flow(true);
+        for source in [
+            "enum E { '0' = 0, '1' = 1 }",
+            "enum E of string { '123' = 'a' }",
+        ] {
+            let ret = Parser::new(&allocator, source, flow).parse();
+            assert!(
+                ret.diagnostics.is_empty(),
+                "expected no errors for {source}, got: {:?}",
+                ret.diagnostics
+            );
+        }
+
+        let ts = SourceType::ts();
+        let ret = Parser::new(&allocator, "enum E { '0' = 0 }", ts).parse();
+        assert!(
+            !ret.diagnostics.is_empty(),
+            "TypeScript enum should still reject numeric string member name"
+        );
+    }
+
+    #[test]
+    fn flow_match_statement_pure_comment() {
+        use flow_oxc_ast::ast::CommentContent;
+        use flow_oxc_ast::ast::Expression;
+        use flow_oxc_ast::ast::Statement;
+
+        let allocator = Allocator::default();
+        let flow = SourceType::mjs().with_flow(true);
+
+        // Leading `/* #__PURE__ */` on a `match` statement must not stay attached to the
+        // discarded provisional `CallExpression` or remain marked `CommentContent::Pure`.
+        let src = "/* #__PURE__ */ match (a) { 1 => {} }\n";
+        let ret = Parser::new(&allocator, src, flow).parse();
+        assert!(ret.diagnostics.is_empty(), "{:?}", ret.diagnostics);
+        assert_eq!(ret.program.comments.len(), 1);
+        let Statement::FlowMatchStatement(stmt) = &ret.program.body[0] else {
+            panic!("expected FlowMatchStatement");
+        };
+        assert_eq!(
+            ret.program.comments[0].content,
+            CommentContent::PureNotApplied
+        );
+        assert_eq!(ret.program.comments[0].node_id.get(), Some(stmt.node_id()));
+
+        // Inner `/* #__PURE__ */` on a call inside the match argument still attaches to that call.
+        let src2 = "match (/* #__PURE__ */ f()) { 1 => {} }\n";
+        let ret2 = Parser::new(&allocator, src2, flow).parse();
+        assert!(ret2.diagnostics.is_empty(), "{:?}", ret2.diagnostics);
+        assert_eq!(ret2.program.comments.len(), 1);
+        let Statement::FlowMatchStatement(stmt2) = &ret2.program.body[0] else {
+            panic!("expected FlowMatchStatement");
+        };
+        let Expression::CallExpression(call) = &stmt2.argument else {
+            panic!("expected CallExpression argument");
+        };
+        assert!(call.pure);
+        assert_eq!(ret2.program.comments[0].content, CommentContent::Pure);
+        assert_eq!(ret2.program.comments[0].node_id.get(), Some(call.node_id()));
+    }
 }

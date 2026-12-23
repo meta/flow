@@ -55,14 +55,18 @@ use std::vec;
 use flow_oxc_allocator::ArenaVec;
 use flow_oxc_allocator::GetAllocator;
 use flow_oxc_ast::ast::Comment;
+use flow_oxc_ast::ast::CommentPlacement;
+use flow_oxc_ast::ast::Directive;
 use flow_oxc_ast::ast::Statement;
 use flow_oxc_span::GetSpan;
 use flow_oxc_span::Span;
 use flow_oxc_syntax::module_record::DynamicImport;
+use flow_oxc_syntax::node::GetNodeId;
 
 use crate::ParserConfig as Config;
 use crate::ParserImpl;
 use crate::StatementContext;
+use crate::comment_attachment::ListComments;
 use crate::config::LexerConfig;
 use crate::cursor::ParserCheckpoint;
 use crate::diagnostics;
@@ -87,6 +91,12 @@ impl StatementCheckpoint<'_> {
     fn start(&self) -> u32 {
         self.parser.token().start()
     }
+}
+
+/// The top-level statement list, which statements parsed after the first parse are added to.
+pub struct TopLevelList<'l, 'a> {
+    pub comments: &'l mut ListComments,
+    pub directives: &'l [Directive<'a>],
 }
 
 /// Output of the first parse from the first checkpoint on, moved out while statements are
@@ -173,12 +183,13 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     /// Parse a top-level statement, after the first parse.
     fn parse_top_level_statement(
         &mut self,
+        list: &mut TopLevelList<'_, 'a>,
         reported_ambient_statement: &mut bool,
     ) -> Option<Statement<'a>> {
         if self.has_fatal_error() {
             return None;
         }
-        let statement = self.parse_statement_list_item(StatementContext::Program);
+        let statement = self.parse_statement_in_list(StatementContext::Program, list.comments);
         if self.ctx.has_ambient() {
             self.check_ambient_statement(&statement, reported_ambient_statement);
         }
@@ -189,9 +200,11 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     fn parse_top_level_statements(
         &mut self,
         statements: &mut ArenaVec<'a, Statement<'a>>,
+        list: &mut TopLevelList<'_, 'a>,
         reported_ambient_statement: &mut bool,
     ) {
-        while let Some(statement) = self.parse_top_level_statement(reported_ambient_statement) {
+        while let Some(statement) = self.parse_top_level_statement(list, reported_ambient_statement)
+        {
             statements.push(statement);
         }
     }
@@ -205,6 +218,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     pub(crate) fn finish_top_level_statements(
         &mut self,
         statements: &mut ArenaVec<'a, Statement<'a>>,
+        mut list: TopLevelList<'_, 'a>,
         reported_ambient_statement: &mut bool,
     ) {
         if self.module_record_builder.has_module_syntax() {
@@ -216,15 +230,16 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 let checkpoints = mem::take(&mut self.state.statement_checkpoints);
                 let first_statement = statements.len() - checkpoints.len();
                 self.rewind_to_statement(&checkpoints[0], statements, first_statement);
+                self.sync_statement_list_comments(list.comments, statements, list.directives);
             } else {
-                self.reparse_top_level_awaits(statements, reported_ambient_statement);
+                self.reparse_top_level_awaits(statements, &mut list, reported_ambient_statement);
             }
             // Parsed again, the module syntax may not be, as in `await /x; export {}; y/u`.
             // Like Babel, the source is still a module.
             self.module_record_builder.set_module_syntax();
-            self.parse_top_level_statements(statements, reported_ambient_statement);
+            self.parse_top_level_statements(statements, &mut list, reported_ambient_statement);
         } else if self.has_script_errors_since(&self.state.statement_checkpoints[0]) {
-            self.retry_as_module(statements, reported_ambient_statement);
+            self.retry_as_module(statements, &mut list, reported_ambient_statement);
         } else {
             // A script, so the first parse is kept. Statements with checkpoints skipped the
             // ambient context check when parsed, because they might have been parsed again.
@@ -247,6 +262,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     fn retry_as_module(
         &mut self,
         statements: &mut ArenaVec<'a, Statement<'a>>,
+        list: &mut TopLevelList<'_, 'a>,
         reported_ambient_statement: &mut bool,
     ) {
         let first_parse = self.take_first_parse(statements, *reported_ambient_statement);
@@ -257,7 +273,8 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             self.lexer.tokens_mut().push(first.parser.token());
         }
         self.set_await_context(true);
-        self.parse_top_level_statements(statements, reported_ambient_statement);
+        self.sync_statement_list_comments(list.comments, statements, list.directives);
+        self.parse_top_level_statements(statements, list, reported_ambient_statement);
 
         // HTML-like comments are errors in a module wherever they are, even before `first`
         if self.module_record_builder.has_module_syntax()
@@ -432,6 +449,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         index: usize,
     ) {
         statements.truncate(index);
+        // Comments after the previous token were assigned after the checkpoint, as were the nodes
+        // after it, which are discarded
+        self.unassign_comments(Span::new(checkpoint.parser.prev_token_end(), u32::MAX));
         self.rewind(checkpoint.parser);
         self.lexer
             .deferred_module_errors
@@ -452,6 +472,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     fn reparse_top_level_awaits(
         &mut self,
         statements: &mut ArenaVec<'a, Statement<'a>>,
+        list: &mut TopLevelList<'_, 'a>,
         reported_ambient_statement: &mut bool,
     ) {
         let mut checkpoints = mem::take(&mut self.state.statement_checkpoints);
@@ -484,11 +505,13 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 reported_ambient_statement,
             );
             self.resume_at(checkpoint(start));
+            self.sync_statement_list_comments(list.comments, statements, list.directives);
 
             // Parse statements until the first parse is reached again
             let mut next = start + 1;
             let overran = loop {
-                let Some(statement) = self.parse_top_level_statement(reported_ambient_statement)
+                let Some(statement) =
+                    self.parse_top_level_statement(list, reported_ambient_statement)
                 else {
                     break true;
                 };
@@ -539,6 +562,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 reported_ambient_statement,
             );
             self.resume_at(checkpoint(end_index));
+            self.sync_statement_list_comments(list.comments, statements, list.directives);
             // The statement with the module syntax is kept, which the other records are of
             self.module_record_builder.append(declarations);
         }
@@ -576,12 +600,25 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             .comments
             .partition_point(|comment| comment.span.start < first.parser.prev_token_end());
         let comments = trivia.comments.split_off(comments_start);
-        for comment in &comments[..lexer.comments_len() - comments_start] {
+        let (leading_comments, later_comments) =
+            comments.split_at(lexer.comments_len() - comments_start);
+        for comment in leading_comments {
             trivia.comments.push(comment.clone());
         }
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "Comment counts fit within u32"
+        )]
+        let later_unassigned_comments = later_comments
+            .iter()
+            .filter(|comment| comment.node_id.get().is_none())
+            .count() as u32;
+        trivia.unassigned_comments -= later_unassigned_comments;
         let irregular_whitespaces = trivia
             .irregular_whitespaces
             .split_off(lexer.irregular_whitespaces_len());
+        // Only parsing the statement assigns the comments before it
+        self.unassign_comments(Span::new(first.parser.prev_token_end(), u32::MAX));
 
         let (declarations, dynamic_imports, import_metas) = self.take_module_record(first);
 
@@ -624,7 +661,11 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         &mut self,
         first: &StatementCheckpoint<'a>,
     ) -> (ModuleRecordBuilder<'a>, Vec<DynamicImport>, Vec<Span>) {
-        let module_record_builder = ModuleRecordBuilder::new(self.allocator(), self.source_type);
+        let module_record_builder = ModuleRecordBuilder::new(
+            self.allocator(),
+            self.source_type,
+            self.options.build_module_record,
+        );
         let mut declarations = mem::replace(&mut self.module_record_builder, module_record_builder);
         let (mut dynamic_imports, mut import_metas) = declarations.take_expression_records();
         let later_dynamic_imports = dynamic_imports
@@ -655,6 +696,8 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     ) {
         let (from, to) = (&checkpoints[0], &checkpoints[checkpoints.len() - 1]);
         let (from_lexer, to_lexer) = (from.parser.lexer(), to.parser.lexer());
+        // The statement before the kept ones, which may have been parsed again
+        let previous = statements.last().map(GetNodeId::node_id);
         let statements_len = statements.len();
         statements.extend(
             original
@@ -679,9 +722,23 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             .zip(&mut comments)
         {
             debug_assert_eq!(comment.span, original.span);
+            if comment.node_id.get().is_none() {
+                trivia.unassigned_comments -= 1;
+            }
             *comment = original;
+            if comment.node_id.get().is_none() {
+                trivia.unassigned_comments += 1;
+            } else if comment.placement == CommentPlacement::Trailing
+                && let Some(previous) = previous
+            {
+                // Trailing comments before a statement trail the previous statement
+                comment.node_id.set(Some(previous));
+            }
         }
         for comment in comments {
+            if comment.node_id.get().is_none() {
+                trivia.unassigned_comments += 1;
+            }
             trivia.comments.push(comment);
         }
         trivia.irregular_whitespaces.extend(

@@ -5,24 +5,34 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-//! Primitive and leaf-node conversions between `flow_oxc_*` and stock `oxc_*` (`0.163.0`).
+//! Primitive and leaf-node conversions between `flow_oxc_*` and stock `oxc_*` (`0.164.0`).
 
+use std::collections::HashMap;
+
+use flow_oxc_ast::AstKind as FlowAstKind;
 use flow_oxc_ast::ast as flow_ast;
+use flow_oxc_ast_visit::Visit as FlowVisit;
+use flow_oxc_span::GetSpan as FlowGetSpan;
 use flow_oxc_span::Span as FlowSpan;
 use flow_oxc_str::Ident as FlowIdent;
 use flow_oxc_str::JSStr as FlowJSStr;
 use flow_oxc_str::Str as FlowStr;
+use flow_oxc_syntax::node::NodeId as FlowNodeId;
 use flow_oxc_syntax::operator as flow_op;
 use oxc_allocator::GetAllocator;
 use oxc_allocator::Vec as ArenaVec;
+use oxc_ast::AstKind;
 use oxc_ast::ast as oxc;
 use oxc_ast::builder::GetAstBuilder;
+use oxc_ast_visit::Visit;
+use oxc_span::GetSpan;
 use oxc_span::SourceType;
 use oxc_span::Span;
 use oxc_str::Ident;
 use oxc_str::JSStr;
 use oxc_str::JSStrBuilder;
 use oxc_str::Str;
+use oxc_syntax::node::NodeId;
 use oxc_syntax::operator as oxc_op;
 
 #[inline]
@@ -104,9 +114,126 @@ pub fn convert_comment(c: &flow_ast::Comment) -> Option<oxc::Comment> {
         flow_ast::CommentContent::Turbopack => oxc::CommentContent::Turbopack,
         flow_ast::CommentContent::CoverageIgnoreFile => oxc::CommentContent::CoverageIgnoreFile,
         flow_ast::CommentContent::PropertyKey => oxc::CommentContent::PropertyKey,
+        flow_ast::CommentContent::NoInline => oxc::CommentContent::NoInline,
     };
     out.newlines = oxc::CommentNewlines::from_bits_truncate(c.newlines.bits());
     Some(out)
+}
+
+/// Remap `flow_oxc_ast` comment owner [`FlowNodeId`]s to the corresponding stock [`NodeId`]s
+/// on the lowered [`oxc::Program`] so stock `oxc_codegen` 0.164+ retains comments.
+pub fn remap_comment_node_ids(
+    flow_program: &flow_ast::Program<'_>,
+    flow_owners: &[Option<FlowNodeId>],
+    lowered: &oxc::Program<'_>,
+) {
+    if lowered.comments.is_empty() {
+        return;
+    }
+
+    let mut flow_spans: HashMap<FlowNodeId, Option<FlowSpan>> = HashMap::new();
+    for &owner in flow_owners {
+        if let Some(id) = owner
+            && id != FlowNodeId::ROOT
+        {
+            flow_spans.insert(id, None);
+        }
+    }
+
+    struct FlowSpanCollector<'m> {
+        spans: &'m mut HashMap<FlowNodeId, Option<FlowSpan>>,
+    }
+
+    impl<'a> FlowVisit<'a> for FlowSpanCollector<'_> {
+        fn enter_node(&mut self, kind: FlowAstKind<'a>) {
+            if let Some(slot) = self.spans.get_mut(&kind.node_id()) {
+                *slot = Some(kind.span());
+            }
+        }
+    }
+
+    struct StockNodeIndex {
+        exact_by_span: HashMap<Span, NodeId>,
+        call_by_span: HashMap<Span, NodeId>,
+        fn_by_span: HashMap<Span, NodeId>,
+        by_start: HashMap<u32, NodeId>,
+        by_end: HashMap<u32, NodeId>,
+    }
+
+    impl<'a> Visit<'a> for StockNodeIndex {
+        fn enter_node(&mut self, kind: AstKind<'a>) {
+            if matches!(kind, AstKind::Program(_)) {
+                return;
+            }
+            let span = kind.span();
+            if span.is_empty() {
+                return;
+            }
+            let id = kind.node_id();
+            self.exact_by_span.entry(span).or_insert(id);
+            self.by_start.entry(span.start).or_insert(id);
+            self.by_end.entry(span.end).or_insert(id);
+            match kind {
+                AstKind::CallExpression(_) | AstKind::NewExpression(_) => {
+                    self.call_by_span.entry(span).or_insert(id);
+                }
+                AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) => {
+                    self.fn_by_span.entry(span).or_insert(id);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let mut stock_index = StockNodeIndex {
+        exact_by_span: HashMap::new(),
+        call_by_span: HashMap::new(),
+        fn_by_span: HashMap::new(),
+        by_start: HashMap::new(),
+        by_end: HashMap::new(),
+    };
+    if !flow_spans.is_empty() {
+        let mut collector = FlowSpanCollector {
+            spans: &mut flow_spans,
+        };
+        collector.visit_program(flow_program);
+        stock_index.visit_program(lowered);
+    }
+
+    for (&flow_owner, lowered_comment) in flow_owners.iter().zip(&lowered.comments) {
+        let mapped = match flow_owner {
+            None => None,
+            Some(id) if id == FlowNodeId::ROOT => Some(NodeId::ROOT),
+            Some(id) => flow_spans
+                .get(&id)
+                .and_then(|opt| *opt)
+                .and_then(|flow_span| {
+                    let span = convert_span(flow_span);
+                    match lowered_comment.content {
+                        oxc::CommentContent::Pure => stock_index.call_by_span.get(&span).copied(),
+                        oxc::CommentContent::NoSideEffects => {
+                            stock_index.fn_by_span.get(&span).copied()
+                        }
+                        _ => stock_index.exact_by_span.get(&span).copied().or_else(|| {
+                            match lowered_comment.placement {
+                                oxc::CommentPlacement::Trailing => stock_index
+                                    .by_end
+                                    .get(&lowered_comment.attached_to)
+                                    .or_else(|| stock_index.by_end.get(&span.end))
+                                    .copied(),
+                                oxc::CommentPlacement::Leading
+                                | oxc::CommentPlacement::Dangling => stock_index
+                                    .by_start
+                                    .get(&lowered_comment.attached_to)
+                                    .or_else(|| stock_index.by_start.get(&span.start))
+                                    .copied(),
+                            }
+                        }),
+                    }
+                }),
+        };
+        lowered_comment.node_id.set(mapped);
+    }
 }
 
 pub fn convert_hashbang<'b>(

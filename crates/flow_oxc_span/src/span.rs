@@ -9,7 +9,7 @@ use std::ops::Range;
 
 use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::CloneIn;
-use flow_oxc_allocator::CloneInSemanticIds;
+use flow_oxc_allocator::CloneInOptions;
 use flow_oxc_allocator::Dummy;
 use flow_oxc_ast_macros::ast;
 use flow_oxc_estree::ESTree;
@@ -650,8 +650,13 @@ impl<'a> CloneIn<'a> for Span {
     type Cloned = Self;
 
     #[inline]
-    fn clone_in_impl(&self, _with_semantic_ids: CloneInSemanticIds, _: &'a Allocator) -> Self {
+    fn clone_in_impl(&self, _options: &CloneInOptions<'a, '_>, _: &'a Allocator) -> Self {
         *self
+    }
+
+    #[inline]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 

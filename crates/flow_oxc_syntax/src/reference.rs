@@ -2,7 +2,7 @@
 use bitflags::bitflags;
 use flow_oxc_allocator::Allocator;
 use flow_oxc_allocator::CloneIn;
-use flow_oxc_allocator::CloneInSemanticIds;
+use flow_oxc_allocator::CloneInOptions;
 use flow_oxc_ast_macros::ast;
 use oxc_index::define_nonmax_u32_index_type;
 #[cfg(feature = "serialize")]
@@ -27,8 +27,13 @@ impl<'alloc> CloneIn<'alloc> for ReferenceId {
 
     #[expect(clippy::inline_always)]
     #[inline(always)] // Because this method only delegates
-    fn clone_in_impl(&self, with_semantic_ids: CloneInSemanticIds, _: &'alloc Allocator) -> Self {
-        self.clone_id(with_semantic_ids)
+    fn clone_in_impl(&self, options: &CloneInOptions<'alloc, '_>, _: &'alloc Allocator) -> Self {
+        self.clone_id(options.semantic_ids)
+    }
+
+    #[inline]
+    fn clone_in_size(&self, _options: &CloneInOptions<'_, '_>) -> usize {
+        0
     }
 }
 

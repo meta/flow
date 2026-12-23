@@ -219,6 +219,7 @@ pub struct EstreeStructAttrs {
     pub no_type: bool,
     pub no_parent: bool,
     pub no_ts_def: bool,
+    pub is_ts: bool,
     pub rename: Option<String>,
     pub via: Option<String>,
     pub ts_alias: Option<String>,
@@ -247,6 +248,7 @@ pub struct EstreeEnumAttrs {
     pub skip: bool,
     pub no_rename_variants: bool,
     pub no_ts_def: bool,
+    pub is_ts: bool,
     pub via: Option<String>,
     pub ts_alias: Option<String>,
     pub add_ts_def: Option<String>,
@@ -953,6 +955,23 @@ impl Schema {
         }
     }
 
+    pub fn is_ts_field(&self, field: &FieldDef, sdef: &StructDef) -> bool {
+        if field.estree.is_ts {
+            return true;
+        }
+        if sdef.estree.is_ts {
+            return false;
+        }
+        let innermost = field.ty.innermost_name();
+        if let Some(s) = self.structs.get(innermost) {
+            return s.estree.is_ts;
+        }
+        if let Some(e) = self.enums.get(innermost) {
+            return e.estree.is_ts;
+        }
+        false
+    }
+
     pub fn should_skip_field(&self, field: &FieldDef) -> bool {
         if field.estree.skip {
             return true;
@@ -1099,9 +1118,10 @@ fn primitive_layout_32(name: &str) -> Layout32 {
         "u128" | "i128" => Layout32::new(16, 16),
         "Str" | "&str" => Layout32::with_niche(8, 4, Niche::new(0, 4, 1, 0)),
         "Ident" => Layout32::with_niche(12, 4, Niche::new(0, 4, 1, 0)),
-        // `JSStr` on 32-bit: `{ ptr: NonNull<u8> (+0), len: u32 (+4), has_lone_surrogate: bool (+8) }`.
-        // `bool` has 254 niches vs `NonNull`'s 1 niche, so rustc uses `has_lone_surrogate` at +8!
-        "JSStr" => Layout32::with_niche(12, 4, Niche::new(8, 1, 0, 254)),
+        // `JSStr` on 32-bit: `{ ptr: NonNull<u8> (+0), len_and_flags: { len: u32 (+4), flags: u32 (+8) } }`.
+        // Niche for 0 on the pointer field.
+        "JSStr" => Layout32::with_niche(12, 4, Niche::new(0, 4, 1, 0)),
+        "NodeIdCounter" => Layout32::with_niche(4, 4, Niche::new(0, 4, 1, 0)),
         "NonZeroU8" | "NonZeroI8" => Layout32::with_niche(1, 1, Niche::new(0, 1, 1, 0)),
         "NonZeroU16" | "NonZeroI16" => Layout32::with_niche(2, 2, Niche::new(0, 2, 1, 0)),
         "NonZeroU32" | "NonZeroI32" | "NonZeroUsize" | "NonZeroIsize" => {
@@ -1216,7 +1236,7 @@ fn parse_type(ty: &Type) -> TypeRef {
                 | "NonZeroI128" | "NonZeroIsize" | "NonMaxU32" | "AtomicBool" | "AtomicU8"
                 | "AtomicU16" | "AtomicU32" | "AtomicU64" | "AtomicUsize" | "AtomicI8"
                 | "AtomicI16" | "AtomicI32" | "AtomicI64" | "AtomicIsize" | "AtomicPtr"
-                | "PointerAlign" => TypeRef::Primitive(ident),
+                | "PointerAlign" | "NodeIdCounter" => TypeRef::Primitive(ident),
                 _ => TypeRef::Named(ident),
             }
         }
@@ -1260,7 +1280,10 @@ fn parse_meta_struct(item: &syn::ItemStruct) -> MetaDef {
 }
 
 fn parse_ast_struct(krate: &str, item: &syn::ItemStruct) -> StructDef {
-    let mut estree = EstreeStructAttrs::default();
+    let mut estree = EstreeStructAttrs {
+        is_ts: has_attr(&item.attrs, "ts"),
+        ..EstreeStructAttrs::default()
+    };
     for attr in &item.attrs {
         if attr.path().is_ident("estree") {
             for part in parse_estree_parts(attr) {
@@ -1372,7 +1395,10 @@ fn parse_ast_struct(krate: &str, item: &syn::ItemStruct) -> StructDef {
 }
 
 fn parse_ast_enum(krate: &str, item: &syn::ItemEnum) -> EnumDef {
-    let mut estree = EstreeEnumAttrs::default();
+    let mut estree = EstreeEnumAttrs {
+        is_ts: has_attr(&item.attrs, "ts"),
+        ..EstreeEnumAttrs::default()
+    };
     for attr in &item.attrs {
         if attr.path().is_ident("estree") {
             for part in parse_estree_parts(attr) {

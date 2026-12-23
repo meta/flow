@@ -84,12 +84,12 @@ const _: () = {
     assert!(offset_of!(EcmaScriptModule, import_metas) == 48);
     assert!(offset_of!(EcmaScriptModule, has_module_syntax) == 64);
 
-    assert!(size_of::<RawTransferData<'_>>() == 196);
+    assert!(size_of::<RawTransferData<'_>>() == 200);
     assert!(align_of::<RawTransferData<'_>>() == 4);
     assert!(offset_of!(RawTransferData, program) == 0);
-    assert!(offset_of!(RawTransferData, comments) == 96);
-    assert!(offset_of!(RawTransferData, module) == 112);
-    assert!(offset_of!(RawTransferData, errors) == 180);
+    assert!(offset_of!(RawTransferData, comments) == 100);
+    assert!(offset_of!(RawTransferData, module) == 116);
+    assert!(offset_of!(RawTransferData, errors) == 184);
 
     assert!(size_of::<Option<JSStr<'_>>>() == 12);
     assert!(align_of::<Option<JSStr<'_>>>() == 4);
