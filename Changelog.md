@@ -1,8 +1,9 @@
-### 0.352.0
+### 0.353.0
 
 Likely to cause new Flow errors:
 * Flow will stop parsing legacy flow syntax (e.g. %checks, legacy cast syntax etc) for type checking. For now, `flow-parser` package still parses them, but parsing support in these packages will eventually be removed.
 * Error messages name aliases of `typeof` types, and a value whose type contains the `typeof` of itself is reported as a recursive definition
+* Report duplicate component props and invalid computed property errors from a generic instantiation where the generic is instantiated, not in its definition
 
 New Features:
 * Enforce `package.json#exports` for package subpaths in Haste and Node resolution.
@@ -15,6 +16,7 @@ Notable bug fixes:
 * Fix internal errors on definitions that depend on each other
 * Constants in an `as const` object keep their literal types when the object is passed to a generic function
 * Stop flow-eslint from treating Flow TypePredicate parameterName as an unresolved type reference
+* Recursive conditional types that apply the same type operator to their own result at each level, such as an accumulator `[...D, unknown]`, no longer evaluate to the result of an earlier level from the third level of recursion on.
 
 Library Definitions:
 * Use top-level `export = React` and `export as namespace React` in `lib/react.js`
