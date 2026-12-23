@@ -89,6 +89,12 @@ impl<CX: ContextFamily, T> Lazy<CX, T> {
         matches!(unsafe { &*self.inner.get() }, LazyInner::Forced(_))
     }
 
+    /// Check whether the value is being computed, in which case it can't be forced.
+    #[inline(always)]
+    pub fn is_forcing(&self) -> bool {
+        matches!(unsafe { &*self.inner.get() }, LazyInner::Forcing)
+    }
+
     /// Set the lazy value to an already-forced value, discarding any previous state.
     ///
     /// Uses interior mutability (UnsafeCell) to avoid requiring `&mut self`.

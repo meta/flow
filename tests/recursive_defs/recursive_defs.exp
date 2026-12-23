@@ -1,3 +1,89 @@
+Error ----------------------------------------------------------------------------------------- definition_order.js:7:17
+
+Cannot call `handlers.handle` with `'other'` bound to `name` because property `other` is missing in object literal [1].
+[prop-missing]
+
+   definition_order.js:7:17
+   7| handlers.handle('other'); // ERROR
+                      ^^^^^^^
+
+References:
+   definition_order.js:4:18
+   4| const handlers = {handle};
+                       ^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------- definition_order.js:12:16
+
+Cannot call `groups.list[0]` with `'other'` bound to `name` because property `other` is missing in object literal [1].
+[prop-missing]
+
+   definition_order.js:12:16
+   12| groups.list[0]('other'); // ERROR
+                      ^^^^^^^
+
+References:
+   definition_order.js:9:16
+    9| const groups = {list: [visit]};
+                      ^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- definition_order.js:18:1
+
+Cannot cast `info.step` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   definition_order.js:18:1
+   18| info.step as string; // ERROR
+       ^^^^^^^^^
+
+References:
+   definition_order.js:14:14
+   14| count.step = 1;
+                    ^ [1]
+   definition_order.js:18:14
+   18| info.step as string; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- definition_order.js:24:15
+
+Cannot get `make.registry.other` because property `other` is missing in object literal [1]. [prop-missing]
+
+   definition_order.js:24:15
+   24| make.registry.other; // ERROR
+                     ^^^^^
+
+References:
+   definition_order.js:20:18
+   20| const registry = {make};
+                        ^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- definition_order.js:31:1
+
+Cannot cast `action.kind` to `"a"` because `string` [1] is incompatible with `"a"` [2]. [incompatible-type]
+
+   definition_order.js:31:1
+   31| action.kind as 'a'; // ERROR
+       ^^^^^^^^^^^
+
+References:
+   definition_order.js:27:14
+   27| const kind = 'a';
+                    ^^^ [1]
+   definition_order.js:31:16
+   31| action.kind as 'a'; // ERROR
+                      ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- definition_order.js:35:7
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   35| const second = {x: first.x}; // ERROR
+             ^^^^^^
+
+
 Error --------------------------------------------------------------------------------------------------- fileA1.js:16:1
 
 Cannot cast `data.propA` to `empty` because `{readonly propA: Data, ...}` [1] is incompatible with `empty` [2].
@@ -106,4 +192,4 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
 
 
 
-Found 7 errors
+Found 13 errors

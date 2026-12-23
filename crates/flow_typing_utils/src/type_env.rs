@@ -51,6 +51,7 @@ use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_key::Key;
+use flow_typing_loc_env::loc_env::LazyResult;
 use flow_typing_loc_env::loc_env::LocEnv;
 use flow_typing_loc_env::loc_env::TypeEntry;
 use flow_typing_type::type_::ClassBinding;
@@ -2591,10 +2592,12 @@ fn subtype_against_providers<'cx>(
     }
 }
 
-pub fn make_env_entries_under_resolution<'cx>(cx: &mut Context<'cx>, entries: EnvSet<ALoc>) {
-    use flow_typing_errors::error_message::ErrorMessage;
-    use flow_typing_errors::error_message::InternalError;
-    use flow_typing_type::type_::any_t;
+/// Resolves a definition when the type of one of its entries is read before its turn.
+pub fn resolve_env_entries_on_read<'cx>(
+    cx: &mut Context<'cx>,
+    entries: &EnvSet<ALoc>,
+    resolution: &LazyResult<Cx, ()>,
+) {
     use flow_typing_type::type_util;
 
     let env = cx.environment_mut();
@@ -2604,22 +2607,21 @@ pub fn make_env_entries_under_resolution<'cx>(cx: &mut Context<'cx>, entries: En
         match env.types.get(key) {
             None => {}
             Some(type_entry) => {
-                let t = type_entry.t.dupe();
-                let reason = type_util::reason_of_t(&t);
-                let reason_clone = reason.dupe();
+                let reason = type_util::reason_of_t(&type_entry.t).dupe();
                 let loc_clone = loc.dupe();
-                let new_state: flow_lazy::Lazy<Cx, Type> =
-                    flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        flow_js::add_output_non_speculating(
-                            cx,
-                            ErrorMessage::EInternal(Box::new((
-                                loc_clone,
-                                InternalError::ForcedReadOfUnderResolutionTvar(def_loc_kind),
-                            ))),
-                        );
-                        any_t::error(reason_clone)
-                    });
-                env.update_state(def_loc_kind, loc, new_state);
+                let resolution = resolution.dupe();
+                let new_state = flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                    if !resolution.is_forcing() {
+                        cx.run_in_signature_tvar_env(|cx| resolution.try_get_forced(cx).copied())?;
+                    }
+                    let state = current_write_state(cx, def_loc_kind, loc_clone);
+                    if state.is_forcing() {
+                        // The entry is still this one: the definition needs its own type.
+                        return Ok(cx.on_cyclic_tvar_error(reason));
+                    }
+                    state.try_get_forced(cx).map(Dupe::dupe)
+                });
+                env.update_state(def_loc_kind, loc, Rc::new(new_state));
             }
         }
     };
@@ -2671,31 +2673,31 @@ pub fn resolve_env_entry<'cx>(cx: &mut Context<'cx>, t: Type, kind: DefLocType, 
         }
         (_, Some(_)) => {
             let t_clone = t.dupe();
-            let new_state: flow_lazy::Lazy<Cx, Type> =
-                flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                    // Unwrap possible OpenT so that OpenT doesn't wrap another OpenT.
-                    // This has to be done lazily, so that we don't force tvars until we
-                    // resolved all entries in a component.
-                    match t_clone.deref() {
-                        TypeInner::OpenT(tvar) => {
-                            let r = tvar.reason();
-                            let id = tvar.id() as i32;
-                            flow_js_utils::merge_tvar(
-                                cx,
-                                |_cx, r| {
-                                    Type::new(TypeInner::DefT(
-                                        r.dupe(),
-                                        DefTType::new(DefTInner::EmptyT),
-                                    ))
-                                },
-                                r,
-                                id,
-                            )
-                        }
-                        _ => t_clone.dupe(),
+            let new_state = flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                // Unwrap possible OpenT so that OpenT doesn't wrap another OpenT.
+                // This has to be done lazily, so that we don't force tvars until we
+                // resolved all entries in a component.
+                Ok(match t_clone.deref() {
+                    TypeInner::OpenT(tvar) => {
+                        let r = tvar.reason();
+                        let id = tvar.id() as i32;
+                        flow_js_utils::merge_tvar(
+                            cx,
+                            |_cx, r| {
+                                Type::new(TypeInner::DefT(
+                                    r.dupe(),
+                                    DefTType::new(DefTInner::EmptyT),
+                                ))
+                            },
+                            r,
+                            id,
+                        )
                     }
-                });
-            cx.environment_mut().update_state(kind, loc, new_state);
+                    _ => t_clone.dupe(),
+                })
+            });
+            cx.environment_mut()
+                .update_state(kind, loc, Rc::new(new_state));
         }
     }
 }
@@ -2895,7 +2897,7 @@ fn current_write_state<'cx>(
     cx: &Context<'cx>,
     def_loc_type: DefLocType,
     loc: ALoc,
-) -> Rc<flow_lazy::Lazy<Cx, Type>> {
+) -> LazyResult<Cx, Type> {
     cx.environment()
         .find_write(def_loc_type, loc)
         .map(|entry| entry.state.dupe())
@@ -2920,17 +2922,14 @@ pub fn init_env<'cx>(cx: &mut Context<'cx>, toplevel_scope_kind: ScopeKind) {
             .collect()
     };
 
-    let initialize_entry = |cx: &mut Context<'cx>,
-                            def_loc_type: DefLocType,
-                            loc: ALoc,
-                            env_entry: &EnvEntry<ALoc>| {
-        match env_entry {
-            EnvEntry::AssigningWrite(reason) | EnvEntry::GlobalWrite(reason) => {
-                let reason_clone = reason.dupe();
-                let reason_clone2 = reason.dupe();
-                let loc_clone = reason.loc().dupe();
-                let initial_state: flow_lazy::Lazy<Cx, Type> =
-                    flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+    let initialize_entry =
+        |cx: &mut Context<'cx>, def_loc_type: DefLocType, loc: ALoc, env_entry: &EnvEntry<ALoc>| {
+            match env_entry {
+                EnvEntry::AssigningWrite(reason) | EnvEntry::GlobalWrite(reason) => {
+                    let reason_clone = reason.dupe();
+                    let reason_clone2 = reason.dupe();
+                    let loc_clone = reason.loc().dupe();
+                    let initial_state = flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                         flow_js::add_output_non_speculating(
                             cx,
                             ErrorMessage::EInternal(Box::new((
@@ -2938,58 +2937,26 @@ pub fn init_env<'cx>(cx: &mut Context<'cx>, toplevel_scope_kind: ScopeKind) {
                                 InternalError::ReadOfUnreachedTvar(def_loc_type),
                             ))),
                         );
-                        match cx.typing_mode() {
+                        Ok(match cx.typing_mode() {
                             TypingMode::CheckingMode => any_t::error(reason_clone),
                             TypingMode::SynthesisMode { .. } | TypingMode::HintEvaluationMode => {
                                 placeholder_t::why(reason_clone.dupe(), mixed_t::why(reason_clone))
                             }
-                        }
+                        })
                     });
-                let state = Rc::new(initial_state);
-                let loc_for_lazy = loc.dupe();
-                // During initialization, all these lazy tvars are created, but not all of them are
-                // ready for forcing. The ones that are ready for forcing will be separately added to
-                // the list after each component resolution.
-                let force_post_component = false;
-                let t = flow_typing_tvar::mk_fully_resolved_lazy(
-                    cx,
-                    reason_clone2,
-                    force_post_component,
-                    move |cx: &mut Context<'_>| {
-                        let current_state = current_write_state(cx, def_loc_type, loc_for_lazy);
-                        Ok(current_state.get_forced(cx).dupe())
-                    },
-                );
-                let current_env = cx.environment_mut();
-                current_env.initialize(
-                    def_loc_type,
-                    loc,
-                    TypeEntry {
-                        t,
-                        state,
-                        type_view: None,
-                    },
-                );
-            }
-            EnvEntry::NonAssigningWrite => {
-                if is_provider(cx, loc.dupe()) {
-                    // If an illegal write is considered as a provider, we still need to give it a
-                    // slot to prevent crashing in code that queries provider types.
-                    let reason = mk_reason(None, loc.dupe());
-                    let reason_clone = reason.dupe();
-                    let initial_state: flow_lazy::Lazy<Cx, Type> =
-                        flow_lazy::Lazy::new(move |_cx: &mut Context<'_>| {
-                            any_t::error(reason_clone)
-                        });
                     let state = Rc::new(initial_state);
                     let loc_for_lazy = loc.dupe();
+                    // During initialization, all these lazy tvars are created, but not all of them are
+                    // ready for forcing. The ones that are ready for forcing will be separately added to
+                    // the list after each component resolution.
+                    let force_post_component = false;
                     let t = flow_typing_tvar::mk_fully_resolved_lazy(
                         cx,
-                        reason,
-                        false,
+                        reason_clone2,
+                        force_post_component,
                         move |cx: &mut Context<'_>| {
                             let current_state = current_write_state(cx, def_loc_type, loc_for_lazy);
-                            Ok(current_state.get_forced(cx).dupe())
+                            current_state.try_get_forced(cx).map(Dupe::dupe)
                         },
                     );
                     let current_env = cx.environment_mut();
@@ -3003,9 +2970,41 @@ pub fn init_env<'cx>(cx: &mut Context<'cx>, toplevel_scope_kind: ScopeKind) {
                         },
                     );
                 }
+                EnvEntry::NonAssigningWrite => {
+                    if is_provider(cx, loc.dupe()) {
+                        // If an illegal write is considered as a provider, we still need to give it a
+                        // slot to prevent crashing in code that queries provider types.
+                        let reason = mk_reason(None, loc.dupe());
+                        let reason_clone = reason.dupe();
+                        let initial_state = flow_lazy::Lazy::new(move |_cx: &mut Context<'_>| {
+                            Ok(any_t::error(reason_clone))
+                        });
+                        let state = Rc::new(initial_state);
+                        let loc_for_lazy = loc.dupe();
+                        let t = flow_typing_tvar::mk_fully_resolved_lazy(
+                            cx,
+                            reason,
+                            false,
+                            move |cx: &mut Context<'_>| {
+                                let current_state =
+                                    current_write_state(cx, def_loc_type, loc_for_lazy);
+                                current_state.try_get_forced(cx).map(Dupe::dupe)
+                            },
+                        );
+                        let current_env = cx.environment_mut();
+                        current_env.initialize(
+                            def_loc_type,
+                            loc,
+                            TypeEntry {
+                                t,
+                                state,
+                                type_view: None,
+                            },
+                        );
+                    }
+                }
             }
-        }
-    };
+        };
 
     for (key, env_entry) in &entries {
         // Array providers must be initialized first

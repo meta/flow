@@ -34,7 +34,7 @@ use flow_typing_type::type_util::mod_reason_of_t;
 
 pub struct TypeEntry<CX: ContextFamily = ()> {
     pub t: Type,
-    pub state: Rc<flow_lazy::Lazy<CX, Type>>,
+    pub state: LazyResult<CX, Type>,
     /// For a parameter whose type mentions type parameters in scope where it is bound, what a
     /// type-position read of it instantiates, and those type parameters (see
     /// `flow_js_utils::param_type_view`).
@@ -53,7 +53,7 @@ impl<CX: ContextFamily> Clone for TypeEntry<CX> {
     }
 }
 
-type LazyResult<CX, T> =
+pub type LazyResult<CX, T> =
     Rc<flow_lazy::Lazy<CX, Result<T, flow_utils_concurrency::job_error::JobError>>>;
 
 /// Lazily-resolved information about a call site whose callee might be a
@@ -134,12 +134,12 @@ impl<CX: ContextFamily> LocEnv<CX> {
         &mut self,
         def_loc_kind: DefLocType,
         loc: ALoc,
-        state: flow_lazy::Lazy<CX, Type>,
+        state: LazyResult<CX, Type>,
     ) {
         let key = EnvKey::new(def_loc_kind, loc);
         match self.types.get_mut(&key) {
             Some(entry) => {
-                entry.state = Rc::new(state);
+                entry.state = state;
             }
             None => panic!("Cannot update state on non-existent entry"),
         }

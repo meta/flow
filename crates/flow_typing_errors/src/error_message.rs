@@ -4141,7 +4141,6 @@ pub enum InternalError {
     MissingEnvRead(ALoc),
     MissingEnvWrite(ALoc),
     ReadOfUnreachedTvar(DefLocType),
-    ForcedReadOfUnderResolutionTvar(DefLocType),
     EnvInvariant(EnvInvariantFailure<ALoc>),
     ImplicitInstantiationInvariant(FlowSmolStr),
     MethodBivariantInvariant(FlowSmolStr),
@@ -10130,11 +10129,6 @@ pub fn string_of_internal_error(error: &InternalError) -> FlowSmolStr {
     match error {
         InternalError::ReadOfUnreachedTvar(k) => format!(
             "read of {:?} entry which has not been prepared for typechecking",
-            k
-        )
-        .into(),
-        InternalError::ForcedReadOfUnderResolutionTvar(k) => format!(
-            "forced read of {:?} entry from component is not yet FullyResolved",
             k
         )
         .into(),

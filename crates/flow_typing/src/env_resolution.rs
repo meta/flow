@@ -73,6 +73,7 @@ use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::implicit_instantiation;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_loc_env::loc_env::LazyResult;
 use flow_typing_loc_env::loc_env::PredFuncLazy;
 use flow_typing_loc_env::match_pattern_ir;
 use flow_typing_statement::statement;
@@ -3919,30 +3920,29 @@ fn entries_of_def(
     acc
 }
 
+fn entries_of_element(
+    graph: &name_def_types::EnvEntriesMap,
+    elt: &name_def_ordering::Element,
+) -> env_api::EnvSet<ALoc> {
+    let key = match elt {
+        name_def_ordering::Element::Normal(key) | name_def_ordering::Element::Resolvable(key) => {
+            key
+        }
+        name_def_ordering::Element::Illegal(blame) => &blame.payload,
+    };
+    entries_of_def(graph, key.def_loc_type, key.loc.dupe())
+}
+
 fn entries_of_component(
     graph: &name_def_types::EnvEntriesMap,
     component: &name_def_ordering::OrderingResult,
 ) -> env_api::EnvSet<ALoc> {
-    fn element_key(elt: &name_def_ordering::Element) -> (env_api::DefLocType, ALoc) {
-        match elt {
-            name_def_ordering::Element::Normal(key)
-            | name_def_ordering::Element::Resolvable(key) => (key.def_loc_type, key.loc.dupe()),
-            name_def_ordering::Element::Illegal(blame) => {
-                (blame.payload.def_loc_type, blame.payload.loc.dupe())
-            }
-        }
-    }
-
     match component {
-        name_def_ordering::OrderingResult::Singleton(elt) => {
-            let (kind, loc) = element_key(elt);
-            entries_of_def(graph, kind, loc)
-        }
+        name_def_ordering::OrderingResult::Singleton(elt) => entries_of_element(graph, elt),
         name_def_ordering::OrderingResult::ResolvableSCC(elts) => {
             let mut acc = env_api::EnvSet::empty();
             for elt in elts.iter() {
-                let (kind, loc) = element_key(elt);
-                for entry in entries_of_def(graph, kind, loc).iter() {
+                for entry in entries_of_element(graph, elt).iter() {
                     acc.insert(entry.dupe());
                 }
             }
@@ -3951,8 +3951,7 @@ fn entries_of_component(
         name_def_ordering::OrderingResult::IllegalSCC(elts) => {
             let mut acc = env_api::EnvSet::empty();
             for (blame, _) in elts.iter() {
-                let (kind, loc) = element_key(&blame.payload);
-                for entry in entries_of_def(graph, kind, loc).iter() {
+                for entry in entries_of_element(graph, &blame.payload).iter() {
                     acc.insert(entry.dupe());
                 }
             }
@@ -4273,57 +4272,66 @@ fn resolve_component_type_params<'cx>(
     Ok(())
 }
 
-pub fn resolve_component<'cx>(
+fn resolve_illegal<'cx>(cx: &mut Context<'cx>, entries: &env_api::EnvSet<ALoc>) {
+    for entry in entries.iter() {
+        let kind = entry.def_loc_type;
+        let loc = entry.loc.dupe();
+        type_env::resolve_env_entry(
+            cx,
+            any_t::at(AnySource::AnyError(None), loc.dupe()),
+            kind,
+            loc,
+        );
+    }
+}
+
+fn resolve_element<'cx>(
     cx: &mut Context<'cx>,
     graph: &name_def_types::EnvEntriesMap,
+    elt: &name_def_ordering::Element,
+) -> Result<(), JobError> {
+    match elt {
+        name_def_ordering::Element::Illegal(_) => {
+            resolve_illegal(cx, &entries_of_element(graph, elt));
+        }
+        name_def_ordering::Element::Normal(key) | name_def_ordering::Element::Resolvable(key) => {
+            if let Some((def, scope_kind, class_stack, reason, _)) = graph.get(key) {
+                // The type of the definition can be read in the middle of the resolution of
+                // another one, with its own scope.
+                let env = cx.environment();
+                let prev_scope_kind = env.scope_kind;
+                let prev_class_stack = env.class_stack.dupe();
+                flow_typing_utils::abnormal::try_with_abnormal_exn(
+                    || {
+                        resolve(
+                            cx,
+                            key.def_loc_type,
+                            key.loc.dupe(),
+                            def,
+                            *scope_kind,
+                            class_stack,
+                            reason.dupe(),
+                        )
+                    },
+                    // When there is an unhandled exception, it means that the initialization of the env slot
+                    // won't be completed and will never be written in the new-env, so it's OK to do nothing.
+                    |_| (),
+                )?;
+                let env = cx.environment_mut();
+                env.scope_kind = prev_scope_kind;
+                env.class_stack = prev_class_stack;
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn resolve_component<'cx>(
+    cx: &mut Context<'cx>,
+    graph: &Rc<name_def_types::EnvEntriesMap>,
     component: &name_def_ordering::OrderingResult,
 ) -> Result<(), JobError> {
     cx.constraint_cache_mut().clear();
-
-    let resolve_illegal = |cx: &mut Context<'cx>, entries: &env_api::EnvSet<ALoc>| {
-        for entry in entries.iter() {
-            let kind = entry.def_loc_type;
-            let loc = entry.loc.dupe();
-            type_env::resolve_env_entry(
-                cx,
-                any_t::at(AnySource::AnyError(None), loc.dupe()),
-                kind,
-                loc,
-            );
-        }
-    };
-
-    let resolve_element =
-        |cx: &mut Context<'cx>, elt: &name_def_ordering::Element| -> Result<(), JobError> {
-            match elt {
-                name_def_ordering::Element::Illegal(blame) => {
-                    let key = &blame.payload;
-                    resolve_illegal(cx, &entries_of_def(graph, key.def_loc_type, key.loc.dupe()));
-                }
-                name_def_ordering::Element::Normal(key)
-                | name_def_ordering::Element::Resolvable(key) => {
-                    if let Some((def, scope_kind, class_stack, reason, _)) = graph.get(key) {
-                        flow_typing_utils::abnormal::try_with_abnormal_exn(
-                            || {
-                                resolve(
-                                    cx,
-                                    key.def_loc_type,
-                                    key.loc.dupe(),
-                                    def,
-                                    *scope_kind,
-                                    class_stack,
-                                    reason.dupe(),
-                                )
-                            },
-                            // When there is an unhandled exception, it means that the initialization of the env slot
-                            // won't be completed and will never be written in the new-env, so it's OK to do nothing.
-                            |_| (),
-                        )?;
-                    }
-                }
-            }
-            Ok(())
-        };
 
     flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
         vec![format!(
@@ -4357,20 +4365,37 @@ pub fn resolve_component<'cx>(
 
     let mut f = |cx: &mut Context<'cx>| -> Result<(), JobError> {
         let entries_for_resolution = entries_of_component(graph, component);
-        type_env::make_env_entries_under_resolution(cx, entries_for_resolution.dupe());
 
         resolve_component_type_params(cx, graph, component)?;
 
-        match component {
+        let elts = match component {
             name_def_ordering::OrderingResult::IllegalSCC(_) => {
-                resolve_illegal(cx, &entries_for_resolution)
+                resolve_illegal(cx, &entries_for_resolution);
+                &[]
             }
-            name_def_ordering::OrderingResult::Singleton(elt) => resolve_element(cx, elt)?,
-            name_def_ordering::OrderingResult::ResolvableSCC(elts) => {
-                for elt in elts.iter() {
-                    resolve_element(cx, elt)?;
-                }
-            }
+            name_def_ordering::OrderingResult::Singleton(elt) => std::slice::from_ref(elt),
+            name_def_ordering::OrderingResult::ResolvableSCC(elts) => elts.as_slice(),
+        };
+        let resolutions: Vec<LazyResult<Cx, ()>> = elts
+            .iter()
+            .map(|elt| {
+                let resolution: LazyResult<Cx, ()> = {
+                    let graph = graph.dupe();
+                    let elt = elt.clone();
+                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                        resolve_element(cx, &graph, &elt)
+                    }))
+                };
+                type_env::resolve_env_entries_on_read(
+                    cx,
+                    &entries_of_element(graph, elt),
+                    &resolution,
+                );
+                resolution
+            })
+            .collect();
+        for resolution in &resolutions {
+            resolution.try_get_forced(cx)?;
         }
 
         flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {

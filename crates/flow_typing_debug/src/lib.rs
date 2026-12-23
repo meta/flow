@@ -1174,7 +1174,6 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
     fn dump_internal_error(err: &InternalError) -> &'static str {
         match err {
             InternalError::ReadOfUnreachedTvar(_) => "ReadOfUnreachedTvar",
-            InternalError::ForcedReadOfUnderResolutionTvar(_) => "ForcedReadOfUnderResolutionTvar",
             InternalError::MethodNotAFunction => "MethodNotAFunction",
             InternalError::OptionalMethod => "OptionalMethod",
             InternalError::ForInLHS => "ForInLHS",
