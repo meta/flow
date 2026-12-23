@@ -18,7 +18,7 @@ memchr = "2.8.4"
 num-bigint = { version = "0.5.1", features = ["rand_0_10", "serde"] }
 num-traits = { version = "0.2.19", default-features = false }
 rustc-hash = "2.1.5"
-rustix = { version = "1.1.6", features = ["event", "fs", "mm", "mount", "net", "pipe", "process", "thread", "time", "use-libc"] }
+rustix = { version = "1.1.7", features = ["event", "fs", "mm", "mount", "net", "pipe", "process", "thread", "time", "use-libc"] }
 ryu = "1.0.23"
 simdutf8 = "0.1.5"
 unicode-ident = "1.0.27"
