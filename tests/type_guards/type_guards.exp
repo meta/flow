@@ -410,6 +410,93 @@ References:
                  ^^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------- conditional_return.js:18:34
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `string` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   conditional_return.js:18:34
+   18|   return typeof x === 'string' ? false : false; // error only on the first `false`
+                                        ^^^^^
+
+References:
+   conditional_return.js:17:47
+   17| function false_both(x: string | number): x is string {
+                                                     ^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------- conditional_return.js:22:34
+
+Cannot return `true` because `number` [1] is incompatible with `string` [2]. [incompatible-type-guard]
+
+The type of `x` [3] at the return expression `true` [4] needs to be compatible with the guard type `string` [2]. See 1.
+in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
+
+   conditional_return.js:22:34
+   22|   return typeof x === 'number' ? true : false; // error x: number ~> string, and (negation) string ~> empty
+                                        ^^^^ [4]
+
+References:
+   conditional_return.js:21:33
+   21| function true_wrong(x: string | number): x is string {
+                                       ^^^^^^ [1]
+   conditional_return.js:21:47
+   21| function true_wrong(x: string | number): x is string {
+                                                     ^^^^^^ [2]
+   conditional_return.js:21:21
+   21| function true_wrong(x: string | number): x is string {
+                           ^ [3]
+
+
+Error -------------------------------------------------------------------------------------- conditional_return.js:22:41
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `string` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   conditional_return.js:22:41
+   22|   return typeof x === 'number' ? true : false; // error x: number ~> string, and (negation) string ~> empty
+                                               ^^^^^
+
+References:
+   conditional_return.js:21:47
+   21| function true_wrong(x: string | number): x is string {
+                                                     ^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------- conditional_return.js:43:16
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `string` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   conditional_return.js:43:16
+   43|         return false; // error
+                      ^^^^^
+
+References:
+   conditional_return.js:37:56
+   37| function nested_error(x: ?string, flag: boolean): x is string {
+                                                              ^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------- conditional_return.js:53:12
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `string` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   conditional_return.js:53:12
+   53|     return false; // error
+                  ^^^^^
+
+References:
+   conditional_return.js:51:67
+   51| function or_condition(x: ?(string | number), flag: boolean): x is string {
+                                                                         ^^^^^^ [1]
+
+
 Error ---------------------------------------------------------------------------------------------- consistency.js:7:33
 
 Cannot declare a type guard [1] for function [2] because `boolean` [1] is incompatible with `void` [1].
@@ -6578,4 +6665,4 @@ References:
 
 
 
-Found 351 errors
+Found 356 errors

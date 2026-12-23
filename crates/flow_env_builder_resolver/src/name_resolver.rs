@@ -4854,12 +4854,72 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             .any(|wl| matches!(wl, env_api::WriteLoc::Refinement { .. }))
     }
 
+    fn conditional_branches(
+        &mut self,
+        expr: &flow_parser::ast::expression::Conditional<ALoc, ALoc>,
+        on_branch: impl Fn(&mut Self, &Expression<ALoc, ALoc>) -> Result<(), AbruptCompletion>,
+    ) -> Result<(), AbruptCompletion> {
+        let ast::expression::Conditional {
+            test,
+            consequent,
+            alternate,
+            comments: _,
+        } = expr;
+        self.push_refinement_scope(empty_refinements());
+        self.expression_refinement(test)?;
+        let test_refinements = self.peek_new_refinements();
+        let env0 = self.env_snapshot_without_latest_refinements();
+        let consequent_completion_state = self.run_to_completion(|r| {
+            on_branch(r, consequent)?;
+            Ok(())
+        });
+        let consequent_env_no_refinements = self.env_snapshot_without_latest_refinements();
+        let consequent_env_with_refinements = self.env_snapshot();
+        self.pop_refinement_scope();
+        self.reset_env(&env0);
+        self.push_refinement_scope(test_refinements);
+        self.negate_new_refinements();
+        let alternate_completion_state = self.run_to_completion(|r| {
+            on_branch(r, alternate)?;
+            Ok(())
+        });
+        let alternate_env_no_refinements = self.env_snapshot_without_latest_refinements();
+        let alternate_env_with_refinements = self.env_snapshot();
+        self.pop_refinement_scope();
+        self.reset_env(&env0);
+        self.merge_conditional_branches_with_refinements(
+            (
+                &consequent_env_no_refinements,
+                &consequent_env_with_refinements,
+                consequent_completion_state.as_ref(),
+            ),
+            (
+                &alternate_env_no_refinements,
+                &alternate_env_with_refinements,
+                alternate_completion_state.as_ref(),
+            ),
+        );
+        self.merge_completion_states(
+            consequent_completion_state.as_ref(),
+            &[alternate_completion_state],
+        )
+    }
+
     fn record_type_guard_maps(
         &mut self,
         tg_info: &TypeGuardNameInfo,
         return_reason: flow_common::reason::VirtualReason<ALoc>,
         ret_expr: &flow_parser::ast::expression::Expression<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        // Each branch of a returned conditional is a return under its own path condition.
+        if !tg_info.inferred
+            && let ExpressionInner::Conditional { inner, .. } = ret_expr.deref()
+        {
+            return self.conditional_branches(inner, |r, branch| {
+                let reason = flow_common::reason::mk_reason(None, branch.loc().dupe());
+                r.record_type_guard_maps(tg_info, reason, branch)
+            });
+        }
         let guard_param_loc = tg_info.loc.dupe();
         let name = &tg_info.name;
         let havoced = tg_info.havoced.borrow();
@@ -11629,50 +11689,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         expr: &flow_parser::ast::expression::Conditional<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let ast::expression::Conditional {
-            test,
-            consequent,
-            alternate,
-            comments: _,
-        } = expr;
-        self.push_refinement_scope(empty_refinements());
-        self.expression_refinement(test)?;
-        let test_refinements = self.peek_new_refinements();
-        let env0 = self.env_snapshot_without_latest_refinements();
-        let consequent_completion_state = self.run_to_completion(|r| {
-            r.expression(consequent)?;
-            Ok(())
-        });
-        let consequent_env_no_refinements = self.env_snapshot_without_latest_refinements();
-        let consequent_env_with_refinements = self.env_snapshot();
-        self.pop_refinement_scope();
-        self.reset_env(&env0);
-        self.push_refinement_scope(test_refinements);
-        self.negate_new_refinements();
-        let alternate_completion_state = self.run_to_completion(|r| {
-            r.expression(alternate)?;
-            Ok(())
-        });
-        let alternate_env_no_refinements = self.env_snapshot_without_latest_refinements();
-        let alternate_env_with_refinements = self.env_snapshot();
-        self.pop_refinement_scope();
-        self.reset_env(&env0);
-        self.merge_conditional_branches_with_refinements(
-            (
-                &consequent_env_no_refinements,
-                &consequent_env_with_refinements,
-                consequent_completion_state.as_ref(),
-            ),
-            (
-                &alternate_env_no_refinements,
-                &alternate_env_with_refinements,
-                alternate_completion_state.as_ref(),
-            ),
-        );
-        self.merge_completion_states(
-            consequent_completion_state.as_ref(),
-            &[alternate_completion_state],
-        )
+        self.conditional_branches(expr, |r, branch| r.expression(branch))
     }
 
     fn match_<B>(
