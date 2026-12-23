@@ -12,6 +12,7 @@ use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
+use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::error_message::UpperKind;
@@ -21,6 +22,7 @@ use flow_typing_flow_common::flow_js_utils::map_on_resolved_type;
 use flow_typing_flow_common::flow_js_utils::value_to_type_reference_transform;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_flow_js::natural_inference;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::AnySource;
@@ -32,13 +34,16 @@ use flow_typing_type::type_::InstanceTInner;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::QualifiedMeaning;
+use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::Specialization;
 use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeApplicationTarget;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::TypeTKind;
+use flow_typing_type::type_::TypeofApplicationData;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::hint_unavailable;
@@ -299,6 +304,31 @@ fn class_as_mixin(reason: &Reason, class_r: &Reason, this_instance: &ThisInstanc
         class_r.dupe(),
         DefT::new(DefTInner::ClassT(new_this_inst)),
     ))
+}
+
+/// The type of the annotation `typeof x` or `typeof x<targs>`, where `t` is the type of `x`.
+pub fn typeof_annotation<'a>(
+    cx: &mut Context<'a>,
+    reason: Reason,
+    t: Type,
+    targs: Option<(FlowSmolStr, Vec<Type>, TypeStrictnessKind)>,
+) -> Type {
+    let t = match t.deref() {
+        TypeInner::OpenT(_) => map_on_resolved_type(cx, reason.dupe(), false, t, |cx, t| {
+            Ok(natural_inference::annotation_of_value(cx, &t))
+        }),
+        _ => natural_inference::annotation_of_value(cx, &t),
+    };
+    let Some((name, targs, strictness_kind)) = targs else {
+        return t;
+    };
+    let use_op = UseOp::op(RootUseOp::TypeApplication {
+        type_: TypeApplicationTarget::Typeof(Box::new(TypeofApplicationData {
+            reason: reason.dupe(),
+            name,
+        })),
+    });
+    type_util::typeapp_with_use_op(true, false, reason, use_op, t, targs, strictness_kind)
 }
 
 pub fn obj_test_proto<'a>(

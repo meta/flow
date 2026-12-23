@@ -1,13 +1,5 @@
 Error --------------------------------------------------------------------------------------- cyclic_self_esm.d.ts:11:20
 
-Invalid trivially recursive definition of this type.  [recursive-definition]
-
-   11| export declare var X: typeof X;
-                          ^
-
-
-Error --------------------------------------------------------------------------------------- cyclic_self_esm.d.ts:11:20
-
 Invalid type annotation for `X`. It contains a reference [1] to the binding being declared. [recursive-definition]
 
    cyclic_self_esm.d.ts:11:20
@@ -18,6 +10,14 @@ References:
    cyclic_self_esm.d.ts:11:30
    11| export declare var X: typeof X;
                                     ^ [1]
+
+
+Error --------------------------------------------------------------------------------------- cyclic_self_esm.d.ts:11:23
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   11| export declare var X: typeof X;
+                             ^^^^^^^^
 
 
 Error ----------------------------------------------------------------------------- cyclic_self_export_equals.d.ts:11:13

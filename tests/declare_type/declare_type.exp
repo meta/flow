@@ -33,7 +33,7 @@ References:
 
 Error -------------------------------------------------------------------------------------- import_declare_type.js:26:2
 
-Cannot cast object literal to `Foo` because object literal [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast object literal to `Foo` because object literal [1] is incompatible with `Foo` [2]. [incompatible-type]
 
    import_declare_type.js:26:2
    26| ({toz: 3}) as Foo; // error : {toz : number} ~> string

@@ -688,7 +688,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- main.js:136:1
 
-Cannot cast `t24` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `t24` to `empty` because `T24` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    main.js:136:1
    136| t24 as empty; // error number (length) ~> empty
@@ -800,7 +800,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- main.js:169:1
 
-Cannot cast `t28` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `t28` to `empty` because `T28` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    main.js:169:1
    169| t28 as empty; // error number (length) ~> empty

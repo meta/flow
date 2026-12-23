@@ -2273,31 +2273,6 @@ pub fn this_typeapp(
     })))
 }
 
-pub fn typeof_annotation(
-    reason: Reason,
-    t: Type,
-    targs: Option<(FlowSmolStr, Vec<Type>, TypeStrictnessKind)>,
-) -> Type {
-    use flow_common::reason::mk_reason;
-
-    let annot_loc = reason.loc().dupe();
-    let desc_for_tapp = reason.desc(true).cloned();
-    let t_annot = Type::new(TypeInner::AnnotT(reason.dupe(), t, false));
-    match targs {
-        None => t_annot,
-        Some((name, targs, strictness_kind)) => {
-            let reason_tapp = mk_reason(desc_for_tapp, annot_loc.dupe());
-            let use_op = UseOp::op(RootUseOp::TypeApplication {
-                type_: TypeApplicationTarget::Typeof(Box::new(TypeofApplicationData {
-                    reason: reason_tapp,
-                    name,
-                })),
-            });
-            typeapp_with_use_op(true, false, reason, use_op, t_annot, targs, strictness_kind)
-        }
-    }
-}
-
 pub fn push_type_alias_reason(r: &Reason, t: Type) -> Type {
     use flow_common::reason::VirtualReasonDesc::RTypeAlias;
 

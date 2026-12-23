@@ -1,4 +1,5 @@
-declare const o1: typeof o2;
+type O = {x: number, y: O};
+declare const o1: O;
 const o2 = {
   x: 0,
   y: o1,

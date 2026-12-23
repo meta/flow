@@ -128,24 +128,12 @@ with `as any as TargetType` to bypass the check. [RecursionLimitError]
                                                ^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:89:13
+Error ---------------------------------------------------------------------------------------------------- test.js:88:13
 
-The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
-with `as any as TargetType` to bypass the check. [RecursionLimitError]
+Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   89| declare var keysCycleB: keyof typeof keysCycleA;
+   88| declare var keysCycleA: typeof keysCycleB;
                    ^^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- test.js:90:1
-
-Cannot cast `keysCycleB` to `string` because the recursion limit was exceeded. [RecursionLimitError]
-
-Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
-bypass the check.
-
-   90| keysCycleB as string;
-       ^^^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:100:15
@@ -456,4 +444,4 @@ Unused suppression comment. [InferError]
 
 
 
-Found 40 errors and 1 warning
+Found 39 errors and 1 warning

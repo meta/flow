@@ -1320,24 +1320,20 @@ References:
 
 Error --------------------------------------------------------------------------- literal_precision_upper_bounds.js:18:5
 
-Cannot call `sel` with `onChange` bound to `onChange` because in the first parameter: [incompatible-type]
- - Either `string` [1] is incompatible with `"POST"` [2].
- - Or `string` [1] is incompatible with `"CONSIDERATION"` [3].
+Cannot call `sel` with `onChange` bound to `onChange` because in the first parameter: `"POST" | "CONSIDERATION"` [1] is
+incompatible with `"OTHER"` [2]. [incompatible-type]
 
    literal_precision_upper_bounds.js:18:5
    18| sel(onChange, 'OTHER'); // error
            ^^^^^^^^
 
 References:
-   literal_precision_upper_bounds.js:18:15
-   18| sel(onChange, 'OTHER'); // error
-                     ^^^^^^^ [1]
    literal_precision_upper_bounds.js:16:29
    16| declare const onChange: (v: 'POST' | typeof C) => void;
-                                   ^^^^^^ [2]
-   literal_precision_upper_bounds.js:14:11
-   14| const C = 'CONSIDERATION';
-                 ^^^^^^^^^^^^^^^ [3]
+                                   ^^^^^^^^^^^^^^^^^ [1]
+   literal_precision_upper_bounds.js:18:15
+   18| sel(onChange, 'OTHER'); // error
+                     ^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ mapped_type_of_marker.js:20:1

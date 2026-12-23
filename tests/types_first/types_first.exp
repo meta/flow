@@ -154,12 +154,12 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
        ^
 
 References:
-   import-value3.js:2:12
+   import-value3.js:3:12
                   v
-    2| const o2 = {
-    3|   x: 0,
-    4|   y: o1,
-    5| };
+    3| const o2 = {
+    4|   x: 0,
+    5|   y: o1,
+    6| };
        ^ [1]
    import-type5.js:3:17
                        v----------------------------------
@@ -172,11 +172,11 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:11:1
 
-Cannot cast `o.y` to `O` because properties `x` and `y` of object literal [1] are not exactly the same as those of
-`O` [2]. [incompatible-type]
+Cannot cast `o.y` to `O` because properties `x` and `y` of `O` [1] are not exactly the same as those of `O` [2].
+[incompatible-type]
 
 The above-mentioned two types must be the same because properties `x` and `y` are invariantly typed. To fix the error,
-- Either annotate object literal [1] with `O` [2]
+- Either make `O` [1] and `O` [2] exactly the same
 - Or make properties `x` and `y` in `O` [2] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
@@ -185,13 +185,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
        ^^^
 
 References:
-   import-value3.js:2:12
-                  v
-    2| const o2 = {
-    3|   x: 0,
-    4|   y: o1,
-    5| };
-       ^ [1]
+   import-value3.js:1:10
+    1| type O = {x: number, y: O};
+                ^^^^^^^^^^^^^^^^^ [1]
    import-type5.js:3:17
                        v----------------------------------
     3| export type O = { // mutually recursive object type

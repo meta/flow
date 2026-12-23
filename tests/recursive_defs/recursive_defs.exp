@@ -59,28 +59,65 @@ References:
                         ^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- definition_order.js:31:1
+Error ---------------------------------------------------------------------------------------- definition_order.js:31:19
+
+Cannot call `callbacks.list[0]` with `'other'` bound to `name` because property `other` is missing in object
+literal [1]. [prop-missing]
+
+   definition_order.js:31:19
+   31| callbacks.list[0]('other'); // ERROR
+                         ^^^^^^^
+
+References:
+   definition_order.js:28:19
+   28| const callbacks = {onSelect, list: [onSelect]};
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------- definition_order.js:38:18
+
+Cannot get `run.run.defaults.other` because property `other` is missing in `{run: () => void}` [1]. [prop-missing]
+
+   definition_order.js:38:18
+   38| run.run.defaults.other; // ERROR
+                        ^^^^^
+
+References:
+   definition_order.js:33:17
+   33| const defaults: {run: typeof run} = {run};
+                       ^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- definition_order.js:45:1
 
 Cannot cast `action.kind` to `"a"` because `string` [1] is incompatible with `"a"` [2]. [incompatible-type]
 
-   definition_order.js:31:1
-   31| action.kind as 'a'; // ERROR
+   definition_order.js:45:1
+   45| action.kind as 'a'; // ERROR
        ^^^^^^^^^^^
 
 References:
-   definition_order.js:27:14
-   27| const kind = 'a';
+   definition_order.js:41:14
+   41| const kind = 'a';
                     ^^^ [1]
-   definition_order.js:31:16
-   31| action.kind as 'a'; // ERROR
+   definition_order.js:45:16
+   45| action.kind as 'a'; // ERROR
                       ^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- definition_order.js:35:7
+Error ----------------------------------------------------------------------------------------- definition_order.js:49:7
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   35| const second = {x: first.x}; // ERROR
+   49| const second = {x: first.x}; // ERROR
+             ^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------- definition_order.js:51:7
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   51| const fourth = {x: third}; // ERROR
              ^^^^^^
 
 
@@ -192,4 +229,4 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
 
 
 
-Found 13 errors
+Found 16 errors

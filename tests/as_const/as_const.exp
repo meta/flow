@@ -1147,6 +1147,40 @@ initialized with primitive literals. [unsupported-syntax]
        ^^^^^^
 
 
+Error ------------------------------------------------------------------------------------------- named_constant.js:13:1
+
+Cannot cast `id(...).kind` to `"b"` because `"a"` [1] is incompatible with `"b"` [2]. [incompatible-type]
+
+   named_constant.js:13:1
+   13| id(typed).kind as 'b'; // ERROR
+       ^^^^^^^^^^^^^^
+
+References:
+   named_constant.js:3:21
+    3| export const kind = 'a';
+                           ^^^ [1]
+   named_constant.js:13:19
+   13| id(typed).kind as 'b'; // ERROR
+                         ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- named_constant.js:19:1
+
+Cannot cast `id(...).kind` to `"a"` because `"b"` [1] is incompatible with `"a"` [2]. [incompatible-type]
+
+   named_constant.js:19:1
+   19| id(typedEither).kind as 'a'; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   named_constant.js:16:39
+   16| const either = cond ? action : {kind: 'b'} as const;
+                                             ^^^ [1]
+   named_constant.js:19:25
+   19| id(typedEither).kind as 'a'; // ERROR
+                               ^^^ [2]
+
+
 Error --------------------------------------------------------------------------------------------------- object.js:23:3
 
 Cannot cast `obj1` to `{f: 1}` because property `f` is read-only in `{readonly f: 1}` [1] but writable in `{f: 1}` [2].
@@ -1668,4 +1702,4 @@ References:
 
 
 
-Found 108 errors
+Found 110 errors

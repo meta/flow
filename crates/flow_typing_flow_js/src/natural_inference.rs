@@ -40,6 +40,7 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
+use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeByPtr;
@@ -58,6 +59,7 @@ use flow_typing_type::type_::property;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::union_rep::UnionKind;
 use flow_typing_type::type_util::annot_literal_of_t;
+use flow_typing_type::type_util::annot_of_value_t;
 use flow_typing_type::type_util::mod_reason_of_t;
 use flow_typing_type::type_util::non_literal_of_t;
 use flow_typing_type::type_util::non_object_literal_of_t;
@@ -1298,6 +1300,33 @@ pub fn adjust_unique_symbol_precision<'cx>(
         |_| syntactic_flags.decl == Some(VariableKind::Const),
     );
     t
+}
+
+/// The type of an annotation that names a value of type `t`, as `typeof` does.
+pub fn annotation_of_value<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
+    fn loop_<'cx>(cx: &mut Context<'cx>, map_cx: &LiteralMapCx, t: &Type) -> Type {
+        match t.deref() {
+            TypeInner::UnionT(r, rep) if is_literal_union(rep) => Type::new(TypeInner::UnionT(
+                r.dupe(),
+                rep.ident_map(false, |t| loop_(cx, map_cx, t)),
+            )),
+            TypeInner::OpenT(tvar) => {
+                let id = literal_type_mapper_tvar(
+                    &mut |cx, map_cx, t| loop_(cx, map_cx, &t),
+                    cx,
+                    map_cx,
+                    tvar.id(),
+                );
+                if id == tvar.id() {
+                    t.dupe()
+                } else {
+                    Type::new(TypeInner::OpenT(Tvar::new(tvar.reason().dupe(), id)))
+                }
+            }
+            _ => annot_of_value_t(t),
+        }
+    }
+    loop_(cx, &LiteralMapCx::new(), t)
 }
 
 pub fn try_generalize<'cx>(

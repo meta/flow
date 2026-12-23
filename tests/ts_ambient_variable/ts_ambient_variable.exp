@@ -34,7 +34,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:13:1
 
-Cannot cast `0` to `Label` because `0` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `0` to `Label` because `0` [1] is incompatible with `Label` [2]. [incompatible-type]
 
    test.js:13:1
    13| 0 as Label; // ERROR
@@ -48,7 +48,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:15:1
 
-Cannot cast empty string to `Count` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot cast empty string to `Count` because `""` [1] is incompatible with `Count` [2]. [incompatible-type]
 
    test.js:15:1
    15| "" as Count; // ERROR
@@ -62,7 +62,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:18:1
 
-Cannot cast `0` to `Label` because `0` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `0` to `Label` because `0` [1] is incompatible with `Label` [2]. [incompatible-type]
 
    test.js:18:1
    18| 0 as Outer.Label; // ERROR

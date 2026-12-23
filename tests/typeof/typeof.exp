@@ -145,9 +145,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
        ^^
 
 References:
-   function_typeof.js:39:33
+   function_typeof.js:39:20
    39| export function r5<X>(x: X): {f:typeof x} { return {f: x}; }
-                                       ^^^^^^^^ [1]
+                          ^ [1]
    function_typeof.js:57:24
    57| r5 as <X>(x: X) => {f: empty}; // error
                               ^^^^^ [2]
@@ -397,9 +397,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
        ^^
 
 References:
-   function_typeof.js:39:33
+   function_typeof.js:39:40
    39| export function r5<X>(x: X): {f:typeof x} { return {f: x}; }
-                                       ^^^^^^^^ [1]
+                                              ^ [1]
    function_typeof_import.js:49:24
    49| r5 as <X>(x: X) => {f: empty}; // error
                               ^^^^^ [2]
@@ -508,6 +508,90 @@ References:
    function_typeof_import.js:65:13
    65|     x9_2 as 1; // error 2 ~> 1
                    ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- generic_call.js:15:18
+
+Cannot assign `2` to `id(...).page` because `2` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   generic_call.js:15:18
+   15| id(named).page = 2; // ERROR
+                        ^ [1]
+
+References:
+   generic_call.js:6:25
+    6| const defaults = {page: 1} satisfies {page: number};
+                               ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- generic_call.js:16:20
+
+Cannot assign `2` to `id(...).page` because `2` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   generic_call.js:16:20
+   16| id(written).page = 2; // ERROR
+                          ^ [1]
+
+References:
+   generic_call.js:8:31
+    8| declare const written: {page: 1};
+                                     ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- generic_call.js:17:22
+
+Cannot assign `2` to `orNull(...).page` because `2` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   generic_call.js:17:22
+   17| orNull(named).page = 2; // ERROR
+                            ^ [1]
+
+References:
+   generic_call.js:6:25
+    6| const defaults = {page: 1} satisfies {page: number};
+                               ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- generic_call.js:18:24
+
+Cannot assign `2` to `orNull(...).page` because `2` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   generic_call.js:18:24
+   18| orNull(written).page = 2; // ERROR
+                              ^ [1]
+
+References:
+   generic_call.js:8:31
+    8| declare const written: {page: 1};
+                                     ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- generic_call.js:22:35
+
+Cannot assign `2` to `id(...).page` because `2` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   generic_call.js:22:35
+   22| id(maybeNamed ?? defaults).page = 2; // ERROR
+                                         ^ [1]
+
+References:
+   generic_call.js:6:25
+    6| const defaults = {page: 1} satisfies {page: number};
+                               ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- generic_call.js:23:37
+
+Cannot assign `2` to `id(...).page` because `2` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   generic_call.js:23:37
+   23| id(maybeWritten ?? defaults).page = 2; // ERROR
+                                           ^ [1]
+
+References:
+   generic_call.js:21:37
+   21| declare const maybeWritten: ?{page: 1};
+                                           ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- maybe.js:9:1
@@ -899,4 +983,4 @@ Static members cannot reference class type parameter `T`. [cannot-resolve-name]
 
 
 
-Found 55 errors
+Found 61 errors

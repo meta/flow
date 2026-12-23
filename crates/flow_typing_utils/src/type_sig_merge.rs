@@ -3419,7 +3419,7 @@ fn merge_annot<'cx>(
                     strictness_kind,
                 )
             });
-            type_util::typeof_annotation(reason, t, targs)
+            type_annotation_cons_gen::typeof_annotation(cx, reason, t, targs)
         }
         Annot::Bound(inner) => {
             let AnnotBound { ref_loc, name } = inner.as_ref();

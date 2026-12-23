@@ -1434,7 +1434,9 @@ fn convert_inner<'a>(
             };
             let reason_tapp =
                 reason::mk_reason(type_util::desc_of_t(&valtype).cloned(), loc.dupe());
-            let rt = type_util::typeof_annotation(reason, valtype, targs);
+            let rt = flow_typing_utils::type_annotation_cons_gen::typeof_annotation(
+                cx, reason, valtype, targs,
+            );
             if let Some(targs_ast) = &targs_ast
                 && let type_::TypeInner::TypeAppT(
                     deref!(TypeAppTData {

@@ -17,7 +17,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:13:1
 
-Cannot cast empty string to `Size` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot cast empty string to `Size` because `""` [1] is incompatible with `Size` [2]. [incompatible-type]
 
    test.js:13:1
    13| '' as Size; // ERROR
@@ -49,7 +49,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
 
-Cannot cast empty string to `LocalSize` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot cast empty string to `LocalSize` because `""` [1] is incompatible with `LocalSize` [2]. [incompatible-type]
 
    test.js:19:1
    19| '' as LocalSize; // ERROR

@@ -17,7 +17,7 @@ References:
 
 Error --------------------------------------------------------------------------------------- annotation_consumer.js:9:1
 
-Cannot cast `alias` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `alias` to `string` because `TSAlias` [1] is incompatible with `string` [2]. [incompatible-type]
 
    annotation_consumer.js:9:1
    9| alias as string; // ERROR: the indexer value is a number
@@ -51,7 +51,7 @@ References:
 
 Error -------------------------------------------------------------------------------------- annotation_consumer.js:19:1
 
-Cannot cast `aliasInTs` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `aliasInTs` to `string` because `FlowAliasInTs` [1] is incompatible with `string` [2]. [incompatible-type]
 
    annotation_consumer.js:19:1
    19| aliasInTs as string; // ERROR: the indexer value is a number

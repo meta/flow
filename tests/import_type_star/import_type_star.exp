@@ -29,7 +29,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------- import_type_star.js:15:13
 
-Cannot assign `'hello'` to `c2` because `"hello"` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot assign `'hello'` to `c2` because `"hello"` [1] is incompatible with `C` [2]. [incompatible-type]
 
    import_type_star.js:15:13
    15| var c2: C = 'hello'; // Error: string ~> number

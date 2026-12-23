@@ -338,7 +338,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- consumer.ts:158:23
 
-Cannot assign `augTargetValTypeof` to `bad21` because `number` [1] is incompatible with `string` [2].
+Cannot assign `augTargetValTypeof` to `bad21` because `AugTargetValOnlyTypeof` [1] is incompatible with `string` [2].
 [incompatible-type]
 
    consumer.ts:158:23

@@ -369,7 +369,7 @@ References:
 
 Error -------------------------------------------------------------------------------- local_multiple_namespaces.js:51:1
 
-Cannot cast `"other"` to `Alias` because `"other"` [1] is incompatible with `"later value"` [2]. [incompatible-type]
+Cannot cast `"other"` to `Alias` because `"other"` [1] is incompatible with `Alias` [2]. [incompatible-type]
 
    local_multiple_namespaces.js:51:1
    51| "other" as LocalValueForward.Alias; // err: "other" ~> "later value"

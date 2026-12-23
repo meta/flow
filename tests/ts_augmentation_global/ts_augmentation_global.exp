@@ -408,7 +408,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- consumer.ts:125:23
 
-Cannot assign `globalFnTypeof` to `bad25` because `() => void` [1] is incompatible with `string` [2].
+Cannot assign `globalFnTypeof` to `bad25` because `GlobalFnWithIfaceTypeof` [1] is incompatible with `string` [2].
 [incompatible-type]
 
    consumer.ts:125:23

@@ -14,7 +14,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- qualified.js:12:14
 
-Cannot assign `'asdf'` to `b` because `"asdf"` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot assign `'asdf'` to `b` because `"asdf"` [1] is incompatible with `bar` [2]. [incompatible-type]
 
    qualified.js:12:14
    12| var b: bar = 'asdf'; // Error: string ~> number
