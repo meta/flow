@@ -692,6 +692,8 @@ struct Walker<'e> {
     expand_cache: std::cell::RefCell<BTreeMap<usize, (Type, Type)>>,
     /// The type applications expanded above, by the address of their expansion.
     expanded_from: std::cell::RefCell<BTreeMap<usize, Type>>,
+    /// The ancestors of instances walked so far, keyed by the address of `InstanceTInner`.
+    ancestors_cache: std::cell::RefCell<BTreeMap<usize, Rc<[Ancestor]>>>,
     /// Pairs whose evidence depends on the solution of other markers (a conditional type whose
     /// check type mentions an unsolved marker), walked again after the other arguments, each with
     /// `contravariant` as it was.
@@ -969,6 +971,36 @@ enum NoMethod {
     NotReadable,
 }
 
+enum Ancestor {
+    Instance(InstanceT),
+    Obj(Rc<ObjType>),
+    Any(Type),
+}
+
+impl Ancestor {
+    fn as_instance(&self) -> Option<&InstanceT> {
+        match self {
+            Ancestor::Instance(i) => Some(i),
+            Ancestor::Obj(_) | Ancestor::Any(_) => None,
+        }
+    }
+
+    fn call_t(&self) -> Option<i32> {
+        match self {
+            Ancestor::Instance(i) => i.inst.inst_call_t,
+            Ancestor::Obj(o) => o.call_t,
+            Ancestor::Any(_) => None,
+        }
+    }
+
+    fn construct_t(&self) -> Option<i32> {
+        match self {
+            Ancestor::Instance(i) => i.inst.inst_construct_t,
+            Ancestor::Obj(_) | Ancestor::Any(_) => None,
+        }
+    }
+}
+
 impl NoMethod {
     fn why(&self) -> &'static str {
         match self {
@@ -1025,6 +1057,7 @@ impl<'e> Walker<'e> {
             soft_exact: false,
             expand_cache: std::cell::RefCell::new(BTreeMap::new()),
             expanded_from: std::cell::RefCell::new(BTreeMap::new()),
+            ancestors_cache: std::cell::RefCell::new(BTreeMap::new()),
             deferred: Vec::new(),
             second_pass: false,
             pending_spreads: Vec::new(),
@@ -2225,7 +2258,7 @@ impl<'e> Walker<'e> {
             // on an intersection does.
             (TypeInner::IntersectionT(_, rep), TypeInner::DefT(_, d))
                 if let DefTInner::ObjT(uo) = d.deref()
-                    && let Some(lp) = self.intersection_props(cx, rep) =>
+                    && let Some(lp) = self.intersection_props(cx, rep)? =>
             {
                 let up = cx.find_props(uo.props_tmap.dupe());
                 let required: Vec<Name> = up
@@ -2777,8 +2810,9 @@ impl<'e> Walker<'e> {
                 let depths = (self.inst_depth(cx, li, 0), 0);
                 let (li, uo) = (li.dupe(), uo.dupe());
                 self.nested(cx, key, depths, move |this, cx| {
-                    let lp = this.inst_props(cx, &li);
-                    let ld = this.inst_dicts(cx, &li);
+                    let ancestors = this.ancestors(cx, &li)?;
+                    let lp = this.props_of_ancestors(cx, &ancestors);
+                    let ld = this.dicts_of_ancestors(cx, &ancestors);
                     let up = cx.find_props(uo.props_tmap.dupe());
                     let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
                     this.walk_props(cx, &lp, &ld, &up, &ud, LowerPropsMeta::non_object())
@@ -2798,8 +2832,9 @@ impl<'e> Walker<'e> {
                     this.nested(cx, key, depths, move |this, cx| {
                         let mut lp = cx.find_props(lo.props_tmap.dupe());
                         let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
-                        let up = this.inst_props(cx, &ui);
-                        let ud = this.inst_dicts(cx, &ui);
+                        let ancestors = this.ancestors(cx, &ui)?;
+                        let up = this.props_of_ancestors(cx, &ancestors);
+                        let ud = this.dicts_of_ancestors(cx, &ancestors);
                         let inherited = if ld.is_empty() {
                             this.fill_proto_props(cx, &lo.proto_t, &up, &mut lp, inline_literal)?
                         } else {
@@ -2818,10 +2853,7 @@ impl<'e> Walker<'e> {
                                 inherited: &inherited,
                             },
                         )?;
-                        let ucall = this
-                            .ancestors(cx, &ui)
-                            .into_iter()
-                            .find_map(|i| i.inst.inst_call_t);
+                        let ucall = ancestors.iter().find_map(Ancestor::call_t);
                         if let (Some(lc), Some(uc)) = (lo.call_t, ucall) {
                             let lc = cx.find_call(lc);
                             let uc = cx.find_call(uc);
@@ -2862,11 +2894,15 @@ impl<'e> Walker<'e> {
                 if let Some(ctor) = ui.inst.inst_construct_t =>
             {
                 // The constructor that `find_ctor` reads from the instance.
-                let class_ctor = self.instance_of(cx, inst)?.and_then(|i| {
-                    (self.ancestors(cx, &i).iter())
+                let class_ctor = match self.instance_of(cx, inst)? {
+                    Some(i) => self
+                        .ancestors(cx, &i)?
+                        .iter()
+                        .filter_map(Ancestor::as_instance)
                         .find_map(|a| flow_js_utils::instance_constructor(cx, &a.inst))
-                        .and_then(|p| property::read_t(&p))
-                });
+                        .and_then(|p| property::read_t(&p)),
+                    None => None,
+                };
                 if let Some(class_ctor) = class_ctor {
                     let class_ctor =
                         type_util::normalize_construct_sig(Some(inst.dupe()), class_ctor);
@@ -2891,13 +2927,12 @@ impl<'e> Walker<'e> {
             // against `Class<T>`: what the signature constructs, as in subtyping. An interface
             // that extends a class value constructs the class's instance.
             (DefTInner::InstanceT(li), DefTInner::ClassT(b))
-                if let Some(ctor) = (self.ancestors(cx, li).into_iter()).find_map(|i| match i
-                    .inst
-                    .inst_construct_t
-                {
-                    Some(id) => Some(cx.find_call(id)),
-                    None => self.construct_signatures(cx, &i).into_iter().next(),
-                }) =>
+                if let Some(ctor) = (self.ancestors(cx, li)?.iter())
+                    .filter_map(Ancestor::as_instance)
+                    .find_map(|i| match i.inst.inst_construct_t {
+                        Some(id) => Some(cx.find_call(id)),
+                        None => self.construct_signatures(cx, i).into_iter().next(),
+                    }) =>
             {
                 let b = b.dupe();
                 let ctor = self.resolve(cx, &ctor);
@@ -3050,7 +3085,7 @@ impl<'e> Walker<'e> {
                         }
                     }
                 }
-                if let Ok(Some(render)) = self.method_type_of(cx, &instance, "render") {
+                if let Ok(Some(render)) = self.method_type_of(cx, &instance, "render")? {
                     let render = self.resolve(cx, &render);
                     if let TypeInner::DefT(_, d) = render.deref()
                         && let DefTInner::FunT(_, rf) = d.deref()
@@ -3064,7 +3099,7 @@ impl<'e> Walker<'e> {
             // A callable instance, or a class with a static call signature, as a function: its
             // call signature, as in subtyping.
             (DefTInner::InstanceT(li), DefTInner::FunT(..)) => {
-                let call = (self.ancestors(cx, li).into_iter()).find_map(|i| i.inst.inst_call_t);
+                let call = self.ancestors(cx, li)?.iter().find_map(Ancestor::call_t);
                 match call {
                     Some(id) => {
                         let call = cx.find_call(id);
@@ -3255,9 +3290,15 @@ impl<'e> Walker<'e> {
             pairs.insert(0, (this_t.dupe(), this_param.dupe(), false, None));
         }
 
-        let (generic_values, others): (Vec<_>, Vec<_>) = pairs
-            .into_iter()
-            .partition(|(arg, _, _, _)| self.is_generic_value(cx, arg));
+        let mut generic_values = Vec::new();
+        let mut others = Vec::new();
+        for item in pairs {
+            if self.is_generic_value(cx, &item.0)? {
+                generic_values.push(item);
+            } else {
+                others.push(item);
+            }
+        }
         self.in_args = true;
         let walked = others
             .iter()
@@ -3485,7 +3526,12 @@ impl<'e> Walker<'e> {
 
     /// The type read from the property `name` of `receiver`, an instance, an object, or a
     /// function's statics.
-    fn prop_of<'cx>(&self, cx: &mut Context<'cx>, receiver: &Type, name: &str) -> Option<Type> {
+    fn prop_of<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        receiver: &Type,
+        name: &str,
+    ) -> Result<Option<Type>, FlowJsException> {
         self.prop_of_at(cx, receiver, &Name::new(FlowSmolStr::new(name)), 0)
     }
 
@@ -3495,50 +3541,55 @@ impl<'e> Walker<'e> {
         receiver: &Type,
         name: &Name,
         depth: u32,
-    ) -> Option<Type> {
+    ) -> Result<Option<Type>, FlowJsException> {
         if depth > MAX_DEPTH {
-            return None;
+            return Ok(None);
         }
         let receiver = self.resolve(cx, receiver);
         match receiver.deref() {
             TypeInner::NamespaceT(ns) => self.prop_of_at(cx, &ns.values_type, name, depth + 1),
-            TypeInner::IntersectionT(_, rep) => rep
-                .members_iter()
-                .find_map(|m| self.prop_of_at(cx, m, name, depth + 1)),
+            TypeInner::IntersectionT(_, rep) => {
+                for m in rep.members_iter() {
+                    if let Some(t) = self.prop_of_at(cx, m, name, depth + 1)? {
+                        return Ok(Some(t));
+                    }
+                }
+                Ok(None)
+            }
             TypeInner::DefT(_, d) => {
                 let prop = match d.deref() {
                     DefTInner::InstanceT(i) => self.inst_prop(cx, i, name)?,
                     DefTInner::ObjT(o) => cx
                         .find_props(o.props_tmap.dupe())
                         .get(name)
-                        .map(|p| p.dupe())?,
+                        .map(|p| p.dupe()),
                     DefTInner::FunT(statics, _) => {
                         let statics = self.resolve(cx, statics);
                         let TypeInner::DefT(_, sd) = statics.deref() else {
-                            return None;
+                            return Ok(None);
                         };
                         let DefTInner::ObjT(o) = sd.deref() else {
-                            return None;
+                            return Ok(None);
                         };
                         cx.find_props(o.props_tmap.dupe())
                             .get(name)
-                            .map(|p| p.dupe())?
+                            .map(|p| p.dupe())
                     }
                     DefTInner::PolyT(p) => {
                         let body = self.resolve(cx, &p.t_out);
                         let TypeInner::DefT(_, bd) = body.deref() else {
-                            return None;
+                            return Ok(None);
                         };
                         let DefTInner::FunT(statics, _) = bd.deref() else {
-                            return None;
+                            return Ok(None);
                         };
                         return self.prop_of_at(cx, statics, name, depth + 1);
                     }
-                    _ => return None,
+                    _ => return Ok(None),
                 };
-                property::read_t(&prop)
+                Ok(prop.and_then(|prop| property::read_t(&prop)))
             }
-            _ => None,
+            _ => Ok(None),
         }
     }
 
@@ -3551,11 +3602,14 @@ impl<'e> Walker<'e> {
         cx: &mut Context<'cx>,
         object: &Type,
         d: &Destructor,
-    ) -> Option<Type> {
+    ) -> Result<Option<Type>, FlowJsException> {
         let Destructor::PropertyType { name } = d else {
-            return None;
+            return Ok(None);
         };
-        self.prop_of(cx, object, name.as_str_opt()?)
+        let Some(name) = name.as_str_opt() else {
+            return Ok(None);
+        };
+        self.prop_of(cx, object, name)
     }
 
     /// The props of a class component, as the flow-based solve reads them when it checks the class
@@ -3586,13 +3640,15 @@ impl<'e> Walker<'e> {
             && let DefTInner::InstanceT(ci) = cd.deref()
             && let TypeInner::DefT(_, d) = resolved.deref()
             && let DefTInner::InstanceT(i) = d.deref()
-            && let Some(ancestor) =
-                (self.ancestors(cx, i).into_iter()).find(|a| a.inst.class_id == ci.inst.class_id)
+            && let Some(ancestor) = (self.ancestors(cx, i)?.iter())
+                .filter_map(Ancestor::as_instance)
+                .find(|a| a.inst.class_id == ci.inst.class_id)
+                .map(Dupe::dupe)
             && let Some((_, _, props, _)) = ancestor.inst.type_args.first()
         {
             return Ok(Some(props.dupe()));
         }
-        Ok(self.prop_of(cx, instance, "props"))
+        self.prop_of(cx, instance, "props")
     }
 
     /// The config of a class component is its props with `ref?: React.RefSetter<I>` for its
@@ -3603,7 +3659,7 @@ impl<'e> Walker<'e> {
         jsx_props: &Type,
         instance: &Type,
     ) -> Result<(), FlowJsException> {
-        let Some(ref_t) = self.prop_of(cx, jsx_props, "ref") else {
+        let Some(ref_t) = self.prop_of(cx, jsx_props, "ref")? else {
             return Ok(());
         };
         let reason = type_util::reason_of_t(instance).dupe();
@@ -3633,7 +3689,7 @@ impl<'e> Walker<'e> {
         component: &Type,
         jsx_props: &Type,
     ) -> Result<Option<Type>, FlowJsException> {
-        let Ok(Some(defaults)) = self.method_type_of(cx, component, "defaultProps") else {
+        let Ok(Some(defaults)) = self.method_type_of(cx, component, "defaultProps")? else {
             return Ok(None);
         };
         self.react_config(cx, jsx_props, Some(defaults))
@@ -3685,14 +3741,14 @@ impl<'e> Walker<'e> {
         cx: &mut Context<'cx>,
         receiver: &Type,
         name: &str,
-    ) -> Result<Option<Type>, NoMethod> {
+    ) -> Result<Result<Option<Type>, NoMethod>, FlowJsException> {
         let name = Name::new(FlowSmolStr::new(name));
         let receiver = self.resolve(cx, receiver);
         let TypeInner::DefT(_, d) = receiver.deref() else {
-            return Err(NoMethod::NotAnObject);
+            return Ok(Err(NoMethod::NotAnObject));
         };
         let prop = match d.deref() {
-            DefTInner::InstanceT(i) => self.inst_prop(cx, i, &name),
+            DefTInner::InstanceT(i) => self.inst_prop(cx, i, &name)?,
             DefTInner::ObjT(o) => cx
                 .find_props(o.props_tmap.dupe())
                 .get(&name)
@@ -3702,32 +3758,35 @@ impl<'e> Walker<'e> {
             DefTInner::ClassT(inner) => {
                 let instance = self.normalize(cx, inner);
                 let TypeInner::DefT(_, d) = instance.deref() else {
-                    return Err(NoMethod::Static);
+                    return Ok(Err(NoMethod::Static));
                 };
                 let DefTInner::InstanceT(i) = d.deref() else {
-                    return Err(NoMethod::Static);
+                    return Ok(Err(NoMethod::Static));
                 };
-                self.ancestors(cx, i).iter().find_map(|ancestor| {
-                    match self.resolve(cx, &ancestor.static_).deref() {
-                        TypeInner::DefT(_, d) if let DefTInner::ObjT(o) = d.deref() => cx
-                            .find_props(o.props_tmap.dupe())
-                            .get(&name)
-                            .map(|p| p.dupe()),
-                        _ => None,
-                    }
-                })
+                self.ancestors(cx, i)?
+                    .iter()
+                    .filter_map(Ancestor::as_instance)
+                    .find_map(
+                        |ancestor| match self.resolve(cx, &ancestor.static_).deref() {
+                            TypeInner::DefT(_, d) if let DefTInner::ObjT(o) = d.deref() => cx
+                                .find_props(o.props_tmap.dupe())
+                                .get(&name)
+                                .map(|p| p.dupe()),
+                            _ => None,
+                        },
+                    )
             }
-            DefTInner::FunT(..) => return Err(NoMethod::OfFunction),
-            DefTInner::PolyT(_) => return Err(NoMethod::OfGenericValue),
-            _ => return Err(NoMethod::NotAnObject),
+            DefTInner::FunT(..) => return Ok(Err(NoMethod::OfFunction)),
+            DefTInner::PolyT(_) => return Ok(Err(NoMethod::OfGenericValue)),
+            _ => return Ok(Err(NoMethod::NotAnObject)),
         };
         let Some(prop) = prop else {
-            return Ok(None);
+            return Ok(Ok(None));
         };
         let Some(t) = property::read_t(&prop) else {
-            return Err(NoMethod::NotReadable);
+            return Ok(Err(NoMethod::NotReadable));
         };
-        Ok(Some(self.resolve(cx, &t)))
+        Ok(Ok(Some(self.resolve(cx, &t))))
     }
 
     /// The signature that a call with `args` takes from `t`, a function or an overloaded one,
@@ -3896,10 +3955,19 @@ impl<'e> Walker<'e> {
         let lp = cx.find_props(lo.props_tmap.dupe());
         let dicts = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
         // As with arguments, generic values go after the other props.
-        let (generic_values, others): (BTreeMap<_, _>, BTreeMap<_, _>) = lp
-            .iter()
-            .map(|(n, p)| (n.dupe(), p.dupe()))
-            .partition(|(_, p)| property::read_t(p).is_some_and(|t| self.is_generic_value(cx, &t)));
+        let mut generic_values = BTreeMap::new();
+        let mut others = BTreeMap::new();
+        for (n, p) in lp.iter() {
+            let is_generic = match property::read_t(p) {
+                Some(t) => self.is_generic_value(cx, &t)?,
+                None => false,
+            };
+            if is_generic {
+                generic_values.insert(n.dupe(), p.dupe());
+            } else {
+                others.insert(n.dupe(), p.dupe());
+            }
+        }
         let others = properties::PropertiesMap::from_btree_map(others);
         let generic_values = properties::PropertiesMap::from_btree_map(generic_values);
         let meta = LowerPropsMeta {
@@ -4098,38 +4166,44 @@ impl<'e> Walker<'e> {
 
     /// Whether `t` is a generic value: a polymorphic type, or an object or an instance whose call
     /// signature is one, which the walk instantiates where it takes it to a function type.
-    fn is_generic_value<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
+    fn is_generic_value<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+    ) -> Result<bool, FlowJsException> {
         let t = self.resolve(cx, t);
         let TypeInner::DefT(_, d) = t.deref() else {
-            return false;
+            return Ok(false);
         };
         let call = match d.deref() {
-            DefTInner::PolyT(_) => return true,
+            DefTInner::PolyT(_) => return Ok(true),
             DefTInner::ObjT(o) => o.call_t,
             DefTInner::InstanceT(i) if self.declares_call(cx, i) => {
-                (self.ancestors(cx, i).into_iter()).find_map(|a| a.inst.inst_call_t)
+                self.ancestors(cx, i)?.iter().find_map(Ancestor::call_t)
             }
             _ => None,
         };
-        call.is_some_and(|id| {
+        Ok(call.is_some_and(|id| {
             let call = cx.find_call(id);
             matches!(self.resolve(cx, &call).deref(), TypeInner::DefT(_, d)
                 if matches!(d.deref(), DefTInner::PolyT(_)))
-        })
+        }))
     }
 
     /// Whether `t` is an object or an instance with a call signature, or a class with a static one,
     /// which the walk takes to a function type through that signature.
-    fn has_call_signature<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
+    fn has_call_signature<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+    ) -> Result<bool, FlowJsException> {
         let t = self.resolve(cx, t);
         let TypeInner::DefT(_, d) = t.deref() else {
-            return false;
+            return Ok(false);
         };
-        match d.deref() {
+        Ok(match d.deref() {
             DefTInner::ObjT(o) => o.call_t.is_some(),
-            DefTInner::InstanceT(i) => {
-                (self.ancestors(cx, i).iter()).any(|a| a.inst.inst_call_t.is_some())
-            }
+            DefTInner::InstanceT(i) => self.ancestors(cx, i)?.iter().any(|a| a.call_t().is_some()),
             DefTInner::ClassT(instance) => {
                 let instance = self.normalize(cx, instance);
                 match instance.deref() {
@@ -4141,7 +4215,7 @@ impl<'e> Walker<'e> {
                 }
             }
             _ => false,
-        }
+        })
     }
 
     /// The builtin class an array type stands for in structural and nominal checks. A structural
@@ -4518,14 +4592,21 @@ impl<'e> Walker<'e> {
         // As with arguments, generic values go after the other props, which they are
         // instantiated against the evidence of: those of an object literal argument after the other
         // arguments and the hint.
-        let (generic_values, others): (Vec<_>, Vec<_>) = up.iter().partition(|(name, uprop)| {
-            !property::read_slot_of_property_type(&property::property_type(uprop))
+        let mut generic_values = Vec::new();
+        let mut others = Vec::new();
+        for (name, uprop) in up.iter() {
+            let is_generic = !property::read_slot_of_property_type(&property::property_type(uprop))
                 .is_some_and(|(t, _)| self.marker_of(&self.resolve(cx, &t)).is_some())
-                && lp
-                    .get(name)
-                    .and_then(property::read_t)
-                    .is_some_and(|t| self.is_generic_value(cx, &t))
-        });
+                && match lp.get(name).and_then(property::read_t) {
+                    Some(t) => self.is_generic_value(cx, &t)?,
+                    None => false,
+                };
+            if is_generic {
+                generic_values.push((name, uprop));
+            } else {
+                others.push((name, uprop));
+            }
+        }
         let generic_values = if self.in_args && lower_is_literal {
             for (name, uprop) in generic_values {
                 if let Some(lprop) = lp.get(name) {
@@ -4861,7 +4942,7 @@ impl<'e> Walker<'e> {
                     )
                 })? && let Some(i) = self.instance_of(cx, &fun_proto)?
                 {
-                    return Ok(self.inst_prop(cx, &i, name));
+                    return self.inst_prop(cx, &i, name);
                 }
                 return Ok(None);
             }
@@ -4890,26 +4971,61 @@ impl<'e> Walker<'e> {
         }
     }
 
-    /// The instances an instance inherits from, itself first: its `super_` chain and, for an
-    /// interface, every interface it extends (an intersection when there are several, as with merged
-    /// declarations).
-    fn ancestors<'cx>(&self, cx: &mut Context<'cx>, inst: &InstanceT) -> Vec<InstanceT> {
-        let mut result: Vec<InstanceT> = Vec::new();
-        let mut work = VecDeque::from([inst.dupe()]);
+    /// The instances and object supertypes an instance inherits from, itself first: its `super_`
+    /// chain and, for an interface, every supertype it extends (including intersections and
+    /// utility-type destructors such as `Omit`/`Pick`/`Partial`/`Readonly`).
+    fn ancestors<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        inst: &InstanceT,
+    ) -> Result<Rc<[Ancestor]>, FlowJsException> {
+        let key = std::ptr::from_ref(inst.deref()) as usize;
+        if let Some(cached) = self.ancestors_cache.borrow().get(&key) {
+            return Ok(cached.dupe());
+        }
+        let mut result: Vec<Ancestor> = Vec::new();
+        let mut work = VecDeque::from([Ancestor::Instance(inst.dupe())]);
         // TODO: remove the cap on the number of ancestors.
-        while let Some(i) = work.pop_front()
+        while let Some(ancestor) = work.pop_front()
             && result.len() < 32
         {
-            if result.iter().any(|r| r.ptr_eq(&i)) {
+            let seen = match &ancestor {
+                Ancestor::Instance(i) => result
+                    .iter()
+                    .any(|r| matches!(r, Ancestor::Instance(ri) if ri.ptr_eq(i))),
+                Ancestor::Obj(o) => result
+                    .iter()
+                    .any(|r| matches!(r, Ancestor::Obj(ro) if Rc::ptr_eq(ro, o))),
+                Ancestor::Any(_) => result.iter().any(|r| matches!(r, Ancestor::Any(_))),
+            };
+            if seen {
                 continue;
             }
             // The interfaces a class implements (or an interface extends) are nominal ancestors,
             // after its superclass, which the class's members are looked up in first.
-            let mut supers = VecDeque::from([i.super_.dupe()]);
-            supers.extend(i.implements.iter().duped());
-            result.push(i);
+            let mut supers = match &ancestor {
+                Ancestor::Instance(i) => {
+                    let mut s = VecDeque::from([i.super_.dupe()]);
+                    s.extend(i.implements.iter().duped());
+                    s
+                }
+                Ancestor::Obj(o) => VecDeque::from([o.proto_t.dupe()]),
+                Ancestor::Any(_) => VecDeque::new(),
+            };
+            let inst_for_loop = ancestor.as_instance().map(Dupe::dupe);
+            let mut eval_env: Option<Option<FlowJsEnv>> = None;
+            result.push(ancestor);
+            let mut seen_supers = BTreeSet::new();
+            let mut super_steps = 0;
             while let Some(sup) = supers.pop_front() {
+                if super_steps >= 256 {
+                    break;
+                }
+                super_steps += 1;
                 let sup = self.resolve(cx, &sup);
+                if !seen_supers.insert(addr(&sup)) {
+                    continue;
+                }
                 match sup.deref() {
                     TypeInner::IntersectionT(_, rep) => {
                         let members: Vec<Type> = rep.members_iter().duped().collect();
@@ -4917,11 +5033,23 @@ impl<'e> Walker<'e> {
                             supers.push_front(m);
                         }
                     }
-                    TypeInner::ThisInstanceT(d) => work.push_back(d.instance.dupe()),
-                    TypeInner::DefT(_, d) => {
-                        if let DefTInner::InstanceT(s) = d.deref() {
-                            work.push_back((**s).dupe());
+                    TypeInner::ThisInstanceT(d) => {
+                        work.push_back(Ancestor::Instance(d.instance.dupe()));
+                    }
+                    TypeInner::DefT(_, d) => match d.deref() {
+                        DefTInner::InstanceT(s) => {
+                            work.push_back(Ancestor::Instance((**s).dupe()));
                         }
+                        DefTInner::ObjT(o) => {
+                            work.push_back(Ancestor::Obj(o.dupe()));
+                        }
+                        _ => {}
+                    },
+                    TypeInner::AnyT(..) => {
+                        work.push_back(Ancestor::Any(sup.dupe()));
+                    }
+                    TypeInner::GenericT(g) if !self.vars.contains_key(&g.name) => {
+                        supers.push_front(g.bound.dupe());
                     }
                     TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_) => {
                         if let Some(t) = self.expand_typeapp(cx, &sup) {
@@ -4930,11 +5058,33 @@ impl<'e> Walker<'e> {
                             supers.push_front(t);
                         }
                     }
+                    TypeInner::EvalT { .. } => {
+                        let next_env = eval_env.get_or_insert_with(|| match &inst_for_loop {
+                            Some(i) => {
+                                let targs: Vec<Type> =
+                                    i.inst.type_args.iter().map(|(_, _, t, _)| t.dupe()).collect();
+                                flow_typing_flow_common::instantiation_utils::type_app_expansion::push_instance_unless_loop(
+                                    cx,
+                                    self.env,
+                                    &i.inst.class_id,
+                                    &targs,
+                                )
+                            }
+                            None => Some(self.env.dupe()),
+                        });
+                        if let Some(env) = next_env
+                            && let Some(t) = self.evaluate_super_eval_t(cx, env, &sup)?
+                        {
+                            supers.push_front(t);
+                        }
+                    }
                     _ => {}
                 }
             }
         }
-        result
+        let result: Rc<[Ancestor]> = result.into();
+        self.ancestors_cache.borrow_mut().insert(key, result.dupe());
+        Ok(result)
     }
 
     /// Whether `inst` or one of its ancestors may declare a call signature. A class or interface
@@ -4959,9 +5109,17 @@ impl<'e> Walker<'e> {
                 match sup.deref() {
                     TypeInner::IntersectionT(_, rep) => supers.extend(rep.members_iter().duped()),
                     TypeInner::ThisInstanceT(d) => work.push(d.instance.dupe()),
-                    TypeInner::DefT(_, d) if let DefTInner::InstanceT(s) = d.deref() => {
-                        work.push((**s).dupe())
-                    }
+                    TypeInner::DefT(_, d) => match d.deref() {
+                        DefTInner::InstanceT(s) => work.push((**s).dupe()),
+                        DefTInner::ObjT(o) => {
+                            if o.call_t.is_some() {
+                                return true;
+                            }
+                            supers.push(o.proto_t.dupe());
+                        }
+                        _ => {}
+                    },
+                    TypeInner::EvalT { .. } => return true,
                     TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_) => {
                         match self.class_of_app(cx, &sup) {
                             Some((class, _)) if classes.contains(&addr(&class)) => {}
@@ -5130,26 +5288,60 @@ impl<'e> Walker<'e> {
     }
 
     /// The `any` that an instance extends, itself or through an ancestor, if it does.
-    fn any_super<'cx>(&self, cx: &mut Context<'cx>, inst: &InstanceT) -> Option<Type> {
-        self.ancestors(cx, inst).iter().find_map(|i| {
-            let sup = self.resolve(cx, &i.super_);
-            let class = match sup.deref() {
-                TypeInner::TypeAppT(a) => self.resolve(cx, &a.type_),
-                TypeInner::ThisTypeAppT(a) => self.resolve(cx, &a.type_),
-                _ => return matches!(sup.deref(), TypeInner::AnyT(..)).then_some(sup),
-            };
-            // An application of `Class<any>` or a type alias of `any` makes an instance that is `any`.
-            let sup = match class.deref() {
-                TypeInner::DefT(_, d)
-                    if let DefTInner::ClassT(instance) | DefTInner::TypeT(_, instance) =
-                        d.deref() =>
-                {
-                    self.resolve(cx, instance)
+    fn any_super<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        inst: &InstanceT,
+    ) -> Result<Option<Type>, FlowJsException> {
+        Ok(self.ancestors(cx, inst)?.iter().find_map(|a| match a {
+            Ancestor::Any(t) => Some(t.dupe()),
+            Ancestor::Obj(_) => None,
+            Ancestor::Instance(i) => {
+                let sup = self.resolve(cx, &i.super_);
+                let class = match sup.deref() {
+                    TypeInner::TypeAppT(a) => self.resolve(cx, &a.type_),
+                    TypeInner::ThisTypeAppT(a) => self.resolve(cx, &a.type_),
+                    _ => return matches!(sup.deref(), TypeInner::AnyT(..)).then_some(sup),
+                };
+                // An application of `Class<any>` or a type alias of `any` makes an instance that is `any`.
+                let sup = match class.deref() {
+                    TypeInner::DefT(_, d)
+                        if let DefTInner::ClassT(instance) | DefTInner::TypeT(_, instance) =
+                            d.deref() =>
+                    {
+                        self.resolve(cx, instance)
+                    }
+                    _ => class,
+                };
+                matches!(sup.deref(), TypeInner::AnyT(..)).then_some(sup)
+            }
+        }))
+    }
+
+    fn props_of_ancestors<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        ancestors: &[Ancestor],
+    ) -> properties::PropertiesMap {
+        let mut map = BTreeMap::new();
+        for a in ancestors {
+            match a {
+                Ancestor::Instance(i) => {
+                    for id in [i.inst.own_props.dupe(), i.inst.proto_props.dupe()] {
+                        for (name, prop) in cx.find_props(id).iter() {
+                            map.entry(name.dupe()).or_insert_with(|| prop.dupe());
+                        }
+                    }
                 }
-                _ => class,
-            };
-            matches!(sup.deref(), TypeInner::AnyT(..)).then_some(sup)
-        })
+                Ancestor::Obj(o) => {
+                    for (name, prop) in cx.find_props(o.props_tmap.dupe()).iter() {
+                        map.entry(name.dupe()).or_insert_with(|| prop.dupe());
+                    }
+                }
+                Ancestor::Any(_) => {}
+            }
+        }
+        properties::PropertiesMap::from_btree_map(map)
     }
 
     /// The fields and methods of an instance, including inherited ones.
@@ -5157,16 +5349,9 @@ impl<'e> Walker<'e> {
         &self,
         cx: &mut Context<'cx>,
         inst: &InstanceT,
-    ) -> properties::PropertiesMap {
-        let mut map = BTreeMap::new();
-        for i in self.ancestors(cx, inst) {
-            for id in [i.inst.own_props.dupe(), i.inst.proto_props.dupe()] {
-                for (name, prop) in cx.find_props(id).iter() {
-                    map.entry(name.dupe()).or_insert_with(|| prop.dupe());
-                }
-            }
-        }
-        properties::PropertiesMap::from_btree_map(map)
+    ) -> Result<properties::PropertiesMap, FlowJsException> {
+        let ancestors = self.ancestors(cx, inst)?;
+        Ok(self.props_of_ancestors(cx, &ancestors))
     }
 
     /// The field or method `name` of an instance, its own or an inherited one.
@@ -5175,21 +5360,33 @@ impl<'e> Walker<'e> {
         cx: &mut Context<'cx>,
         inst: &InstanceT,
         name: &Name,
-    ) -> Option<Property> {
-        self.ancestors(cx, inst).iter().find_map(|i| {
-            [i.inst.own_props.dupe(), i.inst.proto_props.dupe()]
+    ) -> Result<Option<Property>, FlowJsException> {
+        Ok(self.ancestors(cx, inst)?.iter().find_map(|a| match a {
+            Ancestor::Instance(i) => [i.inst.own_props.dupe(), i.inst.proto_props.dupe()]
                 .into_iter()
-                .find_map(|id| cx.find_props(id).get(name).map(|p| p.dupe()))
-        })
+                .find_map(|id| cx.find_props(id).get(name).map(|p| p.dupe())),
+            Ancestor::Obj(o) => cx
+                .find_props(o.props_tmap.dupe())
+                .get(name)
+                .map(|p| p.dupe()),
+            Ancestor::Any(_) => None,
+        }))
     }
 
-    /// The indexers of an instance, its own and inherited ones (closer ancestors override
-    /// ancestors with the same key).
-    fn inst_dicts<'cx>(&self, cx: &mut Context<'cx>, inst: &InstanceT) -> Vec<DictType> {
+    fn dicts_of_ancestors<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        ancestors: &[Ancestor],
+    ) -> Vec<DictType> {
         let mut result: Vec<DictType> = Vec::new();
-        for i in self.ancestors(cx, inst) {
+        for a in ancestors {
             let prev_len = result.len();
-            for d in i.inst.inst_dicts.iter() {
+            let dicts: &[DictType] = match a {
+                Ancestor::Instance(i) => &i.inst.inst_dicts,
+                Ancestor::Obj(o) => obj_type::get_dicts(&o.flags.obj_kind),
+                Ancestor::Any(_) => &[],
+            };
+            for d in dicts.iter() {
                 if !result[..prev_len].iter().any(|existing| {
                     flow_typing_flow_common::concrete_type_eq::eq_with_env(
                         cx,
@@ -5304,9 +5501,10 @@ impl<'e> Walker<'e> {
     ) -> Result<(), FlowJsException> {
         // As in subtyping, an inline interface, such as `Readonly` of an instance, is the same
         // class as no other instance.
-        let ancestor = self
-            .ancestors(cx, li)
-            .into_iter()
+        let li_ancestors = self.ancestors(cx, li)?;
+        let ancestor = li_ancestors
+            .iter()
+            .filter_map(Ancestor::as_instance)
             .find(|a| flow_js_utils::is_same_instance_type(a, ui));
         if let Some(a) = ancestor {
             let loose = a.inst.strictness_kind.join(ui.inst.strictness_kind);
@@ -5325,28 +5523,29 @@ impl<'e> Walker<'e> {
             return Ok(());
         }
         // A class that extends `any` meets the other instance through that `any`, as in subtyping.
-        if let Some(any) = self.any_super(cx, li) {
+        if let Some(any) = self.any_super(cx, li)? {
             return self.walk(cx, &any, u);
         }
         if matches!(ui.inst.inst_kind, InstanceKind::InterfaceKind { .. }) {
+            let ui_ancestors = self.ancestors(cx, ui)?;
             // The call and construct signatures, as in structural subtyping.
             let mut signatures = false;
-            let slots: [fn(&InstanceT) -> Option<i32>; 2] =
-                [|i| i.inst.inst_call_t, |i| i.inst.inst_construct_t];
+            let slots: [fn(&Ancestor) -> Option<i32>; 2] =
+                [Ancestor::call_t, Ancestor::construct_t];
             for slot in slots {
-                let Some(usig) = self.ancestors(cx, ui).iter().find_map(slot) else {
+                let Some(usig) = ui_ancestors.iter().find_map(slot) else {
                     continue;
                 };
                 signatures = true;
-                if let Some(lsig) = self.ancestors(cx, li).iter().find_map(slot) {
+                if let Some(lsig) = li_ancestors.iter().find_map(slot) {
                     let (lsig, usig) = (cx.find_call(lsig), cx.find_call(usig));
                     self.walk(cx, &lsig, &usig)?;
                 }
             }
-            let lp = self.inst_props(cx, li);
-            let up = self.inst_props(cx, ui);
-            let ld = self.inst_dicts(cx, li);
-            let ud = self.inst_dicts(cx, ui);
+            let lp = self.props_of_ancestors(cx, &li_ancestors);
+            let up = self.props_of_ancestors(cx, &ui_ancestors);
+            let ld = self.dicts_of_ancestors(cx, &li_ancestors);
+            let ud = self.dicts_of_ancestors(cx, &ui_ancestors);
             if up.is_empty() && ud.is_empty() {
                 if signatures {
                     return Ok(());
@@ -6121,16 +6320,34 @@ impl<'e> Walker<'e> {
         self.reach_bare_members(naked.iter());
         let lhead = self.head(cx, l);
         // An instance also has the shape of its nominal ancestors.
-        let ancestors: Vec<ALocId> = match self.instance_of(cx, l)? {
-            Some(i) if matches!(lhead, Head::Inst(_)) => (self.ancestors(cx, &i).iter())
+        let inst_ancestors = match self.instance_of(cx, l)? {
+            Some(i) if matches!(lhead, Head::Inst(_)) => Some(self.ancestors(cx, &i)?),
+            _ => None,
+        };
+        let ancestors: Vec<ALocId> = match &inst_ancestors {
+            Some(inst_ancestors) => inst_ancestors
+                .iter()
+                .filter_map(Ancestor::as_instance)
+                .filter(|a| {
+                    a.inst.class_id != ALocId::none()
+                        && !matches!(
+                            a.inst.inst_kind,
+                            InstanceKind::InterfaceKind { inline: true, .. }
+                        )
+                })
                 .map(|a| a.inst.class_id.dupe())
                 .collect(),
-            _ => Vec::new(),
+            None => Vec::new(),
         };
         // A callable object, instance or class also matches a function type, through its call
         // signature, as in subtyping.
-        let callable = matches!(lhead, Head::Obj | Head::Inst(_) | Head::Class)
-            && self.has_call_signature(cx, l);
+        let callable = match &inst_ancestors {
+            Some(inst_ancestors) => inst_ancestors.iter().any(|a| a.call_t().is_some()),
+            None => {
+                matches!(lhead, Head::Obj | Head::Inst(_) | Head::Class)
+                    && self.has_call_signature(cx, l)?
+            }
+        };
         let mut matching = Vec::new();
         for m in &others {
             let m = self.resolve(cx, m);
@@ -7431,7 +7648,7 @@ impl<'e> Walker<'e> {
         &self,
         cx: &mut Context<'cx>,
         rep: &inter_rep::InterRep,
-    ) -> Option<properties::PropertiesMap> {
+    ) -> Result<Option<properties::PropertiesMap>, FlowJsException> {
         let mut map = BTreeMap::new();
         let mut work: Vec<Type> = rep.members_iter().duped().collect();
         work.reverse();
@@ -7439,7 +7656,7 @@ impl<'e> Walker<'e> {
         while let Some(t) = work.pop() {
             steps += 1;
             if steps > 64 {
-                return None;
+                return Ok(None);
             }
             let t = self.resolve(cx, &t);
             let props = match t.deref() {
@@ -7450,21 +7667,24 @@ impl<'e> Walker<'e> {
                     continue;
                 }
                 TypeInner::TypeAppT(_) => {
-                    work.push(self.expand_typeapp(cx, &t)?);
+                    let Some(expanded) = self.expand_typeapp(cx, &t) else {
+                        return Ok(None);
+                    };
+                    work.push(expanded);
                     continue;
                 }
                 TypeInner::DefT(_, d) => match d.deref() {
                     DefTInner::ObjT(o) => cx.find_props(o.props_tmap.dupe()),
-                    DefTInner::InstanceT(i) => self.inst_props(cx, i),
-                    _ => return None,
+                    DefTInner::InstanceT(i) => self.inst_props(cx, i)?,
+                    _ => return Ok(None),
                 },
-                _ => return None,
+                _ => return Ok(None),
             };
             for (name, prop) in props.iter() {
                 map.entry(name.dupe()).or_insert_with(|| prop.dupe());
             }
         }
-        Some(properties::PropertiesMap::from_btree_map(map))
+        Ok(Some(properties::PropertiesMap::from_btree_map(map)))
     }
 
     /// The properties of an object type and whether it is exact, through aliases and `Readonly`.
@@ -7861,10 +8081,20 @@ impl<'e> Walker<'e> {
         t: &Type,
         unwrap_rest_config: bool,
     ) -> Result<Option<Type>, FlowJsException> {
+        self.eval_sandboxed_chain_with_env(cx, self.env, t, unwrap_rest_config)
+    }
+
+    fn eval_sandboxed_chain_with_env<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        base_env: &FlowJsEnv,
+        t: &Type,
+        unwrap_rest_config: bool,
+    ) -> Result<Option<Type>, FlowJsException> {
         let mut raw = t.dupe();
         let mut resolved = self.resolve(cx, &raw);
         let mut env: Option<FlowJsEnv> = None;
-        let mut trace = DepthTrace::dummy_trace();
+        let mut trace = self.trace.unwrap_or_else(DepthTrace::dummy_trace);
         while let TypeInner::EvalT {
             type_,
             defer_use_t,
@@ -7873,7 +8103,7 @@ impl<'e> Walker<'e> {
             && !self.mentions(cx, &resolved)
         {
             trace = DepthTrace::rec_trace(trace);
-            let Some(next_env) = env.as_ref().unwrap_or(self.env).push_eval_unless_loop(id) else {
+            let Some(next_env) = env.as_ref().unwrap_or(base_env).push_eval_unless_loop(id) else {
                 return Ok(None);
             };
             let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
@@ -8034,7 +8264,7 @@ impl<'e> Walker<'e> {
             {
                 match self.evaluate(cx, &object, defer_use_t)? {
                     Some(result) => self.walk(cx, l, &result),
-                    None => match self.declared_property(cx, &object, d) {
+                    None => match self.declared_property(cx, &object, d)? {
                         Some(t) => self.walk(cx, l, &t),
                         None => self.give_up(cx, "destructor", l, u),
                     },
@@ -8084,7 +8314,7 @@ impl<'e> Walker<'e> {
                 // Subtyping checks the props of `l` against those of the other operands in the
                 // spread made with the solution, after the other evidence, such as the hint: the
                 // pair waits for the second pass.
-                let slice_pairs = self.spread_slice_pairs(cx, l, head_slice.as_ref(), todo_rev);
+                let slice_pairs = self.spread_slice_pairs(cx, l, head_slice.as_ref(), todo_rev)?;
                 if !slice_pairs.is_empty() && !self.second_pass {
                     self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                     return Ok(());
@@ -8683,28 +8913,39 @@ impl<'e> Walker<'e> {
         l: &Type,
         head_slice: Option<&object::spread::OperandSlice>,
         todo_rev: &flow_data_structure_wrapper::list::FlowOcamlList<object::spread::Operand>,
-    ) -> Vec<(Type, Type, Polarity)> {
+    ) -> Result<Vec<(Type, Type, Polarity)>, FlowJsException> {
         // The slices from the last one: `head_slice` follows the marker and `todo_rev` holds the
         // operands before it, the nearest first. A prop that a later slice has too is overridden,
         // and so can be one before another operand.
         let mut seen = BTreeSet::new();
-        head_slice
-            .into_iter()
-            .chain(todo_rev.iter().map_while(|operand| match operand {
-                object::spread::Operand::Slice(slice) => Some(slice),
-                object::spread::Operand::Type(..) => None,
-            }))
-            .flat_map(|slice| slice.prop_map.iter())
-            .filter(|(name, _)| seen.insert(*name))
-            .filter_map(|(name, prop)| {
-                let ut = property::read_t(prop)?;
-                if !self.mentions(cx, &ut) {
-                    return None;
+        let mut result = Vec::new();
+        for slice in
+            head_slice
+                .into_iter()
+                .chain(todo_rev.iter().map_while(|operand| match operand {
+                    object::spread::Operand::Slice(slice) => Some(slice),
+                    object::spread::Operand::Type(..) => None,
+                }))
+        {
+            for (name, prop) in slice.prop_map.iter() {
+                if !seen.insert(name) {
+                    continue;
                 }
-                let lt = self.prop_of(cx, l, name.as_str_opt()?)?;
-                Some((lt, ut, property::polarity(prop)))
-            })
-            .collect()
+                let Some(ut) = property::read_t(prop) else {
+                    continue;
+                };
+                if !self.mentions(cx, &ut) {
+                    continue;
+                }
+                let Some(name_str) = name.as_str_opt() else {
+                    continue;
+                };
+                if let Some(lt) = self.prop_of(cx, l, name_str)? {
+                    result.push((lt, ut, property::polarity(prop)));
+                }
+            }
+        }
+        Ok(result)
     }
 
     /// Whether `t` is a spread with markers inside.
@@ -9071,7 +9312,7 @@ impl<'e> Walker<'e> {
                 if let Some(object) = self.structure_of(cx, type_)?
                     && let Some(result) = match self.evaluate(cx, &object, defer_use_t)? {
                         Some(result) => Some(result),
-                        None => self.declared_property(cx, &object, d),
+                        None => self.declared_property(cx, &object, d)?,
                     } =>
             {
                 self.walk(cx, &result, u)
@@ -9390,6 +9631,102 @@ impl<'e> Walker<'e> {
         Ok(Some(type_util::union_of_ts(reason.dupe(), resolved, None)))
     }
 
+    fn is_stuck_eval_result(&self, result: &Type) -> bool {
+        match result.deref() {
+            TypeInner::OpenT(_) | TypeInner::EvalT { .. } => true,
+            TypeInner::NominalT { nominal_type, .. } => {
+                matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_))
+            }
+            // A generic standing for a type built from markers, like the config of
+            // `component(...P)`, which the walk can't take apart.
+            TypeInner::GenericT(deref!(GenericTData { name, .. })) => match name.deref() {
+                flow_common::subst_name::SubstNameInner::Synthetic { ts, .. } => {
+                    ts.iter().any(|t| self.vars.contains_key(t))
+                }
+                _ => false,
+            },
+            _ => is_placeholder(result),
+        }
+    }
+
+    /// Whether a mapped-type result synthesized an indexer over an unsolved marker or a stuck
+    /// conditional key (e.g. `Pick<Base<T>, K>` or `Omit<Base<T>, K>` when `K` is an unsolved
+    /// marker). Walking into such a synthetic indexer would add bogus bounds to `K`.
+    fn has_stuck_indexer_key<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
+        fn is_stuck_key<'cx>(walker: &Walker<'_>, cx: &mut Context<'cx>, k: &Type) -> bool {
+            let k = walker.resolve(cx, k);
+            if walker.marker_of(&k).is_some() {
+                return true;
+            }
+            match k.deref() {
+                TypeInner::NominalT { nominal_type, .. } => {
+                    matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_))
+                }
+                TypeInner::UnionT(_, rep) => {
+                    rep.members_iter().any(|m| is_stuck_key(walker, cx, m))
+                }
+                _ => false,
+            }
+        }
+        let dicts: &[DictType] = match t.deref() {
+            TypeInner::DefT(_, d) => match d.deref() {
+                DefTInner::InstanceT(i) => &i.inst.inst_dicts,
+                DefTInner::ObjT(o) => obj_type::get_dicts(&o.flags.obj_kind),
+                _ => return false,
+            },
+            _ => return false,
+        };
+        dicts.iter().any(|d| is_stuck_key(self, cx, &d.key))
+    }
+
+    /// Evaluates an `EvalT` supertype inside `ancestors`, preserving its existing `eval::Id` and
+    /// threading `self.trace`. Marker-free destructors check `cx.get_evaluated` and fall back to
+    /// `eval_sandboxed_chain` (so unrelated errors don't discard valid inherited members); destructors
+    /// with markers defer when `waited_markers` or a synthetic stuck indexer key is present.
+    fn evaluate_super_eval_t<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        evalt: &Type,
+    ) -> Result<Option<Type>, FlowJsException> {
+        let TypeInner::EvalT {
+            type_,
+            defer_use_t,
+            id,
+        } = evalt.deref()
+        else {
+            return Ok(None);
+        };
+        if !self.mentions(cx, evalt) {
+            if env.push_eval_unless_loop(id).is_some()
+                && let Some(cached) = cx.get_evaluated(id)
+            {
+                let resolved = self.resolve(cx, &cached);
+                if !self.is_stuck_eval_result(&resolved) {
+                    return Ok(Some(resolved));
+                }
+            }
+            let Some(result) = self.eval_sandboxed_chain_with_env(cx, env, evalt, false)? else {
+                return Ok(None);
+            };
+            let result = self.resolve(cx, &result);
+            return Ok((!self.is_stuck_eval_result(&result)).then_some(result));
+        }
+        if self.waited_markers(cx, type_, &defer_use_t.2).is_some() {
+            return Ok(None);
+        }
+        let mut steps = 0;
+        let trace = DepthTrace::rec_trace(self.trace.unwrap_or_else(DepthTrace::dummy_trace));
+        let Some(result) = self.resolve_and_eval_members(cx, env, evalt, trace, 0, &mut steps)?
+        else {
+            return Ok(None);
+        };
+        if self.is_stuck_eval_result(&result) || self.has_stuck_indexer_key(cx, &result) {
+            return Ok(None);
+        }
+        Ok(Some(result))
+    }
+
     /// Evaluates the destructor `d` on `check`, without errors or flows that outlive it, following
     /// chained destructors returned by evaluation (including inside unions). `None` if the result
     /// is not known: a tvar or a destructor, a placeholder, or a conditional type kept abstract.
@@ -9406,34 +9743,14 @@ impl<'e> Walker<'e> {
             return Ok(None);
         }
         let mut steps = 0;
+        let trace = DepthTrace::rec_trace(self.trace.unwrap_or_else(DepthTrace::dummy_trace));
         // A spread of a union makes a union of type variables, which stand for its members.
-        let Some(result) = self.resolve_and_eval_members(
-            cx,
-            self.env,
-            &evalt,
-            DepthTrace::dummy_trace(),
-            0,
-            &mut steps,
-        )?
+        let Some(result) =
+            self.resolve_and_eval_members(cx, self.env, &evalt, trace, 0, &mut steps)?
         else {
             return Ok(None);
         };
-        let stuck = match result.deref() {
-            TypeInner::OpenT(_) | TypeInner::EvalT { .. } => true,
-            TypeInner::NominalT { nominal_type, .. } => {
-                matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_))
-            }
-            // A generic standing for a type built from markers, like the config of
-            // `component(...P)`, which the walk can't take apart.
-            TypeInner::GenericT(deref!(GenericTData { name, .. })) => match name.deref() {
-                flow_common::subst_name::SubstNameInner::Synthetic { ts, .. } => {
-                    ts.iter().any(|t| self.vars.contains_key(t))
-                }
-                _ => false,
-            },
-            _ => is_placeholder(&result),
-        };
-        Ok((!stuck).then_some(result))
+        Ok((!self.is_stuck_eval_result(&result)).then_some(result))
     }
 
     /// `any` flowing to (or from) a type that mentions markers gives each of them `any` as a bound
@@ -9787,9 +10104,7 @@ impl<'e> Walker<'e> {
     ) -> Result<(), FlowJsException> {
         let call = match ud {
             DefTInner::ObjT(uo) => uo.call_t,
-            DefTInner::InstanceT(ui) => {
-                (self.ancestors(cx, ui).into_iter()).find_map(|i| i.inst.inst_call_t)
-            }
+            DefTInner::InstanceT(ui) => self.ancestors(cx, ui)?.iter().find_map(Ancestor::call_t),
             _ => None,
         };
         if let Some(id) = call {
@@ -9873,8 +10188,9 @@ impl<'e> Walker<'e> {
                 let depths = (0, self.inst_depth(cx, ui, 0));
                 let ui = ui.dupe();
                 self.nested(cx, key, depths, move |this, cx| {
-                    let up = this.inst_props(cx, &ui);
-                    let ud = this.inst_dicts(cx, &ui);
+                    let ancestors = this.ancestors(cx, &ui)?;
+                    let up = this.props_of_ancestors(cx, &ancestors);
+                    let ud = this.dicts_of_ancestors(cx, &ancestors);
                     let inherited = if ld.is_empty() {
                         this.fill_proto_props(cx, &proto_t, &up, &mut lp, false)?
                     } else {
@@ -10951,7 +11267,7 @@ fn solve_targs_in_snapshot<'cx>(
                     },
                     _ => give_up!('op, "constructor of a non-class"),
                 };
-                let ctor = match walker.method_type_of(cx, &instance, "constructor") {
+                let ctor = match walker.method_type_of(cx, &instance, "constructor")? {
                     Ok(None) => {
                         // Without a constructor of its own or inherited, a class that extends
                         // `any` gets its constructor from `any`. The flow-based solve calls that
@@ -10959,7 +11275,7 @@ fn solve_targs_in_snapshot<'cx>(
                         // `any`.
                         if let TypeInner::DefT(_, d) = walker.resolve(cx, &instance).deref()
                             && let DefTInner::InstanceT(i) = d.deref()
-                            && let Some(any) = walker.any_super(cx, i)
+                            && let Some(any) = walker.any_super(cx, i)?
                         {
                             walker.walk(cx, &instance, &any)?;
                         }
@@ -11061,7 +11377,7 @@ fn solve_targs_in_snapshot<'cx>(
                     }
                     return_t = Some(f.return_t.dupe());
                 } else {
-                    let method = match walker.method_type_of(cx, &receiver, &name) {
+                    let method = match walker.method_type_of(cx, &receiver, &name)? {
                         Ok(Some(method)) => method,
                         Ok(None) => give_up!('op, "method not found"),
                         Err(no) => give_up!('op, no.why()),

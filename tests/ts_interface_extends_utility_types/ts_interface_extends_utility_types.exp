@@ -1,9 +1,9 @@
-Error ----------------------------------------------------------------------------------------------------- test.js:11:8
+Error ----------------------------------------------------------------------------------------------------- test.js:20:8
 
 Cannot call `writer.end` because `undefined` [1] is not a function. [not-a-function]
 
-   test.js:11:8
-     11| writer.end(); // ERROR
+   test.js:20:8
+     20| writer.end(); // ERROR
                 ^^^
 
 References:
@@ -12,30 +12,103 @@ References:
                               ^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:12:1
+Error ----------------------------------------------------------------------------------------------------- test.js:21:1
 
 Cannot cast `context.depth` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:12:1
-   12| context.depth as string; // ERROR
+   test.js:21:1
+   21| context.depth as string; // ERROR
        ^^^^^^^^^^^^^
 
 References:
    lib/modules.d.ts:11:17
    11|         depth?: number;
                        ^^^^^^ [1]
-   test.js:12:18
-   12| context.depth as string; // ERROR
+   test.js:21:18
+   21| context.depth as string; // ERROR
                         ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:13:8
+Error ----------------------------------------------------------------------------------------------------- test.js:22:8
 
 Cannot assign `1` to `frozen.size` because property `size` is not writable. [cannot-write]
 
-   13| frozen.size = 1; // ERROR
+   22| frozen.size = 1; // ERROR
               ^^^^
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:31:1
 
-Found 3 errors
+Cannot cast `t1` to `Array<number>` because in array element: `{id: string, recordType: string}` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   test.js:31:1
+   31| t1 as Array<number>; // ERROR
+       ^^
+
+References:
+   test.js:24:27
+   24| declare const rows: Array<{id: string, recordType: string}>;
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:31:13
+   31| t1 as Array<number>; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:39:1
+
+Cannot cast `t2` to `Array<number>` because in array element: `{id: string, recordType: string}` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   test.js:39:1
+   39| t2 as Array<number>; // ERROR
+       ^^
+
+References:
+   test.js:24:27
+   24| declare const rows: Array<{id: string, recordType: string}>;
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:39:13
+   39| t2 as Array<number>; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:41:13
+
+Cannot call `readLoopBox` with `loopSub` bound to `x` because `LoopSub<number>` [1] is incompatible with
+`LoopBox<unknown>` [2]. For example, property `v` is missing in `LoopSub<number>` [1] but exists in
+`LoopBox<unknown>` [2]. [incompatible-type]
+
+   test.js:41:13
+   41| readLoopBox(loopSub); // ERROR (incompatible, must not stack overflow)
+                   ^^^^^^^
+
+References:
+   lib/modules.d.ts:40:15
+   40|     interface LoopSub<T> extends LoopSuper<T> { w: T; }
+                     ^^^^^^^ [1]
+   lib/modules.d.ts:38:15
+   38|     interface LoopBox<U> { v: U; }
+                     ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:44:19
+
+Cannot call `readPickSub` because `T` [1] is underconstrained by call of `readPickSub` [2]. Either add explicit type
+arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   test.js:44:19
+   44| const [_pt, pk] = readPickSub(pickObj, 'a');
+                         ^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:47:32
+   47|     export const readPickSub: <T, K extends keyof PickBase<T>>(x: PickSub<T, K>, k: K) => [T, K];
+                                      ^ [1]
+   test.js:44:19
+   44| const [_pt, pk] = readPickSub(pickObj, 'a');
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+
+Found 7 errors
