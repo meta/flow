@@ -1257,6 +1257,7 @@ pub fn ast_transforms_of_error(
             deref!(EDuplicateComponentPropData {
                 spread: error_loc,
                 duplicates,
+                ..
             }),
         ) => {
             // Component prop keys are always string-named. A `unique symbol` key

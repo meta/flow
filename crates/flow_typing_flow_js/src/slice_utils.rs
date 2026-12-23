@@ -1652,6 +1652,7 @@ pub fn check_component_config<'cx, A>(
                     cx,
                     env,
                     ErrorMessage::EDuplicateComponentProp(Box::new(EDuplicateComponentPropData {
+                        loc: exact_op_loc(&use_op, reason),
                         spread: reason.loc().dupe(),
                         duplicates,
                     })),
@@ -1932,7 +1933,7 @@ fn root_use_op_unwrapping_speculation(mut use_op: &UseOp) -> &VirtualRootUseOp<A
     }
 }
 
-fn exact_op_loc(use_op: &UseOp, reason: &Reason) -> ALoc {
+pub(crate) fn exact_op_loc(use_op: &UseOp, reason: &Reason) -> ALoc {
     match root_use_op_unwrapping_speculation(use_op) {
         VirtualRootUseOp::TypeApplication {
             type_:

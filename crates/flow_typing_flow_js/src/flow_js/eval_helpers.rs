@@ -2482,7 +2482,7 @@ fn element_type_fallback_loc(use_op: &UseOp, reason: &Reason, index_type: &Type)
         match flow_typing_type::type_::root_of_use_op(cur_op) {
             VirtualRootUseOp::Speculation(inner) => cur_op = inner,
             VirtualRootUseOp::IndexedTypeAccess(data) => return Some(data.index_loc.dupe()),
-            _ => return Some(reason.loc().dupe()),
+            _ => return Some(crate::slice_utils::exact_op_loc(use_op, reason)),
         }
     }
 }

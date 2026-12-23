@@ -3190,6 +3190,7 @@ pub struct EInvalidPrototypeData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     serde::Deserialize
 )]
 pub struct EDuplicateComponentPropData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
+    pub loc: L,
     pub spread: L,
     pub duplicates: Vec1<(L, Name, L)>,
 }
@@ -6821,18 +6822,23 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 EInvalidTemplateLiteralType { loc: f(loc), kind }
             }
 
-            EDuplicateComponentProp(deref!(EDuplicateComponentPropData { spread, duplicates })) => {
-                EDuplicateComponentProp(Box::new(EDuplicateComponentPropData {
-                    spread: f(spread),
-                    duplicates: Vec1::try_from_vec(
-                        duplicates
-                            .into_iter()
-                            .map(|(first, name, second)| (f(first), name, f(second)))
-                            .collect(),
-                    )
-                    .unwrap(),
-                }))
-            }
+            EDuplicateComponentProp(
+                deref!(EDuplicateComponentPropData {
+                    loc,
+                    spread,
+                    duplicates,
+                }),
+            ) => EDuplicateComponentProp(Box::new(EDuplicateComponentPropData {
+                loc: f(loc),
+                spread: f(spread),
+                duplicates: Vec1::try_from_vec(
+                    duplicates
+                        .into_iter()
+                        .map(|(first, name, second)| (f(first), name, f(second)))
+                        .collect(),
+                )
+                .unwrap(),
+            })),
 
             EKeySpreadProp(deref!(EKeySpreadPropData { spread, loc })) => {
                 EKeySpreadProp(Box::new(EKeySpreadPropData {
@@ -9765,9 +9771,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             | Self::EInvalidTemplateLiteralType { loc, .. }
             | Self::EReferenceInAnnotation(deref!((loc, _, _)))
             | Self::EReferenceInDefault(deref!((_, _, loc)))
-            | Self::EDuplicateComponentProp(
-                deref!(EDuplicateComponentPropData { spread: loc, .. }),
-            )
+            | Self::EDuplicateComponentProp(deref!(EDuplicateComponentPropData { loc, .. }))
             | Self::EKeySpreadProp(deref!(EKeySpreadPropData { spread: loc, .. }))
             | Self::ETypeGuardIncompatibleWithFunctionKind(
                 deref!(ETypeGuardIncompatibleWithFunctionKindData { loc, .. }),
@@ -11649,7 +11653,11 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             }
 
             ErrorMessage::EDuplicateComponentProp(
-                deref!(EDuplicateComponentPropData { spread, duplicates }),
+                deref!(EDuplicateComponentPropData {
+                    spread,
+                    duplicates,
+                    ..
+                }),
             ) => Normal(Message::MessageRedeclareComponentProp(Box::new(
                 MessageRedeclareComponentPropData {
                     duplicates,

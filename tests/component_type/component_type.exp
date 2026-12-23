@@ -497,6 +497,27 @@ References:
              ^^^^^^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------- duplicate_prop_instantiation.js:6:10
+
+Component property `ref` [1] is re-declared [2] within a spread [3]. Property names may only be have one definition
+within a component. [invalid-component-prop]
+
+   duplicate_prop_instantiation.js:6:10
+   6|   return withRef(addRef(c)); // ERROR here, not in the lib
+               ^^^^^^^^^^^^^^^^^^
+
+References:
+   duplicate_prop_instantiation_lib.js:3:14
+   3| ): component(ref?: number, ...{...P}) {
+                   ^^^ [1]
+   duplicate_prop_instantiation.js:3:73
+   3| declare function addRef<P extends {...}>(c: component(...P)): component(ref?: number, ...P);
+                                                                              ^^^ [2]
+   duplicate_prop_instantiation_lib.js:3:31
+   3| ): component(ref?: number, ...{...P}) {
+                                    ^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------ everything_implicit_instantiation.js:10:1
 
 Cannot cast `C` to `component(bar: string, foo: string, ref: React.RefSetter<Set<string>>)` because in property `bar`:
@@ -1100,4 +1121,4 @@ expression. [signature-verification-failure]
 
 
 
-Found 56 errors
+Found 57 errors

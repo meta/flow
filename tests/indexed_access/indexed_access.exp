@@ -1,3 +1,20 @@
+Error ------------------------------------------------------------------------------- computed_key_instantiation.js:3:37
+
+Cannot access `{foo: number}` [1] with computed property using `K` [2]. [invalid-computed-prop]
+
+   computed_key_instantiation.js:3:37
+   3| function f<K extends string>(k: K): Get<{...{foo: number}}, K> { // ERROR here, not in the lib
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   computed_key_instantiation.js:3:41
+   3| function f<K extends string>(k: K): Get<{...{foo: number}}, K> { // ERROR here, not in the lib
+                                              ^^^^^^^^^^^^^^^^^^ [1]
+   computed_key_instantiation.js:3:12
+   3| function f<K extends string>(k: K): Get<{...{foo: number}}, K> { // ERROR here, not in the lib
+                 ^ [2]
+
+
 Error ---------------------------------------------------------------------------------------------------- import.js:4:1
 
 Cannot cast `1` to `ObjFoo` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
@@ -1084,4 +1101,4 @@ References:
 
 
 
-Found 62 errors
+Found 63 errors
