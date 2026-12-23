@@ -11,3 +11,4 @@ exports.bar = (x) => numToStr(x);
 
 /** @typedef {number} CjsNum */
 /** @opaque CjsOpaque extends {string} = {string} */
+/** @flow-no-export @typedef {number} CjsPrivate */

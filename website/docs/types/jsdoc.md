@@ -234,7 +234,7 @@ const wideBox = numBox; // OK: T is covariant
 
 Key `@typedef` and `@template` rules:
 
-- **Scope and exports**: A top-level `@typedef` is automatically exported (`export type Name = Type`), so other modules can import it with `import type {Name} from './...'` or `import('./...').Name`. A `@typedef` inside a block (such as a function body) is local to that block.
+- **Scope and exports**: A top-level `@typedef` is automatically exported (`export type Name = Type`), so other modules can import it with `import type {Name} from './...'` or `import('./...').Name`. Place the Flow-specific `@flow-no-export` tag before a `@typedef` (or `@opaque`) in the same comment to keep it file-local (`type Name = Type`) without exporting it. A `@typedef` inside a block (such as a function body) is local to that block.
 - **Template parameters**: `@template` attaches only to the next `@typedef` in the same comment (for generic functions, write `<T>(...) => ...` inside `@type`). Multiple parameters can be comma-separated (`@template A, B`). A `{Constraint}` bounds the first parameter of that `@template` tag, `[T=Default]` sets a default type, and `in` / `out` variance modifiers are supported (put the modifier inside the brackets when combining with a default, e.g. `@template [out T=number]`).
 - **Forward references**: Like `type` aliases, `@typedef` names can be referenced earlier in the same scope.
 
@@ -248,7 +248,7 @@ Flow also supports a Flow-specific `@opaque` JSDoc tag to declare [opaque type a
 
 - With `= {Impl}`, `@opaque` declares an `opaque type` that is transparent inside the defining file and opaque outside.
 - Without `= {Impl}`, `@opaque` declares an ambient `declare opaque type` that is opaque everywhere, including inside the defining file.
-- Like `@typedef`, a top-level `@opaque` is automatically exported, a block-scoped `@opaque` is local to that block, and `@template` tags directly above `@opaque` in the same comment declare its type parameters.
+- Like `@typedef`, a top-level `@opaque` is automatically exported (unless preceded by `@flow-no-export` in the same comment), a block-scoped `@opaque` is local to that block, and `@template` tags directly above `@opaque` in the same comment declare its type parameters.
 
 ```js flow-check
 // @check-jsdoc
@@ -402,7 +402,7 @@ Flow also accepts common JSDoc and Closure Compiler type forms inside `{...}`:
 
 ## Limitations {#toc-limitations}
 
-- **Unsupported tags**: Only `@type`, `@typedef`, `@opaque`, `@template`, `@implements`, and `@readonly` are type-checked. Tags such as `@param`, `@returns`, `@property`/`@prop`, `@callback`, and `@import` are not checked. Use a function `@type` instead of `@param`/`@returns`, an inline object type in `@typedef` instead of `@property`, and inline `import('./mod').T` instead of `@import`.
+- **Unsupported tags**: Only `@type`, `@typedef`, `@opaque`, `@flow-no-export`, `@template`, `@implements`, and `@readonly` are type-checked. Tags such as `@param`, `@returns`, `@property`/`@prop`, `@callback`, and `@import` are not checked. Use a function `@type` instead of `@param`/`@returns`, an inline object type in `@typedef` instead of `@property`, and inline `import('./mod').T` instead of `@import`.
 - **No parenthesized casts**: `/** @type {T} */ (expr)` is not supported. Annotate a variable or property declaration instead.
 - **No `@type {const}` assertions**: `@type {const}` does not narrow values like `as const`.
 - **No dotted `@typedef` names**: Names such as `@typedef {number} NS.Member` are not declared.

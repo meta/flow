@@ -1991,7 +1991,7 @@ pub fn opaque_type<'a>(
     let id = &otype.id;
     let name = &id.name;
     let cache = cx.node_cache();
-    Ok(match cache.get_opaque(&loc) {
+    Ok(match cache.get_opaque(&name_loc) {
         Some(info) => {
             flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
                 vec![format!(
@@ -5122,7 +5122,7 @@ pub fn type_alias<'a>(
     let id = &alias.id;
     let name = &id.name;
     let cache = cx.node_cache();
-    if let Some(info) = cache.get_alias(&loc) {
+    if let Some(info) = cache.get_alias(&name_loc) {
         flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
             vec![format!("Alias cache hit at {}", loc.debug_to_string(false))]
         });

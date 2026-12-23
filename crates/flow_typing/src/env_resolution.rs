@@ -2601,8 +2601,9 @@ fn resolve_type_alias<'cx>(
     loc: ALoc,
     alias: &ast::statement::TypeAlias<ALoc, ALoc>,
 ) -> Result<Type, JobError> {
-    let (t, ast) = statement::type_alias(cx, loc.dupe(), alias)?;
-    cx.node_cache_mut().set_alias(loc, (t.dupe(), ast));
+    let (t, ast) = statement::type_alias(cx, loc, alias)?;
+    cx.node_cache_mut()
+        .set_alias(alias.id.loc.dupe(), (t.dupe(), ast));
     Ok(t)
 }
 
@@ -2611,8 +2612,9 @@ fn resolve_opaque_type<'cx>(
     loc: ALoc,
     opaque: &ast::statement::OpaqueType<ALoc, ALoc>,
 ) -> Result<Type, JobError> {
-    let (t, ast) = statement::opaque_type(cx, loc.dupe(), opaque)?;
-    cx.node_cache_mut().set_opaque(loc, (t.dupe(), ast));
+    let (t, ast) = statement::opaque_type(cx, loc, opaque)?;
+    cx.node_cache_mut()
+        .set_opaque(opaque.id.loc.dupe(), (t.dupe(), ast));
     Ok(t)
 }
 

@@ -1458,9 +1458,9 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
 }
 
 /// Declares the type alias or opaque type of each JSDoc `@typedef` / `@opaque` comment that sits
-/// between two statements of the program or of a block: exported at the top level, local in a
-/// block. An export spans its whole comment, so that code inserted before it lands outside the
-/// comment.
+/// between two statements of the program or of a block: exported at the top level (unless preceded
+/// by `@flow-no-export`), local in a block. A top-level declaration spans its whole comment, so
+/// that code inserted before or after it lands outside the comment.
 pub fn declare_typedefs(
     file: &FileKey,
     check_jsdoc: bool,
@@ -1540,12 +1540,18 @@ impl TypedefDeclarer {
 fn typedef_statement(
     comment_loc: &Loc,
     decl: &jsdoc::TypeDecl,
-    export: bool,
+    toplevel: bool,
 ) -> statement::Statement<Loc, Loc> {
     match decl {
         jsdoc::TypeDecl::Typedef(typedef) => {
+            let export = toplevel && !typedef.no_export;
+            let stmt_loc = if toplevel && !export {
+                comment_loc.dupe()
+            } else {
+                typedef.loc.dupe()
+            };
             let alias = statement::Statement::new(statement::StatementInner::TypeAlias {
-                loc: typedef.loc.dupe(),
+                loc: stmt_loc,
                 inner: Arc::new(statement::TypeAlias {
                     id: typedef.id.dupe(),
                     tparams: typedef.tparams.clone(),
@@ -1570,6 +1576,12 @@ fn typedef_statement(
             })
         }
         jsdoc::TypeDecl::Opaque(opaque) => {
+            let export = toplevel && !opaque.no_export;
+            let stmt_loc = if toplevel && !export {
+                comment_loc.dupe()
+            } else {
+                opaque.loc.dupe()
+            };
             let otype = Arc::new(statement::OpaqueType {
                 id: opaque.id.dupe(),
                 tparams: opaque.tparams.clone(),
@@ -1581,7 +1593,7 @@ fn typedef_statement(
             });
             if opaque.impl_type.is_some() {
                 let stmt = statement::Statement::new(statement::StatementInner::OpaqueType {
-                    loc: opaque.loc.dupe(),
+                    loc: stmt_loc,
                     inner: otype,
                 });
                 if !export {
@@ -1603,7 +1615,7 @@ fn typedef_statement(
                 if !export {
                     return statement::Statement::new(
                         statement::StatementInner::DeclareOpaqueType {
-                            loc: opaque.loc.dupe(),
+                            loc: stmt_loc,
                             inner: otype,
                         },
                     );

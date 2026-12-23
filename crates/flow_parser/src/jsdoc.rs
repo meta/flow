@@ -63,16 +63,19 @@ pub struct TypeTag {
 }
 
 /// `@typedef {Type} Name`, with the raw name and its position kept like the type's, and the
-/// `@template` tags written before it, after any earlier typedef or opaque declaration.
+/// `@template` / `@flow-no-export` tags written before it, after any earlier typedef or opaque
+/// declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypedefTag {
     pub type_: TypeTag,
     pub name: TypeTag,
     pub templates: Vec<TemplateTag>,
+    pub no_export: bool,
 }
 
 /// Flow-specific `@opaque Name [super {Lower}] [extends {Upper}] [= {Impl}]`, with the
-/// `@template` tags written before it, after any earlier typedef or opaque declaration.
+/// `@template` / `@flow-no-export` tags written before it, after any earlier typedef or opaque
+/// declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpaqueTag {
     pub name: TypeTag,
@@ -80,6 +83,7 @@ pub struct OpaqueTag {
     pub upper_bound: Option<TypeTag>,
     pub impl_type: Option<TypeTag>,
     pub templates: Vec<TemplateTag>,
+    pub no_export: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,6 +119,7 @@ pub struct Typedef {
     pub id: Identifier<Loc, Loc>,
     pub tparams: Option<types::TypeParams<Loc, Loc>>,
     pub right: types::Type<Loc, Loc>,
+    pub no_export: bool,
 }
 
 /// The opaque type declared by an `@opaque` tag. `loc` spans its type parameters, name, bounds,
@@ -126,6 +131,7 @@ pub struct OpaqueTypedef {
     pub lower_bound: Option<types::Type<Loc, Loc>>,
     pub upper_bound: Option<types::Type<Loc, Loc>>,
     pub impl_type: Option<types::Type<Loc, Loc>>,
+    pub no_export: bool,
 }
 
 pub enum TypeDecl {
@@ -141,6 +147,8 @@ pub struct Jsdoc {
     type_decl_tags: Vec<TypeDeclTag>,
     /// `@template` tags not yet followed by a `@typedef` or `@opaque`.
     template_tags: Vec<TemplateTag>,
+    /// Pending `@flow-no-export` tag for the next `@typedef` or `@opaque` in this comment.
+    no_export: bool,
     implements_tags: Vec<TypeTag>,
     readonly_tag: Option<TypeTag>,
     /// The line offset and column where the text read by the last `@typedef`, `@opaque`,
@@ -230,6 +238,7 @@ impl Jsdoc {
                         id,
                         tparams,
                         right,
+                        no_export: tag.no_export,
                     }))
                 }
                 TypeDeclTag::Opaque(tag) => {
@@ -262,6 +271,7 @@ impl Jsdoc {
                         lower_bound,
                         upper_bound,
                         impl_type,
+                        no_export: tag.no_export,
                     }))
                 }
             })
@@ -659,6 +669,7 @@ mod parser {
             type_tag: None,
             type_decl_tags: vec![],
             template_tags: vec![],
+            no_export: false,
             implements_tags: vec![],
             readonly_tag: None,
             tag_text_end: (0, 0),
@@ -1307,6 +1318,7 @@ mod parser {
     /// typedef hides the `@type` and `@implements` tags before it.
     fn typedef_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) -> bool {
         let templates = std::mem::take(&mut jsdoc.template_tags);
+        let no_export = std::mem::take(&mut jsdoc.no_export);
         skip_whitespace_and_margins(lexer);
         if lexer.next() != Some('{') {
             return false;
@@ -1315,6 +1327,10 @@ mod parser {
         let Some(raw) = read_braced_type(lexer) else {
             return false;
         };
+        let pos = (lexer.line, lexer.column);
+        if pos > jsdoc.tag_text_end {
+            jsdoc.tag_text_end = pos;
+        }
         let type_ = TypeTag {
             raw,
             line_offset,
@@ -1333,6 +1349,7 @@ mod parser {
             type_,
             name,
             templates,
+            no_export,
         }));
         true
     }
@@ -1381,6 +1398,7 @@ mod parser {
     /// `@implements`, and `@readonly` tags.
     fn opaque_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) -> bool {
         let templates = std::mem::take(&mut jsdoc.template_tags);
+        let no_export = std::mem::take(&mut jsdoc.no_export);
         skip_whitespace_and_margins(lexer);
         let name = read_name(lexer);
         // Dotted names (`NS.Member`), inline generic syntax (`Box<T>`), and legacy colon bounds
@@ -1434,6 +1452,7 @@ mod parser {
             upper_bound,
             impl_type,
             templates,
+            no_export,
         }));
         true
     }
@@ -1471,6 +1490,10 @@ mod parser {
             let Some(raw) = read_braced_type(lexer) else {
                 return false;
             };
+            let pos = (lexer.line, lexer.column);
+            if pos > jsdoc.tag_text_end {
+                jsdoc.tag_text_end = pos;
+            }
             Some(TypeTag {
                 raw,
                 line_offset,
@@ -1774,6 +1797,19 @@ mod parser {
                 add_unrecognized_tag(jsdoc, name, desc);
                 tag(jsdoc, lexer);
             }
+            "flow-no-export" => {
+                if (tag_line, tag_col) >= jsdoc.tag_text_end
+                    && lexer
+                        .peek()
+                        .is_none_or(|c| is_whitespace(c) || is_line_terminator(c))
+                {
+                    jsdoc.no_export = true;
+                }
+                let mut desc_buf = String::new();
+                let desc = description_or_tag(&mut desc_buf, lexer);
+                add_unrecognized_tag(jsdoc, name, desc);
+                tag(jsdoc, lexer);
+            }
             "description" | "desc" => {
                 description_tag(jsdoc, lexer);
             }
@@ -2065,5 +2101,122 @@ mod implements_tests {
 
         let doc5 = parse("* @type @readonly ").unwrap();
         assert!(doc5.is_readonly());
+    }
+
+    #[test]
+    fn parses_flow_no_export_on_typedef_and_opaque() {
+        // Same-line and multiline, before or after `@template`, scoped to the next declaration.
+        let doc = parse(
+            "*\n \
+             * @flow-no-export @typedef {number} PrivA\n \
+             * @typedef {string} PubB\n \
+             * @flow-no-export\n \
+             * @template T\n \
+             * @typedef {Array<T>} PrivC\n \
+             * @template U\n \
+             * @flow-no-export\n \
+             * @opaque PrivD extends {U}\n \
+             * @opaque PubE = {number}\n \
+             * @flow-no-export\n \
+             ",
+        )
+        .unwrap();
+        let decls = doc.parse_type_decls(&dummy_loc());
+        assert_eq!(decls.len(), 5);
+        assert!(matches!(&decls[0], TypeDecl::Typedef(t) if t.id.name == "PrivA" && t.no_export));
+        assert!(matches!(&decls[1], TypeDecl::Typedef(t) if t.id.name == "PubB" && !t.no_export));
+        assert!(matches!(&decls[2], TypeDecl::Typedef(t) if t.id.name == "PrivC" && t.no_export));
+        assert!(matches!(&decls[3], TypeDecl::Opaque(o) if o.id.name == "PrivD" && o.no_export));
+        assert!(matches!(&decls[4], TypeDecl::Opaque(o) if o.id.name == "PubE" && !o.no_export));
+
+        // `@flow-no-export` inside a multiline template literal is ignored.
+        let in_tpl = parse(
+            "*\n \
+             * @typedef {`\n \
+             * @flow-no-export\n \
+             * `} TplA\n \
+             * @typedef {number} PubAfterTpl\n \
+             ",
+        )
+        .unwrap();
+        let in_tpl_decls = in_tpl.parse_type_decls(&dummy_loc());
+        assert_eq!(in_tpl_decls.len(), 2);
+        assert!(matches!(
+            &in_tpl_decls[1],
+            TypeDecl::Typedef(t) if t.id.name == "PubAfterTpl" && !t.no_export
+        ));
+
+        // Malformed declaration still consumes pending `@flow-no-export` so it does not leak.
+        let malformed = parse(
+            "*\n \
+             * @flow-no-export\n \
+             * @typedef {Unclosed\n \
+             * @typedef {number} PubAfterBad\n \
+             ",
+        )
+        .unwrap();
+        let malformed_decls = malformed.parse_type_decls(&dummy_loc());
+        assert_eq!(malformed_decls.len(), 1);
+        assert!(matches!(
+            &malformed_decls[0],
+            TypeDecl::Typedef(t) if t.id.name == "PubAfterBad" && !t.no_export
+        ));
+
+        // Trailing `@flow-no-export` does not retroactively modify an earlier `@typedef`.
+        let trailing = parse("* @typedef {number} PubFirst @flow-no-export ").unwrap();
+        let trailing_decls = trailing.parse_type_decls(&dummy_loc());
+        assert_eq!(trailing_decls.len(), 1);
+        assert!(matches!(
+            &trailing_decls[0],
+            TypeDecl::Typedef(t) if t.id.name == "PubFirst" && !t.no_export
+        ));
+
+        // `@flow-no-export` inside a failed `@typedef` or `@template` constraint does not leak.
+        let failed_typedef = parse(
+            "*\n \
+             * @typedef {`\n \
+             * @flow-no-export\n \
+             * `} NS.Member\n \
+             * @typedef {number} PubAfterFailedTypedef\n \
+             ",
+        )
+        .unwrap();
+        let failed_typedef_decls = failed_typedef.parse_type_decls(&dummy_loc());
+        assert_eq!(failed_typedef_decls.len(), 1);
+        assert!(matches!(
+            &failed_typedef_decls[0],
+            TypeDecl::Typedef(t) if t.id.name == "PubAfterFailedTypedef" && !t.no_export
+        ));
+
+        let failed_template = parse(
+            "*\n \
+             * @template {`\n \
+             * @flow-no-export\n \
+             * `}\n \
+             * @typedef {number} PubAfterFailedTemplate\n \
+             ",
+        )
+        .unwrap();
+        let failed_template_decls = failed_template.parse_type_decls(&dummy_loc());
+        assert_eq!(failed_template_decls.len(), 1);
+        assert!(matches!(
+            &failed_template_decls[0],
+            TypeDecl::Typedef(t) if t.id.name == "PubAfterFailedTemplate" && !t.no_export
+        ));
+
+        // Parameterized / delimiter-suffixed tags do not trigger `@flow-no-export`.
+        for not_flag in [
+            "*\n * @flow-no-export=false\n * @typedef {number} A\n ",
+            "*\n * @flow-no-export.foo\n * @typedef {number} A\n ",
+            "*\n * @flow-no-export[0]\n * @typedef {number} A\n ",
+            "*\n * @flow-no-export{x}\n * @typedef {number} A\n ",
+        ] {
+            let decls = parse(not_flag).unwrap().parse_type_decls(&dummy_loc());
+            assert_eq!(decls.len(), 1, "expected 1 decl for: {not_flag}");
+            assert!(
+                matches!(&decls[0], TypeDecl::Typedef(t) if !t.no_export),
+                "should not set no_export for: {not_flag}"
+            );
+        }
     }
 }

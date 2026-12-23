@@ -2672,6 +2672,292 @@ Cannot resolve name `IgnoredOpaque`. [cannot-resolve-name]
                         ^^^^^^^^^^^^^
 
 
+Error ----------------------------------------------------------------------------------------------- no_export.js:11:35
+
+Cannot assign object literal to `badLocal` because in property `age`: `"1"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   no_export.js:11:35
+   11| const badLocal = {name: 'a', age: '1'}; // ERROR
+                                         ^^^ [1]
+
+References:
+   typedefs.js:4:35
+    4| /** @typedef {{name: string, age: number}} User */
+                                         ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- no_export.js:22:53
+
+Cannot instantiate `PrivateAssert` because in type argument `Actual`: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   no_export.js:22:53
+   22| /** @flow-no-export @typedef {PrivateAssert<number, string>} BadAssert */ // ERROR
+                                                           ^^^^^^ [1]
+
+References:
+   no_export.js:22:45
+   22| /** @flow-no-export @typedef {PrivateAssert<number, string>} BadAssert */ // ERROR
+                                                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ no_export.js:36:1
+
+Cannot cast `'raw'` to `PrivateAmbient` because `"raw"` [1] is incompatible with `PrivateAmbient` [2].
+[incompatible-type]
+
+   no_export.js:36:1
+   36| 'raw' as PrivateAmbient; // ERROR: ambient opaque even inside file
+       ^^^^^ [1]
+
+References:
+   no_export.js:32:29
+   32| /** @flow-no-export @opaque PrivateAmbient extends {string} */
+                                   ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ no_export.js:46:2
+
+Cannot cast array literal to `PublicSecond` because in array element: `"x"` [1] is incompatible with `PrivateFirst` [2].
+[incompatible-type]
+
+   no_export.js:46:2
+   46| ['x'] as PublicSecond; // ERROR
+        ^^^ [1]
+
+References:
+   no_export.js:42:14
+   42|  * @typedef {number} PrivateFirst
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ no_export.js:72:1
+
+Cannot cast `'a'` to `SameCommentNum` because `"a"` [1] is incompatible with `SameCommentNum` [2]. [incompatible-type]
+
+   no_export.js:72:1
+   72| 'a' as SameCommentNum; // ERROR
+       ^^^ [1]
+
+References:
+   no_export.js:65:30
+   65|  * @flow-no-export @typedef {number} SameCommentNum
+                                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ no_export.js:73:1
+
+Cannot cast `1` to `SameCommentStr` because `1` [1] is incompatible with `SameCommentStr` [2]. [incompatible-type]
+
+   no_export.js:73:1
+   73| 1 as SameCommentStr; // ERROR
+       ^ [1]
+
+References:
+   no_export.js:66:30
+   66|  * @flow-no-export @typedef {string} SameCommentStr
+                                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ no_export.js:76:1
+
+Cannot cast `'a'` to `SameCommentOpA` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   no_export.js:76:1
+   76| 'a' as SameCommentOpA; // ERROR
+       ^^^ [1]
+
+References:
+   no_export.js:67:63
+   67|  * @flow-no-export @opaque SameCommentOpA extends {number} = {number}
+                                                                     ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ no_export.js:77:1
+
+Cannot cast `1` to `SameCommentOpB` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   no_export.js:77:1
+   77| 1 as SameCommentOpB; // ERROR
+       ^ [1]
+
+References:
+   no_export.js:68:63
+   68|  * @flow-no-export @opaque SameCommentOpB extends {string} = {string}
+                                                                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- no_export.js:84:27
+
+Cannot assign `'bad'` to `typedValue` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   no_export.js:84:27
+   84| export const typedValue = 'bad'; // ERROR
+                                 ^^^^^ [1]
+
+References:
+   no_export.js:82:11
+   82|  * @type {number}
+                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- no_export_consumer.js:4:3
+
+Cannot import `PrivateAmbient` because there is no `PrivateAmbient` export in `./no_export`. [missing-export]
+
+   4|   PrivateAmbient, // ERROR: not exported
+        ^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------- no_export_consumer.js:5:3
+
+Cannot import `PrivateAssert` because there is no `PrivateAssert` export in `./no_export`. [missing-export]
+
+   5|   PrivateAssert, // ERROR: not exported
+        ^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------- no_export_consumer.js:6:3
+
+Cannot import `PrivateFirst` because there is no `PrivateFirst` export in `./no_export`. [missing-export]
+
+   6|   PrivateFirst, // ERROR: not exported
+        ^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------- no_export_consumer.js:7:3
+
+Cannot import `PrivateGenericAfterTemplate` because there is no `PrivateGenericAfterTemplate` export in `./no_export`.
+[missing-export]
+
+   7|   PrivateGenericAfterTemplate, // ERROR: not exported
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------- no_export_consumer.js:8:3
+
+Cannot import `PrivateImpl` because there is no `PrivateImpl` export in `./no_export`. [missing-export]
+
+   8|   PrivateImpl, // ERROR: not exported
+        ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------- no_export_consumer.js:9:3
+
+Cannot import `PrivateUser` because there is no `PrivateUser` export in `./no_export`. [missing-export]
+
+   9|   PrivateUser, // ERROR: not exported
+        ^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- no_export_consumer.js:16:3
+
+Cannot import `SameCommentNum` because there is no `SameCommentNum` export in `./no_export`. [missing-export]
+
+   16|   SameCommentNum, // ERROR: not exported
+         ^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- no_export_consumer.js:17:3
+
+Cannot import `SameCommentOpA` because there is no `SameCommentOpA` export in `./no_export`. [missing-export]
+
+   17|   SameCommentOpA, // ERROR: not exported
+         ^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------- no_export_consumer.js:19:14
+
+Cannot import `CjsPrivate` because there is no `CjsPrivate` export in `./cjs_provider`. [missing-export]
+
+   19| import type {CjsPrivate} from './cjs_provider'; // ERROR: not exported
+                    ^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------- no_export_consumer.js:20:14
+
+Cannot import `DocPrivate` because there is no `DocPrivate` export in `./no_export_docblock`. [missing-export]
+
+   20| import type {DocPrivate, DocPublic} from './no_export_docblock'; // ERROR: DocPrivate not exported
+                    ^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- no_export_consumer.js:25:1
+
+Cannot cast `env.owner.age` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   no_export_consumer.js:25:1
+   25| env.owner.age as string; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   typedefs.js:4:35
+    4| /** @typedef {{name: string, age: number}} User */
+                                         ^^^^^^ [1]
+   no_export_consumer.js:25:18
+   25| env.owner.age as string; // ERROR
+                        ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- no_export_consumer.js:29:1
+
+Cannot cast `fromGen.items` to `Array<number>` because in array element: `string` [1] is not exactly the same as
+`number` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<string>` [3] and `Array<number>` [4] exactly the same
+- Or make `Array<number>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   no_export_consumer.js:29:1
+   29| fromGen.items as Array<number>; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   no_export.js:29:43
+   29| /** @typedef {PrivateGenericAfterTemplate<string>} PublicFromPrivateGeneric */
+                                                 ^^^^^^ [1]
+   no_export_consumer.js:29:24
+   29| fromGen.items as Array<number>; // ERROR
+                              ^^^^^^ [2]
+   no_export.js:27:31
+   27|  * @typedef {{readonly items: Array<T>}} PrivateGenericAfterTemplate
+                                     ^^^^^^^^ [3]
+   no_export_consumer.js:29:18
+   29| fromGen.items as Array<number>; // ERROR
+                        ^^^^^^^^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------- no_export_consumer.js:32:2
+
+Cannot cast array literal to `PublicSecond` because in array element: `"x"` [1] is incompatible with `PrivateFirst` [2].
+[incompatible-type]
+
+   no_export_consumer.js:32:2
+   32| ['x'] as PublicSecond; // ERROR
+        ^^^ [1]
+
+References:
+   no_export.js:42:14
+   42|  * @typedef {number} PrivateFirst
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- no_export_docblock.js:9:1
+
+Cannot cast `1` to `DocPrivate` because `1` [1] is incompatible with `DocPrivate` [2]. [incompatible-type]
+
+   no_export_docblock.js:9:1
+   9| 1 as DocPrivate; // ERROR
+      ^ [1]
+
+References:
+   no_export_docblock.js:5:14
+   5|  * @typedef {string} DocPrivate
+                   ^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------- no_pragma_first_line.js:7:13
 
 Cannot assign `false` to `firstLine` because: [incompatible-type]
@@ -4034,4 +4320,4 @@ References:
 
 
 
-Found 287 errors
+Found 310 errors
