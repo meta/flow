@@ -3471,11 +3471,10 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 loc,
                 method_loc,
                 method_name,
-                kind: _,
             }),
         ) => {
             format!(
-                "EObjectThisSuperReference(Box::new(({}, {}, {:?}, _)))",
+                "EObjectThisSuperReference(Box::new(({}, {}, {:?})))",
                 string_of_aloc(None, loc),
                 string_of_aloc(None, method_loc),
                 method_name

@@ -2736,7 +2736,6 @@ pub struct EObjectThisSuperReferenceData<L: Dupe + PartialOrd + Ord + PartialEq 
     pub loc: L,
     pub method_loc: L,
     pub method_name: Option<FlowSmolStr>,
-    pub kind: ThisFinderKind,
 }
 
 #[derive(
@@ -4303,23 +4302,6 @@ pub enum HookRule<L: Dupe> {
     BareUseInUnknownContext,
     HookInClass,
     HookNotInComponentSyntaxComponentOrHookSyntaxHook,
-}
-
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    serde::Serialize,
-    serde::Deserialize
-)]
-pub enum ThisFinderKind {
-    This,
-    Super,
 }
 
 pub fn string_of_invalid_render_type_kind<T>(kind: &InvalidRenderTypeKind<T>) -> &'static str {
@@ -6579,13 +6561,11 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     loc,
                     method_loc,
                     method_name,
-                    kind,
                 }),
             ) => EObjectThisSuperReference(Box::new(EObjectThisSuperReferenceData {
                 loc: f(loc),
                 method_loc: f(method_loc),
                 method_name,
-                kind,
             })),
 
             EComponentThisReference(
@@ -13207,20 +13187,12 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 deref!(EObjectThisSuperReferenceData {
                     method_loc,
                     method_name,
-                    kind,
                     ..
                 }),
-            ) => {
-                let converted_kind = match kind {
-                    ThisFinderKind::This => crate::intermediate_error_types::ThisFinderKind::This,
-                    ThisFinderKind::Super => crate::intermediate_error_types::ThisFinderKind::Super,
-                };
-                Normal(Message::MessageThisSuperInObject {
-                    method_loc,
-                    method_name,
-                    kind: converted_kind,
-                })
-            }
+            ) => Normal(Message::MessageThisSuperInObject {
+                method_loc,
+                method_name,
+            }),
 
             ErrorMessage::EComponentThisReference(
                 deref!(EComponentThisReferenceData { component_loc, .. }),

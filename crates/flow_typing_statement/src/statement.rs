@@ -1135,14 +1135,6 @@ fn error_on_this_uses_in_object_methods<'a>(
                                 loc: loc.dupe(),
                                 method_loc: prop_loc.dupe(),
                                 method_name,
-                                kind: match kind {
-                                    flow_parser_utils::this_finder::Kind::This => {
-                                        flow_typing_errors::error_message::ThisFinderKind::This
-                                    }
-                                    flow_parser_utils::this_finder::Kind::Super => {
-                                        flow_typing_errors::error_message::ThisFinderKind::Super
-                                    }
-                                },
                             },
                         )),
                     );

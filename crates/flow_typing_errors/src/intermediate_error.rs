@@ -10359,40 +10359,20 @@ where
             MessageThisSuperInObject {
                 method_loc,
                 method_name,
-                kind,
             } => {
-                use super::intermediate_error_types::ThisFinderKind;
-                let (v, suggestion) = match kind {
-                    ThisFinderKind::This => (
-                        "this",
-                        vec![
-                            text(" Consider replacing the reference to "),
-                            code("this"),
-                            text(
-                                " with the name of the object, or rewriting the object as a class.",
-                            ),
-                        ],
-                    ),
-                    ThisFinderKind::Super => (
-                        "super",
-                        vec![text(" Consider rewriting the object as a class.")],
-                    ),
-                };
                 let method_description = match method_name {
                     Some(name) => format!("method `{name}`"),
                     None => "computed method".to_string(),
                 };
-                let mut features = vec![
+                friendly::Message(vec![
                     text("Cannot reference "),
-                    code(v),
+                    code("super"),
                     text(" from within "),
                     hardcoded_string_desc_ref(&method_description, method_loc),
                     text(". For safety, Flow restricts access to "),
-                    code(v),
-                    text(" inside object methods since these methods may be unbound and rebound."),
-                ];
-                features.extend(suggestion);
-                friendly::Message(features)
+                    code("super"),
+                    text(" inside object methods since these methods may be unbound and rebound. Consider rewriting the object as a class."),
+                ])
             }
             MessageTSNeverType => friendly::Message(vec![
                 text("The closest equivalent of TypeScript's "),

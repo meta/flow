@@ -1369,22 +1369,6 @@ pub type UnionEnumMap<L> = BTreeMap<UnionEnum, Vec1<L>>;
 #[derive(
     Debug,
     Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize
-)]
-pub enum ThisFinderKind {
-    This,
-    Super,
-}
-
-#[derive(
-    Debug,
-    Clone,
     Copy,
     PartialEq,
     Eq,
@@ -2666,7 +2650,6 @@ pub enum Message<L: Dupe> {
     MessageThisSuperInObject {
         method_loc: L,
         method_name: Option<FlowSmolStr>,
-        kind: ThisFinderKind,
     },
 
     MessageTSNeverType,
