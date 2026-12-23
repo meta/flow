@@ -14,7 +14,7 @@ component OptionalProps(required: string, optional?: number) {
 }
 
 // Generic component
-component GenericComponent<T>(data: T, formatter: (T) => string) {
+component GenericComponent<T>(data: T, formatter: (value: T) => string) {
   return <div>{formatter(data)}</div>;
 }
 
@@ -24,7 +24,7 @@ component InexactRest(foo: number, ...rest: {bar: string, ...}) {
 }
 
 // Component with rest props (indexed)
-component IndexedRest(foo: number, ...rest: {[string]: number, ...}) {
+component IndexedRest(foo: number, ...rest: {[key: string]: number, ...}) {
   return <div>Foo: {foo}</div>;
 }
 

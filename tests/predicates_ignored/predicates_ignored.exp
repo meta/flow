@@ -1,42 +1,9 @@
-Error ------------------------------------------------------------------------------------------------- exported.js:1:33
+Error ------------------------------------------------------------------------------------------------- exported.js:1:35
 
-Support for predicate functions is removed. `%checks` declaration is now ignored. [unsupported-syntax]
+Unexpected `%checks` predicate. Write a type guard such as `x is T` as the return type instead. [ParseError]
 
    1| function local(x: string | null): %checks { return x !== null; } // error: unsupported
-                                      ^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------------- exported.js:4:3
-
-Cannot cast `v` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   exported.js:4:3
-   4|   v as string; // erorr: %checks is ignored
-        ^
-
-References:
-   exported.js:2:27
-   2| declare const v: string | null;
-                                ^^^^ [1]
-   exported.js:4:8
-   4|   v as string; // erorr: %checks is ignored
-             ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------- exported.js:7:65
-
-Support for predicate functions is removed. `%checks` declaration is now ignored. [unsupported-syntax]
-
-   7| export function exported_non_declare(x: string | null): boolean %checks { return x !== null; } // error: unsupported
-                                                                      ^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- exported.js:8:69
-
-Support for predicate functions is removed. `%checks` declaration is now ignored. [unsupported-syntax]
-
-   8| declare export function exported_declare(x: string | null): boolean %checks(x !== null) // error: unsupported
-                                                                          ^^^^^^^^^^^^^^^^^^^
+                                        ^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- test_exported.js:5:3
@@ -74,4 +41,4 @@ References:
 
 
 
-Found 6 errors
+Found 3 errors

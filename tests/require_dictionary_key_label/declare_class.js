@@ -1,6 +1,8 @@
+type Alias = string;
+
 declare class C {
-  [string]: number; // error
-  static [number]: string; // error
+  [Alias]: number; // error
+  static [Alias]: string; // error
 }
 
 declare class Labeled {
@@ -13,7 +15,7 @@ declare class Computed {
 }
 
 interface I {
-  [string]: number; // error
+  [Alias]: number; // error
 }
 
 interface LabeledI {

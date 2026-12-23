@@ -1805,7 +1805,7 @@ Error --------------------------------------------------------------------------
 Cannot define method `foo2` [1] on `B` because `Class<this>` [2] is incompatible with `number` [3]. [incompatible-type]
 
    incompatible_this_param.js:14:10
-   14|   static foo2(this : number) : void, // error
+   14|   static foo2(this : number) : void; // error
                 ^^^^ [1]
 
 References:
@@ -1813,7 +1813,7 @@ References:
    12| declare class B {
                      ^ [2]
    incompatible_this_param.js:14:22
-   14|   static foo2(this : number) : void, // error
+   14|   static foo2(this : number) : void; // error
                             ^^^^^^ [3]
 
 
@@ -1822,7 +1822,7 @@ Error --------------------------------------------------------------------------
 Cannot define method `foo4` [1] on `B` because `Class<this>` [2] is incompatible with `B` [2]. [incompatible-type]
 
    incompatible_this_param.js:16:10
-   16|   static foo4(this : B) : void, // error
+   16|   static foo4(this : B) : void; // error
                 ^^^^ [1]
 
 References:
@@ -1836,7 +1836,7 @@ Error --------------------------------------------------------------------------
 Cannot define method `bar2` [1] on `B` because `B` [2] is incompatible with `number` [3]. [incompatible-type]
 
    incompatible_this_param.js:18:3
-   18|   bar2 (this : number) : void, // error
+   18|   bar2 (this : number) : void; // error
          ^^^^ [1]
 
 References:
@@ -1844,7 +1844,7 @@ References:
    12| declare class B {
                      ^ [2]
    incompatible_this_param.js:18:16
-   18|   bar2 (this : number) : void, // error
+   18|   bar2 (this : number) : void; // error
                       ^^^^^^ [3]
 
 

@@ -1,6 +1,6 @@
 declare class A {
-  prop : number,
-  static prop : number,
+  prop : number;
+  static prop : number;
 
   method(this: interface {prop: number}): string;
 

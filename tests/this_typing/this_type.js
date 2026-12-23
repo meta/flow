@@ -9,11 +9,11 @@ class B<T> {
 }
 
 declare class C {
-  foo(this : this) : void,
+  foo(this : this) : void;
   static (this : this) : void
 }
 
 declare class D<T> {
-  foo(this : this) : void,
+  foo(this : this) : void;
   static (this : this) : void
 }

@@ -10,7 +10,7 @@ class Foo {
 }
 
 declare class Bar<T> {
-    state : T,
+    state : T;
     setState(state: Partial<T>): void;
 }
 

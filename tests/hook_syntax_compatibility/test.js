@@ -46,7 +46,7 @@ function myHOC2() {
     }
 }
 
-declare const useXA: ((() => void) & () => number)
+declare const useXA: ((() => void) & (() => number))
 
 const [useXB, {w: useXC}] = 42 as any as [() => void, { w: () => void }]
 

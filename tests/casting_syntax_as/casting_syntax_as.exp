@@ -1,3 +1,27 @@
+Error ------------------------------------------------------------------------------------------------ colon_cast.js:4:5
+
+Unexpected `(expr: Type)` type cast. Write it as `expr as Type`. [ParseError]
+
+   4|   (x: number); // ERROR
+          ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- colon_cast_extends.js:1:24
+
+Unexpected `(expr: Type)` type cast. Write it as `expr as Type`. [ParseError]
+
+   1| class B extends (Object: any) { // ERROR
+                             ^^^^^
+
+
+Error ------------------------------------------------------------------------------------------- colon_cast_obj.js:3:14
+
+Unexpected `(expr: Type)` type cast. Write it as `expr as Type`. [ParseError]
+
+   3|     prop: ([]: Array<number>), // ERROR
+                   ^^^^^^^^^^^^^^^
+
+
 Error ----------------------------------------------------------------------------------------------------- test.js:12:3
 
 Cannot cast `x` to `boolean` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
@@ -13,33 +37,6 @@ References:
    test.js:12:8
    12|   x as boolean; // ERROR
               ^^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------------- test.js:18:3
-
-Invalid type cast syntax. Use the form `<expr> as <type>` instead of the form `(<expr>: <type>)`.
-[invalid-type-cast-syntax]
-
-   18|   (x: number); // ERROR
-         ^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:34:11
-
-Invalid type cast syntax. Use the form `<expr> as <type>` instead of the form `(<expr>: <type>)`.
-[invalid-type-cast-syntax]
-
-   34|     prop: ([]: Array<number>), // ERROR
-                 ^^^^^^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:38:17
-
-Invalid type cast syntax. Use the form `<expr> as <type>` instead of the form `(<expr>: <type>)`.
-[invalid-type-cast-syntax]
-
-   38| class B extends (Object: any) { // ERROR
-                       ^^^^^^^^^^^^^
 
 
 

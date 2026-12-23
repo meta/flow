@@ -1,3 +1,11 @@
+Error ------------------------------------------------------------------------------------------------------ lib.js:3:37
+
+Function type notation must be parenthesized when used in a union type. [ParseError]
+
+   3| declare type LibCallback = string | () => void; // error
+                                          ^^^^^^^^^^
+
+
 Error --------------------------------------------------------------------------------------------------- checks.js:1:48
 
 Unexpected `%checks` predicate. Write a type guard such as `x is T` as the return type instead. [ParseError]
@@ -96,4 +104,4 @@ Function type notation must be parenthesized when used in a union type. [ParseEr
 
 
 
-Found 12 errors
+Found 13 errors

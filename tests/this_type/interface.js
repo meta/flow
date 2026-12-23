@@ -201,7 +201,7 @@ interface WithMethodTparamThis {
 
 class WithClassMethodTparamThis {
   refine<Ch extends (arg: this) => unknown>(check: Ch): void {} // same: [incompatible-variance]
-  factory<T = this>(): T { return (this: $FlowFixMe); }       // same: [incompatible-variance]
+  factory<T = this>(): T { return this as $FlowFixMe; }       // same: [incompatible-variance]
 }
 
 // `this` in tparam constraints OUTSIDE an interface/class body must STILL

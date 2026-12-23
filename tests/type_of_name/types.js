@@ -11,7 +11,7 @@ export type UserCardProps = {
 // Type alias for generic component properties
 export type DataDisplayProps<T> = {
   data: T,
-  formatter: (T) => string,
+  formatter: (value: T) => string,
   showLabel?: boolean,
 };
 

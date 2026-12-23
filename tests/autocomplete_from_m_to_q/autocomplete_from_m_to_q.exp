@@ -384,9 +384,6 @@ Flags: --lsp
   }
 }
 
-method_signature.js:40:4
-Flags: --lsp
-
 namespace.js:8:12
 Flags: --pretty
 {"result":[{"name":"a","type":"number"},{"name":"s","type":"typeof S"}]}

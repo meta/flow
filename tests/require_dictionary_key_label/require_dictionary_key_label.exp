@@ -1,130 +1,114 @@
-Error ---------------------------------------------------------------------------------------- contextual_typing.js:4:23
+Error ---------------------------------------------------------------------------------------- contextual_typing.js:5:23
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   4| function f(): Array<{[string]: string}> { // error
-                            ^^^^^^
+   5| function f(): Array<{[S]: string}> { // error
+                            ^
 
 
-Error --------------------------------------------------------------------------------------------- declare_class.js:2:4
-
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
-
-   2|   [string]: number; // error
-         ^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------- declare_class.js:3:11
+Error --------------------------------------------------------------------------------------------- declare_class.js:4:4
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   3|   static [number]: string; // error
-                ^^^^^^
+   4|   [Alias]: number; // error
+         ^^^^^
 
 
-Error -------------------------------------------------------------------------------------------- declare_class.js:16:4
-
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
-
-   16|   [string]: number; // error
-          ^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------- object_type.js:1:20
+Error -------------------------------------------------------------------------------------------- declare_class.js:5:11
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   1| type Unlabeled = {[string]: number}; // error
-                         ^^^^^^
+   5|   static [Alias]: string; // error
+                ^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------- object_type.js:3:28
-
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
-
-   3| type ReadOnly = {readonly [string]: number}; // error
-                                 ^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------- object_type.js:4:29
+Error -------------------------------------------------------------------------------------------- declare_class.js:18:4
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   4| type Mixed = {foo: string, [number]: boolean}; // error
-                                  ^^^^^^
+   18|   [Alias]: number; // error
+          ^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------- object_type.js:5:16
+Error ---------------------------------------------------------------------------------------------- object_type.js:3:19
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   5| type Exact = {[string]: number}; // error
-                     ^^^^^^
+   3| type AliasKey = {[Alias]: number}; // error
+                        ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- object_type.js:4:28
+
+Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+
+   4| type ReadOnly = {readonly [Alias]: number}; // error
+                                 ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- object_type.js:5:29
+
+Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+
+   5| type Mixed = {foo: string, [Alias]: boolean}; // error
+                                  ^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- object_type.js:6:33
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   6| type Nested = {[key: string]: {[number]: string}}; // error on the inner key
-                                      ^^^^^^
+   6| type Nested = {[key: string]: {[Alias]: string}}; // error on the inner key
+                                      ^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------- object_type.js:8:19
-
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
-
-   8| type AliasKey = {[Alias]: number}; // error
-                        ^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------- object_type.js:9:36
+Error ---------------------------------------------------------------------------------------------- object_type.js:7:36
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   9| type Generic<K extends string> = {[K]: number}; // error
+   7| type Generic<K extends string> = {[K]: number}; // error
                                          ^
 
 
-Error --------------------------------------------------------------------------------------------- object_type.js:10:16
+Error --------------------------------------------------------------------------------------------- object_type.js:16:14
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   10| type Union = {[string | number]: number}; // error
-                      ^^^^^^^^^^^^^^^
+   16| let annot: {[Alias]: number} = {}; // error
+                    ^^^^^
 
 
-Error --------------------------------------------------------------------------------------------- object_type.js:19:14
-
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
-
-   19| let annot: {[string]: number} = {}; // error
-                    ^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------- object_type.js:20:17
+Error --------------------------------------------------------------------------------------------- object_type.js:17:17
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   20| function f(x: {[string]: number}): void {} // error
-                       ^^^^^^
+   17| function f(x: {[Alias]: number}): void {} // error
+                       ^^^^^
 
 
-Error --------------------------------------------------------------------------------------------- object_type.js:21:25
-
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
-
-   21| declare function g(x: {[string]: number}): void; // error
-                               ^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------- object_type.js:23:26
+Error --------------------------------------------------------------------------------------------- object_type.js:18:25
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   23| export type Exported = {[string]: number}; // error
-                                ^^^^^^
+   18| declare function g(x: {[Alias]: number}): void; // error
+                               ^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- object_type.js:20:26
+
+Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+
+   20| export type Exported = {[Alias]: number}; // error
+                                ^^^^^
+
+
+Error -------------------------------------------------------------------------------------- unlabeled_primitive.js:1:20
+
+Missing a name on this indexer key. Write it as `[name: Type]`. [ParseError]
+
+   1| type Unlabeled = {[string]: number}; // error
+                         ^^^^^^
 
 
 
-Found 16 errors
+Found 14 errors

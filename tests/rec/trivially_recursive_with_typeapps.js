@@ -16,4 +16,4 @@ type J<T> = T | {[k: string]: J<T>};
 type Flatten<T> = T extends ReadonlyArray<infer V> ? Flatten<V> : T;
 declare const flat: Flatten<Array<Array<number>>>;
 flat as number; // ok
-type Bounded = (<T: Bounded>(x: T) => void) | null; // ok: bounds are deferred
+type Bounded = (<T extends Bounded>(x: T) => void) | null; // ok: bounds are deferred

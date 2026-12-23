@@ -84,24 +84,24 @@ export interface Overloads {
 // against them. Its static side keeps one map, so a key there is ordered
 // against the overloads as in an interface.
 declare export class DcValueThenMethod {
-  [dup]: number, // ERROR: a field may not shadow a method incompatibly
-  a(): void,
+  [dup]: number; // ERROR: a field may not shadow a method incompatibly
+  a(): void;
 }
 declare export class DcMethodThenValue {
-  a(): void,
-  [dup]: number, // ERROR: reported the same way in the other order
+  a(): void;
+  [dup]: number; // ERROR: reported the same way in the other order
 }
 declare export class DcStaticOverloads {
-  static a(x: number): number,
-  static [dup]: boolean,
-  static a(x: string): string,
+  static a(x: number): number;
+  static [dup]: boolean;
+  static a(x: string): string;
 }
 
 // An interface merged into a `declare class` of the same name adds its members
 // to the proto side, where the class's own field shadows them. A computed key
 // is no exception, so the class still wins.
 declare export class MergedHolder {
-  a: string,
+  a: string;
 }
 interface MergedHolder { // ERROR: the merged key conflicts with the class field
   [dup]: number,
@@ -159,9 +159,9 @@ export interface FromClass {
 // A `declare class` carries both readings across the boundary, on both sides.
 const dcKey = 'dk';
 declare export class Holder {
-  ['a']: number,
-  static ['b']: string,
-  [dcKey]: number,
-  static [dcKey]: string,
-  [key: string]: boolean,
+  ['a']: number;
+  static ['b']: string;
+  [dcKey]: number;
+  static [dcKey]: string;
+  [key: string]: boolean;
 }

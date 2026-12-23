@@ -8,7 +8,7 @@ declare class Bar<T> extends Baz<T> {
   y: T
 }
 declare class Qux<T> extends Baz<T> {
-  y: T, z: T
+  y: T; z: T
 }
 declare class Baz<T> {
   x: T

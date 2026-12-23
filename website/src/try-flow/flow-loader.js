@@ -428,7 +428,7 @@ function sourceUrlOf(
 
 const TRY_LIB_CONTENTS = `
 declare type $JSXIntrinsics = {
-  [string]: {
+  [key: string]: {
     instance: any,
     props: {
       children?: React$Node,

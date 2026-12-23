@@ -109,7 +109,7 @@ declare class Cx {
   bar: number;
   nested: {
     goop: number,
-  },
+  };
 }
 type C = ?Cx;
 1 as C?.['bar']; // OK

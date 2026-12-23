@@ -12,12 +12,6 @@
   x as boolean; // ERROR
 }
 
-// Colon-style cast not allowed
-{
-  const x = 1;
-  (x: number); // ERROR
-}
-
 // Synthesizable
 {
   const obj = {
@@ -27,13 +21,4 @@
 
 // Extends
 class A extends (Object as any) { // OK
-}
-
-{
-  const obj = {
-    prop: ([]: Array<number>), // ERROR
-  };
-}
-
-class B extends (Object: any) { // ERROR
 }

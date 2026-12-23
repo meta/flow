@@ -1,6 +1,6 @@
 Error -------------------------------------------------------------------------------- declare_class_unsupported.js:1:19
 
-Unsupported internal slot `foo`. [unsupported-syntax]
+Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`. [ParseError]
 
    1| declare class C { [[foo]]: unknown }
                         ^^^^^^^^^^^^^^^^
@@ -8,7 +8,7 @@ Unsupported internal slot `foo`. [unsupported-syntax]
 
 Error ------------------------------------------------------------------------------------ interface_unsupported.js:1:15
 
-Unsupported internal slot `foo`. [unsupported-syntax]
+Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`. [ParseError]
 
    1| interface I { [[foo]]: unknown }
                     ^^^^^^^^^^^^^^^^
@@ -16,7 +16,7 @@ Unsupported internal slot `foo`. [unsupported-syntax]
 
 Error --------------------------------------------------------------------------------------- object_unsupported.js:1:12
 
-Unsupported internal slot `foo`. [unsupported-syntax]
+Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`. [ParseError]
 
    1| type T = { [[foo]]: unknown }
                  ^^^^^^^^^^^^^^^^

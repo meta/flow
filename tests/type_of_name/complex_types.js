@@ -133,14 +133,14 @@ class Container<T> {
   constructor(value: T) {
     this.value = value;
   }
-  map<U>(fn: (T) => U): Container<U> {
+  map<U>(fn: (value: T) => U): Container<U> {
     return new Container(fn(this.value));
   }
 }
 
 // --- Complex function types ---
 
-type Middleware<S, A> = (state: S, action: A, next: (A) => S) => S;
+type Middleware<S, A> = (state: S, action: A, next: (action: A) => S) => S;
 type Callback<T> = (error: Error | null, result: T) => void;
 type AsyncFn<T> = () => Promise<T>;
 

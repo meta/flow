@@ -59,8 +59,8 @@ const emptyWideStatic: FromWideStatic = {}; // OK, the member was dropped
 // constant can key both an instance and a static property.
 const dcKey = 'dk';
 declare class WithValueKey {
-  [dcKey]: number,
-  static [dcKey]: string,
+  [dcKey]: number;
+  static [dcKey]: string;
 }
 new WithValueKey().dk as number; // OK
 WithValueKey.dk as string; // OK
@@ -138,13 +138,13 @@ overloads.a(true); // ERROR: still a method, so a boolean matches no overload
 // written in. A value key adds a field, so unlike in an interface it is not
 // ordered against a method at all, and the shadowing is what is reported.
 declare class DcValueThenMethod {
-  [dup]: number, // ERROR: a field may not shadow a method incompatibly
-  a(): void,
+  [dup]: number; // ERROR: a field may not shadow a method incompatibly
+  a(): void;
 }
 new DcValueThenMethod().a as number; // OK, the field is what is read
 declare class DcMethodThenValue {
-  a(): void,
-  [dup]: number, // ERROR: reported the same way in the other order
+  a(): void;
+  [dup]: number; // ERROR: reported the same way in the other order
 }
 new DcMethodThenValue().a as number; // OK, the field is read here too
 
@@ -152,18 +152,18 @@ new DcMethodThenValue().a as number; // OK, the field is read here too
 // value key does not split it and is not ordered against it. It shadows the
 // pair whole.
 declare class DcAccessor {
-  get a(): number,
-  [dup]: boolean, // ERROR: the field shadows both halves incompatibly
-  set a(x: number): void,
+  get a(): number;
+  [dup]: boolean; // ERROR: the field shadows both halves incompatibly
+  set a(x: number): void;
 }
 new DcAccessor().a as boolean; // OK, the field is what is read
 
 // The static side of a `declare class` keeps one map, as an interface body
 // does, so a value key there is ordered against the overloads and loses.
 declare class DcStaticOverloads {
-  static a(x: number): number,
-  static [dup]: boolean,
-  static a(x: string): string,
+  static a(x: number): number;
+  static [dup]: boolean;
+  static a(x: string): string;
 }
 DcStaticOverloads.a(1) as number; // OK, the key lost to the overloads
 DcStaticOverloads.a('s') as string; // OK, both of them survived

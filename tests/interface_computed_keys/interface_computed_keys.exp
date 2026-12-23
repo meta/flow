@@ -13,18 +13,18 @@ Cannot shadow proto property `a` [1] because `number` [2] is incompatible with `
 [incompatible-type]
 
    exp.js:87:4
-   87|   [dup]: number, // ERROR: a field may not shadow a method incompatibly
+   87|   [dup]: number; // ERROR: a field may not shadow a method incompatibly
           ^^^
 
 References:
    exp.js:88:3
-   88|   a(): void,
+   88|   a(): void;
          ^ [1]
    exp.js:87:10
-   87|   [dup]: number, // ERROR: a field may not shadow a method incompatibly
+   87|   [dup]: number; // ERROR: a field may not shadow a method incompatibly
                 ^^^^^^ [2]
    exp.js:88:3
-   88|   a(): void,
+   88|   a(): void;
          ^^^^^^^^^ [3]
 
 
@@ -34,18 +34,18 @@ Cannot shadow proto property `a` [1] because `number` [2] is incompatible with `
 [incompatible-type]
 
    exp.js:92:4
-   92|   [dup]: number, // ERROR: reported the same way in the other order
+   92|   [dup]: number; // ERROR: reported the same way in the other order
           ^^^
 
 References:
    exp.js:91:3
-   91|   a(): void,
+   91|   a(): void;
          ^ [1]
    exp.js:92:10
-   92|   [dup]: number, // ERROR: reported the same way in the other order
+   92|   [dup]: number; // ERROR: reported the same way in the other order
                 ^^^^^^ [2]
    exp.js:91:3
-   91|   a(): void,
+   91|   a(): void;
          ^^^^^^^^^ [3]
 
 
@@ -66,7 +66,7 @@ References:
    107|   [dup]: number,
                  ^^^^^^ [2]
    exp.js:104:6
-   104|   a: string,
+   104|   a: string;
              ^^^^^^ [3]
 
 
@@ -378,7 +378,7 @@ Cannot cast `mergedHolder.a` to `number` because `string` [1] is incompatible wi
 
 References:
    exp.js:104:6
-   104|   a: string,
+   104|   a: string;
              ^^^^^^ [1]
    imp.js:119:19
    119| mergedHolder.a as number; // ERROR: string is not number
@@ -504,7 +504,7 @@ Cannot cast `holder.a` to `string` because `number` [1] is incompatible with `st
 
 References:
    exp.js:162:10
-   162|   ['a']: number,
+   162|   ['a']: number;
                  ^^^^^^ [1]
    imp.js:155:13
    155| holder.a as string; // ERROR: number is not string
@@ -714,7 +714,7 @@ Error --------------------------------------------------------------------------
 Unsupported key in declare class. This name refers to a type, but an unlabeled key is read as a value. To declare an
 index signature over that type, label the key, as in `[key: K]`. [illegal-key]
 
-   93|   static [C]: string, // ERROR: a class object is not a key
+   93|   static [C]: string; // ERROR: a class object is not a key
                  ^
 
 
@@ -899,7 +899,7 @@ Cannot cast `(new WithValueKey()).dk` to `string` because `number` [1] is incomp
 
 References:
    value_keys.js:62:12
-   62|   [dcKey]: number,
+   62|   [dcKey]: number;
                   ^^^^^^ [1]
    value_keys.js:67:26
    67| new WithValueKey().dk as string; // ERROR: number is not string
@@ -916,7 +916,7 @@ Cannot cast `WithValueKey.dk` to `number` because `string` [1] is incompatible w
 
 References:
    value_keys.js:63:19
-   63|   static [dcKey]: string,
+   63|   static [dcKey]: string;
                          ^^^^^^ [1]
    value_keys.js:68:20
    68| WithValueKey.dk as number; // ERROR: string is not number
@@ -1040,18 +1040,18 @@ Cannot shadow proto property `a` [1] because `number` [2] is incompatible with `
 [incompatible-type]
 
    value_keys.js:141:4
-   141|   [dup]: number, // ERROR: a field may not shadow a method incompatibly
+   141|   [dup]: number; // ERROR: a field may not shadow a method incompatibly
            ^^^
 
 References:
    value_keys.js:142:3
-   142|   a(): void,
+   142|   a(): void;
           ^ [1]
    value_keys.js:141:10
-   141|   [dup]: number, // ERROR: a field may not shadow a method incompatibly
+   141|   [dup]: number; // ERROR: a field may not shadow a method incompatibly
                  ^^^^^^ [2]
    value_keys.js:142:3
-   142|   a(): void,
+   142|   a(): void;
           ^^^^^^^^^ [3]
 
 
@@ -1061,18 +1061,18 @@ Cannot shadow proto property `a` [1] because `number` [2] is incompatible with `
 [incompatible-type]
 
    value_keys.js:147:4
-   147|   [dup]: number, // ERROR: reported the same way in the other order
+   147|   [dup]: number; // ERROR: reported the same way in the other order
            ^^^
 
 References:
    value_keys.js:146:3
-   146|   a(): void,
+   146|   a(): void;
           ^ [1]
    value_keys.js:147:10
-   147|   [dup]: number, // ERROR: reported the same way in the other order
+   147|   [dup]: number; // ERROR: reported the same way in the other order
                  ^^^^^^ [2]
    value_keys.js:146:3
-   146|   a(): void,
+   146|   a(): void;
           ^^^^^^^^^ [3]
 
 
@@ -1081,18 +1081,18 @@ Error --------------------------------------------------------------------------
 Cannot shadow proto property `a` [1] because `boolean` [2] is incompatible with `number` [3]. [incompatible-type]
 
    value_keys.js:156:4
-   156|   [dup]: boolean, // ERROR: the field shadows both halves incompatibly
+   156|   [dup]: boolean; // ERROR: the field shadows both halves incompatibly
            ^^^
 
 References:
    value_keys.js:155:7
-   155|   get a(): number,
+   155|   get a(): number;
               ^ [1]
    value_keys.js:156:10
-   156|   [dup]: boolean, // ERROR: the field shadows both halves incompatibly
+   156|   [dup]: boolean; // ERROR: the field shadows both halves incompatibly
                  ^^^^^^^ [2]
    value_keys.js:155:12
-   155|   get a(): number,
+   155|   get a(): number;
                    ^^^^^^ [3]
 
 
@@ -1101,18 +1101,18 @@ Error --------------------------------------------------------------------------
 Cannot shadow proto property `a` [1] because `number` [2] is incompatible with `boolean` [3]. [incompatible-type]
 
    value_keys.js:156:4
-   156|   [dup]: boolean, // ERROR: the field shadows both halves incompatibly
+   156|   [dup]: boolean; // ERROR: the field shadows both halves incompatibly
            ^^^
 
 References:
    value_keys.js:155:7
-   155|   get a(): number,
+   155|   get a(): number;
               ^ [1]
    value_keys.js:157:12
-   157|   set a(x: number): void,
+   157|   set a(x: number): void;
                    ^^^^^^ [2]
    value_keys.js:156:10
-   156|   [dup]: boolean, // ERROR: the field shadows both halves incompatibly
+   156|   [dup]: boolean; // ERROR: the field shadows both halves incompatibly
                  ^^^^^^^ [3]
 
 
@@ -1415,7 +1415,7 @@ Cannot cast `(new Holder()).a` to `string` because `number` [1] is incompatible 
 
 References:
    within.js:94:10
-   94|   ['a']: number,
+   94|   ['a']: number;
                 ^^^^^^ [1]
    within.js:98:19
    98| new Holder().a as string; // ERROR: number is not string

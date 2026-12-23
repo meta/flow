@@ -30,5 +30,5 @@ pipe2('a', wrap()); // ERROR: T is underconstrained
 declare function pipe3<A, B, C>(a: A, f: (x: B) => B, g: (x: C) => C): C;
 pipe3('a', wrap(), wrap()); // ERROR: T is underconstrained in the second call
 
-declare function useState<S>(x: S | () => S): [S, (value: S) => void];
+declare function useState<S>(x: S | (() => S)): [S, (value: S) => void];
 useState(new Set()); // ERROR: T is underconstrained

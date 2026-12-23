@@ -1,3 +1,12 @@
+Error ------------------------------------------------------------------------------------------- explicit_exact.js:4:18
+
+Unexpected explicit exact object type. Object types are exact by default, so write `{| ... |}` as `{ ... }`.
+[ParseError]
+
+   4| const alsoExact: {| foo: number |} = exact; // Error, explicit exact syntax is unsupported
+                       ^^
+
+
 Error ----------------------------------------------------------------------------------------------------- test.js:4:26
 
 Cannot assign object literal to `x` because property `bar` is extra in object literal [1] but missing in
@@ -29,14 +38,6 @@ References:
    test.js:6:18
    6| function test(x: {foo: number}) {}
                        ^^^^^^^^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:13:18
-
-Explicit exact object type syntax `{| ... |}` is unsupported. [unsupported-exact-object-type]
-
-   13| const alsoExact: {| foo: number |} = exact; // Error, explicit exact syntax is unsupported
-                        ^^^^^^^^^^^^^^^^^
 
 
 

@@ -89,8 +89,8 @@ interface FromImportedEnum {
 
 // A `declare class` body classifies its keys the same way.
 declare class WithTypeKey {
-  [key: AliasA]: number,
-  static [C]: string, // ERROR: a class object is not a key
+  [key: AliasA]: number;
+  static [C]: string; // ERROR: a class object is not a key
 }
 const withTypeKey = new WithTypeKey();
 withTypeKey[0] as number; // OK via the indexer

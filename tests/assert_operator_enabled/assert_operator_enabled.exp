@@ -338,9 +338,9 @@ Cannot cast `(((a!).b!)()!).c!` to `empty` because `number` [1] is incompatible 
          ^^^^^^^^^^^
 
 References:
-   test.js:48:59
-   48| function H(a: null | { b: null | () => null | { c: null | number }}) {
-                                                                 ^^^^^^ [1]
+   test.js:48:60
+   48| function H(a: null | { b: null | (() => null | { c: null | number })}) {
+                                                                  ^^^^^^ [1]
    test.js:50:18
    50|   a!.b!()!.c! as empty; // LHS is number
                         ^^^^^ [2]

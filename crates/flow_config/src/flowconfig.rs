@@ -380,7 +380,7 @@ pub mod opts {
             node_resolver_dirnames: vec!["node_modules".to_owned()],
             node_resolver_root_relative_dirnames: vec![(None, String::new())],
             oxc_parser: false,
-            oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Off,
+            oxc_type_feature_parser_rules: OxcTypeFeatureParserRules::Wave1,
             package_boundary: false,
             pattern_matching: None,
             projects: vec![FlowSmolStr::new_inline("default")],
@@ -2260,7 +2260,6 @@ pub mod opts {
                 |values, config| {
                     enum_parser(
                         &[
-                            ("off", OxcTypeFeatureParserRules::Off),
                             ("wave1", OxcTypeFeatureParserRules::Wave1),
                             ("wave2", OxcTypeFeatureParserRules::Wave2),
                         ],

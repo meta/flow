@@ -471,15 +471,6 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                             ^^
 
 
-Error ----------------------------------------------------------------------- trivially_recursive_with_typeapps.js:19:18
-
-Using `:` for type parameter bounds is deprecated. Use `extends` instead (e.g., `<T extends Bound>`).
-[unsupported-syntax]
-
-   19| type Bounded = (<T: Bounded>(x: T) => void) | null; // ok: bounds are deferred
-                        ^^^^^^^^^^
-
-
 Error --------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:1:14
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
@@ -588,4 +579,4 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
 
 
 
-Found 45 errors
+Found 44 errors

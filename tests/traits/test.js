@@ -8,7 +8,7 @@ declare class Bar<T> extends Baz<T> {
 }
 declare class Qux<T> extends Baz<T> {
   // Collection <: Iterable
-  y: T, z: T
+  y: T; z: T
 }
 declare class Baz<T> {
   // Iterable

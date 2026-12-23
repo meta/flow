@@ -176,9 +176,8 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
 
     let oxc_type_feature_parser_rules =
         match config.get("experimental.oxc_type_feature_parser_rules") {
-            None | Some(Value::Null) => OxcTypeFeatureParserRules::Off,
+            None | Some(Value::Null) => OxcTypeFeatureParserRules::Wave1,
             Some(Value::String(s)) => match s.as_str() {
-                "off" => OxcTypeFeatureParserRules::Off,
                 "wave1" => OxcTypeFeatureParserRules::Wave1,
                 "wave2" => OxcTypeFeatureParserRules::Wave2,
                 other => {
@@ -1508,6 +1507,34 @@ mod tests {
                 .iter()
                 .any(|diagnostic| level_is(diagnostic, "error")),
             "@check-jsdoc should report JSDoc type errors by default: {value}"
+        );
+    }
+
+    #[test]
+    fn check_content_defaults_oxc_parser_rules_to_wave1_and_rejects_off() {
+        let wave1_err = check_content_value("type Exact = {|a: string|};\n");
+        assert!(
+            diagnostics(&wave1_err)
+                .iter()
+                .any(|diagnostic| level_is(diagnostic, "error")),
+            "wave1 should reject explicit exact objects by default: {wave1_err}"
+        );
+
+        let wave2_only =
+            check_content_value("type Mapped<O extends {...}> = {[K in keyof O]: O[K],};\n");
+        assert!(
+            diagnostics(&wave2_only).is_empty(),
+            "wave1 default should still allow trailing comma after mapped type: {wave2_only}"
+        );
+
+        let off_result = check_content(&json!({
+            "filename": "test.js",
+            "content": "const x: number = 1;\n",
+            "config": {"experimental.oxc_type_feature_parser_rules": "off"},
+        }));
+        assert!(
+            off_result.is_err(),
+            "experimental.oxc_type_feature_parser_rules=off should be rejected: {off_result:?}"
         );
     }
 }

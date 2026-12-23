@@ -11,6 +11,5 @@ type DeprecatedReadOnlyWeakSet = $ReadOnlyWeakSet<symbol>;
 type DeprecatedPartial = $Partial<{value: number}>;
 type DeprecatedShape = $Shape<{value: number}>;
 type DeprecatedBool = bool;
-type DeprecatedColon<T: string> = T;
 type DeprecatedCovariant<+T> = () => T;
 type DeprecatedContravariant<-T> = (x: T) => void;

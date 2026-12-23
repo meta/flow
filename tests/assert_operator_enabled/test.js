@@ -45,7 +45,7 @@ function G(a: null | { b: (() => (null | { c: null | number }))}) {
 }
 
 
-function H(a: null | { b: null | () => null | { c: null | number }}) {
+function H(a: null | { b: null | (() => null | { c: null | number })}) {
   a!.b!()!.c! as number;// ok
   a!.b!()!.c! as empty; // LHS is number
 }

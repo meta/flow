@@ -103,28 +103,19 @@ Deprecated type. Use `boolean` instead. [deprecated-type]
                              ^^^^
 
 
-Error ----------------------------------------------------------------------------------------- libs/deprecated.js:14:22
-
-Using `:` for type parameter bounds is deprecated. Use `extends` instead (e.g., `<T extends Bound>`).
-[unsupported-syntax]
-
-   14| type DeprecatedColon<T: string> = T;
-                            ^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------- libs/deprecated.js:15:26
+Error ----------------------------------------------------------------------------------------- libs/deprecated.js:14:26
 
 The `+` variance sigil is deprecated. Use `out` instead. [unsupported-syntax]
 
-   15| type DeprecatedCovariant<+T> = () => T;
+   14| type DeprecatedCovariant<+T> = () => T;
                                 ^
 
 
-Error ----------------------------------------------------------------------------------------- libs/deprecated.js:16:30
+Error ----------------------------------------------------------------------------------------- libs/deprecated.js:15:30
 
 The `-` variance sigil is deprecated. Use `in` instead. [unsupported-syntax]
 
-   16| type DeprecatedContravariant<-T> = (x: T) => void;
+   15| type DeprecatedContravariant<-T> = (x: T) => void;
                                     ^
 
 
@@ -703,70 +694,12 @@ The utility type `$ReadOnlySet` is deprecated, use `ReadonlySet` instead. [depre
                ^^^^^^^^^^^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------- deprecated/type_param_colon_extends.js:1:8
+Error ----------------------------------------------------------------------- deprecated/type_param_colon_extends.js:1:9
 
-Using `:` for type parameter bounds is deprecated. Use `extends` instead (e.g., `<T extends Bound>`).
-[unsupported-syntax]
+Type parameter bounds must use `extends`. Write `T: Bound` as `T extends Bound`. [ParseError]
 
    1| type A<T: string> = [T]; // ERROR
-             ^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------- deprecated/type_param_colon_extends.js:2:8
-
-Using `:` for type parameter bounds is deprecated. Use `extends` instead (e.g., `<T extends Bound>`).
-[unsupported-syntax]
-
-   2| type B<out T: string> = [T]; // ERROR
-             ^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------- deprecated/type_param_colon_extends.js:2:26
-
-Cannot use `T` [1] in an input/output position because `T` [1] is expected to occur only in output positions.
-[incompatible-variance]
-
-   deprecated/type_param_colon_extends.js:2:26
-   2| type B<out T: string> = [T]; // ERROR
-                               ^
-
-References:
-   deprecated/type_param_colon_extends.js:2:12
-   2| type B<out T: string> = [T]; // ERROR
-                 ^ [1]
-
-
-Error ----------------------------------------------------------------------- deprecated/type_param_colon_extends.js:3:8
-
-Using `:` for type parameter bounds is deprecated. Use `extends` instead (e.g., `<T extends Bound>`).
-[unsupported-syntax]
-
-   3| type C<T: string = "hi"> = [T]; // ERROR
-             ^^^^^^^^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------- deprecated/type_param_colon_extends.js:4:8
-
-Using `:` for type parameter bounds is deprecated. Use `extends` instead (e.g., `<T extends Bound>`).
-[unsupported-syntax]
-
-   4| type D<out T: string = "hi"> = [T]; // ERROR
-             ^^^^^^^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------- deprecated/type_param_colon_extends.js:4:33
-
-Cannot use `T` [1] in an input/output position because `T` [1] is expected to occur only in output positions.
-[incompatible-variance]
-
-   deprecated/type_param_colon_extends.js:4:33
-   4| type D<out T: string = "hi"> = [T]; // ERROR
-                                      ^
-
-References:
-   deprecated/type_param_colon_extends.js:4:12
-   4| type D<out T: string = "hi"> = [T]; // ERROR
-                 ^ [1]
+              ^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------- deprecated/type_param_extends.js:2:33
@@ -1590,4 +1523,4 @@ References:
 
 
 
-Found 176 errors
+Found 170 errors

@@ -99,7 +99,7 @@ type T =
   | 'a98'
   | 'a99'
   | 'a100'
-  | () => void;
+  | (() => void);
 
 declare const x: T;
 var y = x;

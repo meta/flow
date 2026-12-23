@@ -91,8 +91,8 @@ inlineIface.a as string; // ERROR: number is not string
 // A `declare class` body reads a bracketed key the same way, and `static` puts
 // the property on the side it is written on.
 declare class Holder {
-  ['a']: number,
-  static ['b']: string,
+  ['a']: number;
+  static ['b']: string;
 }
 new Holder().a as number; // OK
 new Holder().a as string; // ERROR: number is not string

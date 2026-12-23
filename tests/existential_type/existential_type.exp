@@ -1,6 +1,6 @@
 Error ----------------------------------------------------------------------------------------------------- test.js:1:10
 
-The existential type `*` is deprecated. This syntax is no longer supported. [unsupported-syntax]
+Unexpected existential type `*`. Write the type out instead. [ParseError]
 
    1| type T = *; // ERROR: unsupported syntax
                ^

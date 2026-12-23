@@ -34,7 +34,7 @@ Found exact match 'destructuredY' defined at basic.js:37:29,37:41 with type `str
 === React Components ===
 Found exact match 'BasicComponent' defined at react.js:7:11,7:24 with type `component BasicComponent(count: number, title: string)` 
 Found exact match 'OptionalProps' defined at react.js:12:11,12:23 with type `component OptionalProps(optional?: number, required: string)` 
-Found exact match 'GenericComponent' defined at react.js:17:11,17:26 with type `component GenericComponent<T>(data: T, formatter: (T) => string)` 
+Found exact match 'GenericComponent' defined at react.js:17:11,17:26 with type `component GenericComponent<T>(data: T, formatter: (value: T) => string)` 
 Found exact match 'ConstrainedGeneric' defined at react.js:105:11,105:28 with type
 ```
 component ConstrainedGeneric<T extends {id: string, label: string}>(
@@ -90,7 +90,14 @@ Found exact match 'DataDisplay' defined at react.js:49:11,49:21 with type `compo
 
 === React Components (--expand-component-props) ===
 Found exact match 'UserCard' defined at react.js:37:11,37:18 with type `component UserCard(age?: number, email: string, isActive: boolean, name: string)` 
-Found exact match 'DataDisplay' defined at react.js:49:11,49:21 with type `component DataDisplay<T>(data: T, formatter: (T) => string, showLabel?: boolean)` 
+Found exact match 'DataDisplay' defined at react.js:49:11,49:21 with type
+```
+component DataDisplay<T>(
+  data: T,
+  formatter: (value: T) => string,
+  showLabel?: boolean
+)
+```
 Found exact match 'ProductItem' defined at react.js:59:11,59:21 with type
 ```
 component ProductItem(
@@ -116,7 +123,7 @@ component UserProfile(
 === React Components in empty file ===
 Found exact match 'BasicComponent' defined at react.js:7:1,7:54 with type `component BasicComponent(count: number, title: string)` 
 Found exact match 'OptionalProps' defined at react.js:12:1,12:60 with type `component OptionalProps(optional?: number, required: string)` 
-Found exact match 'GenericComponent' defined at react.js:17:1,17:64 with type `component GenericComponent<T>(data: T, formatter: (T) => string)` 
+Found exact match 'GenericComponent' defined at react.js:17:1,17:71 with type `component GenericComponent<T>(data: T, formatter: (value: T) => string)` 
 Found exact match 'ConstrainedGeneric' defined at react.js:105:1,105:98 with type
 ```
 component ConstrainedGeneric<T extends {id: string, label: string}>(
@@ -125,7 +132,7 @@ component ConstrainedGeneric<T extends {id: string, label: string}>(
 )
 ```
 Found exact match 'InexactRest' defined at react.js:22:1,22:63 with type `component InexactRest(bar: string, foo: number, ...{...})` 
-Found exact match 'IndexedRest' defined at react.js:27:1,27:68 with type `component IndexedRest(foo: number, ...{[string]: number})` 
+Found exact match 'IndexedRest' defined at react.js:27:1,27:73 with type `component IndexedRest(foo: number, ...{[string]: number})` 
 Found exact match 'NamedProps' defined at react.js:32:1,32:84 with type `component NamedProps("aria-label": string, "data-id": string)` 
 Found approximate match 'UserCardProps' (instead of 'UserCard') defined at types.js:4:13,4:25 with type
 ```
@@ -140,7 +147,7 @@ Found approximate match 'DataDisplayProps' (instead of 'DataDisplay') defined at
 ```
 type DataDisplayProps<T> = {
   data: T,
-  formatter: (T) => string,
+  formatter: (value: T) => string,
   showLabel?: boolean
 }
 ```
@@ -190,7 +197,7 @@ Found approximate match 'DataDisplayProps' (instead of 'DataDisplay') defined at
 ```
 type DataDisplayProps<T> = {
   data: T,
-  formatter: (T) => string,
+  formatter: (value: T) => string,
   showLabel?: boolean
 }
 ```
@@ -342,7 +349,7 @@ Found exact match 'DataDisplayProps' defined at types.js:12:13,12:28 with type
 ```
 type DataDisplayProps<T> = {
   data: T,
-  formatter: (T) => string,
+  formatter: (value: T) => string,
   showLabel?: boolean
 }
 ```
@@ -485,7 +492,7 @@ where
 Found exact match 'IsString' defined at complex_types.js:127:6,127:13 with type `type IsString<T> = T extends string ? true : false` 
 
 === Complex Function Types ===
-Found exact match 'Middleware' defined at complex_types.js:143:6,143:15 with type `type Middleware<S, A> = (state: S, action: A, next: (A) => S) => S` 
+Found exact match 'Middleware' defined at complex_types.js:143:6,143:15 with type `type Middleware<S, A> = (state: S, action: A, next: (action: A) => S) => S` 
 Found exact match 'Callback' defined at complex_types.js:144:6,144:13 with type `type Callback<T> = (error: Error | null, result: T) => void` 
 where
 'Error' is defined at [LIB] lib.es2022.error.js:24:11-15
@@ -637,7 +644,7 @@ Found approximate match 'DataDisplayProps' (instead of 'DataDisplay') defined at
 ```
 type DataDisplayProps<T> = {
   data: T,
-  formatter: (T) => string,
+  formatter: (value: T) => string,
   showLabel?: boolean
 }
 ```

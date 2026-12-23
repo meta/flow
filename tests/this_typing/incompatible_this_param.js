@@ -10,13 +10,13 @@ class A {
 }
 
 declare class B {
-  static foo(this : typeof B) : void,
-  static foo2(this : number) : void, // error
-  static foo3(this : interface {}) : void,
-  static foo4(this : B) : void, // error
-  bar (this : B) : void,
-  bar2 (this : number) : void, // error
-  bar3 (this : interface {}) : void,
+  static foo(this : typeof B) : void;
+  static foo2(this : number) : void; // error
+  static foo3(this : interface {}) : void;
+  static foo4(this : B) : void; // error
+  bar (this : B) : void;
+  bar2 (this : number) : void; // error
+  bar3 (this : interface {}) : void;
   bar4 (this : typeof B) : void // error
 }
 

@@ -1,3 +1,11 @@
+Error ------------------------------------------------------------------------------------------------------ lib.js:3:23
+
+Unexpected `,` after a mapped type, expected `;` or `}` [ParseError]
+
+   3|   [K in keyof O]: O[K], // error
+                            ^
+
+
 Error --------------------------------------------------------------------------------------------- exact_object.js:1:14
 
 Unexpected explicit exact object type. Object types are exact by default, so write `{| ... |}` as `{ ... }`.
@@ -16,4 +24,4 @@ Unexpected `,` after a mapped type, expected `;` or `}` [ParseError]
 
 
 
-Found 2 errors
+Found 3 errors
