@@ -172,8 +172,8 @@ impl<'a> ModuleRecordBuilder<'a> {
     ) -> Vec<OxcDiagnostic> {
         let mut errors = vec![];
 
-        // Skip checking for exports in TypeScript
-        if !source_type.is_typescript() {
+        // Skip checking for exports in TypeScript and Flow
+        if !source_type.is_typescript() && !source_type.is_flow() {
             // It is a Syntax Error if the ExportedNames of ModuleItemList contains any duplicate entries.
             for name_span in exported_bindings_duplicated {
                 let old_span = module_record.exported_bindings[&name_span.name];
@@ -1136,5 +1136,41 @@ mod module_record_tests {
         assert_eq!(entry.local_name.name().unwrap().as_str(), "Foo");
         assert!(entry.export_name.is_default());
         assert!(!entry.is_type);
+    }
+
+    #[test]
+    fn flow_allows_overloaded_and_type_value_exports() {
+        let allocator = Allocator::default();
+        let flow = SourceType::mjs().with_flow(true);
+
+        for source in [
+            "declare export function act<T>(cb: () => Promise<T>): Promise<T>;\ndeclare export function act<T>(cb: () => T): T;",
+            "declare export function f(x: number): number;\nexport function f(x: number): number { return x; }",
+            "declare export default function f(x: number): number;\ndeclare export default function f(x: string): string;\nexport default function f(x: number | string): number | string { return x; }",
+            "export type Foo = { a: number };\nexport const Foo: Foo = { a: 1 };",
+        ] {
+            let ret = Source::from_str(source, flow, &allocator).parse();
+            assert!(
+                ret.diagnostics.is_empty(),
+                "unexpected diagnostics for `{source}`: {:?}",
+                ret.diagnostics
+            );
+        }
+
+        // Plain JS still reports duplicate exports and multiple default exports.
+        let dup_js = Source::from_str(
+            "export const a = 1; export const a = 2;",
+            SourceType::mjs(),
+            &allocator,
+        )
+        .parse();
+        assert!(!dup_js.diagnostics.is_empty());
+        let dup_default_js = Source::from_str(
+            "export default 1; export default 2;",
+            SourceType::mjs(),
+            &allocator,
+        )
+        .parse();
+        assert!(!dup_default_js.diagnostics.is_empty());
     }
 }
