@@ -201,7 +201,7 @@ gbf as unknown; // OK — GenBaseParams[0] = unknown
 
 // Generic class instantiated and named in *type* position:
 // `Class<GenBase<number>>` lowers to `ClassT(TypeAppT(GenBase, [number]))`.
-// Unlike a bare `Class<C>` (an [AnnotT]-wrapped instance), the [TypeAppT] must
+// Unlike a bare `Class<C>` (an instance behind a type variable), the [TypeAppT] must
 // be *specialized* (T := number), not just unwrapped, before the constructor
 // can be read. `find_ctor` does this via the `specialize_typeapp` it is given.
 type GenInstParams = ConstructorParameters<Class<GenBase<number>>>;
@@ -213,7 +213,7 @@ gii.x as number; // OK — T = number
 gii.x as string; // ERROR: number incompatible with string
 
 // Same, but through a type parameter bounded by the instantiation: `Class<X>`
-// for `X: GenBase<number>` lowers to a [TypeAppT] buried under [AnnotT] /
+// for `X: GenBase<number>` lowers to a [TypeAppT] buried under [OpenT] /
 // [GenericT], not at the top of `this`. `find_ctor` reaches it by descending
 // those wrappers and specializes it there (T := number). The instance type of
 // `Class<X>` is `X` itself.
@@ -276,8 +276,8 @@ new SubjAA_via_iface(7).x as number; // OK — going through the iface, we get a
 // `Class<C>` (the type-level form) must behave like `typeof C` for
 // ConstructorParameters / InstanceType. `typeof C` reads the class *value*
 // (a bare `ClassT(InstanceT)`), but `Class<C>` names the class in *type*
-// position, so the instance is reached through an [AnnotT] wrapper
-// (`ClassT(AnnotT(InstanceT))`). [find_ctor] must unwrap that [AnnotT] —
+// position, so the instance is reached through a type variable
+// (`ClassT(OpenT)`). [find_ctor] must unwrap that [OpenT] —
 // otherwise the construct sig is dropped and the constraint check reports
 // "construct signature missing in statics of C".
 type FooClassParams = ConstructorParameters<Class<Foo>>;
@@ -288,7 +288,7 @@ declare const fci: FooClassInstance;
 fci.x as number; // OK
 fci as Foo; // OK
 
-// Same through a type alias (an extra [AnnotT] layer) — still unwrapped.
+// Same through a type alias.
 type FooAlias = Foo;
 type FooAliasParams = ConstructorParameters<Class<FooAlias>>;
 const fap1: FooAliasParams = [1, "s"]; // OK

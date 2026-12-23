@@ -1265,9 +1265,9 @@ fn make_ccx() -> ComponentT {
     }
 }
 
-/// Outcome of resolving a chain of `OpenT` / `AnnotT` wrappers on [`Context`].
+/// Outcome of resolving a chain of `OpenT` wrappers on [`Context`].
 pub enum FindResolved {
-    /// Reached a non-`OpenT` (and, when unwrapping annotations, non-`AnnotT`) type.
+    /// Reached a non-`OpenT` type.
     Type(Type),
     /// The `OpenT` chain looped back to an already-visited tvar (holds the existing `OpenT` `Type`).
     Cycle(Type),
@@ -3590,7 +3590,6 @@ impl<'a> Context<'a> {
     pub fn find_resolved_with<C, E>(
         mut cx: C,
         t_in: &Type,
-        unwrap_annot: bool,
         mut step_open: impl FnMut(&mut C, &type_::Tvar) -> Result<Option<Type>, E>,
     ) -> Result<FindResolved, E> {
         struct TvarCycleGuard {
@@ -3607,15 +3606,6 @@ impl<'a> Context<'a> {
                 Self {
                     inline,
                     len: 1,
-                    overflow: None,
-                }
-            }
-
-            #[inline]
-            fn new() -> Self {
-                Self {
-                    inline: [0i32; 8],
-                    len: 0,
                     overflow: None,
                 }
             }
@@ -3643,20 +3633,15 @@ impl<'a> Context<'a> {
             TypeInner::OpenT(tvar) => match step_open(&mut cx, tvar)? {
                 Some(next) => match &*next {
                     TypeInner::OpenT(_) => (next, TvarCycleGuard::with_first(tvar.id() as i32)),
-                    TypeInner::AnnotT(_, _, _) if unwrap_annot => {
-                        (next, TvarCycleGuard::with_first(tvar.id() as i32))
-                    }
                     _ => return Ok(FindResolved::Type(next)),
                 },
                 None => return Ok(FindResolved::Stopped(t_in.dupe())),
             },
-            TypeInner::AnnotT(_, t, _) if unwrap_annot => (t.dupe(), TvarCycleGuard::new()),
             _ => return Ok(FindResolved::Type(t_in.dupe())),
         };
 
         loop {
             match &*cur {
-                TypeInner::AnnotT(_, t, _) if unwrap_annot => cur = t.dupe(),
                 TypeInner::OpenT(tvar) => {
                     if !seen.insert(tvar.id() as i32) {
                         return Ok(FindResolved::Cycle(cur));
@@ -3672,7 +3657,7 @@ impl<'a> Context<'a> {
     }
 
     pub fn find_resolved_result(&mut self, t_in: &Type) -> FindResolved {
-        let Ok(res) = Self::find_resolved_with(self, t_in, true, |cx, tvar| {
+        let Ok(res) = Self::find_resolved_with(self, t_in, |cx, tvar| {
             Ok::<_, std::convert::Infallible>(Some(cx.resolve_tvar(tvar.id() as i32)))
         });
         res
@@ -3682,15 +3667,8 @@ impl<'a> Context<'a> {
         self.find_resolved_result(t_in).into_type()
     }
 
-    pub fn find_resolved_open_t(&mut self, t_in: &Type) -> FindResolved {
-        let Ok(res) = Self::find_resolved_with(self, t_in, false, |cx, tvar| {
-            Ok::<_, std::convert::Infallible>(Some(cx.resolve_tvar(tvar.id() as i32)))
-        });
-        res
-    }
-
     pub fn find_resolved_non_implicit(&mut self, t_in: &Type) -> FindResolved {
-        let Ok(res) = Self::find_resolved_with(self, t_in, false, |cx, tvar| {
+        let Ok(res) = Self::find_resolved_with(self, t_in, |cx, tvar| {
             Ok::<_, std::convert::Infallible>(
                 tvar.implicit_type_param()
                     .is_none()
@@ -3701,7 +3679,7 @@ impl<'a> Context<'a> {
     }
 
     pub fn find_resolved_without_forcing(&self, t_in: &Type) -> FindResolved {
-        let Ok(res) = Self::find_resolved_with(self, t_in, true, |cx, tvar| {
+        let Ok(res) = Self::find_resolved_with(self, t_in, |cx, tvar| {
             let next = match cx.find_constraints(tvar.id() as i32) {
                 type_::constraint::Constraints::Resolved(inner) => Some(inner.dupe()),
                 type_::constraint::Constraints::FullyResolved(s) => s.forced(),
@@ -3712,13 +3690,7 @@ impl<'a> Context<'a> {
     }
 
     pub fn try_find_resolved(&mut self, t_in: &Type) -> Result<FindResolved, JobError> {
-        Self::find_resolved_with(self, t_in, true, |cx, tvar| {
-            cx.try_resolve_tvar(tvar.id() as i32).map(Some)
-        })
-    }
-
-    pub fn try_find_resolved_open_t(&mut self, t_in: &Type) -> Result<FindResolved, JobError> {
-        Self::find_resolved_with(self, t_in, false, |cx, tvar| {
+        Self::find_resolved_with(self, t_in, |cx, tvar| {
             cx.try_resolve_tvar(tvar.id() as i32).map(Some)
         })
     }

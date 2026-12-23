@@ -784,10 +784,6 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
                 p(cx, t, true, &extra)
             }
         },
-        TypeInner::AnnotT(_, arg, use_desc) => {
-            let extra = format!("use_desc={}, {}", use_desc, kid(tvars, arg));
-            p(cx, t, true, &extra)
-        }
         TypeInner::NominalT { nominal_type, .. } => {
             let type_args_str: Vec<String> = nominal_type
                 .nominal_type_args

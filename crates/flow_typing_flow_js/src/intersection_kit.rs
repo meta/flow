@@ -381,13 +381,6 @@ impl std::hash::Hash for InterRepByPtr {
     }
 }
 
-fn unwrap_annot(mut t: &Type) -> &Type {
-    while let TypeInner::AnnotT(_, inner, _) = t.deref() {
-        t = inner;
-    }
-    t
-}
-
 /// The concrete types of each member, with the members of a member that is an intersection in
 /// its place. `None` when flattening the nested intersections loops.
 pub fn concretize_members<'cx, E>(
@@ -434,7 +427,7 @@ pub fn concretize_members<'cx, E>(
                 }
             }
             Step::Member(member, step_env) => {
-                let (next_env, guarded_type_app) = match unwrap_annot(&member).deref() {
+                let (next_env, guarded_type_app) = match member.deref() {
                     TypeInner::TypeAppT(deref!(TypeAppTData { type_, targs, .. })) => {
                         let Some(next_env) = type_app_expansion::push_unless_loop(
                             cx,

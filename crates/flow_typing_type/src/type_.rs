@@ -462,48 +462,6 @@ pub enum TypeInner {
         kind: StringMappingKind,
         arg: Type,
     },
-    /// annotations
-    /// A type that annotates a storage location performs two functions:
-    ///
-    /// - it constrains the types of values stored into the location
-    ///
-    /// - it masks the actual type of values retrieved from the location, giving
-    ///   instead a pro forma type which all such values are considered as having.
-    ///
-    /// In the former role, the annotated type behaves as an upper bound
-    /// interacting with inflowing lower bounds - these interactions may
-    /// occur e.g. as a result of values being stored to type-annotated
-    /// variables, or arguments flowing to type-annotated parameters.
-    ///
-    /// In the latter role, the annotated type behaves as a lower bound,
-    /// flowing to sites where values stored in the annotated location are
-    /// used (such as users of a variable, or users of a parameter within
-    /// a function body).
-    ///
-    /// When a type annotation resolves immediately to a concrete type
-    /// (say, number = NumT or string = StrT), this single type would
-    /// suffice to perform both roles. However, when an annotation has
-    /// not yet been resolved, we can't simply use a type variable as a
-    /// placeholder as we can elsewhere.
-    ///
-    /// TL;DR type variables are conductors; annotated types are insulators. :)
-    ///
-    /// For an annotated type, we must collect incoming lower bounds and
-    /// downstream upper bounds without allowing them to interact with each
-    /// other. If we did, the annotation would be "translucent", leaking
-    /// type information about incoming values - failing to perform the
-    /// second of the two roles noted above.
-    ///
-    /// We accomplish the insulation by wrapping a tvar with AnnotT, and using a
-    /// "slingshot" trick to grab lowers bounds, wait for the wrapped tvar to
-    /// resolve to a type, then release the lower bounds to the resolved
-    /// type. Meanwhile, the tvar itself flows to its upper bounds as usual.
-    ///
-    /// Note on usage: AnnotT can be used as a general wrapper for tvars as long
-    /// as the wrapped tvars are 0->1. If instead the possible types of a
-    /// wrapped tvar are T1 and T2, then the current rules would flow T1 | T2 to
-    /// upper bounds, and would flow lower bounds to T1 & T2.
-    AnnotT(Reason, Type, bool),
     /// Nominal type aliases. The nominal_type.nominal_id is its unique id, nominal_type.underlying_t is
     /// the underlying type, which we only allow access to when inside the file the opaque type
     /// was defined, and nominal_type.super_t is the super type, which we use when a NominalT is
@@ -6691,7 +6649,7 @@ impl ValueConcretizeOptions {
 /// Types fall into four conceptual layers:
 /// 1. Base types (primitives, objects, instances, arrays, functions, classes, components, prototypes,
 ///    template literals, renders): never coerced by `__flow_impl`; callers use shared view helpers.
-/// 2. Always-concretized indirections (`OpenT`, `AnnotT`, `NullProtoT`).
+/// 2. Always-concretized indirections (`OpenT`, `NullProtoT`).
 /// 3. Almost-always-concretized indirections (`EvalT`, `TypeAppT`/`ThisTypeAppT`, `NamespaceT`,
 ///    local opaques, `KeysT`), controlled by the four peel levels below.
 /// 4. Case-by-case structural types (`UnionT`, `IntersectionT`, `GenericT`/`NominalT`, `PolyT`/
@@ -12213,7 +12171,6 @@ pub enum ConstFoldTypeKind {
     Keys,
     TemplateLiteral,
     StringMapping(StringMappingKind),
-    Annot,
     Nominal(nominal::Id),
     NominalStuckGenericMappedObj,
     Namespace,
@@ -12926,7 +12883,6 @@ pub fn string_of_ctor(t: &Type) -> &'static str {
         TypeInner::AnyT(_, AnySource::AnyError(_)) => "AnyT (error)",
         TypeInner::AnyT(_, AnySource::Unsound(_)) => "AnyT (unsound)",
         TypeInner::AnyT(_, AnySource::Untyped) => "AnyT (untyped)",
-        TypeInner::AnnotT(_, _, _) => "AnnotT",
         TypeInner::DefT(_, def) => string_of_def_ctor(def),
         TypeInner::EvalT { .. } => "EvalT",
         TypeInner::FunProtoT(_) => "FunProtoT",

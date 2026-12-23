@@ -759,39 +759,6 @@ fn __unify_inner<'cx>(
                 )?;
             }
         }
-        (TypeInner::AnnotT(_, inner_t1, _), TypeInner::AnnotT(_, inner_t2, _))
-            if let (TypeInner::OpenT(tvar1), TypeInner::OpenT(tvar2)) =
-                (inner_t1.deref(), inner_t2.deref()) =>
-        {
-            let id1 = tvar1.id() as i32;
-            let id2 = tvar2.id() as i32;
-
-            // It is tempting to unify the tvars here, but that would be problematic. These tvars should
-            // eventually resolve to the type definitions that these annotations reference. By unifying
-            // them, we might accidentally resolve one of the tvars to the type definition of the other,
-            // which would lead to confusing behavior.
-            //
-            // Can we unify these types? Tempting, again, but annotations can refer to recursive type
-            // definitions, and we might get into an infinite loop (which could perhaps be avoided by
-            // a unification cache, but we'd rather not cache if we can get away with it).
-            //
-            // The alternative is to do naive unification, but we must be careful. In particular, it
-            // could cause confusing errors: recall that the naive unification of annotations goes
-            // through repositioning over these types.
-            //
-            // But if we simulate the same repositioning here, we won't really save anything. For
-            // example, these types could be essentially the same union, and repositioning them would
-            // introduce differences in their representations that would kill other
-            // optimizations. Thus, we focus on the special case where these types have the same
-            // reason, and then do naive unification.
-            let rt1 = cx.resolve_tvar(id1);
-            let rt2 = cx.resolve_tvar(id2);
-            if reason_of_t(&rt1).concretize_equal(reason_of_t(&rt2), cx.aloc_tables()) {
-                naive_unify(cx, env, trace, use_op, &rt1, &rt2)?;
-            } else {
-                naive_unify(cx, env, trace, use_op, t1, t2)?;
-            }
-        }
         _ => {
             // `IgnoreLiteralIndexerKeys` only drops index signatures from the type it wraps, so the
             // type it evaluates to is unified in its place.

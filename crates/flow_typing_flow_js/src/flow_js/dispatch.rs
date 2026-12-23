@@ -9720,9 +9720,9 @@ fn __flow_impl<'cx>(
             collector.add_including_empty(l.dupe());
         }
 
-        // A union or an annotation reached again in the same concretization, such as a shared alias
-        // in the members of a union, adds nothing: its first concretization collected all it gives.
-        (UnionT(..) | AnnotT(..), ConcretizeTData { seen, .. }) if !seen.insert_shared(l) => {}
+        // A union reached again in the same concretization, such as a shared alias in the members
+        // of a union, adds nothing: its first concretization collected all it gives.
+        (UnionT(..), ConcretizeTData { seen, .. }) if !seen.insert_shared(l) => {}
         // Some callers handle unions before raw splitting.
         (
             UnionT(..),
@@ -9778,40 +9778,6 @@ fn __flow_impl<'cx>(
             },
         ) => {
             flow_all_in_union(cx, env, trace, urep, u)?;
-        }
-        (AnnotT(_, t, _), data) => {
-            if matches!(
-                data.kind,
-                ConcretizationKind::ShallowInspection
-                    | ConcretizationKind::Value(ValueConcretizeOptions {
-                        preserve_cycles: true,
-                        ..
-                    })
-            ) && env.is_reaching_collector(&data.collector)
-                && let OpenT(tvar) = t.deref()
-            {
-                if env.is_tvar_active(tvar.id() as i32) {
-                    if data.collector.add_if_new(l.dupe()) {
-                        env.add_reached_type(&data.collector, l.dupe(), trace, u.use_op.dupe());
-                    }
-                    return Ok(None);
-                }
-                return Ok(Some(TailCall::RecFlow(
-                    t.dupe(),
-                    None,
-                    DepthTrace::rec_trace(trace),
-                )));
-            }
-            let t = if visitor.should_evaluate(l) {
-                helpers::eval_top_level_eval_t(cx, env, trace, Some(&data.seen), false, t.dupe())?
-            } else {
-                t.dupe()
-            };
-            return Ok(Some(TailCall::RecFlow(
-                t,
-                None,
-                DepthTrace::rec_trace(trace),
-            )));
         }
         // ******************
         // * optional types *

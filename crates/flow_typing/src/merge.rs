@@ -226,9 +226,6 @@ fn detect_sketchy_null_checks<'cx>(
                 t: &Type,
             ) -> Result<ALocMap<ExistsCheck>, JobError> {
                 match t.deref() {
-                    TypeInner::AnnotT(_, t, _) => {
-                        make_checks(cx, seen_tvars, seen_unions, cur_checks, loc, t)
-                    }
                     TypeInner::OpenT(tvar) => {
                         let id = tvar.id() as i32;
                         if !seen_tvars.insert(id) {
@@ -479,7 +476,6 @@ fn try_eval_concrete_type_truthyness<'cx>(cx: &mut Context<'cx>, t: &Type) -> Tr
         | TypeInner::EvalT { .. }
         | TypeInner::TypeAppT(..)
         | TypeInner::GenericT(..)
-        | TypeInner::AnnotT(_, _, _)
         | TypeInner::UnionT(_, _) => TruthynessResult::ConstCondUnconcretized,
         TypeInner::DefT(reason, def_t) => match def_t.deref() {
             DefTInner::NumGeneralT(literal) => match literal {
@@ -1883,9 +1879,6 @@ fn check_spread_prop_keys<'cx>(
                 }
                 let t = cx.resolve_tvar(id);
                 find_key_prop(cx, seen_tvars, seen_composites, seen_eval, spread, &t)?;
-            }
-            TypeInner::AnnotT(_, t, _) => {
-                find_key_prop(cx, seen_tvars, seen_composites, seen_eval, spread, t)?
             }
             TypeInner::EvalT {
                 type_,

@@ -866,7 +866,7 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, ()>
             | TypeInner::IntersectionT(..)
             | TypeInner::UnionT(..) => type_mapper::type_default(self, cx, map_cx, t),
             // Stop here cause we need the precision
-            TypeInner::AnnotT(..) | TypeInner::KeysT(..) => t,
+            TypeInner::KeysT(..) => t,
             // Stop cause there's nothing interesting
             TypeInner::FunProtoT(_)
             | TypeInner::ObjProtoT(_)

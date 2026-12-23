@@ -464,7 +464,7 @@ pick('getfoo') as 'bar'; // ERROR
 
 // --- Concretization through indirected types ---
 // The syntactic `extract_strings` walks UnionT/GenericT only. The concretized
-// variant calls into Flow_js to resolve EvalT, KeysT, OpenT, AnnotT, TypeAppT
+// variant calls into Flow_js to resolve EvalT, KeysT, OpenT, TypeAppT
 // before extracting, enabling enumeration through these layers.
 
 // KeysT inside a template — self-referential type with `keyof R`.

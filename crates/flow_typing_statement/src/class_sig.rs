@@ -2012,7 +2012,7 @@ fn check_abstract_obligations<'cx, C: crate::func_params_intf::Config>(
 // a sentinel placeholder. In any of those cases [override] on a member
 // is nonsensical (no member to inherit from).
 //
-// Wrappers ([AnnotT], [OpaqueT], [UnionT], [TypeAppT], [EvalT], [OpenT]
+// Wrappers ([OpaqueT], [UnionT], [TypeAppT], [EvalT], [OpenT]
 // tvars, ...) are concretized first so that, e.g., [extends OpaqueAlias]
 // where the alias resolves to [ObjProtoT] is correctly classified as
 // "no real extends" instead of leaking into the not-inherited check's
@@ -2060,9 +2060,9 @@ fn mk_inherited_side_state() -> InheritedSideState {
 // - instance: [own_props] + [proto_props] (public namespace; private
 //   members live in separate slots that are not crossed here);
 // - static: the [static] slot, concretized through wrappers
-//   ([AnnotT], [EvalT], [OpenT], [IntersectionT], ...) before reading
+//   ([EvalT], [OpenT], [IntersectionT], ...) before reading
 //   the prop map. Without that concretization, cross-module inheritance
-//   (which commonly wraps the static slot in [AnnotT]) would silently
+//   (which commonly wraps the static slot in an [OpenT]) would silently
 //   drop the ancestor's static members.
 // First-write wins for both sides — closest ancestor's loc/owner/
 // abstract bit is recorded. Returns the per-side state plus the

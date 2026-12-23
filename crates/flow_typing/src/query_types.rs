@@ -590,7 +590,7 @@ fn try_find_resolved_open_t_preserving_alias<'cx>(
     cx: &mut Context<'cx>,
     t: &Type,
 ) -> Result<flow_typing_context::FindResolved, JobError> {
-    Context::find_resolved_with(cx, t, false, |cx, tvar| {
+    Context::find_resolved_with(cx, t, |cx, tvar| {
         if matches!(
             tvar.reason().desc(false),
             Some(VirtualReasonDesc::RTypeAlias(data)) if data.1.is_some()

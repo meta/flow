@@ -198,7 +198,7 @@ impl From<JobError> for Error {
 }
 
 // Utility that determines the next immediate concrete constructor, ie. reads
-// through OpenTs and AnnotTs. This is useful in determining, for example, the
+// through OpenTs. This is useful in determining, for example, the
 // toplevel cosntructor and adjusting the logic accordingly.
 pub mod lookahead {
     use std::collections::HashSet;
@@ -243,7 +243,6 @@ pub mod lookahead {
                     }
                     Ok(())
                 }
-                TypeInner::AnnotT(_, inner_t, _) => loop_(cx, acc, seen, inner_t),
                 _ => {
                     acc.push(t.dupe());
                     Ok(())
@@ -1293,10 +1292,7 @@ mod type_converter {
         let mut cur_id = start_id;
         let mut visited = HashSet::new();
         while visited.insert(cur_id) {
-            let mut t = env.cx.resolve_tvar(cur_id);
-            while let TypeInner::AnnotT(_, inner, _) = t.deref() {
-                t = inner.dupe();
-            }
+            let t = env.cx.resolve_tvar(cur_id);
             match t.deref() {
                 TypeInner::NamespaceT(ns) => return Ok(Some(namespace_typeof(env, ns)?)),
                 TypeInner::OpenT(tvar) => cur_id = tvar.id() as i32,
@@ -1393,7 +1389,6 @@ mod type_converter {
             TypeInner::OpenT(tvar) => constraint_node::<I>(env, state, id, tvar.id() as i32),
             TypeInner::PlaceholderT(_) => Ok(Arc::new(ty::Ty::Any(ty::AnyKind::Placeholder))),
             TypeInner::GenericT(generic) => generic_t::<I>(env, state, generic, t),
-            TypeInner::AnnotT(_, inner_t, _) => type__::<I>(env, state, id, inner_t),
             TypeInner::AnyT(reason, kind) => Ok(Arc::new(ty::Ty::Any(any_t(reason, kind)))),
             TypeInner::EvalT {
                 type_,
@@ -5859,18 +5854,6 @@ mod expand_members {
                 env.seen_tvar_ids = old_seen_tvar_ids;
                 result
             }
-            TypeInner::AnnotT(_, inner_t, _) => expand_type_heritage_no_targs::<I>(
-                env,
-                state,
-                inherited,
-                source,
-                imode,
-                force_instance,
-                allowed_prop_names,
-                reason,
-                strictness_kind,
-                inner_t,
-            ),
             TypeInner::NamespaceT(ns) => {
                 if flow_typing_flow_common::flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol) {
                     let union = flow_typing_flow_common::flow_js_utils::ts_enum_member_union(
@@ -6012,17 +5995,6 @@ mod expand_members {
                 env.seen_tvar_ids = old_seen_tvar_ids;
                 result
             }
-            TypeInner::AnnotT(_, inner_t, _) => type__::<I>(
-                env,
-                state,
-                None,
-                inherited,
-                source,
-                imode,
-                force_instance,
-                allowed_prop_names,
-                inner_t,
-            ),
             TypeInner::ThisTypeAppT(
                 deref!(ThisTypeAppTData {
                     reason,
@@ -6537,7 +6509,6 @@ mod expand_literal_union {
                 env.seen_tvar_ids = old_seen_tvar_ids;
                 result
             }
-            TypeInner::AnnotT(_, inner_t, _) => type__::<I>(env, state, id, inner_t),
             TypeInner::UnionT(_, rep) => {
                 let types: Vec<Type> = rep.members_iter().map(|t| t.dupe()).collect();
                 let max_type_size = env.max_type_size();

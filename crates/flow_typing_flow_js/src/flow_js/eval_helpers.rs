@@ -244,33 +244,15 @@ fn evaluate_type_destructor_<'cx>(
     d: &Destructor,
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    // As an optimization, unwrap resolved tvars so that they are only evaluated
-    // once to an annotation instead of a tvar that gets a bound on both sides.
+    // As an optimization, unwrap resolved tvars so that what they stand for is only evaluated
+    // once.
     let t = super::helpers::drop_resolved(cx, t);
-    let (reason, operand) = match t.deref() {
-        TypeInner::EvalT { .. } => (reason, t.dupe()),
-        TypeInner::GenericT(
-            deref!(GenericTData {
-                bound,
-                reason: g_reason,
-                name,
-                id,
-                no_infer,
-            }),
-        ) if let TypeInner::AnnotT(_, inner_t, _) = bound.deref() => {
-            let generic_t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
-                reason: g_reason.dupe(),
-                name: name.dupe(),
-                id: id.clone(),
-                bound: inner_t.dupe(),
-                no_infer: *no_infer,
-            })));
-            (g_reason, generic_t)
+    match t.deref() {
+        TypeInner::EvalT { .. } => {
+            eval_destructor_on_possible_types(cx, env, trace, use_op, reason, &t, d, tout)
         }
-        TypeInner::AnnotT(_, inner_t, _) => (reason, inner_t.dupe()),
-        _ => return eval_destructor(cx, env, trace, use_op, reason, &t, d, tout),
-    };
-    eval_destructor_on_possible_types(cx, env, trace, use_op, reason, &operand, d, tout)
+        _ => eval_destructor(cx, env, trace, use_op, reason, &t, d, tout),
+    }
 }
 
 /// Evaluates `d` on each possible type of `t`. Inlined, as nested evaluations recurse through the
@@ -1763,8 +1745,7 @@ fn eval_destructor_inner<'cx>(
             eval_destructor(cx, env, trace, use_op, reason, inner_t, d, tout)
         }
         // Specialize TypeAppTs before evaluating them so that we can handle special
-        // cases. Like the union case below. mk_typeapp_instance will return an AnnotT
-        // which will be fully resolved using the AnnotT case above.
+        // cases. Like the union case below.
         (
             TypeInner::GenericT(
                 deref!(GenericTData {
@@ -1920,42 +1901,6 @@ fn eval_destructor_inner<'cx>(
                 reason.dupe(),
                 members,
             )
-        }
-        (TypeInner::AnnotT(_, inner_t, _), _) => {
-            let destructor = TypeDestructorT::new(TypeDestructorTInner(
-                use_op.dupe(),
-                reason.dupe(),
-                Rc::new(d.clone()),
-            ));
-            let eval_t = flow_cache::eval::id(cx, inner_t.dupe(), destructor);
-            add_lower_bounds(cx, env, trace, &eval_t, tout)
-        }
-        (
-            TypeInner::GenericT(
-                deref!(GenericTData {
-                    bound,
-                    reason: r,
-                    id: g_id,
-                    name,
-                    no_infer,
-                }),
-            ),
-            _,
-        ) if let TypeInner::AnnotT(_, inner_t, _) = bound.deref() => {
-            let destructor = TypeDestructorT::new(TypeDestructorTInner(
-                use_op.dupe(),
-                reason.dupe(),
-                Rc::new(d.clone()),
-            ));
-            let generic_t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
-                reason: r.dupe(),
-                id: g_id.clone(),
-                name: name.dupe(),
-                bound: inner_t.dupe(),
-                no_infer: *no_infer,
-            })));
-            let eval_t = flow_cache::eval::id(cx, generic_t, destructor);
-            add_lower_bounds(cx, env, trace, &eval_t, tout)
         }
         _ => {
             match d {
@@ -2521,11 +2466,7 @@ fn eval_optional_indexed_access<'cx>(
 }
 
 fn element_type_fallback_loc(use_op: &UseOp, reason: &Reason, index_type: &Type) -> Option<ALoc> {
-    let mut cur = index_type;
-    while let TypeInner::AnnotT(_, inner, _) = cur.deref() {
-        cur = inner;
-    }
-    if let TypeInner::OpenT(tvar) = cur.deref() {
+    if let TypeInner::OpenT(tvar) = index_type.deref() {
         if let Some(implicit) = tvar.implicit_type_param() {
             return implicit.targ_loc.dupe();
         }
@@ -2535,9 +2476,6 @@ fn element_type_fallback_loc(use_op: &UseOp, reason: &Reason, index_type: &Type)
         ) {
             return Some(tvar.reason().loc().dupe());
         }
-    }
-    if let TypeInner::AnnotT(r, _, _) = index_type.deref() {
-        return Some(r.loc().dupe());
     }
     let mut cur_op = use_op;
     loop {

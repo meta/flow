@@ -770,13 +770,6 @@ fn type_to_json_uncached<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, t: &Type
         TypeInner::KeysT(_, t) => {
             json_with_type("Keys", vec![("type", type_to_json(cx, depth - 1, t))])
         }
-        TypeInner::AnnotT(_, t, use_desc) => json_with_type(
-            "Annot",
-            vec![
-                ("type", type_to_json(cx, depth - 1, t)),
-                ("use_desc", Json::Bool(*use_desc)),
-            ],
-        ),
         TypeInner::NominalT {
             reason: _,
             nominal_type,

@@ -367,12 +367,12 @@ fn tag_of_t_rec<'cx>(
                 None => TagOutcome::Unknown,
             })
         }
-        TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
+        TypeInner::OpenT(_) => {
             let mut inline = [0i32; 8];
             let mut inline_len = 0usize;
             let mut overflow: Option<Vec<i32>> = None;
             let mut active_hit_id = None;
-            let Ok(res) = Context::find_resolved_with(&mut *cx, t, true, |cx, tvar| {
+            let Ok(res) = Context::find_resolved_with(&mut *cx, t, |cx, tvar| {
                 let id = tvar.id() as i32;
                 if env.is_tvar_active(id) {
                     active_hit_id = Some(id);
@@ -435,10 +435,8 @@ fn tag_of_t_rec<'cx>(
             if trace.depth() >= cx.recursion_limit() as u32 {
                 return Ok(TagOutcome::DepthCutOff);
             }
-            if !matches!(
-                inner.deref(),
-                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
-            ) && !flow_js_utils::is_recursive_inspection_target(inner)
+            if !matches!(inner.deref(), TypeInner::OpenT(_))
+                && !flow_js_utils::is_recursive_inspection_target(inner)
             {
                 return tag_of_t_rec(cx, env, trace, inner, memo);
             }
@@ -602,7 +600,7 @@ pub fn tag_of_t<'cx>(
     Ok(tag_of_t_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)?.into_option())
 }
 
-/// Whether following the `OpenT`/`AnnotT` chain from `t` hits a tvar already active on
+/// Whether following the `OpenT` chain from `t` hits a tvar already active on
 /// `caller_env` (whose resolution lives outside this walk and could contain `any`), rather than
 /// closing an internal cycle or unresolved self-loop.
 fn hits_caller_active_tvar<'cx>(
@@ -612,7 +610,7 @@ fn hits_caller_active_tvar<'cx>(
     t: &Type,
 ) -> bool {
     let mut hit_caller = false;
-    let Ok(_) = Context::find_resolved_with(cx, t, true, |cx, tvar| {
+    let Ok(_) = Context::find_resolved_with(cx, t, |cx, tvar| {
         let id = tvar.id() as i32;
         if caller_env.is_tvar_active(id) {
             hit_caller = true;
@@ -637,29 +635,25 @@ fn contains_any_or_placeholder<'cx>(
 ) -> Result<bool, JobError> {
     match t.deref() {
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(true),
-        TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
-            match flow_js_utils::find_resolved_with_env(cx, env, t) {
-                Some((resolved, next_env)) => contains_any_or_placeholder(
-                    cx,
-                    caller_env,
-                    next_env.as_ref().unwrap_or(env),
-                    trace,
-                    &resolved,
-                    unwrap_generics,
-                    seen_safe_unions,
-                ),
-                None => Ok(hits_caller_active_tvar(cx, caller_env, env, t)),
-            }
-        }
+        TypeInner::OpenT(_) => match flow_js_utils::find_resolved_with_env(cx, env, t) {
+            Some((resolved, next_env)) => contains_any_or_placeholder(
+                cx,
+                caller_env,
+                next_env.as_ref().unwrap_or(env),
+                trace,
+                &resolved,
+                unwrap_generics,
+                seen_safe_unions,
+            ),
+            None => Ok(hits_caller_active_tvar(cx, caller_env, env, t)),
+        },
         TypeInner::GenericT(g) if unwrap_generics => {
             let trace = DepthTrace::rec_trace(trace);
             if trace.depth() >= cx.recursion_limit() as u32 {
                 return Ok(true);
             }
-            if !matches!(
-                g.bound.deref(),
-                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
-            ) && !flow_js_utils::is_recursive_inspection_target(&g.bound)
+            if !matches!(g.bound.deref(), TypeInner::OpenT(_))
+                && !flow_js_utils::is_recursive_inspection_target(&g.bound)
             {
                 return contains_any_or_placeholder(
                     cx,
@@ -772,28 +766,24 @@ fn flatten_intersection_members<'cx>(
     state: &mut FlattenState,
 ) -> Result<bool, JobError> {
     match t.deref() {
-        TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
-            match flow_js_utils::find_resolved_with_env(cx, env, t) {
-                Some((resolved, next_env)) => flatten_intersection_members(
-                    cx,
-                    caller_env,
-                    next_env.as_ref().unwrap_or(env),
-                    trace,
-                    &resolved,
-                    state,
-                ),
-                None => Ok(!hits_caller_active_tvar(cx, caller_env, env, t)),
-            }
-        }
+        TypeInner::OpenT(_) => match flow_js_utils::find_resolved_with_env(cx, env, t) {
+            Some((resolved, next_env)) => flatten_intersection_members(
+                cx,
+                caller_env,
+                next_env.as_ref().unwrap_or(env),
+                trace,
+                &resolved,
+                state,
+            ),
+            None => Ok(!hits_caller_active_tvar(cx, caller_env, env, t)),
+        },
         TypeInner::GenericT(g) if state.unwrap_generics => {
             let trace = DepthTrace::rec_trace(trace);
             if trace.depth() >= cx.recursion_limit() as u32 {
                 return Ok(false);
             }
-            if !matches!(
-                g.bound.deref(),
-                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
-            ) && !flow_js_utils::is_recursive_inspection_target(&g.bound)
+            if !matches!(g.bound.deref(), TypeInner::OpenT(_))
+                && !flow_js_utils::is_recursive_inspection_target(&g.bound)
             {
                 return flatten_intersection_members(cx, caller_env, env, trace, &g.bound, state);
             }
@@ -826,10 +816,8 @@ fn flatten_intersection_members<'cx>(
             if trace.depth() >= cx.recursion_limit() as u32 {
                 return Ok(false);
             }
-            if !matches!(
-                inner.deref(),
-                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
-            ) && !flow_js_utils::is_recursive_inspection_target(inner)
+            if !matches!(inner.deref(), TypeInner::OpenT(_))
+                && !flow_js_utils::is_recursive_inspection_target(inner)
             {
                 return flatten_intersection_members(cx, caller_env, env, trace, inner, state);
             }

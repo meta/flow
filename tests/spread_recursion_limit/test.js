@@ -176,7 +176,7 @@ type Loop = {...Loop};
 type LoopWithSibling = {...LoopWithSibling, ...React.PropsOf<P1>};
 
 // Spread of a wide union of annotated evaluated object aliases (`Readonly<{...}>`)
-// evaluates top-level `EvalT`s on `AnnotT` without extra `Resolve::List` depth.
+// evaluates top-level `EvalT`s without extra `Resolve::List` depth.
 type CommonCol<K> = Readonly<{key: K, sortable?: boolean}>;
 type ColA<K> = Readonly<{...CommonCol<K>, kind: 'a'}>;
 type ColB<K> = Readonly<{...CommonCol<K>, kind: 'b'}>;

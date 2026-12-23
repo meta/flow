@@ -195,7 +195,7 @@ fn can_be_empty_string(t: &Type) -> bool {
 
 // Concretizing variant. When [possible_concrete_types_for_inspection] is
 //    provided, resolve indirection (`EvalT` for indexed/property access, `OpenT`,
-//    `AnnotT`, `TypeAppT`, ...) before applying the syntactic predicate, so that
+//    `TypeAppT`, ...) before applying the syntactic predicate, so that
 //    e.g. `['Hello'][0]` is recognized as the non-empty literal it is rather than
 //    falling through to the conservative `true` fallback. Without it (e.g. from
 //    `type_sig_merge`, which deliberately blocks Flow_js), the syntactic check
@@ -220,7 +220,7 @@ fn can_be_empty_string_concretized(
 //    dependency on a generic / `string` / unresolved EvalT / etc. is preserved
 //    through substitution and surfaces in subtyping. The subtyping rule for
 //    `_ <: StringMappingT` concretizes `arg` lazily before checking, which is
-//    where opaque shapes (EvalT for indexed/property access, OpenT, AnnotT)
+//    where opaque shapes (EvalT for indexed/property access, OpenT)
 //    get a chance to reduce to a literal.
 pub fn resolve<'cx>(
     possible_concrete_types_for_inspection: Option<&PossibleConcreteTypesForInspection<'_>>,

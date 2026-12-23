@@ -178,8 +178,7 @@ impl CoverageVisitor {
             TypeInner::OpenT(tvar) => self.tvar(cx, tvar.id()),
             TypeInner::EvalT { type_, id, .. } => self.eval_t(cx, type_, id),
             // Non-concrete (fallthrough) constructors
-            TypeInner::AnnotT(_, t, _)
-            | TypeInner::TypeAppT(deref!(TypeAppTData { type_: t, .. }))
+            TypeInner::TypeAppT(deref!(TypeAppTData { type_: t, .. }))
             | TypeInner::GenericT(deref!(GenericTData { bound: t, .. }))
             | TypeInner::ThisTypeAppT(deref!(ThisTypeAppTData { this_t: t, .. })) => {
                 self.type_(cx, t)

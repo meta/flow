@@ -380,10 +380,8 @@ fn filter_opaque<'cx>(
                         memo: &mut FilterMemo|
      -> Result<Option<FilterResult>, JobError> {
         if skip_bound_guard
-            || (!matches!(
-                inner.deref(),
-                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
-            ) && !flow_js_utils::is_recursive_inspection_target(&inner))
+            || (!matches!(inner.deref(), TypeInner::OpenT(_))
+                && !flow_js_utils::is_recursive_inspection_target(&inner))
         {
             return filter_fn(cx, env, trace, inner, memo).map(Some);
         }

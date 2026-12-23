@@ -223,7 +223,7 @@ fn newly_direct<'a>(
 /// The type that `t` stands for through the tvars it is resolved to, or `None` if it is a tvar not
 /// resolved yet, or resolved only to itself, which says nothing about a marker.
 fn through_tvars<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
-    match cx.find_resolved_open_t(t) {
+    match cx.find_resolved_result(t) {
         flow_typing_context::FindResolved::Type(resolved) => Some(resolved),
         flow_typing_context::FindResolved::Cycle(_)
         | flow_typing_context::FindResolved::Stopped(_) => None,
@@ -1030,8 +1030,7 @@ impl<'cx> flow_js::Concretizer<'cx> for Walker<'_> {
     fn should_evaluate(&self, head: &Type) -> bool {
         // Follow indirections one step at a time so each destructor is checked before
         // evaluation can replace a marker with its bound.
-        !matches!(head.deref(), TypeInner::OpenT(_) | TypeInner::AnnotT(..))
-            && !self.reaches_marker(head)
+        !matches!(head.deref(), TypeInner::OpenT(_)) && !self.reaches_marker(head)
     }
 }
 
@@ -1528,19 +1527,9 @@ impl<'e> Walker<'e> {
         }
     }
 
-    /// Follows tvars and annotations to the type they stand for.
+    /// Follows tvars to the type they stand for.
     fn resolve<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
         cx.find_resolved(t)
-    }
-
-    /// `t` resolved as a lower bound: as in subtyping, an annotation repositions the object,
-    /// function, class or other definition it stands for, which flows out of the annotated site.
-    fn resolve_lower<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
-        let first = cx.find_resolved_open_t(t).into_type();
-        let TypeInner::AnnotT(_r, inner, _use_desc) = first.deref() else {
-            return first;
-        };
-        cx.find_resolved(inner)
     }
 
     /// Walks a position of the given variance. An invariant one is unified, as subtyping does.
@@ -1794,7 +1783,7 @@ impl<'e> Walker<'e> {
         l: &Type,
         u: &Type,
     ) -> Result<(), FlowJsException> {
-        let l = self.resolve_lower(cx, l);
+        let l = self.resolve(cx, l);
         let l = self.normalize(cx, &l);
         // A this-abstracted instance above is walked unfixed: `this` within it, a type parameter
         // no marker stands for, gives no evidence where fixing would make it the instance again.

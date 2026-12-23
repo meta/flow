@@ -193,9 +193,6 @@ pub fn check_ref_use<'a>(
                 .members_iter()
                 .flat_map(|t| recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, t))
                 .collect(),
-            TypeInner::AnnotT(_, inner_t, _) => {
-                recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, inner_t)
-            }
             TypeInner::TypeAppT(deref!(TypeAppTData { type_: inner_t, .. })) => {
                 recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, inner_t)
             }
@@ -449,7 +446,6 @@ fn hook_callee<'a>(cx: &mut Context<'a>, t: Type) -> HookResult {
                     inv_merge(recur_id(cx, seen, evals, hit_cycle, t), acc)
                 })
             }
-            TypeInner::AnnotT(_, inner_t, _) => recur_id(cx, seen, evals, hit_cycle, inner_t),
             TypeInner::TypeAppT(deref!(TypeAppTData { type_: inner_t, .. })) => {
                 recur_id(cx, seen, evals, hit_cycle, inner_t)
             }

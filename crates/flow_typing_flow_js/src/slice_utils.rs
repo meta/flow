@@ -626,7 +626,7 @@ pub(crate) fn matching_dicts_for_name<'a>(
         .filter(|d| flow_js_utils::annot_key_subtype(&key_t, &d.key))
         .collect();
     if matching.is_empty() {
-        // Fall back to conservative overlap so unresolved key wrappers (`OpenT`/`AnnotT`/`EvalT`)
+        // Fall back to conservative overlap so unresolved key wrappers (`OpenT`/`EvalT`)
         // are not dropped while genuinely disjoint indexers (e.g. `[number]` for `"foo"`) are still
         // skipped.
         matching = dicts

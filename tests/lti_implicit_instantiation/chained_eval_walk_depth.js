@@ -56,7 +56,7 @@ const u = inferFromUpper((_x: Chain35<{readonly v: number}>) => {});
 u as number; // ok
 u as empty; // error: number ~> empty
 
-// Deep (>16) acyclic `AnnotT`/`OpenT` alias chain resolved without truncation.
+// Deep (>16) acyclic alias chain resolved without truncation.
 type A0 = {readonly v: string};
 type A1 = A0; type A2 = A1; type A3 = A2; type A4 = A3; type A5 = A4;
 type A6 = A5; type A7 = A6; type A8 = A7; type A9 = A8; type A10 = A9;

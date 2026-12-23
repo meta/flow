@@ -113,9 +113,6 @@ fn flatten_into_with_loc<'cx>(
                 flatten_into_with_loc(cx, seen, resolved, loc, out);
             }
         }
-        TypeInner::AnnotT(_, inner_t, _) => {
-            flatten_into_with_loc(cx, seen, inner_t.dupe(), loc, out)
-        }
         TypeInner::UnionT(r, rep) => {
             let use_inner = loc.is_some_and(|l| rep.branch_locs().is_some() && r.loc() == l);
             for (inner, inner_loc) in rep.members_with_branch_locs() {
@@ -542,14 +539,6 @@ pub fn type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                     kind: *kind,
                     arg: arg_prime,
                 })
-            }
-        }
-        TypeInner::AnnotT(r, inner_t, use_desc) => {
-            let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
-            if inner_t_prime.ptr_eq(inner_t) {
-                t
-            } else {
-                Type::new(TypeInner::AnnotT(r.dupe(), inner_t_prime, *use_desc))
             }
         }
         TypeInner::NominalT {

@@ -175,7 +175,6 @@ pub fn implied_constraint_key(
 ) -> Option<ImpliedConstraintKey> {
     use flow_typing_type::type_::Destructor;
     match t.deref() {
-        TypeInner::AnnotT(_, inner, _) => implied_constraint_key(inner, distributive_tparams),
         TypeInner::GenericT(g) => {
             if distributive_tparams.is_some_and(|set| set.contains(&g.id)) {
                 unwrap_distributive_bound(&g.bound, distributive_tparams)
@@ -211,7 +210,6 @@ fn implied_index_key(
     distributive_tparams: Option<&FlowOrdSet<GenericId>>,
 ) -> Option<ImpliedIndexKey> {
     match t.deref() {
-        TypeInner::AnnotT(_, inner, _) => implied_index_key(inner, distributive_tparams),
         TypeInner::DefT(_, d) => match d.deref() {
             DefTInner::SingletonStrT { value, .. } => {
                 Some(ImpliedIndexKey::SingletonStr(value.dupe()))
@@ -257,13 +255,6 @@ pub fn implied_constraint(
         }
     }
 
-    fn unwrap_annot(mut t: &Type) -> &Type {
-        while let TypeInner::AnnotT(_, inner, _) = t.deref() {
-            t = inner;
-        }
-        t
-    }
-
     let mut check = check_t;
     let mut extends = extends_t;
     while let (Some(c), Some(e)) = (unwrap_unary_tuple(check), unwrap_unary_tuple(extends)) {
@@ -282,7 +273,7 @@ pub fn implied_constraint(
         }
         _ => {}
     }
-    if let TypeInner::GenericT(g) = unwrap_annot(check).deref() {
+    if let TypeInner::GenericT(g) = check.deref() {
         if lookup_generic_id(&g.name).as_ref() == Some(&g.id) {
             return Some(ImpliedConstraint::TParam(g.name.dupe(), extends.dupe()));
         }
@@ -397,8 +388,8 @@ pub fn unaliased_type_alias_body<'cx>(cx: &mut Context<'cx>, body: &Type) -> (Ty
 // Does [t] carry an [abstract] bit? Any-abstract over both connectives: a
 // union may be the abstract branch at runtime (the iteration over
 // [concretize]'s split), and an intersection IS abstract if any branch is.
-// [concretize] handles the wrappers ([AnnotT], [TypeAppT], unions, resolved
-// tvars, etc.), so only the structural forms remain here.
+// [concretize] handles the wrappers ([TypeAppT], unions, resolved tvars, etc.), so only
+// the structural forms remain here.
 pub fn is_class_abstract(
     cx: &mut Context<'_>,
     concretize: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
@@ -1311,7 +1302,7 @@ fn repoint_base_instance<'cx>(
     use flow_typing_type::type_::PropertyInner;
 
     // The return type arrives still wrapped in whatever the signature wrote —
-    // an [AnnotT] over the interface, typically — and only the instance
+    // a tvar resolved to the interface, typically — and only the instance
     // underneath has the slots to re-point. A return that concretizes to
     // anything else, or to more than one thing, stands as it is.
     //
@@ -1693,7 +1684,7 @@ pub fn is_recursive_inspection_target(t: &Type) -> bool {
     )
 }
 
-/// Resolves `OpenT` and `AnnotT` chains via [`Context::find_resolved_with`], pushing traversed
+/// Resolves `OpenT` chains via [`Context::find_resolved_with`], pushing traversed
 /// `OpenT` ids onto `env` via `StackEntry::Tvar` only when the resolved target can recurse
 /// further. Returns `None` if an `OpenT` id is already active on `env` or repeats within the
 /// chain, or `Some((resolved, Some(next_env)))` when `env` was extended (`None` when `env` is
@@ -1706,7 +1697,7 @@ pub fn find_resolved_with_env<'cx>(
     let mut inline = [0i32; 8];
     let mut inline_len = 0usize;
     let mut overflow: Option<Vec<i32>> = None;
-    let Ok(res) = Context::find_resolved_with(cx, t, true, |cx, tvar| {
+    let Ok(res) = Context::find_resolved_with(cx, t, |cx, tvar| {
         let id = tvar.id() as i32;
         if env.is_tvar_active(id) {
             return Ok::<_, std::convert::Infallible>(None);
@@ -1863,7 +1854,6 @@ pub mod invalid_cyclic_type_validation {
                 | TypeInner::IntersectionT(_, _)
                 | TypeInner::UnionT(_, _)
                 | TypeInner::KeysT(_, _)
-                | TypeInner::AnnotT(_, _, _)
                 | TypeInner::NominalT { .. }
                 | TypeInner::NamespaceT(_) => type_default(self, cx, pole, acc, t),
             }
@@ -2122,7 +2112,6 @@ where
 pub fn needs_resolution(t: &Type) -> bool {
     match t.deref() {
         TypeInner::OpenT(_) | TypeInner::UnionT(_, _) => true,
-        TypeInner::AnnotT(_, _, _) => true,
         TypeInner::NominalT { nominal_type, .. } => {
             matches!(
                 nominal_type.underlying_t,
@@ -8992,7 +8981,7 @@ pub fn indexer_keys_overlap<E>(
 
 /// Sound over-approximation of [`indexer_keys_overlap`] for callers without speculative
 /// subtyping (such as `ObjectKit` slice helpers): treats opaque/unresolved key wrappers
-/// (`OpenT`, `AnnotT`, `EvalT`, etc.) as potentially overlapping.
+/// (`OpenT`, `EvalT`, etc.) as potentially overlapping.
 pub fn indexer_keys_may_overlap<E>(
     k1: &Type,
     k2: &Type,
@@ -9534,7 +9523,6 @@ pub mod get_prop_t_kit {
                     } else if matches!(
                         d.key.deref(),
                         TypeInner::OpenT(_)
-                            | TypeInner::AnnotT(_, _, _)
                             | TypeInner::GenericT(_)
                             | TypeInner::NominalT { .. }
                             | TypeInner::EvalT { .. }
@@ -11553,7 +11541,6 @@ fn needs_union_member_resolution(t: &Type) -> bool {
         TypeInner::UnionT(..)
             | TypeInner::OpenT(_)
             | TypeInner::EvalT { .. }
-            | TypeInner::AnnotT(..)
             | TypeInner::TypeAppT(..)
             | TypeInner::ThisTypeAppT(..)
             | TypeInner::KeysT(..)
@@ -11714,7 +11701,6 @@ pub fn concrete_keys_of_t<'cx, E>(
                     }
                     TypeInner::OpenT(_)
                     | TypeInner::EvalT { .. }
-                    | TypeInner::AnnotT(..)
                     | TypeInner::TypeAppT(..)
                     | TypeInner::ThisTypeAppT(..)
                     | TypeInner::KeysT(..)

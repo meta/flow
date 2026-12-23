@@ -9345,7 +9345,6 @@ fn expression_<'a>(
                                     let t = &e.loc().1;
                                     let needs_concretize = match t.deref() {
                                         TypeInner::OpenT(_)
-                                        | TypeInner::AnnotT(..)
                                         | TypeInner::EvalT { .. }
                                         | TypeInner::TypeAppT(..)
                                         | TypeInner::ThisTypeAppT(..)

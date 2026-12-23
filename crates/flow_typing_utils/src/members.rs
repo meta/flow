@@ -867,14 +867,13 @@ pub fn resolve_type<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
             let resolved = cx.resolve_tvar(tvar.id() as i32);
             resolve_type(cx, resolved)
         }
-        TypeInner::AnnotT(_, inner, _) => resolve_type(cx, inner.dupe()),
         _ => t,
     }
 }
 
 pub fn extract_type<'cx>(cx: &mut Context<'cx>, this_t: Type) -> GenericT<Type, Type> {
     match this_t.deref() {
-        TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
+        TypeInner::OpenT(_) => {
             let resolved = resolve_type(cx, this_t);
             extract_type(cx, resolved)
         }

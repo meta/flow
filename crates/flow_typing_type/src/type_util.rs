@@ -97,7 +97,6 @@ use crate::type_::concretize_seen::ConcretizeSeen;
 pub fn reason_of_t(t: &Type) -> &Reason {
     match t.deref() {
         TypeInner::OpenT(tvar) => tvar.reason(),
-        TypeInner::AnnotT(reason, _, _) => reason,
         TypeInner::DefT(reason, _) => reason,
         TypeInner::EvalT { defer_use_t, .. } => reason_of_defer_use_t(defer_use_t),
         TypeInner::GenericT(deref!(GenericTData { reason, .. })) => reason,
@@ -148,9 +147,6 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
     match t.deref() {
         TypeInner::OpenT(tvar) => {
             Type::new(TypeInner::OpenT(tvar.with_reason(mod_r!(tvar.reason()))))
-        }
-        TypeInner::AnnotT(reason, inner_t, use_desc) => {
-            Type::new(TypeInner::AnnotT(mod_r!(reason), inner_t.dupe(), *use_desc))
         }
         TypeInner::DefT(reason, def) => Type::new(TypeInner::DefT(mod_r!(reason), def.dupe())),
         TypeInner::AnyT(reason, src) => Type::new(TypeInner::AnyT(mod_r!(reason), *src)),
@@ -1255,7 +1251,6 @@ pub fn reasonless_cmp_inner_fast(
     inner1: &TypeInner,
     inner2: &TypeInner,
 ) -> Option<std::cmp::Ordering> {
-    use crate::type_::TypeInner::AnnotT;
     use crate::type_::TypeInner::AnyT;
     use crate::type_::TypeInner::DefT;
     use crate::type_::TypeInner::FunProtoT;
@@ -1286,7 +1281,6 @@ pub fn reasonless_cmp_inner_fast(
         (OpenT(tv1), OpenT(tv2)) => Some(tv1.id().cmp(&tv2.id())),
         (AnyT(_, s1), AnyT(_, s2)) => Some(s1.cmp(s2)),
         (KeysT(_, ity1), KeysT(_, ity2)) => Some(ity1.cmp(ity2)),
-        (AnnotT(_, ity1, b1), AnnotT(_, ity2, b2)) => Some(ity1.cmp(ity2).then_with(|| b1.cmp(b2))),
         (
             TemplateLiteralT {
                 quasis: q1,
@@ -3073,7 +3067,6 @@ fn const_fold_type_kind(t: &Type, unwrap_optional: bool) -> crate::type_::ConstF
         TypeInner::KeysT(..) => ConstFoldTypeKind::Keys,
         TypeInner::TemplateLiteralT { .. } => ConstFoldTypeKind::TemplateLiteral,
         TypeInner::StringMappingT { kind, .. } => ConstFoldTypeKind::StringMapping(*kind),
-        TypeInner::AnnotT(..) => ConstFoldTypeKind::Annot,
         TypeInner::NominalT { nominal_type, .. } => match &nominal_type.nominal_id {
             nominal::Id::StuckEval(
                 nominal::StuckEvalKind::StuckEvalForGenericallyMappedObject(_),

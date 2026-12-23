@@ -3304,9 +3304,7 @@ fn is_self_synthesized_hint<'cx>(cx: &mut Context<'cx>, t: &Type, obj_loc: &ALoc
             TypeInner::IntersectionT(_, rep) => {
                 rep.members_iter().any(|m| check(cx, m, obj_loc, visited))
             }
-            TypeInner::AnnotT(_, inner, _) | TypeInner::EvalT { type_: inner, .. } => {
-                check(cx, inner, obj_loc, visited)
-            }
+            TypeInner::EvalT { type_: inner, .. } => check(cx, inner, obj_loc, visited),
             TypeInner::TypeAppT(box_data) => box_data
                 .targs
                 .iter()

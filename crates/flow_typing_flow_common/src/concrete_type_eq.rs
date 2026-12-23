@@ -171,7 +171,7 @@ pub fn eq<'cx>(cx: &mut Context<'cx>, t1: &Type, t2: &Type) -> bool {
     eq_with_env(cx, &FlowJsEnv::entry(), t1, t2)
 }
 
-/// This predicate attempts to flatten out OpenTs and AnnotTs before performing a
+/// This predicate attempts to flatten out OpenTs before performing a
 /// structural reasonless equality check of two types.
 pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &Type) -> bool {
     if t1.ptr_eq(t2) {
@@ -188,8 +188,6 @@ pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &
             let resolved_t2 = cx.resolve_tvar(tvar2.id() as i32);
             eq_with_env(cx, env, t1, &resolved_t2)
         }
-        (TypeInner::AnnotT(_, inner_t1, _), _) => eq_with_env(cx, env, inner_t1, t2),
-        (_, TypeInner::AnnotT(_, inner_t2, _)) => eq_with_env(cx, env, t1, inner_t2),
         (TypeInner::UnionT(_, rep1), TypeInner::UnionT(_, rep2)) => {
             let members1: Vec<_> = rep1.members_iter().collect();
             let members2: Vec<_> = rep2.members_iter().collect();

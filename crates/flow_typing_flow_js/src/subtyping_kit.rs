@@ -5208,13 +5208,6 @@ pub fn rec_sub_t<'cx>(
     trace: DepthTrace,
 ) -> Result<(), FlowJsException> {
     match (l.deref(), u.deref()) {
-        // The sink component of an annotation constrains values flowing
-        // into the annotated site.
-        (_, AnnotT(_, t, _)) => {
-            let t = cx.find_resolved_non_implicit(t).into_type();
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &t)
-        }
-        (AnnotT(_, t, _), _) => FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, t, u),
         // A this-abstracted instance is fixed before any rule looks at it.
         (
             _,
@@ -6818,7 +6811,7 @@ pub fn rec_sub_t<'cx>(
         // StringMappingT<kind, arg> on the right: we get here when `arg` couldn't
         //    be eagerly reduced by `string_case_transform::resolve` (generic,
         //    `string`, unresolved tvar, EvalT for indexed/property access, OpenT,
-        //    AnnotT, ...). We first try to concretize `arg`: if it reduces to a
+        //    ...). We first try to concretize `arg`: if it reduces to a
         //    shape `resolve` can enumerate, re-resolve and re-flow against the
         //    eager result. This catches cases hidden behind generic substitution
         //    or sig-merge that weren't eagerly resolved at annotation time. If

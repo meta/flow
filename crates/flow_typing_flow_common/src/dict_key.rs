@@ -404,13 +404,9 @@ enum DictKeyId {
 
 impl DictKeyId {
     fn of(t: &Type) -> Self {
-        let mut cur = t;
-        while let TypeInner::AnnotT(_, inner, _) = cur.deref() {
-            cur = inner;
-        }
-        match cur.deref() {
+        match t.deref() {
             TypeInner::OpenT(tvar) => DictKeyId::Tvar(tvar.id() as i32),
-            _ => DictKeyId::Ptr(TypeByPtr(cur.dupe())),
+            _ => DictKeyId::Ptr(TypeByPtr(t.dupe())),
         }
     }
 }
@@ -601,7 +597,6 @@ where
             | TypeInner::OpenT(..)
             | TypeInner::EvalT { .. }
             | TypeInner::TypeAppT(..)
-            | TypeInner::AnnotT(..)
             | TypeInner::KeysT(..) => {
                 self.hit_cutoff = true;
                 acc.saw_unresolved = true;

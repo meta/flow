@@ -686,7 +686,7 @@ fn finalize_to_strings(
 /// Subtyping-time variant: concretize each type via Flow_js before extracting.
 /// The syntactic `extract_strings_aux` only walks `UnionT` and `GenericT`, so it
 /// misses indirected types like `EvalT` (indexed access, mapped/conditional),
-/// `KeysT`, `OpenT`, `AnnotT`, and `TypeAppT`. At subtyping time we have
+/// `KeysT`, `OpenT`, and `TypeAppT`. At subtyping time we have
 /// Flow_js access and can resolve those to concrete forms first.
 /// `possible_concrete_types_for_inspection` is passed as a closure rather
 /// than imported directly so this module stays free of Flow_js dependencies
@@ -938,7 +938,7 @@ fn mk_singleton_or_union(
 ///    shape alone ([definitely_invalid_placeholder_deep]).
 /// 2. Deferred: for placeholders we can't prove invalid syntactically, ask
 ///    FlowJs after main inference to concretize types hidden behind
-///    EvalT/OpenT/AnnotT (indexed access, mapped/conditional types, property
+///    EvalT/OpenT (indexed access, mapped/conditional types, property
 ///    access) and re-run the predicate on each branch.
 fn validate_placeholders<'cx>(cx: &mut Context<'cx>, loc: &ALoc, types: &[Type]) {
     let emit_error = |cx: &mut Context<'cx>, loc: &ALoc| {

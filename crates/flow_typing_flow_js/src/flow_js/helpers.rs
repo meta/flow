@@ -507,7 +507,6 @@ pub(super) fn is_concrete(t: &Type) -> bool {
     match t.deref() {
         TypeInner::OpenT(_)
         | TypeInner::EvalT { .. }
-        | TypeInner::AnnotT(..)
         | TypeInner::TypeAppT(..)
         | TypeInner::ThisTypeAppT(..) => false,
         _ => true,
@@ -2094,9 +2093,9 @@ pub(super) fn apply_method_action<'cx>(
 
 /// Evaluates top-level `EvalT`s (including through non-implicit resolved
 /// `OpenT`s) and unwraps non-implicit resolved `OpenT`s produced by those
-/// evaluations. Used by `GetPropHelper::return_`, `perform_elem_action`,
-/// `(AnnotT, ConcretizeT)`, and `(AnnotT, _)` so property/element reads and
-/// annotated aliases do not rely on `reposition_inner` to force destructors.
+/// evaluations. Used by `GetPropHelper::return_`, `perform_elem_action`, and
+/// `(OpenT, ConcretizeT)`, so property/element reads and aliases evaluate
+/// destructors.
 /// When `concretize_seen` is given, stops at any tvar already in it and
 /// records unwrapped tvars into it once an `EvalT` is evaluated. When no
 /// `EvalT` is reached, returns `t` unchanged so callers preserve `OpenT`
@@ -3989,10 +3988,10 @@ pub(super) fn singleton_concrete_type<'cx>(
 
 // Unwrap resolved tvars (and resolved [GenericT] bounds) to their solution
 // without otherwise concretizing. Used as a local optimization by
-// [evaluate_type_destructor_] so a resolved tvar is evaluated once to an
-// annotation rather than getting a bound on both sides.
+// [evaluate_type_destructor_] so that what a resolved tvar stands for is
+// evaluated once.
 pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
-    let t = cx.find_resolved_open_t(t).into_type();
+    let t = cx.find_resolved_result(t).into_type();
     match t.deref() {
         TypeInner::GenericT(
             deref!(GenericTData {
@@ -4003,7 +4002,7 @@ pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
                 no_infer,
             }),
         ) if matches!(bound.deref(), TypeInner::OpenT(_)) => {
-            let bound = cx.find_resolved_open_t(bound).into_type();
+            let bound = cx.find_resolved_result(bound).into_type();
             Type::new(TypeInner::GenericT(Box::new(GenericTData {
                 reason: reason.dupe(),
                 name: name.dupe(),
@@ -4283,7 +4282,7 @@ fn import_export_head<'cx>(
     }
 }
 
-/// Resolve evaluations and type variables and reposition annotations, leaving type applications,
+/// Resolve evaluations and type variables, leaving type applications,
 /// unions, intersections and abstract `this` intact.
 pub(super) fn expose<'cx>(
     cx: &mut Context<'cx>,

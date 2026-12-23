@@ -1,6 +1,6 @@
 // Static-side inherited walk must concretize the imported InstanceT's
 // `.static` slot — cross-module InstanceTs commonly arrive with their
-// static field wrapped (AnnotT etc.). Without concretization, the wrapped
+// static field wrapped (OpenT etc.). Without concretization, the wrapped
 // shape fell through `collect_static`'s `_ -> ()` branch and ALL of the
 // ancestor's static members silently disappeared from the inherited set.
 

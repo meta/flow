@@ -414,7 +414,6 @@ impl ImplicitInstantiationVisitor<'_> {
 
         let resolved = get_t(cx, type_);
         match resolved.deref() {
-            TypeInner::AnnotT(_, t, _) => self.typeapp(targs, cx, pole, acc, t),
             TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::PolyT(_)) => {
                 if let DefTInner::PolyT(deref!(PolyTData { tparams, .. })) = def_t.deref() {
                     loop_(self, cx, pole, acc, Some(tparams), targs)
@@ -1353,7 +1352,6 @@ pub mod instantiation_solver {
             _ if is_stuck_conditional_type(&g.bound) => Ok(true),
             TypeInner::EvalT { .. }
             | TypeInner::TypeAppT(_)
-            | TypeInner::AnnotT(..)
             | TypeInner::GenericT(_)
             | TypeInner::OpenT(_) => {
                 let members = FlowJs::possible_concrete_types_for_inspection_with_env(
