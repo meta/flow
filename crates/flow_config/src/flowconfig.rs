@@ -1279,13 +1279,6 @@ pub mod opts {
         )
     }
 
-    fn file_watcher_edenfs_fallback_parser(
-        values: RawValues,
-        config: &mut Opts,
-    ) -> Result<(), OptError> {
-        enum_parser(&[("dfind", ())], |_, ()| Ok(()), values, config)
-    }
-
     fn file_watcher_mergebase_with_parser(
         values: RawValues,
         config: &mut Opts,
@@ -2099,13 +2092,6 @@ pub mod opts {
                 "experimental.async_component_syntax.includes",
                 |values, config| async_component_syntax_includes_parser(values, config),
             ),
-            ("experimental.ban_call_internal_slot", |values, config| {
-                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
-            }),
-            (
-                "experimental.ban_combined_default_and_named_type_imports",
-                |values, config| enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config),
-            ),
             (
                 "experimental.ban_declare_function_with_implementation",
                 |values, config| {
@@ -2232,9 +2218,6 @@ pub mod opts {
                     config,
                 )
             }),
-            ("experimental.no_reposition", |values, config| {
-                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
-            }),
             ("experimental.object_this", |values, config| {
                 parse_boolean(
                     |opts, v| {
@@ -2357,12 +2340,6 @@ pub mod opts {
                 "experimental.implicit_instantiation_walk",
                 |values, config| parse_boolean(|_opts, _v| Ok(()), values, config),
             ),
-            ("experimental.check_jsdoc", |values, config| {
-                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
-            }),
-            ("experimental.ts_augmentation_support", |values, config| {
-                enum_parser(&[("all", ())], |_opts, ()| Ok(()), values, config)
-            }),
             ("experimental.ts_syntax", |values, config| {
                 parse_boolean(
                     |opts, v| {
@@ -2372,9 +2349,6 @@ pub mod opts {
                     values,
                     config,
                 )
-            }),
-            ("experimental.tslib_syntax", |values, config| {
-                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             ("experimental.tsrs_checker", |values, config| {
                 parse_boolean(
@@ -2475,9 +2449,6 @@ pub mod opts {
                 "file_watcher.edenfs.subprocess_mergebase",
                 |values, config| file_watcher_edenfs_subprocess_mergebase_parser(values, config),
             ),
-            ("file_watcher.edenfs.fallback", |values, config| {
-                file_watcher_edenfs_fallback_parser(values, config)
-            }),
             ("file_watcher.mergebase_with", |values, config| {
                 file_watcher_mergebase_with_parser(values, config)
             }),
