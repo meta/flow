@@ -2390,3 +2390,28 @@ describe('AsExpression', () => {
     );
   });
 });
+
+describe('TypePredicate', () => {
+  test.each([
+    'type T = number; function isT(x: unknown): x is T { return typeof x === "number"; }',
+    'type T = number; function isT(x: unknown): implies x is T { return typeof x === "number"; }',
+    'type T = number; function assertT(x: unknown): asserts x is T { if (typeof x !== "number") throw "fail"; }',
+  ])('visits guard type without referencing parameter name: %s', code => {
+    const {scopeManager} = parseForESLint(code, {flow: 'all'});
+    const globalScope = scopeManager.scopes[0];
+    expect(globalScope.through.map(ref => ref.identifier.name)).toEqual([]);
+    const typeRefs = scopeManager.scopes.flatMap(scope =>
+      scope.references.filter(ref => ref.isTypeReference),
+    );
+    expect(typeRefs.map(ref => ref.identifier.name)).toEqual(['T']);
+  });
+
+  test('asserts without type annotation creates no unresolved references', () => {
+    const {scopeManager} = parseForESLint(
+      'function assertTruthy(x: unknown): asserts x { if (!x) throw "fail"; }',
+      {flow: 'all'},
+    );
+    const globalScope = scopeManager.scopes[0];
+    expect(globalScope.through.map(ref => ref.identifier.name)).toEqual([]);
+  });
+});

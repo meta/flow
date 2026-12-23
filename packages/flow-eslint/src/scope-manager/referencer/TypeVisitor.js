@@ -46,6 +46,7 @@ import type {
   TupleTypeElement,
   TypeofTypeAnnotation,
   TypeParameter,
+  TypePredicate,
 } from 'flow-estree';
 import type {Referencer} from './Referencer';
 
@@ -512,6 +513,12 @@ class TypeVisitor extends Visitor {
     this.visit(node.bound);
     this.visit(node.variance);
     this.visit(node.default);
+  }
+
+  TypePredicate(node: TypePredicate): void {
+    // Do not visit 'parameterName' child to prevent it from being treated as a
+    // type reference in `function f(x: unknown): x is T {}`.
+    this.visit(node.typeAnnotation);
   }
 
   //
