@@ -1119,9 +1119,7 @@ fn error_on_this_uses_in_object_methods<'a>(
                 let mut finder = ALocThisFinder::new();
                 let Ok(()) = finder.function_(prop_loc, func);
                 for (loc, kind) in &finder.acc {
-                    if cx.object_this()
-                        && matches!(kind, flow_parser_utils::this_finder::Kind::This)
-                    {
+                    if matches!(kind, flow_parser_utils::this_finder::Kind::This) {
                         continue;
                     }
                     let method_name = match key {
@@ -2500,12 +2498,10 @@ fn object_member_this_override<'a>(
     use flow_env_builder::object_this;
     use flow_env_builder::object_this::ObjectThisMemberKind;
 
-    if !cx.object_this()
-        || !matches!(
-            cx.typing_mode(),
-            flow_typing_context::TypingMode::CheckingMode
-        )
-        || kind != ObjectThisMemberKind::Method
+    if !matches!(
+        cx.typing_mode(),
+        flow_typing_context::TypingMode::CheckingMode
+    ) || kind != ObjectThisMemberKind::Method
         || object_this::has_explicit_this_param(kind, func, jsdoc_annot)
         || !object_this::uses_this(func)
     {
@@ -6725,46 +6721,17 @@ fn object_<'a>(
                     )?;
                     let (_, kt) = k_typed.loc();
                     let jsdoc_types = cx.jsdoc_types();
-                    let (vt, typed_func) = if let Some(annot) =
-                        jsdoc_types.object_property(normal_prop.loc())
-                    {
-                        let reason = mk_reason(None, prop_loc.dupe());
-                        let (ft, typed_func) = mk_jsdoc_function_expr(
-                            cx,
-                            flow_env_builder::object_this::ObjectThisMemberKind::Method,
-                            reason,
-                            fn_loc.dupe(),
-                            func,
-                            Some(annot),
-                        )?;
-                        ((fn_loc.dupe(), ft), typed_func)
-                    } else if cx.object_this() {
-                        let reason = mk_reason(None, prop_loc.dupe());
-                        let (ft, typed_func) = mk_jsdoc_function_expr(
-                            cx,
-                            flow_env_builder::object_this::ObjectThisMemberKind::Method,
-                            reason,
-                            fn_loc.dupe(),
-                            func,
-                            None,
-                        )?;
-                        ((fn_loc.dupe(), ft), typed_func)
-                    } else {
-                        let tmp_expr =
-                            expression::Expression::new(expression::ExpressionInner::Function {
-                                loc: fn_loc.dupe(),
-                                inner: std::sync::Arc::new(func.clone()),
-                            });
-                        let typed_tmp = expression(None, None, None, cx, &tmp_expr)?;
-                        let vt = typed_tmp.loc().clone();
-                        let typed_func = match &*typed_tmp {
-                            expression::ExpressionInner::Function { inner, .. } => {
-                                (**inner).clone()
-                            }
-                            _ => panic!("Expected Function expression"),
-                        };
-                        (vt, typed_func)
-                    };
+                    let annot = jsdoc_types.object_property(normal_prop.loc());
+                    let reason = mk_reason(None, prop_loc.dupe());
+                    let (ft, typed_func) = mk_jsdoc_function_expr(
+                        cx,
+                        flow_env_builder::object_this::ObjectThisMemberKind::Method,
+                        reason,
+                        fn_loc.dupe(),
+                        func,
+                        annot,
+                    )?;
+                    let vt = (fn_loc.dupe(), ft);
                     let computed = mk_computed(
                         cx,
                         &k_typed,

@@ -138,13 +138,8 @@ pub enum ObjectMissingAnnot {
 
 #[derive(Debug, Clone)]
 pub enum ObjectSynthKind {
-    ObjectSynthesizable {
-        /// A set of this write locations that can be resolved by resolving the object.
-        this_write_locs: EnvSet<ALoc>,
-    },
-    MissingMemberAnnots {
-        locs: Vec1<ObjectMissingAnnot>,
-    },
+    ObjectSynthesizable,
+    MissingMemberAnnots { locs: Vec1<ObjectMissingAnnot> },
     Unsynthesizable,
 }
 

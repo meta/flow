@@ -37,7 +37,6 @@ pub struct TypeSigOptions {
     pub check_jsdoc: bool,
     pub ts_augmentation_support: bool,
     pub is_lib_file: bool,
-    pub object_this: bool,
 }
 
 impl TypeSigOptions {
@@ -99,7 +98,6 @@ impl TypeSigOptions {
                 && !flow_common::files::has_ts_ext(file),
             ts_augmentation_support: true,
             is_lib_file,
-            object_this: options.object_this,
         }
     }
 
@@ -128,7 +126,6 @@ impl TypeSigOptions {
             check_jsdoc: false,
             ts_augmentation_support: true,
             is_lib_file: true,
-            object_this: false,
         }
     }
 }

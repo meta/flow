@@ -858,50 +858,9 @@ fn func_is_synthesizable_from_annotation(
     }
 }
 
-fn obj_this_write_locs(obj: &ast::expression::Object<ALoc, ALoc>) -> EnvSet<ALoc> {
-    use ast::expression::ExpressionInner;
-    use ast::expression::object::NormalProperty;
-    use ast::expression::object::Property;
-
-    let mut acc = EnvSet::empty();
-    for prop in obj.properties.iter() {
-        match prop {
-            Property::NormalProperty(normal_prop) => match normal_prop {
-                NormalProperty::Method { .. } => {
-                    // this-in-object is banned.
-                }
-                NormalProperty::Init { value, .. } => {
-                    match value.deref() {
-                        ExpressionInner::ArrowFunction { .. } => {
-                            // Arrow functions don't bind `this`.
-                        }
-                        ExpressionInner::Function { loc: f_loc, inner }
-                            if inner.params.this_.is_none() =>
-                        {
-                            acc.insert(EnvKey::new(DefLocType::FunctionThisLoc, f_loc.dupe()));
-                        }
-                        _ => {
-                            // Everything else is impossible due to obj_properties_synthesizable check.
-                        }
-                    }
-                }
-                NormalProperty::Get { .. } | NormalProperty::Set { .. } => {
-                    // Everything else is impossible due to obj_properties_synthesizable check
-                }
-            },
-            Property::SpreadProperty(_) => {
-                // Everything else is impossible due to obj_properties_synthesizable check
-            }
-        }
-    }
-    acc
-}
-
 fn obj_properties_synthesizable(
     assertion_calls: &BTreeMap<ALoc, AssertionInfo>,
     jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
-    object_this: bool,
-    this_write_locs: EnvSet<ALoc>,
     obj: &ast::expression::Object<ALoc, ALoc>,
 ) -> ObjectSynthKind {
     use ast::expression::ExpressionInner;
@@ -920,9 +879,7 @@ fn obj_properties_synthesizable(
     fn synthesizable_expression(
         assertion_calls: &BTreeMap<ALoc, AssertionInfo>,
         jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
-        object_this: bool,
         acc: &mut Vec<ObjectMissingAnnot>,
-        this_write_locs: &mut EnvSet<ALoc>,
         expr: &ast::expression::Expression<ALoc, ALoc>,
     ) -> Result<(), ()> {
         let elem_loc = expr.loc().dupe();
@@ -960,26 +917,8 @@ fn obj_properties_synthesizable(
                 func_is_synthesizable_from_annotation(assertion_calls, inner),
             ),
             ExpressionInner::Object { inner, .. } => {
-                let inner_this_write_locs = if object_this {
-                    EnvSet::empty()
-                } else {
-                    obj_this_write_locs(inner)
-                };
-                match obj_properties_synthesizable(
-                    assertion_calls,
-                    jsdoc_types,
-                    object_this,
-                    inner_this_write_locs,
-                    inner,
-                ) {
-                    ObjectSynthKind::ObjectSynthesizable {
-                        this_write_locs: new_this_write_locs,
-                    } => {
-                        for key in new_this_write_locs.iter() {
-                            this_write_locs.insert(key.dupe());
-                        }
-                        Ok(())
-                    }
+                match obj_properties_synthesizable(assertion_calls, jsdoc_types, inner) {
+                    ObjectSynthKind::ObjectSynthesizable => Ok(()),
                     ObjectSynthKind::MissingMemberAnnots { locs } => {
                         for loc in locs.iter() {
                             acc.push(loc.clone());
@@ -995,31 +934,22 @@ fn obj_properties_synthesizable(
             ExpressionInner::Array { inner, .. } => {
                 use ast::expression::ArrayElement;
                 let acc_savepoint = acc.len();
-                let original_this_write_locs = this_write_locs.dupe();
 
                 for elem in inner.elements.iter() {
                     let recursion_result = match elem {
-                        ArrayElement::Expression(exp) => synthesizable_expression(
-                            assertion_calls,
-                            jsdoc_types,
-                            object_this,
-                            acc,
-                            this_write_locs,
-                            exp,
-                        ),
+                        ArrayElement::Expression(exp) => {
+                            synthesizable_expression(assertion_calls, jsdoc_types, acc, exp)
+                        }
                         ArrayElement::Spread(spread) => synthesizable_expression(
                             assertion_calls,
                             jsdoc_types,
-                            object_this,
                             acc,
-                            this_write_locs,
                             &spread.argument,
                         ),
                         ArrayElement::Hole(_) => Err(()),
                     };
                     if recursion_result.is_err() {
                         acc.truncate(acc_savepoint);
-                        *this_write_locs = original_this_write_locs;
                         acc.push(ObjectMissingAnnot::OtherMissingAnnot(elem_loc));
                         return Ok(());
                     }
@@ -1037,7 +967,6 @@ fn obj_properties_synthesizable(
     use ast::expression::object::NormalProperty;
 
     let mut acc: Vec<ObjectMissingAnnot> = Vec::new();
-    let mut current_this_write_locs = this_write_locs;
 
     for prop in obj.properties.iter() {
         match prop {
@@ -1068,9 +997,7 @@ fn obj_properties_synthesizable(
                             if synthesizable_expression(
                                 assertion_calls,
                                 jsdoc_types,
-                                object_this,
                                 &mut acc,
-                                &mut current_this_write_locs,
                                 value,
                             )
                             .is_err()
@@ -1106,9 +1033,7 @@ fn obj_properties_synthesizable(
 
     match vec1::Vec1::try_from_vec(acc) {
         Ok(locs) => ObjectSynthKind::MissingMemberAnnots { locs },
-        Err(_) => ObjectSynthKind::ObjectSynthesizable {
-            this_write_locs: current_this_write_locs,
-        },
+        Err(_) => ObjectSynthKind::ObjectSynthesizable,
     }
 }
 
@@ -1222,7 +1147,6 @@ fn has_non_last_array_spread(expr: &ast::expression::Expression<ALoc, ALoc>) -> 
 
 pub fn expression_is_definitely_synthesizable(
     autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
-    object_this: bool,
     is_ts_file: bool,
     expr: &ast::expression::Expression<ALoc, ALoc>,
 ) -> bool {
@@ -1230,7 +1154,6 @@ pub fn expression_is_definitely_synthesizable(
 
     fn func_is_synthesizable(
         autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
-        object_this: bool,
         is_ts_file: bool,
         allow_unannotated_this: bool,
         fn_: &ast::function::Function<ALoc, ALoc>,
@@ -1244,7 +1167,7 @@ pub fn expression_is_definitely_synthesizable(
             match (return_, body) {
                 (ReturnAnnot::Available(_), _) | (ReturnAnnot::TypeGuard(_), _) => true,
                 (ReturnAnnot::Missing(_), ast::function::Body::BodyExpression(expr)) => {
-                    synthesizable(autocomplete_hooks, object_this, is_ts_file, expr)
+                    synthesizable(autocomplete_hooks, is_ts_file, expr)
                 }
                 (ReturnAnnot::Missing(_), ast::function::Body::BodyBlock((block_loc, block))) => {
                     use flow_parser::ast_visitor::AstVisitor;
@@ -1253,7 +1176,7 @@ pub fn expression_is_definitely_synthesizable(
                     collector
                         .acc
                         .iter()
-                        .all(|e| synthesizable(autocomplete_hooks, object_this, is_ts_file, e))
+                        .all(|e| synthesizable(autocomplete_hooks, is_ts_file, e))
                 }
             }
         } else {
@@ -1263,17 +1186,16 @@ pub fn expression_is_definitely_synthesizable(
 
     fn synthesizable(
         autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
-        object_this: bool,
         is_ts_file: bool,
         expr: &ast::expression::Expression<ALoc, ALoc>,
     ) -> bool {
         let _loc = expr.loc().dupe();
         match expr.deref() {
             ExpressionInner::ArrowFunction { inner, .. } => {
-                func_is_synthesizable(autocomplete_hooks, object_this, is_ts_file, true, inner)
+                func_is_synthesizable(autocomplete_hooks, is_ts_file, true, inner)
             }
             ExpressionInner::Function { inner, .. } => {
-                func_is_synthesizable(autocomplete_hooks, object_this, is_ts_file, false, inner)
+                func_is_synthesizable(autocomplete_hooks, is_ts_file, false, inner)
             }
             ExpressionInner::Array { inner, .. } => {
                 use ast::expression::ArrayElement;
@@ -1282,11 +1204,9 @@ pub fn expression_is_definitely_synthesizable(
                     return false;
                 }
                 elements.iter().all(|elem| match elem {
-                    ArrayElement::Expression(e) => {
-                        synthesizable(autocomplete_hooks, object_this, is_ts_file, e)
-                    }
+                    ArrayElement::Expression(e) => synthesizable(autocomplete_hooks, is_ts_file, e),
                     ArrayElement::Spread(s) => {
-                        synthesizable(autocomplete_hooks, object_this, is_ts_file, &s.argument)
+                        synthesizable(autocomplete_hooks, is_ts_file, &s.argument)
                     }
                     ArrayElement::Hole(_) => true,
                 })
@@ -1305,23 +1225,13 @@ pub fn expression_is_definitely_synthesizable(
                                     if (autocomplete_hooks.obj_prop_decl_hook)(&id.name, &id.loc) {
                                         return false;
                                     }
-                                    synthesizable(
-                                        autocomplete_hooks,
-                                        object_this,
-                                        is_ts_file,
-                                        value,
-                                    )
+                                    synthesizable(autocomplete_hooks, is_ts_file, value)
                                 }
                                 Key::StringLiteral((loc, lit)) => {
                                     if (autocomplete_hooks.obj_prop_decl_hook)(&lit.value, loc) {
                                         return false;
                                     }
-                                    synthesizable(
-                                        autocomplete_hooks,
-                                        object_this,
-                                        is_ts_file,
-                                        value,
-                                    )
+                                    synthesizable(autocomplete_hooks, is_ts_file, value)
                                 }
                                 Key::NumberLiteral((loc, num)) => {
                                     if let Some(name) = js_number::numeric_property_name(num.value)
@@ -1329,73 +1239,30 @@ pub fn expression_is_definitely_synthesizable(
                                         if (autocomplete_hooks.obj_prop_decl_hook)(&name, loc) {
                                             return false;
                                         }
-                                        synthesizable(
-                                            autocomplete_hooks,
-                                            object_this,
-                                            is_ts_file,
-                                            value,
-                                        )
+                                        synthesizable(autocomplete_hooks, is_ts_file, value)
                                     } else {
-                                        synthesizable(
-                                            autocomplete_hooks,
-                                            object_this,
-                                            is_ts_file,
-                                            value,
-                                        )
+                                        synthesizable(autocomplete_hooks, is_ts_file, value)
                                     }
                                 }
                                 Key::Computed(_) => false,
-                                Key::BigIntLiteral(_) => synthesizable(
-                                    autocomplete_hooks,
-                                    object_this,
-                                    is_ts_file,
-                                    value,
-                                ),
-                                Key::PrivateName(_) => synthesizable(
-                                    autocomplete_hooks,
-                                    object_this,
-                                    is_ts_file,
-                                    value,
-                                ),
+                                Key::BigIntLiteral(_) => {
+                                    synthesizable(autocomplete_hooks, is_ts_file, value)
+                                }
+                                Key::PrivateName(_) => {
+                                    synthesizable(autocomplete_hooks, is_ts_file, value)
+                                }
                             }
                         }
-                        NormalProperty::Method { value, .. } => {
+                        NormalProperty::Method { value, .. }
+                        | NormalProperty::Get { value, .. }
+                        | NormalProperty::Set { value, .. } => {
                             let (_, fn_) = value;
-                            func_is_synthesizable(
-                                autocomplete_hooks,
-                                object_this,
-                                is_ts_file,
-                                !object_this,
-                                fn_,
-                            )
-                        }
-                        NormalProperty::Get { value, .. } => {
-                            let (_, fn_) = value;
-                            func_is_synthesizable(
-                                autocomplete_hooks,
-                                object_this,
-                                is_ts_file,
-                                !object_this,
-                                fn_,
-                            )
-                        }
-                        NormalProperty::Set { value, .. } => {
-                            let (_, fn_) = value;
-                            func_is_synthesizable(
-                                autocomplete_hooks,
-                                object_this,
-                                is_ts_file,
-                                !object_this,
-                                fn_,
-                            )
+                            func_is_synthesizable(autocomplete_hooks, is_ts_file, false, fn_)
                         }
                     },
-                    Property::SpreadProperty(spread_prop) => synthesizable(
-                        autocomplete_hooks,
-                        object_this,
-                        is_ts_file,
-                        &spread_prop.argument,
-                    ),
+                    Property::SpreadProperty(spread_prop) => {
+                        synthesizable(autocomplete_hooks, is_ts_file, &spread_prop.argument)
+                    }
                 })
             }
             ExpressionInner::Record { inner, .. } => match &inner.targs {
@@ -1405,27 +1272,18 @@ pub fn expression_is_definitely_synthesizable(
                 None => false,
             },
             ExpressionInner::Logical { inner, .. } => {
-                synthesizable(autocomplete_hooks, object_this, is_ts_file, &inner.left)
-                    && synthesizable(autocomplete_hooks, object_this, is_ts_file, &inner.right)
+                synthesizable(autocomplete_hooks, is_ts_file, &inner.left)
+                    && synthesizable(autocomplete_hooks, is_ts_file, &inner.right)
             }
             ExpressionInner::Conditional { inner, .. } => {
-                synthesizable(
-                    autocomplete_hooks,
-                    object_this,
-                    is_ts_file,
-                    &inner.consequent,
-                ) && synthesizable(
-                    autocomplete_hooks,
-                    object_this,
-                    is_ts_file,
-                    &inner.alternate,
-                )
+                synthesizable(autocomplete_hooks, is_ts_file, &inner.consequent)
+                    && synthesizable(autocomplete_hooks, is_ts_file, &inner.alternate)
             }
             ExpressionInner::Unary { inner, .. } => {
                 use ast::expression::UnaryOperator;
                 match inner.operator {
                     UnaryOperator::Await => {
-                        synthesizable(autocomplete_hooks, object_this, is_ts_file, &inner.argument)
+                        synthesizable(autocomplete_hooks, is_ts_file, &inner.argument)
                     }
                     _ => true,
                 }
@@ -1453,7 +1311,7 @@ pub fn expression_is_definitely_synthesizable(
             ExpressionInner::Match { inner, .. } => inner
                 .cases
                 .iter()
-                .all(|case| synthesizable(autocomplete_hooks, object_this, is_ts_file, &case.body)),
+                .all(|case| synthesizable(autocomplete_hooks, is_ts_file, &case.body)),
             // TaggedTemplates are function calls! They are not automatically synthesizable
             ExpressionInner::TaggedTemplate { .. } => false,
             ExpressionInner::Identifier { inner, .. } => {
@@ -1462,12 +1320,9 @@ pub fn expression_is_definitely_synthesizable(
             ExpressionInner::StringLiteral { loc, .. } => {
                 !literal_has_autocomplete(autocomplete_hooks, loc)
             }
-            ExpressionInner::AsConstExpression { inner, .. } => synthesizable(
-                autocomplete_hooks,
-                object_this,
-                is_ts_file,
-                &inner.expression,
-            ),
+            ExpressionInner::AsConstExpression { inner, .. } => {
+                synthesizable(autocomplete_hooks, is_ts_file, &inner.expression)
+            }
             // All these are synthesizable
             ExpressionInner::NumberLiteral { .. }
             | ExpressionInner::BooleanLiteral { .. }
@@ -1494,7 +1349,7 @@ pub fn expression_is_definitely_synthesizable(
         }
     }
 
-    synthesizable(autocomplete_hooks, object_this, is_ts_file, expr)
+    synthesizable(autocomplete_hooks, is_ts_file, expr)
 }
 
 fn def_of_function(
@@ -1897,7 +1752,6 @@ struct DefFinder<'a> {
     /// Whether the file's top-level `declare module` blocks are TypeScript module augmentations.
     ts_module_augmentation: bool,
     in_ambient_context: bool,
-    object_this: bool,
     is_ts_file: bool,
     enclosing_object_hints: Vec<AstHints>,
     in_as_const: bool,
@@ -1932,7 +1786,6 @@ impl<'a> DefFinder<'a> {
         react_jsx: bool,
         ts_module_augmentation: bool,
         is_ambient_file: bool,
-        object_this: bool,
         is_ts_file: bool,
         jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
         assertion_calls: BTreeMap<ALoc, AssertionInfo>,
@@ -1944,7 +1797,6 @@ impl<'a> DefFinder<'a> {
             react_jsx,
             ts_module_augmentation,
             in_ambient_context: is_ambient_file,
-            object_this,
             is_ts_file,
             enclosing_object_hints: Vec::new(),
             in_as_const: false,
@@ -4396,7 +4248,6 @@ impl<'a> DefFinder<'a> {
         let hints_before_synthesizable_check = hints.clone();
         let hints = if expression_is_definitely_synthesizable(
             self.autocomplete_hooks,
-            self.object_this,
             self.is_ts_file,
             expr,
         ) {
@@ -4701,7 +4552,6 @@ impl<'a> DefFinder<'a> {
 
         if expression_is_definitely_synthesizable(
             self.autocomplete_hooks,
-            self.object_this,
             self.is_ts_file,
             alternate,
         ) {
@@ -5013,12 +4863,10 @@ impl<'a> DefFinder<'a> {
                                 visit_object_key_and_compute_hint(self, key)?
                             };
                             let value_tuple = (value.loc().dupe(), value.clone());
-                            if self.object_this
-                                && matches!(
-                                    value.deref(),
-                                    ast::expression::ExpressionInner::Object { .. }
-                                )
-                            {
+                            if matches!(
+                                value.deref(),
+                                ast::expression::ExpressionInner::Object { .. }
+                            ) {
                                 let pushed = !object_hints.is_empty();
                                 if pushed {
                                     self.enclosing_object_hints.push(object_hints.clone());
@@ -5033,19 +4881,14 @@ impl<'a> DefFinder<'a> {
                                 }
                                 res?;
                             } else {
-                                let saved_enclosing = if self.object_this {
-                                    Some(std::mem::take(&mut self.enclosing_object_hints))
-                                } else {
-                                    None
-                                };
+                                let saved_enclosing =
+                                    std::mem::take(&mut self.enclosing_object_hints);
                                 let res = self.visit_expression(
                                     EnclosingContext::NoContext,
                                     &hints,
                                     &value_tuple.1,
                                 );
-                                if let Some(saved) = saved_enclosing {
-                                    self.enclosing_object_hints = saved;
-                                }
+                                self.enclosing_object_hints = saved_enclosing;
                                 res?;
                             }
                             if matches!(key, Key::Computed(_)) {
@@ -5084,21 +4927,15 @@ impl<'a> DefFinder<'a> {
                                 None => (visit_object_key_and_compute_hint(self, key)?, None),
                             };
                             let (fn_loc, fn_expr) = value;
-                            if self.object_this
-                                && !crate::object_this::has_explicit_this_param(
-                                    crate::object_this::ObjectThisMemberKind::Method,
-                                    fn_expr,
-                                    prop_jsdoc.as_ref(),
-                                )
-                                && crate::object_this::uses_this(fn_expr)
+                            if !crate::object_this::has_explicit_this_param(
+                                crate::object_this::ObjectThisMemberKind::Method,
+                                fn_expr,
+                                prop_jsdoc.as_ref(),
+                            ) && crate::object_this::uses_this(fn_expr)
                             {
                                 member_this_locs.push((fn_loc.dupe(), func_hints.clone()));
                             }
-                            let saved_enclosing = if self.object_this {
-                                Some(std::mem::take(&mut self.enclosing_object_hints))
-                            } else {
-                                None
-                            };
+                            let saved_enclosing = std::mem::take(&mut self.enclosing_object_hints);
                             let res = self.visit_function_expr(
                                 &func_hints,
                                 &func_hints,
@@ -5112,9 +4949,7 @@ impl<'a> DefFinder<'a> {
                                 fn_loc.dupe(),
                                 fn_expr,
                             );
-                            if let Some(saved) = saved_enclosing {
-                                self.enclosing_object_hints = saved;
-                            }
+                            self.enclosing_object_hints = saved_enclosing;
                             res?;
                         }
                         NormalProperty::Get { key, value, .. } => {
@@ -5123,21 +4958,15 @@ impl<'a> DefFinder<'a> {
                             let jsdoc_func = prop_jsdoc
                                 .as_ref()
                                 .map(flow_parser_utils::jsdoc_type::FuncAnnot::Getter);
-                            if self.object_this
-                                && !crate::object_this::has_explicit_this_param(
-                                    crate::object_this::ObjectThisMemberKind::Get,
-                                    fn_expr,
-                                    prop_jsdoc.as_ref(),
-                                )
-                                && crate::object_this::uses_this(fn_expr)
+                            if !crate::object_this::has_explicit_this_param(
+                                crate::object_this::ObjectThisMemberKind::Get,
+                                fn_expr,
+                                prop_jsdoc.as_ref(),
+                            ) && crate::object_this::uses_this(fn_expr)
                             {
                                 member_this_locs.push((fn_loc.dupe(), Vec::new()));
                             }
-                            let saved_enclosing = if self.object_this {
-                                Some(std::mem::take(&mut self.enclosing_object_hints))
-                            } else {
-                                None
-                            };
+                            let saved_enclosing = std::mem::take(&mut self.enclosing_object_hints);
                             let res = self.visit_function_expr(
                                 &func_hints,
                                 &func_hints,
@@ -5151,9 +4980,7 @@ impl<'a> DefFinder<'a> {
                                 fn_loc.dupe(),
                                 fn_expr,
                             );
-                            if let Some(saved) = saved_enclosing {
-                                self.enclosing_object_hints = saved;
-                            }
+                            self.enclosing_object_hints = saved_enclosing;
                             res?;
                         }
                         NormalProperty::Set { key, value, .. } => {
@@ -5162,21 +4989,15 @@ impl<'a> DefFinder<'a> {
                             let jsdoc_func = prop_jsdoc
                                 .as_ref()
                                 .map(flow_parser_utils::jsdoc_type::FuncAnnot::Setter);
-                            if self.object_this
-                                && !crate::object_this::has_explicit_this_param(
-                                    crate::object_this::ObjectThisMemberKind::Set,
-                                    fn_expr,
-                                    prop_jsdoc.as_ref(),
-                                )
-                                && crate::object_this::uses_this(fn_expr)
+                            if !crate::object_this::has_explicit_this_param(
+                                crate::object_this::ObjectThisMemberKind::Set,
+                                fn_expr,
+                                prop_jsdoc.as_ref(),
+                            ) && crate::object_this::uses_this(fn_expr)
                             {
                                 member_this_locs.push((fn_loc.dupe(), Vec::new()));
                             }
-                            let saved_enclosing = if self.object_this {
-                                Some(std::mem::take(&mut self.enclosing_object_hints))
-                            } else {
-                                None
-                            };
+                            let saved_enclosing = std::mem::take(&mut self.enclosing_object_hints);
                             let res = self.visit_function_expr(
                                 &func_hints,
                                 &func_hints,
@@ -5190,9 +5011,7 @@ impl<'a> DefFinder<'a> {
                                 fn_loc.dupe(),
                                 fn_expr,
                             );
-                            if let Some(saved) = saved_enclosing {
-                                self.enclosing_object_hints = saved;
-                            }
+                            self.enclosing_object_hints = saved_enclosing;
                             res?;
                         }
                     }
@@ -5202,21 +5021,15 @@ impl<'a> DefFinder<'a> {
                     let decomp = HintDecomposition::new(DecompObjSpread);
                     let hints = Hint::decompose(decomp, object_hints.clone());
                     let arg_tuple = (argument.loc().dupe(), argument.clone());
-                    let saved_enclosing = if self.object_this {
-                        Some(std::mem::take(&mut self.enclosing_object_hints))
-                    } else {
-                        None
-                    };
+                    let saved_enclosing = std::mem::take(&mut self.enclosing_object_hints);
                     let res =
                         self.visit_expression(EnclosingContext::NoContext, &hints, &arg_tuple.1);
-                    if let Some(saved) = saved_enclosing {
-                        self.enclosing_object_hints = saved;
-                    }
+                    self.enclosing_object_hints = saved_enclosing;
                     res?;
                 }
             }
         }
-        if self.object_this && !member_this_locs.is_empty() {
+        if !member_this_locs.is_empty() {
             let mut this_write_locs = EnvSet::empty();
             for (fn_loc, _) in &member_this_locs {
                 this_write_locs.insert(EnvKey::new(DefLocType::FunctionThisLoc, fn_loc.dupe()));
@@ -5322,7 +5135,6 @@ impl<'a> DefFinder<'a> {
                 let body_expr = &case.body;
                 if expression_is_definitely_synthesizable(
                     self.autocomplete_hooks,
-                    self.object_this,
                     self.is_ts_file,
                     body_expr,
                 ) {
@@ -6754,16 +6566,9 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             } = &**obj_expr
             && !obj_inner.properties.is_empty()
         {
-            let this_write_locs = if self.object_this {
-                EnvSet::empty()
-            } else {
-                obj_this_write_locs(obj_inner.as_ref())
-            };
             match obj_properties_synthesizable(
                 &self.assertion_calls,
                 &self.jsdoc_types,
-                self.object_this,
-                this_write_locs,
                 obj_inner.as_ref(),
             ) {
                 ObjectSynthKind::Unsynthesizable => Some(mk_value(
@@ -8466,7 +8271,6 @@ pub fn find_defs(
     react_jsx: bool,
     ts_module_augmentation: bool,
     is_ambient_file: bool,
-    object_this: bool,
     is_ts_file: bool,
     jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
@@ -8479,7 +8283,6 @@ pub fn find_defs(
         react_jsx,
         ts_module_augmentation,
         is_ambient_file,
-        object_this,
         is_ts_file,
         jsdoc_types,
         assertion_calls,

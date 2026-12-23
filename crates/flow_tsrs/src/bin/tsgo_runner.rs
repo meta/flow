@@ -537,7 +537,6 @@ fn default_builtin_sig_options() -> TypeSigOptions {
         check_jsdoc: false,
         ts_augmentation_support: true,
         is_lib_file: true,
-        object_this: false,
     }
 }
 
@@ -563,7 +562,6 @@ fn module_sig_options(file_name: &str) -> TypeSigOptions {
         check_jsdoc: false,
         ts_augmentation_support: true,
         is_lib_file: false,
-        object_this: false,
     }
 }
 

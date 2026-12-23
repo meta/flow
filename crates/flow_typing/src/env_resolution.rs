@@ -1542,7 +1542,7 @@ fn resolve_binding<'cx>(
             deref!(ObjectValueData {
                 obj_loc,
                 obj,
-                synthesizable: name_def_types::ObjectSynthKind::ObjectSynthesizable { .. },
+                synthesizable: name_def_types::ObjectSynthKind::ObjectSynthesizable,
             }),
         )) => {
             let resolve_prop = |cx: &mut Context<'cx>,
@@ -1769,14 +1769,13 @@ fn resolve_binding<'cx>(
                                 key,
                                 value: (fn_loc, fn_),
                             }) => {
-                                let this_override = if cx.object_this()
-                                    && !flow_env_builder::object_this::has_explicit_this_param(
+                                let this_override =
+                                    if !flow_env_builder::object_this::has_explicit_this_param(
                                         flow_env_builder::object_this::ObjectThisMemberKind::Method,
                                         fn_,
                                         None,
-                                    )
-                                    && flow_env_builder::object_this::uses_this(fn_)
-                                {
+                                    ) && flow_env_builder::object_this::uses_this(fn_)
+                                    {
                                     let this_t = type_env::find_write(
                                         cx,
                                         env_api::DefLocType::FunctionThisLoc,
@@ -3597,11 +3596,7 @@ fn resolve<'cx>(
             }),
         ) => {
             let hook_like = ast_utils::hook_function(function_).is_some();
-            let bind_this = if cx.object_this() {
-                *has_this_def && !*arrow
-            } else {
-                !*arrow
-            };
+            let bind_this = *has_this_def && !*arrow;
             resolve_annotated_function(
                 cx,
                 def_scope_kind,
@@ -3631,11 +3626,7 @@ fn resolve<'cx>(
                 jsdoc_annot: _,
             }),
         ) => {
-            let needs_this_param = if cx.object_this() {
-                *has_this_def && !*arrow
-            } else {
-                !*arrow
-            };
+            let needs_this_param = *has_this_def && !*arrow;
             resolve_inferred_function(
                 cx,
                 def_scope_kind,
@@ -3843,18 +3834,6 @@ fn entries_of_def(
                     env_api::DefLocType::FunctionThisLoc,
                     function_loc.dupe(),
                 ));
-            }
-            Binding::Root(Root::ObjectValue(
-                deref!(ObjectValueData {
-                    synthesizable: name_def_types::ObjectSynthKind::ObjectSynthesizable {
-                        this_write_locs
-                    },
-                    ..
-                }),
-            )) => {
-                for entry in this_write_locs.iter() {
-                    acc.insert(entry.dupe());
-                }
             }
             Binding::Hooklike(bind) | Binding::WithNamespaceTypes { binding: bind, .. } => {
                 add_from_bindings(acc, bind);

@@ -16426,8 +16426,7 @@ fn object_literal<'arena: 'ast, 'ast>(
                     );
                     (fn_loc, id_loc, def, fn_expr.params.this_.is_some())
                 };
-                let uses_this = opts.object_this
-                    && !has_explicit_this
+                let uses_this = !has_explicit_this
                     && flow_parser_utils::this_finder::function_uses_this_binding(fn_expr);
                 acc.add_method(name, id_loc, fn_loc, async_, generator, uses_this, def);
             }

@@ -4884,7 +4884,7 @@ fn merge_object_lit<'cx>(
             type_annotation_cons_gen::obj_test_proto(cx, proto_reason, proto_t, false)
         }
     };
-    let (result_cell, props_env) = if cx.object_this() && obj_props_use_this(props) {
+    let (result_cell, props_env) = if obj_props_use_this(props) {
         let cell: Rc<std::cell::OnceCell<Type>> = Rc::new(std::cell::OnceCell::new());
         let cell_c = cell.dupe();
         let rec_type = flow_typing_tvar::mk_fully_resolved_lazy(
@@ -4948,11 +4948,10 @@ fn merge_obj_spread_lit<'cx>(
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
     let reason = reason::mk_reason(None, loc.dupe());
-    let any_uses_this = cx.object_this()
-        && elems.iter().any(|elem| match elem {
-            ObjValueSpreadElem::ObjValueSpreadSlice(props) => obj_props_use_this(props),
-            ObjValueSpreadElem::ObjValueSpreadElem(_) => false,
-        });
+    let any_uses_this = elems.iter().any(|elem| match elem {
+        ObjValueSpreadElem::ObjValueSpreadSlice(props) => obj_props_use_this(props),
+        ObjValueSpreadElem::ObjValueSpreadElem(_) => false,
+    });
     let (result_cell, slice_env) = if any_uses_this {
         let cell: Rc<std::cell::OnceCell<Type>> = Rc::new(std::cell::OnceCell::new());
         let cell_c = cell.dupe();

@@ -6595,13 +6595,13 @@ fn test_this_in_object() {
         result,
         r#"[
   (4, 4) to (4, 8) => {
-    This(illegal)
+    This(function)
   };
   (7, 4) to (7, 8) => {
-    This(illegal)
+    This(function)
   };
   (10, 4) to (10, 8) => {
-    This(illegal)
+    This(function)
   }]"#
     );
 }

@@ -1376,7 +1376,7 @@ where
     }
 
     fn object(&mut self, loc: &ALoc, expr: &ast::expression::Object<ALoc, ALoc>) -> Result<(), !> {
-        if !self.named_only_for_synthesis && self.cx.object_this() {
+        if !self.named_only_for_synthesis {
             let obj_this_key = EnvKey::new(DefLocType::FunctionThisLoc, loc.dupe());
             if env_api::has_assigning_write(obj_this_key.dupe(), self.env_entries) {
                 self.add(loc.dupe(), obj_this_key);
@@ -1818,7 +1818,6 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                     exprs.into_iter().fold(acc, |acc, e| {
                         if flow_env_builder::name_def::expression_is_definitely_synthesizable(
                             autocomplete_hooks,
-                            cx.object_this(),
                             flow_common::files::has_ts_ext(&cx.file()),
                             e,
                         ) {
@@ -2750,18 +2749,16 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 deref!(ObjectValueData {
                     obj,
                     obj_loc,
-                    synthesizable: OS { .. },
+                    synthesizable: OS,
                 }),
             ) => {
                 let mut state = state;
-                if cx.object_this() {
-                    let obj_this_key = EnvKey::new(DefLocType::FunctionThisLoc, obj_loc.dupe());
-                    if env_api::has_assigning_write(obj_this_key.dupe(), env_entries) {
-                        state
-                            .entry(obj_this_key)
-                            .and_modify(|existing| existing.push(obj_loc.dupe()))
-                            .or_insert_with(|| Vec1::new(obj_loc.dupe()));
-                    }
+                let obj_this_key = EnvKey::new(DefLocType::FunctionThisLoc, obj_loc.dupe());
+                if env_api::has_assigning_write(obj_this_key.dupe(), env_entries) {
+                    state
+                        .entry(obj_this_key)
+                        .and_modify(|existing| existing.push(obj_loc.dupe()))
+                        .or_insert_with(|| Vec1::new(obj_loc.dupe()));
                 }
                 fn depends_of_synthesizable_expression<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                     cx: &'cx mut Cx,
@@ -2783,15 +2780,13 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                             inner: obj,
                         } => {
                             let mut state = state;
-                            if cx.object_this() {
-                                let nested_key =
-                                    EnvKey::new(DefLocType::FunctionThisLoc, nested_obj_loc.dupe());
-                                if env_api::has_assigning_write(nested_key.dupe(), env_entries) {
-                                    state
-                                        .entry(nested_key)
-                                        .and_modify(|existing| existing.push(nested_obj_loc.dupe()))
-                                        .or_insert_with(|| Vec1::new(nested_obj_loc.dupe()));
-                                }
+                            let nested_key =
+                                EnvKey::new(DefLocType::FunctionThisLoc, nested_obj_loc.dupe());
+                            if env_api::has_assigning_write(nested_key.dupe(), env_entries) {
+                                state
+                                    .entry(nested_key)
+                                    .and_modify(|existing| existing.push(nested_obj_loc.dupe()))
+                                    .or_insert_with(|| Vec1::new(nested_obj_loc.dupe()));
                             }
                             loop_obj::<Cx, Fl>(
                                 cx,
@@ -4195,7 +4190,7 @@ fn recursively_resolvable(def: &Def) -> bool {
             Binding::Root(Root::Annotation(_)) => true,
             Binding::Root(Root::ObjectValue(
                 deref!(ObjectValueData {
-                    synthesizable: ObjectSynthKind::ObjectSynthesizable { .. },
+                    synthesizable: ObjectSynthKind::ObjectSynthesizable,
                     ..
                 }),
             )) => true,
@@ -4410,7 +4405,7 @@ fn annotation_locs(
             | Binding::Root(Root::Annotation(_))
             | Binding::Root(Root::ObjectValue(
                 deref!(ObjectValueData {
-                    synthesizable: ObjectSynthKind::ObjectSynthesizable { .. },
+                    synthesizable: ObjectSynthKind::ObjectSynthesizable,
                     ..
                 }),
             )) => vec![],
@@ -4781,8 +4776,6 @@ pub fn build_graph<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
     env: &EnvInfo<ALoc>,
     map: &EnvMap<ALoc, (Def, A, B, VirtualReason<ALoc>, DefinitionReferenceKind)>,
 ) -> std::result::Result<EnvMap<ALoc, EnvMap<ALoc, Vec1<ALoc>>>, Box<ErrorMessage<ALoc>>> {
-    use flow_env_builder::name_def_types::ObjectSynthKind;
-
     // This is a forwarding map from the def loc of this and super to the def loc of the functions
     // and classes that define this and super. We need this forwarding mechanism, because this and
     // super are not write entries that will be resolved by env_resolution. Instead, they are
@@ -4813,29 +4806,6 @@ pub fn build_graph<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
             Def::ObjectThis(data) => {
                 for this_kind_and_loc in data.this_write_locs.iter() {
                     this_super_dep_loc_map.insert(this_kind_and_loc.dupe(), kind_and_loc.dupe());
-                }
-            }
-            Def::Binding(b) => {
-                let mut cur = b.as_ref();
-                while let Binding::Hooklike(inner)
-                | Binding::WithNamespaceTypes { binding: inner, .. } = cur
-                {
-                    cur = inner;
-                }
-                if let Binding::Root(Root::ObjectValue(
-                    deref!(ObjectValueData {
-                        synthesizable: ObjectSynthKind::ObjectSynthesizable {
-                            this_write_locs,
-                            ..
-                        },
-                        ..
-                    }),
-                )) = cur
-                {
-                    for this_super_kind_and_loc in this_write_locs.iter() {
-                        this_super_dep_loc_map
-                            .insert(this_super_kind_and_loc.dupe(), kind_and_loc.dupe());
-                    }
                 }
             }
             _ => {}

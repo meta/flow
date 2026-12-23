@@ -217,7 +217,6 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         lint_severities,
         max_header_tokens: 10,
         no_array_tuple_view: bool_config(config, "experimental.no_array_tuple_view", false),
-        object_this: true,
         oxc_type_feature_parser_rules,
         react_rules: Arc::from([
             ReactRule::ValidateRefAccessDuringRender,
@@ -266,7 +265,6 @@ fn builtin_sig_options() -> TypeSigOptions {
         check_jsdoc: false,
         ts_augmentation_support: true,
         is_lib_file: true,
-        object_this: false,
     }
 }
 

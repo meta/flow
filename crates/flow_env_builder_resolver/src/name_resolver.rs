@@ -2124,7 +2124,6 @@ struct NameResolver<'a, Cx: Context, Fl: Flow<Cx = Cx>> {
     is_ts: bool,
     enable_const_params: bool,
     strict_property_initialization: bool,
-    enable_object_this: bool,
     provider_info: Rc<provider_api::Info<ALoc>>,
     prepass_info: &'a flow_analysis::scope_api::ScopeInfo<ALoc>,
     prepass_values: &'a flow_analysis::ssa_api::Values<ALoc>,
@@ -2214,7 +2213,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         };
         let enable_const_params = cx.enable_const_params();
         let strict_property_initialization = cx.strict_property_initialization();
-        let enable_object_this = cx.object_this();
         let cache = Rc::new(RefCell::new(ValCache::new()));
         let (env, jsx_base_name) = initial_env(
             cx,
@@ -2235,7 +2233,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             is_ts,
             enable_const_params,
             strict_property_initialization,
-            enable_object_this,
             provider_info,
             prepass_info,
             prepass_values,
@@ -13096,9 +13093,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         let checks =
             flow_env_builder::eq_test::object_properties_possible_sentinel_refinements(properties);
         self.add_sentinel_check_writes(checks);
-        if self.enable_object_this
-            && flow_env_builder::object_this::object_has_this_using_member(expr, &self.jsdoc_types)
-        {
+        if flow_env_builder::object_this::object_has_this_using_member(expr, &self.jsdoc_types) {
             use flow_common::reason::VirtualReason;
             self.env_state.write_entries.insert(
                 env_api::EnvKey::new(env_api::DefLocType::FunctionThisLoc, loc.dupe()),
@@ -13155,13 +13150,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                     }
                     NormalProperty::Init { .. } => unreachable!(),
                 };
-                if self.enable_object_this
-                    && (flow_env_builder::object_this::uses_this(func)
-                        || flow_env_builder::object_this::has_explicit_this_param(
-                            member_kind,
-                            func,
-                            jsdoc_annot,
-                        ))
+                if flow_env_builder::object_this::uses_this(func)
+                    || flow_env_builder::object_this::has_explicit_this_param(
+                        member_kind,
+                        func,
+                        jsdoc_annot,
+                    )
                 {
                     let illegal_super_binding = flow_analysis::bindings::Bindings::singleton(
                         flow_analysis::bindings::Entry {
@@ -14742,12 +14736,10 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         loc: &ALoc,
         expr: &flow_parser::ast::expression::Object<ALoc, ALoc>,
     ) -> Result<(), !> {
-        if self.cx.object_this() {
-            self.mark_dead_write(env_api::EnvKey::new(
-                env_api::DefLocType::FunctionThisLoc,
-                loc.dupe(),
-            ));
-        }
+        self.mark_dead_write(env_api::EnvKey::new(
+            env_api::DefLocType::FunctionThisLoc,
+            loc.dupe(),
+        ));
         ast_visitor::object_default(self, loc, expr)
     }
 
@@ -14755,24 +14747,22 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         &mut self,
         prop: &flow_parser::ast::expression::object::NormalProperty<ALoc, ALoc>,
     ) -> Result<(), !> {
-        if self.cx.object_this() {
-            match prop {
-                ast::expression::object::NormalProperty::Method {
-                    value: (f_loc, _), ..
-                }
-                | ast::expression::object::NormalProperty::Get {
-                    value: (f_loc, _), ..
-                }
-                | ast::expression::object::NormalProperty::Set {
-                    value: (f_loc, _), ..
-                } => {
-                    self.mark_dead_write(env_api::EnvKey::new(
-                        env_api::DefLocType::FunctionThisLoc,
-                        f_loc.dupe(),
-                    ));
-                }
-                ast::expression::object::NormalProperty::Init { .. } => {}
+        match prop {
+            ast::expression::object::NormalProperty::Method {
+                value: (f_loc, _), ..
             }
+            | ast::expression::object::NormalProperty::Get {
+                value: (f_loc, _), ..
+            }
+            | ast::expression::object::NormalProperty::Set {
+                value: (f_loc, _), ..
+            } => {
+                self.mark_dead_write(env_api::EnvKey::new(
+                    env_api::DefLocType::FunctionThisLoc,
+                    f_loc.dupe(),
+                ));
+            }
+            ast::expression::object::NormalProperty::Init { .. } => {}
         }
         if let ast::expression::object::NormalProperty::Method {
             key,

@@ -20,9 +20,6 @@ pub trait Context {
     fn strict_property_initialization(&self) -> bool;
     fn ban_declare_function_with_implementation(&self) -> bool;
     fn stylex_shorthand_prop(&self) -> Option<&str>;
-    fn object_this(&self) -> bool {
-        false
-    }
     /// Whether the top-level `declare module` block `name` of the file augments a module.
     fn augments_module(&mut self, _name: &str) -> bool {
         false

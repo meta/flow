@@ -69,7 +69,6 @@ fn default_sig_options() -> TypeSigOptions {
         check_jsdoc: false,
         ts_augmentation_support: true,
         is_lib_file: false,
-        object_this: false,
     }
 }
 
@@ -27027,20 +27026,10 @@ export const o = {
   explicit(this: {y: string}): string { return this.y; },
 };
     "#;
-    let off = print_sig(contents);
-    assert!(
-        !off.contains("uses_this: true"),
-        "expected no uses_this: true when object_this is off:\n{off}"
-    );
-    let on = print_sig_with_options(
-        contents,
-        Some(|opts: &mut TypeSigOptions| {
-            opts.object_this = true;
-        }),
-    );
+    let sig = print_sig(contents);
     assert_eq!(
-        on.matches("uses_this: true").count(),
+        sig.matches("uses_this: true").count(),
         1,
-        "expected only method m (not function property f) to set uses_this: true:\n{on}"
+        "expected only method m (not function property f) to set uses_this: true:\n{sig}"
     );
 }

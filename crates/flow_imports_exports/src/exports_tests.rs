@@ -70,7 +70,6 @@ fn sig_opts() -> TypeSigOptions {
         check_jsdoc: false,
         ts_augmentation_support: true,
         is_lib_file: false,
-        object_this: false,
     }
 }
 
