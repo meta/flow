@@ -23,6 +23,21 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- implicit.js:6:22
 
+Cannot expect `number` as the return type of async function because `number` [1] is incompatible with
+`Promise<empty>` [2]. [incompatible-type]
+
+   implicit.js:6:22
+     6| async function g1(): number {}
+                             ^^^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- implicit.js:6:22
+
 Cannot expect `number` as the return type of async function because `number` [1] is incompatible with `void` [1].
 [incompatible-type]
 
@@ -333,4 +348,4 @@ References:
 
 
 
-Found 36 errors
+Found 37 errors

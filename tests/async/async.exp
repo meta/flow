@@ -38,6 +38,21 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- async.js:43:31
 
+Cannot expect `number` as the return type of async function because `number` [1] is incompatible with
+`Promise<empty>` [2]. [incompatible-type]
+
+   async.js:43:31
+    43|   static async m(a: unknown): number { await a; } // error, number != Promise<void>
+                                      ^^^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- async.js:43:31
+
 Cannot expect `number` as the return type of async function because `number` [1] is incompatible with `void` [1].
 [incompatible-type]
 
@@ -82,6 +97,21 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- async2.js:48:30
 
+Cannot expect `number` as the return type of async function because `number` [1] is incompatible with
+`Promise<empty>` [2]. [incompatible-type]
+
+   async2.js:48:30
+    48|   async function voidoid5(): number { // error, number != Promise<void>
+                                     ^^^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- async2.js:48:30
+
 Cannot expect `number` as the return type of async function because `number` [1] is incompatible with `void` [1].
 [incompatible-type]
 
@@ -121,6 +151,81 @@ Cannot use `await P` [1] as a superclass. Only variables and member expressions 
 
    12|   class Bar extends (await P) { }
                             ^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- async_return_annot.js:3:31
+
+Cannot expect `void` as the return type of async function because `void` [1] is incompatible with `Promise<empty>` [2].
+[incompatible-type]
+
+   async_return_annot.js:3:31
+     3| async function throws_void(): void { // error
+                                      ^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- async_return_annot.js:8:30
+
+Cannot expect `void` as the return type of async function because `void` [1] is incompatible with `Promise<empty>` [2].
+[incompatible-type]
+
+   async_return_annot.js:8:30
+     8| async function empty_void(): void {} // error
+                                     ^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- async_return_annot.js:10:33
+
+Cannot expect `number` as the return type of async function because `number` [1] is incompatible with
+`Promise<empty>` [2]. [incompatible-type]
+
+   async_return_annot.js:10:33
+    10| async function throws_number(): number { // error
+                                        ^^^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- async_return_annot.js:29:24
+
+Cannot expect `void` as the return type of async function because `void` [1] is incompatible with `Promise<empty>` [2].
+[incompatible-type]
+
+   async_return_annot.js:29:24
+    29|   async throws_void(): void { // error
+                               ^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- async_return_annot.js:37:32
+
+Cannot expect `void` as the return type of async function because `void` [1] is incompatible with `Promise<empty>` [2].
+[incompatible-type]
+
+   async_return_annot.js:37:32
+    37| const throws_arrow = async (): void => { // error
+                                       ^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- async_return_void.js:2:3
@@ -235,4 +340,4 @@ References:
 
 
 
-Found 17 errors
+Found 24 errors

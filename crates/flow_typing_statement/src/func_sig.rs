@@ -1006,6 +1006,14 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
     let mut single_return_loc = visitor.single_return_loc;
 
     if let Some((maybe_exhaustively_checked_ts, _, (void_t, use_op))) = &exhaust {
+        // An async function without a `return` statement still returns a `Promise`.
+        if no_return && let (Kind::Async, AnnotatedOrInferred::Annotated(_)) = (kind, &x.return_t) {
+            let reason = type_util::reason_of_t(void_t);
+            let empty_t = type_::empty_t::why(reason.dupe());
+            let t =
+                flow_js::FlowJs::get_builtin_typeapp(cx, reason, None, "Promise", vec![empty_t]);
+            flow_js::flow_t_non_speculating(cx, use_op.dupe(), (&t, &return_t))?;
+        }
         let ts = maybe_exhaustively_checked_ts.borrow();
         if type_operation_utils::type_assertions::non_exhaustive(cx, &ts)? {
             if let Some((_, generator_returns)) = &generator_targs {
