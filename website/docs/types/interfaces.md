@@ -61,11 +61,12 @@ The underlying reason is receiver safety: Flow preserves the receiver requiremen
 
 So three kinds of values relate to the two structural type shapes asymmetrically:
 
-| value                  | assignable to object type | assignable to interface |
-| ---------------------- | :-----------------------: | :---------------------: |
-| object literal         | ✓                         | ✓                       |
-| class instance         |                           | ✓                       |
-| interface-typed value  |                           | ✓                       |
+| value                                       | assignable to object type | assignable to interface |
+| ------------------------------------------- | :-----------------------: | :---------------------: |
+| object literal (without `this`-using methods) | ✓                         | ✓                       |
+| object literal (with `this`-using methods)  |                           | ✓                       |
+| class instance                              |                           | ✓                       |
+| interface-typed value                       |                           | ✓                       |
 
 The error code depends on the object type's exactness: against an exact object type (the default) it's `[incompatible-exact]`; against an inexact object type (`{a: number, ...}`) it's `[class-object-subtyping]` with the suggestion to rewrite the object type as an interface. The fix in both cases is to switch the parameter type to an interface — interfaces accept all three kinds.
 

@@ -147,7 +147,7 @@ const b = {
 b.foo = () => { return 2; } // Error!
 ```
 
-Object methods, getters, and setters can reference `this`. Flow types `this` from the contextual type when one is available, or from the containing object literal's own shape otherwise (methods returning a value that depends on `this` need a return annotation when not contextually typed). Methods that reference `this` retain their receiver requirement when extracted, so calling an extracted method without its receiver is an error; methods that do not reference `this` can still be extracted freely.
+Object methods, getters, and setters can reference `this`. Flow types `this` from the contextual type when one is available, or from the containing object literal's own shape otherwise (non-void methods and getters that reference `this` need a return annotation when not contextually typed). Methods that reference `this` retain their receiver requirement when extracted, so calling an extracted method without its receiver is an error; methods that do not reference `this` can still be extracted freely.
 
 ```js flow-check
 const counter = {
