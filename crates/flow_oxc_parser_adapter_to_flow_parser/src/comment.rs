@@ -46,34 +46,122 @@ pub fn convert_comments(spans: &SpanConverter<'_>, comments: &[OxcComment]) -> A
         .collect()
 }
 
+/// Extract `Program.comments` from the comments before the first
+/// directive/statement, matching `flow_parser::parser_env::eat::program_comments`:
+/// - If any comment before the first token contains `@flow`, consume
+///   through the last such comment.
+/// - Otherwise, if the very first comment is a `/** ... */` block
+///   comment, consume just that comment.
+///
+/// Returns `(consumed_count, program_comments)`.
+pub fn extract_program_comments(
+    spans: &SpanConverter<'_>,
+    comments: &[OxcComment],
+    first_token_start: u32,
+) -> (usize, Option<Syntax<Loc, ()>>) {
+    let prefix_len = comments.partition_point(|c| c.span.end <= first_token_start);
+    let prefix = &comments[..prefix_len];
+    let consumed = if let Some(idx) = prefix
+        .iter()
+        .rposition(|c| spans.slice(c.content_span()).contains("@flow"))
+    {
+        idx + 1
+    } else if prefix
+        .first()
+        .is_some_and(|c| c.is_block() && spans.slice(c.content_span()).starts_with('*'))
+    {
+        1
+    } else {
+        0
+    };
+    if consumed == 0 {
+        return (0, None);
+    }
+    let leading: Arc<[_]> = prefix[..consumed]
+        .iter()
+        .map(|c| convert_one_comment(spans, c))
+        .collect();
+    (
+        consumed,
+        Some(Syntax {
+            leading,
+            trailing: Arc::from([]),
+            internal: (),
+        }),
+    )
+}
+
+/// Partition post-header comments into leading and trailing slices, each
+/// guaranteed monotonically non-decreasing by `attached_to`.
+pub fn partition_active_comments(comments: &[OxcComment]) -> (Vec<OxcComment>, Vec<OxcComment>) {
+    let mut leading = Vec::new();
+    let mut trailing = Vec::new();
+    for c in comments {
+        match c.position {
+            CommentPosition::Leading => leading.push(c.clone()),
+            CommentPosition::Trailing => trailing.push(c.clone()),
+        }
+    }
+    (leading, trailing)
+}
+
+/// Attach leading comments associated with `start` from a sorted slice of
+/// `CommentPosition::Leading` comments (with `Program.comments` already stripped).
+pub fn attach_leading_comments(
+    spans: &SpanConverter<'_>,
+    leading_comments: &[OxcComment],
+    start: u32,
+) -> Option<Syntax<Loc, ()>> {
+    if leading_comments.is_empty() {
+        return None;
+    }
+    let start_idx = leading_comments.partition_point(|c| c.attached_to < start);
+    if leading_comments
+        .get(start_idx)
+        .is_none_or(|c| c.attached_to != start)
+    {
+        return None;
+    }
+    let mut leading = Vec::new();
+    for c in &leading_comments[start_idx..] {
+        if c.attached_to != start {
+            break;
+        }
+        leading.push(convert_one_comment(spans, c));
+    }
+    Some(Syntax {
+        leading: Arc::from(leading),
+        trailing: Arc::from([]),
+        internal: (),
+    })
+}
+
 /// Attach leading and trailing comments associated with `span` by Oxc's
 /// `attached_to` token boundary (enabling JSDoc `@type`/`@typedef` and `@flowCustomError`).
 pub fn attach_comments(
     spans: &SpanConverter<'_>,
-    comments: &[OxcComment],
+    leading_comments: &[OxcComment],
+    trailing_comments: &[OxcComment],
     span: Span,
 ) -> Option<Syntax<Loc, ()>> {
-    if comments.is_empty() {
-        return None;
-    }
     let mut leading = Vec::new();
-    let start_idx = comments.partition_point(|c| c.attached_to < span.start);
-    for c in &comments[start_idx..] {
-        if c.attached_to > span.start {
-            break;
-        }
-        if c.position == CommentPosition::Leading {
+    if !leading_comments.is_empty() {
+        let start_idx = leading_comments.partition_point(|c| c.attached_to < span.start);
+        for c in &leading_comments[start_idx..] {
+            if c.attached_to != span.start {
+                break;
+            }
             leading.push(convert_one_comment(spans, c));
         }
     }
 
     let mut trailing = Vec::new();
-    let end_idx = comments.partition_point(|c| c.attached_to < span.end);
-    for c in &comments[end_idx..] {
-        if c.attached_to > span.end {
-            break;
-        }
-        if c.position == CommentPosition::Trailing {
+    if !trailing_comments.is_empty() {
+        let end_idx = trailing_comments.partition_point(|c| c.attached_to < span.end);
+        for c in &trailing_comments[end_idx..] {
+            if c.attached_to != span.end {
+                break;
+            }
             trailing.push(convert_one_comment(spans, c));
         }
     }

@@ -76,7 +76,7 @@ impl<'a> Converter<'a> {
             },
             oxc::Expression::Identifier(id) => expr::ExpressionInner::Identifier {
                 loc,
-                inner: literal::convert_identifier_reference(&self.spans, id),
+                inner: self.convert_identifier_reference_with_comments(id),
             },
             oxc::Expression::Super(_) => expr::ExpressionInner::Super {
                 loc,
@@ -84,7 +84,9 @@ impl<'a> Converter<'a> {
             },
             oxc::Expression::ThisExpression(_) => expr::ExpressionInner::This {
                 loc,
-                inner: Arc::new(expr::This { comments: None }),
+                inner: Arc::new(expr::This {
+                    comments: self.leading_comments_for(e.span().start),
+                }),
             },
             oxc::Expression::ArrayExpression(arr) => self.convert_array_expression(arr),
             oxc::Expression::ObjectExpression(obj) => expr::ExpressionInner::Object {
@@ -107,7 +109,7 @@ impl<'a> Converter<'a> {
                     operator: convert_assignment_operator(assign.operator),
                     left: self.convert_assignment_target(&assign.left),
                     right: self.convert_expression(&assign.right),
-                    comments: None,
+                    comments: self.leading_comments_for(assign.span.start),
                 }),
             },
             oxc::Expression::AwaitExpression(aw) => expr::ExpressionInner::Unary {
@@ -409,7 +411,7 @@ impl<'a> Converter<'a> {
             inner: Arc::new(expr::Unary {
                 operator: expr::UnaryOperator::Nonnull,
                 argument: self.convert_expression(&nn.expression),
-                comments: None,
+                comments: self.leading_comments_for(nn.span.start),
             }),
         })
     }
@@ -460,18 +462,19 @@ impl<'a> Converter<'a> {
                 oxc::ObjectPropertyKind::ObjectProperty(p) => {
                     expr::object::Property::NormalProperty(expr::object::NormalProperty::Init {
                         loc: self.spans.loc(p.span),
-                        key: self.convert_object_property_key(&p.key),
+                        key: self.convert_object_property_key_with_leading(&p.key, p.span.start),
                         value: self.convert_expression(&p.value),
                         shorthand: p.shorthand,
                     })
                 }
                 oxc::ObjectPropertyKind::MethodProperty(m) => {
                     let loc = self.spans.loc(m.span);
-                    let key = self.convert_object_property_key(&m.key);
-                    let value = (
-                        self.spans.loc(m.value.span),
-                        self.convert_function(&m.value),
-                    );
+                    let key = self.convert_object_property_key_with_leading(&m.key, m.span.start);
+                    let mut func = self.convert_function(&m.value);
+                    if m.kind == oxc::ObjectMethodKind::Method {
+                        func.comments = self.comments_for(m.span);
+                    }
+                    let value = (self.spans.loc(m.value.span), func);
                     let normal = match m.kind {
                         oxc::ObjectMethodKind::Method => {
                             expr::object::NormalProperty::Method { loc, key, value }
@@ -480,13 +483,13 @@ impl<'a> Converter<'a> {
                             loc,
                             key,
                             value,
-                            comments: None,
+                            comments: self.comments_for(m.span),
                         },
                         oxc::ObjectMethodKind::Set => expr::object::NormalProperty::Set {
                             loc,
                             key,
                             value,
-                            comments: None,
+                            comments: self.comments_for(m.span),
                         },
                     };
                     expr::object::Property::NormalProperty(normal)
@@ -510,34 +513,52 @@ impl<'a> Converter<'a> {
         &self,
         key: &oxc::PropertyKey<'_>,
     ) -> expr::object::Key<Loc, Loc> {
+        self.convert_object_property_key_with_leading(key, key.span().start)
+    }
+
+    pub fn convert_object_property_key_with_leading(
+        &self,
+        key: &oxc::PropertyKey<'_>,
+        leading_start: u32,
+    ) -> expr::object::Key<Loc, Loc> {
         match key {
             oxc::PropertyKey::StaticIdentifier(id) => {
-                expr::object::Key::Identifier(literal::convert_identifier_name(&self.spans, id))
+                expr::object::Key::Identifier(self.convert_identifier_name_with_comments(id))
             }
-            oxc::PropertyKey::StaticStringLiteral(s) => expr::object::Key::StringLiteral((
-                self.spans.loc(s.span),
-                literal::convert_string_literal(&self.spans, s),
-            )),
-            oxc::PropertyKey::StaticNumericLiteral(n) => expr::object::Key::NumberLiteral((
-                self.spans.loc(n.span),
-                literal::convert_numeric_literal(&self.spans, n),
-            )),
-            oxc::PropertyKey::StaticBigIntLiteral(b) => expr::object::Key::BigIntLiteral((
-                self.spans.loc(b.span),
-                literal::convert_bigint_literal(&self.spans, b),
-            )),
+            oxc::PropertyKey::StaticStringLiteral(s) => {
+                let mut lit = literal::convert_string_literal(&self.spans, s);
+                lit.comments = self.leading_comments_for(s.span.start);
+                expr::object::Key::StringLiteral((self.spans.loc(s.span), lit))
+            }
+            oxc::PropertyKey::StaticNumericLiteral(n) => {
+                let mut lit = literal::convert_numeric_literal(&self.spans, n);
+                lit.comments = self.leading_comments_for(n.span.start);
+                expr::object::Key::NumberLiteral((self.spans.loc(n.span), lit))
+            }
+            oxc::PropertyKey::StaticBigIntLiteral(b) => {
+                let mut lit = literal::convert_bigint_literal(&self.spans, b);
+                lit.comments = self.leading_comments_for(b.span.start);
+                expr::object::Key::BigIntLiteral((self.spans.loc(b.span), lit))
+            }
             oxc::PropertyKey::PrivateIdentifier(p) => {
-                expr::object::Key::PrivateName(literal::convert_private_identifier(&self.spans, p))
+                expr::object::Key::PrivateName(self.convert_private_identifier_with_comments(p))
             }
             other => {
                 let e = match other.as_expression() {
                     Some(e) => self.convert_expression(e),
                     None => literal::make_null_literal_expr(self.spans.loc(other.span())),
                 };
+                let lbrack_start = crate::span::find_token_byte(
+                    self.spans.source_text(),
+                    leading_start,
+                    other.span().start,
+                    b'[',
+                )
+                .unwrap_or(leading_start);
                 expr::object::Key::Computed(ast::ComputedKey {
                     loc: self.spans.loc(other.span()),
                     expression: e,
-                    comments: None,
+                    comments: self.leading_comments_for(lbrack_start),
                 })
             }
         }
@@ -762,7 +783,7 @@ impl<'a> Converter<'a> {
             property: expr::member::Property::PropertyExpression(
                 self.convert_expression(&m.expression),
             ),
-            comments: None,
+            comments: self.leading_comments_for(m.span.start),
         };
         self.wrap_member(
             loc,
@@ -794,7 +815,7 @@ impl<'a> Converter<'a> {
                 &self.spans,
                 &m.property,
             )),
-            comments: None,
+            comments: self.leading_comments_for(m.span.start),
         };
         self.wrap_member(
             loc,
@@ -825,7 +846,7 @@ impl<'a> Converter<'a> {
             property: expr::member::Property::PropertyPrivateName(
                 literal::convert_private_identifier(&self.spans, &m.field),
             ),
-            comments: None,
+            comments: self.leading_comments_for(m.span.start),
         };
         self.wrap_member(
             loc,

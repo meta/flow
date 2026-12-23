@@ -56,6 +56,7 @@ impl<'a> Converter<'a> {
                 .collect(),
             comments: None,
         };
+        let decl_start = self.start_after_decorators(cls.span, &cls.decorators);
         class::Class {
             id: cls
                 .id
@@ -70,7 +71,7 @@ impl<'a> Converter<'a> {
             implements,
             class_decorators: self.convert_decorators(&cls.decorators),
             abstract_: cls.r#abstract,
-            comments: None,
+            comments: self.comments_for(flow_oxc_span::Span::new(decl_start, cls.span.end)),
         }
     }
 
@@ -112,7 +113,7 @@ impl<'a> Converter<'a> {
             .map(|d| class::Decorator {
                 loc: self.spans.loc(d.span),
                 expression: self.convert_expression(&d.expression),
-                comments: None,
+                comments: self.leading_comments_for(d.span.start),
             })
             .collect()
     }
@@ -189,16 +190,18 @@ impl<'a> Converter<'a> {
         m: &oxc::MethodDefinition<'_>,
     ) -> class::BodyElement<Loc, Loc> {
         let loc = self.spans.loc(m.span);
+        let decl_start = self.start_after_decorators(m.span, &m.decorators);
+        let decl_span = flow_oxc_span::Span::new(decl_start, m.span.end);
         let kind = match m.kind {
             oxc::MethodDefinitionKind::Constructor => class::MethodKind::Constructor,
             oxc::MethodDefinitionKind::Method => class::MethodKind::Method,
             oxc::MethodDefinitionKind::Get => class::MethodKind::Get,
             oxc::MethodDefinitionKind::Set => class::MethodKind::Set,
         };
-        let key = self.convert_object_property_key(&m.key);
+        let key = self.convert_object_property_key_with_leading(&m.key, decl_start);
         let ts_accessibility = m
             .accessibility
-            .map(|acc| self.convert_ts_accessibility(acc, m.span.start));
+            .map(|acc| self.convert_ts_accessibility(acc, decl_start));
 
         if m.r#type == oxc::MethodDefinitionType::TSAbstractMethodDefinition {
             let fn_ty = self.function_to_type(&m.value);
@@ -208,7 +211,7 @@ impl<'a> Converter<'a> {
                 annot: (self.spans.loc(m.value.span), fn_ty),
                 override_: m.r#override,
                 ts_accessibility,
-                comments: None,
+                comments: self.comments_for(decl_span),
             });
         }
 
@@ -230,7 +233,7 @@ impl<'a> Converter<'a> {
                 override_: m.r#override,
                 optional: m.optional,
                 ts_accessibility,
-                comments: None,
+                comments: self.comments_for(decl_span),
             });
         }
 
@@ -246,7 +249,7 @@ impl<'a> Converter<'a> {
             override_: m.r#override,
             ts_accessibility,
             decorators: self.convert_decorators(&m.decorators),
-            comments: None,
+            comments: self.comments_for(decl_span),
         })
     }
 
@@ -274,22 +277,24 @@ impl<'a> Converter<'a> {
         p: &oxc::PropertyDefinition<'_>,
     ) -> class::BodyElement<Loc, Loc> {
         let loc = self.spans.loc(p.span);
+        let decl_start = self.start_after_decorators(p.span, &p.decorators);
+        let decl_span = flow_oxc_span::Span::new(decl_start, p.span.end);
         let annot =
             self.convert_type_annotation_or_hint(p.type_annotation.as_deref(), p.key.span().end);
-        let variance = self.make_variance(p.span.start, p.readonly, p.writeonly);
+        let variance = self.make_variance(decl_start, p.readonly, p.writeonly);
         let ts_accessibility = p
             .accessibility
-            .map(|acc| self.convert_ts_accessibility(acc, p.span.start));
+            .map(|acc| self.convert_ts_accessibility(acc, decl_start));
 
         if p.r#type == oxc::PropertyDefinitionType::TSAbstractPropertyDefinition {
             return class::BodyElement::AbstractProperty(class::AbstractProperty {
                 loc,
-                key: self.convert_object_property_key(&p.key),
+                key: self.convert_object_property_key_with_leading(&p.key, decl_start),
                 annot,
                 override_: p.r#override,
                 ts_accessibility,
                 variance,
-                comments: None,
+                comments: self.comments_for(decl_span),
             });
         }
 
@@ -304,7 +309,7 @@ impl<'a> Converter<'a> {
         if let oxc::PropertyKey::PrivateIdentifier(priv_id) = &p.key {
             return class::BodyElement::PrivateField(class::PrivateField {
                 loc,
-                key: literal::convert_private_identifier(&self.spans, priv_id),
+                key: self.convert_private_identifier_with_comments(priv_id),
                 value,
                 annot,
                 static_: p.r#static,
@@ -314,13 +319,13 @@ impl<'a> Converter<'a> {
                 variance,
                 ts_accessibility,
                 decorators: self.convert_decorators(&p.decorators),
-                comments: None,
+                comments: self.comments_for(decl_span),
             });
         }
 
         class::BodyElement::Property(class::Property {
             loc,
-            key: self.convert_object_property_key(&p.key),
+            key: self.convert_object_property_key_with_leading(&p.key, decl_start),
             value,
             annot,
             static_: p.r#static,
@@ -330,7 +335,7 @@ impl<'a> Converter<'a> {
             variance,
             ts_accessibility,
             decorators: self.convert_decorators(&p.decorators),
-            comments: None,
+            comments: self.comments_for(decl_span),
         })
     }
 
@@ -339,6 +344,8 @@ impl<'a> Converter<'a> {
         a: &oxc::AccessorProperty<'_>,
     ) -> class::BodyElement<Loc, Loc> {
         let loc = self.spans.loc(a.span);
+        let decl_start = self.start_after_decorators(a.span, &a.decorators);
+        let decl_span = flow_oxc_span::Span::new(decl_start, a.span.end);
         let annot =
             self.convert_type_annotation_or_hint(a.type_annotation.as_deref(), a.key.span().end);
         let value = match &a.value {
@@ -347,12 +354,12 @@ impl<'a> Converter<'a> {
         };
         let ts_accessibility = a
             .accessibility
-            .map(|acc| self.convert_ts_accessibility(acc, a.span.start));
+            .map(|acc| self.convert_ts_accessibility(acc, decl_start));
 
         if let oxc::PropertyKey::PrivateIdentifier(priv_id) = &a.key {
             return class::BodyElement::PrivateField(class::PrivateField {
                 loc,
-                key: literal::convert_private_identifier(&self.spans, priv_id),
+                key: self.convert_private_identifier_with_comments(priv_id),
                 value,
                 annot,
                 static_: a.r#static,
@@ -362,13 +369,13 @@ impl<'a> Converter<'a> {
                 variance: None,
                 ts_accessibility,
                 decorators: self.convert_decorators(&a.decorators),
-                comments: None,
+                comments: self.comments_for(decl_span),
             });
         }
 
         class::BodyElement::Property(class::Property {
             loc,
-            key: self.convert_object_property_key(&a.key),
+            key: self.convert_object_property_key_with_leading(&a.key, decl_start),
             value,
             annot,
             static_: a.r#static,
@@ -378,7 +385,7 @@ impl<'a> Converter<'a> {
             variance: None,
             ts_accessibility,
             decorators: self.convert_decorators(&a.decorators),
-            comments: None,
+            comments: self.comments_for(decl_span),
         })
     }
 }

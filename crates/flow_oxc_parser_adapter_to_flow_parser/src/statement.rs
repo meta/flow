@@ -116,7 +116,7 @@ impl<'a> Converter<'a> {
                 inner: Arc::new(stmt::Expression {
                     expression: self.convert_expression(&es.expression),
                     directive: None,
-                    comments: None,
+                    comments: self.comments_for(es.span),
                 }),
             },
             oxc::Statement::ForStatement(f) => stmt::StatementInner::For {
@@ -447,7 +447,7 @@ impl<'a> Converter<'a> {
                 })
                 .collect(),
             kind: convert_variable_kind(decl.kind),
-            comments: None,
+            comments: self.comments_for(decl.span),
         }
     }
 
@@ -456,8 +456,7 @@ impl<'a> Converter<'a> {
         decl: &oxc::VariableDeclaration<'_>,
     ) -> stmt::Statement<Loc, Loc> {
         let loc = self.spans.loc(decl.span);
-        let comments = self.comments_for(decl.span);
-        let mut var_decl = self.convert_variable_declaration_inner(decl);
+        let var_decl = self.convert_variable_declaration_inner(decl);
         let is_implicit_ambient =
             self.is_ambient() && decl.declarations.iter().all(|d| d.init.is_none());
         if decl.declare || is_implicit_ambient {
@@ -466,11 +465,10 @@ impl<'a> Converter<'a> {
                 inner: Arc::new(stmt::DeclareVariable {
                     declarations: var_decl.declarations,
                     kind: var_decl.kind,
-                    comments,
+                    comments: var_decl.comments,
                 }),
             })
         } else {
-            var_decl.comments = comments;
             stmt::Statement::new(stmt::StatementInner::VariableDeclaration {
                 loc,
                 inner: Arc::new(var_decl),
@@ -565,7 +563,7 @@ impl<'a> Converter<'a> {
                 mixins: Arc::from([]),
                 implements: self.convert_class_implements(&c.implements),
                 abstract_: c.r#abstract,
-                comments: None,
+                comments: self.comments_for(c.span),
             }),
         })
     }
@@ -672,7 +670,7 @@ impl<'a> Converter<'a> {
                 Some(types::object::Property::NormalProperty(
                     types::object::NormalProperty {
                         loc,
-                        key: self.convert_object_property_key(&m.key),
+                        key: self.convert_object_property_key_with_leading(&m.key, m.span.start),
                         value,
                         optional: m.optional,
                         static_: m.r#static,
@@ -686,7 +684,7 @@ impl<'a> Converter<'a> {
                             .accessibility
                             .map(|acc| self.convert_ts_accessibility(acc, m.span.start)),
                         init: None,
-                        comments: None,
+                        comments: self.leading_comments_for(m.span.start),
                     },
                 ))
             }
@@ -696,8 +694,8 @@ impl<'a> Converter<'a> {
                     return Some(types::object::Property::PrivateField(
                         types::object::PrivateField {
                             loc,
-                            key: literal::convert_private_identifier(&self.spans, priv_id),
-                            comments: None,
+                            key: self.convert_private_identifier_with_comments(priv_id),
+                            comments: self.leading_comments_for(p.span.start),
                         },
                     ));
                 }
@@ -705,7 +703,7 @@ impl<'a> Converter<'a> {
                 Some(types::object::Property::NormalProperty(
                     types::object::NormalProperty {
                         loc,
-                        key: self.convert_object_property_key(&p.key),
+                        key: self.convert_object_property_key_with_leading(&p.key, p.span.start),
                         value: types::object::PropertyValue::Init(
                             p.type_annotation
                                 .as_deref()
@@ -723,7 +721,7 @@ impl<'a> Converter<'a> {
                             .accessibility
                             .map(|acc| self.convert_ts_accessibility(acc, p.span.start)),
                         init: p.value.as_ref().map(|e| self.convert_expression(e)),
-                        comments: None,
+                        comments: self.leading_comments_for(p.span.start),
                     },
                 ))
             }
@@ -799,7 +797,7 @@ impl<'a> Converter<'a> {
             lower_bound: op.lower_bound.as_ref().map(|t| self.convert_type(t)),
             upper_bound: op.upper_bound.as_ref().map(|t| self.convert_type(t)),
             legacy_upper_bound: op.legacy_upper_bound.as_ref().map(|t| self.convert_type(t)),
-            comments: None,
+            comments: self.comments_for(op.span),
         });
         if op.declare {
             stmt::Statement::new(stmt::StatementInner::DeclareOpaqueType { loc, inner: opaque })
@@ -828,7 +826,7 @@ impl<'a> Converter<'a> {
                 self.spans.loc(iface.body.span),
                 self.convert_signatures_to_object(&iface.body.body, false, false),
             ),
-            comments: None,
+            comments: self.comments_for(iface.span),
         });
         if iface.declare {
             stmt::Statement::new(stmt::StatementInner::DeclareInterface { loc, inner: decl })
@@ -872,7 +870,7 @@ impl<'a> Converter<'a> {
                 comments: None,
             },
             const_: en.r#const,
-            comments: None,
+            comments: self.comments_for(en.span),
         });
         if en.declare {
             stmt::Statement::new(stmt::StatementInner::DeclareEnum { loc, inner: decl })
@@ -888,16 +886,26 @@ impl<'a> Converter<'a> {
         let loc = self.spans.loc(m.span);
         let id = match &m.id {
             oxc::TSEnumMemberName::Identifier(ident) => {
-                stmt::enum_declaration::MemberName::Identifier(literal::convert_identifier_name(
-                    &self.spans,
-                    ident,
-                ))
-            }
-            oxc::TSEnumMemberName::String(s) | oxc::TSEnumMemberName::ComputedString(s) => {
-                stmt::enum_declaration::MemberName::StringLiteral(
-                    self.spans.loc(s.span),
-                    literal::convert_string_literal(&self.spans, s),
+                stmt::enum_declaration::MemberName::Identifier(
+                    self.convert_identifier_name_with_comments(ident),
                 )
+            }
+            oxc::TSEnumMemberName::String(s) => {
+                let mut lit = literal::convert_string_literal(&self.spans, s);
+                lit.comments = self.leading_comments_for(s.span.start);
+                stmt::enum_declaration::MemberName::StringLiteral(self.spans.loc(s.span), lit)
+            }
+            oxc::TSEnumMemberName::ComputedString(s) => {
+                let mut lit = literal::convert_string_literal(&self.spans, s);
+                let lbrack_start = crate::span::find_token_byte(
+                    self.spans.source_text(),
+                    m.span.start,
+                    s.span.start,
+                    b'[',
+                )
+                .unwrap_or(m.span.start);
+                lit.comments = self.leading_comments_for(lbrack_start);
+                stmt::enum_declaration::MemberName::StringLiteral(self.spans.loc(s.span), lit)
             }
             oxc::TSEnumMemberName::ComputedTemplateString(tpl) => {
                 let raw = self.spans.slice(tpl.span);
@@ -915,7 +923,7 @@ impl<'a> Converter<'a> {
                     ast::StringLiteral {
                         value,
                         raw: flow_data_structure_wrapper::smol_str::FlowSmolStr::new(raw),
-                        comments: None,
+                        comments: self.leading_comments_for(m.span.start),
                     },
                 )
             }
@@ -1050,7 +1058,7 @@ impl<'a> Converter<'a> {
                     .collect(),
                 implements: self.convert_class_implements(&dc.implements),
                 abstract_: dc.r#abstract,
-                comments: None,
+                comments: self.comments_for(dc.span),
             }),
         })
     }
@@ -1147,7 +1155,7 @@ impl<'a> Converter<'a> {
                         r.type_annotation.as_deref(),
                         r.optional,
                     ),
-                    comments: None,
+                    comments: self.leading_comments_for(r.span.start),
                 }),
             comments: None,
         };
@@ -1167,7 +1175,7 @@ impl<'a> Converter<'a> {
                     tparams,
                     params,
                     renders,
-                    comments: None,
+                    comments: self.comments_for(comp.span),
                 }),
             })
         } else {
@@ -1181,7 +1189,7 @@ impl<'a> Converter<'a> {
                     params,
                     renders,
                     body,
-                    comments: None,
+                    comments: self.comments_for(comp.span),
                     sig_loc: self.spans.loc(Span::new(comp.span.start, sig_end)),
                     async_: comp.r#async,
                 }),
@@ -1513,7 +1521,7 @@ impl<'a> Converter<'a> {
                     declaration: Some(declare_decl),
                     specifiers: None,
                     source: None,
-                    comments: None,
+                    comments: self.comments_for(ed.span),
                 }),
             });
         }
@@ -1532,7 +1540,7 @@ impl<'a> Converter<'a> {
                 attributes: None,
                 export_kind,
                 phase: None,
-                comments: None,
+                comments: self.comments_for(ed.span),
             }),
         })
     }
@@ -1574,7 +1582,7 @@ impl<'a> Converter<'a> {
                 attributes: None,
                 export_kind,
                 phase: None,
-                comments: None,
+                comments: self.comments_for(en.span),
             }),
         })
     }
@@ -1623,7 +1631,7 @@ impl<'a> Converter<'a> {
                     .map(|wc| self.convert_with_clause(wc)),
                 export_kind,
                 phase: None,
-                comments: None,
+                comments: self.comments_for(ef.span),
             }),
         })
     }
@@ -2050,6 +2058,8 @@ for (let i = 0; i < 10; i++) {
 
         // 3. `declare export default` + `declare module Foo {}` + ambient uninit vars + comments
         let src = r#"
+// @flow
+const before = 1;
 /** @flowCustomError */
 type Err = string;
 declare module Foo {
@@ -2057,12 +2067,13 @@ declare module Foo {
 }
 "#;
         let prog = parse_flow(src);
+        assert!(prog.comments.is_some());
         assert!(matches!(
-            prog.statements[0].deref(),
+            prog.statements[1].deref(),
             stmt::StatementInner::TypeAlias { inner, .. } if inner.comments.is_some()
         ));
         assert!(matches!(
-            prog.statements[1].deref(),
+            prog.statements[2].deref(),
             stmt::StatementInner::DeclareModule { inner, .. }
                 if matches!(inner.id, stmt::declare_module::Id::Identifier(_))
                     && matches!(inner.body.1.body[0].deref(), stmt::StatementInner::DeclareExportDeclaration { .. })

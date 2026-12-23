@@ -51,6 +51,11 @@ pub struct Converter<'a> {
     pub(crate) module_ref_prefix: Option<FlowSmolStr>,
     pub(crate) ambient_depth: Cell<u32>,
     pub(crate) comments: &'a [oxc::Comment],
+    pub(crate) active_leading: RefCell<Vec<oxc::Comment>>,
+    pub(crate) active_trailing: RefCell<Vec<oxc::Comment>>,
+    pub(crate) has_active_leading: Cell<bool>,
+    pub(crate) has_active_trailing: Cell<bool>,
+    pub(crate) comments_initialized: Cell<bool>,
     pub(crate) extra_errors: RefCell<Vec<(Loc, ParseError)>>,
 }
 
@@ -66,6 +71,11 @@ impl<'a> Converter<'a> {
             module_ref_prefix: None,
             ambient_depth: Cell::new(0),
             comments: &[],
+            active_leading: RefCell::new(Vec::new()),
+            active_trailing: RefCell::new(Vec::new()),
+            has_active_leading: Cell::new(false),
+            has_active_trailing: Cell::new(false),
+            comments_initialized: Cell::new(true),
             extra_errors: RefCell::new(Vec::new()),
         }
     }
@@ -84,6 +94,11 @@ impl<'a> Converter<'a> {
             module_ref_prefix,
             ambient_depth: Cell::new(if is_dts { 1 } else { 0 }),
             comments,
+            active_leading: RefCell::new(Vec::new()),
+            active_trailing: RefCell::new(Vec::new()),
+            has_active_leading: Cell::new(false),
+            has_active_trailing: Cell::new(false),
+            comments_initialized: Cell::new(comments.is_empty()),
             extra_errors: RefCell::new(Vec::new()),
         }
     }
@@ -115,8 +130,109 @@ impl<'a> Converter<'a> {
         res
     }
 
+    fn init_active_comments(&self, rest: &[oxc::Comment]) {
+        self.comments_initialized.set(true);
+        if rest.is_empty() {
+            self.has_active_leading.set(false);
+            self.has_active_trailing.set(false);
+            return;
+        }
+        let (leading, trailing) = comment::partition_active_comments(rest);
+        self.has_active_leading.set(!leading.is_empty());
+        self.has_active_trailing.set(!trailing.is_empty());
+        *self.active_leading.borrow_mut() = leading;
+        *self.active_trailing.borrow_mut() = trailing;
+    }
+
+    fn ensure_comments_initialized(&self) {
+        if !self.comments_initialized.get() {
+            self.init_active_comments(self.comments);
+        }
+    }
+
+    pub fn leading_comments_for(&self, start: u32) -> Option<ast::Syntax<Loc, ()>> {
+        self.ensure_comments_initialized();
+        if !self.has_active_leading.get() {
+            return None;
+        }
+        let leading = self.active_leading.borrow();
+        comment::attach_leading_comments(&self.spans, &leading, start)
+    }
+
+    pub fn leading_comments_with_internal_for(
+        &self,
+        start: u32,
+    ) -> Option<ast::Syntax<Loc, Arc<[ast::Comment<Loc>]>>> {
+        self.leading_comments_for(start).map(|s| ast::Syntax {
+            leading: s.leading,
+            trailing: s.trailing,
+            internal: Arc::from([]),
+        })
+    }
+
     pub fn comments_for(&self, span: flow_oxc_span::Span) -> Option<ast::Syntax<Loc, ()>> {
-        comment::attach_comments(&self.spans, self.comments, span)
+        self.ensure_comments_initialized();
+        if !self.has_active_leading.get() && !self.has_active_trailing.get() {
+            return None;
+        }
+        let leading = self.active_leading.borrow();
+        let trailing = self.active_trailing.borrow();
+        comment::attach_comments(&self.spans, &leading, &trailing, span)
+    }
+
+    pub(crate) fn start_after_decorators(
+        &self,
+        span: flow_oxc_span::Span,
+        decorators: &[oxc::Decorator<'_>],
+    ) -> u32 {
+        match decorators.last() {
+            Some(last) => span::skip_ws_and_comments(self.spans.source_text(), last.span.end),
+            None => span.start,
+        }
+    }
+
+    pub(crate) fn convert_binding_identifier_with_comments(
+        &self,
+        id: &oxc::BindingIdentifier<'_>,
+    ) -> ast::Identifier<Loc, Loc> {
+        ast::Identifier::new(ast::IdentifierInner {
+            loc: self.spans.loc(id.span),
+            name: FlowSmolStr::new(id.name.as_str()),
+            comments: self.leading_comments_for(id.span.start),
+        })
+    }
+
+    pub(crate) fn convert_identifier_reference_with_comments(
+        &self,
+        id: &oxc::IdentifierReference<'_>,
+    ) -> ast::Identifier<Loc, Loc> {
+        ast::Identifier::new(ast::IdentifierInner {
+            loc: self.spans.loc(id.span),
+            name: FlowSmolStr::new(id.name.as_str()),
+            comments: self.leading_comments_for(id.span.start),
+        })
+    }
+
+    pub(crate) fn convert_identifier_name_with_comments(
+        &self,
+        id: &oxc::IdentifierName<'_>,
+    ) -> ast::Identifier<Loc, Loc> {
+        ast::Identifier::new(ast::IdentifierInner {
+            loc: self.spans.loc(id.span),
+            name: FlowSmolStr::new(id.name.as_str()),
+            comments: self.leading_comments_for(id.span.start),
+        })
+    }
+
+    pub(crate) fn convert_private_identifier_with_comments(
+        &self,
+        id: &oxc::PrivateIdentifier<'_>,
+    ) -> ast::PrivateName<Loc> {
+        ast::PrivateName {
+            loc: self.spans.loc(id.span),
+            name: FlowSmolStr::new(id.name.as_str()),
+            comments: self.leading_comments_for(id.span.start),
+        }
     }
 
     pub fn push_error(&self, loc: Loc, error: ParseError) {
@@ -132,6 +248,39 @@ impl<'a> Converter<'a> {
     }
 
     pub fn convert_program(&self, program: &oxc::Program<'_>) -> ast::Program<Loc, Loc> {
+        use flow_oxc_span::GetSpan;
+        let first_stmt_start = program.body.first().map(|s| {
+            let mut start = s.span().start;
+            match s {
+                oxc::Statement::ExportDeclaration(ed) => {
+                    if let oxc::Declaration::ClassDeclaration(c) = &ed.declaration
+                        && let Some(dec) = c.decorators.first()
+                    {
+                        start = start.min(dec.span.start);
+                    }
+                }
+                oxc::Statement::ExportDefaultDeclaration(ed) => {
+                    if let oxc::ExportDefaultDeclarationKind::ClassDeclaration(c) = &ed.declaration
+                        && let Some(dec) = c.decorators.first()
+                    {
+                        start = start.min(dec.span.start);
+                    }
+                }
+                _ => {}
+            }
+            start
+        });
+        let first_token_start = program
+            .directives
+            .first()
+            .map(|d| d.span.start)
+            .into_iter()
+            .chain(first_stmt_start)
+            .min()
+            .unwrap_or(u32::MAX);
+        let (consumed, program_comments) =
+            comment::extract_program_comments(&self.spans, self.comments, first_token_start);
+        self.init_active_comments(&self.comments[consumed..]);
         let mut statements = Vec::with_capacity(program.directives.len() + program.body.len());
         for dir in &program.directives {
             statements.push(literal::convert_directive(&self.spans, dir));
@@ -148,7 +297,7 @@ impl<'a> Converter<'a> {
             loc: self.spans.loc(program.span),
             statements: Arc::from(statements),
             interpreter,
-            comments: None,
+            comments: program_comments,
             all_comments,
         }
     }
@@ -661,5 +810,227 @@ declare class M {
             sb.body[0].deref(),
             ast::statement::StatementInner::VariableDeclaration { .. }
         ));
+    }
+
+    #[test]
+    fn jsdoc_comment_attachment_parity() {
+        // 1. Program.comments consumes `@flow` docblock without duplicating it onto statement 0,
+        //    while preserving a subsequent JSDoc comment on statement 0.
+        let src = "/** @flow */\n/** @type {number} */\nexport const x = 1;\n";
+        let (prog, errs) = parse_program_file(None, test_file("a.js"), Ok(src));
+        assert!(errs.is_empty(), "{errs:?}");
+        let prog_comments = prog.comments.as_ref().expect("Program.comments");
+        assert_eq!(prog_comments.leading.len(), 1);
+        assert!(prog_comments.leading[0].text.contains("@flow"));
+        let ast::statement::StatementInner::ExportNamedDeclaration { inner: en, .. } =
+            prog.statements[0].deref()
+        else {
+            panic!("expected ExportNamedDeclaration");
+        };
+        let en_comments = en.comments.as_ref().expect("export comments");
+        assert_eq!(en_comments.leading.len(), 1);
+        assert!(en_comments.leading[0].text.contains("@type {number}"));
+
+        // 2. Line-1 `/** @type */` without `@flow` lands in `Program.comments`, not statement 0.
+        let line1 = "/** @type {number} */\n// note\nexport const y = 2;\n";
+        let (prog1, errs) = parse_program_file(None, test_file("b.js"), Ok(line1));
+        assert!(errs.is_empty(), "{errs:?}");
+        assert_eq!(prog1.comments.as_ref().unwrap().leading.len(), 1);
+        let ast::statement::StatementInner::ExportNamedDeclaration { inner: en1, .. } =
+            prog1.statements[0].deref()
+        else {
+            panic!("expected ExportNamedDeclaration");
+        };
+        assert_eq!(en1.comments.as_ref().unwrap().leading.len(), 1);
+        assert!(
+            en1.comments.as_ref().unwrap().leading[0]
+                .text
+                .contains("note")
+        );
+
+        // 3. Function, param (ident/object/array/rest), class/member, object key/method/get,
+        //    for-loop var decl, expression assignment, and component rest param all attach comments.
+        let all_sites = r#"
+// @flow
+/** @type {(x: string) => void} */
+function f(/** @type {string} */ a, /** @type {{k: number}} */ {k}, /** @type {[number]} */ [n], /** @type {Array<string>} */ ...rest) {}
+for (/** @type {number} */ let i = 0; i < 1; i++) {}
+/** @type {{a: number}} */
+module.exports = {
+  /** @type {number} */ a: 1,
+  /** @type {string} */ [k]: 'v',
+  /** @type {() => void} */ async m() {},
+  /** @type {number} */ get g() { return 1; },
+};
+/** @implements {I} */
+class C {
+  /** @type {string} */
+  #p = '';
+  /** @type {() => void} */
+  m() {}
+}
+component Comp(/** doc */ ...rest: {a: number}) { return null; }
+"#;
+        let (p, errs) = parse_program_file(None, test_file("c.js"), Ok(all_sites));
+        assert!(errs.is_empty(), "{errs:?}");
+        // Function + params
+        let ast::statement::StatementInner::FunctionDeclaration { inner: f, .. } =
+            p.statements[0].deref()
+        else {
+            panic!("expected FunctionDeclaration");
+        };
+        assert!(f.comments.is_some());
+        assert!(f.params.rest.as_ref().unwrap().comments.is_some());
+        // For-loop var decl
+        let ast::statement::StatementInner::For { inner: fl, .. } = p.statements[1].deref() else {
+            panic!("expected For");
+        };
+        let Some(ast::statement::for_::Init::InitDeclaration((_, vd))) = &fl.init else {
+            panic!("expected InitDeclaration");
+        };
+        assert!(vd.comments.is_some());
+        // ExpressionStatement + Assignment + Object keys/methods
+        let ast::statement::StatementInner::Expression { inner: es, .. } = p.statements[2].deref()
+        else {
+            panic!("expected ExpressionStatement");
+        };
+        assert!(es.comments.is_some());
+        let ast::expression::ExpressionInner::Assignment { inner: assign, .. } =
+            es.expression.deref()
+        else {
+            panic!("expected Assignment");
+        };
+        assert!(assign.comments.is_some());
+        let ast::expression::ExpressionInner::Object { inner: obj, .. } = assign.right.deref()
+        else {
+            panic!("expected Object");
+        };
+        assert_eq!(obj.properties.len(), 4);
+        // Class + private field + method
+        let ast::statement::StatementInner::ClassDeclaration { inner: cls, .. } =
+            p.statements[3].deref()
+        else {
+            panic!("expected ClassDeclaration");
+        };
+        assert!(cls.comments.is_some());
+        assert!(matches!(
+            &cls.body.body[0],
+            ast::class::BodyElement::PrivateField(pf) if pf.comments.is_some()
+        ));
+        assert!(matches!(
+            &cls.body.body[1],
+            ast::class::BodyElement::Method(m) if m.comments.is_some()
+        ));
+        // Component rest param
+        let ast::statement::StatementInner::ComponentDeclaration { inner: comp, .. } =
+            p.statements[4].deref()
+        else {
+            panic!("expected ComponentDeclaration");
+        };
+        assert!(comp.params.rest.as_ref().unwrap().comments.is_some());
+
+        // 4. Adversarial edge cases:
+        //    - async/* object methods with trailing or inner comments keep leading JSDoc
+        //    - decorated classes/members preserve JSDoc after `@dec`
+        //    - computed keys after modifiers (`static /** @type */ [k]`) attach at `[`
+        //    - `@dec /** doc */ export class C {}` does not steal post-decorator JSDoc into Program.comments
+        //    - `static /** @type */ readonly x` attaches to `Variance.comments`
+        let edge_src = r#"
+// @flow
+const obj = {
+  /** @type {(x: string) => number} */
+  async m(x) { return 1; } // trailing
+};
+@dec
+/** @implements {I} */
+class Decorated {
+  @dec
+  /** @type {() => void} */
+  async m() {}
+  static /** @type {number} */ [k] = 1;
+  static /** @type {string} */ readonly r = '';
+}
+"#;
+        let (ep, errs) = parse_program_file(None, test_file("edge.js"), Ok(edge_src));
+        assert!(errs.is_empty(), "{errs:?}");
+        // async object method with trailing comment keeps leading JSDoc
+        let ast::statement::StatementInner::VariableDeclaration { inner: vd, .. } =
+            ep.statements[0].deref()
+        else {
+            panic!("expected VariableDeclaration");
+        };
+        let ast::expression::ExpressionInner::Object { inner: obj, .. } =
+            vd.declarations[0].init.as_ref().unwrap().deref()
+        else {
+            panic!("expected Object");
+        };
+        let ast::expression::object::Property::NormalProperty(
+            ast::expression::object::NormalProperty::Method {
+                value: (_, mfn), ..
+            },
+        ) = &obj.properties[0]
+        else {
+            panic!("expected Method");
+        };
+        assert!(
+            mfn.comments
+                .as_ref()
+                .is_some_and(|s| s.leading.iter().any(|c| c.text.contains("@type")))
+        );
+        // decorated class + member + computed key + variance
+        let ast::statement::StatementInner::ClassDeclaration { inner: dcls, .. } =
+            ep.statements[1].deref()
+        else {
+            panic!("expected ClassDeclaration");
+        };
+        assert!(
+            dcls.comments
+                .as_ref()
+                .is_some_and(|s| s.leading.iter().any(|c| c.text.contains("@implements")))
+        );
+        let ast::class::BodyElement::Method(dm) = &dcls.body.body[0] else {
+            panic!("expected Method");
+        };
+        assert!(
+            dm.comments
+                .as_ref()
+                .is_some_and(|s| s.leading.iter().any(|c| c.text.contains("@type")))
+        );
+        let ast::class::BodyElement::Property(dp) = &dcls.body.body[1] else {
+            panic!("expected Property");
+        };
+        let ast::expression::object::Key::Computed(ck) = &dp.key else {
+            panic!("expected Computed key");
+        };
+        assert!(
+            ck.comments
+                .as_ref()
+                .is_some_and(|s| s.leading.iter().any(|c| c.text.contains("@type")))
+        );
+        let ast::class::BodyElement::Property(rp) = &dcls.body.body[2] else {
+            panic!("expected Property");
+        };
+        assert!(
+            rp.variance
+                .as_ref()
+                .and_then(|v| v.comments.as_ref())
+                .is_some_and(|s| s.leading.iter().any(|c| c.text.contains("@type")))
+        );
+
+        // `@dec /** doc */ export class C {}` keeps `/** doc */` off Program.comments
+        let dec_export = "@dec\n/** doc for C */\nexport class C {}\n";
+        let (dp_prog, errs) = parse_program_file(None, test_file("dec_exp.js"), Ok(dec_export));
+        assert!(errs.is_empty(), "{errs:?}");
+        assert!(dp_prog.comments.is_none());
+        let ast::statement::StatementInner::ExportNamedDeclaration { inner: den, .. } =
+            dp_prog.statements[0].deref()
+        else {
+            panic!("expected ExportNamedDeclaration");
+        };
+        assert!(
+            den.comments
+                .as_ref()
+                .is_some_and(|s| s.leading.iter().any(|c| c.text.contains("doc for C")))
+        );
     }
 }

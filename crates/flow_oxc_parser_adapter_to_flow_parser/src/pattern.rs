@@ -34,7 +34,7 @@ impl<'a> Converter<'a> {
             oxc::BindingPattern::BindingIdentifier(id) => pattern::Pattern::Identifier {
                 loc,
                 inner: Arc::new(pattern::Identifier {
-                    name: literal::convert_binding_identifier(&self.spans, id),
+                    name: self.convert_binding_identifier_with_comments(id),
                     annot: annot_or_hint,
                     optional,
                 }),
@@ -65,7 +65,7 @@ impl<'a> Converter<'a> {
                         pattern::RestElement {
                             loc: self.spans.loc(rest.span),
                             argument: self.convert_binding_pattern(&rest.argument, None, false),
-                            comments: None,
+                            comments: self.leading_comments_for(rest.span.start),
                         },
                     ));
                 }
@@ -75,7 +75,7 @@ impl<'a> Converter<'a> {
                         properties: Arc::from(properties),
                         annot: annot_or_hint,
                         optional,
-                        comments: None,
+                        comments: self.leading_comments_with_internal_for(obj.span.start),
                     }),
                 }
             }
@@ -123,7 +123,7 @@ impl<'a> Converter<'a> {
                     elements.push(pattern::array::Element::RestElement(pattern::RestElement {
                         loc: self.spans.loc(rest.span),
                         argument: self.convert_binding_pattern(&rest.argument, None, false),
-                        comments: None,
+                        comments: self.leading_comments_for(rest.span.start),
                     }));
                 }
                 pattern::Pattern::Array {
@@ -132,7 +132,7 @@ impl<'a> Converter<'a> {
                         elements: Arc::from(elements),
                         annot: annot_or_hint,
                         optional,
-                        comments: None,
+                        comments: self.leading_comments_with_internal_for(arr.span.start),
                     }),
                 }
             }
@@ -211,7 +211,7 @@ impl<'a> Converter<'a> {
                 pattern::Pattern::Identifier {
                     loc,
                     inner: Arc::new(pattern::Identifier {
-                        name: literal::convert_identifier_reference(&self.spans, id),
+                        name: self.convert_identifier_reference_with_comments(id),
                         annot: types::AnnotationOrHint::Missing(self.spans.point_loc(id.span.end)),
                         optional: false,
                     }),
@@ -233,7 +233,7 @@ impl<'a> Converter<'a> {
             oxc::SimpleAssignmentTarget::AssignmentTargetIdentifier(id) => {
                 ast::expression::Expression::new(ast::expression::ExpressionInner::Identifier {
                     loc,
-                    inner: literal::convert_identifier_reference(&self.spans, id),
+                    inner: self.convert_identifier_reference_with_comments(id),
                 })
             }
             oxc::SimpleAssignmentTarget::TSAsExpression(as_expr) => {
@@ -424,8 +424,9 @@ impl<'a> Converter<'a> {
                 let loc = self.spans.loc(p.span);
                 let is_param_prop = p.accessibility.is_some() || p.readonly || p.r#override;
                 if is_param_prop && let oxc::BindingPattern::BindingIdentifier(id) = &p.pattern {
+                    let decl_start = self.start_after_decorators(p.span, &p.decorators);
                     let key = ast::expression::object::Key::Identifier(
-                        literal::convert_binding_identifier(&self.spans, id),
+                        self.convert_binding_identifier_with_comments(id),
                     );
                     let value = match p.initializer.as_deref() {
                         Some(init) => {
@@ -435,17 +436,17 @@ impl<'a> Converter<'a> {
                     };
                     let annot = self
                         .convert_type_annotation_or_hint(p.type_annotation.as_deref(), p.span.end);
-                    let variance = self.make_variance(p.span.start, p.readonly, false);
+                    let variance = self.make_variance(decl_start, p.readonly, false);
                     let ts_accessibility = p
                         .accessibility
-                        .map(|acc| self.convert_ts_accessibility(acc, p.span.start));
+                        .map(|acc| self.convert_ts_accessibility(acc, decl_start));
                     let decorators = p
                         .decorators
                         .iter()
                         .map(|d| ast::class::Decorator {
                             loc: self.spans.loc(d.span),
                             expression: self.convert_expression(&d.expression),
-                            comments: None,
+                            comments: self.leading_comments_for(d.span.start),
                         })
                         .collect();
                     return ast::function::Param::ParamProperty {
@@ -462,7 +463,7 @@ impl<'a> Converter<'a> {
                             variance,
                             ts_accessibility,
                             decorators,
-                            comments: None,
+                            comments: self.leading_comments_for(decl_start),
                         },
                     };
                 }
@@ -489,7 +490,7 @@ impl<'a> Converter<'a> {
                 r.type_annotation.as_deref(),
                 false,
             ),
-            comments: None,
+            comments: self.leading_comments_for(r.span.start),
         });
         ast::function::Params {
             loc: self.spans.loc(params.span),
@@ -536,7 +537,7 @@ impl<'a> Converter<'a> {
                 .type_parameters
                 .as_deref()
                 .map(|tp| self.convert_type_params(tp)),
-            comments: None,
+            comments: self.comments_for(f.span),
             sig_loc: self
                 .spans
                 .loc(flow_oxc_span::Span::new(f.span.start, sig_end)),
@@ -575,7 +576,7 @@ impl<'a> Converter<'a> {
                 .type_parameters
                 .as_deref()
                 .map(|tp| self.convert_type_params(tp)),
-            comments: None,
+            comments: self.comments_for(arrow.span),
             sig_loc: self
                 .spans
                 .loc(flow_oxc_span::Span::new(arrow.span.start, sig_end)),

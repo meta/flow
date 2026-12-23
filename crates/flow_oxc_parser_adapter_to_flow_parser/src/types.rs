@@ -1185,13 +1185,15 @@ impl<'a> Converter<'a> {
         match name {
             oxc::FlowComponentParameterName::Identifier(id) => {
                 ast::statement::component_params::ParamName::Identifier(
-                    literal::convert_identifier_name(&self.spans, id),
+                    self.convert_identifier_name_with_comments(id),
                 )
             }
             oxc::FlowComponentParameterName::StringLiteral(s) => {
+                let mut lit = literal::convert_string_literal(&self.spans, s);
+                lit.comments = self.leading_comments_for(s.span.start);
                 ast::statement::component_params::ParamName::StringLiteral((
                     self.spans.loc(s.span),
-                    literal::convert_string_literal(&self.spans, s),
+                    lit,
                 ))
             }
         }
@@ -1317,7 +1319,7 @@ impl<'a> Converter<'a> {
                 );
                 types::object::Property::NormalProperty(types::object::NormalProperty {
                     loc,
-                    key: self.convert_type_property_key(&prop.key),
+                    key: self.convert_object_property_key_with_leading(&prop.key, prop.span.start),
                     value,
                     optional: prop.optional,
                     static_: false,
@@ -1328,7 +1330,7 @@ impl<'a> Converter<'a> {
                     variance,
                     ts_accessibility: None,
                     init: None,
-                    comments: None,
+                    comments: self.leading_comments_for(prop.span.start),
                 })
             }
             oxc::TSSignature::TSMethodSignature(method) => {
@@ -1368,7 +1370,8 @@ impl<'a> Converter<'a> {
                 };
                 types::object::Property::NormalProperty(types::object::NormalProperty {
                     loc,
-                    key: self.convert_type_property_key(&method.key),
+                    key: self
+                        .convert_object_property_key_with_leading(&method.key, method.span.start),
                     value,
                     optional: method.optional,
                     static_: false,
@@ -1379,7 +1382,7 @@ impl<'a> Converter<'a> {
                     variance: None,
                     ts_accessibility: None,
                     init: None,
-                    comments: None,
+                    comments: self.leading_comments_for(method.span.start),
                 })
             }
             oxc::TSSignature::TSCallSignatureDeclaration(call) => {
@@ -1443,7 +1446,7 @@ impl<'a> Converter<'a> {
                     variance: None,
                     ts_accessibility: None,
                     init: None,
-                    comments: None,
+                    comments: self.leading_comments_for(ctor.span.start),
                 })
             }
             oxc::TSSignature::TSIndexSignature(idx) => {
@@ -1500,7 +1503,7 @@ impl<'a> Converter<'a> {
                 };
                 types::object::Property::NormalProperty(types::object::NormalProperty {
                     loc,
-                    key: self.convert_type_property_key(&prop.key),
+                    key: self.convert_object_property_key_with_leading(&prop.key, prop.span.start),
                     value,
                     optional: prop.optional,
                     static_: prop.r#static,
@@ -1511,7 +1514,7 @@ impl<'a> Converter<'a> {
                     variance,
                     ts_accessibility,
                     init: None,
-                    comments: None,
+                    comments: self.leading_comments_for(prop.span.start),
                 })
             }
             oxc::TSSignature::FlowObjectTypeSpreadProperty(spread) => {
@@ -1740,6 +1743,7 @@ impl<'a> Converter<'a> {
             .get(offset as usize..)
             .unwrap_or("");
         let trimmed = skip_leading_modifiers(rest);
+        let variance_offset = offset + (rest.len() - trimmed.len()) as u32;
         let kind = if readonly {
             if trimmed.starts_with('+') {
                 ast::VarianceKind::Plus
@@ -1752,17 +1756,10 @@ impl<'a> Converter<'a> {
             ast::VarianceKind::Writeonly
         };
         Some(ast::Variance {
-            loc: self.spans.point_loc(offset),
+            loc: self.spans.point_loc(variance_offset),
             kind,
-            comments: None,
+            comments: self.leading_comments_for(variance_offset),
         })
-    }
-
-    fn convert_type_property_key(
-        &self,
-        key: &oxc::PropertyKey<'_>,
-    ) -> ast::expression::object::Key<Loc, Loc> {
-        self.convert_object_property_key(key)
     }
 }
 
