@@ -20,4 +20,6 @@ module.exports =
     ? path.join(__dirname, 'flow-linux-arm64-v' + VERSION, 'flow') :
   process.platform === 'win32' &&  process.arch === 'x64'
     ? path.join(__dirname, 'flow-win64-v' + VERSION, 'flow.exe') :
+  process.platform === 'win32' && process.arch === 'arm64'
+    ? path.join(__dirname, 'flow-win-arm64-v' + VERSION, 'flow.exe') :
   null;

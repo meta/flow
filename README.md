@@ -40,6 +40,7 @@ Flow works with:
 * macOS (arm64)
 * Linux (x86_64 and arm64)
 * Windows (x86_64, Windows 10 recommended)
+* Windows on Arm (arm64/aarch64, Windows 11)
 
 There are [binary distributions](https://github.com/meta/flow/releases) for each of these platforms and you can also build it from source on any of them as well.
 
