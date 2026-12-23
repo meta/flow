@@ -377,7 +377,8 @@ struct RequiresCalculator<'a> {
 
 impl<'a> RequiresCalculator<'a> {
     fn new(file_key: &'a FileKey, ast: &ast::Program<Loc, Loc>, opts: &'a FileSigOptions) -> Self {
-        let scope_info = scope_builder::program(opts.enable_enums, true, true, ast);
+        let is_ts_file = flow_common::files::has_ts_ext(file_key);
+        let scope_info = scope_builder::program(opts.enable_enums, true, true, is_ts_file, ast);
         Self {
             file_key,
             opts,

@@ -703,6 +703,7 @@ fn local_value_identifiers(
         typing.cx.enable_enums(),
         false,
         typing.file_sig.requires().is_empty(),
+        typing.cx.is_ts_file(),
         &typing.ast,
     );
     let ac_scope_id = scope_info.closest_enclosing_scope(ac_loc, flow_common::reason::in_range);

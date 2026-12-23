@@ -115,6 +115,7 @@ fn binder_kind_at_aloc(
         enable_enums,
         true,
         file_sig.requires().is_empty(),
+        flow_common::files::has_ts_ext(file),
         &ast,
     );
     let def = scope_info.def_of_use_opt(&loc)?;
@@ -3954,6 +3955,7 @@ fn find_code_actions(
                             .with_cx(cache, |cx| cx.enable_enums()),
                         false,
                         parse_artifacts.file_sig.requires().is_empty(),
+                        flow_common::files::has_ts_ext(&file_key),
                         &parse_artifacts.ast,
                     );
                     let transaction_clone = transaction.clone();

@@ -10591,6 +10591,16 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         }
     }
 
+    fn call_type_arg(
+        &mut self,
+        t: &flow_parser::ast::expression::CallTypeArg<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        if flow_parser::ast_utils::implicit_call_type_arg_loc(self.is_ts, t).is_some() {
+            return Ok(());
+        }
+        ast_visitor::call_type_arg_default(self, t)
+    }
+
     fn type_identifier_reference(
         &mut self,
         id: &flow_parser::ast::Identifier<ALoc, ALoc>,
@@ -14284,6 +14294,21 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         Ok(())
     }
 
+    fn call_type_arg(
+        &mut self,
+        t: &flow_parser::ast::expression::CallTypeArg<ALoc, ALoc>,
+    ) -> Result<(), !> {
+        if flow_parser::ast_utils::implicit_call_type_arg_loc(
+            flow_common::files::has_ts_ext(&self.cx.file()),
+            t,
+        )
+        .is_some()
+        {
+            return Ok(());
+        }
+        ast_visitor::call_type_arg_default(self, t)
+    }
+
     fn member_type_identifier(
         &mut self,
         _id: &flow_parser::ast::Identifier<ALoc, ALoc>,
@@ -15076,9 +15101,10 @@ pub fn prepass<Cx: Context>(
         JsxMode::JsxPragma(_, ast) => Some(ast),
     };
     let enable_enums = cx.enable_enums();
-    let scopes = scope_builder::program(enable_enums, true, true, program);
+    let is_ts = flow_common::files::has_ts_ext(&cx.file());
+    let scopes = scope_builder::program(enable_enums, true, true, is_ts, program);
     let (_ssa_completion_state, (ssa_values, mut unbound_names)) =
-        ssa_builder::program_with_scope_and_jsx_pragma(enable_enums, jsx_ast, true, program);
+        ssa_builder::program_with_scope_and_jsx_pragma(enable_enums, jsx_ast, true, is_ts, program);
     let jsdoc_types = cx.jsdoc_types();
     if !jsdoc_types.is_empty() {
         struct JsdocIdentCollector<'a>(&'a mut BTreeSet<FlowSmolStr>);

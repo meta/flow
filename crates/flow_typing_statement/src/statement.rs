@@ -1013,26 +1013,31 @@ fn convert_call_targs<'a>(
     let mut ts: Vec<Targ> = Vec::new();
     let mut tasts = Vec::new();
     for arg in arguments.iter() {
-        match arg {
-            Explicit(type_ast) => {
-                let tast: ast::types::Type<ALoc, (ALoc, Type)> =
-                    type_annotation::convert(cx, tparams_map.dupe(), type_ast)?;
-                let (loc, t) = tast.loc();
-                ts.push(Targ::ExplicitArg(t.dupe(), Some(loc.dupe())));
-                tasts.push(Explicit(tast));
-            }
-            Implicit(implicit) => {
-                let loc = implicit.loc.dupe();
-                let reason = mk_reason(None, loc.dupe());
-                let instantiations = TypeCollector::create();
-                let t =
-                    tvar_resolver::mk_lazy_fully_resolved_of_collector(cx, reason, &instantiations);
-                ts.push(Targ::ImplicitArg(instantiations));
-                tasts.push(Implicit(expression::CallTypeArgImplicit {
-                    loc: (loc, t),
-                    comments: implicit.comments.dupe(),
-                }));
-            }
+        if let Some(implicit_loc) =
+            flow_parser::ast_utils::implicit_call_type_arg_loc(cx.is_ts_file(), arg)
+        {
+            let loc = implicit_loc.dupe();
+            let reason = mk_reason(None, loc.dupe());
+            let instantiations = TypeCollector::create();
+            let t = tvar_resolver::mk_lazy_fully_resolved_of_collector(cx, reason, &instantiations);
+            ts.push(Targ::ImplicitArg(instantiations));
+            let comments = match arg {
+                Implicit(implicit) => implicit.comments.dupe(),
+                Explicit(ty) => match ty.deref() {
+                    ast::types::TypeInner::Generic { inner, .. } => inner.comments.dupe(),
+                    _ => None,
+                },
+            };
+            tasts.push(Implicit(expression::CallTypeArgImplicit {
+                loc: (loc, t),
+                comments,
+            }));
+        } else if let Explicit(type_ast) = arg {
+            let tast: ast::types::Type<ALoc, (ALoc, Type)> =
+                type_annotation::convert(cx, tparams_map.dupe(), type_ast)?;
+            let (loc, t) = tast.loc();
+            ts.push(Targ::ExplicitArg(t.dupe(), Some(loc.dupe())));
+            tasts.push(Explicit(tast));
         }
     }
     Ok((

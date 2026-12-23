@@ -70,7 +70,13 @@ fn loc_list_to_string(locs: &[Loc]) -> String {
 
 fn mk_scope_builder_all_uses_test(enable_enums: bool, contents: &str, expected_all_uses: Vec<Loc>) {
     let (ast, file_sig) = parse(enable_enums, contents);
-    let info = program(enable_enums, true, file_sig.requires().is_empty(), &ast);
+    let info = program(
+        enable_enums,
+        true,
+        file_sig.requires().is_empty(),
+        false,
+        &ast,
+    );
     let mut all_uses: Vec<Loc> = info.all_uses().into_iter().cloned().collect();
     all_uses.sort_by(|a, b| a.compare_ignore_source(b));
 
@@ -87,7 +93,13 @@ fn mk_scope_builder_locs_of_defs_of_all_uses_test(
     expected_locs_of_defs: Vec<Vec<Loc>>,
 ) {
     let (ast, file_sig) = parse(enable_enums, contents);
-    let info = program(enable_enums, true, file_sig.requires().is_empty(), &ast);
+    let info = program(
+        enable_enums,
+        true,
+        file_sig.requires().is_empty(),
+        false,
+        &ast,
+    );
     let mut all_uses: Vec<&Loc> = info.all_uses().into_iter().collect();
     all_uses.sort_by(|a, b| a.compare_ignore_source(b));
 
@@ -121,7 +133,13 @@ fn mk_scope_builder_uses_of_all_uses_test(
     expected_uses: Vec<Vec<Loc>>,
 ) {
     let (ast, file_sig) = parse(enable_enums, contents);
-    let info = program(enable_enums, true, file_sig.requires().is_empty(), &ast);
+    let info = program(
+        enable_enums,
+        true,
+        file_sig.requires().is_empty(),
+        false,
+        &ast,
+    );
     let mut all_uses: Vec<&Loc> = info.all_uses().into_iter().collect();
     all_uses.sort_by(|a, b| a.compare_ignore_source(b));
 
@@ -155,7 +173,13 @@ fn mk_scope_builder_toplevel_scopes_test(
     expected_defs_in_toplevel: Vec<&str>,
 ) {
     let (ast, file_sig) = parse(enable_enums, contents);
-    let info = program(enable_enums, false, file_sig.requires().is_empty(), &ast);
+    let info = program(
+        enable_enums,
+        false,
+        file_sig.requires().is_empty(),
+        false,
+        &ast,
+    );
 
     let toplevel_scopes = vec![ScopeId(0)];
     let mut actual_defs_in_toplevel = HashSet::new();
@@ -187,7 +211,13 @@ fn mk_autocomplete_identifiers_test(
     expected_names: Vec<&str>,
 ) {
     let (ast, file_sig) = parse(enable_enums, contents);
-    let scope_info = program(enable_enums, false, file_sig.requires().is_empty(), &ast);
+    let scope_info = program(
+        enable_enums,
+        false,
+        file_sig.requires().is_empty(),
+        false,
+        &ast,
+    );
 
     // get the innermost scope enclosing the requested location
     let ac_scope_id =
@@ -230,7 +260,13 @@ fn mk_scope_builder_scope_loc_test(
     expected_scope_locs: Vec<(u32, Loc)>,
 ) {
     let (ast, file_sig) = parse(enable_enums, contents);
-    let info = program(enable_enums, true, file_sig.requires().is_empty(), &ast);
+    let info = program(
+        enable_enums,
+        true,
+        file_sig.requires().is_empty(),
+        false,
+        &ast,
+    );
 
     let mut scope_locs: Vec<(u32, Loc)> = info
         .scopes

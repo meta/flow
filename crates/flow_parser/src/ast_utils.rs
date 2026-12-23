@@ -464,6 +464,32 @@ pub fn is_call_to_object_dot_freeze<M: Dupe, T: Dupe>(
     }
 }
 
+/// Returns the location of an implicit type argument placeholder: either a
+/// `CallTypeArg::Implicit` node (produced by `flow_parser`), or — in non-TS
+/// files — a `CallTypeArg::Explicit` holding a bare unqualified `_` type
+/// reference (produced by `flow_oxc_parser`).
+pub fn implicit_call_type_arg_loc<'a, M: Dupe, T: Dupe>(
+    is_ts_file: bool,
+    arg: &'a expression::CallTypeArg<M, T>,
+) -> Option<&'a T> {
+    match arg {
+        expression::CallTypeArg::Implicit(imp) => Some(&imp.loc),
+        expression::CallTypeArg::Explicit(ty) if !is_ts_file => match ty.deref() {
+            types::TypeInner::Generic { loc, inner }
+                if inner.targs.is_none()
+                    && matches!(
+                        &inner.id,
+                        types::generic::Identifier::Unqualified(id) if id.name.as_str() == "_"
+                    ) =>
+            {
+                Some(loc)
+            }
+            _ => None,
+        },
+        expression::CallTypeArg::Explicit(_) => None,
+    }
+}
+
 pub fn get_call_to_object_dot_freeze_arg<'a, M: Dupe, T: Dupe>(
     callee: &expression::Expression<M, T>,
     targs: &Option<expression::CallTypeArgs<M, T>>,

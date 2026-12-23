@@ -872,6 +872,7 @@ fn initialize_env_with_mode<'cx>(
             cx.is_ts_module_augmentation(),
             is_ambient_file,
             cx.object_this(),
+            cx.is_ts_file(),
             &jsdoc_types,
             assertion_calls,
             &info,

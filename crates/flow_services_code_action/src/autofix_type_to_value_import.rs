@@ -410,7 +410,13 @@ pub fn convert_type_to_value_import(
     ast: &ast::Program<Loc, Loc>,
     loc: Loc,
 ) -> Option<ast::Program<Loc, Loc>> {
-    let scope_info = scope_builder::program(true, true, file_sig.requires().is_empty(), ast);
+    let is_ts_file = ast
+        .loc
+        .source
+        .as_ref()
+        .is_some_and(flow_common::files::has_ts_ext);
+    let scope_info =
+        scope_builder::program(true, true, file_sig.requires().is_empty(), is_ts_file, ast);
     if scope_info.all_uses().contains(&loc) {
         match scope_info.def_of_use_opt(&loc) {
             Some(def)

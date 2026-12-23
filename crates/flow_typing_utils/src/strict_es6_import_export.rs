@@ -622,6 +622,16 @@ impl<'cx, 'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for ImportExport
         }
     }
 
+    fn call_type_arg(
+        &mut self,
+        t: &'ast ast::expression::CallTypeArg<ALoc, ALoc>,
+    ) -> Result<(), !> {
+        if flow_parser::ast_utils::implicit_call_type_arg_loc(self.cx.is_ts_file(), t).is_some() {
+            return Ok(());
+        }
+        ast_visitor::call_type_arg_default(self, t)
+    }
+
     fn generic_identifier_type(
         &mut self,
         git: &'ast ast::types::generic::Identifier<ALoc, ALoc>,

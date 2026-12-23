@@ -1223,6 +1223,7 @@ fn has_non_last_array_spread(expr: &ast::expression::Expression<ALoc, ALoc>) -> 
 pub fn expression_is_definitely_synthesizable(
     autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
     object_this: bool,
+    is_ts_file: bool,
     expr: &ast::expression::Expression<ALoc, ALoc>,
 ) -> bool {
     use ast::expression::ExpressionInner;
@@ -1230,6 +1231,7 @@ pub fn expression_is_definitely_synthesizable(
     fn func_is_synthesizable(
         autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
         object_this: bool,
+        is_ts_file: bool,
         allow_unannotated_this: bool,
         fn_: &ast::function::Function<ALoc, ALoc>,
     ) -> bool {
@@ -1242,7 +1244,7 @@ pub fn expression_is_definitely_synthesizable(
             match (return_, body) {
                 (ReturnAnnot::Available(_), _) | (ReturnAnnot::TypeGuard(_), _) => true,
                 (ReturnAnnot::Missing(_), ast::function::Body::BodyExpression(expr)) => {
-                    synthesizable(autocomplete_hooks, object_this, expr)
+                    synthesizable(autocomplete_hooks, object_this, is_ts_file, expr)
                 }
                 (ReturnAnnot::Missing(_), ast::function::Body::BodyBlock((block_loc, block))) => {
                     use flow_parser::ast_visitor::AstVisitor;
@@ -1251,7 +1253,7 @@ pub fn expression_is_definitely_synthesizable(
                     collector
                         .acc
                         .iter()
-                        .all(|e| synthesizable(autocomplete_hooks, object_this, e))
+                        .all(|e| synthesizable(autocomplete_hooks, object_this, is_ts_file, e))
                 }
             }
         } else {
@@ -1262,15 +1264,16 @@ pub fn expression_is_definitely_synthesizable(
     fn synthesizable(
         autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
         object_this: bool,
+        is_ts_file: bool,
         expr: &ast::expression::Expression<ALoc, ALoc>,
     ) -> bool {
         let _loc = expr.loc().dupe();
         match expr.deref() {
             ExpressionInner::ArrowFunction { inner, .. } => {
-                func_is_synthesizable(autocomplete_hooks, object_this, true, inner)
+                func_is_synthesizable(autocomplete_hooks, object_this, is_ts_file, true, inner)
             }
             ExpressionInner::Function { inner, .. } => {
-                func_is_synthesizable(autocomplete_hooks, object_this, false, inner)
+                func_is_synthesizable(autocomplete_hooks, object_this, is_ts_file, false, inner)
             }
             ExpressionInner::Array { inner, .. } => {
                 use ast::expression::ArrayElement;
@@ -1280,10 +1283,10 @@ pub fn expression_is_definitely_synthesizable(
                 }
                 elements.iter().all(|elem| match elem {
                     ArrayElement::Expression(e) => {
-                        synthesizable(autocomplete_hooks, object_this, e)
+                        synthesizable(autocomplete_hooks, object_this, is_ts_file, e)
                     }
                     ArrayElement::Spread(s) => {
-                        synthesizable(autocomplete_hooks, object_this, &s.argument)
+                        synthesizable(autocomplete_hooks, object_this, is_ts_file, &s.argument)
                     }
                     ArrayElement::Hole(_) => true,
                 })
@@ -1302,13 +1305,23 @@ pub fn expression_is_definitely_synthesizable(
                                     if (autocomplete_hooks.obj_prop_decl_hook)(&id.name, &id.loc) {
                                         return false;
                                     }
-                                    synthesizable(autocomplete_hooks, object_this, value)
+                                    synthesizable(
+                                        autocomplete_hooks,
+                                        object_this,
+                                        is_ts_file,
+                                        value,
+                                    )
                                 }
                                 Key::StringLiteral((loc, lit)) => {
                                     if (autocomplete_hooks.obj_prop_decl_hook)(&lit.value, loc) {
                                         return false;
                                     }
-                                    synthesizable(autocomplete_hooks, object_this, value)
+                                    synthesizable(
+                                        autocomplete_hooks,
+                                        object_this,
+                                        is_ts_file,
+                                        value,
+                                    )
                                 }
                                 Key::NumberLiteral((loc, num)) => {
                                     if let Some(name) = js_number::numeric_property_name(num.value)
@@ -1316,18 +1329,34 @@ pub fn expression_is_definitely_synthesizable(
                                         if (autocomplete_hooks.obj_prop_decl_hook)(&name, loc) {
                                             return false;
                                         }
-                                        synthesizable(autocomplete_hooks, object_this, value)
+                                        synthesizable(
+                                            autocomplete_hooks,
+                                            object_this,
+                                            is_ts_file,
+                                            value,
+                                        )
                                     } else {
-                                        synthesizable(autocomplete_hooks, object_this, value)
+                                        synthesizable(
+                                            autocomplete_hooks,
+                                            object_this,
+                                            is_ts_file,
+                                            value,
+                                        )
                                     }
                                 }
                                 Key::Computed(_) => false,
-                                Key::BigIntLiteral(_) => {
-                                    synthesizable(autocomplete_hooks, object_this, value)
-                                }
-                                Key::PrivateName(_) => {
-                                    synthesizable(autocomplete_hooks, object_this, value)
-                                }
+                                Key::BigIntLiteral(_) => synthesizable(
+                                    autocomplete_hooks,
+                                    object_this,
+                                    is_ts_file,
+                                    value,
+                                ),
+                                Key::PrivateName(_) => synthesizable(
+                                    autocomplete_hooks,
+                                    object_this,
+                                    is_ts_file,
+                                    value,
+                                ),
                             }
                         }
                         NormalProperty::Method { value, .. } => {
@@ -1335,6 +1364,7 @@ pub fn expression_is_definitely_synthesizable(
                             func_is_synthesizable(
                                 autocomplete_hooks,
                                 object_this,
+                                is_ts_file,
                                 !object_this,
                                 fn_,
                             )
@@ -1344,6 +1374,7 @@ pub fn expression_is_definitely_synthesizable(
                             func_is_synthesizable(
                                 autocomplete_hooks,
                                 object_this,
+                                is_ts_file,
                                 !object_this,
                                 fn_,
                             )
@@ -1353,71 +1384,68 @@ pub fn expression_is_definitely_synthesizable(
                             func_is_synthesizable(
                                 autocomplete_hooks,
                                 object_this,
+                                is_ts_file,
                                 !object_this,
                                 fn_,
                             )
                         }
                     },
-                    Property::SpreadProperty(spread_prop) => {
-                        synthesizable(autocomplete_hooks, object_this, &spread_prop.argument)
-                    }
+                    Property::SpreadProperty(spread_prop) => synthesizable(
+                        autocomplete_hooks,
+                        object_this,
+                        is_ts_file,
+                        &spread_prop.argument,
+                    ),
                 })
             }
             ExpressionInner::Record { inner, .. } => match &inner.targs {
-                Some(call_type_args) => {
-                    use ast::expression::CallTypeArg;
-                    call_type_args
-                        .arguments
-                        .iter()
-                        .all(|arg| matches!(arg, CallTypeArg::Explicit(_)))
-                }
+                Some(call_type_args) => call_type_args.arguments.iter().all(|arg| {
+                    flow_parser::ast_utils::implicit_call_type_arg_loc(is_ts_file, arg).is_none()
+                }),
                 None => false,
             },
             ExpressionInner::Logical { inner, .. } => {
-                synthesizable(autocomplete_hooks, object_this, &inner.left)
-                    && synthesizable(autocomplete_hooks, object_this, &inner.right)
+                synthesizable(autocomplete_hooks, object_this, is_ts_file, &inner.left)
+                    && synthesizable(autocomplete_hooks, object_this, is_ts_file, &inner.right)
             }
             ExpressionInner::Conditional { inner, .. } => {
-                synthesizable(autocomplete_hooks, object_this, &inner.consequent)
-                    && synthesizable(autocomplete_hooks, object_this, &inner.alternate)
+                synthesizable(
+                    autocomplete_hooks,
+                    object_this,
+                    is_ts_file,
+                    &inner.consequent,
+                ) && synthesizable(
+                    autocomplete_hooks,
+                    object_this,
+                    is_ts_file,
+                    &inner.alternate,
+                )
             }
             ExpressionInner::Unary { inner, .. } => {
                 use ast::expression::UnaryOperator;
                 match inner.operator {
                     UnaryOperator::Await => {
-                        synthesizable(autocomplete_hooks, object_this, &inner.argument)
+                        synthesizable(autocomplete_hooks, object_this, is_ts_file, &inner.argument)
                     }
                     _ => true,
                 }
             }
             ExpressionInner::Call { inner, .. } => match &inner.targs {
-                Some(call_type_args) => {
-                    use ast::expression::CallTypeArg;
-                    call_type_args
-                        .arguments
-                        .iter()
-                        .all(|arg| matches!(arg, CallTypeArg::Explicit(_)))
-                }
+                Some(call_type_args) => call_type_args.arguments.iter().all(|arg| {
+                    flow_parser::ast_utils::implicit_call_type_arg_loc(is_ts_file, arg).is_none()
+                }),
                 None => false,
             },
             ExpressionInner::OptionalCall { inner, .. } => match &inner.call.targs {
-                Some(call_type_args) => {
-                    use ast::expression::CallTypeArg;
-                    call_type_args
-                        .arguments
-                        .iter()
-                        .all(|arg| matches!(arg, CallTypeArg::Explicit(_)))
-                }
+                Some(call_type_args) => call_type_args.arguments.iter().all(|arg| {
+                    flow_parser::ast_utils::implicit_call_type_arg_loc(is_ts_file, arg).is_none()
+                }),
                 None => false,
             },
             ExpressionInner::New { inner, .. } => match &inner.targs {
-                Some(call_type_args) => {
-                    use ast::expression::CallTypeArg;
-                    call_type_args
-                        .arguments
-                        .iter()
-                        .all(|arg| matches!(arg, CallTypeArg::Explicit(_)))
-                }
+                Some(call_type_args) => call_type_args.arguments.iter().all(|arg| {
+                    flow_parser::ast_utils::implicit_call_type_arg_loc(is_ts_file, arg).is_none()
+                }),
                 None => false,
             },
             // Implicit instantiation might happen in these nodes, and we might have underconstrained targs.
@@ -1425,7 +1453,7 @@ pub fn expression_is_definitely_synthesizable(
             ExpressionInner::Match { inner, .. } => inner
                 .cases
                 .iter()
-                .all(|case| synthesizable(autocomplete_hooks, object_this, &case.body)),
+                .all(|case| synthesizable(autocomplete_hooks, object_this, is_ts_file, &case.body)),
             // TaggedTemplates are function calls! They are not automatically synthesizable
             ExpressionInner::TaggedTemplate { .. } => false,
             ExpressionInner::Identifier { inner, .. } => {
@@ -1434,9 +1462,12 @@ pub fn expression_is_definitely_synthesizable(
             ExpressionInner::StringLiteral { loc, .. } => {
                 !literal_has_autocomplete(autocomplete_hooks, loc)
             }
-            ExpressionInner::AsConstExpression { inner, .. } => {
-                synthesizable(autocomplete_hooks, object_this, &inner.expression)
-            }
+            ExpressionInner::AsConstExpression { inner, .. } => synthesizable(
+                autocomplete_hooks,
+                object_this,
+                is_ts_file,
+                &inner.expression,
+            ),
             // All these are synthesizable
             ExpressionInner::NumberLiteral { .. }
             | ExpressionInner::BooleanLiteral { .. }
@@ -1463,7 +1494,7 @@ pub fn expression_is_definitely_synthesizable(
         }
     }
 
-    synthesizable(autocomplete_hooks, object_this, expr)
+    synthesizable(autocomplete_hooks, object_this, is_ts_file, expr)
 }
 
 fn def_of_function(
@@ -1867,6 +1898,7 @@ struct DefFinder<'a> {
     ts_module_augmentation: bool,
     in_ambient_context: bool,
     object_this: bool,
+    is_ts_file: bool,
     enclosing_object_hints: Vec<AstHints>,
     in_as_const: bool,
     frozen_object_loc: Option<ALoc>,
@@ -1901,6 +1933,7 @@ impl<'a> DefFinder<'a> {
         ts_module_augmentation: bool,
         is_ambient_file: bool,
         object_this: bool,
+        is_ts_file: bool,
         jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
         assertion_calls: BTreeMap<ALoc, AssertionInfo>,
         env_info: &'a EnvInfo<ALoc>,
@@ -1912,6 +1945,7 @@ impl<'a> DefFinder<'a> {
             ts_module_augmentation,
             in_ambient_context: is_ambient_file,
             object_this,
+            is_ts_file,
             enclosing_object_hints: Vec::new(),
             in_as_const: false,
             frozen_object_loc: None,
@@ -4363,6 +4397,7 @@ impl<'a> DefFinder<'a> {
         let hints = if expression_is_definitely_synthesizable(
             self.autocomplete_hooks,
             self.object_this,
+            self.is_ts_file,
             expr,
         ) {
             vec![]
@@ -4667,6 +4702,7 @@ impl<'a> DefFinder<'a> {
         if expression_is_definitely_synthesizable(
             self.autocomplete_hooks,
             self.object_this,
+            self.is_ts_file,
             alternate,
         ) {
             // Special-case for expressions like `cond ? [] : [exp]`
@@ -5287,6 +5323,7 @@ impl<'a> DefFinder<'a> {
                 if expression_is_definitely_synthesizable(
                     self.autocomplete_hooks,
                     self.object_this,
+                    self.is_ts_file,
                     body_expr,
                 ) {
                     let hint = Hint::HintT(
@@ -8430,6 +8467,7 @@ pub fn find_defs(
     ts_module_augmentation: bool,
     is_ambient_file: bool,
     object_this: bool,
+    is_ts_file: bool,
     jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     env_info: &EnvInfo<ALoc>,
@@ -8442,6 +8480,7 @@ pub fn find_defs(
         ts_module_augmentation,
         is_ambient_file,
         object_this,
+        is_ts_file,
         jsdoc_types,
         assertion_calls,
         env_info,

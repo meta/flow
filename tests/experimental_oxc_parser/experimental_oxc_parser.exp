@@ -44,5 +44,64 @@ References:
                                 ^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------------- test.js:34:51
 
-Found 3 errors
+Cannot call `pair` with `1` bound to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:34:51
+   34| const badPair: [string, string] = pair<_, string>(1, 'a'); // error: number ~> string
+                                                         ^ [1]
+
+References:
+   test.js:34:17
+   34| const badPair: [string, string] = pair<_, string>(1, 'a'); // error: number ~> string
+                       ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:45:56
+
+Cannot call `Box` with `1` bound to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:45:56
+   45| const badBox: Box<string, string> = new Box<_, string>(1, 'a'); // error: number ~> string
+                                                              ^ [1]
+
+References:
+   test.js:45:19
+   45| const badBox: Box<string, string> = new Box<_, string>(1, 'a'); // error: number ~> string
+                         ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- ts_underscore.ts:5:23
+
+Cannot assign `id<...>(...)` to `badTs` because `_` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   ts_underscore.ts:5:23
+   5| const badTs: string = id<_>('hello'); // error: `_` is explicit type alias `number` in .ts
+                            ^^^^^^^^^^^^^^
+
+References:
+   ts_underscore.ts:1:10
+   1| type _ = number;
+               ^^^^^^ [1]
+   ts_underscore.ts:5:14
+   5| const badTs: string = id<_>('hello'); // error: `_` is explicit type alias `number` in .ts
+                   ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- ts_underscore.ts:5:29
+
+Cannot call `id` with `'hello'` bound to `x` because `"hello"` [1] is incompatible with `_` [2]. [incompatible-type]
+
+   ts_underscore.ts:5:29
+   5| const badTs: string = id<_>('hello'); // error: `_` is explicit type alias `number` in .ts
+                                  ^^^^^^^ [1]
+
+References:
+   ts_underscore.ts:1:10
+   1| type _ = number;
+               ^^^^^^ [2]
+
+
+
+Found 7 errors

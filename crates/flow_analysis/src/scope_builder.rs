@@ -1579,6 +1579,7 @@ pub struct ScopeBuilder<Loc> {
     allow_declare_global_captures: bool,
     enable_enums: bool,
     with_types: bool,
+    is_ts_file: bool,
     info: ScopeInfo<Loc>,
     env: Env<Loc>,
     current_scope: Option<ScopeId>,
@@ -1589,11 +1590,17 @@ pub struct ScopeBuilder<Loc> {
 }
 
 impl<Loc: Dupe + Eq + Ord + Hash + Default> ScopeBuilder<Loc> {
-    pub fn new(enable_enums: bool, with_types: bool, allow_declare_global_captures: bool) -> Self {
+    pub fn new(
+        enable_enums: bool,
+        with_types: bool,
+        allow_declare_global_captures: bool,
+        is_ts_file: bool,
+    ) -> Self {
         Self {
             allow_declare_global_captures,
             enable_enums,
             with_types,
+            is_ts_file,
             info: ScopeInfo::empty(),
             env: Env::empty(),
             current_scope: None,
@@ -1886,6 +1893,13 @@ impl<'ast, Loc: Dupe + Eq + Ord + Hash + Default> AstVisitor<'ast, Loc> for Scop
     fn identifier(&mut self, id: &ast::Identifier<Loc, Loc>) -> Result<(), !> {
         self.uses.push((id.loc.dupe(), id.name.dupe(), false));
         Ok(())
+    }
+
+    fn call_type_arg(&mut self, t: &ast::expression::CallTypeArg<Loc, Loc>) -> Result<(), !> {
+        if flow_parser::ast_utils::implicit_call_type_arg_loc(self.is_ts_file, t).is_some() {
+            return Ok(());
+        }
+        ast_visitor::call_type_arg_default(self, t)
     }
 
     fn type_identifier_reference(&mut self, id: &ast::Identifier<Loc, Loc>) -> Result<(), !> {
@@ -2383,10 +2397,16 @@ pub fn program<Loc: Dupe + Eq + Ord + Hash + Default>(
     enable_enums: bool,
     with_types: bool,
     allow_declare_global_captures: bool,
+    is_ts_file: bool,
     program: &ast::Program<Loc, Loc>,
 ) -> ScopeInfo<Loc> {
     let loc = &program.loc;
-    let mut walk = ScopeBuilder::new(enable_enums, with_types, allow_declare_global_captures);
+    let mut walk = ScopeBuilder::new(
+        enable_enums,
+        with_types,
+        allow_declare_global_captures,
+        is_ts_file,
+    );
     let bindings = {
         let mut hoist = Hoister::new(enable_enums, with_types);
         let Ok(()) = hoist.program(program);

@@ -203,6 +203,7 @@ struct Searcher<'a, T: Dupe, C: SearcherCallback<T>> {
     is_legit_require: &'a dyn Fn(&ALoc) -> bool,
     covers_target: &'a dyn Fn(&ALoc) -> bool,
     purpose: Purpose,
+    is_ts_file: bool,
     require_declarator_info: Option<RequireDeclaratorInfo<T>>,
     in_graphql_tagged_literal: bool,
     available_private_names: FlowOrdMap<FlowSmolStr, ALoc>,
@@ -217,6 +218,7 @@ impl<'a, T: Dupe, C: SearcherCallback<T>> Searcher<'a, T, C> {
         is_legit_require: &'a dyn Fn(&ALoc) -> bool,
         covers_target: &'a dyn Fn(&ALoc) -> bool,
         purpose: Purpose,
+        is_ts_file: bool,
     ) -> Self {
         Searcher {
             callback,
@@ -224,6 +226,7 @@ impl<'a, T: Dupe, C: SearcherCallback<T>> Searcher<'a, T, C> {
             is_legit_require,
             covers_target,
             purpose,
+            is_ts_file,
             require_declarator_info: None,
             in_graphql_tagged_literal: false,
             available_private_names: FlowOrdMap::new(),
@@ -736,6 +739,16 @@ impl<'a, 'ast, T: Dupe + PartialEq + 'ast, C: SearcherCallback<T>>
             self.request(result)?;
         }
         ast_visitor::typeof_qualified_identifier_default(self, qual)
+    }
+
+    fn call_type_arg(
+        &mut self,
+        t: &'ast ast::expression::CallTypeArg<ALoc, T>,
+    ) -> Result<(), Found> {
+        if flow_parser::ast_utils::implicit_call_type_arg_loc(self.is_ts_file, t).is_some() {
+            return Ok(());
+        }
+        ast_visitor::call_type_arg_default(self, t)
     }
 
     fn type_identifier(&mut self, id: &'ast ast::Identifier<ALoc, T>) -> Result<(), Found> {
@@ -1698,6 +1711,7 @@ pub fn process_location<'cx>(
     purpose: Purpose,
     loc: Loc,
 ) -> ProcessLocationResult {
+    let is_ts_file = cx.is_ts_file();
     match available_ast {
         AvailableAst::TypedAst(typed_ast) => {
             let covers_target =
@@ -1709,6 +1723,7 @@ pub fn process_location<'cx>(
                 is_legit_require,
                 &covers_target,
                 purpose,
+                is_ts_file,
             );
             search(&mut searcher, typed_ast)
         }
@@ -1722,6 +1737,7 @@ pub fn process_location<'cx>(
                 is_legit_require,
                 &covers_target,
                 purpose,
+                is_ts_file,
             );
             search(&mut searcher, aloc_ast)
         }

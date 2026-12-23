@@ -644,6 +644,7 @@ struct Havoc<L: Dupe> {
 pub struct SsaBuilder<Loc: Dupe + Clone + Eq + Ord + Hash + Default> {
     allow_declare_global_captures: bool,
     enable_enums: bool,
+    is_ts_file: bool,
     /// We maintain a map of read locations to raw Val.t terms, which are
     /// simplified to lists of write locations once the analysis is done.
     values: BTreeMap<Loc, Val<Loc>>,
@@ -684,10 +685,11 @@ pub struct SsaBuilder<Loc: Dupe + Clone + Eq + Ord + Hash + Default> {
 }
 
 impl<Loc: Dupe + Clone + Eq + Ord + Hash + Default> SsaBuilder<Loc> {
-    fn new(enable_enums: bool, allow_declare_global_captures: bool) -> Self {
+    fn new(enable_enums: bool, allow_declare_global_captures: bool, is_ts_file: bool) -> Self {
         Self {
             allow_declare_global_captures,
             enable_enums,
+            is_ts_file,
             unresolved_ref_id_counter: Rc::default(),
             values: BTreeMap::new(),
             unbound_names: BTreeSet::new(),
@@ -1552,6 +1554,16 @@ impl<'ast, Loc: Dupe + Clone + Eq + Ord + Hash + Default>
             }
         };
         Ok(())
+    }
+
+    fn call_type_arg(
+        &mut self,
+        t: &ast::expression::CallTypeArg<Loc, Loc>,
+    ) -> Result<(), AbruptCompletion> {
+        if flow_parser::ast_utils::implicit_call_type_arg_loc(self.is_ts_file, t).is_some() {
+            return Ok(());
+        }
+        ast_visitor::call_type_arg_default(self, t)
     }
 
     fn identifier(&mut self, id: &ast::Identifier<Loc, Loc>) -> Result<(), AbruptCompletion> {
@@ -2635,10 +2647,11 @@ pub fn program_with_scope_and_jsx_pragma<Loc: Dupe + Clone + Eq + Ord + Hash + D
     enable_enums: bool,
     jsx_ast: Option<&ast::expression::Expression<Loc, Loc>>,
     allow_declare_global_captures: bool,
+    is_ts_file: bool,
     program: &ast::Program<Loc, Loc>,
 ) -> ProgramWithScopeResult<Loc> {
     let loc = &program.loc;
-    let mut builder = SsaBuilder::new(enable_enums, allow_declare_global_captures);
+    let mut builder = SsaBuilder::new(enable_enums, allow_declare_global_captures, is_ts_file);
 
     // Before we introduce bindings for the top levels, we must read every
     // identifier in the jsx_pragma so that we can record them as unbound names
@@ -2664,16 +2677,29 @@ pub fn program_with_scope_and_jsx_pragma<Loc: Dupe + Clone + Eq + Ord + Hash + D
 pub fn program_with_scope<Loc: Dupe + Clone + Eq + Ord + Hash + Default>(
     enable_enums: bool,
     allow_declare_global_captures: bool,
+    is_ts_file: bool,
     program: &ast::Program<Loc, Loc>,
 ) -> ProgramWithScopeResult<Loc> {
-    program_with_scope_and_jsx_pragma(enable_enums, None, allow_declare_global_captures, program)
+    program_with_scope_and_jsx_pragma(
+        enable_enums,
+        None,
+        allow_declare_global_captures,
+        is_ts_file,
+        program,
+    )
 }
 
 pub fn program<Loc: Dupe + Clone + Eq + Ord + Hash + Default>(
     enable_enums: bool,
     allow_declare_global_captures: bool,
+    is_ts_file: bool,
     program: &ast::Program<Loc, Loc>,
 ) -> Values<Loc> {
-    let (_, (values, _)) = program_with_scope(enable_enums, allow_declare_global_captures, program);
+    let (_, (values, _)) = program_with_scope(
+        enable_enums,
+        allow_declare_global_captures,
+        is_ts_file,
+        program,
+    );
     values
 }

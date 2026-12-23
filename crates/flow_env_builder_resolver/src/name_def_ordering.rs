@@ -1080,6 +1080,18 @@ where
         Ok(())
     }
 
+    fn call_type_arg(&mut self, t: &ast::expression::CallTypeArg<ALoc, ALoc>) -> Result<(), !> {
+        if flow_parser::ast_utils::implicit_call_type_arg_loc(
+            flow_common::files::has_ts_ext(&self.cx.file()),
+            t,
+        )
+        .is_some()
+        {
+            return Ok(());
+        }
+        flow_parser::ast_visitor::call_type_arg_default(self, t)
+    }
+
     fn type_identifier_reference(&mut self, id: &ast::Identifier<ALoc, ALoc>) -> Result<(), !> {
         let loc = &id.loc;
         let writes = self.find_writes(true, false, loc);
@@ -1807,6 +1819,7 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                         if flow_env_builder::name_def::expression_is_definitely_synthesizable(
                             autocomplete_hooks,
                             cx.object_this(),
+                            flow_common::files::has_ts_ext(&cx.file()),
                             e,
                         ) {
                             depends_of_expression::<Cx, Fl>(

@@ -2,3 +2,5 @@
 all=true
 builtin_lib=core-only
 experimental.oxc_parser=true
+module.file_ext=.js
+module.file_ext=.ts

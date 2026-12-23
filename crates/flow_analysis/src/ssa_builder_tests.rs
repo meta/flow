@@ -65,7 +65,7 @@ fn mk_ssa_builder_test(enable_enums: bool, contents: &str, expected_values: Valu
             ..Default::default()
         },
     );
-    let values = program(enable_enums, file_sig.requires().is_empty(), &ast);
+    let values = program(enable_enums, file_sig.requires().is_empty(), false, &ast);
     assert_eq!(
         print_values(&expected_values),
         print_values(&values),

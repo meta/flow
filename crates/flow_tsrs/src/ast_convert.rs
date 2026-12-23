@@ -35,6 +35,7 @@ use tsrs_ast::SourceFileParseOptions;
 use tsrs_ast::TokenFlags;
 use tsrs_core::CompilerOptions;
 use tsrs_core::P;
+use tsrs_core::ScriptKind;
 use tsrs_core::TextRange;
 use tsrs_core::alloc_str;
 
@@ -74,6 +75,7 @@ pub fn convert_flow_program_to_source_file(
         line_starts: &line_starts,
         text_len,
         source_text,
+        is_ts_file: matches!(script_kind, ScriptKind::TS | ScriptKind::TSX),
         has_dynamic_import: Cell::new(false),
         has_import_meta: Cell::new(false),
     };
@@ -110,6 +112,7 @@ struct AstConverter<'a> {
     line_starts: &'a [u32],
     text_len: u32,
     source_text: &'a str,
+    is_ts_file: bool,
     has_dynamic_import: Cell<bool>,
     has_import_meta: Cell<bool>,
 }
@@ -3463,9 +3466,15 @@ impl<'a> AstConverter<'a> {
         let nodes: Vec<P<Node>> = tas
             .arguments
             .iter()
-            .filter_map(|a| match a {
-                expression::CallTypeArg::Explicit(t) => Some(self.convert_type(t)),
-                expression::CallTypeArg::Implicit(_) => None,
+            .filter_map(|a| {
+                if flow_parser::ast_utils::implicit_call_type_arg_loc(self.is_ts_file, a).is_some()
+                {
+                    None
+                } else if let expression::CallTypeArg::Explicit(t) = a {
+                    Some(self.convert_type(t))
+                } else {
+                    None
+                }
             })
             .collect();
         if nodes.is_empty() {

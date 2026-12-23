@@ -1006,9 +1006,10 @@ mod collect_relevant_defs_with_scope_tests {
                 ..Default::default()
             },
         );
-        let scope_info = scope_builder::program(true, true, file_sig.requires().is_empty(), &ast);
+        let scope_info =
+            scope_builder::program(true, true, file_sig.requires().is_empty(), false, &ast);
         let (_abnormal_completion_state, (ssa_values, _possible_globals)) =
-            ssa_builder::program_with_scope(true, file_sig.requires().is_empty(), &ast);
+            ssa_builder::program_with_scope(true, file_sig.requires().is_empty(), false, &ast);
         let result = variable_analysis::collect_relevant_defs_with_scope(
             &scope_info,
             &ssa_values,
@@ -1144,9 +1145,10 @@ mod undefined_variables_after_extraction_tests {
                 ..Default::default()
             },
         );
-        let scope_info = scope_builder::program(true, true, file_sig.requires().is_empty(), &ast);
+        let scope_info =
+            scope_builder::program(true, true, file_sig.requires().is_empty(), false, &ast);
         let (_abnormal_completion_state, (ssa_values, _possible_globals)) =
-            ssa_builder::program_with_scope(true, file_sig.requires().is_empty(), &ast);
+            ssa_builder::program_with_scope(true, file_sig.requires().is_empty(), false, &ast);
         let result = variable_analysis::collect_relevant_defs_with_scope(
             &scope_info,
             &ssa_values,
@@ -1263,9 +1265,10 @@ mod escaping_locally_defined_variables_tests {
                 ..Default::default()
             },
         );
-        let scope_info = scope_builder::program(true, true, file_sig.requires().is_empty(), &ast);
+        let scope_info =
+            scope_builder::program(true, true, file_sig.requires().is_empty(), false, &ast);
         let (_abnormal_completion_state, (ssa_values, _possible_globals)) =
-            ssa_builder::program_with_scope(true, file_sig.requires().is_empty(), &ast);
+            ssa_builder::program_with_scope(true, file_sig.requires().is_empty(), false, &ast);
         let result = variable_analysis::collect_escaping_local_defs(
             &scope_info,
             &ssa_values,

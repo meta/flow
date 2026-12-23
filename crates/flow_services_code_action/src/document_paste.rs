@@ -255,8 +255,13 @@ pub fn prepare_document_paste(
     typed_ast: &ast::Program<ALoc, (ALoc, Type)>,
     ranges: &[Loc],
 ) -> Vec<ImportItem> {
-    let scope =
-        scope_builder::program(cx.enable_enums(), true, file_sig.requires().is_empty(), ast);
+    let scope = scope_builder::program(
+        cx.enable_enums(),
+        true,
+        file_sig.requires().is_empty(),
+        cx.is_ts_file(),
+        ast,
+    );
     let mut collector = ImportedDefCollector {
         scope: &scope,
         ranges,
@@ -288,7 +293,13 @@ pub fn provide_document_paste_edits(
     ast: &ast::Program<Loc, Loc>,
     import_items: &[ImportItem],
 ) -> Vec<(Loc, String)> {
-    let scope_info = scope_builder::program(true, true, file_sig.requires().is_empty(), ast);
+    let is_ts_file = ast
+        .loc
+        .source
+        .as_ref()
+        .is_some_and(flow_common::files::has_ts_ext);
+    let scope_info =
+        scope_builder::program(true, true, file_sig.requires().is_empty(), is_ts_file, ast);
     // Scope_api.With_Loc.toplevel_scopes is [0] in OCaml.
     // ScopeId(0) is pub(super), but scopes is a public BTreeMap<ScopeId, Scope>.
     // The first entry (smallest key) is ScopeId(0) — the toplevel scope.

@@ -248,8 +248,13 @@ impl RemoveReactImportMapper {
             Some(loc) => loc,
         };
         let file_sig = FileSig::from_program(&file, &prog, &FileSigOptions::default());
-        let scope_info =
-            scope_builder::program(false, false, file_sig.requires().is_empty(), &prog);
+        let scope_info = scope_builder::program(
+            false,
+            false,
+            file_sig.requires().is_empty(),
+            flow_common::files::has_ts_ext(&file),
+            &prog,
+        );
         let unused = {
             let def = scope_info
                 .def_of_use_opt(&react_import_def_loc)

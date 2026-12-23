@@ -2536,8 +2536,18 @@ impl<'a, 'cx> AnnotateArrayTuplesMapper<'a, 'cx> {
             return prog;
         }
 
-        let scope_info =
-            scope_builder::program(self.mapper.cctx.options.enums, false, false, &prog);
+        let is_ts_file = prog
+            .loc
+            .source
+            .as_ref()
+            .is_some_and(flow_common::files::has_ts_ext);
+        let scope_info = scope_builder::program(
+            self.mapper.cctx.options.enums,
+            false,
+            false,
+            is_ts_file,
+            &prog,
+        );
         let mut builder = IndexBuilder::new();
         let Ok(()) = builder.program(&prog);
         let index = builder.index;

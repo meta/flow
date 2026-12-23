@@ -702,12 +702,14 @@ fn extract_from_statements_refactors<'a, 'b>(
                 cx.enable_enums(),
                 true,
                 file_sig.requires().is_empty(),
+                cx.is_ts_file(),
                 ast,
             );
             let (_ssa_abnormal, (ssa_values, _possible_globals)) =
                 flow_analysis::ssa_builder::program_with_scope(
                     cx.enable_enums(),
                     file_sig.requires().is_empty(),
+                    cx.is_ts_file(),
                     ast,
                 );
             let relevant_defs = variable_analysis::collect_relevant_defs_with_scope(
@@ -1005,12 +1007,14 @@ fn extract_from_expression_refactors<'a, 'b>(
         cx.enable_enums(),
         true,
         file_sig.requires().is_empty(),
+        cx.is_ts_file(),
         ast,
     );
     let (_ssa_abnormal, (ssa_values, _possible_globals)) =
         flow_analysis::ssa_builder::program_with_scope(
             cx.enable_enums(),
             file_sig.requires().is_empty(),
+            cx.is_ts_file(),
             ast,
         );
     let relevant_defs = variable_analysis::collect_relevant_defs_with_scope(
