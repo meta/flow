@@ -4757,7 +4757,8 @@ fn merge_value<'cx>(
             let merge_elem = |cx: &mut Context<'cx>, t: &Pack::Packed<ALoc>| {
                 let t = merge_impl(env, cx, file, t, as_const, false);
                 if as_const {
-                    natural_inference::fix_literal_type(cx, t)
+                    let reason = type_util::reason_of_t(&t).dupe();
+                    natural_inference::lazily_fix_literal_type(cx, reason, t)
                 } else {
                     t
                 }
@@ -5160,7 +5161,8 @@ fn merge_obj_value_prop<'cx>(
         ObjValueProp::ObjValueField(deref!((id_loc, t, polarity))) => {
             let type_ = merge_impl(env, cx, file, t, as_const, false);
             let type_ = if as_const {
-                natural_inference::fix_literal_type(cx, type_)
+                let reason = type_util::reason_of_t(&type_).dupe();
+                natural_inference::lazily_fix_literal_type(cx, reason, type_)
             } else {
                 type_
             };

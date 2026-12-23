@@ -1287,17 +1287,22 @@ pub fn adjust_unique_symbol_precision<'cx>(
 /// The type of a value of type `t` once its literal types are fixed, so that nothing widens them
 /// later. This is TypeScript's `getRegularTypeOfLiteralType`.
 pub fn fix_literal_type<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
+    if is_generalization_candidate(cx, &t) {
+        convert_literal_type(cx, |_, _| SingletonAction::KeepAsConst, t)
+    } else {
+        t
+    }
+}
+
+/// `fix_literal_type`, for a `t` that is only read when the result is.
+pub fn lazily_fix_literal_type<'cx>(cx: &mut Context<'cx>, reason: Reason, t: Type) -> Type {
     match t.deref() {
-        TypeInner::OpenT(tvar) => {
-            let reason = tvar.reason().dupe();
+        TypeInner::OpenT(_) => {
             flow_js_utils::map_on_resolved_type(cx, reason, false, t, |cx, t| {
                 Ok(fix_literal_type(cx, t))
             })
         }
-        _ if is_generalization_candidate(cx, &t) => {
-            convert_literal_type(cx, |_, _| SingletonAction::KeepAsConst, t)
-        }
-        _ => t,
+        _ => fix_literal_type(cx, t),
     }
 }
 

@@ -35,6 +35,7 @@ use flow_env_builder::env_api::RefinementKind;
 use flow_env_builder::env_api::ValKind;
 use flow_env_builder::env_api::WriteLoc;
 use flow_env_builder::env_api::has_assigning_write;
+use flow_env_builder::env_api::writes_of_write_loc;
 use flow_env_builder::name_def_types::Def as NameDef;
 use flow_env_builder::name_def_types::Import as NameDefImport;
 use flow_env_builder::name_def_types::ScopeKind;
@@ -557,6 +558,22 @@ fn find_var_opt<'a>(var_info: &'a EnvInfo<ALoc>, loc: &ALoc) -> Result<&'a EnvRe
         Some(x) => Ok(x),
         None => Err(loc.dupe()),
     }
+}
+
+/// Whether the name or property read at `loc` was assigned a value, whose type it then has
+/// instead of that of its definition.
+pub fn reads_assignment<'cx>(cx: &Context<'cx>, loc: &ALoc) -> bool {
+    let var_info = &cx.environment().var_info;
+    let Ok(read) = find_var_opt(var_info, loc) else {
+        return false;
+    };
+    read.write_locs
+        .iter()
+        .flat_map(|w| writes_of_write_loc(false, &var_info.providers, w))
+        .any(|key| {
+            Some(&key.loc) != read.def_loc.as_ref()
+                && has_assigning_write(key, &var_info.env_entries)
+        })
 }
 
 /// Whether the name read at `use_loc` can head a computed key, that is,

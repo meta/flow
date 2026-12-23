@@ -1278,7 +1278,8 @@ pub fn spread_mk_object<'cx>(
                 |t| {
                     let t = mk_dro(t.dupe());
                     if positive_polarity {
-                        natural_inference::fix_literal_type(cx, t)
+                        let reason = type_util::reason_of_t(&t).dupe();
+                        natural_inference::lazily_fix_literal_type(cx, reason, t)
                     } else {
                         t
                     }

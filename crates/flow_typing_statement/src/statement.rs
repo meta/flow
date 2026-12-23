@@ -5914,6 +5914,21 @@ pub fn declare_namespace<'a>(
     ))
 }
 
+/// The type `t` of the value `e` in an `as const` or frozen object or array, which keeps its literal
+/// type. A variable or property only has the literal type of the last value assigned to it until
+/// the next one is, so that one can still be widened.
+fn const_value_type<'a>(
+    cx: &mut Context<'a>,
+    e: &expression::Expression<ALoc, ALoc>,
+    t: Type,
+) -> Type {
+    if type_env::reads_assignment(cx, e.loc()) {
+        t
+    } else {
+        natural_inference::fix_literal_type(cx, t)
+    }
+}
+
 fn object_prop<'a>(
     cx: &mut Context<'a>,
     as_const: bool,
@@ -6022,7 +6037,7 @@ fn object_prop<'a>(
                                     || jsdoc_types.is_readonly_object_property(prop_loc),
                             );
                             let t_clone = if as_const || frozen == FrozenKind::FrozenProp {
-                                natural_inference::fix_literal_type(cx, t)
+                                const_value_type(cx, v, t)
                             } else {
                                 t
                             };
@@ -6688,7 +6703,7 @@ fn object_<'a>(
                             &vty,
                         )?
                     } else if as_const {
-                        natural_inference::fix_literal_type(cx, vty)
+                        const_value_type(cx, v, vty)
                     } else {
                         vty
                     };
@@ -7131,7 +7146,7 @@ pub fn mk_object_this_type<'a>(
                             continue;
                         }
                         if as_const || frozen {
-                            vt = natural_inference::fix_literal_type(cx, vt);
+                            vt = const_value_type(cx, v, vt);
                         } else {
                             vt = natural_inference::convert_literal_type(
                                 cx,
@@ -7653,7 +7668,7 @@ fn array_elements<'a>(
                     let (loc, t) = e_prime.loc();
                     let loc = loc.dupe();
                     let t = if as_const {
-                        natural_inference::fix_literal_type(cx, t.dupe())
+                        const_value_type(cx, e, t.dupe())
                     } else {
                         t.dupe()
                     };
