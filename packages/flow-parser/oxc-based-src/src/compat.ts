@@ -6,23 +6,18 @@
  */
 
 import type {
-  BabelComment,
   BabelFile,
-  BabelProgram,
   ESNode,
-  ExportNamedDeclaration,
   InterpreterDirective,
   ParserError,
   Position,
   Program,
-  Statement,
 } from '../generated/ast';
 import type { ParserOptions } from './options';
+import { buildBabelFile } from './babel';
 import { getModuleDocblock } from './docblock';
 import { attachLocations, createLineLocator } from './location';
-import type { LineLocator } from './location';
 import { getOptions } from './options';
-import { Transforms } from './transforms';
 import { FlowVisitorKeys } from './traverse';
 import { parseRawInternal } from './wasmLoader';
 
@@ -55,18 +50,25 @@ function isTypeOnlyDeclaration(decl: ESNode | null | undefined): boolean {
   }
 }
 
+function startsWithDeclare(sourceText: string, start: number): boolean {
+  return /^declare\b/.test(sourceText.slice(start, start + 8));
+}
+
 /**
  * Mirrors `flow-parser`'s `detectSourceType`: walks top-level statements and
  * returns `'module'` only if a value-kind import/export exists. Type-only
  * imports and exports keep `'script'`.
  */
-function detectSourceType(program: Program): 'script' | 'module' {
+function detectSourceType(program: Program, sourceText: string): 'script' | 'module' {
   if (!Array.isArray(program.body)) {
     return 'script';
   }
   for (let i = 0; i < program.body.length; i++) {
     const stmt = program.body[i];
     if (stmt == null) {
+      continue;
+    }
+    if (startsWithDeclare(sourceText, stmt.start)) {
       continue;
     }
     switch (stmt.type) {
@@ -136,98 +138,6 @@ function detectSourceType(program: Program): 'script' | 'module' {
   return 'script';
 }
 
-function findExportStarOffset(
-  sourceText: string,
-  stmtStart: number,
-  stmtEnd: number,
-): number {
-  let i = stmtStart;
-  const len = Math.min(stmtEnd, sourceText.length);
-  while (i < len) {
-    const ch = sourceText.charCodeAt(i);
-    if (ch <= 32) {
-      i++;
-      continue;
-    }
-    if (ch === 47 && i + 1 < len) {
-      const next = sourceText.charCodeAt(i + 1);
-      if (next === 42) {
-        const close = sourceText.indexOf('*/', i + 2);
-        i = close >= 0 ? close + 2 : len;
-        continue;
-      }
-      if (next === 47) {
-        i += 2;
-        while (
-          i < len &&
-          sourceText.charCodeAt(i) !== 10 &&
-          sourceText.charCodeAt(i) !== 13
-        ) {
-          i++;
-        }
-        continue;
-      }
-    }
-    if (ch === 42) {
-      return i;
-    }
-    i++;
-  }
-  return stmtStart;
-}
-
-function adaptExportNamespaceInStatements(
-  stmts: Array<Statement>,
-  sourceText: string,
-  locator: LineLocator,
-): void {
-  if (!Array.isArray(stmts)) {
-    return;
-  }
-  for (let i = 0; i < stmts.length; i++) {
-    const stmt = stmts[i];
-    if (stmt == null) {
-      continue;
-    }
-    if (stmt.type === 'ExportAllDeclaration' && stmt.exported != null) {
-      const specStart = findExportStarOffset(
-        sourceText,
-        stmt.start,
-        stmt.exported.start,
-      );
-      const specEnd = stmt.exported.end;
-      const replacement: ExportNamedDeclaration = {
-        type: 'ExportNamedDeclaration',
-        declaration: null,
-        specifiers: [
-          {
-            type: 'ExportNamespaceSpecifier',
-            exported: stmt.exported,
-            start: specStart,
-            end: specEnd,
-            range: [specStart, specEnd],
-            loc: locator.locFor(specStart, specEnd),
-          },
-        ],
-        source: stmt.source,
-        exportKind: stmt.exportKind,
-        attributes: stmt.attributes,
-        start: stmt.start,
-        end: stmt.end,
-        range: stmt.range,
-        loc: stmt.loc,
-      };
-      stmts[i] = replacement;
-    } else if (
-      stmt.type === 'TSModuleDeclaration' &&
-      stmt.body != null &&
-      stmt.body.type === 'TSModuleBlock'
-    ) {
-      adaptExportNamespaceInStatements(stmt.body.body, sourceText, locator);
-    }
-  }
-}
-
 function normalizeDefaultExports(program: Program): void {
   if (!Array.isArray(program.body)) {
     return;
@@ -269,20 +179,31 @@ export function parse(
     typeof options.sourceFilename === 'string' ? options.sourceFilename : '';
   const babelMode = options.babel === true;
 
+  const lowerEnums = options.transformOptions?.TransformEnumSyntax?.enable === true;
   const internalOpts = {
     allowReturnOutsideFunction: options.allowReturnOutsideFunction === true,
+    babelLower: babelMode,
+    customEnumRuntime:
+      lowerEnums &&
+      typeof options.transformOptions?.TransformEnumSyntax?.getRuntime === 'function',
     flow:
       options.flow === 'all'
         ? ('all' as const)
         : options.enableTypes === false
           ? ('require-pragma' as const)
           : options.flow,
+    lowerEnums,
     preserveParens: false,
+    react19: options.reactRuntimeTarget === '19',
     sourceType: options.sourceType,
     tokens: options.tokens === true,
   };
 
-  const { data, tokens } = parseRawInternal(filename, code, internalOpts);
+  const { data, tokens, componentSpans, hookSpans } = parseRawInternal(
+    filename,
+    code,
+    internalOpts,
+  );
   const locator = createLineLocator(code, filename || null);
 
   if (options.throwOnParseErrors !== false && data.errors.length > 0) {
@@ -328,7 +249,7 @@ export function parse(
   if (options.sourceType === 'script' || options.sourceType === 'module') {
     program.sourceType = options.sourceType;
   } else {
-    program.sourceType = detectSourceType(program);
+    program.sourceType = detectSourceType(program, code);
   }
 
   const formattedErrors: Array<ParserError> = data.errors.map(e => {
@@ -342,28 +263,17 @@ export function parse(
   });
 
   if (babelMode) {
-    if (options.transformOptions?.TransformEnumSyntax?.enable === true) {
-      program = Transforms.transformEnumSyntax(program, options);
-    }
-    adaptExportNamespaceInStatements(program.body, code, locator);
-    const babelComments: Array<BabelComment> = data.comments.map(c => ({
-      type: c.type === 'Block' ? 'CommentBlock' : 'CommentLine',
-      value: c.value,
-      loc: c.loc,
-      start: c.start,
-      end: c.end,
-    }));
-    const file: BabelFile = {
-      type: 'File',
-      program: program as BabelProgram,
-      comments: babelComments,
-      ...(tokens !== null ? { tokens } : {}),
-      ...(options.throwOnParseErrors === false ? { errors: formattedErrors } : {}),
-      loc: program.loc,
-      start: program.start,
-      end: program.end,
-    };
-    return file;
+    return buildBabelFile(
+      program,
+      data.comments,
+      tokens,
+      formattedErrors,
+      code,
+      locator,
+      options,
+      componentSpans,
+      hookSpans,
+    );
   }
 
   program.comments = data.comments;

@@ -11,6 +11,7 @@
 //! linear-memory raw transfer (adapted from upstream Oxc's native raw-transfer
 //! strategy for 32-bit WASM linear memory).
 
+pub mod babel_lowering;
 pub mod generated;
 pub mod options;
 pub mod raw_transfer_types;
@@ -28,7 +29,10 @@ use flow_oxc_parser::ParseOptions;
 use flow_oxc_parser::Parser;
 use flow_oxc_parser::Source;
 use flow_oxc_parser::config::RuntimeParserConfig;
+use flow_oxc_span::Span;
 
+use crate::babel_lowering::BabelLoweringOptions;
+use crate::babel_lowering::ReactRuntimeTarget;
 use crate::options::WasmParseOptions;
 use crate::raw_transfer_types::EcmaScriptModule;
 use crate::raw_transfer_types::RawError;
@@ -38,7 +42,7 @@ use crate::raw_transfer_types::SerializedToken;
 use crate::utf8_to_utf16::Utf8ToUtf16;
 
 /// ABI version checked by the JS wrapper on load.
-pub const ABI_VERSION: u32 = 1;
+pub const ABI_VERSION: u32 = 2;
 
 const DEFAULT_SOURCE_CAP: usize = 64 * 1024;
 const MAX_RETAINED_SOURCE_CAP: usize = 1024 * 1024;
@@ -112,6 +116,37 @@ pub fn parse_into_arena<'a>(
         allocator,
     );
 
+    let mut component_spans_vec: ArenaVec<'a, Span> = ArenaVec::new_in(&allocator);
+    let mut hook_spans_vec: ArenaVec<'a, Span> = ArenaVec::new_in(&allocator);
+    if options.babel_lower && !fatal_error {
+        let lower_opts = BabelLoweringOptions {
+            lower_enums: options.lower_enums,
+            custom_enum_runtime: options.custom_enum_runtime,
+            react_runtime_target: if options.react_19 {
+                ReactRuntimeTarget::React19
+            } else {
+                ReactRuntimeTarget::React18
+            },
+        };
+        match babel_lowering::lower_program(allocator, source_text, &mut program, lower_opts) {
+            Ok(meta) => {
+                if !meta.component_spans.is_empty() {
+                    component_spans_vec = ArenaVec::from_iter_in(meta.component_spans, &allocator);
+                }
+                if !meta.hook_spans.is_empty() {
+                    hook_spans_vec = ArenaVec::from_iter_in(meta.hook_spans, &allocator);
+                }
+            }
+            Err(err) => {
+                errors.push(RawError::from_lowering_error_in(
+                    err.span,
+                    &err.message,
+                    allocator,
+                ));
+            }
+        }
+    }
+
     let mut serialized_tokens = if options.tokens {
         ArenaVec::from_iter_in(
             ret.tokens
@@ -132,6 +167,8 @@ pub fn parse_into_arena<'a>(
             &mut module_record,
             &mut errors,
             &mut serialized_tokens,
+            &mut component_spans_vec,
+            &mut hook_spans_vec,
         );
     }
 
@@ -144,6 +181,20 @@ pub fn parse_into_arena<'a>(
         (Some(slice), offset, len)
     } else {
         (None, 0, 0)
+    };
+
+    let (component_spans_offset, component_spans_len) = if !component_spans_vec.is_empty() {
+        let slice = component_spans_vec.into_arena_slice();
+        (slice.as_ptr() as usize as u32, slice.len() as u32)
+    } else {
+        (0, 0)
+    };
+
+    let (hook_spans_offset, hook_spans_len) = if !hook_spans_vec.is_empty() {
+        let slice = hook_spans_vec.into_arena_slice();
+        (slice.as_ptr() as usize as u32, slice.len() as u32)
+    } else {
+        (0, 0)
     };
 
     let source_offset = program.source_text.as_ptr() as usize as u32;
@@ -167,6 +218,10 @@ pub fn parse_into_arena<'a>(
         is_flow: u8::from(is_flow),
         fatal_error: u8::from(fatal_error),
         has_non_ascii: u8::from(has_non_ascii),
+        component_spans_offset,
+        component_spans_len,
+        hook_spans_offset,
+        hook_spans_len,
     };
 
     (data, tokens_slice, metadata)

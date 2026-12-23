@@ -18,6 +18,10 @@ pub const FLAG_TOKENS: u32 = 1 << 2;
 pub const FLAG_CODEFRAMES: u32 = 1 << 3;
 pub const FLAG_AST_TYPE_JS: u32 = 1 << 4;
 pub const FLAG_AST_TYPE_TS: u32 = 1 << 5;
+pub const FLAG_BABEL_LOWER: u32 = 1 << 6;
+pub const FLAG_REACT_19: u32 = 1 << 7;
+pub const FLAG_LOWER_ENUMS: u32 = 1 << 8;
+pub const FLAG_CUSTOM_ENUM_RUNTIME: u32 = 1 << 9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LangOption {
@@ -97,6 +101,10 @@ pub struct WasmParseOptions {
     pub allow_return_outside_function: bool,
     pub tokens: bool,
     pub codeframes: bool,
+    pub babel_lower: bool,
+    pub react_19: bool,
+    pub lower_enums: bool,
+    pub custom_enum_runtime: bool,
     pub ast_type: AstTypeOption,
     pub lang: LangOption,
     pub source_type: SourceTypeOption,
@@ -126,6 +134,10 @@ impl WasmParseOptions {
             allow_return_outside_function: (flags & FLAG_ALLOW_RETURN_OUTSIDE_FUNCTION) != 0,
             tokens: (flags & FLAG_TOKENS) != 0,
             codeframes: (flags & FLAG_CODEFRAMES) != 0,
+            babel_lower: (flags & FLAG_BABEL_LOWER) != 0,
+            react_19: (flags & FLAG_REACT_19) != 0,
+            lower_enums: (flags & FLAG_LOWER_ENUMS) != 0,
+            custom_enum_runtime: (flags & FLAG_CUSTOM_ENUM_RUNTIME) != 0,
             ast_type,
             lang: LangOption::from_code(lang_and_mode),
             source_type: SourceTypeOption::from_code(lang_and_mode >> 4),

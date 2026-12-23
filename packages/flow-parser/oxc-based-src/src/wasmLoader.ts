@@ -9,9 +9,13 @@ import type { Token, TokenType } from '../generated/ast';
 import type { RawTransferData } from '../generated/rawTransfer';
 import {
   ABI_VERSION,
+  METADATA_COMPONENT_SPANS_LEN_32,
+  METADATA_COMPONENT_SPANS_OFFSET_32,
   METADATA_DATA_OFFSET_32,
   METADATA_FATAL_ERROR_OFFSET,
   METADATA_HAS_NON_ASCII_OFFSET,
+  METADATA_HOOK_SPANS_LEN_32,
+  METADATA_HOOK_SPANS_OFFSET_32,
   METADATA_IS_FLOW_OFFSET,
   METADATA_IS_TS_OFFSET,
   METADATA_SOURCE_LEN_32,
@@ -25,10 +29,14 @@ import {
 export interface InternalParseOptions {
   allowReturnOutsideFunction?: boolean;
   astType?: 'js' | 'ts';
+  babelLower?: boolean;
   codeframes?: boolean;
+  customEnumRuntime?: boolean;
   flow?: 'all' | 'detect' | 'require-pragma';
   lang?: 'js' | 'jsx' | 'ts' | 'tsx' | 'dts' | 'flow';
+  lowerEnums?: boolean;
   preserveParens?: boolean;
+  react19?: boolean;
   sourceType?: 'script' | 'module' | 'commonjs' | 'unambiguous';
   tokens?: boolean;
 }
@@ -36,6 +44,8 @@ export interface InternalParseOptions {
 export interface RawParseResult {
   data: RawTransferData;
   tokens: Array<Token> | null;
+  componentSpans: Set<string> | null;
+  hookSpans: Set<string> | null;
   isTs: boolean;
   isFlow: boolean;
   fatalError: boolean;
@@ -236,6 +246,10 @@ const FLAG_TOKENS = 1 << 2;
 const FLAG_CODEFRAMES = 1 << 3;
 const FLAG_AST_TYPE_JS = 1 << 4;
 const FLAG_AST_TYPE_TS = 1 << 5;
+const FLAG_BABEL_LOWER = 1 << 6;
+const FLAG_REACT_19 = 1 << 7;
+const FLAG_LOWER_ENUMS = 1 << 8;
+const FLAG_CUSTOM_ENUM_RUNTIME = 1 << 9;
 
 const LANG_CODES: Record<string, number> = {
   js: 1,
@@ -280,6 +294,18 @@ function encodeOptions(options: InternalParseOptions): {
     flags |= FLAG_AST_TYPE_JS;
   } else if (options.astType === 'ts') {
     flags |= FLAG_AST_TYPE_TS;
+  }
+  if (options.babelLower === true) {
+    flags |= FLAG_BABEL_LOWER;
+  }
+  if (options.react19 === true) {
+    flags |= FLAG_REACT_19;
+  }
+  if (options.lowerEnums === true) {
+    flags |= FLAG_LOWER_ENUMS;
+  }
+  if (options.customEnumRuntime === true) {
+    flags |= FLAG_CUSTOM_ENUM_RUNTIME;
   }
 
   let langAndMode = 0;
@@ -368,6 +394,25 @@ function deserializeTokens(
   return tokens;
 }
 
+function deserializeSpanSet(
+  i32: Int32Array,
+  spansOffset: number,
+  spansLen: number,
+): Set<string> | null {
+  if (spansLen === 0 || spansOffset === 0) {
+    return null;
+  }
+  const set = new Set<string>();
+  let pos32 = spansOffset >>> 2;
+  for (let i = 0; i < spansLen; i++) {
+    const start = i32[pos32] >>> 0;
+    const end = i32[pos32 + 1] >>> 0;
+    set.add(`${start}:${end}`);
+    pos32 += 2;
+  }
+  return set;
+}
+
 export function parseRawInternal(
   filename: string,
   sourceText: string,
@@ -405,6 +450,10 @@ export function parseRawInternal(
   const isFlow = u8[metaPtr + METADATA_IS_FLOW_OFFSET] !== 0;
   const fatalError = u8[metaPtr + METADATA_FATAL_ERROR_OFFSET] !== 0;
   const hasNonAscii = u8[metaPtr + METADATA_HAS_NON_ASCII_OFFSET] !== 0;
+  const componentSpansOffset = i32[meta32 + METADATA_COMPONENT_SPANS_OFFSET_32] >>> 0;
+  const componentSpansLen = i32[meta32 + METADATA_COMPONENT_SPANS_LEN_32] >>> 0;
+  const hookSpansOffset = i32[meta32 + METADATA_HOOK_SPANS_OFFSET_32] >>> 0;
+  const hookSpansLen = i32[meta32 + METADATA_HOOK_SPANS_LEN_32] >>> 0;
 
   const deser = getDeserializer(isTs);
   const data = deser(
@@ -423,9 +472,14 @@ export function parseRawInternal(
       ? deserializeTokens(u8, i32, tokensOffset, tokensLen, sourceText)
       : null;
 
+  const componentSpans = deserializeSpanSet(i32, componentSpansOffset, componentSpansLen);
+  const hookSpans = deserializeSpanSet(i32, hookSpansOffset, hookSpansLen);
+
   return {
     data,
     tokens,
+    componentSpans,
+    hookSpans,
     isTs,
     isFlow,
     fatalError,

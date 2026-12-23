@@ -55,6 +55,14 @@ pub struct RawTransferMetadata {
     pub fatal_error: u8,
     /// 1 if the source contains any non-ASCII byte.
     pub has_non_ascii: u8,
+    /// Byte offset of `Span` array for lowered component `FunctionDeclaration`s (0 if empty).
+    pub component_spans_offset: u32,
+    /// Number of lowered component spans.
+    pub component_spans_len: u32,
+    /// Byte offset of `Span` array for lowered hook `FunctionDeclaration`s (0 if empty).
+    pub hook_spans_offset: u32,
+    /// Number of lowered hook spans.
+    pub hook_spans_len: u32,
 }
 
 /// Top-level payload allocated inside the parser's arena.
@@ -111,6 +119,23 @@ pub struct RawError<'a> {
 }
 
 impl<'a> RawError<'a> {
+    pub fn from_lowering_error_in(span: Span, message: &str, allocator: &'a Allocator) -> Self {
+        let labels = ArenaVec::from_array_in(
+            [RawErrorLabel {
+                span,
+                message: None,
+            }],
+            &allocator,
+        );
+        Self {
+            message: Str::from_str_in(message, &allocator),
+            help_message: None,
+            codeframe: None,
+            labels,
+            severity: RawErrorSeverity::Error,
+        }
+    }
+
     pub fn from_diagnostics_in(
         diagnostics: impl IntoIterator<Item = OxcDiagnostic>,
         source_text: &str,

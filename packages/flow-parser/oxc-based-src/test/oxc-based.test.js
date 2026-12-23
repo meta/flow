@@ -243,29 +243,22 @@ describe('flow-parser/oxc-based', () => {
     assert.equal(file.comments[0].value, 'Block');
     assert.equal(file.comments[1].type, 'CommentLine');
     assert.equal(file.comments[1].value, ' Line');
-    assert.ok(Array.isArray(file.tokens) && file.tokens.length > 0);
+    assert.equal('tokens' in file, false);
 
     const idNode = file.program.body[0].expression;
     assert.equal(idNode.type, 'Identifier');
     assert.equal(idNode.loc.identifierName, 'test');
 
-    // `export /* hi */ * as ns from "m";` skips block comment when locating `*`,
-    // and `ExportNamespaceSpecifier` is registered in `FlowVisitorKeys` for traversal.
+    // `export /* hi */ * as ns from "m";` skips block comment when locating `*`
+    // and emits Babel `StringLiteral` with `extra`.
     const ns = parse('export /* hi */ * as ns from "m";', { babel: true });
     assert.equal(ns.program.body[0].type, 'ExportNamedDeclaration');
     assert.equal(ns.program.body[0].specifiers[0].type, 'ExportNamespaceSpecifier');
     assert.equal(ns.program.body[0].specifiers[0].start, 16);
     assert.equal(ns.program.body[0].specifiers[0].end, 23);
-
-    const seen = [];
-    SimpleTraverser.traverse(ns, {
-      enter(n) {
-        seen.push(n.type);
-      },
-      leave() {},
-    });
-    assert.ok(seen.includes('File'));
-    assert.ok(seen.includes('ExportNamespaceSpecifier'));
+    assert.equal(ns.program.body[0].source.type, 'StringLiteral');
+    assert.equal(ns.program.body[0].source.value, 'm');
+    assert.deepEqual(ns.program.body[0].source.extra, { rawValue: 'm', raw: '"m"' });
 
     // `throwOnParseErrors: false` preserves errors on BabelFile.
     const badBabel = parse('const = ;', { babel: true, throwOnParseErrors: false });
@@ -277,6 +270,282 @@ describe('flow-parser/oxc-based', () => {
       transformOptions: { TransformEnumSyntax: { enable: true } },
     });
     assert.equal(enumBabel.program.body[0].type, 'VariableDeclaration');
+  });
+
+  it('converts full Babel 7 JS/JSX/Flow AST (literals, directives, classes, components, hooks, enums, match, types)', () => {
+    const src = `// @flow
+'use strict';
+type Obj = { [key: string]: number, ... };
+opaque type ID: string = string;
+enum Color { Red, Blue }
+enum Num of number { One = 1 }
+enum Sym of symbol { S }
+declare enum DeclE { X }
+export { a, type B } from 'm';
+export hook useVal(x: number): string { return String(x); }
+export default component App(label: string = 'ok', ref: Ref) {
+  const c = <div>Hello&nbsp;&amp;&lt;world&gt;</div>;
+  const f = (x: number) => match (x) { 1 => 'a', _ => 'b' };
+  const p = obj?.prop?.call();
+  const imp = import('mod');
+  const cast = (x as number) + (y satisfies string) + (z as const);
+  const nn = v!;
+  return c;
+}
+component DirectRest(...props: Props) { return <div {...props} />; }
+class C<T> extends Base<T> implements I {
+  #priv: number = 1;
+  pub?: string = 'a';
+  #m() {}
+  get g() { return 1; }
+}
+const o = { a: 1, m() {}, get x() { return 2; } };
+`;
+    const file = parse(src, { babel: true, reactRuntimeTarget: '19' });
+    assert.equal(file.type, 'File');
+    assert.equal(file.range, undefined);
+    assert.equal(file.program.directives.length, 1);
+    assert.equal(file.program.directives[0].type, 'Directive');
+    assert.equal(file.program.directives[0].value.type, 'DirectiveLiteral');
+    assert.equal(file.program.directives[0].value.value, 'use strict');
+
+    const body = file.program.body;
+    // type Obj = { [key: string]: number, ... } -> TypeAlias with ObjectTypeAnnotation + ObjectTypeIndexer
+    assert.equal(body[0].type, 'TypeAlias');
+    assert.equal(body[0].right.type, 'ObjectTypeAnnotation');
+    assert.equal(body[0].right.inexact, true);
+    assert.equal(body[0].right.indexers[0].id.name, 'key');
+
+    // opaque type ID: string = string -> OpaqueType
+    assert.equal(body[1].type, 'OpaqueType');
+    assert.equal(body[1].impltype.type, 'StringTypeAnnotation');
+    assert.equal(body[1].supertype.type, 'StringTypeAnnotation');
+
+    // Enums -> EnumDeclaration with Flow enum bodies; declare enum -> DeclareVariable
+    assert.equal(body[2].type, 'EnumDeclaration');
+    assert.equal(body[2].body.type, 'EnumStringBody');
+    assert.equal(body[2].body.members[0].type, 'EnumDefaultedMember');
+    assert.equal(body[3].type, 'EnumDeclaration');
+    assert.equal(body[3].body.type, 'EnumNumberBody');
+    assert.equal(body[3].body.members[0].type, 'EnumNumberMember');
+    assert.equal(body[3].body.members[0].init.type, 'NumericLiteral');
+    assert.equal(body[4].type, 'EnumDeclaration');
+    assert.equal(body[4].body.type, 'EnumSymbolBody');
+    assert.equal(body[5].type, 'DeclareVariable');
+
+    // Mixed `export { a, type B }` split into value + type ExportNamedDeclarations
+    assert.equal(body[6].type, 'ExportNamedDeclaration');
+    assert.equal(body[6].exportKind, 'value');
+    assert.equal(body[6].specifiers.length, 1);
+    assert.equal(body[7].type, 'ExportNamedDeclaration');
+    assert.equal(body[7].exportKind, 'type');
+    assert.equal(body[7].specifiers.length, 1);
+
+    // export hook -> ExportNamedDeclaration { FunctionDeclaration { __hookDeclaration: true } }
+    assert.equal(body[8].type, 'ExportNamedDeclaration');
+    assert.equal(body[8].declaration.type, 'FunctionDeclaration');
+    assert.equal(body[8].declaration.__hookDeclaration, true);
+
+    // export default component -> ExportDefaultDeclaration { FunctionDeclaration { __componentDeclaration: true } }
+    const appFn = body[9].declaration;
+    assert.equal(appFn.type, 'FunctionDeclaration');
+    assert.equal(appFn.__componentDeclaration, true);
+    assert.equal(appFn.params[0].type, 'ObjectPattern');
+    assert.equal(appFn.params[0].properties[0].type, 'ObjectProperty');
+    assert.equal(appFn.returnType.typeAnnotation.type, 'GenericTypeAnnotation');
+    assert.equal(appFn.returnType.typeAnnotation.id.type, 'QualifiedTypeIdentifier');
+
+    // JSX HTML entities decoded
+    const jsxText = appFn.body.body[0].declarations[0].init.children[0];
+    assert.equal(jsxText.type, 'JSXText');
+    assert.equal(jsxText.value, 'Hello\u00a0&<world>');
+
+    // Simple match expression lowered to ConditionalExpression ternary
+    const matchBody = appFn.body.body[1].declarations[0].init.body;
+    assert.equal(matchBody.type, 'ConditionalExpression');
+
+    // Optional chaining unwrapped to OptionalCallExpression / OptionalMemberExpression
+    const optCall = appFn.body.body[2].declarations[0].init;
+    assert.equal(optCall.type, 'OptionalCallExpression');
+    assert.equal(optCall.callee.type, 'OptionalMemberExpression');
+
+    // import('mod') -> CallExpression { callee: Import }
+    const impCall = appFn.body.body[3].declarations[0].init;
+    assert.equal(impCall.type, 'CallExpression');
+    assert.equal(impCall.callee.type, 'Import');
+
+    // x as T / y satisfies T -> TypeCastExpression; z as const -> Identifier
+    const castExpr = appFn.body.body[4].declarations[0].init;
+    assert.equal(castExpr.left.left.type, 'TypeCastExpression');
+    assert.equal(castExpr.left.right.type, 'TypeCastExpression');
+    assert.equal(castExpr.right.type, 'Identifier');
+
+    // v! -> NonNullExpression
+    assert.equal(appFn.body.body[5].declarations[0].init.type, 'NonNullExpression');
+
+    // Direct rest param `component DirectRest(...props: Props)` -> `function DirectRest(props: Props)`
+    const directRestFn = body[10];
+    assert.equal(directRestFn.type, 'FunctionDeclaration');
+    assert.equal(directRestFn.params[0].type, 'Identifier');
+    assert.equal(directRestFn.params[0].name, 'props');
+
+    // Class nodes
+    const cls = body[11];
+    assert.equal(cls.type, 'ClassDeclaration');
+    assert.equal(cls.superTypeParameters.type, 'TypeParameterInstantiation');
+    assert.equal(cls.implements[0].type, 'ClassImplements');
+    assert.equal(cls.body.body[0].type, 'ClassPrivateProperty');
+    assert.equal(cls.body.body[0].key.type, 'PrivateName');
+    assert.equal(cls.body.body[1].type, 'ClassProperty');
+    assert.equal(cls.body.body[2].type, 'ClassPrivateMethod');
+    assert.equal(cls.body.body[3].type, 'ClassMethod');
+
+    // ObjectExpression nodes
+    const objProps = body[12].declarations[0].init.properties;
+    assert.equal(objProps[0].type, 'ObjectProperty');
+    assert.equal(objProps[1].type, 'ObjectMethod');
+    assert.equal(objProps[1].kind, 'method');
+    assert.equal(objProps[2].type, 'ObjectMethod');
+    assert.equal(objProps[2].kind, 'get');
+  });
+
+  it('handles adversarial Babel 7 edge cases (entities, ambient exports, enums, components, match errors, chains)', () => {
+    // 1. Prototype-safe JSX entity decoding + invalid/surrogate code points -> U+FFFD
+    const jsx = parse('<div>&toString;&constructor;&#xD800;&#x110000;</div>', { babel: true });
+    assert.equal(
+      jsx.program.body[0].expression.children[0].value,
+      '&toString;&constructor;\ufffd\ufffd',
+    );
+
+    // 2. Ambient declarations & exports (no raw TS nodes, no double declare, sourceType: 'script')
+    const amb = parse(
+      `// @flow
+declare export default number;
+declare export hook useFoo(x: number): string;
+declare export type T = mixed | empty;
+declare export interface I { a: number }
+declare export * from "M";
+declare export * as Ns from "M";
+declare export { a } from "M";
+declare class DC extends Base implements Impl { x: number; m(a: string): void; }
+declare namespace A.B {}
+`,
+      { babel: true },
+    );
+    assert.equal(amb.program.sourceType, 'script');
+    assert.equal(amb.program.body[0].type, 'DeclareExportDeclaration');
+    assert.equal(amb.program.body[0].default, true);
+    assert.equal(amb.program.body[0].declaration.type, 'NumberTypeAnnotation');
+    assert.equal(amb.program.body[1].type, 'DeclareExportDeclaration');
+    assert.equal(amb.program.body[1].declaration.type, 'DeclareFunction');
+    assert.equal(amb.program.body[1].declaration.id.typeAnnotation.typeAnnotation.params.length, 1);
+    assert.equal(amb.program.body[2].type, 'DeclareExportDeclaration');
+    assert.equal(amb.program.body[2].declaration.type, 'TypeAlias');
+    assert.equal(amb.program.body[2].declaration.right.types[0].type, 'MixedTypeAnnotation');
+    assert.equal(amb.program.body[2].declaration.right.types[1].type, 'EmptyTypeAnnotation');
+    assert.equal(amb.program.body[3].type, 'DeclareExportDeclaration');
+    assert.equal(amb.program.body[3].declaration.type, 'InterfaceDeclaration');
+    assert.equal(amb.program.body[4].type, 'DeclareExportAllDeclaration');
+    assert.equal(amb.program.body[5].type, 'DeclareExportDeclaration');
+    assert.equal(amb.program.body[5].specifiers[0].type, 'ExportNamespaceSpecifier');
+    assert.equal(amb.program.body[6].type, 'DeclareExportDeclaration');
+    assert.equal(amb.program.body[7].type, 'DeclareClass');
+    assert.equal(amb.program.body[7].implements.length, 1);
+    assert.equal(amb.program.body[7].body.properties.length, 2);
+    assert.equal(amb.program.body[8].type, 'DeclareVariable');
+    assert.equal(amb.program.body[8].id.type, 'Identifier');
+    assert.equal(amb.program.body[8].id.name, 'A');
+
+    // 3. export import = require("y") + export import z = A.B
+    const tsImpEq = parse('export import x = require("y");\nexport import z = A.B;\nexport import type T = require("y");', {
+      babel: true,
+      sourceFilename: 'a.ts',
+    });
+    assert.equal(tsImpEq.program.body.length, 2);
+    assert.equal(tsImpEq.program.body[0].declaration.type, 'VariableDeclaration');
+    assert.equal(tsImpEq.program.body[0].declaration.kind, 'const');
+    assert.equal(tsImpEq.program.body[1].declaration.kind, 'var');
+
+    // 4. Custom Babel AST getRuntime() in TransformEnumSyntax
+    const customEnum = parse('// @flow\nenum E { A, B }', {
+      babel: true,
+      transformOptions: {
+        TransformEnumSyntax: {
+          enable: true,
+          getRuntime: () => ({
+            type: 'CallExpression',
+            callee: { type: 'Identifier', name: 'require' },
+            arguments: [{ type: 'StringLiteral', value: '$InternalEnum' }],
+          }),
+        },
+      },
+    });
+    assert.equal(customEnum.program.body[0].type, 'VariableDeclaration');
+    assert.equal(
+      customEnum.program.body[0].declarations[0].init.callee.object.arguments[0].value,
+      '$InternalEnum',
+    );
+
+    // 5. Negative numeric enum member + unknown members `...`
+    const negEnum = parse('// @flow\nenum E { A = -1, B = 2, ... }', { babel: true });
+    assert.equal(negEnum.program.body[0].body.type, 'EnumNumberBody');
+    assert.equal(negEnum.program.body[0].body.hasUnknownMembers, true);
+    assert.equal(negEnum.program.body[0].body.members[0].type, 'EnumNumberMember');
+    assert.equal(negEnum.program.body[0].body.members[0].init.type, 'NumericLiteral');
+    assert.equal(negEnum.program.body[0].body.members[0].init.value, -1);
+
+    // 6. Decorated class members omit member decorators; AssignmentPattern clean; a?.b!.c chain termination
+    const clsDec = parse('// @flow\nclass C { @d1 prop; @d2 method(a = 1) {} }\nconst r = a?.b!.c;', {
+      babel: true,
+    });
+    assert.equal(clsDec.program.body[0].body.body[0].decorators, undefined);
+    assert.equal(clsDec.program.body[0].body.body[1].decorators, undefined);
+    const assignParam = clsDec.program.body[0].body.body[1].params[0];
+    assert.equal(assignParam.type, 'AssignmentPattern');
+    assert.equal(assignParam.decorators, undefined);
+    const chain = clsDec.program.body[1].declarations[0].init;
+    assert.equal(chain.type, 'MemberExpression');
+    assert.equal(chain.object.type, 'NonNullExpression');
+    assert.equal(chain.object.expression.type, 'OptionalMemberExpression');
+
+    // 7. Component rest pattern validation & spread-first props type order
+    assert.throws(
+      () => parse('// @flow\ncomponent C(...[a, b]: Props) { return a; }', { babel: true }),
+      /Invalid component rest parameter pattern/,
+    );
+    const compSpread = parse('// @flow\ncomponent C(a: number, ...rest: Props) { return a; }', {
+      babel: true,
+    });
+    const compProps = compSpread.program.body[0].params[0].typeAnnotation.typeAnnotation.typeParameters.params[0].properties;
+    assert.equal(compProps[0].type, 'ObjectTypeSpreadProperty');
+    assert.equal(compProps[1].type, 'ObjectTypeProperty');
+
+    // 8. Match semantic rejections (or-bindings, duplicate bindings, var bindings, -0, as-on-binding, dup keys)
+    for (const bad of [
+      '// @flow\nconst r = match (x) { { a: const v } | { b: const v } => v, _ => 0 };',
+      '// @flow\nconst r = match (x) { { a: const v, b: const v } => v, _ => 0 };',
+      '// @flow\nconst r = match (x) { var a => a };',
+      '// @flow\nconst r = match (x) { -0 => 1, _ => 2 };',
+      '// @flow\nconst r = match (x) { const a as b => a + b };',
+      '// @flow\nconst r = match (x) { { a: 1, "a": 2 } => 0, _ => 1 };',
+    ]) {
+      assert.throws(() => parse(bad, { babel: true }), SyntaxError, `should reject: ${bad}`);
+    }
+
+    // 9. U+2028 line terminator in comment before `* as ns`
+    const ns2028 = parse('export // *\u2028 * as ns from "m";', { babel: true });
+    assert.equal(ns2028.program.body[0].specifiers[0].start, 13);
+
+    // 10. ImportSpecifier.importKind is null for value imports
+    const impSpec = parse('import { a } from "m";', { babel: true });
+    assert.equal(impSpec.program.body[0].specifiers[0].importKind, null);
+
+    // 11. stripFlowTypes strips FlowHookDeclaration return/typeParameters/this
+    const hookAst = parse('// @flow\nhook useFoo<T>(this: Ctx, x: T): T { return x; }');
+    const strippedHook = Transforms.stripFlowTypes(hookAst);
+    assert.equal(strippedHook.body[0].typeParameters, null);
+    assert.equal(strippedHook.body[0].returnType, null);
+    assert.equal(strippedHook.body[0].params.length, 1);
   });
 
   it('handles docblock extraction safely without prototype collisions', () => {
@@ -685,5 +954,211 @@ match (res) {
         delete require.cache[loaderPath];
       }
     }
+  });
+
+  it('handles Rust-layer Babel lowering adversarial edge cases cleanly', () => {
+    // 1. PrivateInExpression recursion: class overload stripped + match & `as const` lowered
+    const privTs = parse(
+      'class C { #x; m() { return #x in class { foo(): void; foo() {} }; } }',
+      { babel: true, sourceFilename: 'a.ts' },
+    );
+    const innerCls = privTs.program.body[0].body.body[1].body.body[0].argument.right;
+    assert.equal(innerCls.body.body.length, 1);
+
+    const privMatch = parse(
+      '// @flow\nclass C { #x; m(a: any) { return #x in (match (a) { 1 => ({}), _ => ({}) }); } }',
+      { babel: true },
+    );
+    assert.equal(
+      privMatch.program.body[0].body.body[1].body.body[0].argument.right.type,
+      'ConditionalExpression',
+    );
+
+    // 2. React 18 forwardRef hoisting for JSX element names and `export { MyComp }`
+    const jsxHoist = parse(
+      '// @flow\nconst el = <MyComp />;\ncomponent MyComp(ref: any) { return <div ref={ref} />; }',
+      { babel: true, reactRuntimeTarget: '18' },
+    );
+    assert.equal(jsxHoist.program.body[0].declarations[0].id.name, 'MyComp');
+
+    const expHoist = parse(
+      '// @flow\nexport { MyComp };\ncomponent MyComp(ref: any) { return <div ref={ref} />; }',
+      { babel: true, reactRuntimeTarget: '18' },
+    );
+    assert.equal(expHoist.program.body[0].declarations[0].id.name, 'MyComp');
+
+    // 3. Nested component & hook inside component parameter initializer
+    const nestedComp = parse(
+      '// @flow\ncomponent Outer(f: any = () => { component Inner() { return <div />; } hook useInner() { return 1; } return <Inner />; }) { return f(); }',
+      { babel: true, reactRuntimeTarget: '19' },
+    );
+    const initBody = nestedComp.program.body[0].params[0].properties[0].value.right.body.body;
+    assert.equal(initBody[0].type, 'FunctionDeclaration');
+    assert.equal(initBody[0].__componentDeclaration, true);
+    assert.equal(initBody[1].type, 'FunctionDeclaration');
+    assert.equal(initBody[1].__hookDeclaration, true);
+
+    // 4. Match UsageCollector avoids `$$gen$m*` in patterns, imports, assignments, updates, JSX
+    const colPat = parse('// @flow\nconst r = match (f()) { const $$gen$m0 => 1 };', {
+      babel: true,
+    });
+    assert.notEqual(
+      colPat.program.body[0].declarations[0].init.callee.params[0].name,
+      '$$gen$m0',
+    );
+    const colImp = parse(
+      '// @flow\nimport $$gen$m0 from "x";\nconst r = match (f()) { $$gen$m0 => 1, _ => 2 };',
+      { babel: true },
+    );
+    assert.notEqual(
+      colImp.program.body[1].declarations[0].init.callee.params[0].name,
+      '$$gen$m0',
+    );
+    const colUpd = parse('// @flow\nconst r = match (f()) { _ => $$gen$m0++ };', {
+      babel: true,
+    });
+    assert.notEqual(
+      colUpd.program.body[0].declarations[0].init.callee.params[0].name,
+      '$$gen$m0',
+    );
+    const colJsx = parse('// @flow\nconst el = match (f()) { 1 => <$$gen$m0 />, _ => null };', {
+      babel: true,
+    });
+    assert.notEqual(
+      colJsx.program.body[0].declarations[0].init.callee.params[0].name,
+      '$$gen$m0',
+    );
+
+    // 5. Lone surrogate string keys preserved in match & enum lowering
+    const surrMatch = parse(
+      '// @flow\nconst r = match (x) { { "\\uD800": 1, "\\uD801": const b } => b, _ => 0 };',
+      { babel: true },
+    );
+    const inTest = surrMatch.program.body[0].declarations[0].init.callee.body.body[0].test.right;
+    assert.equal(inTest.left.value.charCodeAt(0), 0xd801);
+
+    const surrEnum = parse('// @flow\nenum E { "\\uD800" }\nenum S of symbol { "\\uD801" }', {
+      babel: true,
+      transformOptions: { TransformEnumSyntax: { enable: true } },
+    });
+    assert.equal(
+      surrEnum.program.body[0].declarations[0].init.arguments[0].elements[0].value.charCodeAt(0),
+      0xd800,
+    );
+    assert.equal(
+      surrEnum.program.body[1].declarations[0].init.arguments[0].properties[0].value.arguments[0].value.charCodeAt(
+        0,
+      ),
+      0xd801,
+    );
+
+    // 6. `declare export default enum` lowers to DeclareExportDeclaration(DeclareVariable)
+    const declDefEnum = parse('// @flow\ndeclare export default enum E { A, B }', {
+      babel: true,
+    });
+    assert.equal(declDefEnum.program.body[0].type, 'DeclareExportDeclaration');
+    assert.equal(declDefEnum.program.body[0].default, true);
+    assert.equal(declDefEnum.program.body[0].declaration.type, 'DeclareVariable');
+
+    // 7. `hasUnknownMembers` comes from AST, immune to comments
+    const enumCommentTrue = parse('// @flow\nenum E { A, ... // more\n}', { babel: true });
+    assert.equal(enumCommentTrue.program.body[0].body.hasUnknownMembers, true);
+    const enumCommentFalse = parse('// @flow\nenum E { A, // ...\n}', { babel: true });
+    assert.equal(enumCommentFalse.program.body[0].body.hasUnknownMembers, false);
+
+    // 8. Custom enum runtime sentinel cannot collide with user identifiers & respects `enable: false`
+    const userIdent = parse('// @flow\nconst $FlowOxcEnumRuntime$ = 42;', {
+      babel: true,
+      transformOptions: {
+        TransformEnumSyntax: {
+          enable: true,
+          getRuntime: () => ({ type: 'Identifier', name: 'CustomRT' }),
+        },
+      },
+    });
+    assert.equal(userIdent.program.body[0].declarations[0].id.name, '$FlowOxcEnumRuntime$');
+
+    // 9. Ambient `declare module` enums & classes preserved as ambient; non-ambient TS namespace kept; nested TS enum lowered
+    const declMod = parse(
+      'declare module "m" { export enum E { A } export class C { m(): void; } }',
+      {
+        babel: true,
+        sourceFilename: 'a.d.ts',
+        transformOptions: { TransformEnumSyntax: { enable: true } },
+      },
+    );
+    const modBody = declMod.program.body[0].body.body;
+    assert.equal(modBody[0].type, 'DeclareExportDeclaration');
+    assert.equal(modBody[0].declaration.type, 'DeclareVariable');
+    assert.equal(modBody[1].type, 'DeclareExportDeclaration');
+    assert.equal(modBody[1].declaration.type, 'DeclareClass');
+    assert.equal(modBody[1].declaration.body.properties.length, 1);
+
+    const nestedEnum = parse(
+      'enum E { A = (() => { enum Inner { X = 1 } return Inner.X; })() }',
+      {
+        babel: true,
+        sourceFilename: 'a.ts',
+        transformOptions: { TransformEnumSyntax: { enable: true } },
+      },
+    );
+    const innerEnumStmt =
+      nestedEnum.program.body[0].declarations[0].init.arguments[0].properties[0].value.callee.body
+        .body[0];
+    assert.equal(innerEnumStmt.type, 'VariableDeclaration');
+
+    // 10. Component props type parity on `ref` + rest, unannotated object rest, empty object rest
+    const refObjRest = parse(
+      '// @flow\ncomponent Foo(ref: any, ...{ a }: Props) { return <div ref={ref}>{a}</div>; }',
+      { babel: true, reactRuntimeTarget: '18' },
+    );
+    assert.equal(
+      refObjRest.program.body[1].params[0].typeAnnotation.typeAnnotation.id.name,
+      'Props',
+    );
+    const refIdentRest = parse(
+      '// @flow\ncomponent Foo(ref: any, ...rest: Props) { return <div ref={ref} {...rest} />; }',
+      { babel: true, reactRuntimeTarget: '18' },
+    );
+    assert.equal(
+      refIdentRest.program.body[1].params[0].typeAnnotation.typeAnnotation.id.name,
+      'Props',
+    );
+    const unannotObjRest = parse('// @flow\ncomponent Foo(...{ a }) { return <div>{a}</div>; }', {
+      babel: true,
+      reactRuntimeTarget: '19',
+    });
+    assert.equal(
+      unannotObjRest.program.body[0].params[0].typeAnnotation.typeAnnotation.type,
+      'AnyTypeAnnotation',
+    );
+    const emptyObjRest = parse(
+      '// @flow\ncomponent Foo(ref: any, ...{}: Props) { return <div ref={ref} />; }',
+      { babel: true, reactRuntimeTarget: '18' },
+    );
+    assert.equal(
+      emptyObjRest.program.body[1].params[0].typeAnnotation.typeAnnotation.id.name,
+      'Props',
+    );
+
+    // 11. TS `<const>1` unwrapped & `export default interface` marked `exportKind: 'type'`
+    const tsConst = parse('const x = <const>1;\nexport default interface Foo { a: number }', {
+      babel: true,
+      sourceFilename: 'a.ts',
+    });
+    assert.equal(tsConst.program.body[0].declarations[0].init.type, 'NumericLiteral');
+    assert.equal(tsConst.program.body[1].exportKind, 'type');
+
+    // 12. Match large numeric key uses JS Number::toString() (`1e+21`)
+    const bigNumMatch = parse('// @flow\nconst r = match (x) { { 1e21: const a } => a, _ => 0 };', {
+      babel: true,
+    });
+    const bigKeyIn =
+      bigNumMatch.program.body[0].declarations[0].init.callee.body.body[0].test.right;
+    assert.equal(bigKeyIn.left.value, '1e+21');
+    assert.throws(
+      () => parse('// @flow\nconst r = match (x) { { 1e21: 1, "1e+21": 2 } => 1 };', { babel: true }),
+      /Duplicate property name/,
+    );
   });
 });

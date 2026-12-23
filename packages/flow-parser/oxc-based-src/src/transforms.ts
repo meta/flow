@@ -7,7 +7,6 @@
 
 import type {
   AssignmentPattern,
-  BinaryExpression,
   BindingIdentifier,
   BindingPattern,
   BlockStatement,
@@ -16,17 +15,11 @@ import type {
   ExportDefaultDeclaration,
   Expression,
   FlowComponentDeclaration,
-  FlowMatchExpressionCase,
-  FlowMatchPattern,
-  FlowMatchStatementCase,
   FlowRecordExpression,
   FunctionDeclaration,
   FunctionExpression,
   IdentifierName,
   IdentifierReference,
-  LabeledStatement,
-  Literal,
-  LogicalExpression,
   ObjectExpression,
   ObjectPattern,
   ObjectProperty,
@@ -35,17 +28,15 @@ import type {
   RestElement,
   SourceLocation,
   Span,
-  Statement,
   StaticMemberExpression,
   StringLiteral,
   TSAnyKeyword,
   TSEnumDeclaration,
   VariableDeclaration,
-  VariableDeclarationKind,
 } from '../generated/ast';
 import type { ParserOptions } from './options';
-import { SimpleTransform, astNodeMutationHelpers } from './transform';
-import { SimpleTraverser } from './traverse';
+import { lowerMatchInProgram } from './matchLowering';
+import { SimpleTransform } from './transform';
 
 const { nodeWith } = SimpleTransform;
 
@@ -362,7 +353,8 @@ function stripFlowTypes(program: Program, _options?: ParserOptions): Program {
       if (
         node.type === 'FunctionDeclaration' ||
         node.type === 'FunctionExpression' ||
-        node.type === 'ArrowFunctionExpression'
+        node.type === 'ArrowFunctionExpression' ||
+        node.type === 'FlowHookDeclaration'
       ) {
         const params =
           node.params.length > 0 &&
@@ -464,6 +456,7 @@ function stripFlowTypesForBabel(
 
         case 'FunctionDeclaration':
         case 'FunctionExpression':
+        case 'FlowHookDeclaration':
           if (
             node.params.length > 0 &&
             node.params[0].type === 'Identifier' &&
@@ -762,538 +755,11 @@ function transformRecordSyntax(
   });
 }
 
-function andExpr(
-  left: Expression,
-  right: Expression,
-  base?: Partial<Span> | null,
-): LogicalExpression {
-  return {
-    type: 'LogicalExpression',
-    operator: '&&',
-    left,
-    right,
-    ...spanOf(base),
-  };
-}
-
-function orExpr(
-  left: Expression,
-  right: Expression,
-  base?: Partial<Span> | null,
-): LogicalExpression {
-  return {
-    type: 'LogicalExpression',
-    operator: '||',
-    left,
-    right,
-    ...spanOf(base),
-  };
-}
-
-function cloneNode<T extends ESNode>(node: T): T {
-  return astNodeMutationHelpers.deepCloneNode(node);
-}
-
-function collectUsedIdentifiers(root: Program): Set<string> {
-  const used = new Set<string>();
-  SimpleTraverser.traverse(root, {
-    enter(node) {
-      if (node.type === 'Identifier' && typeof node.name === 'string') {
-        used.add(node.name);
-      }
-    },
-    leave() {},
-  });
-  return used;
-}
-
-function freshName(used: Set<string>, prefix: string): string {
-  let i = 0;
-  while (used.has(`${prefix}_${i}`)) {
-    i++;
-  }
-  const name = `${prefix}_${i}`;
-  used.add(name);
-  return name;
-}
-
-type PendingMatchBinding =
-  | {
-      readonly type: 'simple';
-      readonly id: BindingIdentifier;
-      readonly kind: VariableDeclarationKind;
-      readonly init: Expression;
-      readonly base: Span;
-    }
-  | {
-      readonly type: 'pattern';
-      readonly pattern: ObjectPattern;
-      readonly kind: VariableDeclarationKind;
-      readonly init: Expression;
-      readonly base: Span;
-    };
-
-function buildMatchPatternTest(
-  pattern: FlowMatchPattern,
-  discriminant: Expression,
-  bindings: Array<PendingMatchBinding>,
-  used: Set<string>,
-): Expression {
-  switch (pattern.type) {
-    case 'FlowMatchWildcardPattern':
-      return { type: 'Literal', value: true, raw: 'true', ...spanOf(pattern) };
-
-    case 'FlowMatchBindingPattern':
-      bindings.push({
-        type: 'simple',
-        id: cloneNode(pattern.id),
-        kind: pattern.kind,
-        init: cloneNode(discriminant),
-        base: pattern,
-      });
-      return { type: 'Literal', value: true, raw: 'true', ...spanOf(pattern) };
-
-    case 'FlowMatchOrPattern':
-      return pattern.patterns
-        .map(p => buildMatchPatternTest(p, discriminant, bindings, used))
-        .reduce((left, right) => orExpr(left, right, pattern));
-
-    case 'FlowMatchAsPattern': {
-      const inner = buildMatchPatternTest(pattern.pattern, discriminant, bindings, used);
-      bindings.push({
-        type: 'simple',
-        id: cloneNode(pattern.id),
-        kind: pattern.kind ?? 'const',
-        init: cloneNode(discriminant),
-        base: pattern,
-      });
-      return inner;
-    }
-
-    case 'Identifier':
-      if (pattern.name === 'NaN') {
-        return callExpr(
-          memberExpr(identRef('Number', pattern), identName('isNaN', pattern), pattern),
-          [cloneNode(discriminant)],
-          pattern,
-        );
-      }
-      return {
-        type: 'BinaryExpression',
-        operator: '===',
-        left: cloneNode(discriminant),
-        right: cloneNode(pattern),
-        ...spanOf(pattern),
-      };
-
-    case 'FlowMatchObjectPattern': {
-      const typeofDisc: Expression = {
-        type: 'UnaryExpression',
-        operator: 'typeof',
-        prefix: true,
-        argument: cloneNode(discriminant),
-        ...spanOf(pattern),
-      };
-      const isObj = andExpr(
-        {
-          type: 'BinaryExpression',
-          operator: '===',
-          left: typeofDisc,
-          right: strLit('object', pattern),
-          ...spanOf(pattern),
-        },
-        {
-          type: 'BinaryExpression',
-          operator: '!==',
-          left: cloneNode(discriminant),
-          right: { type: 'Literal', value: null, raw: 'null', ...spanOf(pattern) },
-          ...spanOf(pattern),
-        },
-        pattern,
-      );
-      const isFn: BinaryExpression = {
-        type: 'BinaryExpression',
-        operator: '===',
-        left: cloneNode(typeofDisc),
-        right: strLit('function', pattern),
-        ...spanOf(pattern),
-      };
-      let test: Expression = orExpr(isObj, isFn, pattern);
-
-      const matchedKeys: Array<typeof pattern.properties[number]['key']> = [];
-      for (const prop of pattern.properties) {
-        const computed = prop.key.type !== 'Identifier';
-        const propAccess: Expression = computed
-          ? {
-              type: 'MemberExpression',
-              object: cloneNode(discriminant),
-              property: cloneNode(prop.key) as Expression,
-              computed: true,
-              optional: false,
-              ...spanOf(prop),
-            }
-          : {
-              type: 'MemberExpression',
-              object: cloneNode(discriminant),
-              property: cloneNode(prop.key) as IdentifierName,
-              computed: false,
-              optional: false,
-              ...spanOf(prop),
-            };
-        const keyStr: Expression =
-          prop.key.type === 'Identifier'
-            ? strLit(prop.key.name, prop)
-            : (cloneNode(prop.key) as Expression);
-        const inCheck: BinaryExpression = {
-          type: 'BinaryExpression',
-          operator: 'in',
-          left: keyStr,
-          right: cloneNode(discriminant),
-          ...spanOf(prop),
-        };
-        test = andExpr(test, inCheck, prop);
-        const subTest = buildMatchPatternTest(prop.pattern, propAccess, bindings, used);
-        test = andExpr(test, subTest, prop);
-        matchedKeys.push(prop.key);
-      }
-
-      if (pattern.rest != null && pattern.rest.argument != null) {
-        const restBinding = pattern.rest.argument;
-        if (matchedKeys.length === 0) {
-          bindings.push({
-            type: 'simple',
-            id: cloneNode(restBinding.id),
-            kind: restBinding.kind,
-            init: {
-              type: 'ObjectExpression',
-              properties: [
-                {
-                  type: 'SpreadElement',
-                  argument: cloneNode(discriminant),
-                  ...spanOf(pattern.rest),
-                },
-              ],
-              ...spanOf(pattern.rest),
-            },
-            base: pattern.rest,
-          });
-        } else {
-          const omitProps: Array<ObjectPattern['properties'][number]> = matchedKeys.map(
-            k =>
-              ({
-                type: 'Property',
-                key: cloneNode(k),
-                value: bindingIdent(freshName(used, '_$omit'), k),
-                kind: 'init',
-                method: false,
-                shorthand: false,
-                computed: false,
-                ...spanOf(k),
-              }) as unknown as ObjectPattern['properties'][number],
-          );
-          omitProps.push({
-            type: 'RestElement',
-            argument: cloneNode(restBinding.id),
-            ...spanOf(pattern.rest),
-          } as unknown as ObjectPattern['properties'][number]);
-          bindings.push({
-            type: 'pattern',
-            pattern: {
-              type: 'ObjectPattern',
-              properties: omitProps,
-              ...spanOf(pattern.rest),
-            },
-            kind: restBinding.kind,
-            init: cloneNode(discriminant),
-            base: pattern.rest,
-          });
-        }
-      }
-      return test;
-    }
-
-    case 'FlowMatchArrayPattern': {
-      let test: Expression = callExpr(
-        memberExpr(identRef('Array', pattern), identName('isArray', pattern), pattern),
-        [cloneNode(discriminant)],
-        pattern,
-      );
-      const lenAccess = memberExpr(
-        cloneNode(discriminant),
-        identName('length', pattern),
-        pattern,
-      );
-      const minLen: Literal = {
-        type: 'Literal',
-        value: pattern.elements.length,
-        raw: String(pattern.elements.length),
-        ...spanOf(pattern),
-      };
-      test = andExpr(
-        test,
-        {
-          type: 'BinaryExpression',
-          operator: pattern.rest != null ? '>=' : '===',
-          left: lenAccess,
-          right: minLen,
-          ...spanOf(pattern),
-        },
-        pattern,
-      );
-      for (let i = 0; i < pattern.elements.length; i++) {
-        const elem = pattern.elements[i];
-        const elemAccess: Expression = {
-          type: 'MemberExpression',
-          object: cloneNode(discriminant),
-          property: {
-            type: 'Literal',
-            value: i,
-            raw: String(i),
-            ...spanOf(elem),
-          },
-          computed: true,
-          optional: false,
-          ...spanOf(elem),
-        };
-        const subTest = buildMatchPatternTest(elem, elemAccess, bindings, used);
-        test = andExpr(test, subTest, elem);
-      }
-      if (pattern.rest != null && pattern.rest.argument != null) {
-        bindings.push({
-          type: 'simple',
-          id: cloneNode(pattern.rest.argument.id),
-          kind: pattern.rest.argument.kind,
-          init: callExpr(
-            memberExpr(
-              cloneNode(discriminant),
-              identName('slice', pattern.rest),
-              pattern.rest,
-            ),
-            [
-              {
-                type: 'Literal',
-                value: pattern.elements.length,
-                raw: String(pattern.elements.length),
-                ...spanOf(pattern.rest),
-              },
-            ],
-            pattern.rest,
-          ),
-          base: pattern.rest,
-        });
-      }
-      return test;
-    }
-
-    case 'FlowMatchInstancePattern': {
-      let test: Expression = {
-        type: 'BinaryExpression',
-        operator: 'instanceof',
-        left: cloneNode(discriminant),
-        right: cloneNode(pattern.constructor),
-        ...spanOf(pattern),
-      };
-      if (pattern.properties != null) {
-        const subTest = buildMatchPatternTest(
-          pattern.properties,
-          discriminant,
-          bindings,
-          used,
-        );
-        test = andExpr(test, subTest, pattern);
-      }
-      return test;
-    }
-
-    default:
-      return {
-        type: 'BinaryExpression',
-        operator: '===',
-        left: cloneNode(discriminant),
-        right: cloneNode(pattern as Expression),
-        ...spanOf(pattern),
-      };
-  }
-}
-
-function bindingToDecl(b: PendingMatchBinding): VariableDeclaration {
-  return {
-    type: 'VariableDeclaration',
-    kind: b.kind,
-    declare: false,
-    declarations: [
-      {
-        type: 'VariableDeclarator',
-        id: b.type === 'pattern' ? b.pattern : b.id,
-        init: b.init,
-        definite: false,
-        ...spanOf(b.base),
-      },
-    ],
-    ...spanOf(b.base),
-  };
-}
-
-function buildExhaustiveThrow(base: Span): Statement {
-  return {
-    type: 'ThrowStatement',
-    argument: {
-      type: 'NewExpression',
-      callee: identRef('Error', base),
-      arguments: [
-        strLit(
-          'Match: No case succesfully matched. Make exhaustive or add a wildcard case using `_`.',
-          base,
-        ),
-      ],
-      typeArguments: null,
-      ...spanOf(base),
-    },
-    ...spanOf(base),
-  };
-}
-
-function buildMatchCaseStmts(
-  cases: ReadonlyArray<FlowMatchExpressionCase | FlowMatchStatementCase>,
-  discName: string,
-  isExpression: boolean,
-  breakLabel: string | null,
-  used: Set<string>,
-  base: Span,
-): Array<Statement> {
-  const stmts: Array<Statement> = [];
-  let hasUnconditionalCatchAll = false;
-
-  for (let i = 0; i < cases.length; i++) {
-    const c = cases[i];
-    const bindings: Array<PendingMatchBinding> = [];
-    const discRef = identRef(discName, c);
-    const patternTest = buildMatchPatternTest(c.pattern, discRef, bindings, used);
-    const declStmts = bindings.map(bindingToDecl);
-
-    const execStmts: Array<Statement> = [];
-    if (isExpression) {
-      execStmts.push({
-        type: 'ReturnStatement',
-        argument: (c as FlowMatchExpressionCase).body,
-        ...spanOf(c),
-      });
-    } else {
-      const stmtBody = (c as FlowMatchStatementCase).body;
-      if (stmtBody.type === 'BlockStatement') {
-        execStmts.push(...stmtBody.body);
-      } else {
-        execStmts.push(stmtBody);
-      }
-      execStmts.push({
-        type: 'BreakStatement',
-        label: breakLabel != null ? { type: 'Identifier', name: breakLabel, ...spanOf(c) } : null,
-        ...spanOf(c),
-      });
-    }
-
-    let consequentBody: Array<Statement>;
-    if (c.guard != null) {
-      consequentBody = [
-        ...declStmts,
-        {
-          type: 'IfStatement',
-          test: c.guard,
-          consequent: { type: 'BlockStatement', body: execStmts, ...spanOf(c) },
-          alternate: null,
-          ...spanOf(c),
-        },
-      ];
-    } else {
-      consequentBody = [...declStmts, ...execStmts];
-      if (
-        c.pattern.type === 'FlowMatchWildcardPattern' ||
-        c.pattern.type === 'FlowMatchBindingPattern'
-      ) {
-        hasUnconditionalCatchAll = true;
-      }
-    }
-
-    stmts.push({
-      type: 'IfStatement',
-      test: patternTest,
-      consequent: { type: 'BlockStatement', body: consequentBody, ...spanOf(c) },
-      alternate: null,
-      ...spanOf(c),
-    });
-  }
-
-  if (!hasUnconditionalCatchAll) {
-    stmts.push(buildExhaustiveThrow(base));
-  }
-
-  return stmts;
-}
-
 function transformMatchSyntax(
   program: Program,
   _options?: ParserOptions,
 ): Program {
-  const used = collectUsedIdentifiers(program);
-
-  return SimpleTransform.transformProgram(program, {
-    transform(node: ESNode): ESNode | ReadonlyArray<ESNode> | null {
-      if (node.type === 'FlowMatchExpression') {
-        const discName = freshName(used, '$$match');
-        const caseStmts = buildMatchCaseStmts(
-          node.cases,
-          discName,
-          true,
-          null,
-          used,
-          node,
-        );
-        return callExpr(
-          {
-            type: 'ArrowFunctionExpression',
-            id: null,
-            generator: false,
-            async: false,
-            expression: false,
-            params: [bindingIdent(discName, node) as FunctionDeclaration['params'][number]],
-            body: { type: 'BlockStatement', body: caseStmts, ...spanOf(node) },
-            typeParameters: null,
-            returnType: null,
-            ...spanOf(node),
-          },
-          [node.argument],
-          node,
-        );
-      }
-      if (node.type === 'FlowMatchStatement') {
-        const discName = freshName(used, '$$match');
-        const labelName = freshName(used, '$$match_done');
-        const caseStmts = buildMatchCaseStmts(
-          node.cases,
-          discName,
-          false,
-          labelName,
-          used,
-          node,
-        );
-        const labeled: LabeledStatement = {
-          type: 'LabeledStatement',
-          label: { type: 'Identifier', name: labelName, ...spanOf(node) },
-          body: {
-            type: 'BlockStatement',
-            body: [
-              constDecl(bindingIdent(discName, node), node.argument, node),
-              ...caseStmts,
-            ],
-            ...spanOf(node),
-          },
-          ...spanOf(node),
-        };
-        return labeled;
-      }
-      return node;
-    },
-  });
+  return lowerMatchInProgram(program);
 }
 
 export const Transforms = {

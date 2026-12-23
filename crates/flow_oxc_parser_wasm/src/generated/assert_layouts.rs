@@ -34,7 +34,7 @@ const _: () = {
     assert!(size_of::<Option<Str<'_>>>() == 8);
     assert!(size_of::<Option<Ident<'_>>>() == 12);
     assert!(size_of::<Option<ArenaBox<'_, u8>>>() == 4);
-    assert!(size_of::<RawTransferMetadata>() == 24);
+    assert!(size_of::<RawTransferMetadata>() == 40);
     assert!(align_of::<RawTransferMetadata>() == 4);
     assert!(offset_of!(RawTransferMetadata, data_offset) == 0);
     assert!(offset_of!(RawTransferMetadata, source_offset) == 4);
@@ -45,6 +45,10 @@ const _: () = {
     assert!(offset_of!(RawTransferMetadata, is_flow) == 21);
     assert!(offset_of!(RawTransferMetadata, fatal_error) == 22);
     assert!(offset_of!(RawTransferMetadata, has_non_ascii) == 23);
+    assert!(offset_of!(RawTransferMetadata, component_spans_offset) == 24);
+    assert!(offset_of!(RawTransferMetadata, component_spans_len) == 28);
+    assert!(offset_of!(RawTransferMetadata, hook_spans_offset) == 32);
+    assert!(offset_of!(RawTransferMetadata, hook_spans_len) == 36);
     assert!(size_of::<SerializedToken>() == 12);
     assert!(align_of::<SerializedToken>() == 4);
     assert!(offset_of!(SerializedToken, start) == 0);

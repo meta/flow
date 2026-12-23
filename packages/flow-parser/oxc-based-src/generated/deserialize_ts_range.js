@@ -2191,6 +2191,7 @@ function deserializeTSEnumBody(pos) {
     end,
     range: [start, end],
     explicitType: deserializeOptionFlowEnumExplicitType(pos + 32),
+    hasUnknownMembers: deserializeBool(pos + 33),
   };
 }
 

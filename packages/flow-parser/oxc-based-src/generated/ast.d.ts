@@ -1107,6 +1107,7 @@ export interface TSEnumBody extends Span {
   type: 'TSEnumBody';
   members: Array<TSEnumMember>;
   explicitType?: FlowEnumExplicitType | null;
+  hasUnknownMembers?: boolean;
   parent?: Node | null;
 }
 

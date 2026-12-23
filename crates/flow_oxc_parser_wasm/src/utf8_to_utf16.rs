@@ -101,6 +101,8 @@ impl Utf8ToUtf16 {
         module_record: &mut ModuleRecord<'_>,
         errors: &mut [RawError<'_>],
         tokens: &mut [SerializedToken],
+        component_spans: &mut [Span],
+        hook_spans: &mut [Span],
     ) {
         let Some(mut converter) = self.converter() else {
             return;
@@ -130,6 +132,20 @@ impl Utf8ToUtf16 {
             for token in tokens {
                 converter.convert_offset(&mut token.start);
                 converter.convert_offset(&mut token.end);
+            }
+        }
+
+        if !component_spans.is_empty() {
+            for span in component_spans {
+                converter.reset();
+                converter.convert_span(span);
+            }
+        }
+
+        if !hook_spans.is_empty() {
+            for span in hook_spans {
+                converter.reset();
+                converter.convert_span(span);
             }
         }
     }

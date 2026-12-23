@@ -52,7 +52,7 @@ pub fn generate_assert_layouts(schema: &Schema, used_options: &BTreeSet<TypeRef>
          \x20   assert!(size_of::<Option<Str<'_>>>() == 8);\n\
          \x20   assert!(size_of::<Option<Ident<'_>>>() == 12);\n\
          \x20   assert!(size_of::<Option<ArenaBox<'_, u8>>>() == 4);\n\
-         \x20   assert!(size_of::<RawTransferMetadata>() == 24);\n\
+         \x20   assert!(size_of::<RawTransferMetadata>() == 40);\n\
          \x20   assert!(align_of::<RawTransferMetadata>() == 4);\n\
          \x20   assert!(offset_of!(RawTransferMetadata, data_offset) == 0);\n\
          \x20   assert!(offset_of!(RawTransferMetadata, source_offset) == 4);\n\
@@ -63,6 +63,10 @@ pub fn generate_assert_layouts(schema: &Schema, used_options: &BTreeSet<TypeRef>
          \x20   assert!(offset_of!(RawTransferMetadata, is_flow) == 21);\n\
          \x20   assert!(offset_of!(RawTransferMetadata, fatal_error) == 22);\n\
          \x20   assert!(offset_of!(RawTransferMetadata, has_non_ascii) == 23);\n\
+         \x20   assert!(offset_of!(RawTransferMetadata, component_spans_offset) == 24);\n\
+         \x20   assert!(offset_of!(RawTransferMetadata, component_spans_len) == 28);\n\
+         \x20   assert!(offset_of!(RawTransferMetadata, hook_spans_offset) == 32);\n\
+         \x20   assert!(offset_of!(RawTransferMetadata, hook_spans_len) == 36);\n\
          \x20   assert!(size_of::<SerializedToken>() == 12);\n\
          \x20   assert!(align_of::<SerializedToken>() == 4);\n\
          \x20   assert!(offset_of!(SerializedToken, start) == 0);\n\

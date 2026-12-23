@@ -364,6 +364,7 @@ fn emit_struct_ts(
 
     if type_name == "TSEnumBody" {
         fields_str.push_str("  explicitType?: FlowEnumExplicitType | null;\n");
+        fields_str.push_str("  hasUnknownMembers?: boolean;\n");
     }
 
     if !sdef.estree.no_type {
@@ -659,6 +660,10 @@ export declare const METADATA_IS_TS_OFFSET: number;
 export declare const METADATA_IS_FLOW_OFFSET: number;
 export declare const METADATA_FATAL_ERROR_OFFSET: number;
 export declare const METADATA_HAS_NON_ASCII_OFFSET: number;
+export declare const METADATA_COMPONENT_SPANS_OFFSET_32: number;
+export declare const METADATA_COMPONENT_SPANS_LEN_32: number;
+export declare const METADATA_HOOK_SPANS_OFFSET_32: number;
+export declare const METADATA_HOOK_SPANS_LEN_32: number;
 export declare const TOKEN_SIZE: number;
 export declare const TOKEN_TYPES: ReadonlyArray<string>;
 "#
