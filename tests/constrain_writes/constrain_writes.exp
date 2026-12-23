@@ -272,9 +272,9 @@ different type is desired.
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    wiki_examples.js:14:17
    14|   let element = <Component {...props} />
                        ^^^^^^^^^^^^^^^^^^^^^^^^ [2]

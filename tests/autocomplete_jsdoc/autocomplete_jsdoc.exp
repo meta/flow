@@ -1705,11 +1705,11 @@ Flags: --lsp
     "command":"log:<PLACEHOLDER_PROJECT_URL>",
     "title":""
   },
-  "detail":"RefSetter<ClassComponent> | undefined",
+  "detail":"React.RefSetter<ClassComponent> | undefined",
   "insertTextFormat":1,
   "kind":13,
   "label":"ref",
-  "labelDetails":{"detail":"?: RefSetter<ClassComponent> | undefined"},
+  "labelDetails":{"detail":"?: React.RefSetter<ClassComponent> | undefined"},
   "sortText":"00000000000000000000",
   "textEdit":{
     "newText":"ref=",

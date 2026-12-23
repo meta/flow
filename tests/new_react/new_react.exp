@@ -15,12 +15,12 @@ References:
    fakelib/type_aliases.js:1:11
     1| type $jsx<C> = ExactReactElement_DEPRECATED<C>; // error: C is not known to be an element type
                  ^ [1]
-   <BUILTINS>/react.js:43:5
-   43|   | component(...empty);
-           ^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:42:5
-   42|   | string
-           ^^^^^^ [3]
+   <BUILTINS>/react.js:43:7
+   43|     | component(...empty);
+             ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:42:7
+   42|     | string
+             ^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------------- argless_function.js:10:3
@@ -42,13 +42,13 @@ Error --------------------------------------------------------------------------
 Cannot use `React.Component` [1] with fewer than 1 type argument. [missing-type-arg]
 
    bad_default_props.js:15:18
-     15| class C3 extends React.Component { // error
-                          ^^^^^^^^^^^^^^^
+    15| class C3 extends React.Component { // error
+                         ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1468:28
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:634:26
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- bad_default_props.js:20:18
@@ -56,13 +56,13 @@ Error --------------------------------------------------------------------------
 Cannot use `React.Component` [1] with fewer than 1 type argument. [missing-type-arg]
 
    bad_default_props.js:20:18
-     20| class C4 extends React.Component {
-                          ^^^^^^^^^^^^^^^
+    20| class C4 extends React.Component {
+                         ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1468:28
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:634:26
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- classes.js:23:3
@@ -125,49 +125,49 @@ Cannot extend `React.Component<Props, State>` [1] with `Foo` [2] because in prop
 `{y_: string, ...}` [3] is incompatible with `null` [4]. [incompatible-type]
 
    classes.js:23:15
-     23|   setState(o: { y_: string, ... }): void { }
-                       ^^^^^^^^^^^^^^^^^^^ [3]
+    23|   setState(o: { y_: string, ... }): void { }
+                      ^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
    classes.js:7:19
-      7| class Foo extends React.Component<Props, State> {
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+     7| class Foo extends React.Component<Props, State> {
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    classes.js:7:1
-         v------------------------------------------------
-      7| class Foo extends React.Component<Props, State> {
-      8|   static defaultProps: DefaultProps;
-      9|
-     10|   is_mounted: boolean;
-     11|
-     12|   static bar(): void {}
-     13|
-     14|   qux(): void {
-     15|     var _: string = this.props.x;
-     16|   }
-     17|
-     18|   constructor(props: Props) {
-     19|     super(props);
-     20|     this.state = { y: "" };
-     21|   }
-     22|
-     23|   setState(o: { y_: string, ... }): void { }
-     24|
-     25|   componentDidMount(): void {
-     26|     this.is_mounted = true;
-     27|   }
-     28|
-     29|   componentWillReceiveProps(
-     30|     nextProps: any,
-     31|     nextContext: any
-     32|   ): void {
-     33|     this.qux();
-     34|   }
-     35|
-     36| }
-         ^ [2]
-   <BUILTINS>/react.js:1477:23
-   1477|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+        v------------------------------------------------
+     7| class Foo extends React.Component<Props, State> {
+     8|   static defaultProps: DefaultProps;
+     9|
+    10|   is_mounted: boolean;
+    11|
+    12|   static bar(): void {}
+    13|
+    14|   qux(): void {
+    15|     var _: string = this.props.x;
+    16|   }
+    17|
+    18|   constructor(props: Props) {
+    19|     super(props);
+    20|     this.state = { y: "" };
+    21|   }
+    22|
+    23|   setState(o: { y_: string, ... }): void { }
+    24|
+    25|   componentDidMount(): void {
+    26|     this.is_mounted = true;
+    27|   }
+    28|
+    29|   componentWillReceiveProps(
+    30|     nextProps: any,
+    31|     nextContext: any
+    32|   ): void {
+    33|     this.qux();
+    34|   }
+    35|
+    36| }
+        ^ [2]
+   <BUILTINS>/react.js:643:21
+   643|       partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------- classes.js:23:15
@@ -176,49 +176,49 @@ Cannot extend `React.Component<Props, State>` [1] with `Foo` [2] because in prop
 `{y_: string, ...}` [3] is incompatible with `undefined` [4]. [incompatible-type]
 
    classes.js:23:15
-     23|   setState(o: { y_: string, ... }): void { }
-                       ^^^^^^^^^^^^^^^^^^^ [3]
+    23|   setState(o: { y_: string, ... }): void { }
+                      ^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
    classes.js:7:19
-      7| class Foo extends React.Component<Props, State> {
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+     7| class Foo extends React.Component<Props, State> {
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    classes.js:7:1
-         v------------------------------------------------
-      7| class Foo extends React.Component<Props, State> {
-      8|   static defaultProps: DefaultProps;
-      9|
-     10|   is_mounted: boolean;
-     11|
-     12|   static bar(): void {}
-     13|
-     14|   qux(): void {
-     15|     var _: string = this.props.x;
-     16|   }
-     17|
-     18|   constructor(props: Props) {
-     19|     super(props);
-     20|     this.state = { y: "" };
-     21|   }
-     22|
-     23|   setState(o: { y_: string, ... }): void { }
-     24|
-     25|   componentDidMount(): void {
-     26|     this.is_mounted = true;
-     27|   }
-     28|
-     29|   componentWillReceiveProps(
-     30|     nextProps: any,
-     31|     nextContext: any
-     32|   ): void {
-     33|     this.qux();
-     34|   }
-     35|
-     36| }
-         ^ [2]
-   <BUILTINS>/react.js:1477:23
-   1477|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+        v------------------------------------------------
+     7| class Foo extends React.Component<Props, State> {
+     8|   static defaultProps: DefaultProps;
+     9|
+    10|   is_mounted: boolean;
+    11|
+    12|   static bar(): void {}
+    13|
+    14|   qux(): void {
+    15|     var _: string = this.props.x;
+    16|   }
+    17|
+    18|   constructor(props: Props) {
+    19|     super(props);
+    20|     this.state = { y: "" };
+    21|   }
+    22|
+    23|   setState(o: { y_: string, ... }): void { }
+    24|
+    25|   componentDidMount(): void {
+    26|     this.is_mounted = true;
+    27|   }
+    28|
+    29|   componentWillReceiveProps(
+    30|     nextProps: any,
+    31|     nextContext: any
+    32|   ): void {
+    33|     this.qux();
+    34|   }
+    35|
+    36| }
+        ^ [2]
+   <BUILTINS>/react.js:643:21
+   643|       partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------- classes.js:23:15
@@ -230,49 +230,49 @@ Cannot extend `React.Component<Props, State>` [1] with `Foo` [2] because in prop
 Functions without statics are not compatible with objects.
 
    classes.js:23:15
-     23|   setState(o: { y_: string, ... }): void { }
-                       ^^^^^^^^^^^^^^^^^^^ [3]
+    23|   setState(o: { y_: string, ... }): void { }
+                      ^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
    classes.js:7:19
-      7| class Foo extends React.Component<Props, State> {
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+     7| class Foo extends React.Component<Props, State> {
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    classes.js:7:1
-         v------------------------------------------------
-      7| class Foo extends React.Component<Props, State> {
-      8|   static defaultProps: DefaultProps;
-      9|
-     10|   is_mounted: boolean;
-     11|
-     12|   static bar(): void {}
-     13|
-     14|   qux(): void {
-     15|     var _: string = this.props.x;
-     16|   }
-     17|
-     18|   constructor(props: Props) {
-     19|     super(props);
-     20|     this.state = { y: "" };
-     21|   }
-     22|
-     23|   setState(o: { y_: string, ... }): void { }
-     24|
-     25|   componentDidMount(): void {
-     26|     this.is_mounted = true;
-     27|   }
-     28|
-     29|   componentWillReceiveProps(
-     30|     nextProps: any,
-     31|     nextContext: any
-     32|   ): void {
-     33|     this.qux();
-     34|   }
-     35|
-     36| }
-         ^ [2]
-   <BUILTINS>/react.js:1477:52
-   1477|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
-                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+        v------------------------------------------------
+     7| class Foo extends React.Component<Props, State> {
+     8|   static defaultProps: DefaultProps;
+     9|
+    10|   is_mounted: boolean;
+    11|
+    12|   static bar(): void {}
+    13|
+    14|   qux(): void {
+    15|     var _: string = this.props.x;
+    16|   }
+    17|
+    18|   constructor(props: Props) {
+    19|     super(props);
+    20|     this.state = { y: "" };
+    21|   }
+    22|
+    23|   setState(o: { y_: string, ... }): void { }
+    24|
+    25|   componentDidMount(): void {
+    26|     this.is_mounted = true;
+    27|   }
+    28|
+    29|   componentWillReceiveProps(
+    30|     nextProps: any,
+    31|     nextContext: any
+    32|   ): void {
+    33|     this.qux();
+    34|   }
+    35|
+    36| }
+        ^ [2]
+   <BUILTINS>/react.js:643:50
+   643|       partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------- classes.js:15:21
@@ -335,14 +335,14 @@ References:
    classes.js:39:31
     39| var foo: React.MixedElement = <Foo/>;
                                       ^^^^^^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -406,8 +406,8 @@ Cannot assign `null` to `_y` because `null` [1] is incompatible with `undefined`
                                                       ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:136:11
-   136|         : undefined
+   <BUILTINS>/react.js:177:11
+   177|         : undefined
                   ^^^^^^^^^ [2]
 
 
@@ -460,13 +460,13 @@ Error --------------------------------------------------------------------------
 Cannot get `this.state.x` because property `x` is missing in `void` [1]. [incompatible-use]
 
    state5.js:5:23
-      5|     return this.state.x; // error: need to declare type of state
-                               ^
+     5|     return this.state.x; // error: need to declare type of state
+                              ^
 
 References:
-   <BUILTINS>/react.js:1468:44
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                                                    ^^^^ [1]
+   <BUILTINS>/react.js:634:42
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                                                 ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- state6.js:27:19

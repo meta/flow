@@ -285,7 +285,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- strings.js:38:2
 
-Cannot cast object literal to `JSX.IntrinsicElements["svg"]` because object literal [1] is incompatible with
+Cannot cast object literal to `React.JSX.IntrinsicElements["svg"]` because object literal [1] is incompatible with
 `React.SVGAttributes<SVGSVGElement>` [2]. For example, `42` [3] is incompatible with `undefined` [4].
 [incompatible-type]
 

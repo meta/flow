@@ -2074,9 +2074,9 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                                     ^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    indexed_access_narrowing_defs.js:259:27
    259| type NeedsNever<X extends empty> = X;
                                   ^^^^^ [2]

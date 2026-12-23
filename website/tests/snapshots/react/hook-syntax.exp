@@ -20,16 +20,16 @@ The return value of a React hook [1] cannot be written to.
 .
 
    -:9:9
-      9|   state.val = 42; // Error: cannot mutate return value of hook
-                 ^^^
+     9|   state.val = 42; // Error: cannot mutate return value of hook
+                ^^^
 
 References:
-   <BUILTINS>/react.js:1676:26
-                                  v---
-   1676|     declare hook useState<S>(
-   1677|       initialState: (() => S) | S,
-   1678|     ): [S, ReactSetStateFunction<S>];
-             -------------------------------^ [1]
+   <BUILTINS>/react.js:842:24
+                               v---
+   842|   declare hook useState<S>(
+   843|     initialState: (() => S) | S,
+   844|   ): [S, ReactSetStateFunction<S>];
+          -------------------------------^ [1]
 
 Error -------------------------------------------------------------------------- -:13:8
 

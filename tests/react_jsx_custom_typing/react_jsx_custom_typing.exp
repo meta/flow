@@ -17,10 +17,21 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ test.js:4:3
 
-Cannot resolve name `React`. [cannot-resolve-name]
+`React` refers to a UMD global declared with `export as namespace`, which cannot be used as a value in a module. Import
+it instead. [umd-global-value-access]
 
    4|   <Com foo="">{1}{2}</Com> as 1; // missing React, jsx still checked
         ^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:4:3
+
+Cannot create react element because the `createElement` property of `React` [1] is incompatible with builtin
+`React.createElement` type. Please check the `React` [1] identifier in scope to ensure it is the right one.
+[invalid-react-create-element]
+
+   4|   <Com foo="">{1}{2}</Com> as 1; // missing React, jsx still checked
+        ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:9:3
@@ -182,4 +193,4 @@ References:
 
 
 
-Found 12 errors
+Found 13 errors

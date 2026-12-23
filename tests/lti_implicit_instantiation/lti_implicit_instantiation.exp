@@ -22,8 +22,8 @@ Cannot cast `ref` to `empty` because `null` [1] is incompatible with `empty` [2]
         ^^^
 
 References:
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [1]
    chained_eval_walk_depth.js:41:8
     41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
@@ -997,8 +997,8 @@ References:
    upper_non_t.js:30:29
     30| declare function ElementRef<T>(x: React.ElementRef<T>): T; // error: T is not known to be an element type
                                     ^ [1]
-   <BUILTINS>/react.js:131:64
-   131|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
+   <BUILTINS>/react.js:172:64
+   172|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
                                                                        ^^^^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/dom_extra_to_be_removed.js:213:18
    213|       [elemName: string]: any;

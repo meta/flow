@@ -14,26 +14,23 @@ const x: {
   ) renders null
 }
 
-'React.RefSetter' defined at (lib) react.js:1906:9
+'React.RefSetter' defined at react.js:146:7
 
 lazy_ref.js:14:9,14:9
 
 lazy_ref.js:20:9
 Flags:
-const x: Promise<{readonly default: (x: Props) => MixedElement}>
+const x: Promise<{readonly default: (x: Props) => React.MixedElement}>
 
-'MixedElement' defined at (lib) react.js:731:22
 'Promise' defined at (lib) misc.js:169:10
 'Props' defined at exports-component.js:5:5
+'React.MixedElement' defined at react.js:137:7
 
 lazy_ref.js:20:9,20:9
 
 react_component.js:3:9
 Flags:
-module "react"
-
-'react' defined at react_component.js:3:14
-
+namespace React
 react_component.js:3:7,3:11
 
 react_component.js:14:33
@@ -47,7 +44,7 @@ Flags:
 **@see**  https://react.dev/reference/react/Component
 class Component<Props, State = void, Snapshot = any>
 
-'Component' defined at (lib) react.js:1468:18
+'Component' defined at react.js:634:16
 
 react_component.js:14:29,14:37
 
@@ -71,10 +68,10 @@ component Fragment<Renders extends React$Node = undefined>(
   ref?: React.RefSetter<React.FragmentInstance>
 ) renders Renders
 
-'Fragment' defined at (lib) react.js:1578:4
-'React$Node' defined at (lib) react.js:15:13
-'React.FragmentInstance' defined at (lib) react.js:1907:9
-'React.RefSetter' defined at (lib) react.js:1906:9
+'Fragment' defined at react.js:744:2
+'React$Node' defined at react.js:15:15
+'React.FragmentInstance' defined at react.js:155:12
+'React.RefSetter' defined at react.js:146:7
 
 react_component.js:34:7,34:14
 
@@ -96,7 +93,7 @@ Flags:
 **@see**  https://react.dev/reference/react/createElement
 (property) React.createElement: React$CreateElement
 
-'React$CreateElement' defined at (lib) react.js:494:20
+'React$CreateElement' defined at react.js:93:22
 
 react.js:4:7,4:19
 

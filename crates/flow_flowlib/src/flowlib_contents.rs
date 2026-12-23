@@ -22,6 +22,9 @@ macro_rules! flowlib_file {
 
 flowlib_file!(pub(super) MISC_JS, "misc.js");
 flowlib_file!(pub(super) REACT_JS, "react.js");
+flowlib_file!(pub(super) REACT_JSX_RUNTIME_JS, "react-jsx-runtime.js");
+flowlib_file!(pub(super) REACT_JSX_DEV_RUNTIME_JS, "react-jsx-dev-runtime.js");
+flowlib_file!(pub(super) REACT_COMPILER_RUNTIME_JS, "react-compiler-runtime.js");
 flowlib_file!(DOM_EXTRA_TO_BE_REMOVED_JS, "dom_extra_to_be_removed.js");
 
 /// A library from `tslib/` with the Flow-specific changes in `tslib_patches/<name>.diff` applied.
@@ -294,6 +297,9 @@ pub static CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
     contents.extend([
         ("react.js", REACT_JS),
         ("react.d.ts", tslib_contents::REACT_D_TS),
+        ("react-jsx-runtime.js", REACT_JSX_RUNTIME_JS),
+        ("react-jsx-dev-runtime.js", REACT_JSX_DEV_RUNTIME_JS),
+        ("react-compiler-runtime.js", REACT_COMPILER_RUNTIME_JS),
         ("misc.js", MISC_JS),
         ("dom_extra_to_be_removed.js", DOM_EXTRA_TO_BE_REMOVED_JS),
     ]);
@@ -304,7 +310,16 @@ pub(super) static CONTENTS_WITHOUT_REACT: LazyLock<Vec<(&str, &str)>> = LazyLock
     CONTENTS
         .iter()
         .copied()
-        .filter(|(name, _)| *name != "react.js" && *name != "react.d.ts")
+        .filter(|(name, _)| {
+            !matches!(
+                *name,
+                "react.js"
+                    | "react.d.ts"
+                    | "react-jsx-runtime.js"
+                    | "react-jsx-dev-runtime.js"
+                    | "react-compiler-runtime.js"
+            )
+        })
         .collect()
 });
 

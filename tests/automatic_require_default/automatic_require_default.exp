@@ -17,13 +17,13 @@ Error --------------------------------------------------------------------------
 Cannot get `react.NotAType` because property `NotAType` is missing in `...` [1]. [prop-missing]
 
    react.js:6:13
-   6| "" as react.NotAType; // error NotAType missing in react
-                  ^^^^^^^^
+     6| "" as react.NotAType; // error NotAType missing in react
+                    ^^^^^^^^
 
 References:
-   react.js:1:15
-   1| const react = require('react');
-                    ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 

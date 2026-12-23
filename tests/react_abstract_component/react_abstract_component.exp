@@ -28,9 +28,9 @@ References:
    strict.js:4:11
     4| const c = <Component f = {3}/>;
                  ^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:43:18
-   43|   | component(...empty);
-                        ^^^^^ [2]
+   <BUILTINS>/react.js:43:20
+   43|     | component(...empty);
+                          ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- strict.js:9:5
@@ -39,16 +39,16 @@ Cannot call `foo` with `ref` bound to `a` because `unknown` [1] is incompatible 
 `React.Component<any, any, any>` [2]. [incompatible-type]
 
    strict.js:9:5
-      9| foo(ref);
-             ^^^
+     9| foo(ref);
+            ^^^
 
 References:
    flow-typed/jsx.js:1:21
-      1| declare opaque type CommonInstance;
-                             ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1468:19
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                           ^^^^^^^^^ [2]
+     1| declare opaque type CommonInstance;
+                            ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:634:17
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                        ^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- test_prop.js:5:9

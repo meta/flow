@@ -2,7 +2,7 @@ import * as React from 'react';
 import type {DetailedReactHTMLElement} from 'react';
 import {} from 'react/compiler-runtime';
 import {c} from 'react/compiler-runtime'; // error: no named export c
-import JsxRuntime, {Fragment, JSX, jsx} from 'react/jsx-runtime';
+import JsxRuntime, {Fragment, type JSX, jsx} from 'react/jsx-runtime';
 import JsxDevRuntime, {jsxDEV, type JSXSource} from 'react/jsx-dev-runtime';
 
 <Fragment />; // ok

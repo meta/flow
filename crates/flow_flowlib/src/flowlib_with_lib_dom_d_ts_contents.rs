@@ -17,6 +17,18 @@ pub static CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
     contents.extend([
         ("react.js", flowlib_contents::REACT_JS),
         ("react.d.ts", tslib_contents::REACT_D_TS),
+        (
+            "react-jsx-runtime.js",
+            flowlib_contents::REACT_JSX_RUNTIME_JS,
+        ),
+        (
+            "react-jsx-dev-runtime.js",
+            flowlib_contents::REACT_JSX_DEV_RUNTIME_JS,
+        ),
+        (
+            "react-compiler-runtime.js",
+            flowlib_contents::REACT_COMPILER_RUNTIME_JS,
+        ),
         ("misc.js", flowlib_contents::MISC_JS),
         ("csstype.d.ts", tslib_contents::CSSTYPE_D_TS),
         (

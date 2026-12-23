@@ -34,9 +34,9 @@ References:
    error_positions.js:10:22
     10| declare function bar<P>(x: React.ComponentType<{ m: number, ...P, ...}>): React.ComponentType<P>; // error: P is not known to be an object
                              ^ [1]
-   <BUILTINS>/react.js:727:50
-   727|   declare export type ComponentType<in P extends interface {}> = component(...P);
-                                                         ^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:130:35
+   130|   type ComponentType<in P extends interface {}> = component(...P);
+                                          ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ error_positions.js:14:5
@@ -49,9 +49,9 @@ class `C` [2]. [incompatible-type]
             ^^^^^^
 
 References:
-   <BUILTINS>/react.js:727:66
-   727|   declare export type ComponentType<in P extends interface {}> = component(...P);
-                                                                         ^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:130:51
+   130|   type ComponentType<in P extends interface {}> = component(...P);
+                                                          ^^^^^^^^^^^^^^^ [1]
    error_positions.js:12:7
     12| class C extends React.Component<{...}> {}
               ^ [2]

@@ -2263,14 +2263,14 @@ References:
    893|   foo={1}
    894| />;
         -^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -2291,13 +2291,13 @@ References:
    910|   foo={1}
    911| />;
         -^ [1]
-   <BUILTINS>/react.js:158:11
+   <BUILTINS>/react.js:199:11
                   v
-   158|         ? {
-   159|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   160|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   161|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   162|           }
+   199|         ? {
+   200|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   201|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   202|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   203|           }
                   ^ [2]
 
 
@@ -2318,14 +2318,14 @@ References:
    926|   foo={1}
    927| />;
         -^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -2346,14 +2346,14 @@ References:
    938|   foo={1}
    939| />;
         -^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -2374,14 +2374,14 @@ References:
    950|   foo={1}
    951| />;
         -^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 

@@ -9,8 +9,8 @@ missing in `HTMLDivElement` [2] but exists in `HTMLInputElement` [3]. [incompati
         ^^^^
 
 References:
-   <BUILTINS>/react.js:215:70
-   215|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
+   <BUILTINS>/react.js:256:70
+   256|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
                                                                              ^ [1]
    <BUILTINS>/react.global.d.ts:72:11
     72| interface HTMLDivElement extends HTMLElement {}
@@ -18,6 +18,49 @@ References:
    <BUILTINS>/react.global.d.ts:83:11
     83| interface HTMLInputElement extends HTMLElement {}
                   ^^^^^^^^^^^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- global.js:7:1
+
+Cannot cast `comp.props.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   global.js:7:1
+   7| comp.props.x as string; // error
+      ^^^^^^^^^^^^
+
+References:
+   global.js:5:41
+   5| declare const comp: React.Component<{x: number}>;
+                                              ^^^^^^ [1]
+   global.js:7:17
+   7| comp.props.x as string; // error
+                      ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- global.js:11:1
+
+Cannot cast `gMouse.clientX` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   global.js:11:1
+    11| gMouse.clientX as string; // error
+        ^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react-dom.d.ts:170:18
+   170|         clientX: number;
+                         ^^^^^^ [1]
+   global.js:11:19
+    11| gMouse.clientX as string; // error
+                          ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- global.js:13:1
+
+`React` refers to a UMD global declared with `export as namespace`, which cannot be used as a value in a module. Import
+it instead. [umd-global-value-access]
+
+   13| React.createElement; // error: UMD global value access
+       ^^^^^
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:4:9
@@ -31,17 +74,17 @@ Cannot import `c` because there is no `c` export in `react/compiler-runtime`. Di
 
 Error ----------------------------------------------------------------------------------------------------- test.js:10:1
 
-Cannot cast `1` to `JSX.Element` because `1` [1] is incompatible with `ExactReactElement_DEPRECATED<any, any>` [2].
-[incompatible-type]
+Cannot cast `1` to `React.JSX.Element` because `1` [1] is incompatible with
+`ExactReactElement_DEPRECATED<any, any>` [2]. [incompatible-type]
 
    test.js:10:1
    10| 1 as JSX.Element; // error
        ^ [1]
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:11:1
@@ -49,13 +92,13 @@ Error --------------------------------------------------------------------------
 Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-function]
 
    test.js:11:1
-    11| jsx('div', {}); // error: like createElement, jsx cannot be called
-        ^^^
+   11| jsx('div', {}); // error: like createElement, jsx cannot be called
+       ^^^
 
 References:
-   <BUILTINS>/react.js:494:21
-   494| declare opaque type React$CreateElement;
-                            ^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:93:23
+   93|   declare opaque type React$CreateElement;
+                             ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:12:1
@@ -63,13 +106,13 @@ Error --------------------------------------------------------------------------
 Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a-function]
 
    test.js:12:1
-    12| jsxDEV('div', {}); // error
-        ^^^^^^
+   12| jsxDEV('div', {}); // error
+       ^^^^^^
 
 References:
-   <BUILTINS>/react.js:494:21
-   494| declare opaque type React$CreateElement;
-                            ^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:93:23
+   93|   declare opaque type React$CreateElement;
+                             ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
@@ -87,9 +130,9 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
        ^^^
 
 References:
-   <BUILTINS>/react.js:57:97
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                                                                                                       ^ [1]
+   <BUILTINS>/react.js:57:99
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                                                         ^ [1]
    test.js:17:55
    17| declare const fce: React.FunctionComponentElement<{x: number}>;
                                                              ^^^^^^ [2]
@@ -115,9 +158,9 @@ Cannot cast `html` to `React.ReactElement<{readonly role: string}, React.FC<{}>>
          ^^^^
 
 References:
-   <BUILTINS>/react.js:57:54
-     57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                                                              ^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:56
+     57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                ^^^^^^^^^^^ [1]
    <BUILTINS>/react-dom.d.ts:1925:9
                  v----
    1925|         | "a"
@@ -155,9 +198,9 @@ References:
    <BUILTINS>/react-dom.d.ts:1925:11
    1925|         | "a"
                    ^^^ [3]
-   <BUILTINS>/react.js:1026:63
-   1026|   declare export type FC<in P extends interface {} = {...}> = component(...P);
-                                                                       ^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:278:48
+    278|   type FC<in P extends interface {} = {...}> = component(...P);
+                                                        ^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:31:43
@@ -205,13 +248,13 @@ Cannot create `React.Activity` element because in property `name`: `123` [1] is 
 [incompatible-type]
 
    test.js:41:23
-     41| <React.Activity name={123}><div /></React.Activity>; // error
-                               ^^^ [1]
+    41| <React.Activity name={123}><div /></React.Activity>; // error
+                              ^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1638:14
-   1638|       name?: string,
-                      ^^^^^^ [2]
+   <BUILTINS>/react.js:804:12
+   804|     name?: string,
+                   ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:42:2
@@ -220,21 +263,21 @@ Cannot create `React.Activity` element because property `children` is missing in
 `{readonly children: React.Node, readonly mode?: "visible" | "hidden", readonly name?: string}` [2]. [incompatible-type]
 
    test.js:42:2
-     42| <React.Activity />; // error: missing children
-          ^^^^^^^^^^^^^^
+    42| <React.Activity />; // error: missing children
+         ^^^^^^^^^^^^^^
 
 References:
    test.js:42:1
-     42| <React.Activity />; // error: missing children
-         ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1635:78
-                                                                                      v
-   1635|     declare const Activity: component<Renders extends React.Node = undefined>(
-   1636|       children: React.Node,
-   1637|       mode?: 'visible' | 'hidden',
-   1638|       name?: string,
-   1639|     ) renders Renders;
-             ^ [2]
+    42| <React.Activity />; // error: missing children
+        ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:801:76
+                                                                                   v
+   801|   declare const Activity: component<Renders extends React.Node = undefined>(
+   802|     children: React.Node,
+   803|     mode?: 'visible' | 'hidden',
+   804|     name?: string,
+   805|   ) renders Renders;
+          ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:48:1
@@ -294,31 +337,31 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    test.js:98:76
-     98|   getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): string {
-                                                                                    ^^^^^^ [3]
+    98|   getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): string {
+                                                                                   ^^^^^^ [3]
 
 References:
    test.js:97:31
-     97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
-                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+    97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    test.js:97:1
-         v--------------------------------------------------------------------------------
-     97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
-     98|   getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): string {
-     99|     return prevState.b;
-    100|   } // error: string incompatible with number | null
-    101|   componentDidUpdate(prevProps: {a: number}, prevState: {b: string}, snapshot: string): void {} // error: number incompatible with string
-    102|   render(): React.Node {
-    103|     return null;
-    104|   }
-    105| }
-         ^ [2]
+        v--------------------------------------------------------------------------------
+    97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+    98|   getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): string {
+    99|     return prevState.b;
+   100|   } // error: string incompatible with number | null
+   101|   componentDidUpdate(prevProps: {a: number}, prevState: {b: string}, snapshot: string): void {} // error: number incompatible with string
+   102|   render(): React.Node {
+   103|     return null;
+   104|   }
+   105| }
+        ^ [2]
    test.js:97:73
-     97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
-                                                                                 ^^^^^^ [4]
-   <BUILTINS>/react.js:1516:21
-   1516|       ): Snapshot | null;
-                             ^^^^ [5]
+    97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+                                                                                ^^^^^^ [4]
+   <BUILTINS>/react.js:682:19
+   682|     ): Snapshot | null;
+                          ^^^^ [5]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:101:80
@@ -376,8 +419,8 @@ but `Readonly<[action?: any]>` [2] has 0-1 elements. [invalid-tuple-arity]
                                                       ^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:438:32
-   438|   type AnyActionArg = Readonly<[action?: any]>;
+   <BUILTINS>/react.js:480:32
+   480|   type AnyActionArg = Readonly<[action?: any]>;
                                        ^^^^^^^^^^^^^^ [2]
 
 
@@ -390,8 +433,8 @@ Cannot call `inc` because no arguments are expected by function type [1]. [extra
               ^
 
 References:
-   <BUILTINS>/react.js:486:60
-   486|   type ActionDispatch<in ActionArg extends AnyActionArg> = (...args: ActionArg) => void;
+   <BUILTINS>/react.js:528:60
+   528|   type ActionDispatch<in ActionArg extends AnyActionArg> = (...args: ActionArg) => void;
                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -429,13 +472,13 @@ Cannot call `React.useImperativeHandle` with `null` bound to `deps` because `nul
 `React.DependencyList` [2]. [incompatible-type]
 
    test.js:152:50
-    152|   React.useImperativeHandle(ref, () => ({a: 1}), null); // error: null deps rejected
-                                                          ^^^^ [1]
+   152|   React.useImperativeHandle(ref, () => ({a: 1}), null); // error: null deps rejected
+                                                         ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:500:25
+   500|   type DependencyList = ReadonlyArray<unknown>;
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:164:29
@@ -444,13 +487,13 @@ Cannot call `React.useEffect` with `null` bound to `deps` because `null` [1] is 
 `React.DependencyList` [2]. [incompatible-type]
 
    test.js:164:29
-    164|   React.useEffect(() => {}, null); // error: null deps
-                                     ^^^^ [1]
+   164|   React.useEffect(() => {}, null); // error: null deps
+                                    ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:500:25
+   500|   type DependencyList = ReadonlyArray<unknown>;
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:165:35
@@ -459,13 +502,13 @@ Cannot call `React.useLayoutEffect` with `null` bound to `deps` because `null` [
 `React.DependencyList` [2]. [incompatible-type]
 
    test.js:165:35
-    165|   React.useLayoutEffect(() => {}, null); // error: null deps
-                                           ^^^^ [1]
+   165|   React.useLayoutEffect(() => {}, null); // error: null deps
+                                          ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:500:25
+   500|   type DependencyList = ReadonlyArray<unknown>;
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:166:38
@@ -474,13 +517,13 @@ Cannot call `React.useInsertionEffect` with `null` bound to `deps` because `null
 `React.DependencyList` [2]. [incompatible-type]
 
    test.js:166:38
-    166|   React.useInsertionEffect(() => {}, null); // error: null deps
-                                              ^^^^ [1]
+   166|   React.useInsertionEffect(() => {}, null); // error: null deps
+                                             ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:500:25
+   500|   type DependencyList = ReadonlyArray<unknown>;
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:173:2
@@ -491,21 +534,21 @@ Cannot create `React.Suspense` element because property `style` is extra in
 accept extra props. [incompatible-type]
 
    test.js:173:2
-    173| <React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
-          ^^^^^^^^^^^^^^
+   173| <React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
+         ^^^^^^^^^^^^^^
 
 References:
    test.js:173:1
-    173| <React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1626:6
-              v
-   1626|     >(
-   1627|       children?: TChildren,
-   1628|       fallback?: TFallback,
-   1629|       name?: string,
-   1630|     ) renders (TChildren | TFallback); // 16.6+
-             ^ [2]
+   173| <React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:792:4
+           v
+   792|   >(
+   793|     children?: TChildren,
+   794|     fallback?: TFallback,
+   795|     name?: string,
+   796|   ) renders (TChildren | TFallback); // 16.6+
+          ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:179:3
@@ -514,19 +557,19 @@ Cannot cast `nullRef` to `React.RefObject<HTMLDivElement>` because in type argum
 with `HTMLDivElement` [3]. [incompatible-type]
 
    test.js:179:3
-    179|   nullRef as React.RefObject<HTMLDivElement>; // error: may be null
-           ^^^^^^^
+   179|   nullRef as React.RefObject<HTMLDivElement>; // error: may be null
+          ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:80:37
-     80| declare opaque type React$RefObject<T>: { current: T }
-                                             ^ [1]
-   <BUILTINS>/react.js:1728:67
-   1728|     declare hook useRef<T>(initialValue: T | null): RefObject<T | null>;
-                                                                           ^^^^ [2]
+   <BUILTINS>/react.js:80:39
+    80|   declare opaque type React$RefObject<T>: { current: T }
+                                              ^ [1]
+   <BUILTINS>/react.js:894:65
+   894|   declare hook useRef<T>(initialValue: T | null): RefObject<T | null>;
+                                                                        ^^^^ [2]
    <BUILTINS>/react.global.d.ts:72:11
-     72| interface HTMLDivElement extends HTMLElement {}
-                   ^^^^^^^^^^^^^^ [3]
+    72| interface HTMLDivElement extends HTMLElement {}
+                  ^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:182:3
@@ -535,19 +578,19 @@ Cannot cast `undefRef` to `React.RefObject<number>` because in type argument `T`
 with `number` [3]. [incompatible-type]
 
    test.js:182:3
-    182|   undefRef as React.RefObject<number>; // error: may be undefined
-           ^^^^^^^^
+   182|   undefRef as React.RefObject<number>; // error: may be undefined
+          ^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:80:37
-     80| declare opaque type React$RefObject<T>: { current: T }
-                                             ^ [1]
-   <BUILTINS>/react.js:1729:72
-   1729|     declare hook useRef<T>(initialValue: T | undefined): RefObject<T | undefined>;
-                                                                                ^^^^^^^^^ [2]
+   <BUILTINS>/react.js:80:39
+    80|   declare opaque type React$RefObject<T>: { current: T }
+                                              ^ [1]
+   <BUILTINS>/react.js:895:70
+   895|   declare hook useRef<T>(initialValue: T | undefined): RefObject<T | undefined>;
+                                                                             ^^^^^^^^^ [2]
    test.js:182:31
-    182|   undefRef as React.RefObject<number>; // error: may be undefined
-                                       ^^^^^^ [3]
+   182|   undefRef as React.RefObject<number>; // error: may be undefined
+                                      ^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:191:2
@@ -586,4 +629,4 @@ References:
 
 
 
-Found 30 errors
+Found 33 errors

@@ -705,7 +705,7 @@ Flags: --strip-root
   ...
 }
 
-'React.ChildrenArray' defined at (lib) react.js:1913:9
+'React.ChildrenArray' defined at react.js:214:7
 
 react_api.js:3:7,3:14
 
@@ -718,7 +718,7 @@ Flags: --strip-root
 **@see**  https://react.dev/reference/react/cloneElement
 (property) cloneElement: React$CloneElement
 
-'React$CloneElement' defined at (lib) react.js:496:5
+'React$CloneElement' defined at react.js:95:7
 
 react_api.js:5:7,5:18
 
@@ -733,7 +733,7 @@ Flags: --strip-root
 **@see**  https://react.dev/reference/react/Component
 class Component<Props, State = void, Snapshot = any>
 
-'Component' defined at (lib) react.js:1468:18
+'Component' defined at react.js:634:16
 
 react_api.js:7:7,7:15
 
@@ -750,7 +750,7 @@ Flags: --strip-root
 **@see**  https://react.dev/reference/react/createContext
 (property) createContext: <T>(defaultValue: T) => React.Context<T>
 
-'React.Context' defined at (lib) react.js:1909:9
+'React.Context' defined at react.js:161:22
 
 react_api.js:11:7,11:19
 
@@ -763,7 +763,7 @@ Flags: --strip-root
 **@see**  https://react.dev/reference/react/createElement
 (property) createElement: React$CreateElement
 
-'React$CreateElement' defined at (lib) react.js:494:20
+'React$CreateElement' defined at react.js:93:22
 
 react_api.js:13:7,13:19
 
@@ -778,7 +778,7 @@ Flags: --strip-root
 **@see**  https://react.dev/reference/react/createRef
 (property) createRef: <T>() => React$RefObject<T | null>
 
-'React$RefObject' defined at (lib) react.js:80:20
+'React$RefObject' defined at react.js:80:22
 
 react_api.js:15:7,15:15
 
@@ -799,8 +799,8 @@ Flags: --strip-root
   ...{...Config, readonly ref?: React.RefSetter<Instance>}
 ) renders Renders
 
-'React$Node' defined at (lib) react.js:15:13
-'React.RefSetter' defined at (lib) react.js:1906:9
+'React$Node' defined at react.js:15:15
+'React.RefSetter' defined at react.js:146:7
 
 react_api.js:17:7,17:16
 
@@ -817,7 +817,7 @@ Flags: --strip-root
   React.ReactSetStateFunction<S>
 ]
 
-'React.ReactSetStateFunction' defined at (lib) react.js:1914:9
+'React.ReactSetStateFunction' defined at react.js:215:7
 
 react_api.js:19:7,19:14
 
@@ -859,9 +859,9 @@ Flags: --strip-root
       init: (initialArg: I) => S
     ) => [S, React.Dispatch<A>])
 
-'React.ActionDispatch' defined at (lib) react.js:2175:9
-'React.AnyActionArg' defined at (lib) react.js:2127:9
-'React.Dispatch' defined at (lib) react.js:2119:9
+'React.ActionDispatch' defined at react.js:528:7
+'React.AnyActionArg' defined at react.js:480:7
+'React.Dispatch' defined at react.js:472:7
 
 react_api.js:21:7,21:16
 

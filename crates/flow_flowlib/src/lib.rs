@@ -186,8 +186,17 @@ mod tests {
         let no_react = BuiltinLib::FlowlibWithoutReact;
         let mut core_without_react = contents(core).to_vec();
         let before = core_without_react.len();
-        core_without_react.retain(|(name, _)| *name != "react.js" && *name != "react.d.ts");
-        assert_eq!(core_without_react.len(), before - 2);
+        core_without_react.retain(|(name, _)| {
+            !matches!(
+                *name,
+                "react.js"
+                    | "react.d.ts"
+                    | "react-jsx-runtime.js"
+                    | "react-jsx-dev-runtime.js"
+                    | "react-compiler-runtime.js"
+            )
+        });
+        assert_eq!(core_without_react.len(), before - 5);
         assert_eq!(contents(no_react), core_without_react.as_slice());
 
         let parent = std::path::Path::new("flow-temp");

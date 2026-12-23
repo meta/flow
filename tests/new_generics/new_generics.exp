@@ -1465,9 +1465,9 @@ with `{a: number, ...}` [3]. [incompatible-type]
           ^
 
 References:
-   <BUILTINS>/react.js:727:40
-   727|   declare export type ComponentType<in P extends interface {}> = component(...P);
-                                               ^ [1]
+   <BUILTINS>/react.js:130:25
+   130|   type ComponentType<in P extends interface {}> = component(...P);
+                                ^ [1]
    react.js:10:12
     10| function a<P extends Props>() {
                    ^ [2]
@@ -1482,19 +1482,19 @@ Cannot cast `b` to `React.Component<P>` because in type argument `Props` [1]: `{
 incompatible with `P` [3]. [incompatible-type]
 
    react.js:14:3
-     14|   b as React.Component<P>; // nope
-           ^
+    14|   b as React.Component<P>; // nope
+          ^
 
 References:
-   <BUILTINS>/react.js:1468:29
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                                     ^^^^^ [1]
+   <BUILTINS>/react.js:634:27
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                                  ^^^^^ [1]
    react.js:12:36
-     12|   declare const b: React.Component<{readonly a: number, ...}>;
-                                            ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+    12|   declare const b: React.Component<{readonly a: number, ...}>;
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    react.js:10:12
-     10| function a<P extends Props>() {
-                    ^ [3]
+    10| function a<P extends Props>() {
+                   ^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- react.js:46:26
@@ -1507,9 +1507,9 @@ Cannot get `X.defaultProps` because property `defaultProps` is missing in `React
                                 ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:26:19
-   26| declare interface React$AbstractComponentStatics {
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:26:21
+   26|   declare interface React$AbstractComponentStatics {
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- react.js:65:13

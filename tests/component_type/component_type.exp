@@ -55,8 +55,8 @@ References:
    class_to_component_type.js:11:26
     11|     ref: React.RefSetter<string>
                                  ^^^^^^ [2]
-   <BUILTINS>/react.js:106:32
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:32
+   147|     | { writeonly current: T | null, ... }
                                        ^^^^ [3]
 
 
@@ -81,8 +81,8 @@ References:
    class_to_component_type.js:11:26
     11|     ref: React.RefSetter<string>
                                  ^^^^^^ [2]
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [3]
 
 
@@ -104,11 +104,11 @@ References:
    class_to_component_type.js:4:15
      4| declare class ImNotARefSetter {}
                       ^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -127,14 +127,14 @@ References:
    classes_lower.js:17:62
     17| ComponentNarrower as component(ref: React.RefSetter<any>, ...{...}); // Error missing foo and bar in config
                                                                      ^^^^^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -153,14 +153,14 @@ References:
    classes_lower.js:18:22
     18| ComponentNarrower as component(ref: React.RefSetter<any>, foo?: number); // Error missing bar in config
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -179,14 +179,14 @@ References:
    classes_lower.js:19:68
     19| ComponentNarrower as component(ref: React.RefSetter<Component>, ...{...}); // Error instance type is wrong
                                                                            ^^^^^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -211,8 +211,8 @@ References:
    classes_lower.js:5:7
      5| class Component extends React.Component<{...}> {}
               ^^^^^^^^^ [2]
-   <BUILTINS>/react.js:106:32
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:32
+   147|     | { writeonly current: T | null, ... }
                                        ^^^^ [3]
 
 
@@ -237,8 +237,8 @@ References:
    classes_lower.js:5:7
      5| class Component extends React.Component<{...}> {}
               ^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [3]
 
 
@@ -270,9 +270,9 @@ Cannot return `x` because in property `ref` > type argument `T` [1]: `Subcompone
                  ^
 
 References:
-   <BUILTINS>/react.js:744:36
-   744|   declare export type RefSetter<in T> = React.RefSetter<T>;
-                                           ^ [1]
+   <BUILTINS>/react.js:146:21
+   146|   type RefSetter<in T> =
+                            ^ [1]
    component_to_component.js:5:7
      5| class Subcomponent extends Component {}
               ^^^^^^^^^^^^ [2]
@@ -313,14 +313,14 @@ References:
    config_HOC.js:27:12
     27| const _c = <WrappedComponent foo={3} />; // Error missing bar
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -372,19 +372,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    create_element.js:22:41
-     22| const _f = <C bar="string" baz={4} ref={refBad} />; // Error bad ref
-                                                 ^^^^^^
+    22| const _f = <C bar="string" baz={4} ref={refBad} />; // Error bad ref
+                                                ^^^^^^
 
 References:
    create_element.js:6:25
-      6|   ref?: React.RefSetter<number>,
-                                 ^^^^^^ [1]
+     6|   ref?: React.RefSetter<number>,
+                                ^^^^^^ [1]
    create_element.js:21:32
-     21| const refBad = React.createRef<string>();
-                                        ^^^^^^ [2]
-   <BUILTINS>/react.js:1442:28
-   1442|     ): React$RefObject<T | null>;
-                                    ^^^^ [3]
+    21| const refBad = React.createRef<string>();
+                                       ^^^^^^ [2]
+   <BUILTINS>/react.js:607:26
+   607|   ): React$RefObject<T | null>;
+                                 ^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------ create_element.js:25:49
@@ -399,15 +399,15 @@ Cannot create `C` element because in property `key`: [incompatible-type]
                                                        ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:78:26
-   78| declare type React$Key = string | number | bigint;
-                                ^^^^^^ [2]
-   <BUILTINS>/react.js:78:35
-   78| declare type React$Key = string | number | bigint;
-                                         ^^^^^^ [3]
-   <BUILTINS>/react.js:78:44
-   78| declare type React$Key = string | number | bigint;
-                                                  ^^^^^^ [4]
+   <BUILTINS>/react.js:78:28
+   78|   declare type React$Key = string | number | bigint;
+                                  ^^^^^^ [2]
+   <BUILTINS>/react.js:78:37
+   78|   declare type React$Key = string | number | bigint;
+                                           ^^^^^^ [3]
+   <BUILTINS>/react.js:78:46
+   78|   declare type React$Key = string | number | bigint;
+                                                    ^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------- destructors.js:9:13
@@ -438,8 +438,8 @@ Cannot cast `3` to `React.ElementRef<component(bar: number, foo?: number, ref?: 
         ^ [1]
 
 References:
-   <BUILTINS>/react.js:107:19
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:19
+   148|     | ((instance: T | null) => void | (() => void))
                           ^^^^^^^^ [2]
 
 
@@ -525,8 +525,8 @@ type argument `T` [1] > type argument `T` [2]: `number` [3] is incompatible with
         ^
 
 References:
-   <BUILTINS>/react.js:105:21
-   105|   type RefSetter<in T> =
+   <BUILTINS>/react.js:146:21
+   146|   type RefSetter<in T> =
                             ^ [1]
    <BUILTINS>/misc.js:218:15
    218| interface Set<T> extends ReadonlySet<T> {}
@@ -591,12 +591,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
               ^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:86:21
-    86| declare opaque type React$Portal;
-                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:86:23
+    86|   declare opaque type React$Portal;
+                              ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]
@@ -621,12 +621,12 @@ References:
    function_lower.js:14:7
     14| class NotAComponent {}
               ^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:86:21
-    86| declare opaque type React$Portal;
-                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:86:23
+    86|   declare opaque type React$Portal;
+                              ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]
@@ -743,9 +743,9 @@ Cannot get `x[y]` because an index signature declaring the expected key / value 
        ^^^^
 
 References:
-   <BUILTINS>/react.js:26:19
-   26| declare interface React$AbstractComponentStatics {
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:26:21
+   26|   declare interface React$AbstractComponentStatics {
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- get_set_elem.js:6:1
@@ -758,9 +758,9 @@ Cannot assign `y` to `x[y]` because an index signature declaring the expected ke
        ^^^^
 
 References:
-   <BUILTINS>/react.js:26:19
-   26| declare interface React$AbstractComponentStatics {
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:26:21
+   26|   declare interface React$AbstractComponentStatics {
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- get_set_props.js:8:17
@@ -772,9 +772,9 @@ Cannot call `x.displayName.toString` because property `toString` is missing in `
                        ^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:27:17
-   27|   displayName?: ?string;
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js:27:19
+   27|     displayName?: ?string;
+                         ^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- get_set_props.js:8:17
@@ -786,9 +786,9 @@ Cannot call `x.displayName.toString` because property `toString` is missing in `
                        ^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:27:17
-   27|   displayName?: ?string;
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js:27:19
+   27|     displayName?: ?string;
+                         ^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- get_set_props.js:8:17
@@ -815,9 +815,9 @@ Cannot get `x.definitelyNotHere` because property `definitelyNotHere` is missing
            ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:26:19
-   26| declare interface React$AbstractComponentStatics {
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:26:21
+   26|   declare interface React$AbstractComponentStatics {
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- get_set_props.js:11:19
@@ -829,9 +829,9 @@ Cannot assign `3` to `x.displayName` because `3` [1] is incompatible with `strin
                          ^ [1]
 
 References:
-   <BUILTINS>/react.js:27:18
-   27|   displayName?: ?string;
-                        ^^^^^^ [2]
+   <BUILTINS>/react.js:27:20
+   27|     displayName?: ?string;
+                          ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------- import_default_component_type.js:5:1
@@ -898,8 +898,8 @@ type argument `T` [1] > type argument `T` [2]: `number` [3] is incompatible with
         ^
 
 References:
-   <BUILTINS>/react.js:105:21
-   105|   type RefSetter<in T> =
+   <BUILTINS>/react.js:146:21
+   146|   type RefSetter<in T> =
                             ^ [1]
    <BUILTINS>/misc.js:218:15
    218| interface Set<T> extends ReadonlySet<T> {}
@@ -976,8 +976,8 @@ Cannot cast `refSetter` to `empty` because `{writeonly current: Promise<string> 
         ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    ref_prop_implicit_instantiation.js:11:14
     11| refSetter as empty; // error
@@ -994,8 +994,8 @@ incompatible with `empty` [2]. [incompatible-type]
         ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    ref_prop_implicit_instantiation.js:11:14
     11| refSetter as empty; // error
@@ -1011,8 +1011,8 @@ Cannot cast `refSetter` to `empty` because `null` [1] is incompatible with `empt
         ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:108:7
-   108|     | null
+   <BUILTINS>/react.js:149:7
+   149|     | null
               ^^^^ [1]
    ref_prop_implicit_instantiation.js:11:14
     11| refSetter as empty; // error
@@ -1028,8 +1028,8 @@ Cannot cast `refSetter` to `empty` because `undefined` [1] is incompatible with 
         ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:109:7
-   109|     | undefined;
+   <BUILTINS>/react.js:150:7
+   150|     | undefined;
               ^^^^^^^^^ [1]
    ref_prop_implicit_instantiation.js:11:14
     11| refSetter as empty; // error

@@ -23,9 +23,9 @@ surprising behaviors. [libdef-override]
                     ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:15:14
-   15| declare type React$Node =
-                    ^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:15:16
+   15|   declare type React$Node =
+                      ^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:7:1

@@ -12,17 +12,17 @@ Error --------------------------------------------------------------------------
 Cannot cast `3` to `...` because `3` [1] is incompatible with component Fragment [2]. [incompatible-type]
 
    test.js:4:1
-      4| 3 as $Exports<'react'>['Fragment']; // ERROR
-         ^ [1]
+     4| 3 as $Exports<'react'>['Fragment']; // ERROR
+        ^ [1]
 
 References:
-   <BUILTINS>/react.js:1578:5
-             v------------------------------------------------------------------
-   1578|     declare component Fragment<Renders extends React$Node = undefined>(
-   1579|       children?: Renders,
-   1580|       ref?: React.RefSetter<React.FragmentInstance>,
-   1581|     ) renders Renders;
-             -----------------^ [2]
+   <BUILTINS>/react.js:744:3
+          v------------------------------------------------------------------
+   744|   declare component Fragment<Renders extends React$Node = undefined>(
+   745|     children?: Renders,
+   746|     ref?: React.RefSetter<React.FragmentInstance>,
+   747|   ) renders Renders;
+          -----------------^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:8:1

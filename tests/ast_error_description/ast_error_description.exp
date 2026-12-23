@@ -828,9 +828,9 @@ Cannot cast `<MyComponent />` to `empty` because React element [1] is incompatib
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    expression.js:39:22
    39| ((<MyComponent /> as empty) as T).p as empty;
                             ^^^^^ [2]
@@ -862,9 +862,9 @@ Cannot cast `<>...</>` to `empty` because React element [1] is incompatible with
          ^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    expression.js:40:15
    40| ((<>foo</> as empty) as T).p as empty;
                      ^^^^^ [2]

@@ -2948,15 +2948,15 @@ and 2 others. [match-not-exhaustive]
           ^^^^^
 
 References:
-   <BUILTINS>/react.js:18:5
-    18|   | boolean
-            ^^^^^^^ [1]
-   <BUILTINS>/react.js:17:5
-    17|   | null
-            ^^^^ [2]
-   <BUILTINS>/react.js:16:5
-    16|   | undefined
-            ^^^^^^^^^ [3]
+   <BUILTINS>/react.js:18:7
+    18|     | boolean
+              ^^^^^^^ [1]
+   <BUILTINS>/react.js:17:7
+    17|     | null
+              ^^^^ [2]
+   <BUILTINS>/react.js:16:7
+    16|     | undefined
+              ^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]

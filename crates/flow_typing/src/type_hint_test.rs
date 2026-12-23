@@ -1217,7 +1217,7 @@ mod tests {
     #[test]
     fn jsx_props_of_class_component() {
         mk_eval_hint_test_with_type_setup(
-            "ReactManagedAttributes<Class<MyComponent>, {bar: string, foo: number, ref?: RefSetter<MyComponent>}>",
+            "React.ReactManagedAttributes<Class<MyComponent>, {bar: string, foo: number, ref?: React.RefSetter<MyComponent>}>",
             "import * as React from 'react'; class MyComponent extends React.Component<{bar: string, foo: number}> {}; MyComponent",
             vec![DecompJsxProps],
         );

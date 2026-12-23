@@ -117,7 +117,7 @@ type V = renders Foo | React$RendersExactly<typeof Bar>
 
 'Bar' defined at render_types.js:6:0
 'Foo' defined at render_types.js:5:10
-'React$RendersExactly' defined at (lib) react.js:72:20
+'React$RendersExactly' defined at react.js:72:22
 
 render_types.js:13:6,13:6
 

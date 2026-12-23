@@ -11,9 +11,9 @@ References:
    test1.js:3:29
      3| declare export function foo<P>(
                                     ^ [1]
-   <BUILTINS>/react.js:727:50
-   727|   declare export type ComponentType<in P extends interface {}> = component(...P);
-                                                         ^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:130:35
+   130|   type ComponentType<in P extends interface {}> = component(...P);
+                                          ^^^^^^^^^^^^ [2]
 
 
 

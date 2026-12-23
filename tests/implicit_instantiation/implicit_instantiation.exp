@@ -653,13 +653,12 @@ Error --------------------------------------------------------------------------
 Cannot get `React.MISSING` because property `MISSING` is missing in `...` [1]. [prop-missing]
 
    unbound_module_prop.js:17:29
-    17| deferredLoadComponent<React.MISSING, _>(Foo); // Error: MISSING is not a property of react
-                                    ^^^^^^^
+   17| deferredLoadComponent<React.MISSING, _>(Foo); // Error: MISSING is not a property of react
+                                   ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:519:16
-   519| declare module "react" {
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js
+   ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- unbound_module_prop.js:18:29
@@ -667,13 +666,12 @@ Error --------------------------------------------------------------------------
 Cannot get `React.MISSING` because property `MISSING` is missing in `...` [1]. [prop-missing]
 
    unbound_module_prop.js:18:29
-    18| deferredLoadComponent<React.MISSING<1>, _>(Foo); // Error: MISSING is not a property of react
-                                    ^^^^^^^
+   18| deferredLoadComponent<React.MISSING<1>, _>(Foo); // Error: MISSING is not a property of react
+                                   ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:519:16
-   519| declare module "react" {
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js
+   ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- unbound_module_prop.js:21:11
@@ -681,13 +679,12 @@ Error --------------------------------------------------------------------------
 Cannot get `React.MISSING` because property `MISSING` is missing in `...` [1]. [prop-missing]
 
    unbound_module_prop.js:21:11
-    21| bar<React.MISSING, _>({}, null); // Error
-                  ^^^^^^^
+   21| bar<React.MISSING, _>({}, null); // Error
+                 ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:519:16
-   519| declare module "react" {
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js
+   ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- unbound_module_prop.js:22:14
@@ -695,13 +692,12 @@ Error --------------------------------------------------------------------------
 Cannot get `React.MISSING` because property `MISSING` is missing in `...` [1]. [prop-missing]
 
    unbound_module_prop.js:22:14
-    22| bar<_, React.MISSING>({}, null); // Error
-                     ^^^^^^^
+   22| bar<_, React.MISSING>({}, null); // Error
+                    ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:519:16
-   519| declare module "react" {
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js
+   ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------- under_constrained_speculation.js:1:1

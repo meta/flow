@@ -6,25 +6,25 @@ Quick start.
 Expect no errors.
 No errors!
 
-The Flow server is currently in lazy mode and is only checking 78/84 files.
+The Flow server is currently in lazy mode and is only checking 77/87 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 "Warm up" a dependency.
 No errors!
 
-The Flow server is currently in lazy mode and is only checking 79/84 files.
+The Flow server is currently in lazy mode and is only checking 78/87 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 "Perturb" a dependent that depends on the warmed up, but unchanged dependency.
 No errors!
 
-The Flow server is currently in lazy mode and is only checking 81/84 files.
+The Flow server is currently in lazy mode and is only checking 80/87 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 Test that the perturbed dependent is actually known (expecting a crash otherwise).
 No errors!
 
-The Flow server is currently in lazy mode and is only checking 82/84 files.
+The Flow server is currently in lazy mode and is only checking 81/87 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 Done!

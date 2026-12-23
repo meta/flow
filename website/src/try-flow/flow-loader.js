@@ -258,6 +258,9 @@ const SPLIT_FLOWLIB_FILES_348: ReadonlyArray<string> = [
   'lib.decorators.legacy.js',
   'react.js',
   'react.d.ts',
+  'react-jsx-runtime.js',
+  'react-jsx-dev-runtime.js',
+  'react-compiler-runtime.js',
   'misc.js',
   'dom_extra_to_be_removed.js',
 ];

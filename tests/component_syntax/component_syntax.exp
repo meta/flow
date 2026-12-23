@@ -576,9 +576,9 @@ References:
    component_in_type_position.js:3:8
     3| export component Foo() { return null }
               ^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:72:21
-   72| declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
-                           ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:72:23
+   72|   declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
+                             ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- component_in_type_position.js:6:22
@@ -591,12 +591,12 @@ Cannot assign `<Foo />` to `fooElem` because React element [1] is incompatible w
                             ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:72:21
-   72| declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
-                           ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:72:23
+   72|   declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
+                             ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ component_in_type_position.js:11:20
@@ -1044,11 +1044,11 @@ References:
    declared.js:50:34
     50| declare component InlineRef(ref: number); // error
                                          ^^^^^^ [1]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -1561,9 +1561,9 @@ Cannot cast `Foo.displayName` to `empty` because `null` [1] is incompatible with
        ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:27:17
-   27|   displayName?: ?string;
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js:27:19
+   27|     displayName?: ?string;
+                         ^^^^^^^ [1]
    import.js:21:20
    21| Foo.displayName as empty; // error, displayName is a string
                           ^^^^^ [2]
@@ -1578,9 +1578,9 @@ Cannot cast `Foo.displayName` to `empty` because `undefined` [1] is incompatible
        ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:27:17
-   27|   displayName?: ?string;
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js:27:19
+   27|     displayName?: ?string;
+                         ^^^^^^^ [1]
    import.js:21:20
    21| Foo.displayName as empty; // error, displayName is a string
                           ^^^^^ [2]
@@ -1595,9 +1595,9 @@ Cannot cast `Foo.displayName` to `empty` because `string` [1] is incompatible wi
        ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:27:18
-   27|   displayName?: ?string;
-                        ^^^^^^ [1]
+   <BUILTINS>/react.js:27:20
+   27|     displayName?: ?string;
+                          ^^^^^^ [1]
    import.js:21:20
    21| Foo.displayName as empty; // error, displayName is a string
                           ^^^^^ [2]
@@ -1613,9 +1613,9 @@ Cannot get `Foo.randomProperty` because property `randomProperty` is missing in 
            ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:26:19
-   26| declare interface React$AbstractComponentStatics {
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:26:21
+   26|   declare interface React$AbstractComponentStatics {
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- import.js:27:7
@@ -1788,12 +1788,12 @@ element [2]. [incompatible-type]
         ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:72:21
-   72| declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
-                           ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:72:23
+   72|   declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
+                             ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------- import_component_in_type_position.js:18:45
@@ -1984,11 +1984,11 @@ References:
    names.js:22:29
     22| export component NoRef(ref: string) { return <div /> }; // Error
                                     ^^^^^^ [1]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -2336,116 +2336,9 @@ Cannot cast `intrinsicProp.children` to `empty` because `undefined` [1] is incom
        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:16:5
-   16|   | undefined
-           ^^^^^^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
-Cannot cast `intrinsicProp.children` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   <BUILTINS>/react.js:17:5
-   17|   | null
-           ^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
-Cannot cast `intrinsicProp.children` to `empty` because `boolean` [1] is incompatible with `empty` [2].
-[incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   <BUILTINS>/react.js:18:5
-   18|   | boolean
-           ^^^^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
-Cannot cast `intrinsicProp.children` to `empty` because `number` [1] is incompatible with `empty` [2].
-[incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   <BUILTINS>/react.js:19:5
-   19|   | number
-           ^^^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
-Cannot cast `intrinsicProp.children` to `empty` because `string` [1] is incompatible with `empty` [2].
-[incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   <BUILTINS>/react.js:20:5
-   20|   | string
-           ^^^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
-Cannot cast `intrinsicProp.children` to `empty` because
-`ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
-Cannot cast `intrinsicProp.children` to `empty` because `React.Portal` [1] is incompatible with `empty` [2].
-[incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   <BUILTINS>/react.js:86:21
-   86| declare opaque type React$Portal;
-                           ^^^^^^^^^^^^ [1]
+   flow-typed/jsx.js:9:20
+    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
+                          ^^^^^^^^^^ [1]
    propsof.js:14:27
    14| intrinsicProp.children as empty; // children is ?React.Node
                                  ^^^^^ [2]
@@ -2461,9 +2354,116 @@ Cannot cast `intrinsicProp.children` to `empty` because `undefined` [1] is incom
        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:16:7
+   16|     | undefined
+             ^^^^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:17:7
+   17|     | null
+             ^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because `boolean` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:18:7
+   18|     | boolean
+             ^^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because `number` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:19:7
+   19|     | number
+             ^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because `string` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:20:7
+   20|     | string
+             ^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because
+`ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
+Cannot cast `intrinsicProp.children` to `empty` because `React.Portal` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:86:23
+   86|   declare opaque type React$Portal;
+                             ^^^^^^^^^^^^ [1]
    propsof.js:14:27
    14| intrinsicProp.children as empty; // children is ?React.Node
                                  ^^^^^ [2]
@@ -2503,8 +2503,8 @@ References:
    flow-typed/jsx.js:2:21
      2| declare opaque type AInstance: CommonInstance;
                             ^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [3]
 
 
@@ -2528,8 +2528,8 @@ References:
    flow-typed/jsx.js:2:21
      2| declare opaque type AInstance: CommonInstance;
                             ^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [3]
 
 
@@ -2587,8 +2587,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                       ^^^
 
 References:
-   <BUILTINS>/react.js:106:32
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:32
+   147|     | { writeonly current: T | null, ... }
                                        ^^^^ [1]
    refs.js:1:1
      1| component Reffed() { return null }
@@ -2596,8 +2596,8 @@ References:
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
                            ^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -2611,8 +2611,8 @@ with `{current: typeof Reffed}` [2]. [incompatible-type]
         ^^^
 
 References:
-   <BUILTINS>/react.js:108:7
-   108|     | null
+   <BUILTINS>/react.js:149:7
+   149|     | null
               ^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2629,8 +2629,8 @@ incompatible with `{current: typeof Reffed}` [2]. [incompatible-type]
         ^^^
 
 References:
-   <BUILTINS>/react.js:109:7
-   109|     | undefined;
+   <BUILTINS>/react.js:150:7
+   150|     | undefined;
               ^^^^^^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2648,8 +2648,8 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<string>)` because in proper
         ^^^
 
 References:
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2667,8 +2667,8 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<string>)` because in proper
         ^^^
 
 References:
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2686,8 +2686,8 @@ write-only in `{writeonly current: string | null, ...}` [1] but readable in `{cu
         ^^^
 
 References:
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2714,8 +2714,8 @@ References:
    refs.js:12:39
     12| Foo as component(ref: React.RefSetter<string>); // err: React.RefSetter<string> ~> {current: typeof Reffed}
                                               ^^^^^^ [2]
-   <BUILTINS>/react.js:106:32
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:32
+   147|     | { writeonly current: T | null, ... }
                                        ^^^^ [3]
 
 
@@ -2729,8 +2729,8 @@ incompatible with `{current: typeof Reffed}` [2]. [incompatible-type]
         ^^^
 
 References:
-   <BUILTINS>/react.js:108:7
-   108|     | null
+   <BUILTINS>/react.js:149:7
+   149|     | null
               ^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2747,8 +2747,8 @@ incompatible with `{current: typeof Reffed}` [2]. [incompatible-type]
         ^^^
 
 References:
-   <BUILTINS>/react.js:109:7
-   109|     | undefined;
+   <BUILTINS>/react.js:150:7
+   150|     | undefined;
               ^^^^^^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2766,8 +2766,8 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<typeof Reffed>)` because in
         ^^^
 
 References:
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2785,8 +2785,8 @@ Cannot cast `Foo` to `component(ref: React.RefSetter<typeof Reffed>)` because in
         ^^^
 
 References:
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2804,8 +2804,8 @@ write-only in `{writeonly current: typeof Reffed | null, ...}` [1] but readable 
         ^^^
 
 References:
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    refs.js:3:20
      3| component Foo(ref: {current: typeof Reffed}) { return null };
@@ -2848,9 +2848,9 @@ Cannot cast `Baz` to `component(ref: React.RefSetter<string>)` because in proper
         ^^^
 
 References:
-   <BUILTINS>/react.js:744:36
-   744|   declare export type RefSetter<in T> = React.RefSetter<T>;
-                                           ^ [1]
+   <BUILTINS>/react.js:146:21
+   146|   type RefSetter<in T> =
+                            ^ [1]
    refs.js:17:39
     17| Baz as component(ref: React.RefSetter<string>); // err
                                               ^^^^^^ [2]
@@ -2880,11 +2880,11 @@ References:
    flow-typed/jsx.js:4:21
      4| declare opaque type InputInstance: CommonInstance;
                             ^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -2910,11 +2910,11 @@ References:
    flow-typed/jsx.js:1:21
      1| declare opaque type CommonInstance;
                             ^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -2941,8 +2941,8 @@ References:
    refs.js:88:47
     88|   declare component Foo(ref?: React.RefSetter<{foo: string, bar: number}>)
                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:106:32
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:32
+   147|     | { writeonly current: T | null, ... }
                                        ^^^^ [4]
 
 
@@ -2969,8 +2969,8 @@ References:
    refs.js:88:47
     88|   declare component Foo(ref?: React.RefSetter<{foo: string, bar: number}>)
                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [4]
 
 
@@ -2985,11 +2985,11 @@ Cannot create `GenericRef1` element because in property `ref`: [incompatible-typ
                               ^ [1]
 
 References:
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -3496,9 +3496,9 @@ Cannot assign `3` to `Foo.displayName` because `3` [1] is incompatible with `str
                          ^ [1]
 
 References:
-   <BUILTINS>/react.js:27:18
-   27|   displayName?: ?string;
-                        ^^^^^^ [2]
+   <BUILTINS>/react.js:27:20
+   27|     displayName?: ?string;
+                          ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- statics.js:6:5
@@ -3511,9 +3511,9 @@ Cannot get `Foo.randomProperty` because property `randomProperty` is missing in 
            ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:26:19
-   26| declare interface React$AbstractComponentStatics {
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:26:21
+   26|   declare interface React$AbstractComponentStatics {
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------- strict_by_default.js:5:20

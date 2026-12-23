@@ -881,7 +881,13 @@ pub fn ordered_and_unordered_lib_paths(options: &FileOptions) -> Vec<String> {
 /// The bundled TypeScript/Flow libraries that are external modules. Their `.js` names keep their
 /// declarations Flow-strict, and an optional specifier registers the module's exports as a builtin
 /// module (such as `"react"`).
-const BUILTIN_TS_MODULES: &[(&str, Option<&str>)] = &[("lib.es2025.iterator.js", None)];
+const BUILTIN_TS_MODULES: &[(&str, Option<&str>)] = &[
+    ("lib.es2025.iterator.js", None),
+    ("react.js", Some("react")),
+    ("react-jsx-runtime.js", Some("react/jsx-runtime")),
+    ("react-jsx-dev-runtime.js", Some("react/jsx-dev-runtime")),
+    ("react-compiler-runtime.js", Some("react/compiler-runtime")),
+];
 
 pub fn has_builtin_ts_module_name(path: &str) -> bool {
     Path::new(path)

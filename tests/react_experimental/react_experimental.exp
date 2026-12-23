@@ -4,13 +4,13 @@ Cannot call `React.startTransition` because `(callback: React.TransitionFunction
 argument. [incompatible-type]
 
    startTransition.js:8:7
-      8| React.startTransition(); // Error: function requires another argument
-               ^^^^^^^^^^^^^^^
+     8| React.startTransition(); // Error: function requires another argument
+              ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1826:37
-   1826|     declare function startTransition(callback: TransitionFunction): void;
-                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:992:35
+   992|   declare function startTransition(callback: TransitionFunction): void;
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- useTransition_hook.js:5:21
@@ -18,13 +18,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useTransition` because no arguments are expected by function type [1]. [extra-arg]
 
    useTransition_hook.js:5:21
-      5| React.useTransition({}); // Error: no arguments are expected by function type
-                             ^^
+     5| React.useTransition({}); // Error: no arguments are expected by function type
+                            ^^
 
 References:
-   <BUILTINS>/react.js:1819:31
-   1819|     declare hook useTransition(): [boolean, TransitionStartFunction];
-                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:985:29
+   985|   declare hook useTransition(): [boolean, TransitionStartFunction];
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- useTransition_hook.js:12:1
@@ -33,16 +33,16 @@ Cannot cast `isPending` to `(cb: () => void) => void` because `boolean` [1] is i
 `(cb: () => void) => void` [2]. [incompatible-type]
 
    useTransition_hook.js:12:1
-     12| isPending as (cb: () => void) => void; // Error: boolean is incompatible with function type
-         ^^^^^^^^^
+    12| isPending as (cb: () => void) => void; // Error: boolean is incompatible with function type
+        ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1819:36
-   1819|     declare hook useTransition(): [boolean, TransitionStartFunction];
-                                            ^^^^^^^ [1]
+   <BUILTINS>/react.js:985:34
+   985|   declare hook useTransition(): [boolean, TransitionStartFunction];
+                                         ^^^^^^^ [1]
    useTransition_hook.js:12:14
-     12| isPending as (cb: () => void) => void; // Error: boolean is incompatible with function type
-                      ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+    12| isPending as (cb: () => void) => void; // Error: boolean is incompatible with function type
+                     ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- useTransition_hook.js:13:1
@@ -55,8 +55,8 @@ Cannot cast `startTransition` to `boolean` because `React.TransitionStartFunctio
         ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:482:34
-   482|   type TransitionStartFunction = (callback: TransitionFunction) => void;
+   <BUILTINS>/react.js:524:34
+   524|   type TransitionStartFunction = (callback: TransitionFunction) => void;
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    useTransition_hook.js:13:20
     13| startTransition as boolean; // Error: function type is incompatible with boolean
@@ -73,8 +73,8 @@ Cannot call `startTransition` because `(callback: React.TransitionFunction) => v
         ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:482:34
-   482|   type TransitionStartFunction = (callback: TransitionFunction) => void;
+   <BUILTINS>/react.js:524:34
+   524|   type TransitionStartFunction = (callback: TransitionFunction) => void;
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 

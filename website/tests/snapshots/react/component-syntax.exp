@@ -50,12 +50,12 @@ References:
    <BUILTINS>/lib.es5.js:122:11
    122| interface Object {
                   ^^^^^^ [1]
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:86:21
-    86| declare opaque type React$Portal;
-                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:86:23
+    86|   declare opaque type React$Portal;
+                              ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]

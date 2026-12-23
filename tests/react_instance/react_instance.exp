@@ -63,8 +63,8 @@ Cannot get `any.nope` because property `nope` is missing in `undefined` [1]. [in
                                               ^^^^
 
 References:
-   <BUILTINS>/react.js:136:11
-   136|         : undefined
+   <BUILTINS>/react.js:177:11
+   177|         : undefined
                   ^^^^^^^^^ [1]
 
 
@@ -99,9 +99,9 @@ References:
    generic.js:26:32
     26| function stringBound<T extends string>(inst: React.ElementRef<T>): void { // Error: `T` may not be an intrinsic element
                                        ^^^^^^ [2]
-   <BUILTINS>/react.js:769:79
-   769|   declare export type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = React.ElementRef<C>;
-                                                                                      ^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:172:64
+   172|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
+                                                                       ^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------ intrinsic.js:4:34
@@ -190,8 +190,8 @@ References:
     10|   ...
     11| };
         ^ [1]
-   <BUILTINS>/react.js:131:64
-   131|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
+   <BUILTINS>/react.js:172:64
+   172|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
                                                                        ^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -223,9 +223,9 @@ References:
    10|   ...
    11| };
        ^ [1]
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 

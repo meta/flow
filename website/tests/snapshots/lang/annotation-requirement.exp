@@ -163,19 +163,19 @@ Cannot call `setStr` with `maybeString` bound to `value` because: [incompatible-
  - Or `null` [1] is incompatible with `string` [3].
 
    -:8:10
-      8|   setStr(maybeString); // Error
-                  ^^^^^^^^^^^
+     8|   setStr(maybeString); // Error
+                 ^^^^^^^^^^^
 
 References:
    -:7:30
-      7|   declare const maybeString: ?string;
-                                      ^^^^^^^ [1]
-   <BUILTINS>/react.js:1914:46
-   1914|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
-                                                      ^^^^^^^^^^^^^^^^^^^ [2]
+     7|   declare const maybeString: ?string;
+                                     ^^^^^^^ [1]
+   <BUILTINS>/react.js:215:44
+   215|   type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
+                                                   ^^^^^^^^^^^^^^^^^^^ [2]
    -:5:34
-      5|   const [str, setStr] = useState("");
-                                          ^^ [3]
+     5|   const [str, setStr] = useState("");
+                                         ^^ [3]
 
 Error ---------------------------------------------------------------- -:8:10
 
@@ -184,19 +184,19 @@ Cannot call `setStr` with `maybeString` bound to `value` because: [incompatible-
  - Or `undefined` [1] is incompatible with `string` [3].
 
    -:8:10
-      8|   setStr(maybeString); // Error
-                  ^^^^^^^^^^^
+     8|   setStr(maybeString); // Error
+                 ^^^^^^^^^^^
 
 References:
    -:7:30
-      7|   declare const maybeString: ?string;
-                                      ^^^^^^^ [1]
-   <BUILTINS>/react.js:1914:46
-   1914|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
-                                                      ^^^^^^^^^^^^^^^^^^^ [2]
+     7|   declare const maybeString: ?string;
+                                     ^^^^^^^ [1]
+   <BUILTINS>/react.js:215:44
+   215|   type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
+                                                   ^^^^^^^^^^^^^^^^^^^ [2]
    -:5:34
-      5|   const [str, setStr] = useState("");
-                                          ^^ [3]
+     5|   const [str, setStr] = useState("");
+                                         ^^ [3]
 
 
 Found 2 errors

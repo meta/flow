@@ -1,10 +1,10 @@
 === single field -> flat array of values ===
-{"clock":"<redacted>","files":["<BUILTIN_FLOW_LIB>///lib.es2025.iterator.js","a.js"],"is_fresh_instance":true}
+{"clock":"<redacted>","files":["<BUILTIN_FLOW_LIB>///lib.es2025.iterator.js","<BUILTIN_FLOW_LIB>///react-compiler-runtime.js","<BUILTIN_FLOW_LIB>///react-jsx-dev-runtime.js","<BUILTIN_FLOW_LIB>///react-jsx-runtime.js","<BUILTIN_FLOW_LIB>///react.js","a.js"],"is_fresh_instance":true}
 === multiple fields -> object per file ===
-{"clock":"<redacted>","files":[{"flow.content_hash":"f0398614fea9711c","name":"<BUILTIN_FLOW_LIB>///lib.es2025.iterator.js"},{"flow.content_hash":"608a96052ff4287d","name":"a.js"}],"is_fresh_instance":true}
+{"clock":"<redacted>","files":[{"flow.content_hash":"f0398614fea9711c","name":"<BUILTIN_FLOW_LIB>///lib.es2025.iterator.js"},{"flow.content_hash":"832616f815177d75","name":"<BUILTIN_FLOW_LIB>///react-compiler-runtime.js"},{"flow.content_hash":"5a935a7791f949ed","name":"<BUILTIN_FLOW_LIB>///react-jsx-dev-runtime.js"},{"flow.content_hash":"a925a08717162044","name":"<BUILTIN_FLOW_LIB>///react-jsx-runtime.js"},{"flow.content_hash":"20e85af8d223e3ea","name":"<BUILTIN_FLOW_LIB>///react.js"},{"flow.content_hash":"608a96052ff4287d","name":"a.js"}],"is_fresh_instance":true}
 === exists + new ===
-{"clock":"<redacted>","files":[{"exists":true,"name":"<BUILTIN_FLOW_LIB>///lib.es2025.iterator.js","new":true},{"exists":true,"name":"a.js","new":true}],"is_fresh_instance":true}
+{"clock":"<redacted>","files":[{"exists":true,"name":"<BUILTIN_FLOW_LIB>///lib.es2025.iterator.js","new":true},{"exists":true,"name":"<BUILTIN_FLOW_LIB>///react-compiler-runtime.js","new":true},{"exists":true,"name":"<BUILTIN_FLOW_LIB>///react-jsx-dev-runtime.js","new":true},{"exists":true,"name":"<BUILTIN_FLOW_LIB>///react-jsx-runtime.js","new":true},{"exists":true,"name":"<BUILTIN_FLOW_LIB>///react.js","new":true},{"exists":true,"name":"a.js","new":true}],"is_fresh_instance":true}
 === empty_on_fresh_instance -> no files on a fresh instance ===
 {"clock":"<redacted>","files":[],"is_fresh_instance":true}
 === --wait-for-filesystem accepted; no-op watcher -> same as a plain query ===
-{"clock":"<redacted>","files":["<BUILTIN_FLOW_LIB>///lib.es2025.iterator.js","a.js"],"is_fresh_instance":true}
+{"clock":"<redacted>","files":["<BUILTIN_FLOW_LIB>///lib.es2025.iterator.js","<BUILTIN_FLOW_LIB>///react-compiler-runtime.js","<BUILTIN_FLOW_LIB>///react-jsx-dev-runtime.js","<BUILTIN_FLOW_LIB>///react-jsx-runtime.js","<BUILTIN_FLOW_LIB>///react.js","a.js"],"is_fresh_instance":true}

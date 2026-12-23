@@ -110,16 +110,16 @@ Cannot create `D` element because `D` [1] is incompatible with `React.Component<
 [incompatible-type]
 
    subclassComponent.js:29:2
-     29| <D></D>; // error
-          ^
+    29| <D></D>; // error
+         ^
 
 References:
    subclassComponent.js:21:15
-     21| declare class D extends React$Component2<Props2, void> {}
-                       ^ [1]
-   <BUILTINS>/react.js:1468:19
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                           ^^^^^^^^^ [2]
+    21| declare class D extends React$Component2<Props2, void> {}
+                      ^ [1]
+   <BUILTINS>/react.js:634:17
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                        ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- subclassComponent.js:30:2
@@ -128,16 +128,16 @@ Cannot create `E` element because `E` [1] is incompatible with `React.Component<
 [incompatible-type]
 
    subclassComponent.js:30:2
-     30| <E></E>; // error
-          ^
+    30| <E></E>; // error
+         ^
 
 References:
    subclassComponent.js:23:15
-     23| declare class E extends D {}
-                       ^ [1]
-   <BUILTINS>/react.js:1468:19
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                           ^^^^^^^^^ [2]
+    23| declare class E extends D {}
+                      ^ [1]
+   <BUILTINS>/react.js:634:17
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                        ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- subclassComponent.js:31:2
@@ -145,16 +145,16 @@ Error --------------------------------------------------------------------------
 Cannot create `F` element because `F` [1] is incompatible with `React.Component<{}, any, any>` [2]. [incompatible-type]
 
    subclassComponent.js:31:2
-     31| <F></F>; // error
-          ^
+    31| <F></F>; // error
+         ^
 
 References:
    subclassComponent.js:25:15
-     25| declare class F {
-                       ^ [1]
-   <BUILTINS>/react.js:1468:19
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                           ^^^^^^^^^ [2]
+    25| declare class F {
+                      ^ [1]
+   <BUILTINS>/react.js:634:17
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                        ^^^^^^^^^ [2]
 
 
 

@@ -103,8 +103,8 @@ Cannot cast `null` to `React.ElementRef<component(foo: string)>` because `null` 
         ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:136:11
-   136|         : undefined
+   <BUILTINS>/react.js:177:11
+   177|         : undefined
                   ^^^^^^^^^ [2]
 
 
@@ -197,8 +197,8 @@ Cannot cast `null` to `React.ElementRef<component(foo: string)>` because `null` 
         ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:136:11
-   136|         : undefined
+   <BUILTINS>/react.js:177:11
+   177|         : undefined
                   ^^^^^^^^^ [2]
 
 
@@ -411,16 +411,16 @@ Cannot cast `FnWithRequiredRefProp` to `React.ComponentType<{readonly foo: strin
 in `{foo: string}` [1] but exists in `{foo: string, ref: React.RefSetter<any>}` [2]. [incompatible-type]
 
    subtyping.js:13:1
-   13| FnWithRequiredRefProp as React.ComponentType<{readonly foo: string}>; // error: missing ref prop
-       ^^^^^^^^^^^^^^^^^^^^^
+    13| FnWithRequiredRefProp as React.ComponentType<{readonly foo: string}>; // error: missing ref prop
+        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:89:25
-   89|   type ComponentType<in P extends interface {}> = component(...P);
-                               ^ [1]
+   <BUILTINS>/react.js:130:25
+   130|   type ComponentType<in P extends interface {}> = component(...P);
+                                ^ [1]
    fn_components.js:3:54
-    3| declare export function FnWithRequiredRefProp(props: {foo: string, ref: React.RefSetter<HTMLElement>}): React.Node;
-                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     3| declare export function FnWithRequiredRefProp(props: {foo: string, ref: React.RefSetter<HTMLElement>}): React.Node;
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:18:1

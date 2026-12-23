@@ -6,7 +6,7 @@ Quick start.
 Expect no errors.
 No errors!
 
-The Flow server is currently in lazy mode and is only checking 78/81 files.
+The Flow server is currently in lazy mode and is only checking 77/84 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 Delete @flow file with a @flow dependent file, expect error.
@@ -21,13 +21,13 @@ Cannot resolve module `./a`. [cannot-resolve-module]
 
 Found 1 error
 
-The Flow server is currently in lazy mode and is only checking 79/80 files.
+The Flow server is currently in lazy mode and is only checking 78/83 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 Revert file, expect no errors.
 No errors!
 
-The Flow server is currently in lazy mode and is only checking 80/81 files.
+The Flow server is currently in lazy mode and is only checking 79/84 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 Done!

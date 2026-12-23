@@ -349,12 +349,12 @@ References:
    no_any_with_renders_react_node.js:3:7
      3| class Bar {}
               ^^^ [1]
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:86:21
-    86| declare opaque type React$Portal;
-                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:86:23
+    86|   declare opaque type React$Portal;
+                              ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]
@@ -373,9 +373,9 @@ References:
    no_spoofing_element_types.js:2:18
     2| declare const x: {readonly type: typeof Foo};
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- no_spoofing_element_types.js:7:1
@@ -862,13 +862,13 @@ renders type. Only elements of a component-syntax components can appear in rende
 rendering zero or more items, please use `renders*` instead. [invalid-render]
 
    renders_star.js:21:58
-     21| declare const rendersChildrenArrayBlueMenuItem: renders? React.ChildrenArray<BlueMenuItem>; // invalid-render
-                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    21| declare const rendersChildrenArrayBlueMenuItem: renders? React.ChildrenArray<BlueMenuItem>; // invalid-render
+                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1913:33
-   1913|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
-                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:214:31
+   214|   type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- renders_star.js:25:30
@@ -945,12 +945,12 @@ References:
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
-   <BUILTINS>/react.js:17:5
-    17|   | null
-            ^^^^ [2]
-   <BUILTINS>/react.js:16:5
-    16|   | undefined
-            ^^^^^^^^^ [3]
+   <BUILTINS>/react.js:17:7
+    17|     | null
+              ^^^^ [2]
+   <BUILTINS>/react.js:16:7
+    16|     | undefined
+              ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
@@ -962,9 +962,9 @@ Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
                                   ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:18:5
-   18|   | boolean
-           ^^^^^^^ [1]
+   <BUILTINS>/react.js:18:7
+   18|     | boolean
+             ^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
@@ -976,9 +976,9 @@ Cannot use `number` [1] as the type argument of renders type. [invalid-render]
                                   ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:19:5
-   19|   | number
-           ^^^^^^ [1]
+   <BUILTINS>/react.js:19:7
+   19|     | number
+             ^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
@@ -990,9 +990,9 @@ Cannot use `string` [1] as the type argument of renders type. [invalid-render]
                                   ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:20:5
-   20|   | string
-           ^^^^^^ [1]
+   <BUILTINS>/react.js:20:7
+   20|     | string
+             ^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
@@ -1005,9 +1005,9 @@ Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as
                                   ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:5:28
@@ -1019,9 +1019,9 @@ Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-ren
                                   ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:86:21
-   86| declare opaque type React$Portal;
-                           ^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:86:23
+   86|   declare opaque type React$Portal;
+                             ^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
@@ -1038,12 +1038,12 @@ References:
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
-   <BUILTINS>/react.js:17:5
-    17|   | null
-            ^^^^ [2]
-   <BUILTINS>/react.js:16:5
-    16|   | undefined
-            ^^^^^^^^^ [3]
+   <BUILTINS>/react.js:17:7
+    17|     | null
+              ^^^^ [2]
+   <BUILTINS>/react.js:16:7
+    16|     | undefined
+              ^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
@@ -1055,9 +1055,9 @@ Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
                                           ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:18:5
-   18|   | boolean
-           ^^^^^^^ [1]
+   <BUILTINS>/react.js:18:7
+   18|     | boolean
+             ^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
@@ -1069,9 +1069,9 @@ Cannot use `number` [1] as the type argument of renders type. [invalid-render]
                                           ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:19:5
-   19|   | number
-           ^^^^^^ [1]
+   <BUILTINS>/react.js:19:7
+   19|     | number
+             ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
@@ -1083,9 +1083,9 @@ Cannot use `string` [1] as the type argument of renders type. [invalid-render]
                                           ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:20:5
-   20|   | string
-           ^^^^^^ [1]
+   <BUILTINS>/react.js:20:7
+   20|     | string
+             ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
@@ -1098,9 +1098,9 @@ Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as
                                           ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:20:36
@@ -1112,9 +1112,9 @@ Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-ren
                                           ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:86:21
-   86| declare opaque type React$Portal;
-                           ^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:86:23
+   86|   declare opaque type React$Portal;
+                             ^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
@@ -1131,12 +1131,12 @@ References:
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
-   <BUILTINS>/react.js:17:5
-    17|   | null
-            ^^^^ [2]
-   <BUILTINS>/react.js:16:5
-    16|   | undefined
-            ^^^^^^^^^ [3]
+   <BUILTINS>/react.js:17:7
+    17|     | null
+              ^^^^ [2]
+   <BUILTINS>/react.js:16:7
+    16|     | undefined
+              ^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
@@ -1148,9 +1148,9 @@ Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
                                 ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:18:5
-   18|   | boolean
-           ^^^^^^^ [1]
+   <BUILTINS>/react.js:18:7
+   18|     | boolean
+             ^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
@@ -1162,9 +1162,9 @@ Cannot use `number` [1] as the type argument of renders type. [invalid-render]
                                 ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:19:5
-   19|   | number
-           ^^^^^^ [1]
+   <BUILTINS>/react.js:19:7
+   19|     | number
+             ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
@@ -1176,9 +1176,9 @@ Cannot use `string` [1] as the type argument of renders type. [invalid-render]
                                 ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:20:5
-   20|   | string
-           ^^^^^^ [1]
+   <BUILTINS>/react.js:20:7
+   20|     | string
+             ^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
@@ -1191,9 +1191,9 @@ Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as
                                 ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:37:26
@@ -1205,9 +1205,9 @@ Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-ren
                                 ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:86:21
-   86| declare opaque type React$Portal;
-                           ^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:86:23
+   86|   declare opaque type React$Portal;
+                             ^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:38:3
@@ -1327,9 +1327,9 @@ Cannot use React element [1] as the type argument of renders type. [invalid-rend
                                ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- renders_to_renders.js:62:3
@@ -1531,9 +1531,9 @@ Cannot cast `mixedElement` to `renders (Bar | Foo)` because React element [1] do
           ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    renders_to_renders.js:101:19
                           v--------
    101|   mixedElement as renders (
@@ -1552,9 +1552,9 @@ Cannot cast `rendersFooOrBar` to `empty` because React element [1] is incompatib
           ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    renders_to_renders.js:112:22
    112|   rendersFooOrBar as empty; // ERROR
                              ^^^^^ [2]
@@ -1588,9 +1588,9 @@ Cannot get `rendersFooOrBar.props` because property `props` is missing in `{...}
                           ^^^^^
 
 References:
-   <BUILTINS>/react.js:57:137
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                                                                                                                                                ^^^^^ [1]
+   <BUILTINS>/react.js:57:139
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                                                                                                  ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
@@ -1659,9 +1659,9 @@ Cannot get `rendersNode.props` because property `props` is missing in `undefined
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:16:5
-    16|   | undefined
-            ^^^^^^^^^ [1]
+   <BUILTINS>/react.js:16:7
+    16|     | undefined
+              ^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
@@ -1673,9 +1673,9 @@ Cannot get `rendersNode.props` because property `props` is missing in `null` [1]
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:17:5
-    17|   | null
-            ^^^^ [1]
+   <BUILTINS>/react.js:17:7
+    17|     | null
+              ^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
@@ -1687,9 +1687,9 @@ Cannot get `rendersNode.props` because property `props` is missing in `{...}` [1
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:57:137
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                                                                                                                                                ^^^^^ [1]
+   <BUILTINS>/react.js:57:139
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                                                                                                  ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- renders_to_renders.js:120:15
@@ -1701,9 +1701,9 @@ Cannot get `rendersNode.props` because property `props` is missing in `React.Por
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:86:21
-    86| declare opaque type React$Portal;
-                            ^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:86:23
+    86|   declare opaque type React$Portal;
+                              ^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:126:3
@@ -1715,9 +1715,9 @@ Cannot cast `rendersBaz` to `empty` because React element [1] is incompatible wi
           ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    renders_to_renders.js:126:17
    126|   rendersBaz as empty; // ERROR
                         ^^^^^ [2]
@@ -1732,9 +1732,9 @@ Cannot get `rendersBaz.props` because property `props` is missing in `{...}` [1]
                      ^^^^^
 
 References:
-   <BUILTINS>/react.js:57:137
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                                                                                                                                                ^^^^^ [1]
+   <BUILTINS>/react.js:57:139
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                                                                                                  ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ svg.js:4:35
@@ -1754,9 +1754,9 @@ Cannot cast `<div />` to `renders "svg"` because React element [1] does not rend
        ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    svg.js:9:12
     9| <div /> as renders 'svg'; // error
                   ^^^^^^^^^^^^^ [2]
@@ -1771,9 +1771,9 @@ Cannot cast `<div />` to `renders? "svg"` because React element [1] does not ren
        ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    svg.js:10:12
    10| <div /> as renders? 'svg'; // error
                   ^^^^^^^^^^^^^^ [2]
@@ -1788,9 +1788,9 @@ Cannot cast `<div />` to `renders* "svg"` because React element [1] does not ren
        ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    svg.js:11:12
    11| <div /> as renders* 'svg'; // error
                   ^^^^^^^^^^^^^^ [2]
@@ -2027,9 +2027,9 @@ Cannot use React element [1] as the type argument of renders type. [invalid-rend
                                      ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------ validation/validation.js:9:27
@@ -2054,12 +2054,12 @@ References:
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
-   <BUILTINS>/react.js:17:5
-    17|   | null
-            ^^^^ [2]
-   <BUILTINS>/react.js:16:5
-    16|   | undefined
-            ^^^^^^^^^ [3]
+   <BUILTINS>/react.js:17:7
+    17|     | null
+              ^^^^ [2]
+   <BUILTINS>/react.js:16:7
+    16|     | undefined
+              ^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
@@ -2071,9 +2071,9 @@ Cannot use `boolean` [1] as the type argument of renders type. [invalid-render]
                                ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:18:5
-   18|   | boolean
-           ^^^^^^^ [1]
+   <BUILTINS>/react.js:18:7
+   18|     | boolean
+             ^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
@@ -2085,9 +2085,9 @@ Cannot use `number` [1] as the type argument of renders type. [invalid-render]
                                ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:19:5
-   19|   | number
-           ^^^^^^ [1]
+   <BUILTINS>/react.js:19:7
+   19|     | number
+             ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
@@ -2099,9 +2099,9 @@ Cannot use `string` [1] as the type argument of renders type. [invalid-render]
                                ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:20:5
-   20|   | string
-           ^^^^^^ [1]
+   <BUILTINS>/react.js:20:7
+   20|     | string
+             ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
@@ -2114,9 +2114,9 @@ Cannot use `ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] as
                                ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:10:25
@@ -2128,9 +2128,9 @@ Cannot use `React.Portal` [1] as the type argument of renders type. [invalid-ren
                                ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:86:21
-   86| declare opaque type React$Portal;
-                           ^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:86:23
+   86|   declare opaque type React$Portal;
+                             ^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:11:26
@@ -2165,12 +2165,12 @@ References:
    <BUILTINS>/lib.es2022.error.js:24:11
     24| interface Error {
                   ^^^^^ [1]
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:86:21
-    86| declare opaque type React$Portal;
-                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:86:23
+    86|   declare opaque type React$Portal;
+                              ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]
@@ -2256,13 +2256,13 @@ type. Only elements of a component-syntax components can appear in renders. If y
 zero or more items, please use `renders*` instead. [invalid-render]
 
    validation/validation.js:26:37
-     26| type BadSpecificRenders5 = renders (React.ChildrenArray<Foo>); // error
-                                             ^^^^^^^^^^^^^^^^^^^^^^^^
+    26| type BadSpecificRenders5 = renders (React.ChildrenArray<Foo>); // error
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1913:33
-   1913|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
-                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:214:31
+   214|   type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:27:37
@@ -2272,16 +2272,16 @@ argument of renders type. Only elements of a component-syntax components can app
 the idea of rendering zero or more items, please use `renders*` instead. [invalid-render]
 
    validation/validation.js:27:37
-     27| type BadSpecificRenders6 = renders (React.ChildrenArray<Foo | null>); // error
-                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    27| type BadSpecificRenders6 = renders (React.ChildrenArray<Foo | null>); // error
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1913:33
-   1913|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
-                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:214:31
+   214|   type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    validation/validation.js:27:63
-     27| type BadSpecificRenders6 = renders (React.ChildrenArray<Foo | null>); // error
-                                                                       ^^^^ [2]
+    27| type BadSpecificRenders6 = renders (React.ChildrenArray<Foo | null>); // error
+                                                                      ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:29:26

@@ -4,13 +4,12 @@ Cannot get `React.ProfilerOnRenderFnType` because property `ProfilerOnRenderFnTy
 [prop-missing]
 
    profiler.js:5:26
-     5| const onRenderBad: React.ProfilerOnRenderFnType = ( // Error, the type isnt exported
-                                 ^^^^^^^^^^^^^^^^^^^^^^
+   5| const onRenderBad: React.ProfilerOnRenderFnType = ( // Error, the type isnt exported
+                               ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:519:16
-   519| declare module "react" {
-                       ^^^^^^^ [1]
+   <BUILTINS>/react.js
+   ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ profiler.js:17:13
@@ -20,21 +19,21 @@ Cannot create `React.Profiler` element because properties `id` and `onRender` ar
 [incompatible-type]
 
    profiler.js:17:13
-     17| const _b = <React.Profiler />; // Error, id and onRender are required
-                     ^^^^^^^^^^^^^^
+    17| const _b = <React.Profiler />; // Error, id and onRender are required
+                    ^^^^^^^^^^^^^^
 
 References:
    profiler.js:17:12
-     17| const _b = <React.Profiler />; // Error, id and onRender are required
-                    ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1647:38
-                                              v
-   1647|     declare const Profiler: component(
-   1648|       children?: React$Node,
-   1649|       id: string,
-   1650|       onRender: ProfilerOnRenderCallback,
-   1651|     );
-             ^ [2]
+    17| const _b = <React.Profiler />; // Error, id and onRender are required
+                   ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:813:36
+                                           v
+   813|   declare const Profiler: component(
+   814|     children?: React$Node,
+   815|     id: string,
+   816|     onRender: ProfilerOnRenderCallback,
+   817|   );
+          ^ [2]
 
 
 

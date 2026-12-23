@@ -45,19 +45,19 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    forwardRef.js:19:38
-     19| const _e = <FancyButton foo={3} ref={badRef} />; // Incorrect ref type
-                                              ^^^^^^
+    19| const _e = <FancyButton foo={3} ref={badRef} />; // Incorrect ref type
+                                             ^^^^^^
 
 References:
    flow-typed/jsx.js:1:21
-      1| declare opaque type CommonInstance;
-                             ^^^^^^^^^^^^^^ [1]
+     1| declare opaque type CommonInstance;
+                            ^^^^^^^^^^^^^^ [1]
    flow-typed/jsx.js:2:21
-      2| declare opaque type DivInstance: CommonInstance;
-                             ^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:1442:28
-   1442|     ): React$RefObject<T | null>;
-                                    ^^^^ [3]
+     2| declare opaque type DivInstance: CommonInstance;
+                            ^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:607:26
+   607|   ): React$RefObject<T | null>;
+                                 ^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------- forwardRef.js:22:38

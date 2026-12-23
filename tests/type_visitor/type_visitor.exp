@@ -45,12 +45,12 @@ References:
    testPolyTOfEvalT.js:4:20
     4| declare function f<T>(): Config<T>; // error: T is not known to be an element type
                           ^ [1]
-   <BUILTINS>/react.js:43:5
-   43|   | component(...empty);
-           ^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:42:5
-   42|   | string
-           ^^^^^^ [3]
+   <BUILTINS>/react.js:43:7
+   43|     | component(...empty);
+             ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:42:7
+   42|     | string
+             ^^^^^^ [3]
 
 
 

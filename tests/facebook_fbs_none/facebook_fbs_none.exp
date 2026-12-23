@@ -7,9 +7,9 @@ Cannot cast `<fbs />` to `number` because React element [1] is incompatible with
        ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    main.js:3:12
     3| <fbs /> as number; // Error: ReactElement ~> number
                   ^^^^^^ [2]

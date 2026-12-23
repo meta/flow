@@ -18,12 +18,12 @@ References:
    Suspense.js:5:1
      5| function Loading() {
         ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:57:21
-    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:86:21
-    86| declare opaque type React$Portal;
-                            ^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+    57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:86:23
+    86|   declare opaque type React$Portal;
+                              ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [4]
@@ -156,35 +156,35 @@ Cannot call `React.lazy` with function bound to `component` because: [incompatib
 Functions without statics are not compatible with objects.
 
    lazy.js:11:34
-     11| React.lazy(() => Promise.resolve(FunctionComponent)); // Error property default is missing
-                                          ^^^^^^^^^^^^^^^^^
+    11| React.lazy(() => Promise.resolve(FunctionComponent)); // Error property default is missing
+                                         ^^^^^^^^^^^^^^^^^
 
 References:
    lazy.js:11:18
-     11| React.lazy(() => Promise.resolve(FunctionComponent)); // Error property default is missing
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1401:24
-                                v-------
-   1401|       component: () => Promise<
-   1402|         Readonly<{
-   1403|           default: component(...Config) renders Renders,
-   1404|           ...
-   1405|         }>,
-   1406|       >,
-               ^ [2]
+    11| React.lazy(() => Promise.resolve(FunctionComponent)); // Error property default is missing
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:565:22
+                             v-------
+   565|     component: () => Promise<
+   566|       Readonly<{
+   567|         default: component(...Config) renders Renders,
+   568|         ...
+   569|       }>,
+   570|     >,
+            ^ [2]
    <BUILTINS>/misc.js:169:23
-    169| interface Promise<out T = unknown> {}
-                               ^ [3]
+   169| interface Promise<out T = unknown> {}
+                              ^ [3]
    lazy.js:6:1
-      6| function FunctionComponent(x: Props): React.Node { return null }
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:1402:18
-                          v
-   1402|         Readonly<{
-   1403|           default: component(...Config) renders Renders,
-   1404|           ...
-   1405|         }>,
-                 ^ [5]
+     6| function FunctionComponent(x: Props): React.Node { return null }
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:566:16
+                       v
+   566|       Readonly<{
+   567|         default: component(...Config) renders Renders,
+   568|         ...
+   569|       }>,
+              ^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- lazy.js:12:34
@@ -196,35 +196,35 @@ Cannot call `React.lazy` with function bound to `component` because: [incompatib
       in `{readonly default: component(...any) renders any, ...}` [5]
 
    lazy.js:12:34
-     12| React.lazy(() => Promise.resolve(ClassComponent)); // Error property default is missing
-                                          ^^^^^^^^^^^^^^
+    12| React.lazy(() => Promise.resolve(ClassComponent)); // Error property default is missing
+                                         ^^^^^^^^^^^^^^
 
 References:
    lazy.js:12:18
-     12| React.lazy(() => Promise.resolve(ClassComponent)); // Error property default is missing
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1401:24
-                                v-------
-   1401|       component: () => Promise<
-   1402|         Readonly<{
-   1403|           default: component(...Config) renders Renders,
-   1404|           ...
-   1405|         }>,
-   1406|       >,
-               ^ [2]
+    12| React.lazy(() => Promise.resolve(ClassComponent)); // Error property default is missing
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:565:22
+                             v-------
+   565|     component: () => Promise<
+   566|       Readonly<{
+   567|         default: component(...Config) renders Renders,
+   568|         ...
+   569|       }>,
+   570|     >,
+            ^ [2]
    <BUILTINS>/misc.js:169:23
-    169| interface Promise<out T = unknown> {}
-                               ^ [3]
+   169| interface Promise<out T = unknown> {}
+                              ^ [3]
    lazy.js:7:7
-      7| class ClassComponent extends React.Component<Props> {}
-               ^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:1402:18
-                          v
-   1402|         Readonly<{
-   1403|           default: component(...Config) renders Renders,
-   1404|           ...
-   1405|         }>,
-                 ^ [5]
+     7| class ClassComponent extends React.Component<Props> {}
+              ^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/react.js:566:16
+                       v
+   566|       Readonly<{
+   567|         default: component(...Config) renders Renders,
+   568|         ...
+   569|       }>,
+              ^ [5]
 
 
 Error ---------------------------------------------------------------------------------------------------- lazy.js:19:13

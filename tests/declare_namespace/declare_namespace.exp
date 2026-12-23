@@ -714,7 +714,8 @@ References:
 
 Error --------------------------------------------------------------------------------- type_only_react_namespace.js:3:3
 
-Cannot resolve name `React`. [cannot-resolve-name]
+`React` refers to a UMD global declared with `export as namespace`, which cannot be used as a value in a module. Import
+it instead. [umd-global-value-access]
 
    3|   React; // error
         ^^^^^
@@ -738,12 +739,12 @@ References:
    <BUILTINS>/lib.es5.js:1298:15
    1298| declare class Array<T> extends ReadonlyArray<T> {
                        ^^^^^ [1]
-   <BUILTINS>/react.js:57:21
-     57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:86:21
-     86| declare opaque type React$Portal;
-                             ^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+     57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:86:23
+     86|   declare opaque type React$Portal;
+                               ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
     230| interface Iterable<out T, out TReturn, in TNext> {}
                    ^^^^^^^^ [4]
@@ -767,12 +768,12 @@ References:
    <BUILTINS>/lib.es5.js:1298:15
    1298| declare class Array<T> extends ReadonlyArray<T> {
                        ^^^^^ [1]
-   <BUILTINS>/react.js:57:21
-     57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:86:21
-     86| declare opaque type React$Portal;
-                             ^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:57:23
+     57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:86:23
+     86|   declare opaque type React$Portal;
+                               ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:230:11
     230| interface Iterable<out T, out TReturn, in TNext> {}
                    ^^^^^^^^ [4]

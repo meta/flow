@@ -14,17 +14,17 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                                     ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:72:21
-    72| declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
-                            ^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:72:23
+    72|   declare opaque type React$RendersExactly<out ElementType extends React$ElementType>: React$Node;
+                              ^^^^^^^^^^^^^^^^^^^^ [1]
    test1.js:5:48
      5| const HocChild: component(ref: React.RefSetter<unknown>, ...PropsType) = null as any;
                                                        ^^^^^^^ [2]
    test1.js:14:3
     14|   _handleChild = (child: ?HocChild): void => {}; // Error
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 

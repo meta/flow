@@ -45,8 +45,8 @@ References:
    component_props.js:10:38
     10| class A extends React.Component<{p: ?number, ...}> {
                                              ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -67,8 +67,8 @@ References:
    component_props.js:14:38
     14| class B extends React.Component<{p: ?number, ...}> {
                                              ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -83,14 +83,14 @@ exist in `{readonly p?: {p: {p: ?number, ref?: React.RefSetter<C>, ...}["p"]}["p
                 ^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -111,8 +111,8 @@ References:
    component_props.js:18:38
     18| class C extends React.Component<{p: ?number, ...}> {
                                              ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -127,14 +127,14 @@ exist in `{readonly p?: {p: {p: ?number, ref?: React.RefSetter<D>, ...}["p"]}["p
                 ^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -155,8 +155,8 @@ References:
    component_props.js:22:38
     22| class D extends React.Component<{p: ?number, ...}> {
                                              ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -171,13 +171,13 @@ missing in `{readonly ref?: {ref?: React.RefSetter<F>}["ref"]}` [2]. Exact objec
          ^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:158:11
+   <BUILTINS>/react.js:199:11
                   v
-   158|         ? {
-   159|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   160|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   161|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   162|           }
+   199|         ? {
+   200|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   201|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   202|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   203|           }
                   ^ [2]
 
 
@@ -192,13 +192,13 @@ missing in `{readonly ref?: {ref?: React.RefSetter<F>}["ref"]}` [2]. Exact objec
          ^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:158:11
+   <BUILTINS>/react.js:199:11
                   v
-   158|         ? {
-   159|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   160|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   161|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   162|           }
+   199|         ? {
+   200|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   201|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   202|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   203|           }
                   ^ [2]
 
 
@@ -219,8 +219,8 @@ References:
    component_props.js:34:38
     34| class G extends React.Component<{p: ?number, ...}> {
                                              ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -241,8 +241,8 @@ References:
    component_props.js:38:39
     38| class H extends React.Component<{p?: ?number, ...}> {
                                               ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -263,8 +263,8 @@ References:
    component_props.js:42:39
     42| class I extends React.Component<{p?: ?number, ...}> {
                                               ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -285,8 +285,8 @@ References:
    component_props.js:46:39
     46| class J extends React.Component<{p?: ?number, ...}> {
                                               ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -337,9 +337,9 @@ Cannot cast `x` to `React.RefSetter<number | string | boolean>` because in type 
         ^
 
 References:
-   <BUILTINS>/react.js:744:36
-   744|   declare export type RefSetter<in T> = React.RefSetter<T>;
-                                           ^ [1]
+   <BUILTINS>/react.js:146:21
+   146|   type RefSetter<in T> =
+                            ^ [1]
    contravariant_refsetter.js:9:40
      9| x as React.RefSetter<number | string | boolean>; // ERROR
                                                ^^^^^^^ [2]
@@ -362,9 +362,9 @@ Cannot cast `y` to `React.RefSetter<number | string | boolean>` because in type 
         ^
 
 References:
-   <BUILTINS>/react.js:744:36
-   744|   declare export type RefSetter<in T> = React.RefSetter<T>;
-                                           ^ [1]
+   <BUILTINS>/react.js:146:21
+   146|   type RefSetter<in T> =
+                            ^ [1]
    contravariant_refsetter.js:10:40
     10| y as React.RefSetter<number | string | boolean>; // ERROR
                                                ^^^^^^^ [2]
@@ -436,16 +436,16 @@ Error --------------------------------------------------------------------------
 Cannot call `React.createContext` because no more than 1 argument is expected by function type [1]. [extra-arg]
 
    createContext.js:39:5
-     39|     (a: {foo: number, bar: number, baz: number}, b: {foo: number, bar: number, baz: number}) => 0,
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    39|     (a: {foo: number, bar: number, baz: number}, b: {foo: number, bar: number, baz: number}) => 0,
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1414:35
-                                           v---
-   1414|     declare function createContext<T>(
-   1415|       defaultValue: T,
-   1416|     ): React.Context<T>;
-             ------------------^ [1]
+   <BUILTINS>/react.js:578:33
+                                        v---
+   578|   declare function createContext<T>(
+   579|     defaultValue: T,
+   580|   ): React.Context<T>;
+          ------------------^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- createContext.js:44:24
@@ -488,8 +488,8 @@ References:
    default_props_undefined.js:3:41
      3| class Foo extends React.Component<{bar: number, ...}, void> {
                                                 ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -513,8 +513,8 @@ References:
    default_props_undefined.js:11:41
     11| class Bar extends React.Component<{baz: number, ...}, void> {
                                                 ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -538,8 +538,8 @@ References:
    default_props_undefined.js:11:41
     11| class Bar extends React.Component<{baz: number, ...}, void> {
                                                 ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -563,8 +563,8 @@ References:
    default_props_undefined.js:11:41
     11| class Bar extends React.Component<{baz: number, ...}, void> {
                                                 ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -588,8 +588,8 @@ References:
    default_props_undefined.js:11:41
     11| class Bar extends React.Component<{baz: number, ...}, void> {
                                                 ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -947,14 +947,14 @@ References:
    hoc5.js:21:1
     21| <MyComponent1 />; // Error
         ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -990,8 +990,8 @@ References:
    hoc5.js:14:50
     14| class MyComponent1 extends React.Component<{foo: string, bar: number, ...}> {
                                                          ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -1009,14 +1009,14 @@ References:
    hoc5.js:30:1
     30| <MyEnhancedComponent1 />; // Error
         ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:163:11
+   <BUILTINS>/react.js:204:11
                   v
-   163|         : {
-   164|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   165|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   166|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   167|             ...
-   168|           }
+   204|         : {
+   205|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   206|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   207|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   208|             ...
+   209|           }
                   ^ [2]
 
 
@@ -1052,8 +1052,8 @@ References:
    hoc5.js:14:50
     14| class MyComponent1 extends React.Component<{foo: string, bar: number, ...}> {
                                                          ^^^^^^ [2]
-   <BUILTINS>/react.js:145:53
-   145|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+   <BUILTINS>/react.js:186:53
+   186|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
                                                             ^^^^^^^^^ [3]
 
 
@@ -1135,16 +1135,16 @@ Cannot assign `new react.Component()` to `b` because `Component<undefined, void,
 `number` [2]. [incompatible-type]
 
    import_react.js:7:17
-      7| var b: number = new react.Component(); // Error: ReactComponent ~> number
-                         ^^^^^^^^^^^^^^^^^^^^^
+     7| var b: number = new react.Component(); // Error: ReactComponent ~> number
+                        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1468:19
-   1468|     declare class Component<Props, State = void, Snapshot = any> {
-                           ^^^^^^^^^ [1]
+   <BUILTINS>/react.js:634:17
+   634|   declare class Component<Props, State = void, Snapshot = any> {
+                        ^^^^^^^^^ [1]
    import_react.js:7:8
-      7| var b: number = new react.Component(); // Error: ReactComponent ~> number
-                ^^^^^^ [2]
+     7| var b: number = new react.Component(); // Error: ReactComponent ~> number
+               ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------- intersection_component_error.js:13:2
@@ -1193,9 +1193,9 @@ Cannot cast `<div />` to `number` because React element [1] is incompatible with
         ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    jsx_element_errors.js:35:13
    35| (<div /> as number); // ERROR
                    ^^^^^^ [2]
@@ -1210,9 +1210,9 @@ Cannot cast `<MyComp />` to `empty` because React element [1] is incompatible wi
         ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    jsx_element_errors.js:36:16
    36| (<MyComp /> as empty); // ERROR
                       ^^^^^ [2]
@@ -1227,9 +1227,9 @@ Cannot return `<div />` because React element [1] is incompatible with `T` [2]. 
                 ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    jsx_element_errors.js:37:24
    37| function returnGeneric<T>(): T {
                               ^ [2]
@@ -1245,9 +1245,9 @@ type [1] is incompatible with `number` [2]. [incompatible-type]
         ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:137
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                                                                                                                                               ^^^^^ [1]
+   <BUILTINS>/react.js:57:139
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                                                                                                                                                 ^^^^^ [1]
    jsx_element_errors.js:42:29
    42| (<div /> as {[key: string]: number}); // ERROR
                                    ^^^^^^ [2]
@@ -1262,9 +1262,9 @@ Cannot cast `<div />` to `renders "svg"` because React element [1] does not rend
         ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    jsx_element_errors.js:45:13
    45| (<div /> as renders 'svg'); // ERROR
                    ^^^^^^^^^^^^^ [2]
@@ -1280,9 +1280,9 @@ Cannot cast `strElem` to `renders "svg"` because `ExactReactElement_DEPRECATED<s
         ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    jsx_element_errors.js:49:13
    49| (strElem as renders 'svg'); // ERROR
                    ^^^^^^^^^^^^^ [2]
@@ -1299,9 +1299,9 @@ Cannot cast `restrictedElem` to `renders "svg"` because
         ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:57:21
-   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:57:23
+   57|   declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    jsx_element_errors.js:55:20
    55| (restrictedElem as renders 'svg'); // ERROR
                           ^^^^^^^^^^^^^ [2]
@@ -1337,15 +1337,15 @@ Cannot create `Foo` element because in property `key`: [incompatible-type]
                  ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:78:26
-   78| declare type React$Key = string | number | bigint;
-                                ^^^^^^ [2]
-   <BUILTINS>/react.js:78:35
-   78| declare type React$Key = string | number | bigint;
-                                         ^^^^^^ [3]
-   <BUILTINS>/react.js:78:44
-   78| declare type React$Key = string | number | bigint;
-                                                  ^^^^^^ [4]
+   <BUILTINS>/react.js:78:28
+   78|   declare type React$Key = string | number | bigint;
+                                  ^^^^^^ [2]
+   <BUILTINS>/react.js:78:37
+   78|   declare type React$Key = string | number | bigint;
+                                           ^^^^^^ [3]
+   <BUILTINS>/react.js:78:46
+   78|   declare type React$Key = string | number | bigint;
+                                                    ^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- key.js:21:16
@@ -1360,15 +1360,15 @@ Cannot create `FooExact` element because in property `key`: [incompatible-type]
                       ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:78:26
-   78| declare type React$Key = string | number | bigint;
-                                ^^^^^^ [2]
-   <BUILTINS>/react.js:78:35
-   78| declare type React$Key = string | number | bigint;
-                                         ^^^^^^ [3]
-   <BUILTINS>/react.js:78:44
-   78| declare type React$Key = string | number | bigint;
-                                                  ^^^^^^ [4]
+   <BUILTINS>/react.js:78:28
+   78|   declare type React$Key = string | number | bigint;
+                                  ^^^^^^ [2]
+   <BUILTINS>/react.js:78:37
+   78|   declare type React$Key = string | number | bigint;
+                                           ^^^^^^ [3]
+   <BUILTINS>/react.js:78:46
+   78|   declare type React$Key = string | number | bigint;
+                                                    ^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- key.js:23:10
@@ -1448,21 +1448,21 @@ Cannot create `Profiler` element because properties `id` and `onRender` are miss
 [incompatible-type]
 
    profiler.js:33:4
-     33|   <Profiler />; // Error: no "id" or "onRender" prop
-            ^^^^^^^^
+    33|   <Profiler />; // Error: no "id" or "onRender" prop
+           ^^^^^^^^
 
 References:
    profiler.js:33:3
-     33|   <Profiler />; // Error: no "id" or "onRender" prop
-           ^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1647:38
-                                              v
-   1647|     declare const Profiler: component(
-   1648|       children?: React$Node,
-   1649|       id: string,
-   1650|       onRender: ProfilerOnRenderCallback,
-   1651|     );
-             ^ [2]
+    33|   <Profiler />; // Error: no "id" or "onRender" prop
+          ^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:813:36
+                                           v
+   813|   declare const Profiler: component(
+   814|     children?: React$Node,
+   815|     id: string,
+   816|     onRender: ProfilerOnRenderCallback,
+   817|   );
+          ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- profiler.js:34:4
@@ -1472,21 +1472,21 @@ Cannot create `Profiler` element because property `onRender` is missing in `{id:
 [incompatible-type]
 
    profiler.js:34:4
-     34|   <Profiler id="fake" />; // Error: no "onRender" prop
-            ^^^^^^^^
+    34|   <Profiler id="fake" />; // Error: no "onRender" prop
+           ^^^^^^^^
 
 References:
    profiler.js:34:3
-     34|   <Profiler id="fake" />; // Error: no "onRender" prop
-           ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1647:38
-                                              v
-   1647|     declare const Profiler: component(
-   1648|       children?: React$Node,
-   1649|       id: string,
-   1650|       onRender: ProfilerOnRenderCallback,
-   1651|     );
-             ^ [2]
+    34|   <Profiler id="fake" />; // Error: no "onRender" prop
+          ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:813:36
+                                           v
+   813|   declare const Profiler: component(
+   814|     children?: React$Node,
+   815|     id: string,
+   816|     onRender: ProfilerOnRenderCallback,
+   817|   );
+          ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- profiler.js:35:4
@@ -1497,21 +1497,21 @@ in `{readonly children?: React.Node, readonly id: string, readonly onRender: Rea
 [incompatible-type]
 
    profiler.js:35:4
-     35|   <Profiler onRender={onRender} />; // Error: no "id" prop
-            ^^^^^^^^
+    35|   <Profiler onRender={onRender} />; // Error: no "id" prop
+           ^^^^^^^^
 
 References:
    profiler.js:35:3
-     35|   <Profiler onRender={onRender} />; // Error: no "id" prop
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1647:38
-                                              v
-   1647|     declare const Profiler: component(
-   1648|       children?: React$Node,
-   1649|       id: string,
-   1650|       onRender: ProfilerOnRenderCallback,
-   1651|     );
-             ^ [2]
+    35|   <Profiler onRender={onRender} />; // Error: no "id" prop
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:813:36
+                                           v
+   813|   declare const Profiler: component(
+   814|     children?: React$Node,
+   815|     id: string,
+   816|     onRender: ProfilerOnRenderCallback,
+   817|   );
+          ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ profiler.js:36:33
@@ -1524,16 +1524,16 @@ Cannot create `Profiler` element because in property `onRender`: `null` [1] is i
                                         ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:385:35
+   <BUILTINS>/react.js:426:35
                                           v
-   385|   type ProfilerOnRenderCallback = (
-   386|     id: string,
-   387|     phase: "mount" | "update" | "nested-update",
-   388|     actualDuration: number,
-   389|     baseDuration: number,
-   390|     startTime: number,
-   391|     commitTime: number,
-   392|   ) => void;
+   426|   type ProfilerOnRenderCallback = (
+   427|     id: string,
+   428|     phase: "mount" | "update" | "nested-update",
+   429|     actualDuration: number,
+   430|     baseDuration: number,
+   431|     startTime: number,
+   432|     commitTime: number,
+   433|   ) => void;
           --------^ [2]
 
 
@@ -1550,8 +1550,8 @@ References:
    profiler.js:38:37
     38|   declare function badOnRender(foo: number): void;
                                             ^^^^^^ [1]
-   <BUILTINS>/react.js:386:9
-   386|     id: string,
+   <BUILTINS>/react.js:427:9
+   427|     id: string,
                 ^^^^^^ [2]
 
 
@@ -1571,8 +1571,8 @@ References:
    profiler.js:44:12
     44|     phase: "mount" | "update",
                    ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:387:12
-   387|     phase: "mount" | "update" | "nested-update",
+   <BUILTINS>/react.js:428:12
+   428|     phase: "mount" | "update" | "nested-update",
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -1599,16 +1599,16 @@ References:
     60|     interactions: Set<React.Interaction>,
     61|   ): void;
           ------^ [1]
-   <BUILTINS>/react.js:385:35
+   <BUILTINS>/react.js:426:35
                                           v
-   385|   type ProfilerOnRenderCallback = (
-   386|     id: string,
-   387|     phase: "mount" | "update" | "nested-update",
-   388|     actualDuration: number,
-   389|     baseDuration: number,
-   390|     startTime: number,
-   391|     commitTime: number,
-   392|   ) => void;
+   426|   type ProfilerOnRenderCallback = (
+   427|     id: string,
+   428|     phase: "mount" | "update" | "nested-update",
+   429|     actualDuration: number,
+   430|     baseDuration: number,
+   431|     startTime: number,
+   432|     commitTime: number,
+   433|   ) => void;
           --------^ [2]
 
 
@@ -1638,8 +1638,8 @@ Cannot get `ref.props` because property `props` is missing in `null` [1]. [incom
               ^^^^^
 
 References:
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [1]
 
 
@@ -1671,11 +1671,11 @@ Cannot create `Foo` element because in property `ref`: [incompatible-type]
                  ^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -1700,8 +1700,8 @@ References:
    ref.js:3:7
      3| class Foo extends React.Component<{...}, void> {}
               ^^^ [2]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -1714,8 +1714,8 @@ Cannot cast `foo` to `Foo` because `null` [1] is incompatible with `Foo` [2]. [i
                            ^^^
 
 References:
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [1]
    ref.js:3:7
      3| class Foo extends React.Component<{...}, void> {}
@@ -1764,11 +1764,11 @@ References:
    ref.js:15:18
     15| <Foo ref={foo => 42} />; // Error: ref callbacks may only return cleanup functions.
                          ^^ [1]
-   <BUILTINS>/react.js:107:40
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:40
+   148|     | ((instance: T | null) => void | (() => void))
                                                ^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:32
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:32
+   148|     | ((instance: T | null) => void | (() => void))
                                        ^^^^ [3]
 
 
@@ -1783,11 +1783,11 @@ Cannot create `FooExact` element because in property `ref`: [incompatible-type]
                       ^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:107:8
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -1812,8 +1812,8 @@ References:
    ref.js:18:7
     18| class FooExact extends React.Component<{}, void> {}
               ^^^^^^^^ [2]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -1835,11 +1835,11 @@ References:
    ref.js:18:7
     18| class FooExact extends React.Component<{}, void> {}
               ^^^^^^^^ [1]
-   <BUILTINS>/react.js:107:23
-   107|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:148:23
+   148|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [2]
-   <BUILTINS>/react.js:106:7
-   106|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -1889,17 +1889,17 @@ Cannot call `React.useCallback` because `(callback: undefined, deps: React.Depen
 another argument. [incompatible-type]
 
    useCallback_hook.js:4:9
-      4|   React.useCallback(); // Error: function requires another argument.
-                 ^^^^^^^^^^^
+     4|   React.useCallback(); // Error: function requires another argument.
+                ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1777:29
-                                     v---------------------------------------
-   1777|     declare hook useCallback<T extends (...args: empty) => unknown>(
-   1778|       callback: T,
-   1779|       deps: DependencyList,
-   1780|     ): T;
-             ---^ [1]
+   <BUILTINS>/react.js:943:27
+                                  v---------------------------------------
+   943|   declare hook useCallback<T extends (...args: empty) => unknown>(
+   944|     callback: T,
+   945|     deps: DependencyList,
+   946|   ): T;
+          ---^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ useCallback_hook.js:4:9
@@ -1908,16 +1908,16 @@ Cannot call `React.useCallback` because in type argument `T`: `undefined` [1] is
 `(...args: empty) => unknown` [2]. [incompatible-type]
 
    useCallback_hook.js:4:9
-      4|   React.useCallback(); // Error: function requires another argument.
-                 ^^^^^^^^^^^
+     4|   React.useCallback(); // Error: function requires another argument.
+                ^^^^^^^^^^^
 
 References:
    useCallback_hook.js:4:3
-      4|   React.useCallback(); // Error: function requires another argument.
-           ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1777:40
-   1777|     declare hook useCallback<T extends (...args: empty) => unknown>(
-                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+     4|   React.useCallback(); // Error: function requires another argument.
+          ^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:943:38
+   943|   declare hook useCallback<T extends (...args: empty) => unknown>(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- useCallback_hook.js:10:23
@@ -1991,17 +1991,17 @@ Cannot call `React.useCallback` because `(callback: () => number, deps: React.De
 requires another argument. [incompatible-type]
 
    useCallback_hook.js:24:9
-     24|   React.useCallback(() => 123); // Error: missing deps
-                 ^^^^^^^^^^^
+    24|   React.useCallback(() => 123); // Error: missing deps
+                ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1777:29
-                                     v---------------------------------------
-   1777|     declare hook useCallback<T extends (...args: empty) => unknown>(
-   1778|       callback: T,
-   1779|       deps: DependencyList,
-   1780|     ): T;
-             ---^ [1]
+   <BUILTINS>/react.js:943:27
+                                  v---------------------------------------
+   943|   declare hook useCallback<T extends (...args: empty) => unknown>(
+   944|     callback: T,
+   945|     deps: DependencyList,
+   946|   ): T;
+          ---^ [1]
 
 
 Error ---------------------------------------------------------------------------------------- useCallback_hook.js:25:32
@@ -2010,13 +2010,13 @@ Cannot call `React.useCallback` with `null` bound to `deps` because `null` [1] i
 `React.DependencyList` [2]. [incompatible-type]
 
    useCallback_hook.js:25:32
-     25|   React.useCallback(() => 123, null); // Error: null deps
-                                        ^^^^ [1]
+    25|   React.useCallback(() => 123, null); // Error: null deps
+                                       ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:500:25
+   500|   type DependencyList = ReadonlyArray<unknown>;
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- useContext_hook.js:4:9
@@ -2024,13 +2024,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useContext_hook.js:4:9
-      4|   React.useMutationEffect(); // Error: function requires another argument.
-                 ^^^^^^^^^^^^^^^^^
+     4|   React.useMutationEffect(); // Error: function requires another argument.
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- useContext_hook.js:19:18
@@ -2097,13 +2097,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useContext` because no more than 1 argument is expected by function type [1]. [extra-arg]
 
    useContext_hook.js:33:43
-     33|   const {foo} = React.useContext(Context, 0b001);
-                                                   ^^^^^
+    33|   const {foo} = React.useContext(Context, 0b001);
+                                                  ^^^^^
 
 References:
-   <BUILTINS>/react.js:1667:28
-   1667|     declare hook useContext<T>(context: React.Context<T>): T;
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:833:26
+   833|   declare hook useContext<T>(context: React.Context<T>): T;
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- useContext_hook.js:35:43
@@ -2111,13 +2111,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useContext` because no more than 1 argument is expected by function type [1]. [extra-arg]
 
    useContext_hook.js:35:43
-     35|   const {bar} = React.useContext(Context, 0b010);
-                                                   ^^^^^
+    35|   const {bar} = React.useContext(Context, 0b010);
+                                                  ^^^^^
 
 References:
-   <BUILTINS>/react.js:1667:28
-   1667|     declare hook useContext<T>(context: React.Context<T>): T;
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:833:26
+   833|   declare hook useContext<T>(context: React.Context<T>): T;
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ useContext_hook.js:37:3
@@ -2142,16 +2142,16 @@ Error --------------------------------------------------------------------------
 Cannot cast `voidValue` to `string` because `void` [1] is incompatible with `string` [2]. [incompatible-type]
 
    useDebugValue_hook.js:6:1
-      6| voidValue as string; // Error: void is incompatible with string
-         ^^^^^^^^^
+     6| voidValue as string; // Error: void is incompatible with string
+        ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1737:74
-   1737|     declare hook useDebugValue<T>(value: T, format?: (value: T) => any): void;
-                                                                                  ^^^^ [1]
+   <BUILTINS>/react.js:903:72
+   903|   declare hook useDebugValue<T>(value: T, format?: (value: T) => any): void;
+                                                                               ^^^^ [1]
    useDebugValue_hook.js:6:14
-      6| voidValue as string; // Error: void is incompatible with string
-                      ^^^^^^ [2]
+     6| voidValue as string; // Error: void is incompatible with string
+                     ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- useDebugValue_hook.js:10:30
@@ -2175,17 +2175,17 @@ Cannot call `React.useEffect` because `(create: () => MaybeCleanUpFn, deps?: Rea
 another argument. [incompatible-type]
 
    useEffect_hook.js:4:9
-      4|   React.useEffect(); // Error: function requires another argument.
-                 ^^^^^^^^^
+     4|   React.useEffect(); // Error: function requires another argument.
+                ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1745:27
-                                   v
-   1745|     declare hook useEffect(
-   1746|       create: () => MaybeCleanUpFn,
-   1747|       deps?: DependencyList,
-   1748|     ): void;
-             ------^ [1]
+   <BUILTINS>/react.js:911:25
+                                v
+   911|   declare hook useEffect(
+   912|     create: () => MaybeCleanUpFn,
+   913|     deps?: DependencyList,
+   914|   ): void;
+          ------^ [1]
 
 
 Error ------------------------------------------------------------------------------------------ useEffect_hook.js:20:19
@@ -2194,13 +2194,13 @@ Cannot call `React.useEffect` with `1` bound to `create` because `1` [1] is inco
 `() => MaybeCleanUpFn` [2]. [incompatible-type]
 
    useEffect_hook.js:20:19
-     20|   React.useEffect(1); // Error: number is incompatible with function type
-                           ^ [1]
+    20|   React.useEffect(1); // Error: number is incompatible with function type
+                          ^ [1]
 
 References:
-   <BUILTINS>/react.js:1746:15
-   1746|       create: () => MaybeCleanUpFn,
-                       ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:912:13
+   912|     create: () => MaybeCleanUpFn,
+                    ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ useEffect_hook.js:21:29
@@ -2209,13 +2209,13 @@ Cannot call `React.useEffect` with `1` bound to `deps` because `1` [1] is incomp
 [incompatible-type]
 
    useEffect_hook.js:21:29
-     21|   React.useEffect(() => {}, 1); // Error: number is incompatible with function react-only array
-                                     ^ [1]
+    21|   React.useEffect(() => {}, 1); // Error: number is incompatible with function react-only array
+                                    ^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:500:25
+   500|   type DependencyList = ReadonlyArray<unknown>;
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ useEffect_hook.js:22:19
@@ -2235,12 +2235,12 @@ References:
    <BUILTINS>/misc.js:169:11
    169| interface Promise<out T = unknown> {}
                   ^^^^^^^ [1]
-   <BUILTINS>/react.js:815:41
-   815|   declare type MaybeCleanUpFn = void | (() => void);
-                                                ^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:815:33
-   815|   declare type MaybeCleanUpFn = void | (() => void);
-                                        ^^^^ [3]
+   <BUILTINS>/react.js:121:39
+   121| declare type MaybeCleanUpFn = void | (() => void);
+                                              ^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:121:31
+   121| declare type MaybeCleanUpFn = void | (() => void);
+                                      ^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------- useImperativeHandle_hook.js:4:9
@@ -2250,18 +2250,18 @@ Cannot call `React.useImperativeHandle` because
 argument. [incompatible-type]
 
    useImperativeHandle_hook.js:4:9
-      4|   React.useImperativeHandle(); // Error: function requires another argument.
-                 ^^^^^^^^^^^^^^^^^^^
+     4|   React.useImperativeHandle(); // Error: function requires another argument.
+                ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1799:37
-                                             v--------------------
-   1799|     declare hook useImperativeHandle<T, R extends T = T>(
-   1800|       ref: React.RefSetter<T> | null | undefined,
-   1801|       create: () => R,
-   1802|       deps?: DependencyList,
-   1803|     ): void;
-             ------^ [1]
+   <BUILTINS>/react.js:965:35
+                                          v--------------------
+   965|   declare hook useImperativeHandle<T, R extends T = T>(
+   966|     ref: React.RefSetter<T> | null | undefined,
+   967|     create: () => R,
+   968|     deps?: DependencyList,
+   969|   ): void;
+          ------^ [1]
 
 
 Error -------------------------------------------------------------------------------- useImperativeHandle_hook.js:29:29
@@ -2326,17 +2326,17 @@ Cannot call `React.useLayoutEffect` because `(create: () => MaybeCleanUpFn, deps
 requires another argument. [incompatible-type]
 
    useLayoutEffect_hook.js:4:9
-      4|   React.useLayoutEffect(); // Error: function requires another argument.
-                 ^^^^^^^^^^^^^^^
+     4|   React.useLayoutEffect(); // Error: function requires another argument.
+                ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1766:33
-                                         v
-   1766|     declare hook useLayoutEffect(
-   1767|       create: () => MaybeCleanUpFn,
-   1768|       deps?: DependencyList,
-   1769|     ): void;
-             ------^ [1]
+   <BUILTINS>/react.js:932:31
+                                      v
+   932|   declare hook useLayoutEffect(
+   933|     create: () => MaybeCleanUpFn,
+   934|     deps?: DependencyList,
+   935|   ): void;
+          ------^ [1]
 
 
 Error ------------------------------------------------------------------------------------ useLayoutEffect_hook.js:20:25
@@ -2345,13 +2345,13 @@ Cannot call `React.useLayoutEffect` with `1` bound to `create` because `1` [1] i
 `() => MaybeCleanUpFn` [2]. [incompatible-type]
 
    useLayoutEffect_hook.js:20:25
-     20|   React.useLayoutEffect(1); // Error: number is incompatible with function type
-                                 ^ [1]
+    20|   React.useLayoutEffect(1); // Error: number is incompatible with function type
+                                ^ [1]
 
 References:
-   <BUILTINS>/react.js:1767:15
-   1767|       create: () => MaybeCleanUpFn,
-                       ^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:933:13
+   933|     create: () => MaybeCleanUpFn,
+                    ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ useLayoutEffect_hook.js:21:35
@@ -2360,13 +2360,13 @@ Cannot call `React.useLayoutEffect` with `1` bound to `deps` because `1` [1] is 
 `React.DependencyList` [2]. [incompatible-type]
 
    useLayoutEffect_hook.js:21:35
-     21|   React.useLayoutEffect(() => {}, 1); // Error: number is incompatible with function react-only array
-                                           ^ [1]
+    21|   React.useLayoutEffect(() => {}, 1); // Error: number is incompatible with function react-only array
+                                          ^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:500:25
+   500|   type DependencyList = ReadonlyArray<unknown>;
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ useLayoutEffect_hook.js:22:25
@@ -2387,12 +2387,12 @@ References:
    <BUILTINS>/misc.js:169:11
    169| interface Promise<out T = unknown> {}
                   ^^^^^^^ [1]
-   <BUILTINS>/react.js:815:41
-   815|   declare type MaybeCleanUpFn = void | (() => void);
-                                                ^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:815:33
-   815|   declare type MaybeCleanUpFn = void | (() => void);
-                                        ^^^^ [3]
+   <BUILTINS>/react.js:121:39
+   121| declare type MaybeCleanUpFn = void | (() => void);
+                                              ^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:121:31
+   121| declare type MaybeCleanUpFn = void | (() => void);
+                                      ^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------- useMemo_hook.js:4:9
@@ -2401,17 +2401,17 @@ Cannot call `React.useMemo` because `(create: () => any, deps: React.DependencyL
 argument. [incompatible-type]
 
    useMemo_hook.js:4:9
-      4|   React.useMemo(); // Error: function requires another argument.
-                 ^^^^^^^
+     4|   React.useMemo(); // Error: function requires another argument.
+                ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1788:25
-                                 v---
-   1788|     declare hook useMemo<T>(
-   1789|       create: () => T,
-   1790|       deps: DependencyList,
-   1791|     ): T;
-             ---^ [1]
+   <BUILTINS>/react.js:954:23
+                              v---
+   954|   declare hook useMemo<T>(
+   955|     create: () => T,
+   956|     deps: DependencyList,
+   957|   ): T;
+          ---^ [1]
 
 
 Error --------------------------------------------------------------------------------------------- useMemo_hook.js:9:19
@@ -2420,17 +2420,17 @@ Cannot call `React.useMemo` because `(create: () => 1, deps: React.DependencyLis
 [incompatible-type]
 
    useMemo_hook.js:9:19
-      9|   numeric = React.useMemo(() => 1); // Error: missing deps
-                           ^^^^^^^
+     9|   numeric = React.useMemo(() => 1); // Error: missing deps
+                          ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1788:25
-                                 v---
-   1788|     declare hook useMemo<T>(
-   1789|       create: () => T,
-   1790|       deps: DependencyList,
-   1791|     ): T;
-             ---^ [1]
+   <BUILTINS>/react.js:954:23
+                              v---
+   954|   declare hook useMemo<T>(
+   955|     create: () => T,
+   956|     deps: DependencyList,
+   957|   ): T;
+          ---^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- useMemo_hook.js:10:36
@@ -2439,13 +2439,13 @@ Cannot call `React.useMemo` with `null` bound to `deps` because `null` [1] is in
 `React.DependencyList` [2]. [incompatible-type]
 
    useMemo_hook.js:10:36
-     10|   numeric = React.useMemo(() => 1, null); // Error: null deps
-                                            ^^^^ [1]
+    10|   numeric = React.useMemo(() => 1, null); // Error: null deps
+                                           ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
-                                   ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:500:25
+   500|   type DependencyList = ReadonlyArray<unknown>;
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- useMemo_hook.js:16:27
@@ -2471,13 +2471,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:4:9
-      4|   React.useMutationEffect(); // Error: function requires another argument.
-                 ^^^^^^^^^^^^^^^^^
+     4|   React.useMutationEffect(); // Error: function requires another argument.
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------ useMutationEffect_hook.js:9:9
@@ -2485,13 +2485,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:9:9
-      9|   React.useMutationEffect(() => {});
-                 ^^^^^^^^^^^^^^^^^
+     9|   React.useMutationEffect(() => {});
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- useMutationEffect_hook.js:10:9
@@ -2499,13 +2499,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:10:9
-     10|   React.useMutationEffect(() => {}, []);
-                 ^^^^^^^^^^^^^^^^^
+    10|   React.useMutationEffect(() => {}, []);
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- useMutationEffect_hook.js:11:9
@@ -2513,13 +2513,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:11:9
-     11|   React.useMutationEffect(() => {}, [1, 2, 3]);
-                 ^^^^^^^^^^^^^^^^^
+    11|   React.useMutationEffect(() => {}, [1, 2, 3]);
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- useMutationEffect_hook.js:14:9
@@ -2527,13 +2527,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:14:9
-     14|   React.useMutationEffect(() => () => {});
-                 ^^^^^^^^^^^^^^^^^
+    14|   React.useMutationEffect(() => () => {});
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- useMutationEffect_hook.js:15:9
@@ -2541,13 +2541,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:15:9
-     15|   React.useMutationEffect(() => () => {}, []);
-                 ^^^^^^^^^^^^^^^^^
+    15|   React.useMutationEffect(() => () => {}, []);
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- useMutationEffect_hook.js:16:9
@@ -2555,13 +2555,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:16:9
-     16|   React.useMutationEffect(() => () => {}, [1, 2, 3]);
-                 ^^^^^^^^^^^^^^^^^
+    16|   React.useMutationEffect(() => () => {}, [1, 2, 3]);
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- useMutationEffect_hook.js:20:9
@@ -2569,13 +2569,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:20:9
-     20|   React.useMutationEffect(1); // Error: number is incompatible with function type
-                 ^^^^^^^^^^^^^^^^^
+    20|   React.useMutationEffect(1); // Error: number is incompatible with function type
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------- useMutationEffect_hook.js:21:9
@@ -2583,13 +2583,13 @@ Error --------------------------------------------------------------------------
 Cannot call `React.useMutationEffect` because property `useMutationEffect` is missing in `...` [1]. [prop-missing]
 
    useMutationEffect_hook.js:21:9
-     21|   React.useMutationEffect(() => {}, 1); // Error: number is incompatible with function react-only array
-                 ^^^^^^^^^^^^^^^^^
+    21|   React.useMutationEffect(() => {}, 1); // Error: number is incompatible with function react-only array
+                ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1238:21
-   1238|   declare namespace React {
-                             ^^^^^ [1]
+   <BUILTINS>/react.js:129:19
+   129| declare namespace React {
+                          ^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- useReducer_hook.js:4:9
@@ -2609,59 +2609,59 @@ Cannot call `React.useReducer` because: [incompatible-type]
    requires another argument from call of method `useReducer` [2].
 
    useReducer_hook.js:4:9
-      4|   React.useReducer(); // Error: function requires another argument.
-                 ^^^^^^^^^^
+     4|   React.useReducer(); // Error: function requires another argument.
+                ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1687:28
-                                    v---------------------------
-   1687|     declare hook useReducer<S, A extends AnyActionArg>(
-   1688|       reducer: (state: S, ...args: A) => S,
-   1689|       initialState: S,
-   1690|     ): [S, ActionDispatch<A>];
-             ------------------------^ [1]
+   <BUILTINS>/react.js:853:26
+                                 v---------------------------
+   853|   declare hook useReducer<S, A extends AnyActionArg>(
+   854|     reducer: (state: S, ...args: A) => S,
+   855|     initialState: S,
+   856|   ): [S, ActionDispatch<A>];
+          ------------------------^ [1]
    useReducer_hook.js:4:3
-      4|   React.useReducer(); // Error: function requires another argument.
-           ^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:1692:28
-                                    v---------------------------
-   1692|     declare hook useReducer<S, A extends AnyActionArg>(
-   1693|       reducer: (state: S, ...args: A) => S,
-   1694|       initialState: S,
-   1695|       init: undefined,
-   1696|     ): [S, ActionDispatch<A>];
-             ------------------------^ [3]
-   <BUILTINS>/react.js:1698:28
-                                    v------
-   1698|     declare hook useReducer<S, A>(
-   1699|       reducer: (state: S, action: A) => S,
-   1700|       initialState: S,
-   1701|     ): [S, Dispatch<A>];
-             ------------------^ [4]
-   <BUILTINS>/react.js:1703:28
-                                    v------
-   1703|     declare hook useReducer<S, A>(
-   1704|       reducer: (state: S, action: A) => S,
-   1705|       initialState: S,
-   1706|       init: undefined,
-   1707|     ): [S, Dispatch<A>];
-             ------------------^ [5]
-   <BUILTINS>/react.js:1709:28
-                                    v------------------------------
-   1709|     declare hook useReducer<S, I, A extends AnyActionArg>(
-   1710|       reducer: (state: S, ...args: A) => S,
-   1711|       initialArg: I,
-   1712|       init: (initialArg: I) => S,
-   1713|     ): [S, ActionDispatch<A>];
-             ------------------------^ [6]
-   <BUILTINS>/react.js:1715:28
-                                    v---------
-   1715|     declare hook useReducer<S, A, I>(
-   1716|       reducer: (state: S, action: A) => S,
-   1717|       initialArg: I,
-   1718|       init: (initialArg: I) => S,
-   1719|     ): [S, Dispatch<A>];
-             ------------------^ [7]
+     4|   React.useReducer(); // Error: function requires another argument.
+          ^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:858:26
+                                 v---------------------------
+   858|   declare hook useReducer<S, A extends AnyActionArg>(
+   859|     reducer: (state: S, ...args: A) => S,
+   860|     initialState: S,
+   861|     init: undefined,
+   862|   ): [S, ActionDispatch<A>];
+          ------------------------^ [3]
+   <BUILTINS>/react.js:864:26
+                                 v------
+   864|   declare hook useReducer<S, A>(
+   865|     reducer: (state: S, action: A) => S,
+   866|     initialState: S,
+   867|   ): [S, Dispatch<A>];
+          ------------------^ [4]
+   <BUILTINS>/react.js:869:26
+                                 v------
+   869|   declare hook useReducer<S, A>(
+   870|     reducer: (state: S, action: A) => S,
+   871|     initialState: S,
+   872|     init: undefined,
+   873|   ): [S, Dispatch<A>];
+          ------------------^ [5]
+   <BUILTINS>/react.js:875:26
+                                 v------------------------------
+   875|   declare hook useReducer<S, I, A extends AnyActionArg>(
+   876|     reducer: (state: S, ...args: A) => S,
+   877|     initialArg: I,
+   878|     init: (initialArg: I) => S,
+   879|   ): [S, ActionDispatch<A>];
+          ------------------------^ [6]
+   <BUILTINS>/react.js:881:26
+                                 v---------
+   881|   declare hook useReducer<S, A, I>(
+   882|     reducer: (state: S, action: A) => S,
+   883|     initialArg: I,
+   884|     init: (initialArg: I) => S,
+   885|   ): [S, Dispatch<A>];
+          ------------------^ [7]
 
 
 Error ------------------------------------------------------------------------------------------ useReducer_hook.js:27:3
@@ -2767,9 +2767,9 @@ References:
    useRef_hook.js:14:32
    14|   const stringValue: {current: string | null, ...} = React.useRef(123); // Error: number is incompatible with string in property current
                                       ^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:80:41
-   80| declare opaque type React$RefObject<T>: { current: T }
-                                               ^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:80:43
+   80|   declare opaque type React$RefObject<T>: { current: T }
+                                                 ^^^^^^^^^^^^^^ [3]
    useRef_hook.js:14:22
    14|   const stringValue: {current: string | null, ...} = React.useRef(123); // Error: number is incompatible with string in property current
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
@@ -2793,9 +2793,9 @@ References:
    useRef_hook.js:15:32
    15|   const numberValue: {current: number | null, ...} = React.useRef("abc"); // Error: string is incompatible with number in property current
                                       ^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:80:41
-   80| declare opaque type React$RefObject<T>: { current: T }
-                                               ^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:80:43
+   80|   declare opaque type React$RefObject<T>: { current: T }
+                                                 ^^^^^^^^^^^^^^ [3]
    useRef_hook.js:15:22
    15|   const numberValue: {current: number | null, ...} = React.useRef("abc"); // Error: string is incompatible with number in property current
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
@@ -2819,9 +2819,9 @@ References:
    useRef_hook.js:16:30
    16|   const nullValue: {current: null, ...} = React.useRef(true); // Error: boolean is incompatible with null in property current
                                     ^^^^ [2]
-   <BUILTINS>/react.js:80:41
-   80| declare opaque type React$RefObject<T>: { current: T }
-                                               ^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:80:43
+   80|   declare opaque type React$RefObject<T>: { current: T }
+                                                 ^^^^^^^^^^^^^^ [3]
    useRef_hook.js:16:20
    16|   const nullValue: {current: null, ...} = React.useRef(true); // Error: boolean is incompatible with null in property current
                           ^^^^^^^^^^^^^^^^^^^^ [4]
@@ -2870,9 +2870,9 @@ References:
    useRef_hook.js:30:24
    30|   const foo: {current: Foo | null, ...} = React.useRef(new Bar({})); // Error: Bar is incompatible with Foo in property current
                               ^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:80:41
-   80| declare opaque type React$RefObject<T>: { current: T }
-                                               ^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/react.js:80:43
+   80|   declare opaque type React$RefObject<T>: { current: T }
+                                                 ^^^^^^^^^^^^^^ [3]
    useRef_hook.js:30:14
    30|   const foo: {current: Foo | null, ...} = React.useRef(new Bar({})); // Error: Bar is incompatible with Foo in property current
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
@@ -2905,16 +2905,16 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    useState_hook.js:11:10
-     11| setCount(true); // Error: boolean is incompatible with number
-                  ^^^^ [1]
+    11| setCount(true); // Error: boolean is incompatible with number
+                 ^^^^ [1]
 
 References:
    useState_hook.js:5:42
-      5| const [count, setCount] = React.useState<number>(1);
-                                                  ^^^^^^ [2]
-   <BUILTINS>/react.js:1914:46
-   1914|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
-                                                      ^^^^^^^^^^^^^^^^^^^ [3]
+     5| const [count, setCount] = React.useState<number>(1);
+                                                 ^^^^^^ [2]
+   <BUILTINS>/react.js:215:44
+   215|   type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
+                                                   ^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------ use_hook.js:17:21
@@ -2995,8 +2995,8 @@ References:
    <BUILTINS>/react.d.ts:42:22
     42|     export interface RejectedReactPromise<T> extends PromiseLike<T> {
                              ^^^^^^^^^^^^^^^^^^^^ [5]
-   <BUILTINS>/react.js:120:23
-   120|   declare opaque type Context<T>:
+   <BUILTINS>/react.js:161:23
+   161|   declare opaque type Context<T>:
                               ^^^^^^^ [6]
    <BUILTINS>/react.d.ts:62:60
     62|     export type Usable<T> = ReactPromise<T> | Context<T> | RendererUsable<T>[keyof RendererUsable<T>];
@@ -3030,8 +3030,8 @@ References:
    <BUILTINS>/react.d.ts:42:22
     42|     export interface RejectedReactPromise<T> extends PromiseLike<T> {
                              ^^^^^^^^^^^^^^^^^^^^ [5]
-   <BUILTINS>/react.js:120:23
-   120|   declare opaque type Context<T>:
+   <BUILTINS>/react.js:161:23
+   161|   declare opaque type Context<T>:
                               ^^^^^^^ [6]
    <BUILTINS>/react.d.ts:62:60
     62|     export type Usable<T> = ReactPromise<T> | Context<T> | RendererUsable<T>[keyof RendererUsable<T>];
@@ -3101,8 +3101,8 @@ References:
    <BUILTINS>/react.d.ts:42:22
     42|     export interface RejectedReactPromise<T> extends PromiseLike<T> {
                              ^^^^^^^^^^^^^^^^^^^^ [5]
-   <BUILTINS>/react.js:120:23
-   120|   declare opaque type Context<T>:
+   <BUILTINS>/react.js:161:23
+   161|   declare opaque type Context<T>:
                               ^^^^^^^ [6]
    <BUILTINS>/react.d.ts:62:60
     62|     export type Usable<T> = ReactPromise<T> | Context<T> | RendererUsable<T>[keyof RendererUsable<T>];
@@ -3112,7 +3112,7 @@ References:
 Error -------------------------------------------------------------------------------- view_transition_and_cache.js:9:24
 
 Cannot create `ViewTransition` element because in property `enter`: [incompatible-type]
- - Either property `default` is missing in object literal [1] but exists in `React.ViewTransitionClassPerType` [2].
+ - Either property `default` is missing in object literal [1] but exists in `ViewTransitionClassPerType` [2].
  - Or object literal [1] is incompatible with `string` [3].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
@@ -3123,15 +3123,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                 ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2294:37
+   <BUILTINS>/react.js:1079:37
                                              v
-   2294|   type ViewTransitionClassPerType = {
-   2295|     default: string,
-   2296|     [transitionType: string]: string,
-   2297|   };
+   1079|   type ViewTransitionClassPerType = {
+   1080|     default: string,
+   1081|     [transitionType: string]: string,
+   1082|   };
            ^ [2]
-   <BUILTINS>/react.js:2296:31
-   2296|     [transitionType: string]: string,
+   <BUILTINS>/react.js:1081:31
+   1081|     [transitionType: string]: string,
                                        ^^^^^^ [3]
 
 
@@ -3139,7 +3139,7 @@ Error --------------------------------------------------------------------------
 
 Cannot create `React.ViewTransition` element because in property `exit`: [incompatible-type]
  - Either `42` [1] is incompatible with `string` [2].
- - Or `42` [1] is incompatible with `React.ViewTransitionClassPerType` [3].
+ - Or `42` [1] is incompatible with `ViewTransitionClassPerType` [3].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -3149,15 +3149,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                      ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2296:31
-   2296|     [transitionType: string]: string,
+   <BUILTINS>/react.js:1081:31
+   1081|     [transitionType: string]: string,
                                        ^^^^^^ [2]
-   <BUILTINS>/react.js:2294:37
+   <BUILTINS>/react.js:1079:37
                                              v
-   2294|   type ViewTransitionClassPerType = {
-   2295|     default: string,
-   2296|     [transitionType: string]: string,
-   2297|   };
+   1079|   type ViewTransitionClassPerType = {
+   1080|     default: string,
+   1081|     [transitionType: string]: string,
+   1082|   };
            ^ [3]
 
 
@@ -3178,14 +3178,14 @@ References:
    view_transition_and_cache.js:21:40
      21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
                                                 ^^ [1]
-   <BUILTINS>/react.js:2312:69
-   2312|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+   <BUILTINS>/react.js:1097:69
+   1097|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
                                                                              ^^^^^^^^^ [2]
    view_transition_and_cache.js:21:34
      21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
                                           ^^^^^^^^ [3]
-   <BUILTINS>/react.js:2312:55
-   2312|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+   <BUILTINS>/react.js:1097:55
+   1097|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
                                                                ^^^^ [4]
 
 
@@ -3199,9 +3199,9 @@ Cannot call `addTransitionType` with `42` bound to `type` because `42` [1] is in
                            ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2188:46
-   2188|     declare function addTransitionType(type: string): void;
-                                                      ^^^^^^ [2]
+   <BUILTINS>/react.js:1069:44
+   1069|   declare function addTransitionType(type: string): void;
+                                                    ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- view_transition_and_cache.js:31:8
