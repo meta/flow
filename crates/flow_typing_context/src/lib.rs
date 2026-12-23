@@ -83,7 +83,6 @@ use flow_typing_type::source_or_generated_id::ExactIdMap;
 use flow_typing_type::source_or_generated_id::ExactIdSet;
 use flow_typing_type::type_;
 use flow_typing_type::type_::ConstFoldMap;
-use flow_typing_type::type_::EvalIdCacheMap;
 use flow_typing_type::type_::FixCacheMap;
 use flow_typing_type::type_::IdCacheMap;
 use flow_typing_type::type_::MergedDeclarationConflict;
@@ -473,7 +472,6 @@ pub struct ComponentT {
 
     constraint_cache: type_::FlowSet,
     subst_cache: type_::SubstCacheMap<Type>,
-    eval_id_cache: EvalIdCacheMap,
     id_cache: IdCacheMap,
     fix_cache: FixCacheMap,
     this_specialize_cache: ThisSpecializeCacheMap,
@@ -1239,7 +1237,6 @@ fn make_ccx() -> ComponentT {
         maybe_unused_promises: FlowVector::new(),
         constraint_cache: type_::FlowSet::default(),
         subst_cache: Default::default(),
-        eval_id_cache: Default::default(),
         id_cache: Default::default(),
         fix_cache: Default::default(),
         this_specialize_cache: Default::default(),
@@ -2996,7 +2993,7 @@ impl<'a> Context<'a> {
 
 pub struct CacheSnapshot {
     constraint_cache_level_count: usize,
-    // subst_cache, eval_id_cache, id_cache, fix_cache, this_specialize_cache,
+    // subst_cache, id_cache, fix_cache, this_specialize_cache,
     // narrowing_cache, const_fold_cache use MultiLevelMap — their state is tracked internally
     // via push_level/pop_level, not stored here.
     snapshot_spread_cache: SpreadCache,
@@ -3007,7 +3004,6 @@ impl<'a> Context<'a> {
     pub fn take_cache_snapshot(&mut self) -> CacheSnapshot {
         let ccx = self.ccx_mut();
         ccx.subst_cache.push_level();
-        ccx.eval_id_cache.push_level();
         ccx.id_cache.push_level();
         ccx.fix_cache.push_level();
         ccx.this_specialize_cache.push_level();
@@ -3032,7 +3028,6 @@ impl<'a> Context<'a> {
         ccx.constraint_cache
             .truncate_to(constraint_cache_level_count);
         ccx.subst_cache.pop_level();
-        ccx.eval_id_cache.pop_level();
         ccx.id_cache.pop_level();
         ccx.fix_cache.pop_level();
         ccx.this_specialize_cache.pop_level();
@@ -3702,14 +3697,6 @@ impl<'a> Context<'a> {
 
     pub fn subst_cache_mut(&mut self) -> &mut type_::SubstCacheMap<Type> {
         &mut self.ccx_mut().subst_cache
-    }
-
-    pub fn eval_id_cache(&self) -> &EvalIdCacheMap {
-        &self.ccx().eval_id_cache
-    }
-
-    pub fn eval_id_cache_mut(&mut self) -> &mut EvalIdCacheMap {
-        &mut self.ccx_mut().eval_id_cache
     }
 
     pub fn id_cache(&self) -> &IdCacheMap {

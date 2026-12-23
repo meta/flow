@@ -12096,8 +12096,6 @@ impl TypeArgsKey {
 /// strictness the instantiated body joins.
 pub type SubstCacheMap<T> = MultiLevelMap<(poly::Id, TypeArgsKey, TypeStrictnessKind), T>;
 
-pub type EvalIdCacheMap = MultiLevelMap<eval::Id, Type>;
-
 pub type EvalIdSet = BTreeSet<eval::Id>;
 
 pub type IdCacheMap = MultiLevelMap<(Type, TypeDestructorT), eval::Id>;

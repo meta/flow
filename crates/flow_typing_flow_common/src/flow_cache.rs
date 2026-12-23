@@ -131,26 +131,6 @@ pub mod eval {
     use super::*;
 
     pub fn id(cx: &mut Context, t: Type, defer_use: TypeDestructorT) -> Type {
-        if let TypeInner::EvalT {
-            defer_use_t: d,
-            id: i,
-            ..
-        } = &*t
-        {
-            if d == &defer_use {
-                if let Some(cached_t) = cx.eval_id_cache().get(i) {
-                    return cached_t.dupe();
-                }
-                let i = type_eval::Id::generate_id();
-                cx.eval_id_cache_mut().insert(i.dupe(), t.dupe());
-                return Type::new(TypeInner::EvalT {
-                    type_: t,
-                    defer_use_t: defer_use,
-                    id: i,
-                });
-            }
-        }
-
         let cache_key = (t.dupe(), defer_use.dupe());
         let id = match cx.id_cache().get(&cache_key).cloned() {
             Some(i) => i,
