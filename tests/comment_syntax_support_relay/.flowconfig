@@ -1,0 +1,4 @@
+[options]
+all=true
+builtin_lib=core-only
+comment_syntax_support=experimental.ignore-except-relay-generated-file

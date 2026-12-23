@@ -2027,6 +2027,10 @@ pub mod opts {
                             "recognize-only-for-file-with-noformat",
                             CommentSyntaxMode::RecognizeOnlyForFileWithNoformat,
                         ),
+                        (
+                            "experimental.ignore-except-relay-generated-file",
+                            CommentSyntaxMode::IgnoreExceptRelayGeneratedFile,
+                        ),
                     ],
                     |opts, v| {
                         opts.comment_syntax_support = v;

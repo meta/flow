@@ -38,6 +38,7 @@ use flow_parser::CommentSyntaxMode;
 use flow_parser::ParseOptions;
 use flow_parser::ast;
 use flow_parser::file_key::FileKey;
+use flow_parser::lex_env::is_relay_generated_file;
 use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
 use flow_parser::parse_error::ParseError;
@@ -310,7 +311,10 @@ impl<'a> Converter<'a> {
 }
 
 /// Map `flow_parser`'s [`CommentSyntaxMode`] into `flow_oxc_parser`'s [`FlowCommentSyntaxMode`].
-pub fn to_oxc_comment_syntax_mode(mode: CommentSyntaxMode) -> FlowCommentSyntaxMode {
+pub fn to_oxc_comment_syntax_mode(
+    mode: CommentSyntaxMode,
+    file_name: Option<&FileKey>,
+) -> FlowCommentSyntaxMode {
     match mode {
         CommentSyntaxMode::Recognize => FlowCommentSyntaxMode::Recognize,
         CommentSyntaxMode::IgnoreFileWithFormatDirective => {
@@ -319,6 +323,13 @@ pub fn to_oxc_comment_syntax_mode(mode: CommentSyntaxMode) -> FlowCommentSyntaxM
         CommentSyntaxMode::IgnoreAll => FlowCommentSyntaxMode::IgnoreAll,
         CommentSyntaxMode::RecognizeOnlyForFileWithNoformat => {
             FlowCommentSyntaxMode::RecognizeOnlyForFileWithNoformat
+        }
+        CommentSyntaxMode::IgnoreExceptRelayGeneratedFile => {
+            if file_name.is_some_and(|file| is_relay_generated_file(file.as_str())) {
+                FlowCommentSyntaxMode::Recognize
+            } else {
+                FlowCommentSyntaxMode::IgnoreAll
+            }
         }
     }
 }
@@ -431,7 +442,7 @@ fn parse_with_file_opt(
     let comment_mode = parse_options
         .as_ref()
         .map_or(FlowCommentSyntaxMode::Recognize, |opts| {
-            to_oxc_comment_syntax_mode(opts.comment_syntax)
+            to_oxc_comment_syntax_mode(opts.comment_syntax, file_name.as_ref())
         });
     let allow_return_outside_function = parse_options
         .as_ref()

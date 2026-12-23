@@ -1,0 +1,108 @@
+Error ------------------------------------------------------------------------------------------- Bar$parameters.js:1:25
+
+Cannot assign `1` to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   Bar$parameters.js:1:25
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                              ^ [1]
+
+References:
+   Bar$parameters.js:1:13
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- Foo$Parameters.facebook.js:1:25
+
+Cannot assign `1` to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   Foo$Parameters.facebook.js:1:25
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                              ^ [1]
+
+References:
+   Foo$Parameters.facebook.js:1:13
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                  ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------- Foo$Parameters.facebook.native.js:1:25
+
+Cannot assign `1` to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   Foo$Parameters.facebook.native.js:1:25
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                              ^ [1]
+
+References:
+   Foo$Parameters.facebook.native.js:1:13
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- Foo$Parameters.js:1:25
+
+Cannot assign `1` to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   Foo$Parameters.js:1:25
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                              ^ [1]
+
+References:
+   Foo$Parameters.js:1:13
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- Foo$moduleProviders.client.js:1:25
+
+Cannot assign `1` to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   Foo$moduleProviders.client.js:1:25
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                              ^ [1]
+
+References:
+   Foo$moduleProviders.client.js:1:13
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- Foo.graphql.js:1:25
+
+Cannot assign `1` to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   Foo.graphql.js:1:25
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                              ^ [1]
+
+References:
+   Foo.graphql.js:1:13
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                  ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- Foo.graphql.native.js:1:25
+
+Cannot assign `1` to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   Foo.graphql.native.js:1:25
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                              ^ [1]
+
+References:
+   Foo.graphql.native.js:1:13
+   1| const a /*: string */ = 1; // error: number is incompatible with string
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:8:10
+
+Cannot resolve name `T`. [cannot-resolve-name]
+
+   8| const b: T = 1; // error: T is not declared
+               ^
+
+
+
+Found 8 errors
