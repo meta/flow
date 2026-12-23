@@ -1152,6 +1152,23 @@ References:
                            ^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ imported.js:393:3
+
+Cannot cast `y` to `2` because `1` [1] is incompatible with `2` [2]. [incompatible-type]
+
+   imported.js:393:3
+   393|   y as 2; // error 1 ~> 2
+          ^
+
+References:
+   local.js:5:20
+     5| export const one = 1;
+                           ^ [1]
+   imported.js:393:8
+   393|   y as 2; // error 1 ~> 2
+               ^ [2]
+
+
 Error ---------------------------------------------------------------------------------------------- jsx_pragma.js:12:27
 
 Cannot create `C` element because in property `foo` > array element > property `bar`: `"BAK"` [1] is incompatible with
@@ -2880,4 +2897,4 @@ References:
 
 
 
-Found 170 errors
+Found 171 errors

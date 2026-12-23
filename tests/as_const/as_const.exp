@@ -537,20 +537,20 @@ References:
                           ^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------ import-named_constant.js:11:1
+Error ------------------------------------------------------------------------------------ import-named_constant.js:12:1
 
 Cannot cast `id(...).kind` to `"b"` because `"a"` [1] is incompatible with `"b"` [2]. [incompatible-type]
 
-   import-named_constant.js:11:1
-   11| id(action).kind as 'b'; // ERROR
+   import-named_constant.js:12:1
+   12| id(action).kind as 'b'; // ERROR
        ^^^^^^^^^^^^^^^
 
 References:
    named_constant.js:7:21
     7| export const kind = 'a';
                            ^^^ [1]
-   import-named_constant.js:11:20
-   11| id(action).kind as 'b'; // ERROR
+   import-named_constant.js:12:20
+   12| id(action).kind as 'b'; // ERROR
                           ^^^ [2]
 
 

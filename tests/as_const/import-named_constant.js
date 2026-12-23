@@ -1,6 +1,7 @@
 // @flow
 
 import {action, kind} from './named_constant';
+import typeof {action as Action} from './named_constant';
 import * as constants from './named_constant';
 
 declare function id<T>(x: T): T;
@@ -11,6 +12,9 @@ id(action).nested.kind as 'a'; // OK
 id(action).kind as 'b'; // ERROR
 
 id({kind} as const).kind as 'a'; // OK
+
+declare const typed: Action;
+id(typed).kind as 'a'; // OK
 
 export const members = {kind: constants.kind, kinds: [constants.kind]} as const;
 export const spread = {...constants} as const;

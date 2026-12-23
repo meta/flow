@@ -5651,9 +5651,8 @@ pub mod value_to_type_reference_transform {
                     }),
                 ) if kind == TypeTKind::RenderTypeKind
                     && let TypeInner::DefT(_, inner) = t_out.deref()
-                    && let DefTInner::TypeT(TypeTKind::ImportTypeofKind, inner_t) =
-                        inner.deref()
-                    && let TypeInner::AnnotT(_, t_out_mono, _) = inner_t.deref() =>
+                    && let DefTInner::TypeT(TypeTKind::ImportTypeofKind, t_out_mono) =
+                        inner.deref() =>
                 {
                     // `renders` over `import typeof` of a generic component must
                     // behave like `renders` over the component itself. Unwrap the
@@ -5690,24 +5689,22 @@ pub mod value_to_type_reference_transform {
                         strictness_kind,
                     }),
                 ) if let TypeInner::DefT(_, inner) = t_out.deref()
-                    && let DefTInner::TypeT(TypeTKind::ImportTypeofKind, inner_t) =
-                        inner.deref()
-                    && let TypeInner::AnnotT(_, t_out_mono, _) = inner_t.deref() =>
+                    && let DefTInner::TypeT(TypeTKind::ImportTypeofKind, t_out_mono) =
+                        inner.deref() =>
                 {
                     // `import typeof` of a generic function, class, or component is a
                     // parameterized alias over the typeof of the body. Using it bare
                     // must behave like `typeof v` (keep the polymorphism) rather than
                     // reporting missing-type-arg, so rebuild the polymorphic typeof
                     // from the alias pieces.
-                    let poly = type_util::poly_type_of_tparam_list(
+                    Ok(type_util::poly_type_of_tparam_list(
                         id.dupe(),
                         tparams_loc.dupe(),
                         ids.dupe(),
                         t_out_mono.dupe(),
                         *strictness_kind,
                         *poly_kind,
-                    );
-                    Ok(type_util::typeof_annotation(reason_op.dupe(), poly, None))
+                    ))
                 }
 
                 DefTInner::PolyT(
@@ -6187,18 +6184,14 @@ pub mod import_typeof_t_kit {
                         DefTInner::ClassT(inst)
                             if matches!(inst.deref(), TypeInner::ThisInstanceT(..)) =>
                         {
-                            let typeof_t =
-                                type_util::typeof_annotation(reason.dupe(), l.dupe(), None);
                             Type::new(TypeInner::DefT(
                                 reason,
-                                DefT::new(DefTInner::TypeT(TypeTKind::ImportTypeofKind, typeof_t)),
+                                DefT::new(DefTInner::TypeT(TypeTKind::ImportTypeofKind, l.dupe())),
                             ))
                         }
                         DefTInner::ClassT(_)
                         | DefTInner::FunT(_, _)
                         | DefTInner::ReactAbstractComponentT(_) => {
-                            let typeof_t =
-                                type_util::typeof_annotation(reason.dupe(), t_out.dupe(), None);
                             let new_id = flow_typing_type::type_::poly::Id::generate_id();
                             type_util::poly_type_of_tparam_list(
                                 new_id,
@@ -6208,7 +6201,7 @@ pub mod import_typeof_t_kit {
                                     reason,
                                     DefT::new(DefTInner::TypeT(
                                         TypeTKind::ImportTypeofKind,
-                                        typeof_t,
+                                        t_out.dupe(),
                                     )),
                                 )),
                                 *strictness_kind,
@@ -6225,22 +6218,15 @@ pub mod import_typeof_t_kit {
                             );
                             Type::new(TypeInner::AnyT(reason, AnySource::AnyError(None)))
                         }
-                        _ => {
-                            let typeof_t =
-                                type_util::typeof_annotation(reason.dupe(), l.dupe(), None);
-                            Type::new(TypeInner::DefT(
-                                reason,
-                                DefT::new(DefTInner::TypeT(TypeTKind::ImportTypeofKind, typeof_t)),
-                            ))
-                        }
-                    },
-                    _ => {
-                        let typeof_t = type_util::typeof_annotation(reason.dupe(), l.dupe(), None);
-                        Type::new(TypeInner::DefT(
+                        _ => Type::new(TypeInner::DefT(
                             reason,
-                            DefT::new(DefTInner::TypeT(TypeTKind::ImportTypeofKind, typeof_t)),
-                        ))
-                    }
+                            DefT::new(DefTInner::TypeT(TypeTKind::ImportTypeofKind, l.dupe())),
+                        )),
+                    },
+                    _ => Type::new(TypeInner::DefT(
+                        reason,
+                        DefT::new(DefTInner::TypeT(TypeTKind::ImportTypeofKind, l.dupe())),
+                    )),
                 },
 
                 DefTInner::TypeT(_, _) => {
@@ -6254,22 +6240,22 @@ pub mod import_typeof_t_kit {
                     Type::new(TypeInner::AnyT(reason, AnySource::AnyError(None)))
                 }
 
-                _ => {
-                    let typeof_t = type_util::typeof_annotation(reason.dupe(), l.dupe(), None);
-                    Type::new(TypeInner::DefT(
-                        reason,
-                        DefT::new(DefTInner::TypeT(TypeTKind::ImportTypeofKind, typeof_t)),
-                    ))
-                }
+                _ => Type::new(TypeInner::DefT(
+                    reason,
+                    DefT::new(DefTInner::TypeT(
+                        TypeTKind::ImportTypeofKind,
+                        type_util::annot_literal_of_t(l),
+                    )),
+                )),
             },
 
-            _ => {
-                let typeof_t = type_util::typeof_annotation(reason.dupe(), l.dupe(), None);
-                Type::new(TypeInner::DefT(
-                    reason,
-                    DefT::new(DefTInner::TypeT(TypeTKind::ImportTypeofKind, typeof_t)),
-                ))
-            }
+            _ => Type::new(TypeInner::DefT(
+                reason,
+                DefT::new(DefTInner::TypeT(
+                    TypeTKind::ImportTypeofKind,
+                    type_util::annot_literal_of_t(l),
+                )),
+            )),
         }
     }
 }

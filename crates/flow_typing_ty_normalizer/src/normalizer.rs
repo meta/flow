@@ -5086,7 +5086,7 @@ pub mod element_converter {
                                 }
                             }
                             let reason = match kind {
-                                TypeTKind::ImportClassKind => r,
+                                TypeTKind::ImportClassKind | TypeTKind::ImportTypeofKind => r,
                                 _ => type_util::reason_of_t(inner_t),
                             };
                             return type_t::<I>(env, state, reason, kind, inner_t, None);

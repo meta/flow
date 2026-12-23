@@ -383,3 +383,14 @@ function test_reduce() {
   const x3: Array<0> = arr.reduce((acc, _) => acc, [0]); // okay
   const x4: Array<1> = arr.reduce((acc, _) => acc, [one]); // okay
 }
+
+import typeof {one as TypeofOne} from './local';
+
+function test_import_typeof() {
+  declare const x: TypeofOne;
+  let y = x;
+  y as 1; // okay - the literal type of an annotation is not generalized
+  y as 2; // error 1 ~> 2
+  const o = {f: x};
+  o as {f: 1}; // okay
+}
