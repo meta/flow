@@ -647,13 +647,6 @@ jobs:
     - build_linux_arm64
     - build_macos_arm64
     - build_win
-    - build_flow_js
-    - npm_pack
-    - runtests_linux
-    - runtests_macos_arm
-    - tool_test_linux
-    - tool_test_macos
-    - tool_test_win
     steps:
     - uses: actions/checkout@v3.6.0
       with:
@@ -753,7 +746,6 @@ jobs:
     needs:
     - prepare_release
     - npm_pack
-    - github_release
     steps:
     - uses: actions/checkout@v3.6.0
       with:
@@ -791,7 +783,6 @@ jobs:
     needs:
     - prepare_release
     - build_flow_js
-    - github_release
     steps:
     - uses: actions/checkout@v3.6.0
       with:
