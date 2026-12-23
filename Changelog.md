@@ -1,3 +1,24 @@
+### 0.352.0
+
+Likely to cause new Flow errors:
+* Flow will stop parsing legacy flow syntax (e.g. %checks, legacy cast syntax etc) for type checking. For now, `flow-parser` package still parses them, but parsing support in these packages will eventually be removed.
+* Error messages name aliases of `typeof` types, and a value whose type contains the `typeof` of itself is reported as a recursive definition
+
+New Features:
+* Enforce `package.json#exports` for package subpaths in Haste and Node resolution.
+* Object literal methods, getters, and setters can now reference `this` by default, with receiver requirements preserved on method extraction.
+* Support Flow-specific JSDoc `@opaque` tag in `@check-jsdoc` files.
+
+Notable bug fixes:
+* Fix indexed access on interfaces inheriting through an ancestor with a non-matching indexer
+* Infer generic type parameters through interfaces extending utility types (`Omit`, `Pick`, `Partial`, `Readonly`) or object types
+* Fix internal errors on definitions that depend on each other
+* Constants in an `as const` object keep their literal types when the object is passed to a generic function
+* Stop flow-eslint from treating Flow TypePredicate parameterName as an unresolved type reference
+
+Library Definitions:
+* Use top-level `export = React` and `export as namespace React` in `lib/react.js`
+
 ### 0.351.0
 
 Likely to cause new Flow errors:
