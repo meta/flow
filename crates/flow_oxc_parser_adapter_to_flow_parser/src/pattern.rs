@@ -28,7 +28,12 @@ impl<'a> Converter<'a> {
         annot: Option<&oxc::TSTypeAnnotation<'_>>,
         optional: bool,
     ) -> pattern::Pattern<Loc, Loc> {
-        let loc = self.spans.loc(pat.span());
+        let end = annot
+            .map_or(pat.span().end, |a| a.span.end)
+            .max(pat.span().start);
+        let loc = self
+            .spans
+            .loc(flow_oxc_span::Span::new(pat.span().start, end));
         let annot_or_hint = self.convert_type_annotation_or_hint(annot, pat.span().end);
         match pat {
             oxc::BindingPattern::BindingIdentifier(id) => pattern::Pattern::Identifier {

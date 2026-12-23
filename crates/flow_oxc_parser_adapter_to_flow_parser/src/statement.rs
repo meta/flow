@@ -541,6 +541,16 @@ impl<'a> Converter<'a> {
             .iter()
             .filter_map(|el| self.convert_ambient_class_element(el))
             .collect();
+        let separator = c.body.body.iter().find_map(|el| {
+            let slice = self.spans.slice(el.span()).trim_end();
+            if slice.ends_with(',') {
+                Some(types::object::Separator::Comma)
+            } else if slice.ends_with(';') {
+                Some(types::object::Separator::Semicolon)
+            } else {
+                None
+            }
+        });
         stmt::Statement::new(stmt::StatementInner::DeclareClass {
             loc,
             inner: Arc::new(stmt::DeclareClass {
@@ -555,7 +565,7 @@ impl<'a> Converter<'a> {
                         exact: false,
                         inexact: false,
                         properties,
-                        separator: None,
+                        separator,
                         comments: None,
                     },
                 ),

@@ -441,11 +441,33 @@ impl<'a> Converter<'a> {
                 },
             })
             .collect();
+        let trailing_comma = match arr.elements.last() {
+            None | Some(oxc::ArrayExpressionElement::Elision(_)) => false,
+            Some(last) => {
+                let mut pos = last.span().end;
+                let end = arr.span.end.saturating_sub(1);
+                let source = self.spans.source_text();
+                // `preserve_parens: false` drops outer parens from `last.span()`,
+                // so skip closing `)` tokens before checking for a trailing comma.
+                loop {
+                    pos = crate::span::skip_ws_and_comments(source, pos);
+                    if pos >= end {
+                        break false;
+                    }
+                    let byte = source.as_bytes().get(pos as usize);
+                    if byte == Some(&b')') {
+                        pos += 1;
+                    } else {
+                        break byte == Some(&b',');
+                    }
+                }
+            }
+        };
         expr::ExpressionInner::Array {
             loc,
             inner: Arc::new(expr::Array {
                 elements,
-                trailing_comma: false,
+                trailing_comma,
                 comments: None,
             }),
         }
@@ -637,11 +659,7 @@ impl<'a> Converter<'a> {
         if !optional && let oxc::Expression::TSNonNullExpression(nn) = e {
             let (inner, inner_has_optional) = self.convert_expr_in_chain(&nn.expression);
             if inner_has_optional {
-                return (
-                    inner,
-                    true,
-                    Some(self.spans.point_loc(nn.span.end.saturating_sub(1))),
-                );
+                return (inner, true, Some(self.spans.loc(nn.span)));
             }
             let loc = self.spans.loc(nn.span);
             let unary = expr::Expression::new(expr::ExpressionInner::Unary {

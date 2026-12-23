@@ -1295,11 +1295,21 @@ impl<'a> Converter<'a> {
             .iter()
             .map(|sig| self.convert_ts_signature(sig))
             .collect();
+        let separator = members.iter().find_map(|sig| {
+            let slice = self.spans.slice(sig.span()).trim_end();
+            if slice.ends_with(',') {
+                Some(types::object::Separator::Comma)
+            } else if slice.ends_with(';') {
+                Some(types::object::Separator::Semicolon)
+            } else {
+                None
+            }
+        });
         types::Object {
             exact,
             inexact,
             properties,
-            separator: None,
+            separator,
             comments: None,
         }
     }
@@ -1628,7 +1638,37 @@ impl<'a> Converter<'a> {
         &self,
         mapped: &oxc::TSMappedType<'_>,
     ) -> types::object::MappedType<Loc, Loc> {
-        let loc = self.spans.loc(mapped.span);
+        let source = self.spans.source_text();
+        let bytes = source.as_bytes();
+        let inner_base = if bytes.get(mapped.span.start as usize) == Some(&b'{') {
+            mapped.span.start.saturating_add(1)
+        } else {
+            mapped.span.start
+        };
+        let inner_limit = if mapped.span.end > inner_base
+            && bytes.get((mapped.span.end - 1) as usize) == Some(&b'}')
+        {
+            mapped.span.end - 1
+        } else {
+            mapped.span.end.max(inner_base)
+        };
+        let inner = source
+            .get(inner_base as usize..inner_limit as usize)
+            .unwrap_or("");
+        let after_open = skip_ws_and_comments(inner);
+        let prop_start = inner_base + (inner.len() - after_open.len()) as u32;
+        let prop_end = mapped.type_annotation.as_ref().map_or_else(
+            || {
+                let trimmed_len = inner
+                    .trim_end_matches(|c: char| c.is_whitespace() || c == ';' || c == ',')
+                    .len();
+                inner_base + trimmed_len as u32
+            },
+            |t| t.span().end,
+        );
+        let loc = self
+            .spans
+            .loc(Span::new(prop_start, prop_end.max(prop_start)));
         let key_loc = self.spans.loc(mapped.key.span);
         let key_tparam = types::TypeParam {
             loc: key_loc.dupe(),
@@ -1648,11 +1688,34 @@ impl<'a> Converter<'a> {
             },
             |t| self.convert_type(t),
         );
+        let readonly_loc_after = |start_offset: u32, skip_sign: bool| -> Loc {
+            let rest = source.get(start_offset as usize..).unwrap_or("");
+            let after_sign = if skip_sign {
+                rest.strip_prefix(['+', '-']).unwrap_or(rest)
+            } else {
+                rest
+            };
+            let after_ws = skip_ws_and_comments(after_sign);
+            let kw_start = start_offset + (rest.len() - after_ws.len()) as u32;
+            let kw_len = if after_ws.starts_with("readonly") {
+                "readonly".len() as u32
+            } else {
+                0
+            };
+            self.spans.loc(Span::new(kw_start, kw_start + kw_len))
+        };
         let (variance, variance_op) = if mapped.writeonly {
+            let (kind, kw_len) = if after_open.starts_with("writeonly") {
+                (ast::VarianceKind::Writeonly, "writeonly".len() as u32)
+            } else if after_open.starts_with('-') {
+                (ast::VarianceKind::Minus, 1)
+            } else {
+                (ast::VarianceKind::Writeonly, 0)
+            };
             (
                 Some(ast::Variance {
-                    loc: self.spans.point_loc(mapped.span.start),
-                    kind: ast::VarianceKind::Minus,
+                    loc: self.spans.loc(Span::new(prop_start, prop_start + kw_len)),
+                    kind,
                     comments: None,
                 }),
                 None,
@@ -1662,7 +1725,7 @@ impl<'a> Converter<'a> {
                 None => (None, None),
                 Some(oxc::TSMappedTypeModifierOperator::True) => (
                     Some(ast::Variance {
-                        loc: self.spans.point_loc(mapped.span.start),
+                        loc: readonly_loc_after(prop_start, false),
                         kind: ast::VarianceKind::Readonly,
                         comments: None,
                     }),
@@ -1670,7 +1733,7 @@ impl<'a> Converter<'a> {
                 ),
                 Some(oxc::TSMappedTypeModifierOperator::Plus) => (
                     Some(ast::Variance {
-                        loc: self.spans.point_loc(mapped.span.start),
+                        loc: readonly_loc_after(prop_start, true),
                         kind: ast::VarianceKind::Readonly,
                         comments: None,
                     }),
@@ -1678,7 +1741,7 @@ impl<'a> Converter<'a> {
                 ),
                 Some(oxc::TSMappedTypeModifierOperator::Minus) => (
                     Some(ast::Variance {
-                        loc: self.spans.point_loc(mapped.span.start),
+                        loc: readonly_loc_after(prop_start, true),
                         kind: ast::VarianceKind::Readonly,
                         comments: None,
                     }),
@@ -1744,42 +1807,34 @@ impl<'a> Converter<'a> {
             .unwrap_or("");
         let trimmed = skip_leading_modifiers(rest);
         let variance_offset = offset + (rest.len() - trimmed.len()) as u32;
-        let kind = if readonly {
+        let (kind, len) = if readonly {
             if trimmed.starts_with('+') {
-                ast::VarianceKind::Plus
+                (ast::VarianceKind::Plus, 1)
+            } else if trimmed.starts_with("readonly") {
+                (ast::VarianceKind::Readonly, "readonly".len() as u32)
             } else {
-                ast::VarianceKind::Readonly
+                (ast::VarianceKind::Readonly, 0)
             }
         } else if trimmed.starts_with('-') {
-            ast::VarianceKind::Minus
+            (ast::VarianceKind::Minus, 1)
+        } else if trimmed.starts_with("writeonly") {
+            (ast::VarianceKind::Writeonly, "writeonly".len() as u32)
         } else {
-            ast::VarianceKind::Writeonly
+            (ast::VarianceKind::Writeonly, 0)
         };
         Some(ast::Variance {
-            loc: self.spans.point_loc(variance_offset),
+            loc: self
+                .spans
+                .loc(Span::new(variance_offset, variance_offset + len)),
             kind,
             comments: self.leading_comments_for(variance_offset),
         })
     }
 }
 
-fn skip_ws_and_comments(mut s: &str) -> &str {
-    loop {
-        s = s.trim_start();
-        if let Some(after) = s.strip_prefix("/*") {
-            match after.find("*/") {
-                Some(end) => s = &after[end + 2..],
-                None => return "",
-            }
-        } else if let Some(after) = s.strip_prefix("//") {
-            match after.find('\n') {
-                Some(end) => s = &after[end + 1..],
-                None => return "",
-            }
-        } else {
-            return s;
-        }
-    }
+fn skip_ws_and_comments(s: &str) -> &str {
+    let offset = crate::span::skip_ws_and_comments(s, 0) as usize;
+    s.get(offset..).unwrap_or("")
 }
 
 fn skip_leading_modifiers(mut s: &str) -> &str {

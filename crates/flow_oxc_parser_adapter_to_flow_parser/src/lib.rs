@@ -33,6 +33,7 @@ use flow_oxc_parser::FlowCommentSyntaxMode;
 use flow_oxc_parser::ParseOptions as OxcParseOptions;
 use flow_oxc_parser::Parser;
 use flow_oxc_span::SourceType;
+use flow_oxc_span::Span;
 use flow_parser::CommentSyntaxMode;
 use flow_parser::ParseOptions;
 use flow_parser::ast;
@@ -293,8 +294,13 @@ impl<'a> Converter<'a> {
             .as_ref()
             .map(|hb| literal::convert_hashbang(&self.spans, hb));
         let all_comments = comment::convert_comments(&self.spans, &program.comments);
+        let program_span = if program.span.end == 0 && !self.spans.source_text().is_empty() {
+            Span::new(0, self.spans.source_text().len() as u32)
+        } else {
+            program.span
+        };
         ast::Program {
-            loc: self.spans.loc(program.span),
+            loc: self.spans.loc(program_span),
             statements: Arc::from(statements),
             interpreter,
             comments: program_comments,
@@ -1031,6 +1037,293 @@ class Decorated {
             den.comments
                 .as_ref()
                 .is_some_and(|s| s.leading.iter().any(|c| c.text.contains("doc for C")))
+        );
+    }
+
+    #[test]
+    fn ast_and_location_parity_fixes() {
+        // 1. AssertNonnull carries the full non-null expression span (not a 0-width point).
+        let (prog, errs) = parse_program_file(None, test_file("a.js"), Ok("foo?.bar!.baz;"));
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::Expression { inner, .. } = prog.statements[0].deref()
+        else {
+            panic!("expected expression statement");
+        };
+        let ast::expression::ExpressionInner::OptionalMember { inner: opt_m, .. } =
+            inner.expression.deref()
+        else {
+            panic!("expected OptionalMember");
+        };
+        let ast::expression::OptionalMemberKind::AssertNonnull { assertion_loc } = &opt_m.optional
+        else {
+            panic!("expected AssertNonnull");
+        };
+        assert_eq!(assertion_loc.start, Position { line: 1, column: 0 });
+        assert_eq!(assertion_loc.end, Position { line: 1, column: 9 });
+
+        // 2. ArrayExpression.trailing_comma handles `[1,]`, `[1,,]`, parens, and CR/LS comments.
+        for (src, expected) in [
+            ("[1,];", true),
+            ("[1,,];", false),
+            ("[];", false),
+            ("[(1),];", true),
+            ("[((1)),];", true),
+            ("[(1)];", false),
+            ("[1 // c\r,];", true),
+            ("[1 // c\u{2028},];", true),
+        ] {
+            let (prog, errs) = parse_program_file(None, test_file("a.js"), Ok(src));
+            assert!(errs.is_empty(), "{src}: {errs:?}");
+            let ast::statement::StatementInner::Expression { inner, .. } =
+                prog.statements[0].deref()
+            else {
+                panic!("expected ExpressionStatement");
+            };
+            let ast::expression::ExpressionInner::Array { inner: arr, .. } =
+                inner.expression.deref()
+            else {
+                panic!("expected Array");
+            };
+            assert_eq!(arr.trailing_comma, expected, "{src}");
+        }
+
+        // 3. Fatal parse error still yields full-source `Program.loc`.
+        let (bad_prog, bad_errs) =
+            parse_program_file(None, test_file("bad.js"), Ok(" const = ; \n"));
+        assert!(!bad_errs.is_empty());
+        assert_eq!(bad_prog.loc.start, Position { line: 1, column: 0 });
+        assert_eq!(bad_prog.loc.end, Position { line: 2, column: 0 });
+
+        // 4. BindingPattern loc extends through its type annotation.
+        let (pat_prog, errs) =
+            parse_program_file(None, test_file("a.js"), Ok("const x: number = 1;"));
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::VariableDeclaration { inner: vd, .. } =
+            pat_prog.statements[0].deref()
+        else {
+            panic!("expected VariableDeclaration");
+        };
+        assert_eq!(
+            vd.declarations[0].id.loc().start,
+            Position { line: 1, column: 6 }
+        );
+        assert_eq!(
+            vd.declarations[0].id.loc().end,
+            Position {
+                line: 1,
+                column: 15
+            }
+        );
+
+        // 5. Decorated class field & parameter property variance span & kind skip decorators.
+        let dec_ts = "class C { @dec readonly x: number; constructor(@dec readonly z: number) {} }";
+        let (prog, errs) = parse_program_file(None, test_file("a.ts"), Ok(dec_ts));
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::ClassDeclaration { inner: cls, .. } =
+            prog.statements[0].deref()
+        else {
+            panic!("expected ClassDeclaration");
+        };
+        let ast::class::BodyElement::Property(prop_x) = &cls.body.body[0] else {
+            panic!("expected Property x");
+        };
+        let var_x = prop_x.variance.as_ref().expect("expected variance on x");
+        assert_eq!(var_x.kind, ast::VarianceKind::Readonly);
+        assert_eq!(
+            var_x.loc.start,
+            Position {
+                line: 1,
+                column: 15
+            }
+        );
+        assert_eq!(
+            var_x.loc.end,
+            Position {
+                line: 1,
+                column: 23
+            }
+        );
+        let ast::class::BodyElement::Method(ctor) = &cls.body.body[1] else {
+            panic!("expected constructor Method");
+        };
+        let ast::function::Param::ParamProperty {
+            property: prop_z, ..
+        } = &ctor.value.1.params.params[0]
+        else {
+            panic!("expected ParamProperty z");
+        };
+        let var_z = prop_z.variance.as_ref().expect("expected variance on z");
+        assert_eq!(var_z.kind, ast::VarianceKind::Readonly);
+        assert_eq!(
+            var_z.loc.start,
+            Position {
+                line: 1,
+                column: 52
+            }
+        );
+        assert_eq!(
+            var_z.loc.end,
+            Position {
+                line: 1,
+                column: 60
+            }
+        );
+        let dec_flow = "class C { @dec writeonly y: number; }\ntype Obj = { readonly a: number, writeonly b: string };";
+        let (flow_cls_prog, errs) = parse_program_file(None, test_file("a.js"), Ok(dec_flow));
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::ClassDeclaration {
+            inner: flow_cls, ..
+        } = flow_cls_prog.statements[0].deref()
+        else {
+            panic!("expected Flow ClassDeclaration");
+        };
+        let ast::class::BodyElement::Property(prop_y) = &flow_cls.body.body[0] else {
+            panic!("expected Property y");
+        };
+        let var_y = prop_y.variance.as_ref().expect("expected variance on y");
+        assert_eq!(var_y.kind, ast::VarianceKind::Writeonly);
+        assert_eq!(
+            var_y.loc.start,
+            Position {
+                line: 1,
+                column: 15
+            }
+        );
+        assert_eq!(
+            var_y.loc.end,
+            Position {
+                line: 1,
+                column: 24
+            }
+        );
+        let ast::statement::StatementInner::TypeAlias { inner: obj_ta, .. } =
+            flow_cls_prog.statements[1].deref()
+        else {
+            panic!("expected TypeAlias Obj");
+        };
+        let ast::types::TypeInner::Object { inner: obj_t, .. } = obj_ta.right.deref() else {
+            panic!("expected Object Obj");
+        };
+        let ast::types::object::Property::NormalProperty(prop_a) = &obj_t.properties[0] else {
+            panic!("expected NormalProperty a");
+        };
+        let var_a = prop_a.variance.as_ref().expect("expected variance on a");
+        assert_eq!(var_a.kind, ast::VarianceKind::Readonly);
+        assert_eq!(
+            var_a.loc.start,
+            Position {
+                line: 2,
+                column: 13
+            }
+        );
+        assert_eq!(
+            var_a.loc.end,
+            Position {
+                line: 2,
+                column: 21
+            }
+        );
+
+        // 6. Mapped type inner loc, `writeonly` kind, `+readonly` keyword span, and UTF-8 EOF safety.
+        let (wo_prog, errs) = parse_program_file(
+            None,
+            test_file("a.js"),
+            Ok(
+                "type M<O> = { writeonly [K in keyof O]: O[K] };\ntype R<O> = { +readonly [K in keyof O]: O[K] };",
+            ),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::TypeAlias { inner: ta, .. } =
+            wo_prog.statements[0].deref()
+        else {
+            panic!("expected TypeAlias");
+        };
+        let ast::types::TypeInner::Object { inner: obj, .. } = ta.right.deref() else {
+            panic!("expected Object");
+        };
+        let ast::types::object::Property::MappedType(mt) = &obj.properties[0] else {
+            panic!("expected MappedType");
+        };
+        assert_eq!(
+            mt.loc.start,
+            Position {
+                line: 1,
+                column: 14
+            }
+        );
+        assert_eq!(
+            mt.loc.end,
+            Position {
+                line: 1,
+                column: 44
+            }
+        );
+        let wo_var = mt.variance.as_ref().expect("expected writeonly variance");
+        assert_eq!(wo_var.kind, ast::VarianceKind::Writeonly);
+        assert_eq!(
+            wo_var.loc.end,
+            Position {
+                line: 1,
+                column: 23
+            }
+        );
+        let ast::statement::StatementInner::TypeAlias { inner: ta_r, .. } =
+            wo_prog.statements[1].deref()
+        else {
+            panic!("expected TypeAlias R");
+        };
+        let ast::types::TypeInner::Object { inner: obj_r, .. } = ta_r.right.deref() else {
+            panic!("expected Object R");
+        };
+        let ast::types::object::Property::MappedType(mt_r) = &obj_r.properties[0] else {
+            panic!("expected MappedType R");
+        };
+        let ro_var = mt_r.variance.as_ref().expect("expected readonly variance");
+        assert_eq!(ro_var.kind, ast::VarianceKind::Readonly);
+        assert_eq!(
+            ro_var.loc.start,
+            Position {
+                line: 2,
+                column: 15
+            }
+        );
+        assert_eq!(
+            ro_var.loc.end,
+            Position {
+                line: 2,
+                column: 23
+            }
+        );
+        let (_, _) = parse_program_file(
+            None,
+            test_file("bad.js"),
+            Ok("type M<O> = { readonly [K in keyof O]: '😀"),
+        );
+
+        // 7. `Object.separator` captures `,` and `;` on object types and `declare class` bodies.
+        let (sep_prog, errs) = parse_program_file(
+            None,
+            test_file("a.js"),
+            Ok("type A = { a: number, b: string };\ndeclare class C { x: number; }"),
+        );
+        assert!(errs.is_empty(), "{errs:?}");
+        let ast::statement::StatementInner::TypeAlias { inner: ta_a, .. } =
+            sep_prog.statements[0].deref()
+        else {
+            panic!("expected TypeAlias A");
+        };
+        let ast::types::TypeInner::Object { inner: obj_a, .. } = ta_a.right.deref() else {
+            panic!("expected Object A");
+        };
+        assert_eq!(obj_a.separator, Some(ast::types::object::Separator::Comma));
+        let ast::statement::StatementInner::DeclareClass { inner: dc, .. } =
+            sep_prog.statements[1].deref()
+        else {
+            panic!("expected DeclareClass C");
+        };
+        assert_eq!(
+            dc.body.1.separator,
+            Some(ast::types::object::Separator::Semicolon)
         );
     }
 }
