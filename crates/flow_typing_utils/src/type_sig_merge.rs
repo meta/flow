@@ -4126,13 +4126,8 @@ fn merge_annot<'cx>(
                 ObjAnnotProto::ObjAnnotExplicitProto(deref!((proto_loc, t))) => {
                     let proto_reason = reason::mk_reason(None, proto_loc.dupe());
                     let proto_t = merge_impl(env, cx, file, t, false, false);
-                    let proto = type_annotation_cons_gen::obj_test_proto(
-                        cx,
-                        proto_reason.dupe(),
-                        proto_t,
-                        false,
-                    );
-                    let proto = type_util::typeof_annotation(proto_reason, proto, None);
+                    let proto =
+                        type_annotation_cons_gen::obj_test_proto(cx, proto_reason, proto_t, false);
                     let t = mk_object(cx, None, proto);
                     ignore_literal_indexer_keys(t)
                 }
@@ -4886,9 +4881,7 @@ fn merge_object_lit<'cx>(
         Some((proto_loc, t)) => {
             let proto_reason = reason::mk_reason(None, proto_loc.dupe());
             let proto_t = merge_impl(env, cx, file, t, false, false);
-            let proto =
-                type_annotation_cons_gen::obj_test_proto(cx, proto_reason.dupe(), proto_t, false);
-            type_util::typeof_annotation(proto_reason, proto, None)
+            type_annotation_cons_gen::obj_test_proto(cx, proto_reason, proto_t, false)
         }
     };
     let (result_cell, props_env) = if cx.object_this() && obj_props_use_this(props) {

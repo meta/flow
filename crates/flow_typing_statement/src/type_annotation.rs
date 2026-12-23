@@ -4966,13 +4966,9 @@ fn convert_object<'a>(
                     if name.as_str() == "__proto__" && !(method || optional) && variance.is_none() {
                         let reason = reason::mk_reason(None, value.loc().dupe());
                         let proto = flow_typing_utils::type_annotation_cons_gen::obj_test_proto(
-                            cx,
-                            reason.dupe(),
-                            t,
-                            true,
+                            cx, reason, t, true,
                         );
-                        let typeof_annot = type_util::typeof_annotation(reason, proto.dupe(), None);
-                        if let Err(err) = acc.add_proto(typeof_annot) {
+                        if let Err(err) = acc.add_proto(proto.dupe()) {
                             flow_js_utils::add_output_non_speculating(
                                 cx,
                                 ErrorMessage::EUnsupportedSyntax(Box::new((key_loc.dupe(), err))),
