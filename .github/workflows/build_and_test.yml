@@ -1,6 +1,17 @@
 name: build_and_test
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Cut an OSS release (only allowed when run from main)'
+        type: boolean
+        required: false
+        default: false
+      commit:
+        description: 'Optional full 40-char commit SHA on main to release (defaults to HEAD of main)'
+        type: string
+        required: false
+        default: ''
   pull_request:
   push:
     branches:
@@ -8,13 +19,70 @@ on:
       - v*
     tags:
       - v*
+permissions:
+  contents: read
 env:
   NODE_VERSION: "24.14.1"
   NPM_VERSION: "11.11.0"
   RUST_TOOLCHAIN: "1.100.0"
 jobs:
+  prepare_release:
+    runs-on: ubuntu-22.04
+    outputs:
+      is_release: ${{ steps.resolve_release.outputs.is_release || steps.resolve_non_release.outputs.is_release }}
+      checkout_ref: ${{ steps.resolve_release.outputs.checkout_ref || steps.resolve_non_release.outputs.checkout_ref }}
+      tag: ${{ steps.resolve_release.outputs.tag || steps.resolve_non_release.outputs.tag }}
+      sha: ${{ steps.resolve_release.outputs.sha || steps.resolve_non_release.outputs.sha }}
+      is_prerelease: ${{ steps.resolve_release.outputs.is_prerelease || steps.resolve_non_release.outputs.is_prerelease }}
+    steps:
+    - name: Reject non-main workflow_dispatch releases
+      if: github.event_name == 'workflow_dispatch' && inputs.release == true && github.ref != 'refs/heads/main'
+      run: |
+        echo "Error: workflow_dispatch releases are only allowed from refs/heads/main (got ${GITHUB_REF})" >&2
+        exit 1
+    - name: Checkout repository for release validation
+      if: >-
+        (github.event_name == 'workflow_dispatch' && inputs.release == true && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+      uses: actions/checkout@v3.6.0
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Resolve and validate release target
+      id: resolve_release
+      if: >-
+        (github.event_name == 'workflow_dispatch' && inputs.release == true && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        INPUT_RELEASE: ${{ inputs.release }}
+        INPUT_COMMIT: ${{ inputs.commit }}
+      run: bash .github/scripts/prepare_release.sh
+    - name: Resolve non-release run
+      id: resolve_non_release
+      if: >-
+        !((github.event_name == 'workflow_dispatch' && inputs.release == true && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        INPUT_COMMIT: ${{ inputs.commit }}
+      run: |
+        set -euo pipefail
+        if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$INPUT_COMMIT" ]]; then
+          echo "Error: 'commit' input is only allowed when 'release' is true" >&2
+          exit 1
+        fi
+        {
+          echo "is_release=false"
+          echo "checkout_ref="
+          echo "tag="
+          echo "sha="
+          echo "is_prerelease=false"
+        } >> "$GITHUB_OUTPUT"
   build_and_test:
     runs-on: ubuntu-22.04
+    needs:
+    - prepare_release
     env:
       CARGO_INCREMENTAL: 0
       CARGO_TERM_COLOR: always
@@ -22,6 +90,9 @@ jobs:
       RUST_MIN_STACK: 5242880
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - name: Install Rust
       uses: dtolnay/rust-toolchain@nightly
       with:
@@ -56,6 +127,8 @@ jobs:
         path: dist/flow-linux64.zip
   build_linux_arm64:
     runs-on: 4-core-ubuntu-arm
+    needs:
+    - prepare_release
     env:
       CARGO_INCREMENTAL: 0
       CARGO_TERM_COLOR: always
@@ -63,6 +136,9 @@ jobs:
       RUST_MIN_STACK: 5242880
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - name: Install Rust
       uses: dtolnay/rust-toolchain@nightly
       with:
@@ -94,6 +170,8 @@ jobs:
         path: dist/flow-linux64-arm64.zip
   build_macos_arm64:
     runs-on: macos-15
+    needs:
+    - prepare_release
     env:
       CARGO_INCREMENTAL: 0
       CARGO_TERM_COLOR: always
@@ -101,6 +179,9 @@ jobs:
       RUST_MIN_STACK: 5242880
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - uses: maxim-lobanov/setup-xcode@v1.6.0
       with:
         xcode-version: '16.4.0'
@@ -134,6 +215,8 @@ jobs:
         path: dist/flow-osx-arm64.zip
   build_win:
     runs-on: windows-2022
+    needs:
+    - prepare_release
     env:
       CARGO_INCREMENTAL: 0
       CARGO_TERM_COLOR: always
@@ -141,6 +224,9 @@ jobs:
       RUST_MIN_STACK: 5242880
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - name: Install Rust
       uses: dtolnay/rust-toolchain@nightly
       with:
@@ -174,6 +260,8 @@ jobs:
         path: dist/flow-win64.zip
   build_js:
     runs-on: ubuntu-22.04
+    needs:
+    - prepare_release
     env:
       YARN_VERSION: 1.22.21
       EMSDK_VERSION: 3.1.44
@@ -185,6 +273,9 @@ jobs:
       RUST_MIN_STACK: 5242880
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - name: Install Node
       uses: actions/setup-node@v4.4.0
       with:
@@ -260,6 +351,8 @@ jobs:
         path: ${{ runner.temp }}/build_js_packages
   build_flow_js:
     runs-on: ubuntu-22.04
+    needs:
+    - prepare_release
     env:
       CARGO_INCREMENTAL: 0
       CARGO_TERM_COLOR: always
@@ -267,6 +360,9 @@ jobs:
       RUST_MIN_STACK: 5242880
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - name: Install Rust
       uses: dtolnay/rust-toolchain@nightly
       with:
@@ -293,11 +389,15 @@ jobs:
   runtests_linux:
     runs-on: ubuntu-22.04
     needs:
+    - prepare_release
     - build_and_test
     env:
       FLOW_RUNTESTS_PARALLELISM: 8
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_and_test_rust_port_bin
@@ -308,6 +408,7 @@ jobs:
   runtests_macos_arm:
     runs-on: macos-15
     needs:
+    - prepare_release
     - build_macos_arm64
     env:
       FLOW_RUNTESTS_PARALLELISM: 8
@@ -316,6 +417,9 @@ jobs:
       with:
         xcode-version: '16.4.0'
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_rust_port_macos_arm64_bin
@@ -326,9 +430,13 @@ jobs:
   tool_test_linux:
     runs-on: ubuntu-22.04
     needs:
+    - prepare_release
     - build_and_test
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_and_test_rust_port_bin
@@ -341,12 +449,16 @@ jobs:
   tool_test_macos:
     runs-on: macos-15
     needs:
+    - prepare_release
     - build_macos_arm64
     steps:
     - uses: maxim-lobanov/setup-xcode@v1.6.0
       with:
         xcode-version: '16.4.0'
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_rust_port_macos_arm64_bin
@@ -359,9 +471,13 @@ jobs:
   tool_test_win:
     runs-on: windows-2022
     needs:
+    - prepare_release
     - build_win
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_rust_port_win_bin
@@ -379,9 +495,13 @@ jobs:
   npm_pack:
     runs-on: ubuntu-22.04
     needs:
+    - prepare_release
     - build_js
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.checkout_ref }}
+        persist-credentials: false
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_js_packages
@@ -451,7 +571,7 @@ jobs:
           dist/npm-flow-remove-types.tgz
           dist/npm-flow-upgrade.tgz
   website_deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       pages: write
@@ -473,6 +593,7 @@ jobs:
         # last-touched commit for each doc page; the default shallow clone
         # only sees HEAD and makes every page show the deploy date.
         fetch-depth: 0
+        persist-credentials: false
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_and_test_rust_port_bin
@@ -506,76 +627,103 @@ jobs:
       id: deployment
       uses: actions/deploy-pages@v4
   # Deploy jobs
-  github_upload:
-    if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
+  github_release:
+    if: >-
+      needs.prepare_release.outputs.is_release == 'true' &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.release == true && github.ref == 'refs/heads/main')
+      )
+    environment: npm-publish
     permissions:
       contents: write
     runs-on: ubuntu-22.04
-    env:
-      GITHUB_TOKEN: ${{ github.token }}
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
     needs:
+    - prepare_release
     - build_and_test
     - build_linux_arm64
     - build_macos_arm64
     - build_win
+    - build_flow_js
+    - npm_pack
+    - runtests_linux
+    - runtests_macos_arm
+    - tool_test_linux
+    - tool_test_macos
+    - tool_test_win
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        fetch-depth: 0
+        persist-credentials: false
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_and_test_rust_port_dist
         path: dist
-    - name: Upload Linux binary (x86_64)
-      run: .circleci/github_upload.sh dist/flow-linux64.zip "flow-linux64-${{ github.ref_name }}.zip"
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_rust_port_linux_arm64_dist
         path: dist
-    - name: Upload Linux binary (arm64)
-      run: .circleci/github_upload.sh dist/flow-linux64-arm64.zip "flow-linux-arm64-${{ github.ref_name }}.zip"
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_rust_port_macos_arm64_dist
         path: dist
-    - name: Upload Mac binary (arm64)
-      run: .circleci/github_upload.sh dist/flow-osx-arm64.zip "flow-osx-arm64-${{ github.ref_name }}.zip"
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_rust_port_win_dist
         path: dist
-    - name: Upload Windows binary
-      run: .circleci/github_upload.sh dist/flow-win64.zip "flow-win64-${{ github.ref_name }}.zip"
-  github_release_finalize:
-    if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
-    permissions:
-      contents: write
-    runs-on: ubuntu-22.04
-    needs:
-    - github_upload
-    steps:
-    - uses: actions/checkout@v3.6.0
-    - uses: meta/dotslash-publish-release@v1
+    - name: Create or update pre-release with binary assets and notes
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        config: .github/dotslash-config.json
-        tag: ${{ github.ref_name }}
-    - name: Fill release notes
+        GH_TOKEN: ${{ github.token }}
+        RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
+        RELEASE_SHA: ${{ needs.prepare_release.outputs.sha }}
+        IS_PRERELEASE: ${{ needs.prepare_release.outputs.is_prerelease }}
+      run: bash .github/scripts/publish_github_release.sh stage
+    - name: Publish DotSlash manifest
+      uses: meta/dotslash-publish-release@v1
       env:
         GITHUB_TOKEN: ${{ github.token }}
-      run: bash .github/scripts/update_github_release_notes.sh
+      with:
+        config: .github/dotslash-config.json
+        tag: ${{ needs.prepare_release.outputs.tag }}
+        include-build-metadata: false
+    - name: Finalize release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
+        RELEASE_SHA: ${{ needs.prepare_release.outputs.sha }}
+        IS_PRERELEASE: ${{ needs.prepare_release.outputs.is_prerelease }}
+      run: bash .github/scripts/publish_github_release.sh finalize
   flow_bin_deploy:
-    if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
+    if: >-
+      needs.prepare_release.outputs.is_release == 'true' &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.release == true && github.ref == 'refs/heads/main')
+      )
     environment: npm-publish
     permissions:
       contents: read
       id-token: write
     runs-on: ubuntu-22.04
     needs:
-    - github_upload
+    - prepare_release
+    - github_release
     env:
       FLOW_BIN_PRIVATE_KEY_BASE64: ${{ secrets.FLOW_BIN_PRIVATE_KEY_BASE64 }}
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.sha }}
+        persist-credentials: false
+    - uses: actions/checkout@v3.6.0
+      with:
+        path: .workflow-scripts
+        sparse-checkout: .circleci
+        persist-credentials: false
     - name: Install Node
       uses: actions/setup-node@v4.4.0
       with:
@@ -587,18 +735,30 @@ jobs:
     - name: Deploy flow-bin
       env:
         NPM_CONFIG_LOGLEVEL: verbose
-      run: .circleci/deploy_flow_bin.sh
+        RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
+        REPO_ROOT: ${{ github.workspace }}
+      run: .workflow-scripts/.circleci/deploy_flow_bin.sh
   npm_deploy:
-    if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
+    if: >-
+      needs.prepare_release.outputs.is_release == 'true' &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.release == true && github.ref == 'refs/heads/main')
+      )
     environment: npm-publish
     permissions:
       contents: read
       id-token: write
     runs-on: ubuntu-22.04
     needs:
+    - prepare_release
     - npm_pack
+    - github_release
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        sparse-checkout: .circleci
+        persist-credentials: false
     - name: Install Node
       uses: actions/setup-node@v4.4.0
       with:
@@ -614,18 +774,34 @@ jobs:
     - name: Deploy to npm
       env:
         NPM_CONFIG_LOGLEVEL: verbose
+        RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
       run: .circleci/deploy_npm.sh
   try_flow_deploy:
-    if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
+    if: >-
+      needs.prepare_release.outputs.is_release == 'true' &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.release == true && github.ref == 'refs/heads/main')
+      )
     environment: npm-publish
     permissions:
       contents: read
       id-token: write
     runs-on: ubuntu-22.04
     needs:
+    - prepare_release
     - build_flow_js
+    - github_release
     steps:
     - uses: actions/checkout@v3.6.0
+      with:
+        ref: ${{ needs.prepare_release.outputs.sha }}
+        persist-credentials: false
+    - uses: actions/checkout@v3.6.0
+      with:
+        path: .workflow-scripts
+        sparse-checkout: .circleci
+        persist-credentials: false
     - name: Install Node
       uses: actions/setup-node@v4.4.0
       with:
@@ -648,4 +824,4 @@ jobs:
     - name: Deploy to NPM
       env:
         NPM_CONFIG_LOGLEVEL: verbose
-      run: .circleci/publish_npm_package.sh ./dist/npm-try-flow-website-js.tgz
+      run: .workflow-scripts/.circleci/publish_npm_package.sh ./dist/npm-try-flow-website-js.tgz

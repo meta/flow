@@ -1,11 +1,16 @@
-#!/bin/bash -e
+#!/bin/bash
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 #
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
-# only run on tags
-if [[ "$GITHUB_REF_NAME" = "" ]]; then exit 0; fi
+set -euo pipefail
+
+TAG="${RELEASE_TAG:-${GITHUB_REF_NAME:-}}"
+if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+  echo "Error: invalid or missing release tag: '${TAG}'" >&2
+  exit 1
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PUBLISH="$SCRIPT_DIR/publish_npm_package.sh"

@@ -1,5 +1,6 @@
 VERSION ?= $(shell node -p 'require("./package.json").version')
 FLOW_VERSION := $(patsubst v%,%,$(VERSION))
+PUBLISH_SCRIPT ?= ../../.circleci/publish_npm_package.sh
 FLOW_BINS = \
 	flow-linux64-v$(FLOW_VERSION)/flow \
 	flow-linux-arm64-v$(FLOW_VERSION)/flow \
@@ -33,16 +34,16 @@ pack: build SHASUM256.txt.sign signing.pem
 
 .PHONY: publish
 publish: build test SHASUM256.txt.sign signing.pem
-	../../.circleci/publish_npm_package.sh . --tag $(if $(findstring -,$(FLOW_VERSION)),next,latest)
+	"$(PUBLISH_SCRIPT)" .
 
 SHASUM256.txt: $(FLOW_BINS)
 	shasum -a 256 $^ > $@
 
 get-flow = \
-	curl -O -L https://github.com/meta/flow/releases/download/v$(*F)/$(@D).zip; \
-	unzip $(@D).zip flow/$(@F); \
-	mv flow $(@D); \
-	rm $(@D).zip; \
+	curl -fsSL --retry 3 -O https://github.com/meta/flow/releases/download/v$(*F)/$(@D).zip && \
+	unzip $(@D).zip flow/$(@F) && \
+	mv flow $(@D) && \
+	rm $(@D).zip && \
 	touch $@
 
 flow-linux64-v%/flow:
