@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::HashMap;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -61,33 +62,26 @@ use crate::predicate_kit;
 use crate::type_env;
 
 // Whether a function returning `false` rules out `type_guard` for the guarded
-// parameter: under `neg_pred`, the refinement that holds when it does, nothing of
-// `type_guard` remains.
+// parameter: on every path to `neg_read`, the parameter as it is when the function
+// does, nothing of `type_guard` remains.
 fn negative_excludes_type_guard<'cx>(
     cx: &mut Context<'cx>,
     tg_reason: &Reason,
     type_guard: &Type,
-    neg_pred: Option<Predicate>,
+    neg_read: &env_api::Read<ALoc>,
 ) -> Result<Option<bool>, JobError> {
-    let type_guard_with_neg_pred = match neg_pred {
-        None => type_guard.dupe(),
-        Some(neg_pred) => {
-            let Some((filtered, _)) = predicate_kit::run_predicate_non_speculating(
-                cx,
-                type_guard,
-                &neg_pred,
-                tg_reason.loc(),
-            )?
-            else {
-                return Ok(None);
-            };
-            filtered
-                .union_opt(tg_reason.dupe())
-                .unwrap_or_else(|| default_no_lowers(tg_reason))
-        }
+    let Some(remaining) = type_env::refine_along_paths(
+        cx,
+        tg_reason,
+        type_guard,
+        &neg_read.write_locs,
+        &mut HashMap::new(),
+    )?
+    else {
+        return Ok(None);
     };
     let empty_t = flow_typing_type::type_::empty_t::at(ALoc::default());
-    FlowJs::speculative_subtyping_succeeds(cx, &type_guard_with_neg_pred, &empty_t).map(Some)
+    FlowJs::speculative_subtyping_succeeds(cx, &remaining, &empty_t).map(Some)
 }
 
 // This check to be performed after the function has been checked to ensure all
@@ -145,15 +139,14 @@ fn check_type_guard_consistency<'cx>(
                     ExpressionInner::BooleanLiteral { inner, .. } if inner.value
                 );
                 let return_loc = return_reason.loc().dupe();
-                match type_env::checked_type_guard_at_return(
+                match type_env::checked_type_guard_param_at_return(
                     cx,
                     param_reason.dupe(),
                     param_loc.dupe(),
                     return_loc,
                     pos_write_locs,
-                    neg_refi,
                 )? {
-                    Ok((t, neg_pred)) => {
+                    Ok(t) => {
                         // Positive
                         if !is_return_false_statement {
                             let use_op = UseOp::op(VirtualRootUseOp::PositiveTypeGuardConsistency(
@@ -175,7 +168,7 @@ fn check_type_guard_consistency<'cx>(
                         if !one_sided
                             && !is_return_true_statement
                             && let Some(false) =
-                                negative_excludes_type_guard(cx, tg_reason, type_guard, neg_pred)?
+                                negative_excludes_type_guard(cx, tg_reason, type_guard, neg_refi)?
                         {
                             flow_js::add_output_non_speculating(
                                 cx,
@@ -577,9 +570,8 @@ where
         if FlowJs::speculative_subtyping_succeeds(cx, &param_t, &guard_t)? || !returns_bool(cx)? {
             None
         } else {
-            let neg_pred = type_env::read_to_predicate(cx, neg_refi)?;
             let kind = if let Some(true) =
-                negative_excludes_type_guard(cx, &param_reason, &guard_t, neg_pred)?
+                negative_excludes_type_guard(cx, &param_reason, &guard_t, neg_refi)?
             {
                 TypeGuardKind::Default
             } else {

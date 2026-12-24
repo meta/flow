@@ -3795,6 +3795,38 @@ References:
                         ^^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------------- return_paths.js:19:10
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `Foo | Bar` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   return_paths.js:19:10
+   19|   return false; // error: x can be a Bar
+                ^^^^^
+
+References:
+   return_paths.js:17:56
+   17| function early_returns_error(x: Foo | Bar | Baz): x is Foo | Bar {
+                                                              ^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- return_paths.js:54:10
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `string` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   return_paths.js:54:10
+   54|   return false; // error: x can be a string when `flag` is false
+                ^^^^^
+
+References:
+   return_paths.js:48:71
+   48| function refined_on_one_path(x: string | number, flag: boolean): x is string {
+                                                                             ^^^^^^ [1]
+
+
 Error --------------------------------------------------------------------------------------------------- subst.js:10:15
 
 Cannot assign `funA(...)` to `x2` because `A` [1] is incompatible with `B` [2]. [incompatible-type]
@@ -6698,4 +6730,4 @@ References:
 
 
 
-Found 358 errors
+Found 360 errors

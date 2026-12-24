@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::HashMap;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -2030,18 +2031,52 @@ pub fn read_to_predicate<'cx>(
     }
 }
 
-pub fn checked_type_guard_at_return<'cx>(
+/// `t` refined as the variable is on the paths to `write_locs`, or `None` if a refinement ran
+/// out of depth. Paths share refinements, so `refined_at` keeps the result for each refinement
+/// of a write.
+pub fn refine_along_paths<'cx>(
     cx: &mut Context<'cx>,
-    reason: Reason,
-    param_loc: ALoc,
-    return_loc: ALoc,
-    pos_write_locs: &[WriteLoc<ALoc>],
-    neg_refi: &EnvRead<ALoc>,
-) -> Result<Result<(Type, Option<Predicate>), Vec<ALoc>>, JobError> {
-    match checked_type_guard_param_at_return(cx, reason, param_loc, return_loc, pos_write_locs)? {
-        Ok(t) => Ok(Ok((t, read_to_predicate(cx, neg_refi)?))),
-        Err(invalid_writes) => Ok(Err(invalid_writes)),
+    reason: &Reason,
+    t: &Type,
+    write_locs: &[WriteLoc<ALoc>],
+    refined_at: &mut HashMap<(i32, i32), Type>,
+) -> Result<Option<Type>, JobError> {
+    let mut paths = Vec::with_capacity(write_locs.len());
+    for write_loc in write_locs {
+        let WriteLoc::Refinement {
+            refinement_id,
+            writes,
+            write_id: Some(write_id),
+        } = write_loc
+        else {
+            return Ok(Some(t.dupe()));
+        };
+        let key = (*refinement_id, *write_id);
+        if let Some(refined) = refined_at.get(&key) {
+            paths.push(refined.dupe());
+            continue;
+        }
+        let Some(before) = refine_along_paths(cx, reason, t, writes, refined_at)? else {
+            return Ok(None);
+        };
+        let refi = find_refi(&cx.environment().var_info, *refinement_id);
+        let refined = match predicate_of_refinement(cx, &refi.kind)? {
+            None => before,
+            Some(p) => {
+                let Some((filtered, _)) =
+                    predicate_kit::run_predicate_non_speculating(cx, &before, &p, reason.loc())?
+                else {
+                    return Ok(None);
+                };
+                tvar_resolver::try_merge_types_for_resolve(cx, reason, filtered.collect_to_vec())?
+            }
+        };
+        refined_at.insert(key, refined.dupe());
+        paths.push(refined);
     }
+    Ok(Some(tvar_resolver::try_merge_types_for_resolve(
+        cx, reason, paths,
+    )?))
 }
 
 /// The type of a type guard parameter at a return point, or the locations of
