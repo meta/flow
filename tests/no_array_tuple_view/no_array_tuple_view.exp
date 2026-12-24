@@ -251,28 +251,28 @@ References:
                  ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:112:39
+Error --------------------------------------------------------------------------------------------------- test.js:115:39
 
 Cannot assign array literal to `badSpread` because array literal [1] has an unknown number of elements, so is
 incompatible with `[number, number]` [2]. [invalid-tuple-arity]
 
-   test.js:112:39
-   112|   const badSpread: [number, number] = [...arr]; // error: unknown arity
+   test.js:115:39
+   115|   const badSpread: [number, number] = [...arr]; // error: unknown arity
                                               ^^^^^^^^ [1]
 
 References:
-   test.js:112:20
-   112|   const badSpread: [number, number] = [...arr]; // error: unknown arity
+   test.js:115:20
+   115|   const badSpread: [number, number] = [...arr]; // error: unknown arity
                            ^^^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:148:5
+Error ---------------------------------------------------------------------------------------------------- test.js:151:5
 
 Cannot get `rs[1]` because `[Awaited<[Promise<string>][0]>]` [1] only has 1 element, so index 1 is out of bounds.
 [invalid-tuple-index]
 
-   test.js:148:5
-   148|     rs[1] as string; // error: [string] only has 1 element
+   test.js:151:5
+   151|     rs[1] as string; // error: [string] only has 1 element
             ^^^^^
 
 References:
@@ -281,13 +281,13 @@ References:
                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:163:29
+Error --------------------------------------------------------------------------------------------------- test.js:166:29
 
 Cannot assign array literal to `spBad` because in index `0`: `"a"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.js:163:29
-   163|   const spBad: SuperPair = ['a', 1]; // error
+   test.js:166:29
+   166|   const spBad: SuperPair = ['a', 1]; // error
                                     ^^^ [1]
 
 References:
@@ -296,13 +296,13 @@ References:
                                             ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:163:34
+Error --------------------------------------------------------------------------------------------------- test.js:166:34
 
 Cannot assign array literal to `spBad` because in index `1`: `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.js:163:34
-   163|   const spBad: SuperPair = ['a', 1]; // error
+   test.js:166:34
+   166|   const spBad: SuperPair = ['a', 1]; // error
                                          ^ [1]
 
 References:
@@ -311,209 +311,209 @@ References:
                                                     ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:174:3
+Error ---------------------------------------------------------------------------------------------------- test.js:177:3
 
 Cannot cast `m1` to `[number]` because array literal [1] has an unknown number of elements, so is incompatible with
 `[number]` [2]. [invalid-tuple-arity]
 
-   test.js:174:3
-   174|   m1 as [number]; // error
+   test.js:177:3
+   177|   m1 as [number]; // error
           ^^
 
 References:
-   test.js:170:13
-   170|     true => [1],
+   test.js:173:13
+   173|     true => [1],
                     ^^^ [1]
-   test.js:174:9
-   174|   m1 as [number]; // error
+   test.js:177:9
+   177|   m1 as [number]; // error
                 ^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:174:3
+Error ---------------------------------------------------------------------------------------------------- test.js:177:3
 
 Cannot cast `m1` to `[number]` because array literal [1] has an unknown number of elements, so is incompatible with
 `[number]` [2]. [invalid-tuple-arity]
 
-   test.js:174:3
-   174|   m1 as [number]; // error
+   test.js:177:3
+   177|   m1 as [number]; // error
           ^^
 
 References:
-   test.js:171:14
-   171|     false => [2],
+   test.js:174:14
+   174|     false => [2],
                      ^^^ [1]
-   test.js:174:9
-   174|   m1 as [number]; // error
+   test.js:177:9
+   177|   m1 as [number]; // error
                 ^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:196:5
+Error ---------------------------------------------------------------------------------------------------- test.js:199:5
 
 Cannot cast `a` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:196:5
-   196|     a as number; // error
+   test.js:199:5
+   199|     a as number; // error
             ^
 
 References:
-   test.js:190:31
-   190|   declare const pstr: Promise<string>;
+   test.js:193:31
+   193|   declare const pstr: Promise<string>;
                                       ^^^^^^ [1]
-   test.js:196:10
-   196|     a as number; // error
+   test.js:199:10
+   199|     a as number; // error
                  ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:207:9
+Error ---------------------------------------------------------------------------------------------------- test.js:210:9
 
 Cannot call `apply` with `noRest` bound to `fn` because in the second argument: `number` [1] is incompatible with
 `123` [2]. [incompatible-type]
 
-   test.js:207:9
-   207|   apply(noRest, ['hi', 456]); // error
+   test.js:210:9
+   210|   apply(noRest, ['hi', 456]); // error
                 ^^^^^^
 
 References:
-   test.js:207:24
-   207|   apply(noRest, ['hi', 456]); // error
+   test.js:210:24
+   210|   apply(noRest, ['hi', 456]); // error
                                ^^^ [1]
-   test.js:203:31
-   203|   function noRest(x: 'hi', y: 123): true {
+   test.js:206:31
+   206|   function noRest(x: 'hi', y: 123): true {
                                       ^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:212:3
+Error ---------------------------------------------------------------------------------------------------- test.js:215:3
 
 Cannot cast `frozen` to `{readonly a: Readonly<[1, "y"]>}` because in index `a[1]`: `"x"` [1] is incompatible with
 `"y"` [2]. [incompatible-type]
 
-   test.js:212:3
-   212|   frozen as {readonly a: Readonly<[1, 'y']>}; // error
+   test.js:215:3
+   215|   frozen as {readonly a: Readonly<[1, 'y']>}; // error
           ^^^^^^
 
 References:
-   test.js:210:33
-   210|   const frozen = freeze({a: [1, 'x']});
+   test.js:213:33
+   213|   const frozen = freeze({a: [1, 'x']});
                                         ^^^ [1]
-   test.js:212:39
-   212|   frozen as {readonly a: Readonly<[1, 'y']>}; // error
+   test.js:215:39
+   215|   frozen as {readonly a: Readonly<[1, 'y']>}; // error
                                               ^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:257:14
+Error --------------------------------------------------------------------------------------------------- test.js:260:14
 
 Cannot call `takesTuple` with `'a'` bound to the first parameter because `"a"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.js:257:14
-   257|   takesTuple('a', 1); // error
+   test.js:260:14
+   260|   takesTuple('a', 1); // error
                      ^^^ [1]
 
 References:
-   test.js:255:33
-   255|   function takesTuple(...args: [number, string]) {}
+   test.js:258:33
+   258|   function takesTuple(...args: [number, string]) {}
                                         ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:257:19
+Error --------------------------------------------------------------------------------------------------- test.js:260:19
 
 Cannot call `takesTuple` with `1` bound to the second parameter because `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.js:257:19
-   257|   takesTuple('a', 1); // error
+   test.js:260:19
+   260|   takesTuple('a', 1); // error
                           ^ [1]
 
 References:
-   test.js:255:41
-   255|   function takesTuple(...args: [number, string]) {}
+   test.js:258:41
+   258|   function takesTuple(...args: [number, string]) {}
                                                 ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:269:3
+Error ---------------------------------------------------------------------------------------------------- test.js:272:3
 
 Cannot cast `pr[0]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:269:3
-   269|   pr[0] as string; // error
+   test.js:272:3
+   272|   pr[0] as string; // error
           ^^^^^
 
 References:
-   test.js:266:23
-   266|   const pr = polyRest(1, 'a');
+   test.js:269:23
+   269|   const pr = polyRest(1, 'a');
                               ^ [1]
-   test.js:269:12
-   269|   pr[0] as string; // error
+   test.js:272:12
+   272|   pr[0] as string; // error
                    ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:295:19
+Error --------------------------------------------------------------------------------------------------- test.js:298:19
 
 Cannot create `TupleChildren` element because in index `children[0]`: `"a"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.js:295:19
-   295|   <TupleChildren>{'a'}{1}</TupleChildren>; // error
+   test.js:298:19
+   298|   <TupleChildren>{'a'}{1}</TupleChildren>; // error
                           ^^^ [1]
 
 References:
-   test.js:291:38
-   291|   component TupleChildren(children: [number, string]) {
+   test.js:294:38
+   294|   component TupleChildren(children: [number, string]) {
                                              ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:295:24
+Error --------------------------------------------------------------------------------------------------- test.js:298:24
 
 Cannot create `TupleChildren` element because in index `children[1]`: `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.js:295:24
-   295|   <TupleChildren>{'a'}{1}</TupleChildren>; // error
+   test.js:298:24
+   298|   <TupleChildren>{'a'}{1}</TupleChildren>; // error
                                ^ [1]
 
 References:
-   test.js:291:46
-   291|   component TupleChildren(children: [number, string]) {
+   test.js:294:46
+   294|   component TupleChildren(children: [number, string]) {
                                                      ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:312:28
+Error --------------------------------------------------------------------------------------------------- test.js:315:28
 
 Cannot create `GenericChildren` element because in property `cb` > the first parameter > index `0`: `number` [1] is
 incompatible with `string` [2]. [incompatible-type]
 
-   test.js:312:28
-   312|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
+   test.js:315:28
+   315|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
                                    ^^^^^^^^^^^^^^^^
 
 References:
-   test.js:312:29
-   312|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
+   test.js:315:29
+   315|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
                                     ^^^^^^ [1]
-   test.js:312:54
-   312|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
+   test.js:315:54
+   315|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
                                                              ^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:312:28
+Error --------------------------------------------------------------------------------------------------- test.js:315:28
 
 Cannot create `GenericChildren` element because in property `cb` > the first parameter > index `1`: `string` [1] is
 incompatible with `number` [2]. [incompatible-type]
 
-   test.js:312:28
-   312|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
+   test.js:315:28
+   315|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
                                    ^^^^^^^^^^^^^^^^
 
 References:
-   test.js:312:37
-   312|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
+   test.js:315:37
+   315|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
                                             ^^^^^^ [1]
-   test.js:312:59
-   312|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
+   test.js:315:59
+   315|   <GenericChildren cb={(x: [number, string]) => {}}>{'a'}{1}</GenericChildren>; // error
                                                                   ^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:347:62
+Error --------------------------------------------------------------------------------------------------- test.js:350:62
 
 Cannot assign array literal to `emptyInvar` because in array element: `number` [1] is not exactly the same as
 `number | string` [2]. [incompatible-type]
@@ -523,19 +523,19 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<number | string>` [4] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   test.js:347:62
-   347|   const emptyInvar: Array<number> & Array<number | string> = []; // error: array invariance
+   test.js:350:62
+   350|   const emptyInvar: Array<number> & Array<number | string> = []; // error: array invariance
                                                                      ^^ [3]
 
 References:
-   test.js:347:27
-   347|   const emptyInvar: Array<number> & Array<number | string> = []; // error: array invariance
+   test.js:350:27
+   350|   const emptyInvar: Array<number> & Array<number | string> = []; // error: array invariance
                                   ^^^^^^ [1]
-   test.js:347:43
-   347|   const emptyInvar: Array<number> & Array<number | string> = []; // error: array invariance
+   test.js:350:43
+   350|   const emptyInvar: Array<number> & Array<number | string> = []; // error: array invariance
                                                   ^^^^^^^^^^^^^^^ [2]
-   test.js:347:37
-   347|   const emptyInvar: Array<number> & Array<number | string> = []; // error: array invariance
+   test.js:350:37
+   350|   const emptyInvar: Array<number> & Array<number | string> = []; // error: array invariance
                                             ^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 

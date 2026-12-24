@@ -2941,7 +2941,12 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                             // with an inexact spread before the rest element, which was reported.
                             let tuple_view = match &rest {
                                 Some(_) if elements.is_empty() || inexact_spread => None,
-                                _ if cx.no_array_tuple_view() && !literal.is_literal() => None,
+                                _ if cx.no_array_tuple_view()
+                                    && !literal.is_literal()
+                                    && literal.is_expression() =>
+                                {
+                                    None
+                                }
                                 _ => Some(TupleView {
                                     kind: if kind == ArrayLiteralKind::RestArguments {
                                         TupleViewKind::RestArguments

@@ -94,6 +94,9 @@ import type {SuperPair} from './opaque_super';
   let ay: string = '';
   [ax, ay] = [1, 'a']; // ok
   [ax, ay] = ['a', 1]; // error
+  let fnA: (x: number) => number = x => x;
+  let fnB: (s: string) => string = s => s;
+  [fnA, fnB] = [x => x + 1, y => y.toUpperCase()]; // ok
 
   // Conditional and logical expressions preserve tuple context
   declare const cond: boolean;

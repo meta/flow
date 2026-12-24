@@ -809,14 +809,20 @@ where
     // Here errs records all errors we have seen up to this point.
     let mut errs = Vec::new();
 
-    let isolate_overload_literal_checks = env.primitive_literal_checks_id() != 0
-        && (matches!(
-            &spec,
-            CasesSpec::IntersectionCases {
-                upper: IntersectionUpper::Call(_) | IntersectionUpper::Method(_),
-                ..
-            }
-        ) || (cx.no_array_tuple_view() && matches!(&spec, CasesSpec::UnionCases { .. })));
+    let isolate_union_literal_checks = env.primitive_literal_checks_id() != 0
+        && cx.no_array_tuple_view()
+        && matches!(&spec, CasesSpec::UnionCases { .. });
+    let isolate_overload_literal_checks = isolate_union_literal_checks
+        || (env.primitive_literal_checks_id() != 0
+            && matches!(
+                &spec,
+                CasesSpec::IntersectionCases {
+                    upper: IntersectionUpper::Call(_) | IntersectionUpper::Method(_),
+                    ..
+                }
+            ));
+    let mut failed_union_literal_checks: Option<flow_aloc::ALocSet> =
+        isolate_union_literal_checks.then(flow_aloc::ALocSet::new);
 
     for (case_id, case_spec) in trials {
         let forked_env;
@@ -932,6 +938,9 @@ where
             }
             // if an error is found, then throw away this alternative...
             Some(err) => {
+                if let Some(ref mut failed) = failed_union_literal_checks {
+                    failed.extend(trial_env.take_primitive_literal_checks());
+                }
                 // Roll back the constraint cache to before this failed branch,
                 // since entries added during speculation may depend on the
                 // speculative assumption that was just disproven. That includes
@@ -950,6 +959,9 @@ where
 
     // everything failed; restore constraint cache to pre-speculation state
     cx.constraint_cache_mut().truncate_to(cc_base_level);
+    if let Some(failed) = failed_union_literal_checks {
+        env.record_primitive_literal_checks(&failed);
+    }
     // An expected-type return hint only chooses among the overloads that the arguments of a call
     // allow. When it rules out all of them, the call is resolved again with the hint as a best
     // effort, which guides inference without rejecting an overload, as in TypeScript.
