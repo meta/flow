@@ -1220,6 +1220,7 @@ fn predicate_of_refinement<'cx>(
                 index,
                 targs: _,
                 arguments: _,
+                chain_base,
             } => {
                 let func_loc = func.loc().dupe();
                 let lazy_info = {
@@ -1235,6 +1236,7 @@ fn predicate_of_refinement<'cx>(
                             Some(Predicate::new(PredicateInner::LatentP(
                                 read_pred_func_info_exn(cx, func_loc)?,
                                 index.dupe(),
+                                *chain_base,
                             )))
                         } else {
                             None
@@ -1261,7 +1263,7 @@ fn predicate_of_refinement<'cx>(
                         let info = read_pred_func_info_exn(cx, func_loc)?;
                         Some(Predicate::new(match target {
                             AssertionTarget::Parameter(index) => {
-                                PredicateInner::LatentP(info, Rc::from([*index as i32].as_slice()))
+                                PredicateInner::LatentP(info, Rc::new([*index as i32]), false)
                             }
                             AssertionTarget::Receiver => PredicateInner::LatentThisP(info),
                         }))

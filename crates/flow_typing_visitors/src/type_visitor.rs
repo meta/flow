@@ -593,7 +593,7 @@ pub fn predicate_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
         | PropIsExactlyNullP(_, _)
         | PropNonMaybeP(_, _)
         | ImpossibleP => acc,
-        LatentP(pred_info, _) | LatentThisP(pred_info) => {
+        LatentP(pred_info, ..) | LatentThisP(pred_info) => {
             let flow_typing_type::type_::PredFuncallInfo(_, _, t, targs, argts) =
                 pred_info.as_ref();
             let acc = visitor.type_(cx, Polarity::Positive, acc, t);

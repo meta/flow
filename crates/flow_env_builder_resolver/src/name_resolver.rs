@@ -9213,15 +9213,33 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         // as an argument. Variables not passed into the function are havoced if
         // the invalidation api says they can be invalidated.
         let callee_loc = callee.loc().dupe();
-        let mut key_map: BTreeMap<Lookup, (refinement_key::RefinementKey<ALoc>, Vec<i32>)> =
+        let mut key_map: BTreeMap<Lookup, (refinement_key::RefinementKey<ALoc>, Vec<i32>, bool)> =
             BTreeMap::new();
         for (index, key_opt) in refinement_keys.iter().enumerate() {
             if let Some(key) = key_opt {
                 let entry = key_map
                     .entry(key.lookup.dupe())
-                    .or_insert_with(|| (key.dupe(), Vec::new()));
+                    .or_insert_with(|| (key.dupe(), Vec::new(), false));
                 // Handles cases like `if (foo(x, x)) {}`
                 entry.1.push(index as i32);
+            }
+        }
+        // In `f(x?.y)`, a nullish `x` makes the argument `undefined`.
+        for (index, arg) in arglist.iter().enumerate() {
+            let mut link = match arg {
+                ExpressionOrSpread::Expression(e) if !has_spread => e,
+                _ => continue,
+            };
+            while let ExpressionInner::OptionalMember { inner, .. } = link.deref() {
+                link = &inner.member.object;
+                if let ast::expression::OptionalMemberKind::Optional = inner.optional
+                    && let Some(base) = refinement_key::RefinementKey::of_expression(link)
+                {
+                    let entry = key_map.entry(base.lookup.dupe());
+                    if let (_, indices, true) = entry.or_insert((base, Vec::new(), true)) {
+                        indices.push(index as i32);
+                    }
+                }
             }
         }
 
@@ -9233,7 +9251,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 targs.clone(),
                 arguments.clone(),
             );
-            for (key, indices) in key_map.values() {
+            for (key, indices, chain_base) in key_map.values() {
                 let mut refining_locs = empty_refining_locs();
                 refining_locs.insert(loc.dupe());
                 refis = self.extend_refinement(
@@ -9244,6 +9262,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         targs: targs.clone().map(Rc::new),
                         arguments: Rc::new(arguments.clone()),
                         index: Rc::from(indices.as_slice()),
+                        chain_base: *chain_base,
                     },
                     refis,
                 );
@@ -9260,8 +9279,10 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             && let Some(key) = refinement_key::RefinementKey::of_expression(&member.object)
             // TODO For now in `x.f(x)` we do not consider the this-refinement on x.
             // This is not fundamentally impossible, but causes crashes.
-            && !key_map.contains_key(&key.lookup)
+            && !matches!(key_map.get(&key.lookup), Some((_, _, false)))
         {
+            // In `x.f(x?.y)`, the refinement of `x` as `this` replaces its chain-base refinement.
+            refis.remove(&key.lookup);
             self.add_pred_func_info(
                 member_loc.dupe(),
                 call_exp,

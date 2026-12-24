@@ -376,6 +376,8 @@ pub mod refi {
             targs: Option<Rc<expression::CallTypeArgs<L, L>>>,
             arguments: Rc<expression::ArgList<L, L>>,
             index: Rc<[i32]>,
+            /// Refines the object of a `?.` in the argument, like `x` in `f(x?.y)`.
+            chain_base: bool,
         },
         AssertionR {
             func: Rc<expression::Expression<L, L>>,

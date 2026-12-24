@@ -47,6 +47,7 @@ use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::NominalTypeInner;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::PolyTData;
+use flow_typing_type::type_::PredFuncallInfo;
 use flow_typing_type::type_::Predicate;
 use flow_typing_type::type_::PredicateInner;
 use flow_typing_type::type_::PropertyInner;
@@ -861,7 +862,10 @@ fn predicate_no_concretization<'cx>(
                     )
                 }
                 // Latent predicate
-                PredicateInner::LatentP(pred_funcall_info, idx) => {
+                PredicateInner::LatentP(info, idx, true) => {
+                    latent_chain_base_test(cx, env, info.clone(), idx, false, l, result_collector)
+                }
+                PredicateInner::LatentP(pred_funcall_info, idx, false) => {
                     let fun_t = &pred_funcall_info.2;
                     let loc = pred_funcall_info.1.dupe();
                     let use_op = pred_funcall_info.0.dupe();
@@ -1060,7 +1064,10 @@ fn predicate_no_concretization<'cx>(
             prop_non_void_test(cx, env, key, r, true, l, result_collector)
         }
         // Latent predicate
-        PredicateInner::LatentP(pred_funcall_info, idx) => {
+        PredicateInner::LatentP(info, idx, true) => {
+            latent_chain_base_test(cx, env, info.clone(), idx, true, l, result_collector)
+        }
+        PredicateInner::LatentP(pred_funcall_info, idx, false) => {
             let fun_t = &pred_funcall_info.2;
             let loc = pred_funcall_info.1.dupe();
             let use_op = pred_funcall_info.0.dupe();
@@ -1112,6 +1119,29 @@ fn predicate_no_concretization<'cx>(
             Ok(())
         }
     }
+}
+
+/// Refines `x` in `f(x?.y)`, where a nullish `x` makes the argument `undefined`.
+fn latent_chain_base_test<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    info: Box<PredFuncallInfo>,
+    idx: &Rc<[i32]>,
+    sense: bool,
+    l: &Type,
+    result_collector: &PredicateResultCollector,
+) -> Result<(), FlowJsException> {
+    let p = Predicate::new(PredicateInner::LatentP(info, idx.dupe(), false));
+    let negated = Predicate::new(PredicateInner::NotP(p.dupe()));
+    let guard = if sense { &p } else { &negated };
+    let (passed, _) = run_predicate(cx, env, &void::why(reason_of_t(l).dupe()), guard)?;
+    let filter_result = if passed.collect_to_vec().is_empty() {
+        type_filter::not_maybe(cx, env, l.dupe())?
+    } else {
+        type_filter::unchanged_result(l.dupe())
+    };
+    report_filtering_result_to_predicate_result(filter_result, result_collector);
+    Ok(())
 }
 
 /// call_latent_pred connects a predicate function with information available

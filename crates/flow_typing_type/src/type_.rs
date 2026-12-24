@@ -4233,7 +4233,8 @@ pub enum PredicateInner {
     // Encondes the latent predicate associated with the [index]-th parameter
     // of the function in type [t]. We also include information for all type arguments
     // and argument types of the call, to enable polymorphic calls.
-    LatentP(Box<PredFuncallInfo>, Rc<[i32]>),
+    // With `true`, it refines the object of a `?.` in the argument, like `x` in `f(x?.y)`.
+    LatentP(Box<PredFuncallInfo>, Rc<[i32]>, bool),
     LatentThisP(Box<PredFuncallInfo>),
     ImpossibleP,
 }
@@ -13098,7 +13099,7 @@ pub fn string_of_predicate(pred: &Predicate) -> String {
         PredicateInner::PropIsExactlyNullP(key, _) => format!("prop `{}` is exactly null", key),
         PredicateInner::PropNonVoidP(key, _) => format!("prop `{}` is not undefined", key),
         PredicateInner::PropNonMaybeP(key, _) => format!("prop `{}` is not null or undefined", key),
-        PredicateInner::LatentP(lazy_pred, indices) => {
+        PredicateInner::LatentP(lazy_pred, indices, _) => {
             // Access lazy value (assuming it's already forced)
             match &*lazy_pred.2 {
                 TypeInner::OpenT(tvar) => {

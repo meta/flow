@@ -2086,7 +2086,7 @@ pub fn predicate_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         | PredicateInner::PropTruthyP(_, _)
         | PredicateInner::PropExistsP { .. }
         | PredicateInner::ImpossibleP => p.dupe(),
-        PredicateInner::LatentP(info, indices) => {
+        PredicateInner::LatentP(info, indices, chain_base) => {
             let inner_t_prime = mapper.type_(cx, map_cx, info.2.dupe());
             let targs_prime = option_utils::ident_map(
                 |ts: &Rc<[Targ]>| {
@@ -2122,6 +2122,7 @@ pub fn predicate_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                         argts_prime,
                     )),
                     indices.clone(),
+                    *chain_base,
                 ))
             }
         }

@@ -380,7 +380,7 @@ where
                     func,
                     targs,
                     arguments,
-                    index: _,
+                    ..
                 }
                 | RefinementKind::AssertionR {
                     func,
