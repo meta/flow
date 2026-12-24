@@ -4434,7 +4434,7 @@ impl<'a> DefFinder<'a> {
                 } else {
                     &hints
                 };
-                self.visit_conditional(branch_hints, inner)?;
+                self.visit_conditional(branch_hints, cond, inner)?;
             }
             ast::expression::ExpressionInner::AsConstExpression { inner, .. } => {
                 let prev_as_const = self.in_as_const;
@@ -4542,6 +4542,7 @@ impl<'a> DefFinder<'a> {
     fn visit_conditional(
         &mut self,
         hints: &AstHints,
+        cond: EnclosingContext,
         expr: &ast::expression::Conditional<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         let test = &expr.test;
@@ -4561,18 +4562,18 @@ impl<'a> DefFinder<'a> {
                 HintNode::ValueHint(EnclosingContext::NoContext, alternate.clone()),
                 HintKind::BestEffortHint,
             ));
-            self.visit_expression(EnclosingContext::NoContext, &consequent_hints, consequent)?;
+            self.visit_expression(cond.clone(), &consequent_hints, consequent)?;
 
-            self.visit_expression(EnclosingContext::NoContext, hints, alternate)?;
+            self.visit_expression(cond, hints, alternate)?;
         } else {
-            self.visit_expression(EnclosingContext::NoContext, hints, consequent)?;
+            self.visit_expression(cond.clone(), hints, consequent)?;
 
             let mut alternate_hints = hints.clone();
             alternate_hints.push(Hint::HintT(
                 HintNode::ValueHint(EnclosingContext::NoContext, consequent.clone()),
                 HintKind::BestEffortHint,
             ));
-            self.visit_expression(EnclosingContext::NoContext, &alternate_hints, alternate)?;
+            self.visit_expression(cond, &alternate_hints, alternate)?;
         }
         Ok(())
     }

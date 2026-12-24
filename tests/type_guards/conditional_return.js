@@ -54,3 +54,17 @@ function or_condition(x: ?(string | number), flag: boolean): x is string {
   }
   return typeof x === 'string';
 }
+
+// Branches that test a discriminant
+
+type Foo = {type: 'foo', a: string};
+type Bar = {type: 'bar', b: number};
+type Baz = {type: 'baz'};
+
+function discriminant(x: Foo | Bar | Baz): x is Bar {
+  return x.type === 'foo' ? false : x.type === 'bar'; // okay
+}
+
+function discriminant_error(x: Foo | Bar | Baz, flag: boolean): x is Bar {
+  return flag ? x.type === 'bar' : false; // error only on `false`: a Bar can reach it
+}

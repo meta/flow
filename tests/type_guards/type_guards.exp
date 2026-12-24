@@ -497,6 +497,22 @@ References:
                                                                          ^^^^^^ [1]
 
 
+Error -------------------------------------------------------------------------------------- conditional_return.js:69:36
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `Bar` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   conditional_return.js:69:36
+   69|   return flag ? x.type === 'bar' : false; // error only on `false`: a Bar can reach it
+                                          ^^^^^
+
+References:
+   conditional_return.js:68:70
+   68| function discriminant_error(x: Foo | Bar | Baz, flag: boolean): x is Bar {
+                                                                            ^^^ [1]
+
+
 Error ---------------------------------------------------------------------------------------------- consistency.js:7:33
 
 Cannot declare a type guard [1] for function [2] because `boolean` [1] is incompatible with `void` [1].
@@ -6682,4 +6698,4 @@ References:
 
 
 
-Found 357 errors
+Found 358 errors
