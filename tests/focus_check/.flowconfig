@@ -2,6 +2,7 @@
 other_root/other_root_dependent.js
 
 [options]
+experimental.oxc_parser=true
 all=false
 module.file_ext=.js
 module.file_ext=.foo

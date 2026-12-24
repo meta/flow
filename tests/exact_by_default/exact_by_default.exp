@@ -1,10 +1,9 @@
-Error ------------------------------------------------------------------------------------------- explicit_exact.js:4:18
+Error ------------------------------------------------------------------------------------------- explicit_exact.js:4:19
 
-Unexpected explicit exact object type. Object types are exact by default, so write `{| ... |}` as `{ ... }`.
-[ParseError]
+Unexpected Unexpected token [ParseError]
 
    4| const alsoExact: {| foo: number |} = exact; // Error, explicit exact syntax is unsupported
-                       ^^
+                        ^
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:4:26

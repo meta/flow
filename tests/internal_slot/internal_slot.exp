@@ -1,26 +1,35 @@
 Error -------------------------------------------------------------------------------- declare_class_unsupported.js:1:19
 
-Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`. [ParseError]
+Unsupported key in declare class. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    1| declare class C { [[foo]]: unknown }
-                        ^^^^^^^^^^^^^^^^
+                        ^^^^^^^
+
+
+Error -------------------------------------------------------------------------------- declare_class_unsupported.js:1:21
+
+Cannot resolve name `foo`. [cannot-resolve-name]
+
+   1| declare class C { [[foo]]: unknown }
+                          ^^^
 
 
 Error ------------------------------------------------------------------------------------ interface_unsupported.js:1:15
 
-Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| interface I { [[foo]]: unknown }
-                    ^^^^^^^^^^^^^^^^
+                    ^
 
 
 Error --------------------------------------------------------------------------------------- object_unsupported.js:1:12
 
-Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type T = { [[foo]]: unknown }
-                 ^^^^^^^^^^^^^^^^
+                 ^
 
 
 
-Found 3 errors
+Found 4 errors

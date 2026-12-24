@@ -236,7 +236,7 @@ Cannot resolve name `LiveUmd`. [cannot-resolve-name]
 
 Error --------------------------------------------------------------------------------------------- standalone.d.ts:1:35
 
-Unexpected token `;` [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| export declare const standalone = ;
                                         ^

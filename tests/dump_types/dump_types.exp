@@ -327,7 +327,7 @@
     "path":"test.js",
     "reasons":[],
     "start":10,
-    "type":"(f: (?any | string) => unknown) => void"
+    "type":"(f: (val: ?any | string) => unknown) => void"
   },
   {
     "end":33,
@@ -342,14 +342,14 @@
     "path":"test.js",
     "reasons":[],
     "start":33,
-    "type":"(?any | string) => unknown"
+    "type":"(val: ?any | string) => unknown"
   },
   {
-    "end":77,
+    "end":82,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":77,"line":8,"offset":209},
+      "end":{"column":82,"line":8,"offset":214},
       "source":"test.js",
       "start":{"column":33,"line":8,"offset":164},
       "type":"SourceFile"
@@ -357,14 +357,14 @@
     "path":"test.js",
     "reasons":[],
     "start":33,
-    "type":"(?any | string) => unknown"
+    "type":"(val: ?any | string) => unknown"
   },
   {
-    "end":77,
+    "end":82,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":77,"line":8,"offset":209},
+      "end":{"column":82,"line":8,"offset":214},
       "source":"test.js",
       "start":{"column":36,"line":8,"offset":167},
       "type":"SourceFile"
@@ -372,7 +372,7 @@
     "path":"test.js",
     "reasons":[],
     "start":36,
-    "type":"(?any | string) => unknown"
+    "type":"(val: ?any | string) => unknown"
   },
   {
     "end":39,
@@ -387,126 +387,141 @@
     "path":"test.js",
     "reasons":[],
     "start":37,
-    "type":"any"
-  },
-  {
-    "end":65,
-    "endline":8,
-    "line":8,
-    "loc":{
-      "end":{"column":65,"line":8,"offset":197},
-      "source":"test.js",
-      "start":{"column":37,"line":8,"offset":168},
-      "type":"SourceFile"
-    },
-    "path":"test.js",
-    "reasons":[],
-    "start":37,
     "type":"?any | string"
   },
   {
-    "end":45,
+    "end":44,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":45,"line":8,"offset":177},
+      "end":{"column":44,"line":8,"offset":176},
       "source":"test.js",
-      "start":{"column":43,"line":8,"offset":174},
+      "start":{"column":42,"line":8,"offset":173},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
-    "start":43,
+    "start":42,
     "type":"any"
   },
   {
-    "end":55,
+    "end":70,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":55,"line":8,"offset":187},
+      "end":{"column":70,"line":8,"offset":202},
       "source":"test.js",
-      "start":{"column":49,"line":8,"offset":180},
+      "start":{"column":42,"line":8,"offset":173},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
-    "start":49,
+    "start":42,
+    "type":"?any | string"
+  },
+  {
+    "end":50,
+    "endline":8,
+    "line":8,
+    "loc":{
+      "end":{"column":50,"line":8,"offset":182},
+      "source":"test.js",
+      "start":{"column":48,"line":8,"offset":179},
+      "type":"SourceFile"
+    },
+    "path":"test.js",
+    "reasons":[],
+    "start":48,
+    "type":"any"
+  },
+  {
+    "end":60,
+    "endline":8,
+    "line":8,
+    "loc":{
+      "end":{"column":60,"line":8,"offset":192},
+      "source":"test.js",
+      "start":{"column":54,"line":8,"offset":185},
+      "type":"SourceFile"
+    },
+    "path":"test.js",
+    "reasons":[],
+    "start":54,
     "type":"?string"
   },
   {
-    "end":55,
+    "end":60,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":55,"line":8,"offset":187},
+      "end":{"column":60,"line":8,"offset":192},
       "source":"test.js",
-      "start":{"column":50,"line":8,"offset":181},
+      "start":{"column":55,"line":8,"offset":186},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
-    "start":50,
+    "start":55,
     "type":"string"
   },
   {
-    "end":65,
+    "end":70,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":65,"line":8,"offset":197},
+      "end":{"column":70,"line":8,"offset":202},
       "source":"test.js",
-      "start":{"column":59,"line":8,"offset":190},
+      "start":{"column":64,"line":8,"offset":195},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
-    "start":59,
+    "start":64,
     "type":"?string"
   },
   {
-    "end":65,
+    "end":70,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":65,"line":8,"offset":197},
+      "end":{"column":70,"line":8,"offset":202},
       "source":"test.js",
-      "start":{"column":60,"line":8,"offset":191},
+      "start":{"column":65,"line":8,"offset":196},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
-    "start":60,
+    "start":65,
     "type":"string"
   },
   {
-    "end":77,
+    "end":82,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":77,"line":8,"offset":209},
+      "end":{"column":82,"line":8,"offset":214},
       "source":"test.js",
-      "start":{"column":71,"line":8,"offset":202},
+      "start":{"column":76,"line":8,"offset":207},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
-    "start":71,
+    "start":76,
     "type":"unknown"
   },
   {
-    "end":78,
+    "end":83,
     "endline":8,
     "line":8,
     "loc":{
-      "end":{"column":78,"line":8,"offset":210},
+      "end":{"column":83,"line":8,"offset":215},
       "source":"test.js",
-      "start":{"column":79,"line":8,"offset":210},
+      "start":{"column":84,"line":8,"offset":215},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
-    "start":79,
+    "start":84,
     "type":"void"
   },
   {
@@ -514,39 +529,39 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":22,"line":9,"offset":236},
+      "end":{"column":22,"line":9,"offset":241},
       "source":"test.js",
-      "start":{"column":1,"line":9,"offset":214},
+      "start":{"column":1,"line":9,"offset":219},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
     "start":1,
-    "type":"(f: (?any | string) => unknown) => void"
+    "type":"(f: (val: ?any | string) => unknown) => void"
   },
   {
     "end":22,
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":22,"line":9,"offset":236},
+      "end":{"column":22,"line":9,"offset":241},
       "source":"test.js",
-      "start":{"column":1,"line":9,"offset":214},
+      "start":{"column":1,"line":9,"offset":219},
       "type":"SourceFile"
     },
     "path":"test.js",
     "reasons":[],
     "start":1,
-    "type":"(f: (?any | string) => unknown) => void"
+    "type":"(f: (val: ?any | string) => unknown) => void"
   },
   {
     "end":63,
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":63,"line":9,"offset":277},
+      "end":{"column":63,"line":9,"offset":282},
       "source":"test.js",
-      "start":{"column":1,"line":9,"offset":214},
+      "start":{"column":1,"line":9,"offset":219},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -559,9 +574,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":62,"line":9,"offset":276},
+      "end":{"column":62,"line":9,"offset":281},
       "source":"test.js",
-      "start":{"column":24,"line":9,"offset":237},
+      "start":{"column":24,"line":9,"offset":242},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -574,9 +589,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":27,"line":9,"offset":241},
+      "end":{"column":27,"line":9,"offset":246},
       "source":"test.js",
-      "start":{"column":25,"line":9,"offset":238},
+      "start":{"column":25,"line":9,"offset":243},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -589,9 +604,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":27,"line":9,"offset":241},
+      "end":{"column":27,"line":9,"offset":246},
       "source":"test.js",
-      "start":{"column":25,"line":9,"offset":238},
+      "start":{"column":25,"line":9,"offset":243},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -604,9 +619,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":27,"line":9,"offset":241},
+      "end":{"column":27,"line":9,"offset":246},
       "source":"test.js",
-      "start":{"column":28,"line":9,"offset":241},
+      "start":{"column":28,"line":9,"offset":246},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -619,9 +634,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":28,"line":9,"offset":242},
+      "end":{"column":28,"line":9,"offset":247},
       "source":"test.js",
-      "start":{"column":29,"line":9,"offset":242},
+      "start":{"column":29,"line":9,"offset":247},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -634,9 +649,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":35,"line":9,"offset":249},
+      "end":{"column":35,"line":9,"offset":254},
       "source":"test.js",
-      "start":{"column":33,"line":9,"offset":246},
+      "start":{"column":33,"line":9,"offset":251},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -649,9 +664,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":35,"line":9,"offset":249},
+      "end":{"column":35,"line":9,"offset":254},
       "source":"test.js",
-      "start":{"column":33,"line":9,"offset":246},
+      "start":{"column":33,"line":9,"offset":251},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -664,9 +679,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":44,"line":9,"offset":258},
+      "end":{"column":44,"line":9,"offset":263},
       "source":"test.js",
-      "start":{"column":33,"line":9,"offset":246},
+      "start":{"column":33,"line":9,"offset":251},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -679,9 +694,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":62,"line":9,"offset":276},
+      "end":{"column":62,"line":9,"offset":281},
       "source":"test.js",
-      "start":{"column":33,"line":9,"offset":246},
+      "start":{"column":33,"line":9,"offset":251},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -694,9 +709,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":44,"line":9,"offset":258},
+      "end":{"column":44,"line":9,"offset":263},
       "source":"test.js",
-      "start":{"column":41,"line":9,"offset":254},
+      "start":{"column":41,"line":9,"offset":259},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -709,9 +724,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":56,"line":9,"offset":270},
+      "end":{"column":56,"line":9,"offset":275},
       "source":"test.js",
-      "start":{"column":48,"line":9,"offset":261},
+      "start":{"column":48,"line":9,"offset":266},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -724,9 +739,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":56,"line":9,"offset":270},
+      "end":{"column":56,"line":9,"offset":275},
       "source":"test.js",
-      "start":{"column":48,"line":9,"offset":261},
+      "start":{"column":48,"line":9,"offset":266},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -739,9 +754,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":62,"line":9,"offset":276},
+      "end":{"column":62,"line":9,"offset":281},
       "source":"test.js",
-      "start":{"column":60,"line":9,"offset":273},
+      "start":{"column":60,"line":9,"offset":278},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -754,9 +769,9 @@
     "endline":9,
     "line":9,
     "loc":{
-      "end":{"column":62,"line":9,"offset":276},
+      "end":{"column":62,"line":9,"offset":281},
       "source":"test.js",
-      "start":{"column":60,"line":9,"offset":273},
+      "start":{"column":60,"line":9,"offset":278},
       "type":"SourceFile"
     },
     "path":"test.js",
@@ -1461,10 +1476,10 @@ elem_call.js:10:1-16: undefined | T
 elem_call.js:10:1-16: T
 elem_call.js:10:9-11: string
 elem_call.js:10:9-11: string
-elem_call.js:13:1-5: {[key: string]: <T>(T) => T}
-elem_call.js:13:1-5: {[key: string]: <T>(T) => T}
-elem_call.js:13:1-10: (string) => string
-elem_call.js:13:1-14: string
+elem_call.js:13:1-5: {[key: string]: <T>(T: any) => T}
+elem_call.js:13:1-5: {[key: string]: <T>(T: any) => T}
+elem_call.js:13:1-10: (T: any) => any
+elem_call.js:13:1-14: any
 elem_call.js:13:7-9: string
 elem_call.js:13:7-9: string
 elem_call.js:13:12-13: ""

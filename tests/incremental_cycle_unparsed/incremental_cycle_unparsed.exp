@@ -184,12 +184,12 @@ use it as an annotation. [value-as-type]
               ^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- foo.js:14:11
+Error ----------------------------------------------------------------------------------------------------- foo.js:14:10
 
-Unexpected identifier, expected the token `;` [ParseError]
+Unexpected Expected a semicolon or an implicit semicolon after a statement, but found none [ParseError]
 
    14| let parse error
-                 ^^^^^
+                
 
 
 

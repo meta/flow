@@ -1,10 +1,10 @@
-Error ------------------------------------------------------------------------------------------------------ exp.js:38:4
+Error ------------------------------------------------------------------------------------------------------ exp.js:38:3
 
 Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    38|   [wide]: number, // ERROR: `wide` names no one property
-          ^^^^
+         ^^^^^^
 
 
 Error ------------------------------------------------------------------------------------------------------ exp.js:87:4
@@ -70,13 +70,13 @@ References:
              ^^^^^^ [3]
 
 
-Error ----------------------------------------------------------------------------------------------------- exp.js:156:4
+Error ----------------------------------------------------------------------------------------------------- exp.js:156:3
 
-Unsupported key in interface. This name refers to a type, but an unlabeled key is read as a value. To declare an index
-signature over that type, label the key, as in `[key: K]`. [illegal-key]
+Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    156|   [Cls]: number, // ERROR: a class object is not a key
-           ^^^
+          ^^^^^
 
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:41:1
@@ -603,22 +603,22 @@ References:
                  ^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ type_keys.js:53:4
+Error ------------------------------------------------------------------------------------------------ type_keys.js:53:3
 
-Unsupported key in interface. This name refers to a type, but an unlabeled key is read as a value. To declare an index
-signature over that type, label the key, as in `[key: K]`. [illegal-key]
+Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    53|   [C]: number, // ERROR: a class object is not a key
-          ^
+         ^^^
 
 
-Error ------------------------------------------------------------------------------------------------ type_keys.js:56:4
+Error ------------------------------------------------------------------------------------------------ type_keys.js:56:3
 
-Unsupported key in interface. This name refers to a type, but an unlabeled key is read as a value. To declare an index
-signature over that type, label the key, as in `[key: K]`. [illegal-key]
+Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    56|   [En]: number, // ERROR: an enum object is not a key
-          ^^
+         ^^^^
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:60:5
@@ -663,22 +663,22 @@ References:
              ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ type_keys.js:78:4
+Error ------------------------------------------------------------------------------------------------ type_keys.js:78:3
 
-Unsupported key in interface. This name refers to a type, but an unlabeled key is read as a value. To declare an index
-signature over that type, label the key, as in `[key: K]`. [illegal-key]
+Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    78|   [ImportedC]: number, // ERROR: a class object is not a key
-          ^^^^^^^^^
+         ^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ type_keys.js:81:4
+Error ------------------------------------------------------------------------------------------------ type_keys.js:81:3
 
-Unsupported key in interface. This name refers to a type, but an unlabeled key is read as a value. To declare an index
-signature over that type, label the key, as in `[key: K]`. [illegal-key]
+Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    81|   [ImportedE]: number, // ERROR: an enum object is not a key
-          ^^^^^^^^^
+         ^^^^^^^^^^^
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:85:5
@@ -709,13 +709,13 @@ References:
                  ^^^^^^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------- type_keys.js:93:11
+Error ----------------------------------------------------------------------------------------------- type_keys.js:93:10
 
-Unsupported key in declare class. This name refers to a type, but an unlabeled key is read as a value. To declare an
-index signature over that type, label the key, as in `[key: K]`. [illegal-key]
+Unsupported key in declare class. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    93|   static [C]: string; // ERROR: a class object is not a key
-                 ^
+                ^^^
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:97:13
@@ -746,6 +746,15 @@ References:
                      ^^^^^^^^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------- type_keys.js:107:3
+
+Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   107|   [Merged.Key]: number, // ERROR: reads `Merged.Key` as a value
+          ^^^^^^^^^^^^
+
+
 Error ---------------------------------------------------------------------------------------------- type_keys.js:107:11
 
 Cannot get `Merged.Key` because property `Key` is missing in `{name: string, ...}` [1]. [prop-missing]
@@ -758,15 +767,6 @@ References:
    type_keys.js:102:15
    102| declare class Merged {}
                       ^^^^^^ [1]
-
-
-Error ----------------------------------------------------------------------------------------------- type_keys.js:107:4
-
-Unsupported key in interface. This name refers to a type, but an unlabeled key is read as a value. To declare an index
-signature over that type, label the key, as in `[key: K]`. [illegal-key]
-
-   107|   [Merged.Key]: number, // ERROR: reads `Merged.Key` as a value
-           ^^^^^^^^^^
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:115:3
@@ -856,13 +856,13 @@ References:
                  ^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------- value_keys.js:42:4
+Error ----------------------------------------------------------------------------------------------- value_keys.js:42:3
 
 Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    42|   [wide]: number, // ERROR: `wide` names no one property
-          ^^^^
+         ^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:45:10
@@ -879,13 +879,13 @@ References:
                  ^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------- value_keys.js:54:4
+Error ----------------------------------------------------------------------------------------------- value_keys.js:54:3
 
 Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    54|   [WideStatics.n]: number, // ERROR: names no one property
-          ^^^^^^^^^^^^^
+         ^^^^^^^^^^^^^^^
 
 
 Error ----------------------------------------------------------------------------------------------- value_keys.js:67:1
@@ -937,13 +937,13 @@ References:
                  ^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------- value_keys.js:84:4
+Error ----------------------------------------------------------------------------------------------- value_keys.js:84:3
 
 Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    84|   [E.A]: number, // ERROR: names no one property
-          ^^^
+         ^^^^^
 
 
 Error ----------------------------------------------------------------------------------------------- value_keys.js:97:1
@@ -1012,26 +1012,50 @@ References:
                  ^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------- value_keys.js:134:11
+Error ---------------------------------------------------------------------------------------------- value_keys.js:132:1
 
-Cannot call `overloads.a` because: [incompatible-type]
- - Either `true` [1] is incompatible with `number` [2].
- - Or `true` [1] is incompatible with `string` [3].
+Cannot cast `overloads.a(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   value_keys.js:134:11
-   134| overloads.a(true); // ERROR: still a method, so a boolean matches no overload
-                  ^
+   value_keys.js:132:1
+   132| overloads.a(1) as number; // OK, the first overload survived the key
+        ^^^^^^^^^^^^^^
 
 References:
+   value_keys.js:129:17
+   129|   a(x: string): string,
+                        ^^^^^^ [1]
+   value_keys.js:132:19
+   132| overloads.a(1) as number; // OK, the first overload survived the key
+                          ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- value_keys.js:132:13
+
+Cannot call `overloads.a` with `1` bound to `x` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   value_keys.js:132:13
+   132| overloads.a(1) as number; // OK, the first overload survived the key
+                    ^ [1]
+
+References:
+   value_keys.js:129:8
+   129|   a(x: string): string,
+               ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- value_keys.js:134:13
+
+Cannot call `overloads.a` with `true` bound to `x` because `true` [1] is incompatible with `string` [2].
+[incompatible-type]
+
    value_keys.js:134:13
    134| overloads.a(true); // ERROR: still a method, so a boolean matches no overload
                     ^^^^ [1]
-   value_keys.js:127:8
-   127|   a(x: number): number,
-               ^^^^^^ [2]
+
+References:
    value_keys.js:129:8
    129|   a(x: string): string,
-               ^^^^^^ [3]
+               ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:141:4
@@ -1116,6 +1140,39 @@ References:
                  ^^^^^^^ [3]
 
 
+Error ---------------------------------------------------------------------------------------------- value_keys.js:168:1
+
+Cannot cast `DcStaticOverloads.a(...)` to `number` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   value_keys.js:168:1
+   168| DcStaticOverloads.a(1) as number; // OK, the key lost to the overloads
+        ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   value_keys.js:166:24
+   166|   static a(x: string): string;
+                               ^^^^^^ [1]
+   value_keys.js:168:27
+   168| DcStaticOverloads.a(1) as number; // OK, the key lost to the overloads
+                                  ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- value_keys.js:168:21
+
+Cannot call `DcStaticOverloads.a` with `1` bound to `x` because `1` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   value_keys.js:168:21
+   168| DcStaticOverloads.a(1) as number; // OK, the key lost to the overloads
+                            ^ [1]
+
+References:
+   value_keys.js:166:15
+   166|   static a(x: string): string;
+                      ^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------------- value_keys.js:181:1
 
 Cannot cast `accessorFirst.p` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -1150,21 +1207,20 @@ References:
                           ^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- value_keys.js:204:1
+Error --------------------------------------------------------------------------------------------- value_keys.js:203:16
 
-Cannot cast `accessorMiddle.p` to `boolean` because `number` [1] is incompatible with `boolean` [2]. [incompatible-type]
+Cannot get `accessorMiddle.p` because property `p` is not readable. [cannot-read]
 
-   value_keys.js:204:1
+   203| accessorMiddle.p as number; // OK, the pair wins whole
+                       ^
+
+
+Error --------------------------------------------------------------------------------------------- value_keys.js:204:16
+
+Cannot get `accessorMiddle.p` because property `p` is not readable. [cannot-read]
+
    204| accessorMiddle.p as boolean; // ERROR: number is not boolean
-        ^^^^^^^^^^^^^^^^
-
-References:
-   value_keys.js:198:12
-   198|   get p(): number,
-                   ^^^^^^ [1]
-   value_keys.js:204:21
-   204| accessorMiddle.p as boolean; // ERROR: number is not boolean
-                            ^^^^^^^ [2]
+                       ^
 
 
 Error ---------------------------------------------------------------------------------------------- value_keys.js:215:1
@@ -1206,307 +1262,13 @@ Cannot assign `'x'` to `readOnlyValueKey.shared` because property `shared` is no
                          ^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- within.js:8:1
-
-Cannot cast `one.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   within.js:8:1
-   8| one.a as string; // ERROR: number is not string
-      ^^^^^
-
-References:
-   within.js:4:10
-   4|   ['a']: number,
-               ^^^^^^ [1]
-   within.js:8:10
-   8| one.a as string; // ERROR: number is not string
-               ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- within.js:9:5
-
-Cannot get `one.b` because property `b` is missing in `One` [1]. [prop-missing]
-
-   within.js:9:5
-   9| one.b; // ERROR: property `b` is missing (a named key, not an indexer)
-          ^
-
-References:
-   within.js:3:11
-   3| interface One {
-                ^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------------- within.js:13:23
-
-Cannot assign object literal to `emptyOne` because property `a` is missing in object literal [1] but exists in
-`{a: number, ...}` [2]. [incompatible-type]
-
-   within.js:13:23
-   13| const emptyOne: One = {}; // ERROR: a named property is required
-                             ^^ [1]
-
-References:
-   within.js:3:11
-    3| interface One {
-                 ^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:17:7
-
-Cannot implement `One` [1] with `NotImpl` because property `a` is missing in `NotImpl` [2] but exists in `One` [3].
-[incompatible-type]
-
-   within.js:17:7
-   17| class NotImpl implements One {} // ERROR: property `a` is missing
-             ^^^^^^^ [2]
-
-References:
-   within.js:17:26
-   17| class NotImpl implements One {} // ERROR: property `a` is missing
-                                ^^^ [1]
-   within.js:3:11
-    3| interface One {
-                 ^^^ [3]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:35:1
-
-Cannot cast `twoIndexers[0]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   within.js:35:1
-   35| twoIndexers[0] as number; // ERROR: string is not number
-       ^^^^^^^^^^^^^^
-
-References:
-   within.js:30:18
-   30|   [key: number]: string, // OK
-                        ^^^^^^ [1]
-   within.js:35:19
-   35| twoIndexers[0] as number; // ERROR: string is not number
-                         ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:44:5
-
-Cannot get `num[99]` because property `99` is missing in `Num` [1]. [prop-missing]
-
-   within.js:44:5
-   44| num[99]; // ERROR: property `99` is missing (a named key, not a number indexer)
-           ^^
-
-References:
-   within.js:38:11
-   38| interface Num {
-                 ^^^ [1]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:57:1
-
-Cannot cast `mixed.bar` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   within.js:57:1
-   57| mixed.bar as number; // ERROR: boolean is not number, so this is not the indexer
-       ^^^^^^^^^
-
-References:
-   within.js:51:12
-   51|   ['bar']: boolean,
-                  ^^^^^^^ [1]
-   within.js:57:14
-   57| mixed.bar as number; // ERROR: boolean is not number, so this is not the indexer
-                    ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:59:7
-
-Cannot get `mixed.other` because property `other` is missing in `Mixed` [1]. [prop-missing]
-
-   within.js:59:7
-   59| mixed.other; // ERROR: an interface index signature answers no named read
-             ^^^^^
-
-References:
-   within.js:49:11
-   49| interface Mixed {
-                 ^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:69:1
-
-Cannot cast `opt.a` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   within.js:69:1
-   69| opt.a as number; // ERROR: the property is optional, so `void` is not a number
-       ^^^^^
-
-References:
-   within.js:65:11
-   65|   ['a']?: number,
-                 ^^^^^^ [1]
-   within.js:69:10
-   69| opt.a as number; // ERROR: the property is optional, so `void` is not a number
-                ^^^^^^ [2]
-
-
 Error --------------------------------------------------------------------------------------------------- within.js:72:3
 
-Optional indexer (`?:`) is not enabled. [unsupported-syntax]
+Unexpected An index signature must have a type annotation. [ParseError]
 
    72|   [key: string]?: number, // ERROR: an optional index signature is still rejected
-         ^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:82:1
-
-Cannot cast `labeled['a']` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   within.js:82:1
-   82| labeled['a'] as string; // ERROR: number is not string
-       ^^^^^^^^^^^^
-
-References:
-   within.js:78:20
-   78|   [label: string]: number,
-                          ^^^^^^ [1]
-   within.js:82:17
-   82| labeled['a'] as string; // ERROR: number is not string
-                       ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:83:9
-
-Cannot get `labeled.a` because property `a` is missing in `Labeled` [1]. [prop-missing]
-
-   within.js:83:9
-   83| labeled.a; // ERROR: unlike the literal key above, this key names no property
-               ^
-
-References:
-   within.js:77:11
-   77| interface Labeled {
-                 ^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:89:1
-
-Cannot cast `inlineIface.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   within.js:89:1
-   89| inlineIface.a as string; // ERROR: number is not string
-       ^^^^^^^^^^^^^
-
-References:
-   within.js:87:46
-   87| declare const inlineIface: interface {['a']: number};
-                                                    ^^^^^^ [1]
-   within.js:89:18
-   89| inlineIface.a as string; // ERROR: number is not string
-                        ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:98:1
-
-Cannot cast `(new Holder()).a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   within.js:98:1
-   98| new Holder().a as string; // ERROR: number is not string
-       ^^^^^^^^^^^^^^
-
-References:
-   within.js:94:10
-   94|   ['a']: number;
-                ^^^^^^ [1]
-   within.js:98:19
-   98| new Holder().a as string; // ERROR: number is not string
-                         ^^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- within.js:100:8
-
-Cannot get `Holder.a` because property `a` is missing in `{b: string, name: string, ...}` [1]. [prop-missing]
-
-   within.js:100:8
-   100| Holder.a; // ERROR: `a` is an instance property, not a static one
-               ^
-
-References:
-   within.js:93:15
-    93| declare class Holder {
-                      ^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- within.js:101:14
-
-Cannot get `(new Holder()).b` because property `b` is missing in `Holder` [1]. [prop-missing]
-
-   within.js:101:14
-   101| new Holder().b; // ERROR: `b` is a static property, not an instance one
-                     ^
-
-References:
-   within.js:93:15
-    93| declare class Holder {
-                      ^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- within.js:112:15
-
-Cannot get `accessorSplit.a` because property `a` is not readable. [cannot-read]
-
-   112| accessorSplit.a; // ERROR: property `a` is not readable
-                      ^
-
-
-Error -------------------------------------------------------------------------------------------------- within.js:123:1
-
-Cannot cast `plainWins.a` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   within.js:123:1
-   123| plainWins.a as number; // ERROR: string is not number
-        ^^^^^^^^^^^
-
-References:
-   within.js:119:6
-   119|   a: string,
-             ^^^^^^ [1]
-   within.js:123:16
-   123| plainWins.a as number; // ERROR: string is not number
-                       ^^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- within.js:131:1
-
-Cannot cast `literalWins.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   within.js:131:1
-   131| literalWins.a as string; // ERROR: number is not string
-        ^^^^^^^^^^^^^
-
-References:
-   within.js:127:10
-   127|   ['a']: number,
-                 ^^^^^^ [1]
-   within.js:131:18
-   131| literalWins.a as string; // ERROR: number is not string
-                         ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------- within.js:139:13
-
-Cannot assign `1` to `readOnlyKey.a` because property `a` is not writable. [cannot-write]
-
-   139| readOnlyKey.a = 1; // ERROR: property `a` is not writable
-                    ^
-
-
-Error ------------------------------------------------------------------------------------------------- within.js:145:14
-
-Cannot get `writeOnlyKey.a` because property `a` is not readable. [cannot-read]
-
-   145| writeOnlyKey.a as number; // ERROR: property `a` is not readable
-                     ^
+         ^^^^^^^^^^^^^
 
 
 
-Found 102 errors
+Found 87 errors

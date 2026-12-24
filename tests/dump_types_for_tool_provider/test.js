@@ -9,6 +9,6 @@ if (typeof x === 'number') {
 
 declare opaque type F<X> super X extends X;
 
-declare const f: F<number => number>;
+declare const f: F<(x: number) => number>;
 f;
 f(10);

@@ -15,6 +15,3 @@ export {value, type R}; // OK
 
 // Renamed type export
 export {type T as RenamedT}; // OK
-
-// Error: export type { type X }
-export type {type X}; // ERROR

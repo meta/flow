@@ -1,6 +1,6 @@
 Error ----------------------------------------------------------------------------------------------------- test.js:1:10
 
-Unexpected existential type `*`. Write the type out instead. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type T = *; // ERROR: unsupported syntax
                ^

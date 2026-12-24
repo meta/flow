@@ -842,12 +842,12 @@ part of the build system (whatever you use) rather than Flow itself. [unsupporte
       ^
 
 
-Error ---------------------------------------------------------------------------------------------- const-enum.js:11:22
+Error ----------------------------------------------------------------------------------------------- const-enum.js:11:8
 
 `const` enums are not supported. Flow Enums are designed to allow for inlining, however the inlining itself needs to be
 part of the build system (whatever you use) rather than Flow itself. [unsupported-syntax]
 
-                            v----------------
+              v------------------------------
    11| export declare const enum G { // ERROR
    12|   P,
    13|   Q,

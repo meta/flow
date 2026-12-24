@@ -79,7 +79,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       
@@ -139,7 +139,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       
@@ -184,7 +184,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       
@@ -215,7 +215,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       
@@ -229,7 +229,7 @@ Checked 2/7 files.
 Focused check on a file with local errors but no dependency or reverse dependency:
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       
@@ -271,7 +271,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       
@@ -361,7 +361,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       
@@ -426,7 +426,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       
@@ -440,7 +440,7 @@ Checked 2/7 files.
 Focused check with syntax error:
 Error ---------------------------------------------------------------------------------------------------- syntax.js:4:1
 
-Unexpected end of input [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4|
       

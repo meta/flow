@@ -66,13 +66,13 @@ References:
              ^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:20:1
+Error -------------------------------------------------------------------------------------------------- invalid.js:3:14
 
-The `type` keyword on named exports can only be used on regular `export` statements. It cannot be used with
-`export type` statements. [unsupported-syntax]
+Unexpected The 'type' modifier cannot be used on a named export when 'export type' is used on its export statement.
+[ParseError]
 
-   20| export type {type X}; // ERROR
-       ^^^^^^^^^^^^^^^^^^^^^
+   3| export type {type X}; // ERROR
+                   ^^^^
 
 
 

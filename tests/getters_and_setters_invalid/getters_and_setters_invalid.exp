@@ -1,9 +1,9 @@
-Error -------------------------------------------------------------------------------- setter_class_missing_param.js:2:7
+Error ------------------------------------------------------------------------------- setter_class_missing_param.js:2:10
 
-Setter should have exactly one parameter [ParseError]
+Unexpected A 'set' accessor must have exactly one parameter. [ParseError]
 
    2|   set foo() {}
-            ^^^
+               ^^
 
 
 
@@ -26,12 +26,12 @@ Flags: --pretty
   "types":{"type":"any"}
 }
 
-Error ------------------------------------------------------------------------------ setter_class_multiple_params.js:2:7
+Error ----------------------------------------------------------------------------- setter_class_multiple_params.js:2:10
 
-Setter should have exactly one parameter [ParseError]
+Unexpected A 'set' accessor must have exactly one parameter. [ParseError]
 
    2|   set foo(x: string, y: string) {}
-            ^^^
+               ^^^^^^^^^^^^^^^^^^^^^^
 
 
 
@@ -54,12 +54,12 @@ Flags: --pretty
   "types":{"type":"string"}
 }
 
-Error ---------------------------------------------------------------------------- setter_interface_missing_param.js:2:7
+Error --------------------------------------------------------------------------- setter_interface_missing_param.js:2:10
 
-Setter should have exactly one parameter [ParseError]
+Unexpected A 'set' accessor must have exactly one parameter. [ParseError]
 
    2|   set foo(): void
-            ^^^
+               ^^
 
 
 
@@ -82,12 +82,12 @@ Flags: --pretty
   "types":{"type":"any"}
 }
 
-Error -------------------------------------------------------------------------- setter_interface_multiple_params.js:2:7
+Error ------------------------------------------------------------------------- setter_interface_multiple_params.js:2:10
 
-Setter should have exactly one parameter [ParseError]
+Unexpected A 'set' accessor must have exactly one parameter. [ParseError]
 
    2|   set foo(x: string, y: string): void
-            ^^^
+               ^^^^^^^^^^^^^^^^^^^^^^
 
 
 
@@ -110,12 +110,12 @@ Flags: --pretty
   "types":{"type":"string"}
 }
 
-Error ------------------------------------------------------------------------------- setter_object_missing_param.js:2:7
+Error ------------------------------------------------------------------------------ setter_object_missing_param.js:2:10
 
-Setter should have exactly one parameter [ParseError]
+Unexpected A 'set' accessor must have exactly one parameter. [ParseError]
 
    2|   set foo() {}
-            ^^^
+               ^^
 
 
 
@@ -138,12 +138,12 @@ Flags: --pretty
   "types":{"type":"any"}
 }
 
-Error ----------------------------------------------------------------------------- setter_object_multiple_params.js:2:7
+Error ---------------------------------------------------------------------------- setter_object_multiple_params.js:2:10
 
-Setter should have exactly one parameter [ParseError]
+Unexpected A 'set' accessor must have exactly one parameter. [ParseError]
 
    2|   set foo(x: string, y: string) {}
-            ^^^
+               ^^^^^^^^^^^^^^^^^^^^^^
 
 
 
@@ -166,12 +166,12 @@ Flags: --pretty
   "types":{"type":"string"}
 }
 
-Error --------------------------------------------------------------------------------- setter_type_missing_param.js:2:7
+Error -------------------------------------------------------------------------------- setter_type_missing_param.js:2:10
 
-Setter should have exactly one parameter [ParseError]
+Unexpected A 'set' accessor must have exactly one parameter. [ParseError]
 
    2|   set foo(): void
-            ^^^
+               ^^
 
 
 
@@ -194,12 +194,12 @@ Flags: --pretty
   "types":{"type":"any"}
 }
 
-Error ------------------------------------------------------------------------------- setter_type_multiple_params.js:2:7
+Error ------------------------------------------------------------------------------ setter_type_multiple_params.js:2:10
 
-Setter should have exactly one parameter [ParseError]
+Unexpected A 'set' accessor must have exactly one parameter. [ParseError]
 
    2|   set foo(x: string, y: string): void
-            ^^^
+               ^^^^^^^^^^^^^^^^^^^^^^
 
 
 
