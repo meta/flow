@@ -1020,13 +1020,36 @@ impl<'a> Converter<'a> {
                 annotation: self.convert_type(other),
             }),
         };
+        let params_search_start = f
+            .type_parameters
+            .as_deref()
+            .map_or(f.span.start, |tp| tp.span.end);
+        let ret_start = f.return_type.span().start;
+        let params_span = crate::span::find_token_byte(
+            self.spans.source_text(),
+            params_search_start,
+            ret_start,
+            b'(',
+        )
+        .and_then(|lparen| {
+            let after_items = f
+                .rest
+                .as_deref()
+                .map(|r| r.span.end)
+                .or_else(|| f.params.last().map(|p| p.span.end))
+                .or_else(|| f.this_param.as_deref().map(|tp| tp.span.end))
+                .unwrap_or(lparen + 1);
+            crate::span::find_token_byte(self.spans.source_text(), after_items, ret_start, b')')
+                .map(|rparen| Span::new(lparen, rparen + 1))
+        })
+        .unwrap_or(f.span);
         types::Function {
             tparams: f
                 .type_parameters
                 .as_deref()
                 .map(|tp| self.convert_type_params(tp)),
             params: types::function::Params {
-                loc: self.spans.loc(f.span),
+                loc: self.spans.loc(params_span),
                 this,
                 params,
                 rest,

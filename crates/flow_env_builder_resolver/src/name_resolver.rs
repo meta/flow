@@ -10636,22 +10636,16 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
 
     // A computed key in a type is never evaluated. A name in it, or a property
     // read off one, is only read, and the checker reads it the way `typeof` does.
+    // Visiting via `self.expression` rather than `self.object_key` avoids creating
+    // an `ExpressionLoc` def that would evaluate the key without `as_const` and
+    // poison `cx.node_cache()` (e.g. generalizing `[-1]` to `number`).
     fn object_property_type_key(
         &mut self,
         key: &flow_parser::ast::expression::object::Key<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         match key {
             ast::expression::object::Key::Computed(computed) => {
-                let ast::ComputedKey {
-                    loc: _,
-                    expression,
-                    comments: _,
-                } = computed;
-                if ast_utils::is_entity_name_expression(expression) {
-                    self.expression(expression)
-                } else {
-                    self.object_key(key)
-                }
+                self.expression(&computed.expression)
             }
             ast::expression::object::Key::StringLiteral(_)
             | ast::expression::object::Key::NumberLiteral(_)
