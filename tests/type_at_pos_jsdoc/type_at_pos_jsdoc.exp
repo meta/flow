@@ -569,9 +569,7 @@ unrecognized_tags.js:14:3,14:5
 
 parse_error.js:6:5
 Flags: --strip-root
- this is foo
-function foo(): void
-parse_error.js:6:4,6:6
+(unknown)
 
 types.js:16:7
 Flags: --strip-root

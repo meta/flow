@@ -1,17 +1,17 @@
-Error ---------------------------------------------------------------------------------------- yield_arrow_error.js:2:25
+Error ---------------------------------------------------------------------------------------- yield_arrow_error.js:2:19
 
-Unexpected number, expected the end of an expression statement (`;`) [ParseError]
+Unexpected A 'yield' expression is only allowed in a generator body. [ParseError]
 
    2|   var e = () => { yield 1; };
-                              ^
+                        ^^^^^
 
 
-Error --------------------------------------------------------------------------------------- yield_arrow_error2.js:2:23
+Error --------------------------------------------------------------------------------------- yield_arrow_error2.js:2:17
 
-Unexpected number, expected the token `;` [ParseError]
+Unexpected A 'yield' expression is only allowed in a generator body. [ParseError]
 
    2|   var e = () => yield 1;
-                            ^
+                      ^^^^^
 
 
 

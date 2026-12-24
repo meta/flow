@@ -1,10 +1,18 @@
-Error ----------------------------------------------------------------------------------------------------- test.ts:9:17
+Error --------------------------------------------------------------------------------------------- empty_targs.ts:10:13
+
+Unexpected Type argument list cannot be empty. [ParseError]
+
+   10| const b: Foo<> = [1]; // ERROR
+                   ^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:6:17
 
 Cannot assign array literal to `i` because in index `0`: `"not a number"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.ts:9:17
-   9| const i: Foo = ["not a number"]; // ERROR: string ~> number
+   test.ts:6:17
+   6| const i: Foo = ["not a number"]; // ERROR: string ~> number
                       ^^^^^^^^^^^^^^ [1]
 
 References:
@@ -13,89 +21,89 @@ References:
                    ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:13:10
+Error ---------------------------------------------------------------------------------------------------- test.ts:10:10
 
 Cannot use `Bar` [1] without 1 type argument. [missing-type-arg]
 
-   test.ts:13:10
-   13| const c: Bar = [1]; // ERROR: missing type args
+   test.ts:10:10
+   10| const c: Bar = [1]; // ERROR: missing type args
                 ^^^
 
 References:
-   test.ts:12:9
-   12| type Bar<T> = [T];
+   test.ts:9:9
+    9| type Bar<T> = [T];
                ^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:17:10
+Error ---------------------------------------------------------------------------------------------------- test.ts:14:10
 
 Cannot use `Baz` [1] without 1-2 type arguments. [missing-type-arg]
 
-   test.ts:17:10
-   17| const d: Baz = ["", ""]; // ERROR: T has no default
+   test.ts:14:10
+   14| const d: Baz = ["", ""]; // ERROR: T has no default
                 ^^^
 
 References:
-   test.ts:16:9
-   16| type Baz<T, U = string> = [T, U];
+   test.ts:13:9
+   13| type Baz<T, U = string> = [T, U];
                ^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:39:10
+Error ---------------------------------------------------------------------------------------------------- test.ts:36:10
 
 Cannot use class `MyClass2` [1] without 1 type argument. [missing-type-arg]
 
-   test.ts:39:10
-   39| const g: MyClass2 = new MyClass2(1); // ERROR: missing type args
+   test.ts:36:10
+   36| const g: MyClass2 = new MyClass2(1); // ERROR: missing type args
                 ^^^^^^^^
 
 References:
-   test.ts:33:15
-   33| class MyClass2<T> {
+   test.ts:30:15
+   30| class MyClass2<T> {
                      ^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:64:22
+Error ---------------------------------------------------------------------------------------------------- test.ts:61:22
 
 Cannot use `Base2` [1] with fewer than 1 type argument. [missing-type-arg]
 
-   test.ts:64:22
-   64| class Child2 extends Base2 {} // ERROR: missing type args
+   test.ts:61:22
+   61| class Child2 extends Base2 {} // ERROR: missing type args
                             ^^^^^
 
 References:
-   test.ts:58:12
-   58| class Base2<T> {
+   test.ts:55:12
+   55| class Base2<T> {
                   ^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:77:27
+Error ---------------------------------------------------------------------------------------------------- test.ts:74:27
 
 Cannot use interface `IBase2` [1] without 1 type argument. [missing-type-arg]
 
-   test.ts:77:27
-   77| interface IChild2 extends IBase2 {} // ERROR: missing type args
+   test.ts:74:27
+   74| interface IChild2 extends IBase2 {} // ERROR: missing type args
                                  ^^^^^^
 
 References:
-   test.ts:74:17
-   74| interface IBase2<T> {
+   test.ts:71:17
+   71| interface IBase2<T> {
                        ^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:89:10
+Error ---------------------------------------------------------------------------------------------------- test.ts:86:10
 
 Cannot use `Inner` [1] without 1 type argument. [missing-type-arg]
 
-   test.ts:89:10
-   89| const n: NS2.Inner = { flag: true }; // ERROR: missing type args
+   test.ts:86:10
+   86| const n: NS2.Inner = { flag: true }; // ERROR: missing type args
                 ^^^^^^^^^
 
 References:
-   test.ts:87:13
-   87|   type Inner<T> = { flag: T };
+   test.ts:84:13
+   84|   type Inner<T> = { flag: T };
                    ^^^ [1]
 
 
 
-Found 7 errors
+Found 8 errors

@@ -657,7 +657,7 @@ private_members.js:10:3,10:4
 private_members.js:12:7
 Flags:
 (getter) A.#g: string
-private_members.js:12:3,12:8
+private_members.js:12:7,12:8
 
 private_members.js:14:10
 Flags:

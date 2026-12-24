@@ -82,19 +82,21 @@ References:
                   ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- mixin_dep.js:4:7
+Error ---------------------------------------------------------------------------------------------------- mixin.js:9:58
 
-Cannot call `s.has` with `"foo"` bound to `key` because `"foo"` [1] is incompatible with `number` [2].
-[incompatible-type]
+Unexpected Expected `{` but found `Identifier` [ParseError]
 
-   mixin_dep.js:4:7
-   4| s.has("foo"); // Err: string ~> number (on Seq, _not_ IndexedIterable's inherited method)
-            ^^^^^ [1]
-
-References:
-   mixin.js:9:48
    9| declare export class IndexedSeq<T> extends Seq<number,T> mixins IndexedIterable<T> {}
-                                                     ^^^^^^ [2]
+                                                               ^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ mixin_dep.js:3:18
+
+Cannot use `IndexedSeq` as a type because it is an `any`-typed value. Type `IndexedSeq` properly, so it is no longer
+`any`-typed, to use it as an annotation. [value-as-type]
+
+   3| declare const s: IndexedSeq<string>;
+                       ^^^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- qualified_dep.js:2:3
@@ -126,4 +128,4 @@ References:
 
 
 
-Found 9 errors
+Found 10 errors

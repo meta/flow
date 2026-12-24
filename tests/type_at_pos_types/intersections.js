@@ -31,7 +31,7 @@ declare function test2<TValue>(
 // ^?
   q4: Poly<?(((LongLongLongLongLongLongLongLongName, AnotherLongLongLongLongLongLongLongLongName) => void))>,
 // ^?
-  q4a: Poly<?(((LongLongLongLongLongLongLongLongName, AnotherLongLongLongLongLongLongLongLongName) => void) & (AnotherLongLongLongLongLongLongLongLongName, LongLongLongLongLongLongLongLongName) => void)>,
+  q4a: Poly<?(((a: LongLongLongLongLongLongLongLongName, b: AnotherLongLongLongLongLongLongLongLongName) => void) & ((a: AnotherLongLongLongLongLongLongLongLongName, b: LongLongLongLongLongLongLongLongName) => void))>,
 // ^?
   q5: Poly<?(LongLongLongLongLongLongLongLongName & AnotherLongLongLongLongLongLongLongLongName)>,
 // ^?

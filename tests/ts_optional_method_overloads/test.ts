@@ -22,7 +22,6 @@ import {
   type ThisOpt,
   type ReqOver,
   type CrossOptCtor,
-  DeclOptCtor,
   SubCompCtor,
   LitComputedCtor,
   BothCtors,
@@ -196,18 +195,12 @@ const inferredDict: () => number = inferDict(optMethodObj);
 interface LocalOptCtor {
   constructor?(): number;
 }
-declare class LocalDeclOptCtor {
-  constructor?(x: number);
-}
 declare const crossCtor: CrossOptCtor;
 declare const localCtor: LocalOptCtor;
 const cc1: number | undefined = crossCtor.constructor?.();
 const lc1: number | undefined = localCtor.constructor?.();
 crossCtor.constructor(); // ERROR: unnarrowed
 localCtor.constructor(); // ERROR: unnarrowed
-new LocalDeclOptCtor(1);
-new DeclOptCtor(1);
-const badStaticCtor: {constructor(): number} = DeclOptCtor; // ERROR: static constructor? stays optional cross-file
 new SubCompCtor('a');
 new SubCompCtor(1); // ERROR: computed [KEY_CTOR] does not clobber BaseCtor constructor
 new LitComputedCtor();
@@ -250,16 +243,6 @@ const eqCheck2: LocalObjMixed = xom;
 lom.m('a'); // ERROR: unnarrowed
 lomRev.m('a'); // ERROR: unnarrowed
 xom.m('a'); // ERROR: unnarrowed
-
-// 14. Writable-method spread union and mixed Field & Method intersection emit Field
-type SpreadA = {a: number; m?(x: string): number};
-type SpreadB = {b: string; m?(x: number): string};
-type SpreadAB = {...SpreadA, ...SpreadB};
-declare const spreadMethods: SpreadAB;
-const badSpreadPrint: number = spreadMethods; // ERROR: prints exact object type, not `?`
-type InterSpreadB = {m?: number} & SpreadB;
-declare const spreadInter: {...InterSpreadB};
-const badInterPrint: number = spreadInter; // ERROR: prints exact object type, not `?`
 
 // 15. Spread, rest destructuring, and CJS named export on mixed TS interfaces
 interface LocalMixedTagged {

@@ -269,7 +269,7 @@ test.js:156:19,156:26
 
 test.js:162:19
 Flags:
-component IndexedComp(foo: number, ...{[string]: number})
+component IndexedComp(foo: number)
 test.js:162:19,162:29
 
 test.js:172:15
@@ -329,7 +329,7 @@ jsx_instantiation.js:26:13,26:15
 
 jsx_instantiation.js:41:17
 Flags:
-component Foo<Q>(f: (number) => void)
+component Foo<Q>(f: (x: number) => void)
 
 'Foo' defined at jsx_instantiation.js:37:4
 'Q' defined at jsx_instantiation.js:31:9

@@ -43,7 +43,7 @@ conditional-types.js:25:6,25:7
 
 conditional-types.js:29:6
 Flags:
-type T8<T> = T extends {bar: <T>(T) => void, foo: infer T, ...}
+type T8<T> = T extends {bar: <T>(T: any) => void, foo: infer T, ...}
   ? string
   : number
 

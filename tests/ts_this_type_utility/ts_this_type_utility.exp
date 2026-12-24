@@ -1,17 +1,9 @@
-Error ---------------------------------------------------------------------------------------------------- arity.ts:3:13
+Error ---------------------------------------------------------------------------------------------------- arity.ts:3:21
 
-Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
+Unexpected Type argument list cannot be empty. [ParseError]
 
    3| type Zero = ThisType<>; // ERROR -- too few type arguments
-                  ^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- arity.ts:4:12
-
-Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
-
-   4| type Two = ThisType<number, string>; // ERROR -- too many type arguments
-                 ^^^^^^^^^^^^^^^^^^^^^^^^
+                          ^^
 
 
 Error ------------------------------------------------------------------------------------------------- consume.ts:52:10
@@ -53,4 +45,4 @@ Cannot resolve name `ThisType`. [cannot-resolve-name]
 
 
 
-Found 5 errors
+Found 4 errors

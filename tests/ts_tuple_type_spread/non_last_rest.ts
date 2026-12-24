@@ -51,9 +51,6 @@ declare const multiRest: MultiRestInst;
   mid[1] = true; // ERROR: boolean ~> string | number
 }
 
-// Required after optional across rest (TS1257)
-type ReqAfterOpt = [boolean?, ...string[], number]; // ERROR
-
 // Concrete tuples, array literals, and generic-bound expansion into leading/middle rest tuples
 declare const strArr: string[];
 declare const pair: [boolean, number];

@@ -25,15 +25,3 @@ s as 'bar'; // ERROR - 'foo' !== 'bar'
 n as 20; // ERROR - 10 !== 20
 bi as 200n; // ERROR - 100n !== 200n
 s as string; // OK - singleton 'foo' is subtype of string
-
-// Error: both annotation and initializer
-declare const e: string = 'hello'; // ERROR
-
-// Error: non-literal initializer
-declare const f = 1 + 2; // ERROR
-
-// Error: missing both annotation and initializer
-declare const h; // ERROR
-
-// Error: destructuring
-declare const [g] = 'foo'; // ERROR

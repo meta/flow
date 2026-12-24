@@ -92,12 +92,7 @@ export interface CrossOptCtor {
   constructor?(): number;
 }
 
-export declare class DeclOptCtor {
-  constructor?(x: number);
-  static constructor?(): number;
-}
-
-export const KEY_CTOR = 'constructor' as const;
+export const KEY_CTOR = 'constructor';
 export declare class BaseCtor {
   constructor(x: string);
 }
@@ -112,7 +107,7 @@ export declare class BothCtors {
   ['constructor'](x: number): void;
 }
 
-export const KEY_M = 'm' as const;
+export const KEY_M = 'm';
 export interface IfaceMixedComputed {
   tag: string;
   m(x: string): number;

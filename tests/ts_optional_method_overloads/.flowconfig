@@ -2,6 +2,7 @@
 lib/
 
 [options]
+experimental.oxc_parser=true
 all=false
 builtin_lib=core-only
 experimental.typescript_library_definition_support=true

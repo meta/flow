@@ -19,7 +19,7 @@ type Obj2 = {
 
 type Obj3 = {
 //     ^?
-  [[call]]: (...args: ReadonlyArray<unknown>) => void,
+  (...args: ReadonlyArray<unknown>): void,
   f: <T>(x: T) => T
 , ...};
 
@@ -28,13 +28,13 @@ type Obj4 = {
   (...args: ReadonlyArray<unknown>): O1,
   (...args: ReadonlyArray<unknown>): O2,
   $call: (...args: ReadonlyArray<unknown>) => O3, // named prop
-  [[call]]: (...args: ReadonlyArray<unknown>) => O4,
+  (...args: ReadonlyArray<unknown>): O4,
   f: <T>(x: T) => T
 , ...};
 
 type Obj5 = {
 //     ^?
-  [[call]]: (...args: ReadonlyArray<unknown>) => O4,
+  (...args: ReadonlyArray<unknown>): O4,
   $call: (...args: ReadonlyArray<unknown>) => O3, // named prop
   (...args: ReadonlyArray<unknown>): O1,
   (...args: ReadonlyArray<unknown>): O2,

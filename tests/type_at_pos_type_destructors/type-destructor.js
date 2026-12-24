@@ -74,7 +74,7 @@ type MappedTypeFnReturnTypes = {[K in keyof FnObj]: { k: K, v: FnObj[K] extends 
 //   ^
 
 // conditional types
-type ExtractPropType = <T>({ prop: T, ... }) => T;
+type ExtractPropType = <T>(x: { prop: T, ... }) => T;
 type PropObj = { prop: number, ... };
 type ConditionalExtractPropType = PropObj extends { prop: infer T, ... } ? T : empty;
 //   ^

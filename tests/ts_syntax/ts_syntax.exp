@@ -376,7 +376,7 @@ Error --------------------------------------------------------------------------
 `abstract` member `n` can only appear within an `abstract` class. [invalid-abstract]
 
    51|   protected abstract n: number; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------- accessibility.js:52:3
@@ -393,7 +393,7 @@ Error --------------------------------------------------------------------------
 `abstract` member `o` can only appear within an `abstract` class. [invalid-abstract]
 
    52|   public abstract o: string; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^^^^
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------- accessibility.js:53:3
@@ -429,130 +429,12 @@ Error --------------------------------------------------------------------------
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------- ambient_syntax.js.flow:1:7
-
-Declaration without `declare` is not enabled. [unsupported-syntax]
-
-   1| const value: number; // ERROR
-            ^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------- ambient_syntax.js.flow:2:1
-
-Declaration without `declare` is not enabled. [unsupported-syntax]
-
-   2| function identity(x: number): number; // ERROR
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------- ambient_syntax.js.flow:3:1
-
-Declaration without `declare` is not enabled. [unsupported-syntax]
-
-   3| component Button(label: string); // ERROR
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------- ambient_syntax.js.flow:4:1
-
-Declaration without `declare` is not enabled. [unsupported-syntax]
-
-      v---------------------
-   4| namespace N { // ERROR
-   5|   const value: number; // ERROR
-   6|   function identity(x: number): number; // ERROR
-   7| }
-      ^
-
-
-Error --------------------------------------------------------------------------------------- ambient_syntax.js.flow:5:9
-
-Declaration without `declare` is not enabled. [unsupported-syntax]
-
-   5|   const value: number; // ERROR
-              ^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------- ambient_syntax.js.flow:6:3
-
-Declaration without `declare` is not enabled. [unsupported-syntax]
-
-   6|   function identity(x: number): number; // ERROR
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------- ambient_syntax.js.flow:9:31
-
-Optional unlabeled tuple element is not enabled. [unsupported-syntax]
-
-   9| type OptionalTuple = [string, number?]; // ERROR
-                                    ^^^^^^^
-
-
 Error ------------------------------------------------------------------------------------- ambient_syntax.js.flow:10:23
 
-Optional indexer (`?:`) is not enabled. [unsupported-syntax]
+Unexpected An index signature must have a type annotation. [ParseError]
 
    10| type OptionalIndex = {[key: string]?: number}; // ERROR
-                             ^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------- ambient_syntax.js.flow:12:3
-
-Optional indexer (`?:`) is not enabled. [unsupported-syntax]
-
-   12|   [key: string]?: number; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------- ambient_syntax.js.flow:15:3
-
-Optional indexer (`?:`) is not enabled. [unsupported-syntax]
-
-   15|   [key: string]?: number; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------- ambient_syntax.js.flow:17:26
-
-The equivalent of TypeScript's `readonly` type operator applied to an array type is `ReadonlyArray<T>`.
-[unsupported-syntax]
-
-   17| type ReadonlyArrayType = readonly string[]; // ERROR
-                                ^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------- ambient_syntax.js.flow:18:22
-
-The equivalent of TypeScript's `readonly` type operator applied to a tuple type is `Readonly<[T, S]>`.
-[unsupported-syntax]
-
-   18| type ReadonlyTuple = readonly [string, number]; // ERROR
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------- ambient_syntax.js.flow:22:3
-
-Private class field (`#private`) is not enabled. [unsupported-syntax]
-
-   22|   #private; // ERROR
-         ^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------- ambient_syntax.js.flow:25:3
-
-Property value initializer in declaration is not enabled. [unsupported-syntax]
-
-   25|   readonly value = 42; // ERROR
-         ^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------- ambient_syntax.js.flow:27:25
-
-`declare` variable with literal initializer is not enabled. [unsupported-syntax]
-
-   27| declare const literal = "hello"; // ERROR
-                               ^^^^^^^
+                             ^^^^^^^^^^^^^
 
 
 Error ----------------------------------------------------------------------------------- anonymous_default.js.flow:1:16
@@ -696,10 +578,10 @@ The utility type `$ReadOnlySet` is deprecated, use `ReadonlySet` instead. [depre
 
 Error ----------------------------------------------------------------------- deprecated/type_param_colon_extends.js:1:9
 
-Type parameter bounds must use `extends`. Write `T: Bound` as `T extends Bound`. [ParseError]
+Unexpected Expected `,` or `>` but found `:` [ParseError]
 
    1| type A<T: string> = [T]; // ERROR
-              ^^^^^^^^
+              ^
 
 
 Error ---------------------------------------------------------------------------- deprecated/type_param_extends.js:2:33
@@ -772,226 +654,87 @@ Error --------------------------------------------------------------------------
       ^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------ in_out_variance.js:1:20
-
-Variance modifiers cannot appear on a type parameter of a function type. [unsupported-variance-annotation]
-
-   1| declare function f<in A>(x: A): void; // ERROR - in / out not allowed in function parameters
-                         ^^
-
-
-Error ------------------------------------------------------------------------------------------ in_out_variance.js:2:20
-
-Variance modifiers cannot appear on a type parameter of a function type. [unsupported-variance-annotation]
-
-   2| declare function f<out A>(): A; // ERROR - in / out not allowed in function parameters
-                         ^^^
-
-
-Error ------------------------------------------------------------------------------------------ in_out_variance.js:3:20
-
-The equivalent of TypeScript's `in out` variance annotation in Flow is to simply leave it out - it's the default if you
-don't have a variance annotation. [unsupported-syntax]
-
-   3| declare function f<in out A>(x: A): A; // ERROR
-                         ^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------ in_out_variance.js:3:20
-
-Variance modifiers cannot appear on a type parameter of a function type. [unsupported-variance-annotation]
-
-   3| declare function f<in out A>(x: A): A; // ERROR
-                         ^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:15:26
+Error ----------------------------------------------------------------------------------------- in_out_variance.js:10:26
 
 Cannot use `A` [1] in an input position because `A` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   in_out_variance.js:15:26
-   15| type BadOut<out A> = (x: A) => void; // ERROR: out in contravariant position
+   in_out_variance.js:10:26
+   10| type BadOut<out A> = (x: A) => void; // ERROR: out in contravariant position
                                 ^
 
 References:
-   in_out_variance.js:15:17
-   15| type BadOut<out A> = (x: A) => void; // ERROR: out in contravariant position
+   in_out_variance.js:10:17
+   10| type BadOut<out A> = (x: A) => void; // ERROR: out in contravariant position
                        ^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:16:36
+Error ----------------------------------------------------------------------------------------- in_out_variance.js:11:36
 
 Cannot use `A` [1] in an output position because `A` [1] is expected to occur only in input positions.
 [incompatible-variance]
 
-   in_out_variance.js:16:36
-   16| type BadIn<in A> = {readonly prop: A}; // ERROR: in in covariant position
+   in_out_variance.js:11:36
+   11| type BadIn<in A> = {readonly prop: A}; // ERROR: in in covariant position
                                           ^
 
 References:
-   in_out_variance.js:16:15
-   16| type BadIn<in A> = {readonly prop: A}; // ERROR: in in covariant position
+   in_out_variance.js:11:15
+   11| type BadIn<in A> = {readonly prop: A}; // ERROR: in in covariant position
                      ^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:17:46
+Error ----------------------------------------------------------------------------------------- in_out_variance.js:12:46
 
 Cannot use `A` [1] in an input position because `A` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   in_out_variance.js:17:46
-   17| interface BadOutInterface<out A> { method(x: A): void } // ERROR: out in contravariant position
+   in_out_variance.js:12:46
+   12| interface BadOutInterface<out A> { method(x: A): void } // ERROR: out in contravariant position
                                                     ^
 
 References:
-   in_out_variance.js:17:31
-   17| interface BadOutInterface<out A> { method(x: A): void } // ERROR: out in contravariant position
+   in_out_variance.js:12:31
+   12| interface BadOutInterface<out A> { method(x: A): void } // ERROR: out in contravariant position
                                      ^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:18:49
+Error ----------------------------------------------------------------------------------------- in_out_variance.js:13:49
 
 Cannot use `A` [1] in an output position because `A` [1] is expected to occur only in input positions.
 [incompatible-variance]
 
-   in_out_variance.js:18:49
-   18| interface BadInInterface<in A> { readonly prop: A } // ERROR: in in covariant position
+   in_out_variance.js:13:49
+   13| interface BadInInterface<in A> { readonly prop: A } // ERROR: in in covariant position
                                                        ^
 
 References:
-   in_out_variance.js:18:29
-   18| interface BadInInterface<in A> { readonly prop: A } // ERROR: in in covariant position
+   in_out_variance.js:13:29
+   13| interface BadInInterface<in A> { readonly prop: A } // ERROR: in in covariant position
                                    ^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:19:48
+Error ----------------------------------------------------------------------------------------- in_out_variance.js:14:48
 
 Cannot use `A` [1] in an input position because `A` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   in_out_variance.js:19:48
-   19| type BadInWriteonly<out A> = { writeonly prop: A }; // ERROR: out in contravariant position
+   in_out_variance.js:14:48
+   14| type BadInWriteonly<out A> = { writeonly prop: A }; // ERROR: out in contravariant position
                                                       ^
 
 References:
-   in_out_variance.js:19:25
-   19| type BadInWriteonly<out A> = { writeonly prop: A }; // ERROR: out in contravariant position
+   in_out_variance.js:14:25
+   14| type BadInWriteonly<out A> = { writeonly prop: A }; // ERROR: out in contravariant position
                                ^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:21:12
+Error ---------------------------------------------------------------------------------- in_out_variance_invalid.js:1:20
 
-The equivalent of TypeScript's `in out` variance annotation in Flow is to simply leave it out - it's the default if you
-don't have a variance annotation. [unsupported-syntax]
+Unexpected 'in' modifier can only appear on a type parameter of a class, interface or type alias. [ParseError]
 
-   21| type InOut<in out A> = A; // ERROR: in out is always unsupported
-                  ^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:22:26
-
-The equivalent of TypeScript's `in out` variance annotation in Flow is to simply leave it out - it's the default if you
-don't have a variance annotation. [unsupported-syntax]
-
-   22| interface InOutInterface<in out A> { prop: A } // ERROR: in out is always unsupported
-                                ^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:25:14
-
-Variance modifiers cannot appear on a type parameter of a function type. [unsupported-variance-annotation]
-
-   25| type FnIn = <in T>(x: T) => void; // ERROR - in / out not allowed on function type parameters
-                    ^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:26:15
-
-Variance modifiers cannot appear on a type parameter of a function type. [unsupported-variance-annotation]
-
-   26| type FnOut = <out T>() => T; // ERROR - in / out not allowed on function type parameters
-                     ^^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:30:16
-
-Variance modifiers cannot appear on a type parameter of a function. [unsupported-variance-annotation]
-
-   30|   contraMethod<in T>(x: T): void {} // ERROR - in / out not allowed on method type parameters
-                      ^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:31:12
-
-Variance modifiers cannot appear on a type parameter of a function. [unsupported-variance-annotation]
-
-   31|   coMethod<out T>(): T { throw 0; } // ERROR - in / out not allowed on method type parameters
-                  ^^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:36:16
-
-Variance modifiers cannot appear on a type parameter of a method. [unsupported-variance-annotation]
-
-   36|   contraMethod<in T>(x: T): void; // ERROR - in / out not allowed on method type parameters
-                      ^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:37:12
-
-Variance modifiers cannot appear on a type parameter of a method. [unsupported-variance-annotation]
-
-   37|   coMethod<out T>(): T; // ERROR - in / out not allowed on method type parameters
-                  ^^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:41:16
-
-Variance modifiers cannot appear on a type parameter of a function type. [unsupported-variance-annotation]
-
-   41| type FnPlus = <out T>(x: T) => void; // ERROR - variance modifiers not allowed on function type parameters
-                      ^^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:42:17
-
-Variance modifiers cannot appear on a type parameter of a function type. [unsupported-variance-annotation]
-
-   42| type FnMinus = <in T>(x: T) => void; // ERROR - variance modifiers not allowed on function type parameters
-                       ^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:45:16
-
-Variance modifiers cannot appear on a type parameter of a function. [unsupported-variance-annotation]
-
-   45|   contraMethod<in T>(x: T): void {} // ERROR - variance modifiers not allowed on method type parameters
-                      ^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:46:12
-
-Variance modifiers cannot appear on a type parameter of a function. [unsupported-variance-annotation]
-
-   46|   coMethod<out T>(): T { throw 0; } // ERROR - variance modifiers not allowed on method type parameters
-                  ^^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:50:16
-
-Variance modifiers cannot appear on a type parameter of a method. [unsupported-variance-annotation]
-
-   50|   contraMethod<in T>(x: T): void; // ERROR - variance modifiers not allowed on method type parameters
-                      ^^
-
-
-Error ----------------------------------------------------------------------------------------- in_out_variance.js:51:12
-
-Variance modifiers cannot appear on a type parameter of a method. [unsupported-variance-annotation]
-
-   51|   coMethod<out T>(): T; // ERROR - variance modifiers not allowed on method type parameters
-                  ^^^
+   1| declare function f<in A>(x: A): void; // ERROR - in / out not allowed in function parameters
+                         ^^
 
 
 Error --------------------------------------------------------------------------------------------------- modules.js:1:1
@@ -1107,21 +850,12 @@ The equivalent of TypeScript's `readonly` type operator applied to an array type
                ^^^^^^^^^^^^^^^^^
 
 
-Error -------------------------------------------------------------------------------------------- readonly_type.js:3:10
-
-TypeScript's `readonly` type operator is not valid in Flow. For array types, you can use `ReadonlyArray<T>`. For object
-and tuple types you can use `Readonly<T>`. [unsupported-syntax]
-
-   3| type C = readonly number; // ERROR
-               ^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------- readonly_type.js:7:20
+Error -------------------------------------------------------------------------------------------- readonly_type.js:6:20
 
 Cannot call `libReadonlyArray().push` because property `push` is missing in `ReadonlyArray<string>` [1]. [prop-missing]
 
-   readonly_type.js:7:20
-      7| libReadonlyArray().push('a'); // ERROR: read-only
+   readonly_type.js:6:20
+      6| libReadonlyArray().push('a'); // ERROR: read-only
                             ^^^^
 
 References:
@@ -1130,12 +864,20 @@ References:
                        ^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------- readonly_type.js:9:1
+Error --------------------------------------------------------------------------------------------- readonly_type.js:8:1
 
 Cannot assign `'a'` to `libReadonlyTuple()[0]` because tuple element at index `0` [1] is not writable. [cannot-write]
 
-   9| libReadonlyTuple()[0] = 'a'; // ERROR: read-only
+   8| libReadonlyTuple()[0] = 'a'; // ERROR: read-only
       ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------ readonly_type_invalid.js:1:10
+
+Unexpected 'readonly' type modifier is only permitted on array and tuple literal types. [ParseError]
+
+   1| type C = readonly number; // ERROR
+               ^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- readonlymap.js:2:14
@@ -1523,4 +1265,4 @@ References:
 
 
 
-Found 170 errors
+Found 139 errors

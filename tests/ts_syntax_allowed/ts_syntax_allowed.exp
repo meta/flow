@@ -119,36 +119,12 @@ References:
              ^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------- declare_var_extras.js:30:27
+Error ------------------------------------------------------------------------------- declare_var_extras_invalid.js:2:27
 
-`declare` variable declarations cannot have both a type annotation and an initializer. [unsupported-syntax]
+Unexpected Initializers are not allowed in ambient contexts. [ParseError]
 
-   30| declare const e: string = 'hello'; // ERROR
-                                 ^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------- declare_var_extras.js:33:19
-
-Initializer in a `declare` variable must be a literal (string, number, bigint, or boolean). [unsupported-syntax]
-
-   33| declare const f = 1 + 2; // ERROR
-                         ^^^^^
-
-
-Error -------------------------------------------------------------------------------------- declare_var_extras.js:36:15
-
-`declare` variable declarations require a type annotation or a literal initializer. [unsupported-syntax]
-
-   36| declare const h; // ERROR
-                     ^
-
-
-Error -------------------------------------------------------------------------------------- declare_var_extras.js:39:15
-
-Destructuring is not supported in `declare` variable declarations. [unsupported-syntax]
-
-   39| declare const [g] = 'foo'; // ERROR
-                     ^^^
+   2| declare const e: string = 'hello'; // ERROR
+                                ^^^^^^^
 
 
 Error ------------------------------------------------------------------------------ declare_var_negative_literal.js:7:1
@@ -198,17 +174,17 @@ References:
                                      ^ [1]
 
 
-Error ------------------------------------------------------------------------------------ invalid_prop_variance.js:1:17
+Error ------------------------------------------------------------------------------------ invalid_prop_variance.js:1:13
 
-Unexpected identifier, expected the token `:` [ParseError]
+Unexpected 'out' modifier cannot appear on a type member. [ParseError]
 
    1| type Foo = {out foo: string} // parse error
-                      ^^^
+                  ^^^
 
 
 Error ---------------------------------------------------------------------------------- invalid_tparam_variance.js:1:11
 
-Unexpected reserved type [ParseError]
+Unexpected 'readonly' modifier cannot be used on a type parameter. [ParseError]
 
    1| class Foo<readonly T> {} // parse error
                 ^^^^^^^^
@@ -242,72 +218,12 @@ References:
              ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------ optional_indexer.js:3:1
+Error ----------------------------------------------------------------------------------------- optional_indexer.js:1:11
 
-Cannot cast `t["foo"]` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+Unexpected An index signature must have a type annotation. [ParseError]
 
-   optional_indexer.js:3:1
-   3| t["foo"] as number; // ERROR - undefined is not number
-      ^^^^^^^^
-
-References:
-   optional_indexer.js:1:27
    1| type T = {[key: string]?: number};
-                                ^^^^^^ [1]
-   optional_indexer.js:3:13
-   3| t["foo"] as number; // ERROR - undefined is not number
-                  ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------ optional_indexer.js:7:1
-
-Cannot cast `s["foo"]` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   optional_indexer.js:7:1
-   7| s["foo"] as number; // ERROR - undefined is not number
-      ^^^^^^^^
-
-References:
-   optional_indexer.js:5:36
-   5| type S = {readonly [key: string]?: number};
-                                         ^^^^^^ [1]
-   optional_indexer.js:7:13
-   7| s["foo"] as number; // ERROR - undefined is not number
-                  ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------- optional_indexer.js:13:1
-
-Cannot cast `c["foo"]` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   optional_indexer.js:13:1
-   13| c["foo"] as number; // ERROR - undefined is not number
-       ^^^^^^^^
-
-References:
-   optional_indexer.js:10:19
-   10|   [key: string]?: number;
-                         ^^^^^^ [1]
-   optional_indexer.js:13:13
-   13| c["foo"] as number; // ERROR - undefined is not number
-                   ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------- optional_indexer.js:19:1
-
-Cannot cast `i["foo"]` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   optional_indexer.js:19:1
-   19| i["foo"] as number; // ERROR - undefined is not number
-       ^^^^^^^^
-
-References:
-   optional_indexer.js:16:19
-   16|   [key: string]?: number;
-                         ^^^^^^ [1]
-   optional_indexer.js:19:13
-   19| i["foo"] as number; // ERROR - undefined is not number
-                   ^^^^^^ [2]
+                ^^^^^^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------- optional_unlabeled_tuple.js:7:6
@@ -349,12 +265,12 @@ Cannot cast array literal to `U` because in index `0`: [incompatible-type]
         ^^^^ [1]
 
 References:
-   optional_unlabeled_tuple.js:18:11
-   18| type U = [string | number?];
-                 ^^^^^^ [2]
-   optional_unlabeled_tuple.js:18:20
-   18| type U = [string | number?];
-                          ^^^^^^ [3]
+   optional_unlabeled_tuple.js:18:12
+   18| type U = [(string | number)?];
+                  ^^^^^^ [2]
+   optional_unlabeled_tuple.js:18:21
+   18| type U = [(string | number)?];
+                           ^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:38:8
@@ -381,9 +297,9 @@ Cannot cast array literal to `C<string>` because in index `0`: `""` [1] is incom
         ^^ [1]
 
 References:
-   optional_unlabeled_tuple.js:41:33
-   41| type C<T> = [T extends string ? number : boolean?];
-                                       ^^^^^^ [2]
+   optional_unlabeled_tuple.js:41:34
+   41| type C<T> = [(T extends string ? number : boolean)?];
+                                        ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:52:2
@@ -400,40 +316,22 @@ References:
                     ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------- optional_unlabeled_tuple.js:55:16
-
-Invalid tuple type [1], required tuple element [2] must be after optional tuple element [3].
-[tuple-required-after-optional]
-
-   optional_unlabeled_tuple.js:55:16
-   55| type Invalid = [string?, number]; // ERROR
-                      ^^^^^^^^^^^^^^^^^ [1]
-
-References:
-   optional_unlabeled_tuple.js:55:26
-   55| type Invalid = [string?, number]; // ERROR
-                                ^^^^^^ [2]
-   optional_unlabeled_tuple.js:55:17
-   55| type Invalid = [string?, number]; // ERROR
-                       ^^^^^^^ [3]
-
-
-Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:60:1
+Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:57:1
 
 Cannot assign empty string to `requiredReadonlyArray[1][0]` because read-only arrays cannot be written to.
 [cannot-write]
 
-   60| requiredReadonlyArray[1][0] = ''; // ERROR
+   57| requiredReadonlyArray[1][0] = ''; // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:67:3
+Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:64:3
 
 Cannot cast array literal to `OptionalReadonlyArray` because in index `0` > array element: `1` [1] is incompatible with
 `Alias` [2]. [incompatible-type]
 
-   optional_unlabeled_tuple.js:67:3
-   67| [[1]] as OptionalReadonlyArray; // ERROR
+   optional_unlabeled_tuple.js:64:3
+   64| [[1]] as OptionalReadonlyArray; // ERROR
          ^ [1]
 
 References:
@@ -442,7 +340,7 @@ References:
                     ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:70:1
+Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:67:1
 
 Cannot cast `optionalReadonlyArray[0]` to `Array<string> | void` because: [incompatible-type]
  - Either `ReadonlyArray<Alias>` [1] is incompatible with `Array<string>` [2].
@@ -451,38 +349,38 @@ Cannot cast `optionalReadonlyArray[0]` to `Array<string> | void` because: [incom
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   optional_unlabeled_tuple.js:70:1
-   70| optionalReadonlyArray[0] as string[] | void; // ERROR
+   optional_unlabeled_tuple.js:67:1
+   67| optionalReadonlyArray[0] as string[] | void; // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   optional_unlabeled_tuple.js:64:32
-   64| type OptionalReadonlyArray = [(readonly Alias[])?];
+   optional_unlabeled_tuple.js:61:32
+   61| type OptionalReadonlyArray = [(readonly Alias[])?];
                                       ^^^^^^^^^^^^^^^^ [1]
-   optional_unlabeled_tuple.js:70:29
-   70| optionalReadonlyArray[0] as string[] | void; // ERROR
+   optional_unlabeled_tuple.js:67:29
+   67| optionalReadonlyArray[0] as string[] | void; // ERROR
                                    ^^^^^^^^ [2]
-   optional_unlabeled_tuple.js:70:40
-   70| optionalReadonlyArray[0] as string[] | void; // ERROR
+   optional_unlabeled_tuple.js:67:40
+   67| optionalReadonlyArray[0] as string[] | void; // ERROR
                                               ^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:76:6
+Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:73:6
 
 Cannot cast array literal to `OptionalReadonlyTuple` because in index `0[1]`: `2` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   optional_unlabeled_tuple.js:76:6
-   76| [[1, 2]] as OptionalReadonlyTuple; // ERROR
+   optional_unlabeled_tuple.js:73:6
+   73| [[1, 2]] as OptionalReadonlyTuple; // ERROR
             ^ [1]
 
 References:
-   optional_unlabeled_tuple.js:73:50
-   73| type OptionalReadonlyTuple = [(readonly [number, string])?];
+   optional_unlabeled_tuple.js:70:50
+   70| type OptionalReadonlyTuple = [(readonly [number, string])?];
                                                         ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:79:1
+Error --------------------------------------------------------------------------------- optional_unlabeled_tuple.js:76:1
 
 Cannot cast `optionalReadonlyTuple[0]` to `[number, string] | void` because: [incompatible-type]
  - Either tuple element at index `0` is read-only in `Readonly<[number, string]>` [1] but writable in
@@ -492,20 +390,28 @@ Cannot cast `optionalReadonlyTuple[0]` to `[number, string] | void` because: [in
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   optional_unlabeled_tuple.js:79:1
-   79| optionalReadonlyTuple[0] as [number, string] | void; // ERROR
+   optional_unlabeled_tuple.js:76:1
+   76| optionalReadonlyTuple[0] as [number, string] | void; // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   optional_unlabeled_tuple.js:73:41
-   73| type OptionalReadonlyTuple = [(readonly [number, string])?];
+   optional_unlabeled_tuple.js:70:41
+   70| type OptionalReadonlyTuple = [(readonly [number, string])?];
                                                ^^^^^^^^^^^^^^^^ [1]
-   optional_unlabeled_tuple.js:79:29
-   79| optionalReadonlyTuple[0] as [number, string] | void; // ERROR
+   optional_unlabeled_tuple.js:76:29
+   76| optionalReadonlyTuple[0] as [number, string] | void; // ERROR
                                    ^^^^^^^^^^^^^^^^ [2]
-   optional_unlabeled_tuple.js:79:48
-   79| optionalReadonlyTuple[0] as [number, string] | void; // ERROR
+   optional_unlabeled_tuple.js:76:48
+   76| optionalReadonlyTuple[0] as [number, string] | void; // ERROR
                                                       ^^^^ [3]
+
+
+Error ------------------------------------------------------------------------- optional_unlabeled_tuple_invalid.js:2:26
+
+Unexpected A required element cannot follow an optional element. [ParseError]
+
+   2| type Invalid = [string?, number]; // ERROR
+                               ^^^^^^
 
 
 Error ------------------------------------------------------------------------------------------------- polarity.js:3:20
@@ -740,137 +646,12 @@ References:
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------- property_value_initializer.js:15:1
-
-Cannot cast `c.code` to `"wrong"` because `"NEXT_STATIC_GEN_BAILOUT"` [1] is incompatible with `"wrong"` [2].
-[incompatible-type]
-
-   property_value_initializer.js:15:1
-   15| c.code as "wrong"; // ERROR - incompatible literal types
-       ^^^^^^
-
-References:
-   property_value_initializer.js:3:19
-    3|   readonly code = "NEXT_STATIC_GEN_BAILOUT";
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   property_value_initializer.js:15:11
-   15| c.code as "wrong"; // ERROR - incompatible literal types
-                 ^^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------- property_value_initializer.js:17:1
-
-Cannot cast `c.neg` to `1` because `-1` [1] is incompatible with `1` [2]. [incompatible-type]
-
-   property_value_initializer.js:17:1
-   17| c.neg as 1; // ERROR - -1 !== 1
-       ^^^^^
-
-References:
-   property_value_initializer.js:7:18
-    7|   readonly neg = -1;
-                        ^^ [1]
-   property_value_initializer.js:17:10
-   17| c.neg as 1; // ERROR - -1 !== 1
-                ^ [2]
-
-
-Error ------------------------------------------------------------------------------- property_value_initializer.js:19:1
-
-Cannot cast `c.big` to `0n` because `100n` [1] is incompatible with `0n` [2]. [incompatible-type]
-
-   property_value_initializer.js:19:1
-   19| c.big as 0n; // ERROR - incompatible literal types
-       ^^^^^
-
-References:
-   property_value_initializer.js:6:18
-    6|   readonly big = 100n;
-                        ^^^^ [1]
-   property_value_initializer.js:19:10
-   19| c.big as 0n; // ERROR - incompatible literal types
-                ^^ [2]
-
-
-Error ------------------------------------------------------------------------------- property_value_initializer.js:21:1
-
-Cannot cast `c.negBig` to `100n` because `-100n` [1] is incompatible with `100n` [2]. [incompatible-type]
-
-   property_value_initializer.js:21:1
-   21| c.negBig as 100n; // ERROR - incompatible literal types
-       ^^^^^^^^
-
-References:
-   property_value_initializer.js:8:21
-    8|   readonly negBig = -100n;
-                           ^^^^^ [1]
-   property_value_initializer.js:21:13
-   21| c.negBig as 100n; // ERROR - incompatible literal types
-                   ^^^^ [2]
-
-
 Error ------------------------------------------------------------------------------ property_value_initializer.js:30:24
 
-`declare` class properties cannot have both a type annotation and an initializer. [unsupported-syntax]
+Unexpected Initializers are not allowed in ambient contexts. [ParseError]
 
    30|   readonly x: number = 42; // ERROR: DeclareClassPropertyAnnotationAndInit
                               ^^
-
-
-Error ------------------------------------------------------------------------------- property_value_initializer.js:35:7
-
-Only `readonly` properties in `declare` class can have initializers. [unsupported-syntax]
-
-   35|   x = 42; // ERROR: DeclareClassPropertyInitWithoutReadonly
-             ^^
-
-
-Error ------------------------------------------------------------------------------ property_value_initializer.js:40:16
-
-Initializer in a `declare` class property must be a literal (string, number, bigint, or boolean). [unsupported-syntax]
-
-   40|   readonly x = someVariable; // ERROR: DeclareClassPropertyNonLiteralInit
-                      ^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------- property_value_initializer.js:45:3
-
-`declare` class properties require a type annotation or a literal initializer. [unsupported-syntax]
-
-   45|   x; // ERROR: DeclareClassPropertyMissingAnnotationOrInit
-         ^
-
-
-Error ------------------------------------------------------------------------------- property_value_initializer.js:46:3
-
-`declare` class properties require a type annotation or a literal initializer. [unsupported-syntax]
-
-   46|   readonly y; // ERROR: DeclareClassPropertyMissingAnnotationOrInit
-         ^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------ property_value_initializer.js:51:32
-
-`declare` class properties cannot have both a type annotation and an initializer. [unsupported-syntax]
-
-   51|   private readonly x: number = 42; // ERROR: DeclareClassPropertyAnnotationAndInit
-                                      ^^
-
-
-Error ------------------------------------------------------------------------------ property_value_initializer.js:52:15
-
-Only `readonly` properties in `declare` class can have initializers. [unsupported-syntax]
-
-   52|   private y = 42; // ERROR: DeclareClassPropertyInitWithoutReadonly
-                     ^^
-
-
-Error ------------------------------------------------------------------------------ property_value_initializer.js:53:24
-
-Initializer in a `declare` class property must be a literal (string, number, bigint, or boolean). [unsupported-syntax]
-
-   53|   private readonly z = someVariable; // ERROR: DeclareClassPropertyNonLiteralInit
-                              ^^^^^^^^^^^^
 
 
 Error ------------------------------------------------------------------------- property_value_initializer_import.js:5:1
@@ -943,119 +724,18 @@ References:
 
 Error ------------------------------------------------------------------------------------ readonly_of_arr_tuple.js:3:20
 
-TypeScript's `readonly` type operator is not valid in Flow. For array types, you can use `ReadonlyArray<T>`. For object
-and tuple types you can use `Readonly<T>`. [unsupported-syntax]
+Unexpected 'readonly' type modifier is only permitted on array and tuple literal types. [ParseError]
 
    3| declare const baz: readonly {foo: string}; // error
-                         ^^^^^^^^^^^^^^^^^^^^^^
+                         ^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------- readonly_of_arr_tuple.js:4:1
+Error ------------------------------------------------------------------ readonly_tuple_optional_unparenthesized.js:2:22
 
-Cannot cast `foo[0]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   readonly_of_arr_tuple.js:4:1
-   4| foo[0] as number; // error: string ~> number
-      ^^^^^^
-
-References:
-   readonly_of_arr_tuple.js:1:30
-   1| declare const foo: readonly [string, number];
-                                   ^^^^^^ [1]
-   readonly_of_arr_tuple.js:4:11
-   4| foo[0] as number; // error: string ~> number
-                ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------- readonly_of_arr_tuple.js:5:1
-
-Cannot assign empty string to `foo[0]` because tuple element at index `0` [1] is not writable. [cannot-write]
-
-   5| foo[0] = ''; // error
-      ^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- readonly_of_arr_tuple.js:6:1
-
-Cannot cast `bar[0]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   readonly_of_arr_tuple.js:6:1
-   6| bar[0] as number; // error: string ~> number
-      ^^^^^^
-
-References:
-   readonly_of_arr_tuple.js:2:29
-   2| declare const bar: readonly string[];
-                                  ^^^^^^ [1]
-   readonly_of_arr_tuple.js:6:11
-   6| bar[0] as number; // error: string ~> number
-                ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------- readonly_of_arr_tuple.js:7:1
-
-Cannot assign empty string to `bar[0]` because read-only arrays cannot be written to. [cannot-write]
-
-   7| bar[0] = ''; // error
-      ^^^^^^
-
-
-Error ------------------------------------------------------------------------------------ readonly_of_arr_tuple.js:11:1
-
-Cannot cast `readonly_tuple[0]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   readonly_of_arr_tuple.js:11:1
-   11| readonly_tuple[0] as number; // error: string ~> number
-       ^^^^^^^^^^^^^^^^^
-
-References:
-   exported.js:31:48
-   31| declare export const readonly_tuple: readonly [string, number];
-                                                      ^^^^^^ [1]
-   readonly_of_arr_tuple.js:11:22
-   11| readonly_tuple[0] as number; // error: string ~> number
-                            ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------ readonly_of_arr_tuple.js:12:1
-
-Cannot assign empty string to `readonly_tuple[0]` because tuple element at index `0` [1] is not writable. [cannot-write]
-
-   12| readonly_tuple[0] = ''; // error
-       ^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------ readonly_of_arr_tuple.js:13:1
-
-Cannot cast `readonly_array[0]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   readonly_of_arr_tuple.js:13:1
-   13| readonly_array[0] as number; // error: string ~> number
-       ^^^^^^^^^^^^^^^^^
-
-References:
-   exported.js:32:47
-   32| declare export const readonly_array: readonly string[];
-                                                     ^^^^^^ [1]
-   readonly_of_arr_tuple.js:13:22
-   13| readonly_array[0] as number; // error: string ~> number
-                            ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------ readonly_of_arr_tuple.js:14:1
-
-Cannot assign empty string to `readonly_array[0]` because read-only arrays cannot be written to. [cannot-write]
-
-   14| readonly_array[0] = ''; // error
-       ^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------ readonly_tuple_optional_unparenthesized.js:2:39
-
-Optional readonly tuple elements must be parenthesized, e.g. `[(readonly T[])?]`. [ParseError]
+Unexpected 'readonly' type modifier is only permitted on array and tuple literal types. [ParseError]
 
    2| type ArrayElement = [readonly number[]?]; // ERROR
-                                            ^
+                           ^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------- readonly_type_precedence.js:14:3
@@ -1259,4 +939,4 @@ Cannot assign empty string to `exported_with_ts_typenames.e.foo` because propert
 
 
 
-Found 93 errors
+Found 68 errors

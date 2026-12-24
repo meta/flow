@@ -145,11 +145,11 @@ typed.js:49:5,49:8
 
 typed.js:53:5
 Flags:
-let bar: (any) => void
+let bar: (x: any) => void
 typed.js:53:5,53:7
 
 typed.js:55:5
 Flags:
-let baz: (any) => void
+let baz: (x: any) => void
 typed.js:55:5,55:7
 

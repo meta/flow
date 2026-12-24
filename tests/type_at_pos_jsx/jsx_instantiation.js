@@ -31,7 +31,7 @@ function test_Expose_Any_Propagation_Bug() {
     type Q = Readonly<{prop: number}>;
 
     type Props<TQuery extends Q> = Readonly<{
-        f: TQuery['prop'] => void,
+        f: (x: TQuery['prop']) => void,
     }>;
 
     declare component Foo<TQuery extends Q>(...props: Props<TQuery>);

@@ -49,7 +49,7 @@ let arr = [x];
 let arr2 = [u];
 //  ^
 
-declare function foo<T>(arg : T) : T => void;
+declare function foo<T>(arg : T) : (x: T) => void;
 let bar = foo(x);
 //  ^
 let baz = foo(u);

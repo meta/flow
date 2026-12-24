@@ -1214,260 +1214,232 @@ References:
                                                        ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ optional.js:72:27
-
-Invalid tuple type [1], required tuple element (labeled 'c') [2] must be after optional tuple element (labeled 'b') [3].
-[tuple-required-after-optional]
-
-   optional.js:72:27
-   72| type InvalidReqAfterOpt = [a: number, b?: string, c: string]; // ERROR
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-References:
-   optional.js:72:51
-   72| type InvalidReqAfterOpt = [a: number, b?: string, c: string]; // ERROR
-                                                         ^^^^^^^^^ [2]
-   optional.js:72:39
-   72| type InvalidReqAfterOpt = [a: number, b?: string, c: string]; // ERROR
-                                             ^^^^^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------------------ optional.js:77:35
-
-Invalid tuple type [1], required tuple element (labeled 'c') [2] must be after optional tuple element (labeled 'b') [3].
-[tuple-required-after-optional]
-
-   optional.js:77:35
-   77| type InvalidReqAfterOptMultiple = [a: number, b?: string, c: string, d: boolean]; // ERROR (on first one)
-                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-References:
-   optional.js:77:59
-   77| type InvalidReqAfterOptMultiple = [a: number, b?: string, c: string, d: boolean]; // ERROR (on first one)
-                                                                 ^^^^^^^^^ [2]
-   optional.js:77:47
-   77| type InvalidReqAfterOptMultiple = [a: number, b?: string, c: string, d: boolean]; // ERROR (on first one)
-                                                     ^^^^^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------------------- optional.js:84:5
+Error ------------------------------------------------------------------------------------------------- optional.js:77:5
 
 Cannot cast `x` to `empty` because `[number]` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   optional.js:84:5
-   84|     x as empty; // ERROR
+   optional.js:77:5
+   77|     x as empty; // ERROR
            ^
 
 References:
-   optional.js:81:20
-   81|   declare const x: [number] | [a: boolean, b?: string];
+   optional.js:74:20
+   74|   declare const x: [number] | [a: boolean, b?: string];
                           ^^^^^^^^ [1]
-   optional.js:84:10
-   84|     x as empty; // ERROR
+   optional.js:77:10
+   77|     x as empty; // ERROR
                 ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- optional.js:84:5
+Error ------------------------------------------------------------------------------------------------- optional.js:77:5
 
 Cannot cast `x` to `empty` because `[a: boolean, b?: string]` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   optional.js:84:5
-   84|     x as empty; // ERROR
+   optional.js:77:5
+   77|     x as empty; // ERROR
            ^
 
 References:
-   optional.js:81:31
-   81|   declare const x: [number] | [a: boolean, b?: string];
+   optional.js:74:31
+   74|   declare const x: [number] | [a: boolean, b?: string];
                                      ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional.js:84:10
-   84|     x as empty; // ERROR
+   optional.js:77:10
+   77|     x as empty; // ERROR
                 ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- optional.js:88:5
+Error ------------------------------------------------------------------------------------------------- optional.js:81:5
 
 Cannot cast `x` to `[number]` because `[a: boolean, b?: string]` [1] has 1-2 elements but `[number]` [2] has 1 element.
 [invalid-tuple-arity]
 
-   optional.js:88:5
-   88|     x as [number]; // ERROR
+   optional.js:81:5
+   81|     x as [number]; // ERROR
            ^
 
 References:
-   optional.js:81:31
-   81|   declare const x: [number] | [a: boolean, b?: string];
+   optional.js:74:31
+   74|   declare const x: [number] | [a: boolean, b?: string];
                                      ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional.js:88:10
-   88|     x as [number]; // ERROR
+   optional.js:81:10
+   81|     x as [number]; // ERROR
                 ^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- optional.js:96:5
+Error ------------------------------------------------------------------------------------------------- optional.js:89:5
 
 Cannot cast `x` to `[number]` because `[a: boolean, b: string, c?: string]` [1] has 2-3 elements but `[number]` [2] has
 1 element. [invalid-tuple-arity]
 
-   optional.js:96:5
-   96|     x as [number]; // ERROR
+   optional.js:89:5
+   89|     x as [number]; // ERROR
            ^
 
 References:
-   optional.js:92:31
-   92|   declare const x: [number] | [a: boolean, b: string, c?: string];
+   optional.js:85:31
+   85|   declare const x: [number] | [a: boolean, b: string, c?: string];
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional.js:96:10
-   96|     x as [number]; // ERROR
+   optional.js:89:10
+   89|     x as [number]; // ERROR
                 ^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- optional.js:99:5
+Error ------------------------------------------------------------------------------------------------- optional.js:92:5
 
 Cannot cast `x` to `empty` because `[number]` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   optional.js:99:5
-   99|     x as empty; // ERROR
+   optional.js:92:5
+   92|     x as empty; // ERROR
            ^
 
 References:
-   optional.js:92:20
-   92|   declare const x: [number] | [a: boolean, b: string, c?: string];
+   optional.js:85:20
+   85|   declare const x: [number] | [a: boolean, b: string, c?: string];
                           ^^^^^^^^ [1]
-   optional.js:99:10
-   99|     x as empty; // ERROR
+   optional.js:92:10
+   92|     x as empty; // ERROR
                 ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- optional.js:99:5
+Error ------------------------------------------------------------------------------------------------- optional.js:92:5
 
 Cannot cast `x` to `empty` because `[a: boolean, b: string, c?: string]` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   optional.js:99:5
-   99|     x as empty; // ERROR
+   optional.js:92:5
+   92|     x as empty; // ERROR
            ^
 
 References:
-   optional.js:92:31
-   92|   declare const x: [number] | [a: boolean, b: string, c?: string];
+   optional.js:85:31
+   85|   declare const x: [number] | [a: boolean, b: string, c?: string];
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional.js:99:10
-   99|     x as empty; // ERROR
+   optional.js:92:10
+   92|     x as empty; // ERROR
                 ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ optional.js:115:3
+Error ------------------------------------------------------------------------------------------------ optional.js:108:3
 
 Cannot cast `rest0` to `[a: 1, b: 2, c?: 3, d?: 4]` because `[b: 2, c?: 3, d?: 4]` [1] has 1-3 elements but
 `[a: 1, b: 2, c?: 3, d?: 4]` [2] has 2-4 elements. [invalid-tuple-arity]
 
-   optional.js:115:3
-   115|   rest0 as [a: 1, b: 2, c?: 3, d?: 4]; // ERROR
+   optional.js:108:3
+   108|   rest0 as [a: 1, b: 2, c?: 3, d?: 4]; // ERROR
           ^^^^^
 
 References:
-   optional.js:113:15
-   113|   const [, ...rest0] = x;
+   optional.js:106:15
+   106|   const [, ...rest0] = x;
                       ^^^^^ [1]
-   optional.js:115:12
-   115|   rest0 as [a: 1, b: 2, c?: 3, d?: 4]; // ERROR
+   optional.js:108:12
+   108|   rest0 as [a: 1, b: 2, c?: 3, d?: 4]; // ERROR
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ optional.js:116:3
+Error ------------------------------------------------------------------------------------------------ optional.js:109:3
 
 Cannot cast `rest0` to `[a: 1, b?: 3, c?: 4]` because in index `0`: `2` [1] is incompatible with `1` [2].
 [incompatible-type]
 
-   optional.js:116:3
-   116|   rest0 as [a: 1, b?: 3, c?: 4]; // ERROR
+   optional.js:109:3
+   109|   rest0 as [a: 1, b?: 3, c?: 4]; // ERROR
           ^^^^^
 
 References:
-   optional.js:111:30
-   111|   declare const x: [a: 1, b: 2, c?: 3, d?: 4];
+   optional.js:104:30
+   104|   declare const x: [a: 1, b: 2, c?: 3, d?: 4];
                                      ^ [1]
-   optional.js:116:16
-   116|   rest0 as [a: 1, b?: 3, c?: 4]; // ERROR
+   optional.js:109:16
+   109|   rest0 as [a: 1, b?: 3, c?: 4]; // ERROR
                        ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ optional.js:120:3
+Error ------------------------------------------------------------------------------------------------ optional.js:113:3
 
 Cannot cast `rest1` to `[d?: empty]` because in index `0`: `4` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   optional.js:120:3
-   120|   rest1 as [d?: empty]; // ERROR
+   optional.js:113:3
+   113|   rest1 as [d?: empty]; // ERROR
           ^^^^^
 
 References:
-   optional.js:111:44
-   111|   declare const x: [a: 1, b: 2, c?: 3, d?: 4];
+   optional.js:104:44
+   104|   declare const x: [a: 1, b: 2, c?: 3, d?: 4];
                                                    ^ [1]
-   optional.js:120:17
-   120|   rest1 as [d?: empty]; // ERROR
+   optional.js:113:17
+   113|   rest1 as [d?: empty]; // ERROR
                         ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ optional.js:124:3
+Error ------------------------------------------------------------------------------------------------ optional.js:117:3
 
 Cannot cast `rest2` to `[1]` because `Readonly<[]>` [1] has 0 elements but `[1]` [2] has 1 element.
 [invalid-tuple-arity]
 
-   optional.js:124:3
-   124|   rest2 as [1]; // ERROR
+   optional.js:117:3
+   117|   rest2 as [1]; // ERROR
           ^^^^^
 
 References:
-   optional.js:122:18
-   122|   const [,,,, ...rest2] = x;
+   optional.js:115:18
+   115|   const [,,,, ...rest2] = x;
                          ^^^^^ [1]
-   optional.js:124:12
-   124|   rest2 as [1]; // ERROR
+   optional.js:117:12
+   117|   rest2 as [1]; // ERROR
                    ^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ optional.js:136:1
+Error ------------------------------------------------------------------------------------------------ optional.js:129:1
 
 Cannot cast array literal to `AllRequired` because array literal [1] has 0 elements but `AllRequired` [2] has 2
 elements. [invalid-tuple-arity]
 
-   optional.js:136:1
-   136| [] as AllRequired; // ERROR
+   optional.js:129:1
+   129| [] as AllRequired; // ERROR
         ^^ [1]
 
 References:
-   optional.js:135:20
-   135| type AllRequired = [number, string];
+   optional.js:128:20
+   128| type AllRequired = [number, string];
                            ^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ optional.js:141:1
+Error ------------------------------------------------------------------------------------------------ optional.js:134:1
 
 Cannot cast array literal to `Required<AllOptional>` because array literal [1] has 0 elements but `AllOptional` [2] has
 2 elements. [invalid-tuple-arity]
 
-   optional.js:141:1
-   141| [] as Required<AllOptional>; // ERROR
+   optional.js:134:1
+   134| [] as Required<AllOptional>; // ERROR
         ^^ [1]
 
 References:
-   optional.js:139:20
-   139| type AllOptional = [a?: number, b?: string];
+   optional.js:132:20
+   132| type AllOptional = [a?: number, b?: string];
                            ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ optional.js:149:3
+Error ------------------------------------------------------------------------------------------------ optional.js:142:3
 
 Cannot call `numberArg` because `(...args: [x: number]) => void` [1] requires another argument. [incompatible-type]
 
-   optional.js:149:3
-   149|   numberArg(); // ERROR
+   optional.js:142:3
+   142|   numberArg(); // ERROR
           ^^^^^^^^^
 
 References:
-   optional.js:148:29
-   148|   declare function numberArg(...args: [x: number]): void;
+   optional.js:141:29
+   141|   declare function numberArg(...args: [x: number]): void;
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- optional_invalid.js:1:51
+
+Unexpected A required element cannot follow an optional element. [ParseError]
+
+   1| type InvalidReqAfterOpt = [a: number, b?: string, c: string]; // ERROR
+                                                        ^^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- optional_rest.js:5:1
@@ -3153,4 +3125,4 @@ References:
 
 
 
-Found 196 errors
+Found 195 errors

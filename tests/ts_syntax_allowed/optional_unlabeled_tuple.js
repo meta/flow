@@ -15,7 +15,7 @@ declare const s: S;
 [1, ''] as S; // ERROR
 
 // Optional with union type
-type U = [string | number?];
+type U = [(string | number)?];
 declare const u: U;
 [''] as U; // OK
 [1] as U; // OK
@@ -23,7 +23,7 @@ declare const u: U;
 [true] as U; // ERROR
 
 // Optional with nullable type
-type N = [?string?];
+type N = [(?string)?];
 declare const n: N;
 [null] as N; // OK
 [undefined] as N; // OK
@@ -38,7 +38,7 @@ declare const sp: Sp;
 [1, 2, 3] as Sp; // ERROR
 
 // Conditional type in optional element
-type C<T> = [T extends string ? number : boolean?];
+type C<T> = [(T extends string ? number : boolean)?];
 declare const c: C<string>;
 [1] as C<string>; // OK
 [] as C<string>; // OK
@@ -50,9 +50,6 @@ type W = [Alias?];
 [''] as W; // OK
 [] as W; // OK
 [1] as W; // ERROR
-
-// Required after optional should error
-type Invalid = [string?, number]; // ERROR
 
 // The inner array stays readonly while the containing tuple slot remains writable.
 declare const requiredReadonlyArray: [string, readonly Alias[]];

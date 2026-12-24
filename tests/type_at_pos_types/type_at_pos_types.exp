@@ -220,10 +220,8 @@ Poly<K & L>
 intersections.js:13:3,13:4
 
 At intersections.js:15:4
-Poly<?(((K, L) => void) & ((L, K) => void))>
+Poly<?(((K: any, L: any) => void) & ((L: any, K: any) => void))>
 
-'K' defined at intersections.js:4:20
-'L' defined at intersections.js:5:20
 'Poly' defined at intersections.js:3:20
 
 intersections.js:15:3,15:4
@@ -270,13 +268,11 @@ intersections.js:30:3,30:4
 At intersections.js:32:4
 Poly<
   ?(
-    LongLongLongLongLongLongLongLongName,
-    AnotherLongLongLongLongLongLongLongLongName
+    LongLongLongLongLongLongLongLongName: any,
+    AnotherLongLongLongLongLongLongLongLongName: any
   ) => void,
 >
 
-'AnotherLongLongLongLongLongLongLongLongName' defined at intersections.js:22:20
-'LongLongLongLongLongLongLongLongName' defined at intersections.js:21:20
 'Poly' defined at intersections.js:3:20
 
 intersections.js:32:3,32:4
@@ -285,12 +281,12 @@ At intersections.js:34:4
 Poly<
   ?(
     & ((
-        LongLongLongLongLongLongLongLongName,
-        AnotherLongLongLongLongLongLongLongLongName
+        a: LongLongLongLongLongLongLongLongName,
+        b: AnotherLongLongLongLongLongLongLongLongName
       ) => void)
     & ((
-        AnotherLongLongLongLongLongLongLongLongName,
-        LongLongLongLongLongLongLongLongName
+        a: AnotherLongLongLongLongLongLongLongLongName,
+        b: LongLongLongLongLongLongLongLongName
       ) => void)
   ),
 >
@@ -538,10 +534,7 @@ Opaque
 opaque.js:61:7,61:7
 
 At opaque.js:66:7
-OpaqueKeyWithSupertype1
-
-'OpaqueKeyWithSupertype1' defined at opaque.js:64:12
-
+empty
 opaque.js:66:7,66:7
 
 At opaque.js:73:7
@@ -898,10 +891,8 @@ Poly<K | L>
 unions.js:82:3,82:4
 
 At unions.js:84:4
-Poly<(K, L) => void>
+Poly<(K: any, L: any) => void>
 
-'K' defined at unions.js:73:20
-'L' defined at unions.js:74:20
 'Poly' defined at unions.js:72:20
 
 unions.js:84:3,84:4
@@ -947,10 +938,12 @@ unions.js:99:3,99:4
 
 At unions.js:101:4
 Poly<
-  (LongLongLongLongLongLongLongLongName, LongLongLongLongLongLongLongLongName) => void,
+  (
+    LongLongLongLongLongLongLongLongName: any,
+    LongLongLongLongLongLongLongLongName: any
+  ) => void,
 >
 
-'LongLongLongLongLongLongLongLongName' defined at unions.js:90:20
 'Poly' defined at unions.js:72:20
 
 unions.js:101:3,101:4

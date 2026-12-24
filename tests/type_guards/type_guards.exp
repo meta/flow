@@ -4512,7 +4512,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- this.js:91:5
 
-Cannot cast `isB` to `() => boolean` because in the `this` parameter: `A` [1] is incompatible with `unknown`.
+Cannot cast `isB` to `() => boolean` because in the `this` parameter: `A` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    this.js:91:5
@@ -4523,6 +4523,9 @@ References:
    this.js:14:17
    14|   declare class A {
                        ^ [1]
+   this.js:91:12
+   91|     isB as () => boolean; // error: `A` receiver is not satisfied by `unknown`
+                  ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- this.js:98:29
@@ -4835,8 +4838,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- this.js:238:5
 
-Cannot cast `isB` to `() => boolean` because in the `this` parameter: `AImported` [1] is incompatible with `unknown`.
-[incompatible-type]
+Cannot cast `isB` to `() => boolean` because in the `this` parameter: `AImported` [1] is incompatible with
+`unknown` [2]. [incompatible-type]
 
    this.js:238:5
    238|     isB as () => boolean; // error: `AImported` receiver is not satisfied by `unknown`
@@ -4846,6 +4849,9 @@ References:
    this_exports.js:1:22
      1| declare export class A {
                              ^ [1]
+   this.js:238:12
+   238|     isB as () => boolean; // error: `AImported` receiver is not satisfied by `unknown`
+                   ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- this.js:246:5
@@ -5574,7 +5580,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------- this_classes.js:312:5
 
-Cannot cast `isB` to `() => boolean` because in the `this` parameter: `A` [1] is incompatible with `unknown`.
+Cannot cast `isB` to `() => boolean` because in the `this` parameter: `A` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    this_classes.js:312:5
@@ -5585,6 +5591,9 @@ References:
    this_classes.js:274:9
    274|   class A {
                 ^ [1]
+   this_classes.js:312:12
+   312|     isB as () => boolean; // error: `A` receiver is not satisfied by `unknown`
+                   ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- this_classes.js:328:14

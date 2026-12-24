@@ -1,4 +1,5 @@
 [options]
+experimental.oxc_parser=true
 experimental.ts_syntax=true
 all=true
 builtin_lib=core-only

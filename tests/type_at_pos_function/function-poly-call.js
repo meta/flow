@@ -41,7 +41,7 @@ function h(k: <T>(x: T) => T) {
 //^
 }
 
-declare class Box<+T> {}
+declare class Box<out T> {}
 declare function unwrap<T>(x: T): T extends Box<infer V> ? V : T;
 declare const box: Box<number>;
 // A type the signature computes from its type parameters prints as this call

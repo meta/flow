@@ -2,9 +2,6 @@
 type Foo<T = number> = [T];
 const a: Foo = [1]; // OK, treated as Foo<number>
 
-// Explicit empty type args should also work
-const b: Foo<> = [1]; // OK
-
 // Verify the type is actually applied correctly
 const i: Foo = ["not a number"]; // ERROR: string ~> number
 
