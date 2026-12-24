@@ -46,6 +46,5 @@ var y: Array<string> = ['3', ...x];
 
 {
   declare const inter: ([1] | {a: 1}) & [2];
-  const vs = [...inter];
-  vs as [2]; // OK: the spread of the member that is an array
+  const vs: [2] = [...inter]; // OK: the spread of the member that is an array
 }

@@ -3021,7 +3021,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- nullish.js:12:1
 
-Cannot cast array literal to `?string` because `Array<empty>` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast array literal to `?string` because array literal [1] is incompatible with `string` [2]. [incompatible-type]
 
    nullish.js:12:1
    12| [] as string | null | undefined; // Error: should only show string
@@ -3035,7 +3035,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- nullish.js:13:1
 
-Cannot cast array literal to `?{}` because `Array<empty>` [1] is incompatible with `{}` [2]. [incompatible-type]
+Cannot cast array literal to `?{}` because array literal [1] is incompatible with `{}` [2]. [incompatible-type]
 
    nullish.js:13:1
    13| [] as {} | null | undefined; // Error: should only show object
@@ -3049,7 +3049,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- nullish.js:14:1
 
-Cannot cast array literal to `?[empty]` because `Readonly<[]>` [1] has 0 elements but `[empty]` [2] has 1 element.
+Cannot cast array literal to `?[empty]` because array literal [1] has 0 elements but `[empty]` [2] has 1 element.
 [invalid-tuple-arity]
 
    nullish.js:14:1

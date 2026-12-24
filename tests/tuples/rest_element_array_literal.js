@@ -31,7 +31,7 @@ type T = [string, ...Array<number>];
   let parts = [first];
   parts = [first, ...arr]; // ERROR: number ~> string
   let b = ['a', ...arr];
-  b = ['b', 'c']; // ERROR: string ~> number
+  b = ['b', 'c']; // OK: unannotated array literal has no tuple view
   declare const inexact: [string, number, ...];
   b = [...inexact]; // ERROR: unknown elements of an inexact tuple
 }

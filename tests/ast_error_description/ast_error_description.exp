@@ -17,7 +17,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- expression.js:15:3
 
-Cannot cast array literal to `empty` because `Array<empty>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast array literal to `empty` because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
 
    expression.js:15:3
    15| (([] as empty) as T).p as empty;

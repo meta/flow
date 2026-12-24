@@ -368,7 +368,7 @@ pub mod opts {
             multi_platform_extension_group_mapping: Vec::new(),
             munge_underscores: false,
             builtin_lib: BuiltinLib::FlowlibWithLibDomDts,
-            no_array_tuple_view: false,
+            no_array_tuple_view: true,
             no_implicit_override: false,
             no_unchecked_indexed_access: false,
             node_modules_errors: false,

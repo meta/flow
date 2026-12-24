@@ -164,7 +164,7 @@ import * as React from 'react';
     }, //ok
     g(): [{x: () => number}, number] {
       return Utils.foo;
-    }, //ok
+    }, //err
     h(): empty {
       return Utils.foo;
     }, //err

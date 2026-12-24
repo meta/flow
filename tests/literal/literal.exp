@@ -59,9 +59,9 @@ Cannot assign `tuple[indices.red]` to `red` because `number` [1] is incompatible
                         ^^^^^^^^^^^^^^^^^^
 
 References:
-   enum_client.js:21:14
-   21| var tuple = [42, "hello", false];
-                    ^^ [1]
+   enum_client.js:21:13
+   21| var tuple: [number, string, boolean] = [42, "hello", false];
+                   ^^^^^^ [1]
    enum_client.js:22:9
    22| var red:string = tuple[indices.red]; // error: tuple[0] is a number
                ^^^^^^ [2]

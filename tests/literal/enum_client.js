@@ -18,5 +18,5 @@ var age:number = object[APIKeys.AGE];
 var name:number = object[APIKeys.NAME]; // error: object.name is a string
 
 var indices = { red: 0 as const, green: 1, blue: 2 };
-var tuple = [42, "hello", false];
+var tuple: [number, string, boolean] = [42, "hello", false];
 var red:string = tuple[indices.red]; // error: tuple[0] is a number

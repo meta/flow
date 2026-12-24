@@ -9,9 +9,9 @@ as a subtype of an interface. [incompatible-type]
          ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:1:16
-     1| const arr = [1,2,3];
-                       ^ [1]
+   test.js:1:21
+     1| const arr: [number, number, number] = [1,2,3];
+                            ^^^^^^ [1]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
@@ -42,9 +42,9 @@ it as a subtype of an interface. [incompatible-type]
                                                     ^^^^^
 
 References:
-   test.js:1:16
-     1| const arr = [1,2,3];
-                       ^ [1]
+   test.js:1:21
+     1| const arr: [number, number, number] = [1,2,3];
+                            ^^^^^^ [1]
    <BUILTINS>/misc.js:278:11
    278| interface ArrayLike<out T> {}
                   ^^^^^^^^^ [2]
@@ -61,9 +61,9 @@ as a subtype of an interface. [incompatible-type]
          ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:1:14
-     1| const arr = [1,2,3];
-                     ^ [1]
+   test.js:1:13
+     1| const arr: [number, number, number] = [1,2,3];
+                    ^^^^^^ [1]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
@@ -94,9 +94,9 @@ it as a subtype of an interface. [incompatible-type]
                                                     ^^^^^
 
 References:
-   test.js:1:14
-     1| const arr = [1,2,3];
-                     ^ [1]
+   test.js:1:13
+     1| const arr: [number, number, number] = [1,2,3];
+                    ^^^^^^ [1]
    <BUILTINS>/misc.js:278:11
    278| interface ArrayLike<out T> {}
                   ^^^^^^^^^ [2]
@@ -113,9 +113,9 @@ as a subtype of an interface. [incompatible-type]
          ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:1:16
-     1| const arr = [1,2,3];
-                       ^ [1]
+   test.js:1:21
+     1| const arr: [number, number, number] = [1,2,3];
+                            ^^^^^^ [1]
    <BUILTINS>/misc.js:230:11
    230| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
@@ -146,9 +146,9 @@ it as a subtype of an interface. [incompatible-type]
                                                     ^^^^^
 
 References:
-   test.js:1:16
-     1| const arr = [1,2,3];
-                       ^ [1]
+   test.js:1:21
+     1| const arr: [number, number, number] = [1,2,3];
+                            ^^^^^^ [1]
    <BUILTINS>/misc.js:278:11
    278| interface ArrayLike<out T> {}
                   ^^^^^^^^^ [2]

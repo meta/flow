@@ -44,7 +44,7 @@ function compare() {
 function array_push() {
   let lines: Array<string> = [];
   lines = [`Processed: ${s}`, `Updated: ${s}`];
-  lines.push(''); // TODO error '' ~> `Processed: ${string}` | `Updated: ${string}`
+  lines.push(''); // ok
 }
 
 // Indexing with a template that the object's keys don't cover

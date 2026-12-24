@@ -254,7 +254,7 @@ impl Default for FrozenMetadata {
             records_includes: Arc::from([]),
             max_workers: 0,
             missing_module_generators: Arc::from([]),
-            no_array_tuple_view: false,
+            no_array_tuple_view: true,
             no_implicit_override: false,
             no_unchecked_indexed_access: false,
             package_boundary: false,

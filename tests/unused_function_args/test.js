@@ -1,5 +1,5 @@
 function foo() {}
-const args = [3, 4];
+const args: [number, number] = [3, 4];
 
 foo(1, 2); // error
 foo(

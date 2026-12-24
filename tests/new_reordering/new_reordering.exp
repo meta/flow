@@ -148,6 +148,32 @@ References:
                                   [2]
 
 
+Error ------------------------------------------------------------------------------------------------------ a.js:166:14
+
+Cannot return `Utils.foo` because array literal [1] has an unknown number of elements, so is incompatible with
+`[{x: () => number}, number]` [2]. [invalid-tuple-arity]
+
+   a.js:166:14
+   166|       return Utils.foo;
+                     ^^^^^^^^^
+
+References:
+   a.js:154:10
+                 v
+   154|     foo: [
+   155|       {
+   156|         x: function (): number {
+   157|           return 42;
+   158|         },
+   159|       },
+   160|       42,
+   161|     ],
+            ^ [1]
+   a.js:165:10
+   165|     g(): [{x: () => number}, number] {
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------------ a.js:169:14
 
 Cannot return `Utils.foo` because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -254,4 +280,4 @@ References:
 
 
 
-Found 11 errors
+Found 12 errors

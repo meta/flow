@@ -190,7 +190,7 @@ Found 1 error
 === block 15 ===
 Error ----------------------------------------------------------------------------- -:3:1
 
-Cannot cast array literal to `Required<AllOptional>` because `Readonly<[]>` [1] has 0 elements but `AllOptional` [2] has
+Cannot cast array literal to `Required<AllOptional>` because array literal [1] has 0 elements but `AllOptional` [2] has
 2 elements. [invalid-tuple-arity]
 
    -:3:1

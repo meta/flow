@@ -318,6 +318,24 @@ References:
                                      ^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------- destructuring_assignment.js:26:4
+
+Cannot assign `[...][1]` to `b` because `number` [1] is incompatible with `(x: number) => unknown` [2].
+[incompatible-type]
+
+   destructuring_assignment.js:26:4
+   26| [, b] = [1, (n) => {}]; // error: missing-local-annot (array hole pattern is unsupported)
+          ^
+
+References:
+   destructuring_assignment.js:26:10
+   26| [, b] = [1, (n) => {}]; // error: missing-local-annot (array hole pattern is unsupported)
+                ^ [1]
+   destructuring_assignment.js:2:16
+    2| declare let b: (x: number) => unknown;
+                      ^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------- destructuring_assignment.js:26:14
 
 Missing an annotation on this parameter. [missing-local-annot]
@@ -822,7 +840,7 @@ Cannot determine type of empty array literal. Please provide an annotation. [mis
 
 Error ----------------------------------------------------------------------------------------------------- lits.js:8:19
 
-Cannot assign array literal to `u` because `Readonly<[]>` [1] has 0 elements but `[number]` [2] has 1 element.
+Cannot assign array literal to `u` because array literal [1] has 0 elements but `[number]` [2] has 1 element.
 [invalid-tuple-arity]
 
    lits.js:8:19
@@ -1428,4 +1446,4 @@ References:
 
 
 
-Found 98 errors
+Found 99 errors

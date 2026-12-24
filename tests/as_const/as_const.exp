@@ -138,9 +138,9 @@ Cannot cast `arr4` to `Readonly<[1, 2, 3]>` because in index `0`: `number` [1] i
          ^^^^
 
 References:
-   array.js:3:12
-    3| const a = [1, 2, 3];
-                  ^ [1]
+   array.js:3:11
+    3| const a: [number, number, number] = [1, 2, 3];
+                 ^^^^^^ [1]
    array.js:44:21
    44|   arr4 as readonly [1, 2, 3]; // error arr4 elements are `number` not `1`, `2`, `3`
                            ^ [2]
@@ -156,9 +156,9 @@ Cannot cast `arr4` to `Readonly<[1, 2, 3]>` because in index `1`: `number` [1] i
          ^^^^
 
 References:
-   array.js:3:15
-    3| const a = [1, 2, 3];
-                     ^ [1]
+   array.js:3:19
+    3| const a: [number, number, number] = [1, 2, 3];
+                         ^^^^^^ [1]
    array.js:44:24
    44|   arr4 as readonly [1, 2, 3]; // error arr4 elements are `number` not `1`, `2`, `3`
                               ^ [2]
@@ -174,9 +174,9 @@ Cannot cast `arr4` to `Readonly<[1, 2, 3]>` because in index `2`: `number` [1] i
          ^^^^
 
 References:
-   array.js:3:18
-    3| const a = [1, 2, 3];
-                        ^ [1]
+   array.js:3:27
+    3| const a: [number, number, number] = [1, 2, 3];
+                                 ^^^^^^ [1]
    array.js:44:27
    44|   arr4 as readonly [1, 2, 3]; // error arr4 elements are `number` not `1`, `2`, `3`
                                  ^ [2]

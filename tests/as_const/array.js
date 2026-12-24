@@ -1,6 +1,6 @@
 // Definitions
 
-const a = [1, 2, 3];
+const a: [number, number, number] = [1, 2, 3];
 declare const b: Array<number>;
 declare const n: number;
 

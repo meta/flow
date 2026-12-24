@@ -116,9 +116,9 @@ Cannot cast `rest1[0]` to `string` because `number` [1] is incompatible with `st
        ^^^^^^^^
 
 References:
-   bindings.js:9:25
+   bindings.js:9:22
     9| var [a, ...rest1] = [1, 2, 3];
-                               ^ [1]
+                            ^ [1]
    bindings.js:11:13
    11| rest1[0] as string; // num </: string
                    ^^^^^^ [2]

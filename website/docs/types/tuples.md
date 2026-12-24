@@ -249,15 +249,13 @@ You can still type this value as the appropriate `Array<T>` type - only the tupl
 
 ```js flow-check
 const a: [foo?: 1] = [];
-const b = [0, ...a, 2]; // At runtime this is `[0, 2]`
-b as [0, 1 | undefined, 2]; // ERROR
-b as ReadonlyArray<number | undefined>; // OK
+[0, ...a, 2] as [0, 1 | undefined, 2]; // ERROR
+[0, ...a, 2] as ReadonlyArray<number | undefined>; // OK
 
 const c: [0, foo?: 1] = [0];
 const d: [bar?: 2] = [2];
-const e = [...c, ...d]; // At runtime this is `[0, 2]`
-e as [0, foo?: 1, bar?: 2]; // ERROR
-e as ReadonlyArray<number | undefined>; // OK
+[...c, ...d] as [0, foo?: 1, bar?: 2]; // ERROR
+[...c, ...d] as ReadonlyArray<number | undefined>; // OK
 ```
 
 Flow reports this as `[invalid-tuple-arity]` ("array literal has an unknown number of elements"). The underlying reason is soundness: when the optional element is absent at runtime, the trailing positions shift left, so the static tuple shape no longer matches the runtime layout.
@@ -278,9 +276,8 @@ You cannot define elements after the spread of an inexact tuple, since we wouldn
 
 ```js flow-check
 declare const x: [number, ...];
-const y = [0, ...x];
-y as [number, number]; // ERROR: it's inexact
-y as [number, number, ...]; // OK
+[0, ...x] as [number, number]; // ERROR: it's inexact
+[0, ...x] as [number, number, ...]; // OK
 
 [...x, 2]; // ERROR: can't have element after inexact spread
 ```

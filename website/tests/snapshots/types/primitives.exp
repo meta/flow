@@ -141,7 +141,7 @@ References:
 
 Error ---------------------------------------------------------------------------- -:7:1
 
-Cannot use operator `+` with operands `string` [1] and `Array<empty>` [2] [unsafe-addition]
+Cannot use operator `+` with operands `string` [1] and array literal [2] [unsafe-addition]
 
    -:7:1
    7| "foo" + [];    // Error!
@@ -157,7 +157,7 @@ References:
 
 Error ---------------------------------------------------------------------------- -:8:8
 
-Cannot coerce array literal to string because `Array<empty>` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot coerce array literal to string because array literal [1] is incompatible with `string` [2]. [incompatible-type]
 
    -:8:8
    8| `foo ${[]}`;   // Error!

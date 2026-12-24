@@ -7,9 +7,9 @@ Cannot assign array literal to `x` because in index `1`: `number` [1] is incompa
                                      ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:27:14
-   27|   const a = [2];
-                    ^ [1]
+   test.js:27:13
+   27|   const a: [number] = [2];
+                   ^^^^^^ [1]
    test.js:29:15
    29|   const x: [1,20,30,4,5,60] = [1, ...a, 3, ...b, 6]; // error
                      ^^ [2]
@@ -24,9 +24,9 @@ Cannot assign array literal to `x` because in index `3`: `number` [1] is incompa
                                      ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:28:14
-   28|   const b = [4, 5];
-                    ^ [1]
+   test.js:28:13
+   28|   const b: [number, number] = [4, 5];
+                   ^^^^^^ [1]
    test.js:29:21
    29|   const x: [1,20,30,4,5,60] = [1, ...a, 3, ...b, 6]; // error
                            ^ [2]
@@ -41,9 +41,9 @@ Cannot assign array literal to `x` because in index `4`: `number` [1] is incompa
                                      ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:28:17
-   28|   const b = [4, 5];
-                       ^ [1]
+   test.js:28:21
+   28|   const b: [number, number] = [4, 5];
+                           ^^^^^^ [1]
    test.js:29:23
    29|   const x: [1,20,30,4,5,60] = [1, ...a, 3, ...b, 6]; // error
                              ^ [2]

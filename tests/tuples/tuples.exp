@@ -328,7 +328,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- inexact.js:11:3
 
-Cannot cast array literal to `[1, ...]` because `Readonly<[]>` [1] has 0 elements but `[1, ...]` [2] has 1 or more
+Cannot cast array literal to `[1, ...]` because array literal [1] has 0 elements but `[1, ...]` [2] has 1 or more
 elements (inexact tuple). [invalid-tuple-arity]
 
    inexact.js:11:3
@@ -567,168 +567,165 @@ Cannot have element after spread of inexact tuple. [element-after-inexact-tuple-
                            ^
 
 
-Error ------------------------------------------------------------------------------------------------- inexact.js:107:3
+Error ------------------------------------------------------------------------------------------------- inexact.js:106:3
 
-Cannot cast `b` to `[0, 1]` because array literal [1] has 2 or more elements (inexact tuple) but `[0, 1]` [2] has 2
-elements. [invalid-tuple-arity]
+Cannot cast array literal to `[0, 1]` because array literal [1] has 2 or more elements (inexact tuple) but `[0, 1]` [2]
+has 2 elements. [invalid-tuple-arity]
 
-   inexact.js:107:3
-   107|   b as [0, 1]; // ERROR - not inexact
-          ^
+   inexact.js:106:3
+   106|   [0 as const, ...a] as [0, 1]; // ERROR - not inexact
+          ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   inexact.js:106:13
-   106|   const b = [0 as const, ...a];
-                    ^^^^^^^^^^^^^^^^^^ [1]
-   inexact.js:107:8
-   107|   b as [0, 1]; // ERROR - not inexact
-               ^^^^^^ [2]
+   inexact.js:106:25
+   106|   [0 as const, ...a] as [0, 1]; // ERROR - not inexact
+                                ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ inexact.js:109:13
+Error ------------------------------------------------------------------------------------------------ inexact.js:108:13
 
 Cannot have element after spread of inexact tuple. [element-after-inexact-tuple-spread]
 
-   109|   [0, ...a, 2]; // ERROR - element after inexact spread
+   108|   [0, ...a, 2]; // ERROR - element after inexact spread
                     ^
 
 
-Error ------------------------------------------------------------------------------------------------- inexact.js:117:3
+Error ------------------------------------------------------------------------------------------------- inexact.js:116:3
 
 Cannot cast `x[n]` to `number` because an unknown element of an inexact tuple type [1] is incompatible with
 `number` [2]. [incompatible-type]
 
-   inexact.js:117:3
-   117|   x[n] as number; // ERROR - unknown elements due to inexactness
+   inexact.js:116:3
+   116|   x[n] as number; // ERROR - unknown elements due to inexactness
           ^^^^
 
 References:
-   inexact.js:114:20
-   114|   declare const x: [number, ...];
+   inexact.js:113:20
+   113|   declare const x: [number, ...];
                            ^^^^^^^^^^^^^ [1]
-   inexact.js:117:11
-   117|   x[n] as number; // ERROR - unknown elements due to inexactness
+   inexact.js:116:11
+   116|   x[n] as number; // ERROR - unknown elements due to inexactness
                   ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inexact.js:121:3
+Error ------------------------------------------------------------------------------------------------- inexact.js:120:3
 
 Cannot cast `y[n]` to `number` because an unknown element of an inexact tuple type [1] is incompatible with
 `number` [2]. [incompatible-type]
 
-   inexact.js:121:3
-   121|   y[n] as number; // ERROR - unknown elements due to inexactness
+   inexact.js:120:3
+   120|   y[n] as number; // ERROR - unknown elements due to inexactness
           ^^^^
 
 References:
-   inexact.js:120:13
-   120|   const y = [...x];
+   inexact.js:119:13
+   119|   const y = [...x];
                     ^^^^^^ [1]
-   inexact.js:121:11
-   121|   y[n] as number; // ERROR - unknown elements due to inexactness
+   inexact.js:120:11
+   120|   y[n] as number; // ERROR - unknown elements due to inexactness
                   ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inexact.js:125:3
+Error ------------------------------------------------------------------------------------------------- inexact.js:124:3
 
 Cannot cast `z[n]` to `number` because an unknown element of an inexact tuple type [1] is incompatible with
 `number` [2]. [incompatible-type]
 
-   inexact.js:125:3
-   125|   z[n] as number; // ERROR - unknown elements due to inexactness
+   inexact.js:124:3
+   124|   z[n] as number; // ERROR - unknown elements due to inexactness
           ^^^^
 
 References:
    inexact.js:95:10
     95| type B = [0, ...A]; // OK
                  ^^^^^^^^^ [1]
-   inexact.js:125:11
-   125|   z[n] as number; // ERROR - unknown elements due to inexactness
+   inexact.js:124:11
+   124|   z[n] as number; // ERROR - unknown elements due to inexactness
                   ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ inexact.js:132:13
+Error ------------------------------------------------------------------------------------------------ inexact.js:131:13
 
 Cannot call `tail` because `T` [1] is underconstrained by call of `tail` [2]. Either add explicit type arguments or cast
 the expression to your expected type. [underconstrained-implicit-instantiation]
 
-   inexact.js:132:13
-   132|   const x = tail([1]); // ERROR - underconstrained
+   inexact.js:131:13
+   131|   const x = tail([1]); // ERROR - underconstrained
                     ^^^^
 
 References:
-   inexact.js:130:23
-   130| declare function tail<T>(xs: [1, ...T, ...]): T;
+   inexact.js:129:23
+   129| declare function tail<T>(xs: [1, ...T, ...]): T;
                               ^ [1]
-   inexact.js:132:13
-   132|   const x = tail([1]); // ERROR - underconstrained
+   inexact.js:131:13
+   131|   const x = tail([1]); // ERROR - underconstrained
                     ^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- inexact.js:138:5
+
+Cannot call `f` because `[0, ...]` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   inexact.js:138:5
+   138|     f(0, ...args); // ERROR
+            ^
+
+References:
+   inexact.js:138:5
+   138|     f(0, ...args); // ERROR
+            ^^^^^^^^^^^^^ [1]
+   inexact.js:136:14
+   136|   const a = <T extends [...]>(args: T, f: (...rest: T) => void) => {
+                     ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- inexact.js:139:5
 
-Cannot call `f` because `[0, ...]` [1] is incompatible with `T` [2]. [incompatible-type]
-
-   inexact.js:139:5
-   139|     f(0, ...args); // ERROR
-            ^
-
-References:
-   inexact.js:139:5
-   139|     f(0, ...args); // ERROR
-            ^^^^^^^^^^^^^ [1]
-   inexact.js:137:14
-   137|   const a = <T extends [...]>(args: T, f: (...rest: T) => void) => {
-                     ^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------- inexact.js:140:5
-
 Cannot call `f` because `Array<unknown>` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   inexact.js:140:5
-   140|     f(...args, 0); // ERROR
+   inexact.js:139:5
+   139|     f(...args, 0); // ERROR
             ^
 
 References:
-   inexact.js:140:5
-   140|     f(...args, 0); // ERROR
+   inexact.js:139:5
+   139|     f(...args, 0); // ERROR
             ^^^^^^^^^^^^^ [1]
-   inexact.js:137:14
-   137|   const a = <T extends [...]>(args: T, f: (...rest: T) => void) => {
+   inexact.js:136:14
+   136|   const a = <T extends [...]>(args: T, f: (...rest: T) => void) => {
                      ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inexact.js:158:6
+Error ------------------------------------------------------------------------------------------------- inexact.js:157:6
 
 Cannot call `c` because in type argument `T` > index `0`: `boolean` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   inexact.js:158:6
-   158|   c([true], (x) => {}); // ERROR
+   inexact.js:157:6
+   157|   c([true], (x) => {}); // ERROR
              ^^^^ [1]
 
 References:
-   inexact.js:155:25
-   155|   const c = <T extends [number, ...]>(args: T, f: (...rest: T) => void) => {
+   inexact.js:154:25
+   154|   const c = <T extends [number, ...]>(args: T, f: (...rest: T) => void) => {
                                 ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inexact.js:165:5
+Error ------------------------------------------------------------------------------------------------- inexact.js:164:5
 
 Cannot call `f` because an unknown element of an inexact tuple type [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   inexact.js:165:5
-   165|     f(...args); // ERROR
+   inexact.js:164:5
+   164|     f(...args); // ERROR
             ^
 
 References:
-   inexact.js:164:24
-   164|   const d = <T extends [...]>(args: T, f: (s: string) => void) => {
+   inexact.js:163:24
+   163|   const d = <T extends [...]>(args: T, f: (s: string) => void) => {
                                ^^^^^ [1]
-   inexact.js:164:47
-   164|   const d = <T extends [...]>(args: T, f: (s: string) => void) => {
+   inexact.js:163:47
+   163|   const d = <T extends [...]>(args: T, f: (s: string) => void) => {
                                                       ^^^^^^ [2]
 
 
@@ -948,7 +945,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- optional.js:4:1
 
-Cannot cast array literal to `[?number, string]` because `Readonly<[]>` [1] has 0 elements but `[?number, string]` [2]
+Cannot cast array literal to `[?number, string]` because array literal [1] has 0 elements but `[?number, string]` [2]
 has 2 elements. [invalid-tuple-arity]
 
    optional.js:4:1
@@ -1431,7 +1428,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ optional.js:136:1
 
-Cannot cast array literal to `AllRequired` because `Readonly<[]>` [1] has 0 elements but `AllRequired` [2] has 2
+Cannot cast array literal to `AllRequired` because array literal [1] has 0 elements but `AllRequired` [2] has 2
 elements. [invalid-tuple-arity]
 
    optional.js:136:1
@@ -1446,7 +1443,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ optional.js:141:1
 
-Cannot cast array literal to `Required<AllOptional>` because `Readonly<[]>` [1] has 0 elements but `AllOptional` [2] has
+Cannot cast array literal to `Required<AllOptional>` because array literal [1] has 0 elements but `AllOptional` [2] has
 2 elements. [invalid-tuple-arity]
 
    optional.js:141:1
@@ -1655,7 +1652,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- rest_element.js:9:3
 
-Cannot cast array literal to `T` because `Readonly<[]>` [1] has 0 elements but `[string, ...Array<number>]` [2] has 1 or
+Cannot cast array literal to `T` because array literal [1] has 0 elements but `[string, ...Array<number>]` [2] has 1 or
 more elements. [invalid-tuple-arity]
 
    rest_element.js:9:3
@@ -1960,33 +1957,13 @@ References:
              ^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------ rest_element_array_literal.js:34:13
-
-Cannot assign array literal to `b` because in array element: `"c"` [1] is incompatible with `number` [2].
-[incompatible-type]
-
-All writes to `b` must be compatible with the type of its initializer [3]. Add an annotation to `b` [3] if a different
-type is desired.
-
-   rest_element_array_literal.js:34:13
-   34|   b = ['b', 'c']; // ERROR: string ~> number
-                   ^^^ [1]
-
-References:
-   rest_element_array_literal.js:29:28
-   29|   declare const arr: Array<number>;
-                                  ^^^^^^ [2]
-   rest_element_array_literal.js:33:7
-   33|   let b = ['a', ...arr];
-             ^ [3]
-
-
 Error ------------------------------------------------------------------------------- rest_element_array_literal.js:36:7
 
-Cannot assign array literal to `b` because in array element: an unknown element of an inexact tuple type [1] is
-incompatible with `number` [2]. [incompatible-type]
+Cannot assign array literal to `b` because in array element: [incompatible-type]
+ - Either an unknown element of an inexact tuple type [1] is incompatible with `number` [2].
+ - Or an unknown element of an inexact tuple type [1] is incompatible with `string` [3].
 
-All writes to `b` must be compatible with the type of its initializer [3]. Add an annotation to `b` [3] if a different
+All writes to `b` must be compatible with the type of its initializer [4]. Add an annotation to `b` [4] if a different
 type is desired.
 
    rest_element_array_literal.js:36:7
@@ -1997,9 +1974,12 @@ References:
    rest_element_array_literal.js:29:28
    29|   declare const arr: Array<number>;
                                   ^^^^^^ [2]
+   rest_element_array_literal.js:33:12
+   33|   let b = ['a', ...arr];
+                  ^^^ [3]
    rest_element_array_literal.js:33:7
    33|   let b = ['a', ...arr];
-             ^ [3]
+             ^ [4]
 
 
 Error ------------------------------------------------------------------------------ rest_element_array_literal.js:46:17
@@ -2507,7 +2487,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- tuples.js:3:19
 
-Cannot assign array literal to `c` because `Readonly<[]>` [1] has 0 elements but `[number]` [2] has 1 element.
+Cannot assign array literal to `c` because array literal [1] has 0 elements but `[number]` [2] has 1 element.
 [invalid-tuple-arity]
 
    tuples.js:3:19
@@ -3173,4 +3153,4 @@ References:
 
 
 
-Found 197 errors
+Found 196 errors

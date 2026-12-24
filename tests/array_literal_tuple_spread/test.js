@@ -24,8 +24,8 @@ function f(b: boolean): [Array<?number>] {
 
 // Spreading in a tuple should produce another tuple
 {
-  const a = [2];
-  const b = [4, 5];
+  const a: [number] = [2];
+  const b: [number, number] = [4, 5];
   const x: [1,20,30,4,5,60] = [1, ...a, 3, ...b, 6]; // error
 }
 

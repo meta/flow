@@ -1,4 +1,4 @@
-const arr = [1,2,3];
+const arr: [number, number, number] = [1,2,3];
 
 // fun.call()
 (function (this: any, ...args: any) { return this.bar; }).call(...arr); // error

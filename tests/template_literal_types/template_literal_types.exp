@@ -2501,25 +2501,6 @@ References:
                      ^^^^^^^^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------------- literal_precision.js:47:14
-
-Cannot call `lines.push` because in array element: [incompatible-type]
- - Either `""` [1] is incompatible with `` `Processed: ${string}` `` [2].
- - Or `""` [1] is incompatible with `` `Updated: ${string}` `` [3].
-
-   literal_precision.js:47:14
-   47|   lines.push(''); // TODO error '' ~> `Processed: ${string}` | `Updated: ${string}`
-                    ^^ [1]
-
-References:
-   literal_precision.js:46:12
-   46|   lines = [`Processed: ${s}`, `Updated: ${s}`];
-                  ^^^^^^^^^^^^^^^^^ [2]
-   literal_precision.js:46:31
-   46|   lines = [`Processed: ${s}`, `Updated: ${s}`];
-                                     ^^^^^^^^^^^^^^^ [3]
-
-
 Error ---------------------------------------------------------------------------------------- literal_precision.js:53:9
 
 Cannot access object literal [1] with computed property using `` `size${number}` `` [2]. [invalid-computed-prop]
@@ -3018,4 +2999,4 @@ References:
 
 
 
-Found 192 errors
+Found 191 errors

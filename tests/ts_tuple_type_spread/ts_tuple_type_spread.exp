@@ -1309,7 +1309,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:49:49
 
-Cannot assign array literal to `leadingLitShort` because `Array<empty>` [1] is incompatible with
+Cannot assign array literal to `leadingLitShort` because array literal [1] is incompatible with
 `[...Array<string>, boolean]` [2]. [incompatible-type]
 
    tuple_spread.ts:49:49

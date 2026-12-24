@@ -1,7 +1,7 @@
 /* This test suite documents a bunch of places where using spread arguments
  * doesn't work, either intentionally or due to us being lazy */
 
-const arr = [1,2,3];  // badly-positioned error
+const arr: [number, number, number] = [1,2,3];  // badly-positioned error
 
 // Object.getPrototypeOf()
 Object.getPrototypeOf(...arr); // error

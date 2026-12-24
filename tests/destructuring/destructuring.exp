@@ -91,6 +91,20 @@ the invalid `const [a: number, b: string] = ...` do `const [a, b]: [number, stri
                      ^^^^^^^^^^^^^^^
 
 
+Error ------------------------------------------------------------------------------------------------ array_rest.js:5:9
+
+Cannot get `zs[1]` because `[boolean]` [1] only has 1 element, so index 1 is out of bounds. [invalid-tuple-index]
+
+   array_rest.js:5:9
+   5| let d = zs[1]; // error: run off the end
+              ^^^^^
+
+References:
+   array_rest.js:3:12
+   3| let [b, ...zs] = ys;
+                 ^^ [1]
+
+
 Error ------------------------------------------------------------------------------------------------ array_rest.js:7:1
 
 Cannot cast `a` to `void` because `number` [1] is incompatible with `void` [2]. [incompatible-type]
@@ -100,9 +114,9 @@ Cannot cast `a` to `void` because `number` [1] is incompatible with `void` [2]. 
       ^
 
 References:
-   array_rest.js:1:11
-   1| let xs = [0, "", true];
-                ^ [1]
+   array_rest.js:1:10
+   1| let xs: [number, string, boolean] = [0, "", true];
+               ^^^^^^ [1]
    array_rest.js:7:6
    7| a as void; // error: number ~> void
            ^^^^ [2]
@@ -117,9 +131,9 @@ Cannot cast `b` to `void` because `string` [1] is incompatible with `void` [2]. 
       ^
 
 References:
-   array_rest.js:1:14
-   1| let xs = [0, "", true];
-                   ^^ [1]
+   array_rest.js:1:18
+   1| let xs: [number, string, boolean] = [0, "", true];
+                       ^^^^^^ [1]
    array_rest.js:8:6
    8| b as void; // error: string ~> void
            ^^^^ [2]
@@ -134,63 +148,12 @@ Cannot cast `c` to `void` because `boolean` [1] is incompatible with `void` [2].
       ^
 
 References:
-   array_rest.js:1:18
-   1| let xs = [0, "", true];
-                       ^^^^ [1]
+   array_rest.js:1:26
+   1| let xs: [number, string, boolean] = [0, "", true];
+                               ^^^^^^^ [1]
    array_rest.js:9:6
    9| c as void; // error: boolean ~> void
            ^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------- array_rest.js:10:1
-
-Cannot cast `d` to `void` because `number` [1] is incompatible with `void` [2]. [incompatible-type]
-
-   array_rest.js:10:1
-   10| d as void; // error: number|string|boolean ~> void
-       ^
-
-References:
-   array_rest.js:1:11
-    1| let xs = [0, "", true];
-                 ^ [1]
-   array_rest.js:10:6
-   10| d as void; // error: number|string|boolean ~> void
-            ^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------- array_rest.js:10:1
-
-Cannot cast `d` to `void` because `string` [1] is incompatible with `void` [2]. [incompatible-type]
-
-   array_rest.js:10:1
-   10| d as void; // error: number|string|boolean ~> void
-       ^
-
-References:
-   array_rest.js:1:14
-    1| let xs = [0, "", true];
-                    ^^ [1]
-   array_rest.js:10:6
-   10| d as void; // error: number|string|boolean ~> void
-            ^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------- array_rest.js:10:1
-
-Cannot cast `d` to `void` because `boolean` [1] is incompatible with `void` [2]. [incompatible-type]
-
-   array_rest.js:10:1
-   10| d as void; // error: number|string|boolean ~> void
-       ^
-
-References:
-   array_rest.js:1:18
-    1| let xs = [0, "", true];
-                        ^^^^ [1]
-   array_rest.js:10:6
-   10| d as void; // error: number|string|boolean ~> void
-            ^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- array_rest.js:12:9
@@ -289,9 +252,9 @@ Cannot cast `foo` to `42` because `17` [1] is incompatible with `42` [2]. [incom
        ^^^
 
 References:
-   computed.js:11:40
-   11| const arr = [{foo: 42 as const}, {foo: 17 as const}];
-                                              ^^ [1]
+   computed.js:11:30
+   11| const arr: [{foo: 42}, {foo: 17}] = [{foo: 42 as const}, {foo: 17 as const}];
+                                    ^^ [1]
    computed.js:14:8
    14| foo as 42; // error 17 ~> 42
               ^^ [2]
@@ -306,9 +269,9 @@ Cannot cast `foo` to `string` because `17` [1] is incompatible with `string` [2]
        ^^^
 
 References:
-   computed.js:11:40
-   11| const arr = [{foo: 42 as const}, {foo: 17 as const}];
-                                              ^^ [1]
+   computed.js:11:30
+   11| const arr: [{foo: 42}, {foo: 17}] = [{foo: 42 as const}, {foo: 17 as const}];
+                                    ^^ [1]
    computed.js:16:8
    16| foo as string; // error 17 ~> string
               ^^^^^^ [2]
@@ -838,6 +801,40 @@ References:
                       ^ [1]
    destructuring.js:1:15
     1| declare let a:string;
+                     ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- destructuring.js:20:2
+
+Cannot assign `[...][0]` to `a` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   destructuring.js:20:2
+   20| [a,,b,...c] = [0,1,true,3];
+        ^
+
+References:
+   destructuring.js:20:20
+   20| [a,,b,...c] = [0,1,true,3];
+                          ^^^^ [1]
+   destructuring.js:1:15
+    1| declare let a:string;
+                     ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- destructuring.js:20:5
+
+Cannot assign `[...][2]` to `b` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   destructuring.js:20:5
+   20| [a,,b,...c] = [0,1,true,3];
+           ^
+
+References:
+   destructuring.js:20:16
+   20| [a,,b,...c] = [0,1,true,3];
+                      ^ [1]
+   destructuring.js:2:15
+    2| declare let b:string;
                      ^^^^^^ [2]
 
 
