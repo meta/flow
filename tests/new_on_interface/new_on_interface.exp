@@ -316,12 +316,12 @@ References:
                    ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- new_on_interface.js:20:20
+Error ---------------------------------------------------------------------------------------- new_on_interface.js:20:21
 
 Return type annotation is required for `declare class` methods. [unsupported-syntax]
 
    20|     new (x: string); // ERROR: return annotation required, but works
-                          
+                           
 
 
 Error ----------------------------------------------------------------------------------------- new_on_interface.js:25:7

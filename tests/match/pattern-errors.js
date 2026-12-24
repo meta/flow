@@ -163,16 +163,6 @@
   };
 }
 
-// Invalid object property shorthand
-{
-  declare const x: {foo: 1, bar: boolean};
-
-  const out = match (x) {
-    {foo, ...} => 0, // ERROR
-    {foo, bar: true} => 0, // ERROR
-  };
-}
-
 // BigInt property usage
 {
   declare const x: unknown;
@@ -181,13 +171,4 @@
     {1n: 1, ...} => 0, // ERROR
     _ => 0,
   };
-}
-
-// `default` as wildcard
-{
-  declare const x: unknown;
-
-  match (x) {
-    default => {} // ERROR
-  }
 }

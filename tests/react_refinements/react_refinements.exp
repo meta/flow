@@ -7,9 +7,9 @@ Cannot cast `x` to `number` because `null` [1] is incompatible with `number` [2]
             ^
 
 References:
-   test.js:15:15
-   15|     <F x={x = null, 42}/>
-                     ^^^^ [1]
+   test.js:15:16
+   15|     <F x={(x = null, 42)}/>
+                      ^^^^ [1]
    test.js:16:11
    16|     {x as number /* should fail */}
                  ^^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `x` to `number` because `null` [1] is incompatible with `number` [2]
             ^
 
 References:
-   test.js:21:13
-   21|   <F x={x = null, 42}>
-                   ^^^^ [1]
+   test.js:21:14
+   21|   <F x={(x = null, 42)}>
+                    ^^^^ [1]
    test.js:22:11
    22|     {x as number /* should fail */}
                  ^^^^^^ [2]

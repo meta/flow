@@ -1,114 +1,348 @@
-Error ---------------------------------------------------------------------------------------- contextual_typing.js:5:23
+Error ---------------------------------------------------------------------------------------- contextual_typing.js:5:22
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    5| function f(): Array<{[S]: string}> { // error
+                           ^^^
+
+
+Error ---------------------------------------------------------------------------------------- contextual_typing.js:5:23
+
+Cannot use type `S` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
+
+   contextual_typing.js:5:23
+   5| function f(): Array<{[S]: string}> { // error
                             ^
+
+References:
+   contextual_typing.js:2:6
+   2| type S = string;
+           ^ [1]
+
+
+Error ---------------------------------------------------------------------------------------- contextual_typing.js:6:18
+
+An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
+
+   6|   return arr.map(item => item.data ?? {}); // ok
+                       ^^^^
+
+
+Error --------------------------------------------------------------------------------------------- declare_class.js:4:3
+
+Unsupported key in declare class. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   4|   [Alias]: number; // error
+        ^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- declare_class.js:4:4
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   declare_class.js:4:4
    4|   [Alias]: number; // error
          ^^^^^
+
+References:
+   declare_class.js:1:6
+   1| type Alias = string;
+           ^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- declare_class.js:5:10
+
+Unsupported key in declare class. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   5|   static [Alias]: string; // error
+               ^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------- declare_class.js:5:11
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   declare_class.js:5:11
    5|   static [Alias]: string; // error
                 ^^^^^
+
+References:
+   declare_class.js:1:6
+   1| type Alias = string;
+           ^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- declare_class.js:18:3
+
+Unsupported key in interface. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   18|   [Alias]: number; // error
+         ^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------- declare_class.js:18:4
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   declare_class.js:18:4
    18|   [Alias]: number; // error
           ^^^^^
+
+References:
+   declare_class.js:1:6
+    1| type Alias = string;
+            ^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- import.js:5:1
+
+Cannot cast `d['x']` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   import.js:5:1
+   5| d['x'] as number;
+      ^^^^^^ [1]
+
+References:
+   import.js:5:11
+   5| d['x'] as number;
+                ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- import.js:5:3
+
+Cannot get `d['x']` because property `x` is missing in `Exported` [1]. [prop-missing]
+
+   import.js:5:3
+    5| d['x'] as number;
+         ^^^
+
+References:
+   object_type.js:20:24
+   20| export type Exported = {[Alias]: number}; // error
+                              ^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- object_type.js:3:18
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   3| type AliasKey = {[Alias]: number}; // error
+                       ^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- object_type.js:3:19
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   object_type.js:3:19
    3| type AliasKey = {[Alias]: number}; // error
                         ^^^^^
+
+References:
+   object_type.js:2:6
+   2| type Alias = string;
+           ^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- object_type.js:4:27
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   4| type ReadOnly = {readonly [Alias]: number}; // error
+                                ^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- object_type.js:4:28
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   object_type.js:4:28
    4| type ReadOnly = {readonly [Alias]: number}; // error
                                  ^^^^^
+
+References:
+   object_type.js:2:6
+   2| type Alias = string;
+           ^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- object_type.js:5:28
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   5| type Mixed = {foo: string, [Alias]: boolean}; // error
+                                 ^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- object_type.js:5:29
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   object_type.js:5:29
    5| type Mixed = {foo: string, [Alias]: boolean}; // error
                                   ^^^^^
+
+References:
+   object_type.js:2:6
+   2| type Alias = string;
+           ^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- object_type.js:6:32
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   6| type Nested = {[key: string]: {[Alias]: string}}; // error on the inner key
+                                     ^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- object_type.js:6:33
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   object_type.js:6:33
    6| type Nested = {[key: string]: {[Alias]: string}}; // error on the inner key
                                       ^^^^^
+
+References:
+   object_type.js:2:6
+   2| type Alias = string;
+           ^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- object_type.js:7:35
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   7| type Generic<K extends string> = {[K]: number}; // error
+                                        ^^^
 
 
 Error ---------------------------------------------------------------------------------------------- object_type.js:7:36
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot resolve name `K`. [cannot-resolve-name]
 
    7| type Generic<K extends string> = {[K]: number}; // error
                                          ^
 
 
-Error --------------------------------------------------------------------------------------------- object_type.js:16:14
+Error --------------------------------------------------------------------------------------------- object_type.js:16:13
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    16| let annot: {[Alias]: number} = {}; // error
+                   ^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- object_type.js:16:14
+
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
+
+   object_type.js:16:14
+   16| let annot: {[Alias]: number} = {}; // error
                     ^^^^^
+
+References:
+   object_type.js:2:6
+    2| type Alias = string;
+            ^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- object_type.js:17:16
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   17| function f(x: {[Alias]: number}): void {} // error
+                      ^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- object_type.js:17:17
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   object_type.js:17:17
    17| function f(x: {[Alias]: number}): void {} // error
                        ^^^^^
+
+References:
+   object_type.js:2:6
+    2| type Alias = string;
+            ^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- object_type.js:18:24
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   18| declare function g(x: {[Alias]: number}): void; // error
+                              ^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- object_type.js:18:25
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   object_type.js:18:25
    18| declare function g(x: {[Alias]: number}): void; // error
                                ^^^^^
+
+References:
+   object_type.js:2:6
+    2| type Alias = string;
+            ^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- object_type.js:20:25
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   20| export type Exported = {[Alias]: number}; // error
+                               ^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- object_type.js:20:26
 
-Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
+Cannot use type `Alias` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
+   object_type.js:20:26
    20| export type Exported = {[Alias]: number}; // error
                                 ^^^^^
+
+References:
+   object_type.js:2:6
+    2| type Alias = string;
+            ^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------- unlabeled_primitive.js:1:19
+
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
+
+   1| type Unlabeled = {[string]: number}; // error
+                        ^^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------- unlabeled_primitive.js:1:20
 
-Missing a name on this indexer key. Write it as `[name: Type]`. [ParseError]
+Cannot resolve name `string`. [cannot-resolve-name]
 
    1| type Unlabeled = {[string]: number}; // error
                          ^^^^^^
 
 
 
-Found 14 errors
+Found 31 errors

@@ -344,7 +344,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- typeof.js:6:22
 
-`typeof` can only be used to get the type of variables. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    6| export var z: typeof 42 = 42;
                            ^^

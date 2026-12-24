@@ -61,16 +61,6 @@ type Mapped<O extends {...} | ReadonlyArray<unknown>> = {
   badC as Mapped<Tuple>; // ERROR
 }
 
-// No mapped types in declared classes or interfaces
-{
-  declare class DeclaredClass {
-    [x in keyof O]: number; // ERROR
-  }
-  interface I {
-    [x in keyof O]: number; // ERROR
-  }
-}
-
 // Mapped types with indexers
 {
   type MappedIndexer = Mapped<WithIndexer>;

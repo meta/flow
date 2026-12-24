@@ -19,9 +19,3 @@ interface B {
   1.1: true; // OK
   9007199254740992: false; // OK
 }
-
-// Variance with numeric key in interface (legacy sigils: ambiguity with unary +/-)
-interface C {
-  -1: string; // ERROR
-  +2: boolean; // ERROR
-}

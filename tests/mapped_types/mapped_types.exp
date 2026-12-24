@@ -1822,6 +1822,14 @@ References:
               ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------- invalid_in_class_interface.js:4:15
+
+Unexpected Expected `]` but found `Identifier` [ParseError]
+
+   4|   [x in keyof O]: number; // ERROR
+                    ^
+
+
 Error ------------------------------------------------------------------------------------------------ issue-2674.js:6:1
 
 Cannot cast `b.FOO` to `"BAR"` because `"FOO"` [1] is incompatible with `"BAR"` [2]. [incompatible-type]
@@ -2025,80 +2033,20 @@ References:
                          ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------ no_explicit_exactness.js:7:22
+Error ------------------------------------------------------------------------------------- no_explicit_exactness.js:9:3
 
-Mapped Types take on the exactness of the argument passed to keyof. They do not support explicit exact or inexact
-syntax. [invalid-mapped-type]
+Unexpected Expected `}` but found `...` [ParseError]
 
-                            v---------
-    7| type MappedInexact = { // ERROR
-    8|   [key in keyof O]: number,
-    9|   ...
-   10| }
-       ^
+   9|   ...
+        ^^^
 
 
-Error ------------------------------------------------------------------------------------------- no_other_props.js:3:20
+Error -------------------------------------------------------------------------------------------- no_other_props.js:5:3
 
-Mapped Types cannot be used when other properties or indexers are present. [invalid-mapped-type]
+Unexpected Expected `}` but found `Identifier` [ParseError]
 
-                         v
-   3| type MappedFirst = {
-   4|   [key in keyof {foo: number}]: number, // ERROR
    5|   prop: number,
-   6| };
-      ^
-
-
-Error ------------------------------------------------------------------------------------------- no_other_props.js:7:19
-
-Mapped Types cannot be used when other properties or indexers are present. [invalid-mapped-type]
-
-                         v
-    7| type SliceFirst = {
-    8|   prop: number,
-    9|   [key in keyof {foo: number}]: number, // ERROR
-   10| };
-       ^
-
-
-Error ------------------------------------------------------------------------------------------ no_other_props.js:11:20
-
-Mapped Types cannot be used when other properties or indexers are present. [invalid-mapped-type]
-
-                          v
-   11| type SpreadFirst = {
-   12|   ...{prop: number},
-   13|   [key in keyof {foo: number}]: number, // ERROR
-   14| };
-       ^
-
-
-Error ------------------------------------------------------------------------------------------ no_other_props.js:15:21
-
-Mapped Types cannot be used when other properties or indexers are present. [invalid-mapped-type]
-
-                           v
-   15| type MappedLater1 = {
-   16|   ...{prop: number},
-   17|   foo: number,
-   18|   [key in keyof {foo: number}]: number, // ERROR
-   19| };
-       ^
-
-
-Error ------------------------------------------------------------------------------------------ no_other_props.js:20:21
-
-Mapped Types cannot be used when other properties or indexers are present. [invalid-mapped-type]
-
-                           v
-   20| type MappedLater2 = {
-   21|   foo: number,
-   22|   ...{prop: number},
-   23|   foo: number,
-   24|   [key in keyof {foo: number}]: number, // ERROR
-   25| };
-       ^
+        ^^^^
 
 
 Error ------------------------------------------------------------------------------------------ non_homomorphic.js:11:3
@@ -2882,180 +2830,164 @@ References:
                      ^^^^^^^^^^^^^ [4]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:67:5
-
-Mapped Types are not supported in interfaces or declared classes. [invalid-mapped-type]
-
-   67|     [x in keyof O]: number; // ERROR
-           ^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- test.js:70:5
-
-Mapped Types are not supported in interfaces or declared classes. [invalid-mapped-type]
-
-   70|     [x in keyof O]: number; // ERROR
-           ^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- test.js:79:3
+Error ----------------------------------------------------------------------------------------------------- test.js:69:3
 
 Cannot cast `mappedIndexer.foo` to `number` because `{contents: WithIndexer["foo"]}` [1] is incompatible with
 `number` [2]. [incompatible-type]
 
-   test.js:79:3
-   79|   mappedIndexer.foo as number; // ERROR
+   test.js:69:3
+   69|   mappedIndexer.foo as number; // ERROR
          ^^^^^^^^^^^^^^^^^
 
 References:
    test.js:5:15
     5| type Box<T> = {contents: T};
                      ^^^^^^^^^^^^^ [1]
-   test.js:79:24
-   79|   mappedIndexer.foo as number; // ERROR
+   test.js:69:24
+   69|   mappedIndexer.foo as number; // ERROR
                               ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:80:3
+Error ----------------------------------------------------------------------------------------------------- test.js:70:3
 
 Cannot cast `mappedIndexer.bar` to `string` because `{contents: WithIndexer[string]}` [1] is incompatible with
 `string` [2]. [incompatible-type]
 
-   test.js:80:3
-   80|   mappedIndexer.bar as string; // ERROR
+   test.js:70:3
+   70|   mappedIndexer.bar as string; // ERROR
          ^^^^^^^^^^^^^^^^^
 
 References:
    test.js:5:15
     5| type Box<T> = {contents: T};
                      ^^^^^^^^^^^^^ [1]
-   test.js:80:24
-   80|   mappedIndexer.bar as string; // ERROR
+   test.js:70:24
+   70|   mappedIndexer.bar as string; // ERROR
                               ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:92:12
+Error ---------------------------------------------------------------------------------------------------- test.js:82:12
 
 Cannot assign `3` to `readonly.foo` because property `foo` is not writable. [cannot-write]
 
-   92|   readonly.foo = 3; // ERROR
+   82|   readonly.foo = 3; // ERROR
                   ^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:96:13
+Error ---------------------------------------------------------------------------------------------------- test.js:86:13
 
 Cannot get `writeonly.foo` because property `foo` is not readable. [cannot-read]
 
-   96|   writeonly.foo as number; // ERROR
+   86|   writeonly.foo as number; // ERROR
                    ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:102:19
+Error ---------------------------------------------------------------------------------------------------- test.js:92:19
 
 Cannot assign `'str'` to `readonlyIndexer.qux` because property `qux` is not writable. [cannot-write]
 
-   102|   readonlyIndexer.qux = 'str'; // ERROR
-                          ^^^
+   92|   readonlyIndexer.qux = 'str'; // ERROR
+                         ^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:111:3
+Error ---------------------------------------------------------------------------------------------------- test.js:101:3
 
 Cannot cast `partial.foo` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:111:3
-   111|   partial.foo as number; // ERROR
+   test.js:101:3
+   101|   partial.foo as number; // ERROR
           ^^^^^^^^^^^
 
 References:
-   test.js:109:80
-   109|   type Partial<T extends {...} | ReadonlyArray<unknown>> = {[key in keyof T]?: T[key]};
+   test.js:99:80
+    99|   type Partial<T extends {...} | ReadonlyArray<unknown>> = {[key in keyof T]?: T[key]};
                                                                                        ^^^^^^ [1]
-   test.js:111:18
-   111|   partial.foo as number; // ERROR
+   test.js:101:18
+   101|   partial.foo as number; // ERROR
                          ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:115:3
+Error ---------------------------------------------------------------------------------------------------- test.js:105:3
 
 Cannot cast `partialIndexer.qux` to `string` because `undefined` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.js:115:3
-   115|   partialIndexer.qux as string; // ERROR
+   test.js:105:3
+   105|   partialIndexer.qux as string; // ERROR
           ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:109:80
-   109|   type Partial<T extends {...} | ReadonlyArray<unknown>> = {[key in keyof T]?: T[key]};
+   test.js:99:80
+    99|   type Partial<T extends {...} | ReadonlyArray<unknown>> = {[key in keyof T]?: T[key]};
                                                                                        ^^^^^^ [1]
-   test.js:115:25
-   115|   partialIndexer.qux as string; // ERROR
+   test.js:105:25
+   105|   partialIndexer.qux as string; // ERROR
                                 ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:119:3
+Error ---------------------------------------------------------------------------------------------------- test.js:109:3
 
 Cannot cast `partialArr[0]` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:119:3
-   119|   partialArr[0] as number; // ERROR;
+   test.js:109:3
+   109|   partialArr[0] as number; // ERROR;
           ^^^^^^^^^^^^^
 
 References:
-   test.js:109:80
-   109|   type Partial<T extends {...} | ReadonlyArray<unknown>> = {[key in keyof T]?: T[key]};
+   test.js:99:80
+    99|   type Partial<T extends {...} | ReadonlyArray<unknown>> = {[key in keyof T]?: T[key]};
                                                                                        ^^^^^^ [1]
-   test.js:119:20
-   119|   partialArr[0] as number; // ERROR;
+   test.js:109:20
+   109|   partialArr[0] as number; // ERROR;
                            ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:121:3
+Error ---------------------------------------------------------------------------------------------------- test.js:111:3
 
 Cannot cast `partialTuple[0]` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:121:3
-   121|   partialTuple[0] as number; // ERROR;
+   test.js:111:3
+   111|   partialTuple[0] as number; // ERROR;
           ^^^^^^^^^^^^^^^
 
 References:
-   test.js:109:80
-   109|   type Partial<T extends {...} | ReadonlyArray<unknown>> = {[key in keyof T]?: T[key]};
+   test.js:99:80
+    99|   type Partial<T extends {...} | ReadonlyArray<unknown>> = {[key in keyof T]?: T[key]};
                                                                                        ^^^^^^ [1]
-   test.js:121:22
-   121|   partialTuple[0] as number; // ERROR;
+   test.js:111:22
+   111|   partialTuple[0] as number; // ERROR;
                              ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:138:35
+Error --------------------------------------------------------------------------------------------------- test.js:128:35
 
 Cannot instantiate `UnconstrainedKey` because `boolean` [1] is incompatible with `string | number | symbol`, so it
 cannot be used to generate keys for this type [2]. [incompatible-type]
 
-   test.js:138:35
-   138|   type BadKeys = UnconstrainedKey<boolean>; // ERROR HERE, NOT LINE ABOVE
+   test.js:128:35
+   128|   type BadKeys = UnconstrainedKey<boolean>; // ERROR HERE, NOT LINE ABOVE
                                           ^^^^^^^ [1]
 
 References:
-   test.js:137:30
-   137|   type UnconstrainedKey<T> = {[key in T]: number};
+   test.js:127:30
+   127|   type UnconstrainedKey<T> = {[key in T]: number};
                                      ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:140:3
+Error ---------------------------------------------------------------------------------------------------- test.js:130:3
 
 Cannot cast `badKeys` to `empty` because `{[boolean]: number}` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   test.js:140:3
-   140|   badKeys as empty; // ERROR
+   test.js:130:3
+   130|   badKeys as empty; // ERROR
           ^^^^^^^
 
 References:
-   test.js:137:30
-   137|   type UnconstrainedKey<T> = {[key in T]: number};
+   test.js:127:30
+   127|   type UnconstrainedKey<T> = {[key in T]: number};
                                      ^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:140:14
-   140|   badKeys as empty; // ERROR
+   test.js:130:14
+   130|   badKeys as empty; // ERROR
                      ^^^^^ [2]
 
 
@@ -3138,4 +3070,4 @@ References:
 
 
 
-Found 185 errors
+Found 180 errors

@@ -1,3 +1,4 @@
 [options]
+experimental.oxc_parser=true
 all=true
 module.use_strict=true

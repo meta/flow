@@ -6,102 +6,77 @@ Function type notation must be parenthesized when used in a union type. [ParseEr
                                           ^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- checks.js:1:48
+Error --------------------------------------------------------------------------------------------------- checks.js:1:47
 
-Unexpected `%checks` predicate. Write a type guard such as `x is T` as the return type instead. [ParseError]
+Unexpected Expected a semicolon or an implicit semicolon after a statement, but found none [ParseError]
 
    1| declare function isString(x: unknown): boolean %checks(typeof x === 'string'); // error
-                                                     ^^^^^^^
+                                                    
 
 
 Error ---------------------------------------------------------------------------------------------- colon_bound.js:1:15
 
-Type parameter bounds must use `extends`. Write `T: Bound` as `T extends Bound`. [ParseError]
+Unexpected Expected `,` or `>` but found `:` [ParseError]
 
    1| type Bounded<T: string> = T; // error
-                    ^^^^^^^^
+                    ^
 
 
 Error ----------------------------------------------------------------------------------------------- colon_cast.js:1:13
 
-Unexpected `(expr: Type)` type cast. Write it as `expr as Type`. [ParseError]
+Unexpected Expected `,` or `)` but found `:` [ParseError]
 
    1| const x = (1: number); // error
-                  ^^^^^^^^
+                  ^
 
 
 Error -------------------------------------------------------------------------------------------- declare_class.js:2:12
 
-Unexpected `,` between class members, expected `;` or a line break [ParseError]
+Unexpected Expected `;` but found `,` [ParseError]
 
    2|   a: string, // error
                  ^
 
 
-Error ----------------------------------------------------------------------------------------- declare_function.js:1:26
+Error --------------------------------------------------------------------------------------------- exact_object.js:1:15
 
-Missing a name on this function type parameter. Write it as `name: Type`. [ParseError]
-
-   1| declare function unnamed(string): void; // error
-                               ^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------- exact_object.js:1:14
-
-Unexpected explicit exact object type. Object types are exact by default, so write `{| ... |}` as `{ ... }`.
-[ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type Exact = {|a: string|}; // error
-                   ^^
+                    ^
 
 
 Error ---------------------------------------------------------------------------------------------- existential.js:1:21
 
-Unexpected existential type `*`. Write the type out instead. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type Exists = Array<*>; // error
                           ^
 
 
-Error -------------------------------------------------------------------------------------------- function_type.js:1:17
-
-Missing a name on this function type parameter. Write it as `name: Type`. [ParseError]
-
-   1| type Unnamed = (number) => void; // error
-                      ^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------------- indexer.js:1:18
-
-Missing a name on this indexer key. Write it as `[name: Type]`. [ParseError]
-
-   1| type Indexer = {[string]: number}; // error
-                       ^^^^^^
-
-
 Error -------------------------------------------------------------------------------------------- internal_slot.js:1:18
 
-Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type Callable = {[[call]](): void}; // error
-                       ^^^^^^^^^^^^^^^^
+                       ^
 
 
 Error ---------------------------------------------------------------------------------------------- iterator_key.js:2:3
 
-Unexpected `@@iterator` key. Write it as `[Symbol.iterator]`. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    2|   @@iterator(): Iterator<string>; // error
-        ^^^^^^^^^^
+        ^
 
 
-Error ---------------------------------------------------------------------------------------------------- union.js:1:25
+Error ---------------------------------------------------------------------------------------------------- union.js:1:26
 
-Function type notation must be parenthesized when used in a union type. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type InUnion = string | () => void; // error
-                              ^^^^^^^^^^
+                               ^
 
 
 
-Found 13 errors
+Found 10 errors

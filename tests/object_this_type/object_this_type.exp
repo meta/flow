@@ -132,7 +132,7 @@ References:
 Error ----------------------------------------------------------------------------------------------- this_type.ts:164:1
 
 Cannot cast `tsObj.m` to `() => number` because in the `this` parameter: object literal [1] is incompatible with
-`unknown`. [incompatible-type]
+`unknown` [2]. [incompatible-type]
 
    this_type.ts:164:1
    164| tsObj.m satisfies () => number; // error: receiver incompatible with unknown
@@ -151,6 +151,9 @@ References:
    159|   },
    160| };
         ^ [1]
+   this_type.ts:164:19
+   164| tsObj.m satisfies () => number; // error: receiver incompatible with unknown
+                          ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- this_type.ts:168:1

@@ -1,6 +1,6 @@
 Error ----------------------------------------------------------------------------------------------- fail-flow-2.js:4:1
 
-Unexpected token `.`, expected the start of a statement [ParseError]
+Unexpected Unexpected token [ParseError]
 
    4| .
       ^
@@ -8,7 +8,7 @@ Unexpected token `.`, expected the start of a statement [ParseError]
 
 Error ------------------------------------------------------------------------------------------------- fail-flow.js:3:1
 
-Unexpected token `.`, expected the start of a statement [ParseError]
+Unexpected Unexpected token [ParseError]
 
    3| .
       ^
@@ -16,7 +16,7 @@ Unexpected token `.`, expected the start of a statement [ParseError]
 
 Error ------------------------------------------------------------------------------------------------------ fail.js:1:1
 
-Unexpected token `.`, expected the start of a statement [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| .
       ^

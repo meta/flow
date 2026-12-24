@@ -16,12 +16,12 @@ Member `foo` can't have an `override` modifier because its containing class `NoE
                            ^^^
 
 
-Error --------------------------------------------------------------------------- abstract_override_wrong_order.js:10:21
+Error --------------------------------------------------------------------------- abstract_override_wrong_order.js:10:12
 
-Unexpected identifier, expected the token `(` [ParseError]
+Unexpected 'abstract' modifier must precede 'override' modifier. [ParseError]
 
    10|   override abstract foo(): void; // PARSE ERROR: wrong modifier order
-                           ^^^
+                  ^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------- accessor_half_pair.js:19:7
@@ -85,14 +85,6 @@ Member `missing` can't have an `override` modifier because it isn't declared in 
 
    14|   override missing(): void {} // ERROR: not declared in `Base`
                   ^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------- constructor_override.js:8:3
-
-'override' modifier cannot appear on a constructor declaration [ParseError]
-
-   8|   override constructor() { // ERROR: `override` cannot appear on a constructor
-        ^^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------- cross_module_basic.js:12:12
@@ -468,4 +460,4 @@ Member `i` can't have an `override` modifier because it isn't declared in the ba
 
 
 
-Found 35 errors
+Found 34 errors

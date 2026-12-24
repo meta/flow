@@ -12,13 +12,13 @@ if (x != null) {
 if (x != null) {
   <F x={x /* should be ok */}>
     {x as number}
-    <F x={x = null, 42}/>
+    <F x={(x = null, 42)}/>
     {x as number /* should fail */}
   </F>
 }
 
 if (x != null) {
-  <F x={x = null, 42}>
+  <F x={(x = null, 42)}>
     {x as number /* should fail */}
   </F>
 }

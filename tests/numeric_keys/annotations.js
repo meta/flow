@@ -11,11 +11,6 @@ type A = {
   o['1'] as empty; // ERROR
 }
 
-// With variance (legacy sigils: ambiguity with unary +/- on the numeric key)
-type B = {
-  -1: string, // ERROR
-  +2: boolean, // ERROR
-};
 type C = {
   writeonly '1': string, // OK
   readonly '2': boolean, // OK

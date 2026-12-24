@@ -731,8 +731,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------- object_prototype.js:39:33
 
-Cannot assign `x.toString` to `xToString2` because in the `this` parameter: `Date` [1] is incompatible with `unknown`.
-[incompatible-type]
+Cannot assign `x.toString` to `xToString2` because in the `this` parameter: `Date` [1] is incompatible with
+`unknown` [2]. [incompatible-type]
 
    object_prototype.js:39:33
    39| var xToString2 : () => number = x.toString; // error
@@ -742,6 +742,9 @@ References:
    <BUILTINS>/lib.esnext.date.js:20:11
    20| interface Date {
                  ^^^^ [1]
+   object_prototype.js:39:18
+   39| var xToString2 : () => number = x.toString; // error
+                        ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- object_prototype.js:39:33
@@ -860,7 +863,7 @@ References:
 Error ---------------------------------------------------------------------------------------- object_prototype.js:72:51
 
 Cannot assign `x.hasOwnProperty` to `xHasOwnProperty2` because in the `this` parameter: `Object` [1] is incompatible
-with `unknown`. [incompatible-type]
+with `unknown` [2]. [incompatible-type]
 
    object_prototype.js:72:51
     72| var xHasOwnProperty2 : (prop: string) => number = x.hasOwnProperty; // error
@@ -870,6 +873,9 @@ References:
    <BUILTINS>/lib.es5.js:122:11
    122| interface Object {
                   ^^^^^^ [1]
+   object_prototype.js:72:24
+    72| var xHasOwnProperty2 : (prop: string) => number = x.hasOwnProperty; // error
+                               ^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- object_prototype.js:72:51
@@ -944,7 +950,7 @@ References:
 Error ----------------------------------------------------------------------------------------- object_prototype.js:98:3
 
 Cannot assign `x.propertyIsEnumerable` to `xPropertyIsEnumerable2` because in the `this` parameter: `Object` [1] is
-incompatible with `unknown`. [incompatible-type]
+incompatible with `unknown` [2]. [incompatible-type]
 
    object_prototype.js:98:3
     98|   x.propertyIsEnumerable; // error
@@ -954,6 +960,9 @@ References:
    <BUILTINS>/lib.es5.js:122:11
    122| interface Object {
                   ^^^^^^ [1]
+   object_prototype.js:97:30
+    97| var xPropertyIsEnumerable2 : (prop: string) => number =
+                                     ^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- object_prototype.js:98:3
@@ -1088,9 +1097,9 @@ References:
 Error --------------------------------------------------------------------------------------- object_prototype.js:151:39
 
 Cannot assign `x.toLocaleString` to `xToLocaleString2` because: [incompatible-type]
- - Either in the `this` parameter: `Date` [1] is incompatible with `unknown`.
- - Or in the `this` parameter: `Date` [1] is incompatible with `unknown`.
- - Or in the `this` parameter: `Date` [1] is incompatible with `unknown`.
+ - Either in the `this` parameter: `Date` [1] is incompatible with `unknown` [2].
+ - Or in the `this` parameter: `Date` [1] is incompatible with `unknown` [2].
+ - Or in the `this` parameter: `Date` [1] is incompatible with `unknown` [2].
 
    object_prototype.js:151:39
    151| var xToLocaleString2 : () => number = x.toLocaleString; // error
@@ -1100,6 +1109,9 @@ References:
    <BUILTINS>/lib.esnext.date.js:20:11
     20| interface Date {
                   ^^^^ [1]
+   object_prototype.js:151:24
+   151| var xToLocaleString2 : () => number = x.toLocaleString; // error
+                               ^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- object_prototype.js:155:32

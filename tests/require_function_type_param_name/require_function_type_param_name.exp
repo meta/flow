@@ -1,26 +1,18 @@
-Error ----------------------------------------------------------------------------------------- declare_function.js:1:26
+Error ----------------------------------------------------------------------------------------- declare_function.js:4:38
 
-Missing a name on this function type parameter. Write it as `name: Type`. [ParseError]
+Unexpected Expected `,` or `)` but found `<` [ParseError]
 
-   1| declare function unnamed(string): void; // error
-                               ^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------- function_type.js:1:17
-
-Missing a name on this function type parameter. Write it as `name: Type`. [ParseError]
-
-   1| type Unnamed = (string) => void; // error
-                      ^^^^^^
+   4| declare function unnamedRest(...Array<string>): void; // error
+                                           ^
 
 
-Error -------------------------------------------------------------------------------------------------- methods.js:2:10
+Error -------------------------------------------------------------------------------------------- function_type.js:5:37
 
-Missing a name on this function type parameter. Write it as `name: Type`. [ParseError]
+Unexpected Expected `,` or `)` but found `<` [ParseError]
 
-   2|   method(string): void, // error
-               ^^^^^^
+   5| type UnnamedRest = (string, ...Array<number>) => void; // error on `string` and the rest
+                                          ^
 
 
 
-Found 3 errors
+Found 2 errors

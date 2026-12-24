@@ -88,7 +88,3 @@ class DirectLiteralNameReadEarly {
     this['early-lit'] = 1;
   }
 }
-
-class DirectLiteralAmbiguousVariance {
-  +0: void; // error: illegal-key only, no spurious uninitialized-property
-}

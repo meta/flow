@@ -1,14 +1,16 @@
-Error --------------------------------------------------------------------------------------------- embedded_ltgt.js:2:1
+Error --------------------------------------------------------------------------------------------- embedded_ltgt.js:1:8
 
-Unexpected token ILLEGAL [ParseError]
+Unexpected Unexpected token [ParseError]
 
+             v--------
+   1| <><></>; // fail
    2|
-      
+      ^
 
 
 Error ---------------------------------------------------------------------------------------- incorrect_token_lt.js:1:4
 
-Unexpected token `<`, expected the token `>` [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| <><</>; // Error: `<` is not a valid token here.
          ^
@@ -16,7 +18,7 @@ Unexpected token `<`, expected the token `>` [ParseError]
 
 Error ------------------------------------------------------------------------------- nonmatching_closing_element.js:1:5
 
-Expected corresponding JSX closing tag for JSX fragment [ParseError]
+Unexpected Expected corresponding closing tag for JSX fragment. [ParseError]
 
    1| <></elementName>; // Error: `elementName` is not a valid token here.
           ^^^^^^^^^^^
@@ -24,7 +26,7 @@ Expected corresponding JSX closing tag for JSX fragment [ParseError]
 
 Error ------------------------------------------------------------------------------ nonmatching_opening_element.js:1:14
 
-Expected corresponding JSX closing tag for elementName [ParseError]
+Unexpected Expected corresponding JSX closing tag for 'elementName'. [ParseError]
 
    1| <elementName></>; // Error: `elementName` is not a valid token here.
                    ^^^

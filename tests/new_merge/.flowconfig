@@ -7,6 +7,7 @@
 [lints]
 
 [options]
+experimental.oxc_parser=true
 all=false
 builtin_lib=core-only
 include_warnings=true

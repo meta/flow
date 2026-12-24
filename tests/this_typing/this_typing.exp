@@ -2070,7 +2070,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------ mixed_inference.js:56:1
 
-Cannot cast `i.m` to `() => void` because in the `this` parameter: `I` [1] is incompatible with `unknown`.
+Cannot cast `i.m` to `() => void` because in the `this` parameter: `I` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    mixed_inference.js:56:1
@@ -2081,6 +2081,9 @@ References:
    mixed_inference.js:48:11
    48| interface I {
                  ^ [1]
+   mixed_inference.js:56:8
+   56| i.m as () => void; // error: I receiver is not satisfied by unknown
+              ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ mixed_inference.js:58:1

@@ -88,35 +88,11 @@ References:
                            ^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- fun.js:12:20
+Error ---------------------------------------------------------------------------------------------- fun_invalid.js:1:20
 
-Variance modifiers cannot appear on a type parameter of a function. [unsupported-variance-annotation]
+Unexpected 'out' modifier can only appear on a type parameter of a class, interface or type alias. [ParseError]
 
-   12| function func_decl<out T>(): void {} // error
-                          ^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- fun.js:13:29
-
-Variance modifiers cannot appear on a type parameter of a function. [unsupported-variance-annotation]
-
-   13| const func_expr = function <out T>() {} // error
-                                   ^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- fun.js:14:21
-
-Variance modifiers cannot appear on a type parameter of a function. [unsupported-variance-annotation]
-
-   14| const arrow_expr = <out T>() => {} // error
-                           ^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- fun.js:15:19
-
-Variance modifiers cannot appear on a type parameter of a function. [unsupported-variance-annotation]
-
-   15| const obj = { arg<out T>(): void {} } // error
+   1| function func_decl<out T>(): void {} // error
                          ^^^
 
 
@@ -137,25 +113,10 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- method.js:3:7
 
-Variance modifiers cannot appear on a type parameter of a function type. [unsupported-variance-annotation]
+Unexpected 'out' modifier can only appear on a type parameter of a class, interface or type alias. [ParseError]
 
    3|   x: <out X>(x: F<X>) => void; 
             ^^^
-
-
-Error --------------------------------------------------------------------------------------------------- method.js:3:19
-
-Cannot use `X` [1] in an input/output position because `X` [1] is expected to occur only in output positions.
-[incompatible-variance]
-
-   method.js:3:19
-   3|   x: <out X>(x: F<X>) => void; 
-                        ^
-
-References:
-   method.js:3:11
-   3|   x: <out X>(x: F<X>) => void; 
-                ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ obj.js:2:27
@@ -549,4 +510,4 @@ References:
 
 
 
-Found 39 errors
+Found 35 errors

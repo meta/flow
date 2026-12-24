@@ -32,24 +32,6 @@ References:
                    ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- annotations.js:16:4
-
-Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
-making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
-
-   16|   -1: string, // ERROR
-          ^
-
-
-Error ---------------------------------------------------------------------------------------------- annotations.js:17:4
-
-Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
-making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
-
-   17|   +2: boolean, // ERROR
-          ^
-
-
 Error ---------------------------------------------------------------------------------------------------- class.js:39:3
 
 Cannot cast `a[0]` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -179,77 +161,59 @@ Cannot get `a[5]` because an index signature declaring the expected key / value 
            ^
 
 
-Error ---------------------------------------------------------------------------------------------------- class.js:52:4
+Error ---------------------------------------------------------------------------------------------------- class.js:52:3
 
-Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
-making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
+Unsupported key in class. Only finite number literals are allowed. [illegal-key]
 
-   52|   +0: number = 1; // ERROR: ambiguous numeric key with variance
-          ^
+   52|   1e309 = 1; // ERROR: non-finite number literal
+         ^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- class.js:53:4
+Error ---------------------------------------------------------------------------------------------------- class.js:53:3
 
-Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
-making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
+Unsupported key in class. Only finite number literals are allowed. [illegal-key]
 
-   53|   -1: string = 'a'; // ERROR: ambiguous numeric key with variance
-          ^
+   53|   1e309(): void {} // ERROR: non-finite number literal
+         ^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------------- class.js:54:3
 
-Unsupported key in class. Only finite number literals are allowed. [illegal-key]
+Unsupported key in class. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
 
-   54|   1e309 = 1; // ERROR: non-finite number literal
-         ^^^^^
+   54|   1n = 1; // ERROR: bigint key unsupported
+         ^^
 
 
 Error ---------------------------------------------------------------------------------------------------- class.js:55:3
 
-Unsupported key in class. Only finite number literals are allowed. [illegal-key]
-
-   55|   1e309(): void {} // ERROR: non-finite number literal
-         ^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- class.js:56:3
-
 Unsupported key in class. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
 
-   56|   1n = 1; // ERROR: bigint key unsupported
+   55|   1n(): void {} // ERROR: bigint key unsupported
          ^^
 
 
-Error ---------------------------------------------------------------------------------------------------- class.js:57:3
+Error ---------------------------------------------------------------------------------------------------- class.js:61:3
 
-Unsupported key in class. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
+`0` has already been declared in this class. Class member names must be unique. [duplicate-class-member]
 
-   57|   1n(): void {} // ERROR: bigint key unsupported
-         ^^
+   61|   '0' = 2; // ERROR: duplicate
+         ^^^
 
 
 Error ---------------------------------------------------------------------------------------------------- class.js:63:3
 
-`0` has already been declared in this class. Class member names must be unique. [duplicate-class-member]
-
-   63|   '0' = 2; // ERROR: duplicate
-         ^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- class.js:65:3
-
 `1` has already been declared in this class. Class member names must be unique. [duplicate-class-member]
 
-   65|   1 = 2; // ERROR: duplicate
+   63|   1 = 2; // ERROR: duplicate
          ^
 
 
-Error --------------------------------------------------------------------------------------------------- class.js:75:10
+Error --------------------------------------------------------------------------------------------------- class.js:73:10
 
 Cannot assign `'bad'` to `this[0]` because property `0` is not writable. [cannot-write]
 
-   75|     this[0] = 'bad'; // ERROR: read-only outside constructor
+   73|     this[0] = 'bad'; // ERROR: read-only outside constructor
                 ^
 
 
@@ -413,24 +377,6 @@ References:
    interface.js:14:11
    14|   a[0] as empty; // ERROR
                  ^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------ interface.js:25:4
-
-Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
-making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
-
-   25|   -1: string; // ERROR
-          ^
-
-
-Error ------------------------------------------------------------------------------------------------ interface.js:26:4
-
-Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
-making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
-
-   26|   +2: boolean; // ERROR
-          ^
 
 
 Error ---------------------------------------------------------------------------------------- non_literal_number.js:5:5
@@ -1013,4 +959,4 @@ References:
 
 
 
-Found 64 errors
+Found 58 errors

@@ -1,6 +1,6 @@
 Error ------------------------------------------------------------------------------------------ annotation_this.js:15:1
 
-Cannot cast `c.m` to `() => void` because in the `this` parameter: `C` [1] is incompatible with `unknown`.
+Cannot cast `c.m` to `() => void` because in the `this` parameter: `C` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    annotation_this.js:15:1
@@ -11,6 +11,9 @@ References:
    annotation_this.js:6:7
     6| class C {
              ^ [1]
+   annotation_this.js:15:8
+   15| c.m as () => void; // error
+              ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ annotation_this.js:18:1
@@ -33,7 +36,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------ annotation_this.js:26:1
 
-Cannot cast `i.m` to `() => void` because in the `this` parameter: `I` [1] is incompatible with `unknown`.
+Cannot cast `i.m` to `() => void` because in the `this` parameter: `I` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    annotation_this.js:26:1
@@ -44,6 +47,9 @@ References:
    annotation_this.js:21:11
    21| interface I {
                  ^ [1]
+   annotation_this.js:26:8
+   26| i.m as () => void; // error
+              ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ annotation_this.js:27:1
@@ -66,7 +72,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------ annotation_this.js:41:1
 
-Cannot cast `withThis` to `() => void` because in the `this` parameter: `C` [1] is incompatible with `unknown`.
+Cannot cast `withThis` to `() => void` because in the `this` parameter: `C` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    annotation_this.js:41:1
@@ -77,6 +83,9 @@ References:
    annotation_this.js:6:7
     6| class C {
              ^ [1]
+   annotation_this.js:41:13
+   41| withThis as () => void; // error
+                   ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ receiver_checks.js:13:5

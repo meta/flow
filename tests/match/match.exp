@@ -265,6 +265,14 @@ of the input type. To fix, either remove this pattern or restructure previous pa
           ^^^^^ [1]
 
 
+Error --------------------------------------------------------------------------------- instance-pattern-invalid.js:7:11
+
+Unexpected Expected `:` but found `,` [ParseError]
+
+   7|   Point {x, ...} => {} // ERROR
+                ^
+
+
 Error ----------------------------------------------------------------------------------------- instance-pattern.js:26:5
 
 This instance pattern hasn't considered all possible properties of the input. There could be additional properties due
@@ -405,394 +413,236 @@ References:
                       ^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:183:12
-
-`match` instance patterns don't allow this property shorthand syntax. To fix, be explicit and either use `{const x}` if
-you want to create a new variable with the value of property `x`, or use `{x: x}` if you want to match property `x`
-against the value of the variable named `x`. [match-invalid-pattern]
-
-   183|     Point {x, ...} => {} // ERROR
-                   ^
-
-
-Error ---------------------------------------------------------------------------------------- instance-pattern.js:212:3
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:203:3
 
 `match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `Animal {...}` to match
 `Animal` [1]. [match-not-exhaustive]
 
-   instance-pattern.js:212:3
-   212|   match (a) { // ERROR: non-exhaustive (need `Animal {...}`)
+   instance-pattern.js:203:3
+   203|   match (a) { // ERROR: non-exhaustive (need `Animal {...}`)
           ^^^^^
 
 References:
-   instance-pattern.js:189:17
-   189|   declare class Animal {
+   instance-pattern.js:180:17
+   180|   declare class Animal {
                         ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------- instance-pattern.js:220:5
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:211:5
 
 This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
 of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
 
-   220|     Cat {const breed, ...} => {} // ERROR: unused
+   211|     Cat {const breed, ...} => {} // ERROR: unused
             ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------- instance-pattern.js:227:5
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:218:5
 
 This instance pattern hasn't considered all possible properties of the input. There could be additional properties due
 to `Cat` [1]. To fix, add `...` to the end of the pattern to match all other properties. [match-not-exhaustive]
 
-   instance-pattern.js:227:5
-   227|     Cat {const breed} => {} // ERROR: instances are inexact
+   instance-pattern.js:218:5
+   218|     Cat {const breed} => {} // ERROR: instances are inexact
             ^^^^^^^^^^^^^^^^^
 
 References:
-   instance-pattern.js:192:17
-   192|   declare class Cat extends Animal {
+   instance-pattern.js:183:17
+   183|   declare class Cat extends Animal {
                         ^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:235:17
+Error --------------------------------------------------------------------------------------- instance-pattern.js:226:17
 
 This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
 of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
 
-   235|     Cat {breed: null, ...} => {} // ERROR: `breed` is `string`, cannot be `null`
+   226|     Cat {breed: null, ...} => {} // ERROR: `breed` is `string`, cannot be `null`
                         ^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:235:23
+Error --------------------------------------------------------------------------------------- instance-pattern.js:226:23
 
 This rest of object pattern [1] is unused. The values it matches are either already covered by previous patterns, or are
 not part of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
 
-   235|     Cat {breed: null, ...} => {} // ERROR: `breed` is `string`, cannot be `null`
+   226|     Cat {breed: null, ...} => {} // ERROR: `breed` is `string`, cannot be `null`
                               ^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------- instance-pattern.js:258:5
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:249:5
 
 This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
 of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
 
-   258|     Cat {...} => {} // ERROR: unused
+   249|     Cat {...} => {} // ERROR: unused
             ^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------- instance-pattern.js:266:5
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:257:5
 
 This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
 of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
 
-   266|     Siamese {...} => {} // ERROR: unused
+   257|     Siamese {...} => {} // ERROR: unused
             ^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:281:17
+Error --------------------------------------------------------------------------------------- instance-pattern.js:272:17
 
 This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
 of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
 
-   281|     Cat {breed: null, ...} => {} // ERROR: `breed` is `string`, cannot be `null`
+   272|     Cat {breed: null, ...} => {} // ERROR: `breed` is `string`, cannot be `null`
                         ^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:281:23
+Error --------------------------------------------------------------------------------------- instance-pattern.js:272:23
 
 This rest of object pattern [1] is unused. The values it matches are either already covered by previous patterns, or are
 not part of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
 
-   281|     Cat {breed: null, ...} => {} // ERROR: `breed` is `string`, cannot be `null`
+   272|     Cat {breed: null, ...} => {} // ERROR: `breed` is `string`, cannot be `null`
                               ^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:334:12
+Error --------------------------------------------------------------------------------------- instance-pattern.js:307:12
 
 Cannot return `match` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   instance-pattern.js:334:12
-   334|     return match (p) { C {const x, ...} => x }; // ERROR: number, not empty
+   instance-pattern.js:307:12
+   307|     return match (p) { C {const x, ...} => x }; // ERROR: number, not empty
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    instance-pattern.js:2:6
      2|   x: number;
              ^^^^^^ [1]
-   instance-pattern.js:333:29
-   333|   function wrong(p: Point): string {
+   instance-pattern.js:306:29
+   306|   function wrong(p: Point): string {
                                     ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:337:12
+Error --------------------------------------------------------------------------------------- instance-pattern.js:310:12
 
 Cannot return `match` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   instance-pattern.js:337:12
-   337|     return match (p) { E {const x, ...} => x }; // ERROR: number, not empty
+   instance-pattern.js:310:12
+   310|     return match (p) { E {const x, ...} => x }; // ERROR: number, not empty
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    instance-pattern.js:2:6
      2|   x: number;
              ^^^^^^ [1]
-   instance-pattern.js:336:32
-   336|   function instance(p: Point): string {
+   instance-pattern.js:309:32
+   309|   function instance(p: Point): string {
                                        ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:346:19
+Error --------------------------------------------------------------------------------------- instance-pattern.js:319:19
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   346|     match (box) { Same {...} => {}, _ => {} } // ERROR: projected generic class
+   319|     match (box) { Same {...} => {}, _ => {} } // ERROR: projected generic class
                           ^^^^
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:347:19
+Error --------------------------------------------------------------------------------------- instance-pattern.js:320:19
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   347|     match (box) { A {...} => {}, _ => {} } // ERROR
+   320|     match (box) { A {...} => {}, _ => {} } // ERROR
                           ^
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:348:19
+Error --------------------------------------------------------------------------------------- instance-pattern.js:321:19
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   348|     match (box) { B {...} => {}, _ => {} } // ERROR
+   321|     match (box) { B {...} => {}, _ => {} } // ERROR
                           ^
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:355:19
+Error --------------------------------------------------------------------------------------- instance-pattern.js:328:19
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   355|     match (box) { Duplicate {...} => {}, _ => {} } // ERROR: still a projection
+   328|     match (box) { Duplicate {...} => {}, _ => {} } // ERROR: still a projection
                           ^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:356:19
+Error --------------------------------------------------------------------------------------- instance-pattern.js:329:19
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   356|     match (box) { ctor {...} => {}, _ => {} } // ERROR: through a bound
+   329|     match (box) { ctor {...} => {}, _ => {} } // ERROR: through a bound
                           ^^^^
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:357:19
+Error --------------------------------------------------------------------------------------- instance-pattern.js:330:19
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   357|     match (box) { opaque {...} => {}, _ => {} } // ERROR: through an opaque type
+   330|     match (box) { opaque {...} => {}, _ => {} } // ERROR: through an opaque type
                           ^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------- instance-pattern.js:363:7
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:336:7
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   363|       Narrow {...} => {} // ERROR: not all points have extra
+   336|       Narrow {...} => {} // ERROR: not all points have extra
               ^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------- instance-pattern.js:377:7
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:350:7
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   377|       Specialized {...} as const box => { // ERROR: erased type arguments
+   350|       Specialized {...} as const box => { // ERROR: erased type arguments
               ^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------- instance-pattern.js:387:7
+Error ---------------------------------------------------------------------------------------- instance-pattern.js:360:7
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
 
-   387|       WithTag {...} => {} // ERROR: Base itself has no static tag
+   360|       WithTag {...} => {} // ERROR: Base itself has no static tag
               ^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------- instance-pattern.js:399:12
+Error --------------------------------------------------------------------------------------- instance-pattern.js:372:12
 
 Cannot return `match` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   instance-pattern.js:399:12
-   399|     return match (t) { Plain {const x, ...} => x }; // ERROR: number, not empty
+   instance-pattern.js:372:12
+   372|     return match (t) { Plain {const x, ...} => x }; // ERROR: number, not empty
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   instance-pattern.js:392:49
-   392|   declare class Tagged { static tag: string; x: number; }
+   instance-pattern.js:365:49
+   365|   declare class Tagged { static tag: string; x: number; }
                                                         ^^^^^^ [1]
-   instance-pattern.js:398:30
-   398|   function plain(t: Tagged): string {
+   instance-pattern.js:371:30
+   371|   function plain(t: Tagged): string {
                                      ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- invalid-break-statement.js:17:5
+Error ----------------------------------------------------------------------------------- invalid-break-statement.js:4:4
 
-Illegal break statement. `break` statements are not required in `match` statements, as unlike `switch` statements,
-`match` statement cases do not fall-through by default. [ParseError]
+Unexpected Expected `=>` but found `:` [ParseError]
 
-   17|     break; // ERROR: parse error
-           ^^^^^^
+   4|   0: {
+         ^
 
 
 Error --------------------------------------------------------------------------------------- invalid-case-syntax.js:6:5
 
-Drop the `case`. Just <pattern>. It's cleaner. [unsupported-syntax]
+Unexpected Unexpected token [ParseError]
 
    6|     case 0 => {} // ERROR
           ^^^^
-
-
-Error -------------------------------------------------------------------------------------- invalid-case-syntax.js:10:6
-
-`match` cases use `=>` to separate the pattern and the case body. To fix, replace the `;` with `=>`.
-[unsupported-syntax]
-
-   10|     0: {} // ERROR
-            ^
-
-
-Error -------------------------------------------------------------------------------------- invalid-case-syntax.js:17:5
-
-Drop the `case`. Just <pattern>. It's cleaner. [unsupported-syntax]
-
-   17|     case 0 => 1, // ERROR
-           ^^^^
-
-
-Error -------------------------------------------------------------------------------------- invalid-case-syntax.js:22:6
-
-`match` cases use `=>` to separate the pattern and the case body. To fix, replace the `;` with `=>`.
-[unsupported-syntax]
-
-   22|     0: 1, // ERROR
-            ^
-
-
-Error ------------------------------------------------------------------------------------- invalid-case-syntax.js:27:11
-
-`match` uses commas `,` to separate cases. To fix, replace the `;` with `,`. [unsupported-syntax]
-
-   27|     0 => 1; // ERROR
-                 ^
-
-
-Error -------------------------------------------------------------------------------------- invalid-case-syntax.js:35:3
-
-Drop the `case`. Just <pattern>. It's cleaner. At [1] [2] [3]. [unsupported-syntax]
-
-   invalid-case-syntax.js:35:3
-   35|   match (x) { // ERROR
-         ^^^^^
-
-References:
-   invalid-case-syntax.js:36:5
-   36|     case 1 => {}
-           ^^^^ [1]
-   invalid-case-syntax.js:37:5
-   37|     case 2 => {}
-           ^^^^ [2]
-   invalid-case-syntax.js:38:5
-   38|     case 3 => {}
-           ^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------- invalid-case-syntax.js:41:13
-
-Drop the `case`. Just <pattern>. It's cleaner. At [1] [2] [3]. [unsupported-syntax]
-
-   invalid-case-syntax.js:41:13
-   41|   const e = match (x) { // ERROR
-                   ^^^^^
-
-References:
-   invalid-case-syntax.js:42:5
-   42|     case 1 => null,
-           ^^^^ [1]
-   invalid-case-syntax.js:43:5
-   43|     case 2 => null,
-           ^^^^ [2]
-   invalid-case-syntax.js:44:5
-   44|     case 3 => null,
-           ^^^^ [3]
-
-
-Error -------------------------------------------------------------------------------------- invalid-case-syntax.js:52:3
-
-Invalid match case syntax:
-- Drop the `case`. Just <pattern>. It's cleaner. At [1] [2] [3].
-- `match` cases use `=>` to separate the pattern and the case body. To fix, replace the `;` with `=>`. At [4] [5] [6].
-[unsupported-syntax]
-
-   invalid-case-syntax.js:52:3
-   52|   match (x) { // ERROR
-         ^^^^^
-
-References:
-   invalid-case-syntax.js:53:5
-   53|     case 1: {}
-           ^^^^ [1]
-   invalid-case-syntax.js:54:5
-   54|     case 2: {}
-           ^^^^ [2]
-   invalid-case-syntax.js:55:5
-   55|     case 3: {}
-           ^^^^ [3]
-   invalid-case-syntax.js:53:11
-   53|     case 1: {}
-                 ^ [4]
-   invalid-case-syntax.js:54:11
-   54|     case 2: {}
-                 ^ [5]
-   invalid-case-syntax.js:55:11
-   55|     case 3: {}
-                 ^ [6]
-
-
-Error ------------------------------------------------------------------------------------- invalid-case-syntax.js:58:13
-
-Invalid match case syntax:
-- Drop the `case`. Just <pattern>. It's cleaner. At [1] [2] [3].
-- `match` cases use `=>` to separate the pattern and the case body. To fix, replace the `;` with `=>`. At [4] [5] [6].
-- `match` uses commas `,` to separate cases. To fix, replace the `;` with `,`. At [7] [8] [9]. [unsupported-syntax]
-
-   invalid-case-syntax.js:58:13
-   58|   const e = match (x) { // ERROR
-                   ^^^^^
-
-References:
-   invalid-case-syntax.js:59:5
-   59|     case 1: null;
-           ^^^^ [1]
-   invalid-case-syntax.js:60:5
-   60|     case 2: null;
-           ^^^^ [2]
-   invalid-case-syntax.js:61:5
-   61|     case 3: null;
-           ^^^^ [3]
-   invalid-case-syntax.js:59:11
-   59|     case 1: null;
-                 ^ [4]
-   invalid-case-syntax.js:60:11
-   60|     case 2: null;
-                 ^ [5]
-   invalid-case-syntax.js:61:11
-   61|     case 3: null;
-                 ^ [6]
-   invalid-case-syntax.js:59:17
-   59|     case 1: null;
-                       ^ [7]
-   invalid-case-syntax.js:60:17
-   60|     case 2: null;
-                       ^ [8]
-   invalid-case-syntax.js:61:17
-   61|     case 3: null;
-                       ^ [9]
 
 
 Error ------------------------------------------------------------------------------------------------ matching.js:14:14
@@ -1213,13 +1063,13 @@ References:
                                   ^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:176:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:176:11
 
 Property `name` is missing in `null` [1]. [incompatible-use]
 
-   nested-instance-properties.js:176:5
+   nested-instance-properties.js:176:11
    176|   [{const name, ...}] => name, // ERROR: the property is not readable
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:174:31
@@ -1227,13 +1077,13 @@ References:
                                       ^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:176:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:176:11
 
 Property `name` is missing in `undefined` [1]. [incompatible-use]
 
-   nested-instance-properties.js:176:5
+   nested-instance-properties.js:176:11
    176|   [{const name, ...}] => name, // ERROR: the property is not readable
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:174:31
@@ -1241,12 +1091,12 @@ References:
                                       ^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:176:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:176:11
 
 Property `name` is not readable. [cannot-read]
 
    176|   [{const name, ...}] => name, // ERROR: the property is not readable
-            ^^^^^^^^^^
+                  ^^^^
 
 
 Error ----------------------------------------------------------------------------- nested-instance-properties.js:186:20
@@ -1257,13 +1107,13 @@ Cannot get `indexedNonNullable.name` because property `name` is not readable. [c
                            ^^^^
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:188:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:188:11
 
 Property `name` is missing in `null` [1]. [incompatible-use]
 
-   nested-instance-properties.js:188:5
+   nested-instance-properties.js:188:11
    188|   [{const name, ...}] => name, // ERROR: an indexer does not make the inherited field readable
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:184:38
@@ -1271,13 +1121,13 @@ References:
                                              ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:188:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:188:11
 
 Property `name` is missing in `undefined` [1]. [incompatible-use]
 
-   nested-instance-properties.js:188:5
+   nested-instance-properties.js:188:11
    188|   [{const name, ...}] => name, // ERROR: an indexer does not make the inherited field readable
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:184:38
@@ -1285,21 +1135,21 @@ References:
                                              ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:188:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:188:11
 
 Property `name` is not readable. [cannot-read]
 
    188|   [{const name, ...}] => name, // ERROR: an indexer does not make the inherited field readable
-            ^^^^^^^^^^
+                  ^^^^
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:201:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:201:11
 
 Property `name` is missing in `null` [1]. [incompatible-use]
 
-   nested-instance-properties.js:201:5
+   nested-instance-properties.js:201:11
    201|   [{const name, ...}] => name, // ERROR: named declarations take precedence over indexers
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:198:39
@@ -1307,13 +1157,13 @@ References:
                                               ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:201:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:201:11
 
 Property `name` is missing in `undefined` [1]. [incompatible-use]
 
-   nested-instance-properties.js:201:5
+   nested-instance-properties.js:201:11
    201|   [{const name, ...}] => name, // ERROR: named declarations take precedence over indexers
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:198:39
@@ -1321,21 +1171,21 @@ References:
                                               ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:201:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:201:11
 
 Property `name` is not readable. [cannot-read]
 
    201|   [{const name, ...}] => name, // ERROR: named declarations take precedence over indexers
-            ^^^^^^^^^^
+                  ^^^^
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:205:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:205:11
 
 Property `name` is missing in `null` [1]. [incompatible-use]
 
-   nested-instance-properties.js:205:5
+   nested-instance-properties.js:205:11
    205|   [{const name, ...}] => name, // ERROR: parent order must not make the field readable
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:199:39
@@ -1343,13 +1193,13 @@ References:
                                               ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:205:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:205:11
 
 Property `name` is missing in `undefined` [1]. [incompatible-use]
 
-   nested-instance-properties.js:205:5
+   nested-instance-properties.js:205:11
    205|   [{const name, ...}] => name, // ERROR: parent order must not make the field readable
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:199:39
@@ -1357,12 +1207,12 @@ References:
                                               ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:205:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:205:11
 
 Property `name` is not readable. [cannot-read]
 
    205|   [{const name, ...}] => name, // ERROR: parent order must not make the field readable
-            ^^^^^^^^^^
+                  ^^^^
 
 
 Error ----------------------------------------------------------------------------- nested-instance-properties.js:216:36
@@ -1646,13 +1496,13 @@ Cannot get `aliasedWriteOnlyFirst.name` because property `name` is not readable.
                               ^^^^
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:303:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:303:11
 
 Property `name` is missing in `null` [1]. [incompatible-use]
 
-   nested-instance-properties.js:303:5
+   nested-instance-properties.js:303:11
    303|   [{const name, ...}] => name, // ERROR: an aliased indexer cannot hide the named field
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:298:41
@@ -1660,13 +1510,13 @@ References:
                                                 ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:303:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:303:11
 
 Property `name` is missing in `undefined` [1]. [incompatible-use]
 
-   nested-instance-properties.js:303:5
+   nested-instance-properties.js:303:11
    303|   [{const name, ...}] => name, // ERROR: an aliased indexer cannot hide the named field
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:298:41
@@ -1674,21 +1524,21 @@ References:
                                                 ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:303:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:303:11
 
 Property `name` is not readable. [cannot-read]
 
    303|   [{const name, ...}] => name, // ERROR: an aliased indexer cannot hide the named field
-            ^^^^^^^^^^
+                  ^^^^
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:307:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:307:11
 
 Property `name` is missing in `null` [1]. [incompatible-use]
 
-   nested-instance-properties.js:307:5
+   nested-instance-properties.js:307:11
    307|   [{const name, ...}] => name, // ERROR: alias member order does not affect readability
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:299:43
@@ -1696,13 +1546,13 @@ References:
                                                   ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:307:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:307:11
 
 Property `name` is missing in `undefined` [1]. [incompatible-use]
 
-   nested-instance-properties.js:307:5
+   nested-instance-properties.js:307:11
    307|   [{const name, ...}] => name, // ERROR: alias member order does not affect readability
-            ^^^^^^^^^^
+                  ^^^^
 
 References:
    nested-instance-properties.js:299:43
@@ -1710,12 +1560,12 @@ References:
                                                   ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------ nested-instance-properties.js:307:5
+Error ----------------------------------------------------------------------------- nested-instance-properties.js:307:11
 
 Property `name` is not readable. [cannot-read]
 
    307|   [{const name, ...}] => name, // ERROR: alias member order does not affect readability
-            ^^^^^^^^^^
+                  ^^^^
 
 
 Error ------------------------------------------------------------------------------ nested-instance-properties.js:324:5
@@ -1733,6 +1583,14 @@ References:
    nested-instance-properties.js:324:14
    324|     value as string; // ERROR: preserve the generic named property type
                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- pattern-errors-syntax.js:6:9
+
+Unexpected Expected `:` but found `,` [ParseError]
+
+   6|     {foo, ...} => 0, // ERROR
+              ^
 
 
 Error ------------------------------------------------------------------------------------------- pattern-errors.js:6:10
@@ -1759,12 +1617,12 @@ Cannot use `let` for match pattern binding. Only `const` is allowed. [match-inva
                       ^^^^^
 
 
-Error ------------------------------------------------------------------------------------------- pattern-errors.js:8:11
+Error ------------------------------------------------------------------------------------------- pattern-errors.js:8:15
 
 Cannot use `let` for match pattern binding. Only `const` is allowed. [match-invalid-pattern]
 
    8|      0 as let a => 0, // ERROR
-                ^^^^^
+                    ^
 
 
 Error -------------------------------------------------------------------------------------------- pattern-errors.js:9:6
@@ -1807,12 +1665,12 @@ Cannot resolve name `a`. [cannot-resolve-name]
                                  ^
 
 
-Error ------------------------------------------------------------------------------------------ pattern-errors.js:15:11
+Error ------------------------------------------------------------------------------------------ pattern-errors.js:15:15
 
 Cannot use `var` for match pattern binding. Only `const` is allowed. [match-invalid-pattern]
 
    15|      0 as var a => 0, // ERROR
-                 ^^^^^
+                     ^
 
 
 Error ------------------------------------------------------------------------------------------- pattern-errors.js:16:6
@@ -2105,39 +1963,11 @@ References:
 
 Error ------------------------------------------------------------------------------------------ pattern-errors.js:171:6
 
-`match` object patterns don't allow this property shorthand syntax. To fix, be explicit and either use `{const foo}` if
-you want to create a new variable with the value of property `foo`, or use `{foo: foo}` if you want to match property
-`foo` against the value of the variable named `foo`. [match-invalid-pattern]
-
-   171|     {foo, ...} => 0, // ERROR
-             ^^^
-
-
-Error ------------------------------------------------------------------------------------------ pattern-errors.js:172:6
-
-`match` object patterns don't allow this property shorthand syntax. To fix, be explicit and either use `{const foo}` if
-you want to create a new variable with the value of property `foo`, or use `{foo: foo}` if you want to match property
-`foo` against the value of the variable named `foo`. [match-invalid-pattern]
-
-   172|     {foo, bar: true} => 0, // ERROR
-             ^^^
-
-
-Error ------------------------------------------------------------------------------------------ pattern-errors.js:181:6
-
 Unsupported object pattern property literal in match pattern. String literals and finite number literals are supported.
 [match-invalid-pattern]
 
-   181|     {1n: 1, ...} => 0, // ERROR
+   171|     {1n: 1, ...} => 0, // ERROR
              ^^
-
-
-Error ------------------------------------------------------------------------------------------ pattern-errors.js:191:5
-
-`match` uses `_` for wildcard patterns which match everything. To fix, replace `default` with `_`. [unsupported-syntax]
-
-   191|     default => {} // ERROR
-            ^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------------- patterns.js:9:3
@@ -3314,4 +3144,4 @@ References:
 
 
 
-Found 242 errors
+Found 232 errors

@@ -18,7 +18,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- regexp.js:5:1
 
 Cannot cast `regExp[Symbol.matchAll]` to `(str: string) => Iterator<RegExp$matchResult>` because in the `this`
-parameter: `RegExp` [1] is incompatible with `unknown`. [incompatible-type]
+parameter: `RegExp` [1] is incompatible with `unknown` [2]. [incompatible-type]
 
    regexp.js:5:1
     5| regExp[Symbol.matchAll] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp`
@@ -28,6 +28,9 @@ References:
    <BUILTINS>/lib.es2024.regexp.js:18:11
    18| interface RegExp {
                  ^^^^^^ [1]
+   regexp.js:5:28
+    5| regExp[Symbol.matchAll] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp`
+                                  ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- regexp.js:5:1
@@ -81,7 +84,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- regexp.js:6:1
 
 Cannot cast `regExp[Symbol.match]` to `(str: string) => Iterator<RegExp$matchResult>` because in the `this` parameter:
-`RegExp` [1] is incompatible with `unknown`. [incompatible-type]
+`RegExp` [1] is incompatible with `unknown` [2]. [incompatible-type]
 
    regexp.js:6:1
     6| regExp[Symbol.match] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp` and it returns `RegExpMatchArray | null`
@@ -91,6 +94,9 @@ References:
    <BUILTINS>/lib.es2024.regexp.js:18:11
    18| interface RegExp {
                  ^^^^^^ [1]
+   regexp.js:6:25
+    6| regExp[Symbol.match] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp` and it returns `RegExpMatchArray | null`
+                               ^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- regexp.js:6:1

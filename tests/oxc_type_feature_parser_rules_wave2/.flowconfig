@@ -2,6 +2,7 @@
 lib.js
 
 [options]
+experimental.oxc_parser=true
 all=true
 builtin_lib=core-only
 experimental.oxc_type_feature_parser_rules=wave2

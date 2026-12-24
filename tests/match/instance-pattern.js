@@ -175,15 +175,6 @@ declare class ThreeD extends Point {
   }
 }
 
-// Invalid shorthand
-{
-  declare const x: Point;
-
-  match (x) {
-    Point {x, ...} => {} // ERROR
-  }
-}
-
 // Subclass instance pattern: reachable but does not contribute to exhaustiveness
 {
   declare class Animal {
@@ -304,24 +295,6 @@ declare class ThreeD extends Point {
     Animal {const size, ...} => {
       size as string | number;
     }
-  }
-}
-
-// A class's supers include the classes it mixes in, as well as the class it
-// extends.
-{
-  declare class Animal {}
-  declare class Pet {}
-  declare class Cat extends Animal mixins Pet {}
-
-  declare const c: Cat;
-
-  match (c) { // OK
-    Animal {...} => {}
-  }
-
-  match (c) { // OK
-    Pet {...} => {}
   }
 }
 

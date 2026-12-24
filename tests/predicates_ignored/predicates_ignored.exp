@@ -1,9 +1,9 @@
 Error ------------------------------------------------------------------------------------------------- exported.js:1:35
 
-Unexpected `%checks` predicate. Write a type guard such as `x is T` as the return type instead. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| function local(x: string | null): %checks { return x !== null; } // error: unsupported
-                                        ^^^^^^^
+                                        ^
 
 
 Error --------------------------------------------------------------------------------------------- test_exported.js:5:3

@@ -168,58 +168,58 @@ References:
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:40:17
+Error ---------------------------------------------------------------------------------------------------- mint.js:40:16
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    40| type BadLet = {[rebindable]: number}; // ERROR: `symbol` does not name a single property
-                       ^^^^^^^^^^
+                      ^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:45:17
+Error ---------------------------------------------------------------------------------------------------- mint.js:45:16
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    45| type BadVar = {[alsoRebindable]: number}; // ERROR: `symbol` does not name a single property
-                       ^^^^^^^^^^^^^^
+                      ^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:52:23
+Error ---------------------------------------------------------------------------------------------------- mint.js:52:22
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    52| type BadAnnotated = {[annotated]: number}; // ERROR: `symbol` does not name a single property
-                             ^^^^^^^^^
+                            ^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:60:20
+Error ---------------------------------------------------------------------------------------------------- mint.js:60:19
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    60| type BadObject = {[inObject.k]: number}; // ERROR: `symbol` does not name a single property
-                          ^^^^^^^^^^
+                         ^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:74:19
+Error ---------------------------------------------------------------------------------------------------- mint.js:74:18
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    74| type BadComma = {[throughComma]: number}; // ERROR: `symbol` does not name a single property
-                         ^^^^^^^^^^^^
+                        ^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:84:22
+Error ---------------------------------------------------------------------------------------------------- mint.js:84:21
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    84| type BadFunction = {[fromCall]: number}; // ERROR: `symbol` does not name a single property
-                            ^^^^^^^^
+                           ^^^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------------- mint.js:123:19
@@ -267,22 +267,22 @@ References:
                  ^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ notcalls.js:13:22
+Error ------------------------------------------------------------------------------------------------ notcalls.js:13:21
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    13| type BadOptional = {[optional]: number}; // ERROR: `symbol` does not name a single property
-                            ^^^^^^^^
+                           ^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ notcalls.js:21:23
+Error ------------------------------------------------------------------------------------------------ notcalls.js:21:22
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    21| type BadBracketed = {[bracketed]: number}; // ERROR: `symbol` does not name a single property
-                             ^^^^^^^^^
+                            ^^^^^^^^^^^
 
 
 Error ------------------------------------------------------------------------------------------------ notcalls.js:26:22
@@ -301,13 +301,13 @@ References:
                                          ^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ notcalls.js:33:23
+Error ------------------------------------------------------------------------------------------------ notcalls.js:33:22
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    33| type BadElsewhere = {[elsewhere]: number}; // ERROR: `symbol` does not name a single property
-                             ^^^^^^^^^
+                            ^^^^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------------- shadow.js:11:1

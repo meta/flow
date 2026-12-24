@@ -137,74 +137,6 @@ References:
              ^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- main.js:37:1
-
-Cannot cast `(new Foo8()).x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   main.js:37:1
-   37| new Foo8().x as number; // error: Qux wins
-       ^^^^^^^^^^^^
-
-References:
-   mixins.js:5:38
-    5| declare export class Foo extends Qux<string> mixins Bar<number> {
-                                            ^^^^^^ [1]
-   main.js:37:17
-   37| new Foo8().x as number; // error: Qux wins
-                       ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------------- main.js:38:1
-
-Cannot cast `(new Foo8()).y` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   main.js:38:1
-   38| new Foo8().y as string; // error: Bar wins
-       ^^^^^^^^^^^^
-
-References:
-   mixins.js:5:57
-    5| declare export class Foo extends Qux<string> mixins Bar<number> {
-                                                               ^^^^^^ [1]
-   main.js:38:17
-   38| new Foo8().y as string; // error: Bar wins
-                       ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------------- main.js:39:1
-
-Cannot cast `(new Foo8()).z` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   main.js:39:1
-   39| new Foo8().z as number; // error: Qux wins
-       ^^^^^^^^^^^^
-
-References:
-   mixins.js:5:38
-    5| declare export class Foo extends Qux<string> mixins Bar<number> {
-                                            ^^^^^^ [1]
-   main.js:39:17
-   39| new Foo8().z as number; // error: Qux wins
-                       ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------------- main.js:40:1
-
-Cannot cast `C8` to `empty` because class `C` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   main.js:40:1
-   40| C8 as empty; // error class ~> empty
-       ^^
-
-References:
-   mixins.js:26:22
-   26| declare export class C mixins O1, O2, Number {}
-                            ^ [1]
-   main.js:40:7
-   40| C8 as empty; // error class ~> empty
-             ^^^^^ [2]
-
-
 Error ----------------------------------------------------------------------------------------------------- main.js:43:1
 
 Cannot cast `x9` to `empty` because `{[string]: any, readonly default: any}` [1] is incompatible with `empty` [2].
@@ -764,40 +696,6 @@ References:
                           ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- main.js:163:1
-
-Cannot cast `C27.Q` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   main.js:163:1
-   163| C27.Q as string; // error
-        ^^^^^
-
-References:
-   recursive.js:7:13
-     7|   static P: number;
-                    ^^^^^^ [1]
-   main.js:163:10
-   163| C27.Q as string; // error
-                 ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- main.js:165:1
-
-Cannot cast `x27.q` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   main.js:165:1
-   165| x27.q as string; // error
-        ^^^^^
-
-References:
-   recursive.js:12:6
-    12|   p: number;
-             ^^^^^^ [1]
-   main.js:165:10
-   165| x27.q as string; // error
-                 ^^^^^^ [2]
-
-
 Error ---------------------------------------------------------------------------------------------------- main.js:169:1
 
 Cannot cast `t28` to `empty` because `T28` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -870,6 +768,22 @@ References:
               ^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------------- mixins.js:5:46
+
+Unexpected Expected `{` but found `Identifier` [ParseError]
+
+   5| declare export class Foo extends Qux<string> mixins Bar<number> {
+                                                   ^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ recursive.js:8:20
+
+Unexpected Unexpected token [ParseError]
+
+   8|   static Q: typeof (C.P);
+                         ^
+
+
 Error --------------------------------------------------------------------------------------------------- union.js:13:25
 
 Cannot use `c` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
@@ -880,4 +794,4 @@ definition. To get the type of a non-class value, use `typeof`. [value-as-type]
 
 
 
-Found 54 errors
+Found 50 errors

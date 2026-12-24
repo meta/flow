@@ -121,7 +121,7 @@ The default export of a module cannot be accessed from an `import *` [1] object.
 import it directly. [default-import-access]
 
    import_star_default_access.js:10:3
-   10| ({default: x}) = Foo;
+   10| ({default: x} = Foo);
          ^^^^^^^
 
 References:
@@ -136,7 +136,7 @@ The default export of a module cannot be accessed from an `import *` [1] object.
 import it directly. [default-import-access]
 
    import_star_default_access.js:11:3
-   11| ({'default': x}) = Foo;
+   11| ({'default': x} = Foo);
          ^^^^^^^^^
 
 References:
@@ -331,14 +331,14 @@ References:
               ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------- import_star_invalid_use.js:34:23
+Error --------------------------------------------------------------------------------- import_star_invalid_use.js:34:22
 
 `import *` [1] object can only be used by accessing one of its named exports with a member access or destructuring.
 [invalid-import-star-use]
 
-   import_star_invalid_use.js:34:23
-   34| ({named1: x, ...z}) = Foo;
-                             ^^^
+   import_star_invalid_use.js:34:22
+   34| ({named1: x, ...z} = Foo);
+                            ^^^
 
 References:
    import_star_invalid_use.js:1:8
@@ -383,7 +383,7 @@ Cannot access
 computed property using `number` [2]. [invalid-computed-prop]
 
    import_star_invalid_use.js:38:15
-   38| ({named1: x, [1 + 2]: z}) = Foo;
+   38| ({named1: x, [1 + 2]: z} = Foo);
                      ^^^^^ [2]
 
 References:
@@ -391,14 +391,14 @@ References:
    ^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------- import_star_invalid_use.js:38:29
+Error --------------------------------------------------------------------------------- import_star_invalid_use.js:38:28
 
 `import *` [1] object can only be used by accessing one of its named exports with a member access or destructuring.
 [invalid-import-star-use]
 
-   import_star_invalid_use.js:38:29
-   38| ({named1: x, [1 + 2]: z}) = Foo;
-                                   ^^^
+   import_star_invalid_use.js:38:28
+   38| ({named1: x, [1 + 2]: z} = Foo);
+                                  ^^^
 
 References:
    import_star_invalid_use.js:1:8

@@ -1,9 +1,9 @@
-Error ----------------------------------------------------------------------------------------------- ParseError.js:3:18
+Error ----------------------------------------------------------------------------------------------- ParseError.js:3:19
 
-Unexpected token `#`, expected an identifier [ParseError]
+Unexpected Invalid Character `#` [ParseError]
 
    3| function foo() { ### // invalid token
-                       ^
+                        ^
 
 
 

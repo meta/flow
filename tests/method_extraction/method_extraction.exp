@@ -53,9 +53,9 @@ References:
 Error ----------------------------------------------------------------------------------------------- overloads.js:15:10
 
 Cannot call `test_arg` with `instance.i` bound to `arg` because: [incompatible-type]
- - Either in the `this` parameter: `Foo` [1] is incompatible with `unknown`.
- - Or in the `this` parameter: `Foo` [1] is incompatible with `unknown`.
- - Or in the `this` parameter: `Foo` [1] is incompatible with `unknown`.
+ - Either in the `this` parameter: `Foo` [1] is incompatible with `unknown` [2].
+ - Or in the `this` parameter: `Foo` [1] is incompatible with `unknown` [2].
+ - Or in the `this` parameter: `Foo` [1] is incompatible with `unknown` [2].
 
    overloads.js:15:10
    15| test_arg(instance.i); // ERROR: `Foo` receiver is not satisfied by `unknown`
@@ -65,12 +65,15 @@ References:
    overloads.js:1:15
     1| declare class Foo {
                      ^^^ [1]
+   overloads.js:11:32
+   11| declare function test_arg(arg: (x: any) => void): void;
+                                      ^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ overloads.js:16:6
 
 Cannot call `test` with `instance.m` bound to `arg` because in the `this` parameter: `Foo` [1] is incompatible with
-`unknown`. [incompatible-type]
+`unknown` [2]. [incompatible-type]
 
    overloads.js:16:6
    16| test(instance.m); // ERROR: `Foo` receiver is not satisfied by `unknown`
@@ -80,12 +83,15 @@ References:
    overloads.js:1:15
     1| declare class Foo {
                      ^^^ [1]
+   overloads.js:12:28
+   12| declare function test(arg: () => void): void;
+                                  ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ overloads.js:17:6
 
 Cannot call `test` with `instance.p` bound to `arg` because in the `this` parameter: `Foo` [1] is incompatible with
-`unknown`. [incompatible-type]
+`unknown` [2]. [incompatible-type]
 
    overloads.js:17:6
    17| test(instance.p); // ERROR: `Foo` receiver is not satisfied by `unknown`
@@ -95,6 +101,9 @@ References:
    overloads.js:1:15
     1| declare class Foo {
                      ^^^ [1]
+   overloads.js:12:28
+   12| declare function test(arg: () => void): void;
+                                  ^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:101:1

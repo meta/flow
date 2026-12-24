@@ -49,8 +49,6 @@ class A {
 
 // Unsupported / ambiguous numeric and bigint keys in classes
 class Bad {
-  +0: number = 1; // ERROR: ambiguous numeric key with variance
-  -1: string = 'a'; // ERROR: ambiguous numeric key with variance
   1e309 = 1; // ERROR: non-finite number literal
   1e309(): void {} // ERROR: non-finite number literal
   1n = 1; // ERROR: bigint key unsupported

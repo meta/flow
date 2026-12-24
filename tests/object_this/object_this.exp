@@ -245,7 +245,7 @@ References:
 Error -------------------------------------------------------------------------------------------------- basic.js:166:37
 
 Cannot assign `soundMethods.m` to `fnTypedMethod` because in the `this` parameter: object literal [1] is incompatible
-with `unknown`. [incompatible-type]
+with `unknown` [2]. [incompatible-type]
 
    basic.js:166:37
    166| const fnTypedMethod: () => number = soundMethods.m; // error: receiver incompatible with unknown
@@ -264,6 +264,9 @@ References:
    159|   },
    160| };
         ^ [1]
+   basic.js:166:22
+   166| const fnTypedMethod: () => number = soundMethods.m; // error: receiver incompatible with unknown
+                             ^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- basic.js:167:44
@@ -681,7 +684,7 @@ References:
 Error ----------------------------------------------------------------------------------------- import_exported.js:11:27
 
 Cannot assign `exportedObj.m` to `fnM` because in the `this` parameter: object literal [1] is incompatible with
-`unknown`. [incompatible-type]
+`unknown` [2]. [incompatible-type]
 
    import_exported.js:11:27
    11| const fnM: () => number = exportedObj.m; // error: receiver incompatible with unknown
@@ -703,6 +706,9 @@ References:
    13|   },
    14| };
        ^ [1]
+   import_exported.js:11:12
+   11| const fnM: () => number = exportedObj.m; // error: receiver incompatible with unknown
+                  ^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ import_exported.js:13:1

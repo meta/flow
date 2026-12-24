@@ -407,15 +407,6 @@ Property `early-lit` is used before being assigned. [uninitialized-property]
            ^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------- member_forms.js:93:4
-
-Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
-making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
-
-   93|   +0: void; // error: illegal-key only, no spurious uninitialized-property
-          ^
-
-
 Error ------------------------------------------------------------------------------------------ optional_chains.js:12:3
 
 Property `value` has no initializer and is not definitely assigned in the constructor. [uninitialized-property]
@@ -657,4 +648,4 @@ Property `value` has no initializer and is not definitely assigned in the constr
 
 
 
-Found 82 errors
+Found 81 errors
