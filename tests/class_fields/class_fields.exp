@@ -242,12 +242,12 @@ References:
                                                 ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------- class_constructor_property.js:6:3
+Error ------------------------------------------------------------------------------- class_constructor_property.js:6:14
 
-Classes may not have fields named `constructor`. [ParseError]
+Unexpected Expected `(` but found `:` [ParseError]
 
    6|   constructor: T = e; // error
-        ^^^^^^^^^^^
+                   ^
 
 
 Error ---------------------------------------------------------------------------------- class_duplicate_members.js:36:7
@@ -474,12 +474,12 @@ Error --------------------------------------------------------------------------
                   ^
 
 
-Error ----------------------------------------------------------------------- declared_class_constructor_property.js:6:3
+Error ---------------------------------------------------------------------- declared_class_constructor_property.js:6:14
 
-Classes may not have fields named `constructor`. [ParseError]
+Unexpected Expected `(` but found `:` [ParseError]
 
    6|   constructor: T; // error
-        ^^^^^^^^^^^
+                   ^
 
 
 Error -------------------------------------------------------------------------------------------- derived_class.js:6:51

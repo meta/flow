@@ -17,7 +17,7 @@ function f(x: ?string) {
   }
 }
 
-type Alias = {+f: number};
+type Alias = {readonly f: number};
 //    ^?
 
 declare const obj: {p: ?number};

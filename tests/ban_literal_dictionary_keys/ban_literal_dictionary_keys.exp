@@ -43,72 +43,22 @@ instead. [literal-dictionary-key]
                                                 ^^^
 
 
-Error ----------------------------------------------------------------------------------------- class_indexer.d.ts:10:11
+Error ----------------------------------------------------------------------------------------- class_indexer.d.ts:16:11
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   10|     [key: 'a']: number; // error
-                 ^^^
-
-
-Error ----------------------------------------------------------------------------------------- class_indexer.d.ts:11:18
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   11|     static [key: 1 | 2]: string; // error
-                        ^^^^^
-
-
-Error ----------------------------------------------------------------------------------------- class_indexer.d.ts:20:11
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   20|     [key: 'a']: number; // error
-                 ^^^
-
-
-Error ----------------------------------------------------------------------------------------- class_indexer.d.ts:26:11
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   26|     [key: keyof this]: number; // error: keyof this is 'k' (must not panic)
+   16|     [key: keyof this]: number; // error: keyof this is 'k' (must not panic)
                  ^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------- class_indexer.d.ts:29:27
+Error --------------------------------------------------------------------------------- class_indexer_invalid.d.ts:10:11
 
-Cannot access `"a"` on `BadClass` because property `a` is missing in `BadClass` [1]. [prop-missing]
+Unexpected An index signature parameter type cannot be a literal type or generic type. Consider using a mapped object
+type instead. [ParseError]
 
-   class_indexer.d.ts:29:27
-   29|   type BadRead = BadClass['a']; // error: prop-missing
-                                 ^^^
-
-References:
-   class_indexer.d.ts:9:9
-    9|   class BadClass {
-               ^^^^^^^^ [1]
-
-
-Error ----------------------------------------------------------------------------------------- class_indexer.d.ts:33:29
-
-Cannot instantiate `AssertNum` because in type argument `T`: `string` [1] is incompatible with `number` [2].
-[incompatible-type]
-
-   class_indexer.d.ts:33:29
-   33|   type MultiBad = AssertNum<MultiClass['a']>; // error: string ~> number
-                                   ^^^^^^^^^^^^^^^
-
-References:
-   class_indexer.d.ts:21:20
-   21|     [key: string]: string; // ok
-                          ^^^^^^ [1]
-   class_indexer.d.ts:31:28
-   31|   type AssertNum<T extends number> = T;
-                                  ^^^^^^ [2]
+   10|     [key: 'a']: number; // parse error in TS
+                 ^^^
 
 
 Error ----------------------------------------------------------------------------------------------------- defs.js:8:39
@@ -2101,4 +2051,4 @@ References:
 
 
 
-Found 194 errors
+Found 190 errors

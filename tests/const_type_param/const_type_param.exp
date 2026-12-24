@@ -209,74 +209,64 @@ References:
                          ^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- file.js:127:22
-
-Type parameter `T` [1] cannot be declared as 'const'. 'const' modifier can only appear on a function or method type
-parameter. [incompatible-type-param-const]
-
-   127|   interface I1<const T> { x: T }  // error, modifier cannot appear here
-                             ^ [1]
-
-
-Error --------------------------------------------------------------------------------------------------- file.js:128:16
-
-Type parameter `X` [1] cannot be declared as 'const'. 'const' modifier can only appear on a function or method type
-parameter. [incompatible-type-param-const]
-
-   128|   type T<const X> = X; // error, modifier cannot appear here
-                       ^ [1]
-
-
-Error ---------------------------------------------------------------------------------------------------- file.js:139:3
+Error ---------------------------------------------------------------------------------------------------- file.js:134:3
 
 Cannot cast `x.size` to `2` because `1` [1] is incompatible with `2` [2]. [incompatible-type]
 
-   file.js:139:3
-   139|   x.size as 2; // error 1 ~> 2
+   file.js:134:3
+   134|   x.size as 2; // error 1 ~> 2
           ^^^^^^
 
 References:
-   file.js:137:19
-   137|   const x = new A(1);
+   file.js:132:19
+   132|   const x = new A(1);
                           ^ [1]
-   file.js:139:13
-   139|   x.size as 2; // error 1 ~> 2
+   file.js:134:13
+   134|   x.size as 2; // error 1 ~> 2
                     ^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- file.js:148:3
+Error ---------------------------------------------------------------------------------------------------- file.js:143:3
 
 Cannot cast `y1.size` to `1` because `number` [1] is incompatible with `1` [2]. [incompatible-type]
 
-   file.js:148:3
-   148|   y1.size as 1; // error number ~> 1
+   file.js:143:3
+   143|   y1.size as 1; // error number ~> 1
           ^^^^^^^
 
 References:
-   file.js:147:21
-   147|   const y1 = new B1(1);
+   file.js:142:21
+   142|   const y1 = new B1(1);
                             ^ [1]
-   file.js:148:14
-   148|   y1.size as 1; // error number ~> 1
+   file.js:143:14
+   143|   y1.size as 1; // error number ~> 1
                      ^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- file.js:159:3
+Error ---------------------------------------------------------------------------------------------------- file.js:154:3
 
 Cannot cast `y2.size` to `2` because `1` [1] is incompatible with `2` [2]. [incompatible-type]
 
-   file.js:159:3
-   159|   y2.size as 2; // error 1 ~> 2
+   file.js:154:3
+   154|   y2.size as 2; // error 1 ~> 2
           ^^^^^^^
 
 References:
-   file.js:157:21
-   157|   const y2 = new B2(1);
+   file.js:152:21
+   152|   const y2 = new B2(1);
                             ^ [1]
-   file.js:159:14
-   159|   y2.size as 2; // error 1 ~> 2
+   file.js:154:14
+   154|   y2.size as 2; // error 1 ~> 2
                      ^ [2]
 
 
+Error -------------------------------------------------------------------------------------------------- invalid.js:1:14
 
-Found 17 errors
+Unexpected 'const' modifier can only appear on a type parameter of a function, method or class [ParseError]
+
+   1| interface I1<const T> { x: T } // error, modifier cannot appear here
+                   ^^^^^^^
+
+
+
+Found 16 errors

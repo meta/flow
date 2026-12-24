@@ -1,4 +1,5 @@
 [options]
+experimental.oxc_parser=true
 builtin_lib=core-only
 all=true
 component_syntax=true

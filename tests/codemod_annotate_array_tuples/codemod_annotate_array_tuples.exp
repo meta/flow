@@ -221,10 +221,7 @@ function negReassignedLet() {
 // 18. Trailing line comment on `as const` tuple must stay valid syntax,
 //     and switch with `break` must include `undefined` in return type
 function trailingCommentAndSwitch(flag: boolean, x: number) {
-  const [a, b] = [getStr(), getNum()] as const
-
-// trailing comment
-
+  const [a, b] = [getStr(), getNum()] as const // trailing comment
   ;
   expectStr(a);
   expectNum(b);

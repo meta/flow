@@ -1639,22 +1639,12 @@ Cannot resolve name `A`. [cannot-resolve-name]
                          ^
 
 
-Error ---------------------------------------------------------------------------------------------- rec_params.js:55:28
+Error --------------------------------------------------------------------------------------- rec_params_invalid.js:5:28
 
-Annotations inside of destructuring are not supported. Annotate the top-level pattern instead. For example, instead of
-the invalid `const [a: number, b: string] = ...` do `const [a, b]: [number, string] = ...`. [unsupported-syntax]
+Unexpected Expected `,` or `]` but found `:` [ParseError]
 
-   55|   arr1.forEach(([_, binding: UnsupportedAnnotation]) => 1); // error unsupported syntax, no internal error
-                                  ^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------- rec_params.js:58:33
-
-Annotations inside of destructuring are not supported. Annotate the top-level pattern instead. For example, instead of
-the invalid `const [a: number, b: string] = ...` do `const [a, b]: [number, string] = ...`. [unsupported-syntax]
-
-   58|   arr2.forEach(({ f: [_, binding: UnsupportedAnnotation] }) => 1); // error unsupported syntax, no internal error
-                                       ^^^^^^^^^^^^^^^^^^^^^^^
+   5|   arr1.forEach(([_, binding: UnsupportedAnnotation]) => 1); // parse error
+                                 ^
 
 
 Error ----------------------------------------------------------------------------------------------------- scope.js:6:9
@@ -2275,4 +2265,4 @@ Cannot resolve name `unboundFunction2`. [cannot-resolve-name]
 
 
 
-Found 171 errors
+Found 170 errors

@@ -127,7 +127,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------- invalid_async.js:2:9
 
-Constructor can't be an async function. [ParseError]
+Unexpected Constructor can't be an async method [ParseError]
 
    2|   async constructor() { }
               ^^^^^^^^^^^

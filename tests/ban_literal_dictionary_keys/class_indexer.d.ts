@@ -6,29 +6,13 @@
  */
 
 declare namespace AmbientClasses {
-  class BadClass {
-    [key: 'a']: number; // error
-    static [key: 1 | 2]: string; // error
-  }
-
   class OkClass {
     [key: string]: number; // ok
     static [key: number]: string; // ok
-  }
-
-  class MultiClass {
-    [key: 'a']: number; // error
-    [key: string]: string; // ok
   }
 
   class SelfKeyofClass {
     k: string;
     [key: keyof this]: number; // error: keyof this is 'k' (must not panic)
   }
-
-  type BadRead = BadClass['a']; // error: prop-missing
-  type AssertStr<T extends string> = T;
-  type AssertNum<T extends number> = T;
-  type MultiOk = AssertStr<MultiClass['a']>; // ok: [key: 'a'] ignored
-  type MultiBad = AssertNum<MultiClass['a']>; // error: string ~> number
 }

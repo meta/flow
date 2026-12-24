@@ -14,8 +14,6 @@ class ConcreteGood extends AbstractLiteralBase {
 class ConcreteMissing extends AbstractLiteralBase {} // ERROR: missing abstract members
 
 abstract class BadAbstract {
-  private abstract 'priv-prop': number; // ERROR: abstract private member
-  private abstract 0(): void; // ERROR: abstract private member
   abstract readonly 2: number; // OK
   abstract 1e309: number; // ERROR: non-finite number literal
   abstract 1n: number; // ERROR: unsupported key

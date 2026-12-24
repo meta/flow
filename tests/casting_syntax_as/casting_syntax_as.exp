@@ -1,25 +1,25 @@
-Error ------------------------------------------------------------------------------------------------ colon_cast.js:4:5
+Error ----------------------------------------------------------------------------------------------- colon_cast.js:4:14
 
-Unexpected `(expr: Type)` type cast. Write it as `expr as Type`. [ParseError]
+Unexpected Expected `=>` but found `;` [ParseError]
 
    4|   (x: number); // ERROR
-          ^^^^^^^^
+                   ^
 
 
 Error --------------------------------------------------------------------------------------- colon_cast_extends.js:1:24
 
-Unexpected `(expr: Type)` type cast. Write it as `expr as Type`. [ParseError]
+Unexpected Expected `,` or `)` but found `:` [ParseError]
 
    1| class B extends (Object: any) { // ERROR
-                             ^^^^^
+                             ^
 
 
-Error ------------------------------------------------------------------------------------------- colon_cast_obj.js:3:14
+Error ------------------------------------------------------------------------------------------- colon_cast_obj.js:3:30
 
-Unexpected `(expr: Type)` type cast. Write it as `expr as Type`. [ParseError]
+Unexpected Expected `=>` but found `,` [ParseError]
 
    3|     prop: ([]: Array<number>), // ERROR
-                   ^^^^^^^^^^^^^^^
+                                   ^
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:12:3

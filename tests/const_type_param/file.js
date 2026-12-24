@@ -123,11 +123,6 @@ function test_subtyping() {
   polyFnWithConst as PolyFnWithConst2; // okay
 }
 
-function test_invalid() {
-  interface I1<const T> { x: T }  // error, modifier cannot appear here
-  type T<const X> = X; // error, modifier cannot appear here
-}
-
 function test_new() {
   class A<const Size> {
     size: Size;

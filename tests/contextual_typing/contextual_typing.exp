@@ -962,18 +962,18 @@ Cannot cast `a` to `number` because `undefined` [1] is incompatible with `number
 References:
    param_default.js:3:12
    3| context = (a?) => {a as number}; // error: number | void ~> number
-                 ^^ [1]
+                 ^ [1]
    param_default.js:3:25
    3| context = (a?) => {a as number}; // error: number | void ~> number
                               ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- param_default.js:8:16
+Error -------------------------------------------------------------------------------------------- param_default.js:7:16
 
 Cannot assign `undefined` to `a` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   param_default.js:8:16
-   8| context = (a = undefined) => {a as number}; // error: void ~> number
+   param_default.js:7:16
+   7| context = (a = undefined) => {a as number}; // error: void ~> number
                      ^^^^^^^^^ [1]
 
 References:

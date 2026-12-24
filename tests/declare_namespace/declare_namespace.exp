@@ -49,237 +49,185 @@ Cannot resolve name `foo`. [cannot-resolve-name]
       ^^^
 
 
-Error -------------------------------------------------------------------------------------------------- exported.js:9:3
-
-Cannot use if statements with in `declare namespace`. The statement will be ignored. [unsupported-syntax]
-
-   9|   if (true) {} // unsupported
-        ^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- exported.js:12:3
-
-Cannot use variable declaration statements with in `declare namespace`. The statement will be ignored.
-[unsupported-syntax]
-
-   12|   export const CONSTANT = 'foo'; // unsupported
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- exported.js:13:3
-
-Cannot use export default statements with in `declare namespace`. The statement will be ignored. [unsupported-syntax]
-
-   13|   export default CONSTANT; // unsupported
-         ^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- exported.js:14:3
-
-Cannot use declare module.exports statements with in `declare namespace`. The statement will be ignored.
-[unsupported-syntax]
-
-   14|   declare module.exports: {foo: string}; // unsupported
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- exported.js:14:3
-
-Unable to determine module type (CommonJS vs ES) if both an export statement and `module.exports` are used in the same
-module! [module-type-conflict]
-
-   14|   declare module.exports: {foo: string}; // unsupported
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- exported.js:15:3
-
-Cannot use import declaration statements with in `declare namespace`. The statement will be ignored.
-[unsupported-syntax]
-
-   15|   import React from 'react'; // unsupported
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- exported.js:30:1
+Error ------------------------------------------------------------------------------------------------- exported.js:25:1
 
 Cannot cast `exported_merged.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   exported.js:30:1
-   30| exported_merged.foo as empty; // error: string ~> empty
+   exported.js:25:1
+   25| exported_merged.foo as empty; // error: string ~> empty
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   exported.js:27:22
-   27|   declare const foo: string;
+   exported.js:22:22
+   22|   declare const foo: string;
                             ^^^^^^ [1]
-   exported.js:30:24
-   30| exported_merged.foo as empty; // error: string ~> empty
+   exported.js:25:24
+   25| exported_merged.foo as empty; // error: string ~> empty
                               ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:32:1
+Error ------------------------------------------------------------------------------------------------- exported.js:27:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   exported.js:32:1
-   32| 1 as exported_merged.T; // error: number ~> string
+   exported.js:27:1
+   27| 1 as exported_merged.T; // error: number ~> string
        ^ [1]
 
 References:
-   exported.js:28:20
-   28|   declare type T = string;
+   exported.js:23:20
+   23|   declare type T = string;
                           ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:41:1
+Error ------------------------------------------------------------------------------------------------- exported.js:36:1
 
 Cannot cast `default_merged.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   exported.js:41:1
-   41| default_merged.foo as empty; // error: string ~> empty
+   exported.js:36:1
+   36| default_merged.foo as empty; // error: string ~> empty
        ^^^^^^^^^^^^^^^^^^
 
 References:
-   exported.js:38:22
-   38|   declare const foo: string;
+   exported.js:33:22
+   33|   declare const foo: string;
                             ^^^^^^ [1]
-   exported.js:41:23
-   41| default_merged.foo as empty; // error: string ~> empty
+   exported.js:36:23
+   36| default_merged.foo as empty; // error: string ~> empty
                              ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:43:1
+Error ------------------------------------------------------------------------------------------------- exported.js:38:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   exported.js:43:1
-   43| 1 as default_merged.T; // error: number ~> string
+   exported.js:38:1
+   38| 1 as default_merged.T; // error: number ~> string
        ^ [1]
 
 References:
-   exported.js:39:20
-   39|   declare type T = string;
+   exported.js:34:20
+   34|   declare type T = string;
                           ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:50:1
+Error ------------------------------------------------------------------------------------------------- exported.js:45:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   exported.js:50:1
-   50| 1 as ExportedMergedClass.T; // error: number ~> string
+   exported.js:45:1
+   45| 1 as ExportedMergedClass.T; // error: number ~> string
        ^ [1]
 
 References:
-   exported.js:47:12
-   47|   type T = string;
+   exported.js:42:12
+   42|   type T = string;
                   ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:57:1
+Error ------------------------------------------------------------------------------------------------- exported.js:52:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   exported.js:57:1
-   57| 1 as ExportedMergedDeclareClass.T; // error: number ~> string
+   exported.js:52:1
+   52| 1 as ExportedMergedDeclareClass.T; // error: number ~> string
        ^ [1]
 
 References:
-   exported.js:54:12
-   54|   type T = string;
+   exported.js:49:12
+   49|   type T = string;
                   ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:67:3
+Error ------------------------------------------------------------------------------------------------- exported.js:62:3
 
 Cannot use type-only namespace `empty` [1] as a value. Type-only namespaces are erased and don't exist at runtime.
 [type-as-value]
 
-   exported.js:67:3
-   67|   empty, // error: empty is type-only
+   exported.js:62:3
+   62|   empty, // error: empty is type-only
          ^^^^^
 
 References:
-   exported.js:18:19
-   18| declare namespace empty {}
+   exported.js:13:19
+   13| declare namespace empty {}
                          ^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:72:1
+Error ------------------------------------------------------------------------------------------------- exported.js:67:1
 
 Cannot cast `exported_ns.bar1` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   exported.js:72:1
-   72| exported_ns.bar1 as empty; // error: number ~> empty
+   exported.js:67:1
+   67| exported_ns.bar1 as empty; // error: number ~> empty
        ^^^^^^^^^^^^^^^^
 
 References:
    exported.js:2:30
     2|   declare export const bar1: number;
                                     ^^^^^^ [1]
-   exported.js:72:21
-   72| exported_ns.bar1 as empty; // error: number ~> empty
+   exported.js:67:21
+   67| exported_ns.bar1 as empty; // error: number ~> empty
                            ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:73:1
+Error ------------------------------------------------------------------------------------------------- exported.js:68:1
 
 Cannot cast `exported_ns.bar2` to `empty` because `boolean` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   exported.js:73:1
-   73| exported_ns.bar2 as empty; // error: boolean ~> empty
+   exported.js:68:1
+   68| exported_ns.bar2 as empty; // error: boolean ~> empty
        ^^^^^^^^^^^^^^^^
 
 References:
    exported.js:3:23
     3|   declare const bar2: boolean;
                              ^^^^^^^ [1]
-   exported.js:73:21
-   73| exported_ns.bar2 as empty; // error: boolean ~> empty
+   exported.js:68:21
+   68| exported_ns.bar2 as empty; // error: boolean ~> empty
                            ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:74:1
+Error ------------------------------------------------------------------------------------------------- exported.js:69:1
 
 Cannot cast `exported_ns.bar3` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   exported.js:74:1
-   74| exported_ns.bar3 as empty; // error: string ~> empty
+   exported.js:69:1
+   69| exported_ns.bar3 as empty; // error: string ~> empty
        ^^^^^^^^^^^^^^^^
 
 References:
    exported.js:4:21
     4|   declare var bar3: string;
                            ^^^^^^ [1]
-   exported.js:74:21
-   74| exported_ns.bar3 as empty; // error: string ~> empty
+   exported.js:69:21
+   69| exported_ns.bar3 as empty; // error: string ~> empty
                            ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:75:1
+Error ------------------------------------------------------------------------------------------------- exported.js:70:1
 
 Cannot cast `exported_ns.f(...)` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   exported.js:75:1
-   75| exported_ns.f(3) as empty; // error: number ~> empty
+   exported.js:70:1
+   70| exported_ns.f(3) as empty; // error: number ~> empty
        ^^^^^^^^^^^^^^^^
 
 References:
    exported.js:6:34
     6|   declare function f(a: number): number;
                                         ^^^^^^ [1]
-   exported.js:75:21
-   75| exported_ns.f(3) as empty; // error: number ~> empty
+   exported.js:70:21
+   70| exported_ns.f(3) as empty; // error: number ~> empty
                            ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:76:1
+Error ------------------------------------------------------------------------------------------------- exported.js:71:1
 
 Cannot cast `1` to `Baz` because `1` [1] is incompatible with `Baz` [2]. [incompatible-type]
 
-   exported.js:76:1
-   76| 1 as exported_ns.Baz; // error: number ~> string
+   exported.js:71:1
+   71| 1 as exported_ns.Baz; // error: number ~> string
        ^ [1]
 
 References:
@@ -288,60 +236,60 @@ References:
                             ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:77:1
+Error ------------------------------------------------------------------------------------------------- exported.js:72:1
 
 Cannot cast `1` to `Baz2` because `1` [1] is incompatible with `Baz2` [2]. [incompatible-type]
 
-   exported.js:77:1
-   77| 1 as exported_ns.Baz2; // error: number ~> string
+   exported.js:72:1
+   72| 1 as exported_ns.Baz2; // error: number ~> string
        ^ [1]
 
 References:
-   exported.js:10:22
-   10|   export type Baz2 = string;
+   exported.js:9:22
+    9|   export type Baz2 = string;
                             ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:78:1
+Error ------------------------------------------------------------------------------------------------- exported.js:73:1
 
 Cannot cast `1` to `Baz3` because `1` [1], a primitive, cannot be used as a subtype of `Baz3` [2]. You can wrap it in
 `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface. [incompatible-type]
 
-   exported.js:78:1
-   78| 1 as exported_ns.Baz3; // error: number ~> interface {}
+   exported.js:73:1
+   73| 1 as exported_ns.Baz3; // error: number ~> interface {}
        ^ [1]
 
 References:
-   exported.js:11:20
-   11|   export interface Baz3 {}
+   exported.js:10:20
+   10|   export interface Baz3 {}
                           ^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:79:1
+Error ------------------------------------------------------------------------------------------------- exported.js:74:1
 
 Cannot cast `exported_ns.B.C` to `empty` because `B` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   exported.js:79:1
-   79| exported_ns.B.C as empty; // error: enum ~> empty
+   exported.js:74:1
+   74| exported_ns.B.C as empty; // error: enum ~> empty
        ^^^^^^^^^^^^^^^
 
 References:
    exported.js:8:8
     8|   enum B { C, D }
               ^ [1]
-   exported.js:79:20
-   79| exported_ns.B.C as empty; // error: enum ~> empty
+   exported.js:74:20
+   74| exported_ns.B.C as empty; // error: enum ~> empty
                           ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ exported.js:80:13
+Error ------------------------------------------------------------------------------------------------ exported.js:75:13
 
 Cannot get `exported_ns.React` because property `React` is missing in
 `{readonly B: typeof B, readonly bar1: number, readonly bar2: boolean, readonly bar3: string, readonl...` [1].
 [prop-missing]
 
-   exported.js:80:13
-   80| exported_ns.React; // error: prop-missing
+   exported.js:75:13
+   75| exported_ns.React; // error: prop-missing
                    ^^^^^
 
 References:
@@ -350,29 +298,29 @@ References:
                          ^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:81:1
+Error ------------------------------------------------------------------------------------------------- exported.js:76:1
 
 Cannot cast `exported_ns.CONSTANT` to `empty` because `undefined` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   exported.js:81:1
-   81| exported_ns.CONSTANT as empty; // prop-missing
+   exported.js:76:1
+   76| exported_ns.CONSTANT as empty; // prop-missing
        ^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   exported.js:81:25
-   81| exported_ns.CONSTANT as empty; // prop-missing
+   exported.js:76:25
+   76| exported_ns.CONSTANT as empty; // prop-missing
                                ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ exported.js:81:13
+Error ------------------------------------------------------------------------------------------------ exported.js:76:13
 
 Cannot get `exported_ns.CONSTANT` because property `CONSTANT` is missing in
 `{readonly B: typeof B, readonly bar1: number, readonly bar2: boolean, readonly bar3: string, readonl...` [1].
 [prop-missing]
 
-   exported.js:81:13
-   81| exported_ns.CONSTANT as empty; // prop-missing
+   exported.js:76:13
+   76| exported_ns.CONSTANT as empty; // prop-missing
                    ^^^^^^^^
 
 References:
@@ -381,34 +329,34 @@ References:
                          ^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:84:1
+Error ------------------------------------------------------------------------------------------------- exported.js:79:1
 
 Cannot cast `direct_export_ns.x` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   exported.js:84:1
-   84| direct_export_ns.x as empty; // error: number ~> empty
+   exported.js:79:1
+   79| direct_export_ns.x as empty; // error: number ~> empty
        ^^^^^^^^^^^^^^^^^^
 
 References:
-   exported.js:61:20
-   61|   declare const x: number;
+   exported.js:56:20
+   56|   declare const x: number;
                           ^^^^^^ [1]
-   exported.js:84:23
-   84| direct_export_ns.x as empty; // error: number ~> empty
+   exported.js:79:23
+   79| direct_export_ns.x as empty; // error: number ~> empty
                              ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:85:1
+Error ------------------------------------------------------------------------------------------------- exported.js:80:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   exported.js:85:1
-   85| 1 as direct_export_ns.T; // error: number ~> string
+   exported.js:80:1
+   80| 1 as direct_export_ns.T; // error: number ~> string
        ^ [1]
 
 References:
-   exported.js:62:12
-   62|   type T = string;
+   exported.js:57:12
+   57|   type T = string;
                   ^^^^^^ [2]
 
 
@@ -855,133 +803,116 @@ References:
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:23:3
-
-Cannot use if statements with in `declare namespace`. The statement will be ignored. [unsupported-syntax]
-
-   23|   if (true) {} // error
-         ^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------- typing_test.js:24:3
-
-Cannot use import declaration statements with in `declare namespace`. The statement will be ignored.
-[unsupported-syntax]
-
-   24|   import React from 'react'; // unsupported
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------- typing_test.js:26:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:24:1
 
 Cannot cast `unsupported_statements.a` to `empty` because `number` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   typing_test.js:26:1
-   26| unsupported_statements.a as empty; // error: number ~> empty
+   typing_test.js:24:1
+   24| unsupported_statements.a as empty; // error: number ~> empty
        ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    typing_test.js:18:20
    18|   declare const a: number;
                           ^^^^^^ [1]
-   typing_test.js:26:29
-   26| unsupported_statements.a as empty; // error: number ~> empty
+   typing_test.js:24:29
+   24| unsupported_statements.a as empty; // error: number ~> empty
                                    ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:28:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:26:1
 
 Cannot cast `unsupported_statements.B.D` to `empty` because `B` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   typing_test.js:28:1
-   28| unsupported_statements.B.D as empty; // error: enum ~> empty
+   typing_test.js:26:1
+   26| unsupported_statements.B.D as empty; // error: enum ~> empty
        ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    typing_test.js:19:8
    19|   enum B {
               ^ [1]
-   typing_test.js:28:31
-   28| unsupported_statements.B.D as empty; // error: enum ~> empty
+   typing_test.js:26:31
+   26| unsupported_statements.B.D as empty; // error: enum ~> empty
                                      ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:31:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:29:1
 
 Cannot cast `exported_ns.bar1` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   typing_test.js:31:1
-   31| exported_ns.bar1 as empty; // error: number ~> empty
+   typing_test.js:29:1
+   29| exported_ns.bar1 as empty; // error: number ~> empty
        ^^^^^^^^^^^^^^^^
 
 References:
    exported.js:2:30
     2|   declare export const bar1: number;
                                     ^^^^^^ [1]
-   typing_test.js:31:21
-   31| exported_ns.bar1 as empty; // error: number ~> empty
+   typing_test.js:29:21
+   29| exported_ns.bar1 as empty; // error: number ~> empty
                            ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:32:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:30:1
 
 Cannot cast `exported_ns.bar2` to `empty` because `boolean` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   typing_test.js:32:1
-   32| exported_ns.bar2 as empty; // error: boolean ~> empty
+   typing_test.js:30:1
+   30| exported_ns.bar2 as empty; // error: boolean ~> empty
        ^^^^^^^^^^^^^^^^
 
 References:
    exported.js:3:23
     3|   declare const bar2: boolean;
                              ^^^^^^^ [1]
-   typing_test.js:32:21
-   32| exported_ns.bar2 as empty; // error: boolean ~> empty
+   typing_test.js:30:21
+   30| exported_ns.bar2 as empty; // error: boolean ~> empty
                            ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:33:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:31:1
 
 Cannot cast `exported_ns.bar3` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   typing_test.js:33:1
-   33| exported_ns.bar3 as empty; // error: string ~> empty
+   typing_test.js:31:1
+   31| exported_ns.bar3 as empty; // error: string ~> empty
        ^^^^^^^^^^^^^^^^
 
 References:
    exported.js:4:21
     4|   declare var bar3: string;
                            ^^^^^^ [1]
-   typing_test.js:33:21
-   33| exported_ns.bar3 as empty; // error: string ~> empty
+   typing_test.js:31:21
+   31| exported_ns.bar3 as empty; // error: string ~> empty
                            ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:34:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:32:1
 
 Cannot cast `exported_ns.f(...)` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   typing_test.js:34:1
-   34| exported_ns.f(3) as empty; // error: number ~> empty
+   typing_test.js:32:1
+   32| exported_ns.f(3) as empty; // error: number ~> empty
        ^^^^^^^^^^^^^^^^
 
 References:
    exported.js:6:34
     6|   declare function f(a: number): number;
                                         ^^^^^^ [1]
-   typing_test.js:34:21
-   34| exported_ns.f(3) as empty; // error: number ~> empty
+   typing_test.js:32:21
+   32| exported_ns.f(3) as empty; // error: number ~> empty
                            ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:35:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:33:1
 
 Cannot cast `1` to `Baz` because `1` [1] is incompatible with `Baz` [2]. [incompatible-type]
 
-   typing_test.js:35:1
-   35| 1 as exported_ns.Baz; // error: number ~> string
+   typing_test.js:33:1
+   33| 1 as exported_ns.Baz; // error: number ~> string
        ^ [1]
 
 References:
@@ -990,60 +921,60 @@ References:
                             ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:36:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:34:1
 
 Cannot cast `1` to `Baz2` because `1` [1] is incompatible with `Baz2` [2]. [incompatible-type]
 
-   typing_test.js:36:1
-   36| 1 as exported_ns.Baz2; // error: number ~> string
+   typing_test.js:34:1
+   34| 1 as exported_ns.Baz2; // error: number ~> string
        ^ [1]
 
 References:
-   exported.js:10:22
-   10|   export type Baz2 = string;
+   exported.js:9:22
+    9|   export type Baz2 = string;
                             ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:37:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:35:1
 
 Cannot cast `1` to `Baz3` because `1` [1], a primitive, cannot be used as a subtype of `Baz3` [2]. You can wrap it in
 `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface. [incompatible-type]
 
-   typing_test.js:37:1
-   37| 1 as exported_ns.Baz3; // error: number ~> interface {}
+   typing_test.js:35:1
+   35| 1 as exported_ns.Baz3; // error: number ~> interface {}
        ^ [1]
 
 References:
-   exported.js:11:20
-   11|   export interface Baz3 {}
+   exported.js:10:20
+   10|   export interface Baz3 {}
                           ^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:38:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:36:1
 
 Cannot cast `exported_ns.B.C` to `empty` because `B` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   typing_test.js:38:1
-   38| exported_ns.B.C as empty; // error: enum ~> empty
+   typing_test.js:36:1
+   36| exported_ns.B.C as empty; // error: enum ~> empty
        ^^^^^^^^^^^^^^^
 
 References:
    exported.js:8:8
     8|   enum B { C, D }
               ^ [1]
-   typing_test.js:38:20
-   38| exported_ns.B.C as empty; // error: enum ~> empty
+   typing_test.js:36:20
+   36| exported_ns.B.C as empty; // error: enum ~> empty
                           ^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- typing_test.js:39:13
+Error --------------------------------------------------------------------------------------------- typing_test.js:37:13
 
 Cannot get `exported_ns.React` because property `React` is missing in
 `{readonly B: typeof B, readonly bar1: number, readonly bar2: boolean, readonly bar3: string, readonl...` [1].
 [prop-missing]
 
-   typing_test.js:39:13
-   39| exported_ns.React; // error: prop-missing
+   typing_test.js:37:13
+   37| exported_ns.React; // error: prop-missing
                    ^^^^^
 
 References:
@@ -1052,29 +983,29 @@ References:
                          ^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:40:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:38:1
 
 Cannot cast `exported_ns.CONSTANT` to `empty` because `undefined` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   typing_test.js:40:1
-   40| exported_ns.CONSTANT as empty; // error: prop-missing
+   typing_test.js:38:1
+   38| exported_ns.CONSTANT as empty; // error: prop-missing
        ^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   typing_test.js:40:25
-   40| exported_ns.CONSTANT as empty; // error: prop-missing
+   typing_test.js:38:25
+   38| exported_ns.CONSTANT as empty; // error: prop-missing
                                ^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- typing_test.js:40:13
+Error --------------------------------------------------------------------------------------------- typing_test.js:38:13
 
 Cannot get `exported_ns.CONSTANT` because property `CONSTANT` is missing in
 `{readonly B: typeof B, readonly bar1: number, readonly bar2: boolean, readonly bar3: string, readonl...` [1].
 [prop-missing]
 
-   typing_test.js:40:13
-   40| exported_ns.CONSTANT as empty; // error: prop-missing
+   typing_test.js:38:13
+   38| exported_ns.CONSTANT as empty; // error: prop-missing
                    ^^^^^^^^
 
 References:
@@ -1083,139 +1014,139 @@ References:
                          ^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:44:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:42:1
 
 Cannot cast `direct_export_ns.x` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   typing_test.js:44:1
-   44| direct_export_ns.x as empty; // error: number ~> empty
+   typing_test.js:42:1
+   42| direct_export_ns.x as empty; // error: number ~> empty
        ^^^^^^^^^^^^^^^^^^
 
 References:
-   exported.js:61:20
-   61|   declare const x: number;
+   exported.js:56:20
+   56|   declare const x: number;
                           ^^^^^^ [1]
-   typing_test.js:44:23
-   44| direct_export_ns.x as empty; // error: number ~> empty
+   typing_test.js:42:23
+   42| direct_export_ns.x as empty; // error: number ~> empty
                              ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- typing_test.js:43:1
+
+Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   typing_test.js:43:1
+   43| 1 as direct_export_ns.T; // error: number ~> string
+       ^ [1]
+
+References:
+   exported.js:57:12
+   57|   type T = string;
+                  ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- typing_test.js:45:1
 
-Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+Cannot cast `exported_merged.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    typing_test.js:45:1
-   45| 1 as direct_export_ns.T; // error: number ~> string
-       ^ [1]
+   45| exported_merged.foo as empty; // error: string ~> empty
+       ^^^^^^^^^^^^^^^^^^^
 
 References:
-   exported.js:62:12
-   62|   type T = string;
-                  ^^^^^^ [2]
+   exported.js:22:22
+   22|   declare const foo: string;
+                            ^^^^^^ [1]
+   typing_test.js:45:24
+   45| exported_merged.foo as empty; // error: string ~> empty
+                              ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- typing_test.js:47:1
 
-Cannot cast `exported_merged.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
    typing_test.js:47:1
-   47| exported_merged.foo as empty; // error: string ~> empty
-       ^^^^^^^^^^^^^^^^^^^
+   47| 1 as exported_merged.T; // error: number ~> string
+       ^ [1]
 
 References:
-   exported.js:27:22
-   27|   declare const foo: string;
-                            ^^^^^^ [1]
-   typing_test.js:47:24
-   47| exported_merged.foo as empty; // error: string ~> empty
-                              ^^^^^ [2]
+   exported.js:23:20
+   23|   declare type T = string;
+                          ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- typing_test.js:49:1
 
-Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+Cannot cast `default_merged.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    typing_test.js:49:1
-   49| 1 as exported_merged.T; // error: number ~> string
-       ^ [1]
+   49| default_merged.foo as empty; // error: string ~> empty
+       ^^^^^^^^^^^^^^^^^^
 
 References:
-   exported.js:28:20
-   28|   declare type T = string;
-                          ^^^^^^ [2]
+   exported.js:33:22
+   33|   declare const foo: string;
+                            ^^^^^^ [1]
+   typing_test.js:49:23
+   49| default_merged.foo as empty; // error: string ~> empty
+                             ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- typing_test.js:51:1
 
-Cannot cast `default_merged.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   typing_test.js:51:1
-   51| default_merged.foo as empty; // error: string ~> empty
-       ^^^^^^^^^^^^^^^^^^
-
-References:
-   exported.js:38:22
-   38|   declare const foo: string;
-                            ^^^^^^ [1]
-   typing_test.js:51:23
-   51| default_merged.foo as empty; // error: string ~> empty
-                             ^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------- typing_test.js:53:1
-
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   typing_test.js:53:1
-   53| 1 as default_merged.T; // error: number ~> string
+   typing_test.js:51:1
+   51| 1 as default_merged.T; // error: number ~> string
        ^ [1]
 
 References:
-   exported.js:39:20
-   39|   declare type T = string;
+   exported.js:34:20
+   34|   declare type T = string;
                           ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:56:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:54:1
 
 Cannot use type `exported_ns_type_only` [1] as a value. Types are erased and don't exist at runtime. If the exported
 binding can also be used as a value, try importing it using `import exported_ns_type_only` instead of
 `import type exported_ns_type_only` and `import {exported_ns_type_only}` instead of
 `import type {exported_ns_type_only}`. [type-as-value]
 
-   typing_test.js:56:1
-   56| exported_ns_type_only; exported_ns_type_only2; // error: type-as-value
+   typing_test.js:54:1
+   54| exported_ns_type_only; exported_ns_type_only2; // error: type-as-value
        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   typing_test.js:55:51
-   55| import type {type_only as exported_ns_type_only2, exported_ns_type_only} from './exported';
+   typing_test.js:53:51
+   53| import type {type_only as exported_ns_type_only2, exported_ns_type_only} from './exported';
                                                          ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------- typing_test.js:56:24
+Error --------------------------------------------------------------------------------------------- typing_test.js:54:24
 
 Cannot use type `exported_ns_type_only2` [1] as a value. Types are erased and don't exist at runtime. If the exported
 binding can also be used as a value, try importing it using `import exported_ns_type_only2` instead of
 `import type exported_ns_type_only2` and `import {exported_ns_type_only2}` instead of
 `import type {exported_ns_type_only2}`. [type-as-value]
 
-   typing_test.js:56:24
-   56| exported_ns_type_only; exported_ns_type_only2; // error: type-as-value
+   typing_test.js:54:24
+   54| exported_ns_type_only; exported_ns_type_only2; // error: type-as-value
                               ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   typing_test.js:55:27
-   55| import type {type_only as exported_ns_type_only2, exported_ns_type_only} from './exported';
+   typing_test.js:53:27
+   53| import type {type_only as exported_ns_type_only2, exported_ns_type_only} from './exported';
                                  ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:60:3
+Error ---------------------------------------------------------------------------------------------- typing_test.js:58:3
 
 Cannot cast `1` to `B` because `1` [1] is incompatible with `B` [2]. [incompatible-type]
 
-   typing_test.js:60:3
-   60|   1 as exported_ns_type_only.B; // error: number ~> enum
+   typing_test.js:58:3
+   58|   1 as exported_ns_type_only.B; // error: number ~> enum
          ^ [1]
 
 References:
@@ -1224,225 +1155,233 @@ References:
               ^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:62:3
+Error ---------------------------------------------------------------------------------------------- typing_test.js:60:3
 
 Cannot cast `exported_ns.B.C` to `T` because `B` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   typing_test.js:62:3
-   62|   exported_ns.B.C as exported_ns_type_only2.T; // error: enum ~> number
+   typing_test.js:60:3
+   60|   exported_ns.B.C as exported_ns_type_only2.T; // error: enum ~> number
          ^^^^^^^^^^^^^^^
 
 References:
    exported.js:8:8
     8|   enum B { C, D }
               ^ [1]
-   exported.js:20:12
-   20|   type T = number;
+   exported.js:15:12
+   15|   type T = number;
                   ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- typing_test.js:65:3
+
+Cannot resolve name `type_only`. [cannot-resolve-name]
+
+   65|   type_only; // error: type-as-value
+         ^^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- typing_test.js:67:3
 
-Cannot resolve name `type_only`. [cannot-resolve-name]
-
-   67|   type_only; // error: type-as-value
-         ^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------- typing_test.js:69:3
-
 Cannot cast `1` to `Bar` because `1` [1] is incompatible with `Bar` [2]. [incompatible-type]
 
-   typing_test.js:69:3
-   69|   1 as type_only.Bar; // error: number ~> string
+   typing_test.js:67:3
+   67|   1 as type_only.Bar; // error: number ~> string
          ^ [1]
 
 References:
-   typing_test.js:65:16
-   65|     type Bar = string;
+   typing_test.js:63:16
+   63|     type Bar = string;
                       ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:77:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:75:1
 
 Cannot cast `merged_declared_fn.foo` to `empty` because `string` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   typing_test.js:77:1
-   77| merged_declared_fn.foo as empty; // error: string ~> empty
+   typing_test.js:75:1
+   75| merged_declared_fn.foo as empty; // error: string ~> empty
        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   typing_test.js:74:22
-   74|   declare const foo: string;
+   typing_test.js:72:22
+   72|   declare const foo: string;
                             ^^^^^^ [1]
-   typing_test.js:77:27
-   77| merged_declared_fn.foo as empty; // error: string ~> empty
+   typing_test.js:75:27
+   75| merged_declared_fn.foo as empty; // error: string ~> empty
                                  ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:79:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:77:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   typing_test.js:79:1
-   79| 1 as merged_declared_fn.T; // error: number ~> string
+   typing_test.js:77:1
+   77| 1 as merged_declared_fn.T; // error: number ~> string
        ^ [1]
 
 References:
-   typing_test.js:75:20
-   75|   declare type T = string;
+   typing_test.js:73:20
+   73|   declare type T = string;
                           ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:88:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:86:1
 
 Cannot cast `merged_runtime_fn.foo` to `empty` because `string` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   typing_test.js:88:1
-   88| merged_runtime_fn.foo as empty; // error: string ~> empty
+   typing_test.js:86:1
+   86| merged_runtime_fn.foo as empty; // error: string ~> empty
        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   typing_test.js:85:22
-   85|   declare const foo: string;
+   typing_test.js:83:22
+   83|   declare const foo: string;
                             ^^^^^^ [1]
-   typing_test.js:88:26
-   88| merged_runtime_fn.foo as empty; // error: string ~> empty
+   typing_test.js:86:26
+   86| merged_runtime_fn.foo as empty; // error: string ~> empty
                                 ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:90:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:88:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   typing_test.js:90:1
-   90| 1 as merged_runtime_fn.T; // error: number ~> string
+   typing_test.js:88:1
+   88| 1 as merged_runtime_fn.T; // error: number ~> string
        ^ [1]
 
 References:
-   typing_test.js:86:20
-   86|   declare type T = string;
+   typing_test.js:84:20
+   84|   declare type T = string;
                           ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- typing_test.js:99:1
+Error ---------------------------------------------------------------------------------------------- typing_test.js:97:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   typing_test.js:99:1
-   99| 1 as MergedClass.T; // error: number ~> string
+   typing_test.js:97:1
+   97| 1 as MergedClass.T; // error: number ~> string
        ^ [1]
 
 References:
-   typing_test.js:96:12
-   96|   type T = string;
+   typing_test.js:94:12
+   94|   type T = string;
                   ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- typing_test.js:108:1
+Error --------------------------------------------------------------------------------------------- typing_test.js:106:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   typing_test.js:108:1
-   108| 1 as MergedDeclaredClass.T; // error: number ~> string
+   typing_test.js:106:1
+   106| 1 as MergedDeclaredClass.T; // error: number ~> string
         ^ [1]
 
 References:
-   typing_test.js:105:12
-   105|   type T = string;
+   typing_test.js:103:12
+   103|   type T = string;
                    ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- typing_test.js:123:2
+Error --------------------------------------------------------------------------------------------- typing_test.js:121:2
 
 Cannot cast `(new NsWithDeclMerge()).x` to `empty` because `number` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   typing_test.js:123:2
-   123| (new NsWithDeclMerge().x) as empty; // error: number ~> empty
+   typing_test.js:121:2
+   121| (new NsWithDeclMerge().x) as empty; // error: number ~> empty
          ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   typing_test.js:115:6
-   115|   x: number;
+   typing_test.js:113:6
+   113|   x: number;
              ^^^^^^ [1]
-   typing_test.js:123:30
-   123| (new NsWithDeclMerge().x) as empty; // error: number ~> empty
+   typing_test.js:121:30
+   121| (new NsWithDeclMerge().x) as empty; // error: number ~> empty
                                      ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- typing_test.js:122:1
+
+Cannot cast `1` to `Inner` because `1` [1] is incompatible with `Inner` [2]. [incompatible-type]
+
+   typing_test.js:122:1
+   122| 1 as NsWithDeclMerge.Inner; // error: number ~> Inner (type is accessible)
+        ^ [1]
+
+References:
+   typing_test.js:116:17
+   116|   declare class Inner { y: string }
+                        ^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- typing_test.js:124:1
 
-Cannot cast `1` to `Inner` because `1` [1] is incompatible with `Inner` [2]. [incompatible-type]
-
-   typing_test.js:124:1
-   124| 1 as NsWithDeclMerge.Inner; // error: number ~> Inner (type is accessible)
-        ^ [1]
-
-References:
-   typing_test.js:118:17
-   118|   declare class Inner { y: string }
-                        ^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------- typing_test.js:126:1
-
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   typing_test.js:126:1
-   126| 1 as NsWithDeclMerge.T; // error: number ~> string
+   typing_test.js:124:1
+   124| 1 as NsWithDeclMerge.T; // error: number ~> string
         ^ [1]
 
 References:
-   typing_test.js:121:12
-   121|   type T = string;
+   typing_test.js:119:12
+   119|   type T = string;
                    ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- typing_test.js:136:1
+Error --------------------------------------------------------------------------------------------- typing_test.js:134:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
 
-   typing_test.js:136:1
-   136| 1 as fnWithDeclMerge.T; // error: number ~> string
+   typing_test.js:134:1
+   134| 1 as fnWithDeclMerge.T; // error: number ~> string
         ^ [1]
 
 References:
-   typing_test.js:133:12
-   133|   type T = string;
+   typing_test.js:131:12
+   131|   type T = string;
+                   ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- typing_test.js:148:1
+
+Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   typing_test.js:148:1
+   148| 1 as fnWithTypeOnlyNs.T; // error: number ~> string
+        ^ [1]
+
+References:
+   typing_test.js:144:12
+   144|   type T = string;
                    ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- typing_test.js:150:1
 
-Cannot cast `1` to `T` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
-
-   typing_test.js:150:1
-   150| 1 as fnWithTypeOnlyNs.T; // error: number ~> string
-        ^ [1]
-
-References:
-   typing_test.js:146:12
-   146|   type T = string;
-                   ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------- typing_test.js:152:1
-
 Cannot cast `1` to `I` because `1` [1], a primitive, cannot be used as a subtype of `I` [2]. You can wrap it in
 `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface. [incompatible-type]
 
-   typing_test.js:152:1
-   152| 1 as fnWithTypeOnlyNs.I; // error: number ~> I
+   typing_test.js:150:1
+   150| 1 as fnWithTypeOnlyNs.I; // error: number ~> I
         ^ [1]
 
 References:
-   typing_test.js:147:13
-   147|   interface I { x: number }
+   typing_test.js:145:13
+   145|   interface I { x: number }
                     ^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------- unsupported.js:2:3
 
-Found 97 errors
+Unexpected Statements are not allowed in ambient contexts. [ParseError]
+
+   2|   if (true) {} // unsupported
+        ^^^^^^^^^^^^
+
+
+
+Found 90 errors

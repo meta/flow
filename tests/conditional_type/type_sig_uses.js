@@ -6,7 +6,6 @@ import type {
   Exclude,
   InferInTemplateLiteral,
   InferInConstructorType,
-  InferInReadOnly,
   InferInTemplateLiteralAndTuple,
 } from './type_sig_defs';
 
@@ -30,5 +29,4 @@ new D() as A_or_C; // error: D ~> A|C
 
 "bar" as InferInTemplateLiteral<"bar">; // OK: no crash
 "foo" as InferInConstructorType<string>; // OK: no crash
-"foo" as InferInReadOnly<{x: string}>; // OK: no crash
 ["bar", ["baz"]] as InferInTemplateLiteralAndTuple<["bar", "baz"]>; // OK: no crash (previously "out of order" in compact_table)

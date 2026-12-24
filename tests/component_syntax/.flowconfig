@@ -1,4 +1,5 @@
 [options]
+experimental.oxc_parser=true
 component_syntax=true
 experimental.component_syntax.hook_compatibility=true
 all=true

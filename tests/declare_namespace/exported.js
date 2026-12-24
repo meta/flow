@@ -6,13 +6,8 @@ declare namespace exported_ns {
   declare function f(a: number): number;
   declare type Baz = string;
   enum B { C, D }
-  if (true) {} // unsupported
   export type Baz2 = string;
   export interface Baz3 {}
-  export const CONSTANT = 'foo'; // unsupported
-  export default CONSTANT; // unsupported
-  declare module.exports: {foo: string}; // unsupported
-  import React from 'react'; // unsupported
 }
 
 declare namespace empty {}

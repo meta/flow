@@ -875,16 +875,19 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:37:3
 
-Cannot cast `implicitThis` to `number` because `unknown` is incompatible with `number` [1]. [incompatible-type]
+Cannot cast `implicitThis` to `number` because `unknown` [1] is incompatible with `number` [2]. [incompatible-type]
 
    extraction.js:37:3
    37|   implicitThis as number; // error: unknown ~> number
          ^^^^^^^^^^^^
 
 References:
+   extraction.js:36:49
+   36|   declare const implicitThis: ThisParameterType<(a: string, b: number) => string>;
+                                                       ^^^^^^^^^^^^^^^^^^^^^^ [1]
    extraction.js:37:19
    37|   implicitThis as number; // error: unknown ~> number
-                         ^^^^^^ [1]
+                         ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- extraction.js:54:3
@@ -3121,21 +3124,20 @@ Invalid infer type declaration. `infer` declarations are only permitted in the `
                                  ^^^^^^^
 
 
-Error -------------------------------------------------------------------------------------------- type_sig_defs.js:8:44
+Error ------------------------------------------------------------------------------------ type_sig_defs_invalid.js:1:44
 
-TypeScript's `readonly` type operator is not valid in Flow. For array types, you can use `ReadonlyArray<T>`. For object
-and tuple types you can use `Readonly<T>`. [unsupported-syntax]
+Unexpected 'readonly' type modifier is only permitted on array and tuple literal types. [ParseError]
 
-   8| export type InferInReadOnly<T> = T extends readonly {x: infer U} ? U : T; // ERROR: readonly on non-tuple/non-array is unsupported - testing crash
-                                                 ^^^^^^^^^^^^^^^^^^^^^
+   1| export type InferInReadOnly<T> = T extends readonly {x: infer U} ? U : T; // ERROR: readonly on non-tuple/non-array
+                                                 ^^^^^^^^
 
 
-Error -------------------------------------------------------------------------------------------- type_sig_uses.js:14:1
+Error -------------------------------------------------------------------------------------------- type_sig_uses.js:13:1
 
 Cannot cast `1` to `BasicConditionalType` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   type_sig_uses.js:14:1
-   14| 1 as BasicConditionalType; // error: number ~> string
+   type_sig_uses.js:13:1
+   13| 1 as BasicConditionalType; // error: number ~> string
        ^ [1]
 
 References:
@@ -3144,12 +3146,12 @@ References:
                                                               ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- type_sig_uses.js:16:1
+Error -------------------------------------------------------------------------------------------- type_sig_uses.js:15:1
 
 Cannot cast empty string to `InferTypeOverlap` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   type_sig_uses.js:16:1
-   16| "" as InferTypeOverlap; // error: string ~> number
+   type_sig_uses.js:15:1
+   15| "" as InferTypeOverlap; // error: string ~> number
        ^^ [1]
 
 References:
@@ -3158,13 +3160,13 @@ References:
                                                          ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- type_sig_uses.js:18:1
+Error -------------------------------------------------------------------------------------------- type_sig_uses.js:17:1
 
 Cannot cast empty string to `InferTypeOverlapGenerics<string>` because `""` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   type_sig_uses.js:18:1
-   18| "" as InferTypeOverlapGenerics<string>; // error: string ~> number
+   type_sig_uses.js:17:1
+   17| "" as InferTypeOverlapGenerics<string>; // error: string ~> number
        ^^ [1]
 
 References:
@@ -3173,47 +3175,47 @@ References:
                                                                ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- type_sig_uses.js:27:1
+Error -------------------------------------------------------------------------------------------- type_sig_uses.js:26:1
 
 Cannot cast `new B()` to `A_or_C` because: [incompatible-type]
  - Either `B` [1] is incompatible with `A` [2].
  - Or `B` [1] is incompatible with `C` [3].
 
-   type_sig_uses.js:27:1
-   27| new B() as A_or_C; // error: B ~> A|C
+   type_sig_uses.js:26:1
+   26| new B() as A_or_C; // error: B ~> A|C
        ^^^^^^^
 
 References:
-   type_sig_uses.js:22:15
-   22| declare class B {};
-                     ^ [1]
    type_sig_uses.js:21:15
-   21| declare class A {};
+   21| declare class B {};
+                     ^ [1]
+   type_sig_uses.js:20:15
+   20| declare class A {};
                      ^ [2]
-   type_sig_uses.js:23:15
-   23| declare class C {};
+   type_sig_uses.js:22:15
+   22| declare class C {};
                      ^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- type_sig_uses.js:29:1
+Error -------------------------------------------------------------------------------------------- type_sig_uses.js:28:1
 
 Cannot cast `new D()` to `A_or_C` because: [incompatible-type]
  - Either `D` [1] is incompatible with `A` [2].
  - Or `D` [1] is incompatible with `C` [3].
 
-   type_sig_uses.js:29:1
-   29| new D() as A_or_C; // error: D ~> A|C
+   type_sig_uses.js:28:1
+   28| new D() as A_or_C; // error: D ~> A|C
        ^^^^^^^
 
 References:
-   type_sig_uses.js:24:15
-   24| declare class D {};
-                     ^ [1]
-   type_sig_uses.js:21:15
-   21| declare class A {};
-                     ^ [2]
    type_sig_uses.js:23:15
-   23| declare class C {};
+   23| declare class D {};
+                     ^ [1]
+   type_sig_uses.js:20:15
+   20| declare class A {};
+                     ^ [2]
+   type_sig_uses.js:22:15
+   22| declare class C {};
                      ^ [3]
 
 

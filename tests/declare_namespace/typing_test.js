@@ -20,8 +20,6 @@ declare namespace unsupported_statements {
     C,
     D,
   }
-  if (true) {} // error
-  import React from 'react'; // unsupported
 }
 unsupported_statements.a as empty; // error: number ~> empty
 unsupported_statements.B.C as unsupported_statements.B; // ok

@@ -17,8 +17,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- compatible.js:14:10
 
-Cannot return `x` because in property `toString` > the `this` parameter: `Object` [1] is incompatible with `unknown`.
-[incompatible-type]
+Cannot return `x` because in property `toString` > the `this` parameter: `Object` [1] is incompatible with
+`unknown` [2]. [incompatible-type]
 
    compatible.js:14:10
     14|   return x;
@@ -28,6 +28,9 @@ References:
    <BUILTINS>/lib.es5.js:122:11
    122| interface Object {
                   ^^^^^^ [1]
+   compatible.js:12:47
+    12| ): {[key: string]: number, readonly toString: () => string} {
+                                                      ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- dictionary.js:41:9

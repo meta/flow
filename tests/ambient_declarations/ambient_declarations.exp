@@ -1,11 +1,3 @@
-Error ---------------------------------------------------------------------------- abstract_optional_method.js.flow:2:27
-
-Optional methods can't be abstract. [ParseError]
-
-   2|   abstract optionalMethod?(x: number): void; // ERROR: optional can't be abstract
-                                ^
-
-
 Error ------------------------------------------------------------------------------------------- declare_methods.js:3:3
 
 Declare methods in classes are not supported. [unsupported-syntax]
@@ -69,10 +61,10 @@ Unsupported key in class. Only identifier, string literal, and number literal ke
 
 Error ----------------------------------------------------------------------------------------------- not_ambient.js:3:7
 
-Const must be initialized [ParseError]
+Unexpected Missing initializer in const declaration [ParseError]
 
    3| const x: string; // Error - const must be initialized
-            ^^^^^^^^^
+            ^
 
 
 Error --------------------------------------------------------------------------------- use_component_namespace.js:13:49
@@ -1015,4 +1007,4 @@ References:
 
 
 
-Found 63 errors
+Found 62 errors

@@ -6,12 +6,12 @@ Cannot resolve name `MissingType`. [cannot-resolve-name]
                  ^^^^^^^^^^^
 
 
-Error -------------------------------------------------------------- node_modules/declare-global-package/index.d.ts:8:31
+Error -------------------------------------------------------------- node_modules/declare-global-package/index.d.ts:8:23
 
 Cannot resolve name `missingValue`. [cannot-resolve-name]
 
-   8|   declare const value: typeof missingValue; // error: cannot resolve `missingValue`
-                                    ^^^^^^^^^^^^
+   8|   const value: typeof missingValue; // error: cannot resolve `missingValue`
+                            ^^^^^^^^^^^^
 
 
 

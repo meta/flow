@@ -1,6 +1,6 @@
 Error --------------------------------------------------------------------------------- class_static_constructor.js:2:10
 
-Classes may not have static fields named `constructor`. [ParseError]
+Unexpected Classes can't have a field named 'constructor' [ParseError]
 
    2|   static constructor: any; // error
                ^^^^^^^^^^^
@@ -8,7 +8,7 @@ Classes may not have static fields named `constructor`. [ParseError]
 
 Error ----------------------------------------------------------------------------------- class_static_prototype.js:2:10
 
-Classes may not have static fields named `prototype`. [ParseError]
+Unexpected Classes may not have a static property named 'prototype' [ParseError]
 
    2|   static prototype: any; // error
                ^^^^^^^^^
@@ -16,18 +16,10 @@ Classes may not have static fields named `prototype`. [ParseError]
 
 Error ------------------------------------------------------------------------ declared_class_static_constructor.js:2:10
 
-Classes may not have static fields named `constructor`. [ParseError]
+Unexpected Classes can't have a field named 'constructor' [ParseError]
 
    2|   static constructor: any; // error
                ^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------- declared_class_static_prototype.js:2:10
-
-Classes may not have static fields named `prototype`. [ParseError]
-
-   2|   static prototype: any; // error
-               ^^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- static_block.js:2:3
@@ -388,4 +380,4 @@ References:
 
 
 
-Found 25 errors
+Found 24 errors

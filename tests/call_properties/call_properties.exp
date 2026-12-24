@@ -40,7 +40,7 @@ Cannot call `f` because `(x: number) => number` [1] requires another argument. [
 References:
    A.js:17:17
    17| function d(f: { (x: number): number, ... }): number {
-                       ^^^^^^^^^^^^^^^^^^^ [1]
+                       ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------- A.js:23:10
@@ -115,7 +115,7 @@ Cannot assign function to `d` because `(x: number) => string` [1] requires anoth
 References:
    B.js:11:10
    11| var d: { (): string, ... } = function (x: number): string { return "hi"; };
-                ^^^^^^^^^^ [2]
+                ^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------------- C.js:8:10
@@ -164,7 +164,7 @@ Cannot return `x` because `(z: number) => string` [1] requires another argument 
 References:
    C.js:17:17
    17| function d(x: { (z: number): string, ... }): () => string {
-                       ^^^^^^^^^^^^^^^^^^^ [1]
+                       ^^^^^^^^^^^^^^^^^^^^ [1]
    C.js:17:46
    17| function d(x: { (z: number): string, ... }): () => string {
                                                     ^^^^^^^^^^^^ [2]
@@ -199,7 +199,7 @@ Cannot assign function to `c` because `(x: number) => string` [1] requires anoth
 References:
    D.js:11:10
    11| var c: { (): string; (x: number): string, ... } =
-                ^^^^^^^^^^ [2]
+                ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------- D.js:21:10
@@ -224,7 +224,7 @@ References:
                                                                       ^^^^^^ [2]
    D.js:20:29
    20| function e(x: { (): string; (x: number): string, ... }): () => number {
-                                   ^^^^^^^^^^^^^^^^^^^ [3]
+                                   ^^^^^^^^^^^^^^^^^^^^ [3]
    D.js:20:58
    20| function e(x: { (): string; (x: number): string, ... }): () => number {
                                                                 ^^^^^^^^^^^^ [4]
@@ -311,10 +311,10 @@ References:
 
 Error --------------------------------------------------------------------------------------------- internal_slot.js:2:3
 
-Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    2|   [[call]](): undefined;
-        ^^^^^^^^^^^^^^^^^^^^^
+        ^
 
 
 Error --------------------------------------------------------------------------------------------------- use_ops.js:4:1

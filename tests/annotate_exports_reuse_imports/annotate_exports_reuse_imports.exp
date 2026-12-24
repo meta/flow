@@ -50,8 +50,7 @@ module.exports = {
   x4: f4() as ImportedTypeDefaultPolyClass<number>,
   x5: f5() as B,
   x6: f6() as $IMPORTED_TYPEOF$_B_1,
-  typeof_c: typeof_c() // cannot use `ImportedTypeOfClassC` -- need to import C as typeof
- as $IMPORTED_TYPEOF$_C
+  typeof_c: typeof_c() as $IMPORTED_TYPEOF$_C,  // cannot use `ImportedTypeOfClassC` -- need to import C as typeof
   x7: f7() as ImportedTypeofDefaultClassFuncall,
   x8: f8() as ImportedValueDefaultClassFuncall,
   x9: f9() as List,
@@ -135,8 +134,7 @@ module.exports = {
   x4: f4() as ImportedTypeDefaultPolyClass<number>,
   x5: f5() as B,
   x6: f6() as $IMPORTED_TYPEOF$_B_1,
-  typeof_c: typeof_c() // cannot use `ImportedTypeOfClassC` -- need to import C as typeof
- as C
+  typeof_c: typeof_c() as C,  // cannot use `ImportedTypeOfClassC` -- need to import C as typeof
   x7: f7() as ImportedTypeofDefaultClassFuncall,
   x8: f8() as ImportedValueDefaultClassFuncall,
   x9: f9() as List,
@@ -153,8 +151,8 @@ module.exports = {
 <   x2: f2(),
 ---
 >   x2: f2() as P<number>,
-50c50
-<  as $IMPORTED_TYPEOF$_C
+49c49
+<   typeof_c: typeof_c() as $IMPORTED_TYPEOF$_C,  // cannot use `ImportedTypeOfClassC` -- need to import C as typeof
 ---
->  as C
+>   typeof_c: typeof_c() as C,  // cannot use `ImportedTypeOfClassC` -- need to import C as typeof
 

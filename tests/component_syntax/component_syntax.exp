@@ -1728,9 +1728,9 @@ References:
    import.js:42:1
    42| <ExportType />; // error
        ^^^^^^^^^^^^^^ [1]
-   annotation.js:54:39
+   annotation.js:54:30
    54| declare export const Export: component(x: number) renders number; // invalid-render
-                                             ^^^^^^^^^^^ [2]
+                                    ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- import.js:43:23
@@ -3516,13 +3516,32 @@ References:
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------- strict_by_default.js:3:1
+
+Cannot declare component because component Foo [1] is not guaranteed to reach a return statement. An explicit return
+statement must be included for all possible branches. [component-missing-return]
+
+      v-------------
+   3| component Foo(
+   4|   a: number,
+   5|   destructured as {a}: {a: number}, // ERROR
+   6| ) {}
+      ^ [1]
+
+
 Error ---------------------------------------------------------------------------------------- strict_by_default.js:5:20
 
-Strict mode function may not have duplicate parameter names [ParseError]
+Cannot declare `a` [1] because the name is already bound. [name-already-bound]
 
+   strict_by_default.js:5:20
    5|   destructured as {a}: {a: number}, // ERROR
                          ^
 
+References:
+   strict_by_default.js:4:3
+   4|   a: number,
+        ^ [1]
 
 
-Found 229 errors
+
+Found 230 errors

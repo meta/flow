@@ -1,10 +1,10 @@
 No errors!
-Error ------------------------------------------------------------------------------------------------- dependent.js:5:7
+Error ------------------------------------------------------------------------------------------------- dependent.js:5:6
 
-Unexpected identifier, expected the end of an expression statement (`;`) [ParseError]
+Unexpected Expected a semicolon or an implicit semicolon after a statement, but found none [ParseError]
 
    5| parse error
-            ^^^^^
+           
 
 
 

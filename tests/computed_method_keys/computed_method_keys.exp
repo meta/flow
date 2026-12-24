@@ -317,20 +317,20 @@ References:
                       ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- parse_error.js:7:13
+Error ---------------------------------------------------------------------------------------------- parse_error.js:7:21
 
-Unexpected computed key, expected a literal or a possibly-qualified reference [ParseError]
+Unexpected Unexpected token [ParseError]
 
    7| type Bad = {[string[]](): void}; // ERROR: an array type has no value form
-                  ^^^^^^^^^^
+                          ^
 
 
-Error ------------------------------------------------------------------------------------------------- void_key.js:6:13
+Error ------------------------------------------------------------------------------------------------- void_key.js:6:18
 
-Unexpected computed key, expected a literal or a possibly-qualified reference [ParseError]
+Unexpected Unexpected token [ParseError]
 
    6| type Bad = {[void](): void}; // ERROR: `void` has no value form
-                  ^^^^^^
+                       ^
 
 
 Error --------------------------------------------------------------------------------------------------- within.js:17:1

@@ -79,29 +79,13 @@ Unreachable code. [unreachable-code]
          ^^^^^^^^^^^^
 
 
-Error -------------------------------------------------------------------------------------------- toplevel_break.js:1:1
-
-Illegal break statement. [ParseError]
-
-   1| break; // error, illegal
-      ^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------- toplevel_continue.js:1:1
-
-Illegal continue statement [ParseError]
-
-   1| continue; // error, illegal
-      ^^^^^^^^^
-
-
 Error ------------------------------------------------------------------------------------------- toplevel_return.js:1:1
 
-Illegal return statement [ParseError]
+Unexpected A 'return' statement can only be used within a function body. [ParseError]
 
    1| return; // error, illegal
       ^^^^^^
 
 
 
-Found 12 errors
+Found 10 errors

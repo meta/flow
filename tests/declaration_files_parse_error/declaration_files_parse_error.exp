@@ -1,9 +1,9 @@
-Error ----------------------------------------------------------------------------------------------- pragma.js.flow:3:6
+Error ----------------------------------------------------------------------------------------------- pragma.js.flow:3:5
 
-Unexpected identifier, expected the end of an expression statement (`;`) [ParseError]
+Unexpected Expected a semicolon or an implicit semicolon after a statement, but found none [ParseError]
 
    3| this is a parse error
-           ^^
+          
 
 
 

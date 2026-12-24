@@ -17,10 +17,10 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
 
 Error ---------------------------------------------------------------------------------- abstract_on_non_abstract.js:8:3
 
-Abstract methods can only appear within an abstract class. [ParseError]
+`abstract` member `m` can only appear within an `abstract` class. [invalid-abstract]
 
    8|   abstract m(): void; // ERROR
-        ^^^^^^^^^^^^^^^^^^^
+        ^^^^^^^^^^^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------------- basic.js:14:1
@@ -153,18 +153,18 @@ Error --------------------------------------------------------------------------
 
 Error ------------------------------------------------------------------------------------ es6_private_abstract.js:10:12
 
-The `abstract` modifier cannot be used with a private identifier. [ParseError]
+Unexpected 'abstract' modifier cannot be used with a private identifier. [ParseError]
 
    10|   abstract #priv(): number; // ERROR: #private+abstract method
                   ^^^^^
 
 
-Error ------------------------------------------------------------------------------- es6_private_abstract_field.js:5:12
+Error -------------------------------------------------------------------------------- es6_private_abstract_field.js:5:3
 
-The `abstract` modifier cannot be used with a private identifier. [ParseError]
+Unexpected 'abstract' modifier cannot be used with a private identifier. [ParseError]
 
    5|   abstract #priv: number; // ERROR: #private+abstract field
-                 ^^^^^
+        ^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- generic_super.js:9:3
@@ -368,66 +368,36 @@ References:
                   ^ [1]
 
 
-Error --------------------------------------------------------------------------------------------- literal_keys.js:17:3
-
-The `abstract` modifier cannot be used with `private` member `priv-prop`. [invalid-abstract]
-
-   17|   private abstract 'priv-prop': number; // ERROR: abstract private member
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------- literal_keys.js:18:3
-
-The `abstract` modifier cannot be used with `private` member `0`. [invalid-abstract]
-
-   18|   private abstract 0(): void; // ERROR: abstract private member
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------- literal_keys.js:20:12
+Error -------------------------------------------------------------------------------------------- literal_keys.js:18:12
 
 Unsupported key in class. Only finite number literals are allowed. [illegal-key]
 
-   20|   abstract 1e309: number; // ERROR: non-finite number literal
+   18|   abstract 1e309: number; // ERROR: non-finite number literal
                   ^^^^^
 
 
-Error -------------------------------------------------------------------------------------------- literal_keys.js:21:12
+Error -------------------------------------------------------------------------------------------- literal_keys.js:19:12
 
 Unsupported key in class. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
 
-   21|   abstract 1n: number; // ERROR: unsupported key
+   19|   abstract 1n: number; // ERROR: unsupported key
                   ^^
 
 
-Error ------------------------------------------------------------------------------------------ private_abstract.js:8:3
+Error ------------------------------------------------------------------------------------- literal_keys_invalid.js:2:11
 
-The `abstract` modifier cannot be used with `private` member `priv`. [invalid-abstract]
+Unexpected 'private' modifier cannot be used with 'abstract' modifier. [ParseError]
+
+   2|   private abstract 'priv-prop': number; // ERROR: abstract private member
+                ^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------- private_abstract.js:8:11
+
+Unexpected 'private' modifier cannot be used with 'abstract' modifier. [ParseError]
 
    8|   private abstract priv(): number; // ERROR: private+abstract method
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------ private_abstract.js:9:3
-
-The `abstract` modifier cannot be used with `private` member `privField`. [invalid-abstract]
-
-   9|   private abstract privField: number; // ERROR: private+abstract field
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------- private_abstract.js:23:1
-
-Non-`abstract` class `C` does not implement inherited `abstract` member pub [1]. [invalid-abstract]
-
-   private_abstract.js:23:1
-   23| class C extends A {} // ERROR: missing pub
-       ^^^^^^^^^^^^^^^^^^^^
-
-References:
-   private_abstract.js:10:12
-   10|   abstract pub(): number;
-                  ^^^ [1]
+                ^^^^^^^^
 
 
 Error ------------------------------------------------------------------------------------------ static_abstract.js:16:1
@@ -510,4 +480,4 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
 
 
 
-Found 46 errors
+Found 43 errors

@@ -285,28 +285,28 @@ References:
                                        ^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------- await_not_in_async.js:5:9
+Error ---------------------------------------------------------------------------------------- await_not_in_async.js:5:3
 
-Unexpected number, expected the end of an expression statement (`;`) [ParseError]
+Unexpected `await` is only allowed within async functions and at the top levels of modules [ParseError]
 
    5|   await 1;
-              ^
+        ^^^^^
 
 
-Error --------------------------------------------------------------------------------------- await_not_in_async2.js:6:9
+Error -------------------------------------------------------------------------------------- await_not_in_async2.js:4:12
 
-Unexpected number, expected the token `,` [ParseError]
+Missing an annotation on this parameter. [missing-local-annot]
 
-   6| f(await 1);
-              ^
+   4| function f(x) { return x; }
+                 ^
 
 
-Error --------------------------------------------------------------------------------------- await_not_in_async3.js:6:9
+Error -------------------------------------------------------------------------------------- await_not_in_async3.js:4:18
 
-Unexpected number, expected the token `,` [ParseError]
+Missing an annotation on this parameter. [missing-local-annot]
 
-   6| f(await 1);
-              ^
+   4| async function f(x) { return x; }
+                       ^
 
 
 Error ----------------------------------------------------------------------------------------------- generator.js:22:31

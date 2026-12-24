@@ -354,116 +354,116 @@ References:
             ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ invalid01.js:1:23
+Error ------------------------------------------------------------------------------------------------ invalid01.js:1:26
 
-A bigint literal must be an integer [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| type InvalidDecimal = 1.0n; // error
-                            ^^^^
+                               ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid02.js:1:27
+Error ------------------------------------------------------------------------------------------------ invalid02.js:1:26
 
-A bigint literal must be an integer [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type InvalidNegDecimal = -1.0n; // error
-                                ^^^^
+                               ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid03.js:1:25
+Error ------------------------------------------------------------------------------------------------ invalid03.js:1:28
 
-A bigint literal must be an integer [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| const invalid_decimal = 1.0n; // error
-                              ^^^^
+                                 ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid04.js:1:30
+Error ------------------------------------------------------------------------------------------------ invalid04.js:1:33
 
-A bigint literal must be an integer [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| const invalid_neg_decimal = -1.0n; // error
-                                   ^^^^
+                                      ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid05.js:1:17
+Error ------------------------------------------------------------------------------------------------ invalid05.js:1:20
 
-A bigint literal cannot use exponential notation [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| type InvalidE = 2e9n; // error
-                      ^^^^
+                         ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid06.js:1:21
+Error ------------------------------------------------------------------------------------------------ invalid06.js:1:20
 
-A bigint literal cannot use exponential notation [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type InvalidNegE = -2e9n; // error
-                          ^^^^
+                         ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid07.js:1:24
+Error ------------------------------------------------------------------------------------------------ invalid07.js:1:29
 
-A bigint literal cannot use exponential notation [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| type InvalidDecimalE = 2.0e9n; // error
-                             ^^^^^^
+                                  ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid08.js:1:28
+Error ------------------------------------------------------------------------------------------------ invalid08.js:1:27
 
-A bigint literal cannot use exponential notation [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type InvalidNegDecimalE = -2.0e9n; // error
-                                 ^^^^^^
+                                ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid09.js:1:19
+Error ------------------------------------------------------------------------------------------------ invalid09.js:1:22
 
-A bigint literal cannot use exponential notation [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| const invalid_e = 2e9n; // error
-                        ^^^^
+                           ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid10.js:1:24
+Error ------------------------------------------------------------------------------------------------ invalid10.js:1:27
 
-A bigint literal cannot use exponential notation [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| const invalid_neg_e = -2e9n; // error
-                             ^^^^
+                                ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid11.js:1:27
+Error ------------------------------------------------------------------------------------------------ invalid11.js:1:33
 
-Octal literals are not allowed in strict mode. [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| type InvalidOctalLegacy = 016432n; // error
-                                ^^^^^^
+                                      ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid12.js:1:31
+Error ------------------------------------------------------------------------------------------------ invalid12.js:1:30
 
-Octal literals are not allowed in strict mode. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| type InvalidNegOctalLegacy = -016432n; // error
-                                    ^^^^^^
+                                   ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid13.js:1:30
+Error ------------------------------------------------------------------------------------------------ invalid13.js:1:36
 
-Unexpected token ILLEGAL [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| const invalid_octal_legacy = 016432n; // error
-                                   ^^^^^^^
+                                         ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid14.js:1:35
+Error ------------------------------------------------------------------------------------------------ invalid14.js:1:41
 
-Unexpected token ILLEGAL [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| const invalid_neg_octal_legacy = -016432n; // error
-                                        ^^^^^^^
+                                              ^
 
 
 Error ------------------------------------------------------------------------------------------------ object_key.js:5:2
