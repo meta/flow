@@ -8407,22 +8407,14 @@ fn expression_<'a>(
                 }
                 [] => {
                     let (reason, elem_t) = empty_array(cx, loc.dupe())?;
-                    let (tuple_view, literal) = if cx.no_array_tuple_view() {
-                        let hinted =
-                            *has_hint.get_forced(cx) || natural_inference::loc_has_hint(cx, &loc);
-                        (
-                            hinted.then(type_::empty_tuple_view),
-                            type_::ArrLiteral::of_expression(hinted),
-                        )
-                    } else {
-                        (Some(type_::empty_tuple_view()), type_::ArrLiteral::Literal)
-                    };
+                    let hinted =
+                        *has_hint.get_forced(cx) || natural_inference::loc_has_hint(cx, &loc);
                     let arrtype = type_::ArrType::ArrayAT(Box::new(ArrayATData {
                         elem_t,
-                        tuple_view,
+                        tuple_view: hinted.then(type_::empty_tuple_view),
                         react_dro: None,
                         strictness_kind: cx.type_strictness_kind(),
-                        literal,
+                        literal: type_::ArrLiteral::of_expression(hinted),
                         fresh: false,
                     }));
                     let t = Type::new(TypeInner::DefT(

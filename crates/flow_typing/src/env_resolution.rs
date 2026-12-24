@@ -1618,8 +1618,7 @@ fn resolve_binding<'cx>(
                             DefT::new(DefTInner::ArrT(Rc::new(type_::ArrType::ArrayAT(Box::new(
                                 ArrayATData {
                                     elem_t,
-                                    tuple_view: (!cx.no_array_tuple_view())
-                                        .then(type_::empty_tuple_view),
+                                    tuple_view: None,
                                     react_dro: None,
                                     strictness_kind: cx.type_strictness_kind(),
                                     literal: ArrLiteral::NonLiteral,
@@ -2060,7 +2059,7 @@ fn resolve_binding<'cx>(
                 comments,
             }),
         )) => {
-            let (elem_t, tuple_view, arr_reason) = if !array_providers.is_empty() {
+            let (elem_t, arr_reason) = if !array_providers.is_empty() {
                 let ts: Vec<Type> = array_providers
                     .iter()
                     .map(|provider_loc| {
@@ -2076,7 +2075,7 @@ fn resolve_binding<'cx>(
                     reason::mk_reason(None, loc.dupe()),
                     ts,
                 );
-                (elem_t, None, reason.dupe())
+                (elem_t, reason.dupe())
             } else {
                 let elem_t = type_::empty_t::make(reason::mk_reason(None, loc.dupe()));
                 flow_js_utils::add_output_non_speculating(
@@ -2085,18 +2084,14 @@ fn resolve_binding<'cx>(
                         loc: loc.dupe(),
                     },
                 );
-                (
-                    elem_t,
-                    (!cx.no_array_tuple_view()).then(type_::empty_tuple_view),
-                    reason.dupe().replace_desc(None),
-                )
+                (elem_t, reason.dupe().replace_desc(None))
             };
             let t = Type::new(TypeInner::DefT(
                 arr_reason,
                 DefT::new(DefTInner::ArrT(Rc::new(type_::ArrType::ArrayAT(Box::new(
                     ArrayATData {
                         elem_t,
-                        tuple_view,
+                        tuple_view: None,
                         react_dro: None,
                         strictness_kind: cx.type_strictness_kind(),
                         literal: ArrLiteral::of_literal(array_providers.is_empty()),

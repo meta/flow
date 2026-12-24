@@ -60,7 +60,7 @@ struct CliArgs {
 
 #[derive(Subcommand, Debug)]
 enum CodemodSubcommand {
-    /// Annotates array literals used as tuples under experimental.no_array_tuple_view.
+    /// Annotates array literals used as tuples.
     #[command(name = "annotate-array-tuples")]
     AnnotateArrayTuples(annotate_array_tuples_command::AnnotateArrayTuplesArgs),
 
@@ -996,8 +996,7 @@ mod annotate_array_tuples_command {
             roots
         }
 
-        fn check_options(mut options: Options) -> Options {
-            options.no_array_tuple_view = true;
+        fn check_options(options: Options) -> Options {
             options
         }
 

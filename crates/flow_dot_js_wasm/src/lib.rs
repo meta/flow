@@ -216,7 +216,6 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         hook_compatibility: true,
         lint_severities,
         max_header_tokens: 10,
-        no_array_tuple_view: bool_config(config, "experimental.no_array_tuple_view", false),
         oxc_type_feature_parser_rules,
         react_rules: Arc::from([
             ReactRule::ValidateRefAccessDuringRender,
@@ -1561,6 +1560,29 @@ mod tests {
                 .iter()
                 .any(|diagnostic| level_is(diagnostic, "error")),
             "object literal `this` should report type mismatches: {err}"
+        );
+    }
+
+    #[test]
+    fn check_content_disables_array_tuple_view() {
+        let ok = check_content_value(
+            "const tuple: [string, number] = ['1', 0];\n\
+             tuple[0] as string;\n",
+        );
+        assert!(
+            diagnostics(&ok).is_empty(),
+            "explicitly typed tuple literal should work: {ok}"
+        );
+
+        let err = check_content_value(
+            "const arr = ['1', 0];\n\
+             arr[0] as string;\n",
+        );
+        assert!(
+            diagnostics(&err)
+                .iter()
+                .any(|diagnostic| level_is(diagnostic, "error")),
+            "unannotated array literal should not have an implicit tuple view: {err}"
         );
     }
 }

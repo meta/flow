@@ -9005,7 +9005,7 @@ fn try_union_with_lit_update<'cx>(
     r: &Reason,
     rep: &union_rep::UnionRep,
 ) -> Result<(), FlowJsException> {
-    let is_tuple_like_union = cx.no_array_tuple_view() && {
+    let is_tuple_like_union = {
         let mut has_tuple = false;
         let mut has_mut_array = false;
         for m in rep.members_iter() {

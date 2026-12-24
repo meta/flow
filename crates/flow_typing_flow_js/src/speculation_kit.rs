@@ -809,9 +809,8 @@ where
     // Here errs records all errors we have seen up to this point.
     let mut errs = Vec::new();
 
-    let isolate_union_literal_checks = env.primitive_literal_checks_id() != 0
-        && cx.no_array_tuple_view()
-        && matches!(&spec, CasesSpec::UnionCases { .. });
+    let isolate_union_literal_checks =
+        env.primitive_literal_checks_id() != 0 && matches!(&spec, CasesSpec::UnionCases { .. });
     let isolate_overload_literal_checks = isolate_union_literal_checks
         || (env.primitive_literal_checks_id() != 0
             && matches!(

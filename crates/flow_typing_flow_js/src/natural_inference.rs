@@ -421,8 +421,7 @@ fn literal_type_mapper_type_dispatch<'cx>(
             if let DefTInner::ArrT(arr) = def_t.deref()
                 && arr.literal().is_literal() =>
         {
-            if cx.no_array_tuple_view()
-                && let ArrType::ArrayAT(data) = arr.deref()
+            if let ArrType::ArrayAT(data) = arr.deref()
                 && let Some(tv) = &data.tuple_view
                 && matches!(arr.literal(), ArrLiteral::LiteralExpression)
             {
@@ -1107,8 +1106,7 @@ fn is_generalization_candidate_inner<'cx>(
             true
         }
         TypeInner::DefT(_, def_t)
-            if cx.no_array_tuple_view()
-                && let DefTInner::ArrT(arr) = def_t.deref()
+            if let DefTInner::ArrT(arr) = def_t.deref()
                 && let ArrType::ArrayAT(data) = arr.deref()
                 && data.tuple_view.is_some()
                 && matches!(data.literal, ArrLiteral::LiteralExpression) =>

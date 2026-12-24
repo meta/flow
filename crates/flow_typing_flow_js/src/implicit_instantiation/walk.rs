@@ -10634,15 +10634,12 @@ fn keeps_literals<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
                     }
                 }
                 TypeInner::DefT(_, d)
-                    if cx.no_array_tuple_view()
-                        && let DefTInner::ArrT(arr) = d.deref()
+                    if let DefTInner::ArrT(arr) = d.deref()
                         && matches!(arr.deref(), ArrType::TupleAT(_)) =>
                 {
                     self.found = true
                 }
-                TypeInner::NominalT { .. }
-                    if cx.no_array_tuple_view() && generic_tuple_elements(t).is_some() =>
-                {
+                TypeInner::NominalT { .. } if generic_tuple_elements(t).is_some() => {
                     self.found = true
                 }
                 TypeInner::EvalT { defer_use_t, .. }
@@ -10757,7 +10754,6 @@ fn find_value_literal<'cx>(cx: &mut Context<'cx>, t: &Type, templates: bool) -> 
                 }
                 TypeInner::DefT(_, d)
                     if self.templates
-                        && cx.no_array_tuple_view()
                         && let DefTInner::ArrT(arr) = d.deref()
                         && let ArrType::ArrayAT(data) = arr.deref()
                         && data.tuple_view.is_some()
@@ -11619,16 +11615,14 @@ fn solve_targs_in_snapshot<'cx>(
             let u_res = walker.resolve(cx, &u);
             match (tuple_elements(&l_res), tuple_elements(&u_res)) {
                 (Some(ls), Some(us)) => {
-                    if cx.no_array_tuple_view()
-                        && matches!(
-                            u_res.deref(),
-                            TypeInner::DefT(_, udef)
-                                if matches!(
-                                    udef.deref(),
-                                    DefTInner::ArrT(uarr) if matches!(uarr.deref(), ArrType::TupleAT(_))
-                                )
-                        )
-                    {
+                    if matches!(
+                        u_res.deref(),
+                        TypeInner::DefT(_, udef)
+                            if matches!(
+                                udef.deref(),
+                                DefTInner::ArrT(uarr) if matches!(uarr.deref(), ArrType::TupleAT(_))
+                            )
+                    ) {
                         flow_js_utils::update_lit_type_from_annot(cx, env, &l_res);
                     }
                     ls.into_iter().zip(us).collect()
