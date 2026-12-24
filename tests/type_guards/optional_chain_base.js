@@ -78,3 +78,19 @@ function non_optional_link(x: ?{y: {z: ?string}}) {
     x as {...}; // okay
   }
 }
+
+declare function assertNonNull(thing: ?string): asserts thing is string;
+declare function assertStringOrVoid(
+  thing: unknown,
+): asserts thing is string | void;
+
+function assertion(x: ?{y: ?string}) {
+  assertNonNull(x?.y);
+  x as {...}; // okay
+  x.y as string; // okay
+}
+
+function assertion_admits_undefined(x: ?{y: ?string}) {
+  assertStringOrVoid(x?.y);
+  x as {...}; // error: null or undefined
+}

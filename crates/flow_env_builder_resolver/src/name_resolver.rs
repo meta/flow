@@ -2080,6 +2080,23 @@ fn conj_total(t1: Option<RefinementProp>, t2: Option<RefinementProp>) -> Option<
     }
 }
 
+/// The objects of the `?.` links of `e`: `x` in `x?.y`, and `x` and `x.y` in `x?.y?.z`. When one of
+/// them is nullish, `e` is `undefined`.
+fn optional_chain_bases(
+    mut e: &Expression<ALoc, ALoc>,
+) -> Vec<refinement_key::RefinementKey<ALoc>> {
+    let mut bases = Vec::new();
+    while let ExpressionInner::OptionalMember { inner, .. } = e.deref() {
+        e = &inner.member.object;
+        if let ast::expression::OptionalMemberKind::Optional = inner.optional
+            && let Some(base) = refinement_key::RefinementKey::of_expression(e)
+        {
+            bases.push(base);
+        }
+    }
+    bases
+}
+
 /// The union of two changesets. For a lookup in both, the larger one keeps its value.
 fn union_changesets(c1: LookupMap, c2: LookupMap) -> LookupMap {
     let (mut larger, smaller) = if c1.len() >= c2.len() {
@@ -8062,16 +8079,24 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 );
                 let mut refining_locs = empty_refining_locs();
                 refining_locs.insert(loc.dupe());
-                this.add_single_refinement(
-                    &key,
-                    refining_locs,
-                    env_api::RefinementKind::AssertionR {
-                        func: Rc::new(call.callee.dupe()),
-                        targs: call.targs.clone().map(Rc::new),
-                        arguments: Rc::new(call.arguments.clone()),
-                        target: assertion.target,
-                    },
-                );
+                let bases = match assertion.target {
+                    AssertionTarget::Parameter(_) => optional_chain_bases(asserted),
+                    AssertionTarget::Receiver => Vec::new(),
+                };
+                let keys = bases.iter().map(|base| (base, true));
+                for (key, chain_base) in std::iter::once((&key, false)).chain(keys) {
+                    this.add_single_refinement(
+                        key,
+                        refining_locs.dupe(),
+                        env_api::RefinementKind::AssertionR {
+                            func: Rc::new(call.callee.dupe()),
+                            targs: call.targs.clone().map(Rc::new),
+                            arguments: Rc::new(call.arguments.clone()),
+                            target: assertion.target,
+                            chain_base,
+                        },
+                    );
+                }
                 Ok(())
             }),
         }?;
@@ -9235,21 +9260,15 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 entry.1.push(index as i32);
             }
         }
-        // In `f(x?.y)`, a nullish `x` makes the argument `undefined`.
         for (index, arg) in arglist.iter().enumerate() {
-            let mut link = match arg {
+            let e = match arg {
                 ExpressionOrSpread::Expression(e) if !has_spread => e,
                 _ => continue,
             };
-            while let ExpressionInner::OptionalMember { inner, .. } = link.deref() {
-                link = &inner.member.object;
-                if let ast::expression::OptionalMemberKind::Optional = inner.optional
-                    && let Some(base) = refinement_key::RefinementKey::of_expression(link)
-                {
-                    let entry = key_map.entry(base.lookup.dupe());
-                    if let (_, indices, true) = entry.or_insert((base, Vec::new(), true)) {
-                        indices.push(index as i32);
-                    }
+            for base in optional_chain_bases(e) {
+                let entry = key_map.entry(base.lookup.dupe());
+                if let (_, indices, true) = entry.or_insert((base, Vec::new(), true)) {
+                    indices.push(index as i32);
                 }
             }
         }

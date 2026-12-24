@@ -2824,6 +2824,40 @@ References:
                 ^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------- optional_chain_base.js:95:3
+
+Cannot cast `x` to `{...}` because `null` [1] is incompatible with `{...}` [2]. [incompatible-type]
+
+   optional_chain_base.js:95:3
+   95|   x as {...}; // error: null or undefined
+         ^
+
+References:
+   optional_chain_base.js:93:40
+   93| function assertion_admits_undefined(x: ?{y: ?string}) {
+                                              ^^^^^^^^^^^^^ [1]
+   optional_chain_base.js:95:8
+   95|   x as {...}; // error: null or undefined
+              ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- optional_chain_base.js:95:3
+
+Cannot cast `x` to `{...}` because `undefined` [1] is incompatible with `{...}` [2]. [incompatible-type]
+
+   optional_chain_base.js:95:3
+   95|   x as {...}; // error: null or undefined
+         ^
+
+References:
+   optional_chain_base.js:93:40
+   93| function assertion_admits_undefined(x: ?{y: ?string}) {
+                                              ^^^^^^^^^^^^^ [1]
+   optional_chain_base.js:95:8
+   95|   x as {...}; // error: null or undefined
+              ^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------- patterns_and_rest.js:1:56
 
 A type guard parameter `b` [1] cannot reference pattern parameter `b` [2]. [function-predicate]
@@ -6961,4 +6995,4 @@ References:
 
 
 
-Found 373 errors
+Found 375 errors

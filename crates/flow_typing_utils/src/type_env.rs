@@ -1250,6 +1250,7 @@ fn predicate_of_refinement<'cx>(
                 target,
                 targs: _,
                 arguments: _,
+                chain_base,
             } => {
                 // The callee was already proven by the pre-resolution analysis,
                 // so unlike `LatentR` there is no callee-type check here.
@@ -1263,7 +1264,7 @@ fn predicate_of_refinement<'cx>(
                         let info = read_pred_func_info_exn(cx, func_loc)?;
                         Some(Predicate::new(match target {
                             AssertionTarget::Parameter(index) => {
-                                PredicateInner::LatentP(info, Rc::new([*index as i32]), false)
+                                PredicateInner::LatentP(info, Rc::new([*index as i32]), *chain_base)
                             }
                             AssertionTarget::Receiver => PredicateInner::LatentThisP(info),
                         }))

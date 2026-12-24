@@ -384,6 +384,8 @@ pub mod refi {
             targs: Option<Rc<expression::CallTypeArgs<L, L>>>,
             arguments: Rc<expression::ArgList<L, L>>,
             target: AssertionTarget,
+            /// As in `LatentR`.
+            chain_base: bool,
         },
         LatentThisR {
             func: Rc<expression::Expression<L, L>>,
