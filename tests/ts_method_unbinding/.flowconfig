@@ -1,4 +1,5 @@
 [options]
+experimental.oxc_parser=true
 all=true
 module.file_ext=.ts
 module.file_ext=.js

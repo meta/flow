@@ -16,7 +16,7 @@ Error --------------------------------------------------------------------------
 
 Error -------------------------------------------------------------------------------------------------- nested.d.ts:3:3
 
-`export as namespace` may only appear at the top level. [unsupported-syntax]
+Unexpected Global module exports may only appear at top level. [ParseError]
 
    3|   export as namespace Nested; // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^

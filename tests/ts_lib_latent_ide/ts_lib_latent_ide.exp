@@ -173,9 +173,9 @@ Cannot cast `ideValue` to `number` because `string` [1] is incompatible with `nu
       ^^^^^^^^
 
 References:
-   augmentation.ts:4:28
-   4|   declare const IdeGlobal: string;
-                                 ^^^^^^ [1]
+   augmentation.ts:4:20
+   4|   const IdeGlobal: string;
+                         ^^^^^^ [1]
    use.js:3:13
    3| ideValue as number;
                   ^^^^^^ [2]
@@ -187,7 +187,7 @@ Type at global use:
 string
 use.js:1:18,1:26
 Definition of global use:
-augmentation.ts:4:17,4:25
+augmentation.ts:4:9,4:17
 Autocomplete at global prefix:
 autocomplete.js:2:16
 Flags: --pretty

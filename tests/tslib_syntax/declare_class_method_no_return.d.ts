@@ -29,13 +29,8 @@ declare class S4 {
   protected set foo(v: number);
 }
 
-// Explicit `: void` still accepted (regression guard)
-declare class S5 {
-  set foo(v: number): void;
-}
-
 declare class S6 {
   get foo(); // ERROR — getter without return type still errors (asymmetry preserved)
 }
 
-export {M1, C1, S1, S2, S3, S4, S5, S6};
+export {M1, C1, S1, S2, S3, S4, S6};

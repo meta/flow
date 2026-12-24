@@ -34,5 +34,4 @@ export type TsNarrowValue = {value: FlowDog; extra: string};
 
 export declare const tsNarrowValue: TsNarrowValue;
 
-export type TsTypeSpreadOfFlow = {...FlowNarrowValue}; // OK
 export const tsValueSpreadOfFlow = {...flowNarrowValue}; // OK

@@ -65,32 +65,10 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- flow_only.ts:8:3
 
-enum `WithUnknown` [1] cannot have unknown members (`...`), which is a Flow Enums feature that TypeScript enums do not
-support. [invalid-enum]
+Unexpected Unexpected token [ParseError]
 
-   flow_only.ts:8:3
    8|   ... // ERROR: unknown members not allowed in a TS enum
         ^^^
-
-References:
-   flow_only.ts:6:6
-   6| enum WithUnknown {
-           ^^^^^^^^^^^ [1]
-
-
-Error ----------------------------------------------------------------------------------------------- flow_only.ts:13:18
-
-enum `OfString` [1] cannot have an explicit representation type (`of ...`), which is a Flow Enums feature that
-TypeScript enums do not support. [invalid-enum]
-
-   flow_only.ts:13:18
-   13| enum OfString of string { // ERROR: explicit representation type not allowed in a TS enum
-                        ^^^^^^
-
-References:
-   flow_only.ts:13:6
-   13| enum OfString of string { // ERROR: explicit representation type not allowed in a TS enum
-            ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ importer.ts:14:20
@@ -216,18 +194,12 @@ References:
                          ^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- invalid.ts:41:3
+Error ------------------------------------------------------------------------------------- invalid_numeric_name.ts:11:3
 
-The enum member `1` in enum `Numeric` [1] cannot have a numeric name, which TypeScript does not allow. [invalid-enum]
+Unexpected An enum member cannot have a numeric name. [ParseError]
 
-   invalid.ts:41:3
-   41|   "1" = 5, // ERROR: numeric name
-         ^^^^^^^
-
-References:
-   invalid.ts:40:6
-   40| enum Numeric {
-            ^^^^^^^ [1]
+   11|   "1" = 5, // ERROR: numeric name
+         ^^^
 
 
 Error --------------------------------------------------------------------------------------------- member_type.ts:11:21
@@ -377,4 +349,4 @@ References:
 
 
 
-Found 24 errors
+Found 23 errors

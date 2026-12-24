@@ -1,9 +1,9 @@
-Error ---------------------------------------------------------------------------------------------------- arity.ts:3:12
+Error ---------------------------------------------------------------------------------------------------- arity.ts:3:18
 
-Cannot apply type because it is not a polymorphic type. [nonpolymorphic-type-app]
+Unexpected Expected a semicolon or an implicit semicolon after a statement, but found none [ParseError]
 
    3| type Bad = object<number>; // ERROR -- not a polymorphic type
-                 ^^^^^^^^^^^^^^
+                       
 
 
 Error ------------------------------------------------------------------------------------------------ consumer.js:10:13

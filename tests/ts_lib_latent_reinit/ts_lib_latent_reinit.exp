@@ -42,7 +42,7 @@ No errors!
 ======Global to invalid removes the builtin======
 Error --------------------------------------------------------------------------------------------------- live.d.ts:1:27
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var ReinitGlobal: ;
                                 ^

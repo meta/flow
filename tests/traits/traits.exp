@@ -1,117 +1,26 @@
-Error ----------------------------------------------------------------------------------------------------- test.js:18:1
+Error ----------------------------------------------------------------------------------------------------- test.js:1:39
 
-Cannot cast `(new Foo).x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+Unexpected Expected `{` but found `Identifier` [ParseError]
 
-   test.js:18:1
-   18| (new Foo).x as number; // error: Qux wins
-       ^^^^^^^^^^^
-
-References:
-   test.js:1:31
-    1| declare class Foo extends Qux<string> mixins Bar<number> {
-                                     ^^^^^^ [1]
-   test.js:18:16
-   18| (new Foo).x as number; // error: Qux wins
-                      ^^^^^^ [2]
+   1| declare class Foo extends Qux<string> mixins Bar<number> {
+                                            ^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:19:1
+Error ---------------------------------------------------------------------------------------------------- test2.js:2:17
 
-Cannot cast `(new Foo).y` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Unexpected Expected `{` but found `Identifier` [ParseError]
 
-   test.js:19:1
-   19| (new Foo).y as string; // error: Bar wins
-       ^^^^^^^^^^^
-
-References:
-   test.js:1:50
-    1| declare class Foo extends Qux<string> mixins Bar<number> {
-                                                        ^^^^^^ [1]
-   test.js:19:16
-   19| (new Foo).y as string; // error: Bar wins
-                      ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------------- test.js:20:1
-
-Cannot cast `(new Foo).z` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   test.js:20:1
-   20| (new Foo).z as number; // error: Qux wins
-       ^^^^^^^^^^^
-
-References:
-   test.js:1:31
-    1| declare class Foo extends Qux<string> mixins Bar<number> {
-                                     ^^^^^^ [1]
-   test.js:20:16
-   20| (new Foo).z as number; // error: Qux wins
-                      ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- test2.js:2:24
-
-Cannot use type `I` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
-
-   test2.js:2:24
    2| declare class C mixins I { }
-                             ^
-
-References:
-   test2.js:1:19
-   1| declare interface I { }
-                        ^ [1]
+                      ^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test3.js:5:24
+Error ---------------------------------------------------------------------------------------------------- test3.js:5:17
 
-`"a"` [1] is not a class. [not-a-class]
+Unexpected Expected `{` but found `Identifier` [ParseError]
 
-   test3.js:5:24
    5| declare class L mixins literals {} // error x2: each member is not a class
-                             ^^^^^^^^
-
-References:
-   test3.js:4:25
-   4| declare const literals: 'a' | 'b';
-                              ^^^ [1]
-
-
-Error ---------------------------------------------------------------------------------------------------- test3.js:5:24
-
-`"b"` [1] is not a class. [not-a-class]
-
-   test3.js:5:24
-   5| declare class L mixins literals {} // error x2: each member is not a class
-                             ^^^^^^^^
-
-References:
-   test3.js:4:31
-   4| declare const literals: 'a' | 'b';
-                                    ^^^ [1]
-
-
-Error ---------------------------------------------------------------------------------------------------- test3.js:10:9
-
-Cannot get `(new I).a` because property `a` is missing in `I` [1]. [prop-missing]
-
-   test3.js:10:9
-   10| (new I).a; // error: only `B` is mixed in
-               ^
-
-References:
-   test3.js:8:15
-    8| declare class I mixins classOrNumberAndB {}
-                     ^ [1]
-
-
-Error --------------------------------------------------------------------------------------------------- test3.js:15:24
-
-`empty` [1] is not a polymorphic type. [incompatible-use]
-
-   15| declare class R mixins recursive {} // error: `H<string>` is `empty`
-                              ^^^^^^^^^ [1]
+                      ^^^^^^
 
 
 
-Found 8 errors
+Found 3 errors

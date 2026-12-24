@@ -78,7 +78,7 @@ declare global {
     unannotatedMethod();
     addedProp: boolean;
   }
-  declare enum GlobalNumEnum {
+  enum GlobalNumEnum {
     A = 1,
     B = 2,
   }

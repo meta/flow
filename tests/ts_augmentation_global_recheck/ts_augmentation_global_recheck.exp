@@ -172,12 +172,12 @@ References:
 Found 1 error
 
 === 11. Unsaved check-contents adding declare global matches on-disk checking ===
-Error ----------------------------------------------------------------------------------------------------- other.ts:3:3
+Error ---------------------------------------------------------------------------------------------------- other.ts:3:23
 
-Cannot use variable declaration statements within `declare global`. The statement will be ignored. [unsupported-syntax]
+Unexpected Initializers are not allowed in ambient contexts. [ParseError]
 
    3|   const bad: string = 1;
-        ^^^^^^^^^^^^^^^^^^^^^^
+                            ^
 
 
 

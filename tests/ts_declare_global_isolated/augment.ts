@@ -20,7 +20,7 @@ declare global {
     count: number;
   }
 
-  declare class GlobalClass {
+  class GlobalClass {
     field: string;
   }
 

@@ -15,7 +15,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:25:1
 
-Cannot cast `a.m` to `() => void` because in the `this` parameter: `A` [1] is incompatible with `unknown`.
+Cannot cast `a.m` to `() => void` because in the `this` parameter: `A` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    test.ts:25:1
@@ -26,6 +26,9 @@ References:
    test.ts:8:7
     8| class A {
              ^ [1]
+   test.ts:25:15
+   25| a.m satisfies () => void; // ERROR: `A` receiver is not satisfied by `unknown`
+                     ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:26:1
@@ -33,7 +36,7 @@ Error --------------------------------------------------------------------------
 Cannot cast `a.m` to `empty` because `(this: A) => void` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    test.ts:26:1
-   26| a.m satisfies empty; // ERROR: proves type is not any
+   26| a.m satisfies never; // ERROR: proves type is not any
        ^^^
 
 References:
@@ -41,13 +44,13 @@ References:
     9|   m(): void {}
          ^^^^^^^^^^^^ [1]
    test.ts:26:15
-   26| a.m satisfies empty; // ERROR: proves type is not any
+   26| a.m satisfies never; // ERROR: proves type is not any
                      ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:29:1
 
-Cannot cast `m` to `() => void` because in the `this` parameter: `A` [1] is incompatible with `unknown`.
+Cannot cast `m` to `() => void` because in the `this` parameter: `A` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    test.ts:29:1
@@ -58,6 +61,9 @@ References:
    test.ts:8:7
     8| class A {
              ^ [1]
+   test.ts:29:13
+   29| m satisfies () => void; // ERROR: `A` receiver is not satisfied by `unknown`
+                   ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:30:1
@@ -65,7 +71,7 @@ Error --------------------------------------------------------------------------
 Cannot cast `m` to `empty` because `(this: A) => void` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    test.ts:30:1
-   30| m satisfies empty; // ERROR: proves type is not any
+   30| m satisfies never; // ERROR: proves type is not any
        ^
 
 References:
@@ -73,13 +79,13 @@ References:
     9|   m(): void {}
          ^^^^^^^^^^^^ [1]
    test.ts:30:13
-   30| m satisfies empty; // ERROR: proves type is not any
+   30| m satisfies never; // ERROR: proves type is not any
                    ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:36:1
 
-Cannot cast `i.m` to `() => void` because in the `this` parameter: `I` [1] is incompatible with `unknown`.
+Cannot cast `i.m` to `() => void` because in the `this` parameter: `I` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    test.ts:36:1
@@ -90,6 +96,9 @@ References:
    test.ts:13:11
    13| interface I {
                  ^ [1]
+   test.ts:36:15
+   36| i.m satisfies () => void; // ERROR: `I` receiver is not satisfied by `unknown`
+                     ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:37:1
@@ -97,7 +106,7 @@ Error --------------------------------------------------------------------------
 Cannot cast `i.m` to `empty` because `(this: I) => void` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    test.ts:37:1
-   37| i.m satisfies empty; // ERROR: proves type is not any
+   37| i.m satisfies never; // ERROR: proves type is not any
        ^^^
 
 References:
@@ -105,13 +114,13 @@ References:
    14|   m(): void;
          ^^^^^^^^^ [1]
    test.ts:37:15
-   37| i.m satisfies empty; // ERROR: proves type is not any
+   37| i.m satisfies never; // ERROR: proves type is not any
                      ^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:40:1
 
-Cannot cast `im` to `() => void` because in the `this` parameter: `I` [1] is incompatible with `unknown`.
+Cannot cast `im` to `() => void` because in the `this` parameter: `I` [1] is incompatible with `unknown` [2].
 [incompatible-type]
 
    test.ts:40:1
@@ -122,6 +131,9 @@ References:
    test.ts:13:11
    13| interface I {
                  ^ [1]
+   test.ts:40:14
+   40| im satisfies () => void; // ERROR: `I` receiver is not satisfied by `unknown`
+                    ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.ts:41:1
@@ -129,7 +141,7 @@ Error --------------------------------------------------------------------------
 Cannot cast `im` to `empty` because `(this: I) => void` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    test.ts:41:1
-   41| im satisfies empty; // ERROR: proves type is not any
+   41| im satisfies never; // ERROR: proves type is not any
        ^^
 
 References:
@@ -137,7 +149,7 @@ References:
    14|   m(): void;
          ^^^^^^^^^ [1]
    test.ts:41:14
-   41| im satisfies empty; // ERROR: proves type is not any
+   41| im satisfies never; // ERROR: proves type is not any
                     ^^^^^ [2]
 
 
@@ -164,7 +176,7 @@ Error --------------------------------------------------------------------------
 Cannot cast `self` to `empty` because `(this: B) => B` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    test.ts:51:1
-   51| self satisfies empty; // ERROR: function type is not empty
+   51| self satisfies never; // ERROR: function type is not empty
        ^^^^
 
 References:
@@ -172,7 +184,7 @@ References:
    45|   self(): this { return this; }
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    test.ts:51:16
-   51| self satisfies empty; // ERROR: function type is not empty
+   51| self satisfies never; // ERROR: function type is not empty
                       ^^^^^ [2]
 
 

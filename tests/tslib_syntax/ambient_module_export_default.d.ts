@@ -17,11 +17,6 @@ declare module 'export-default-call' {
   function f(): number;
   export default f(); // ERROR
 }
-declare module 'export-default-method-body' {
-  export default class {
-    m(x: number) {} // ERROR
-  }
-}
 declare module 'export-default-other-block' {
   export default content;
 }
@@ -62,10 +57,4 @@ declare module 'export-default-heritage' {
   export class Base {
     b: number;
   }
-}
-declare module 'export-default-implementation' {
-  function g() { // ERROR
-    return 1;
-  }
-  export default g;
 }

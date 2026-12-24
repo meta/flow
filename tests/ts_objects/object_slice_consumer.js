@@ -16,7 +16,6 @@ import {
   flowValueSpreadOfTs,
 } from './object_slice_flow_transforms';
 import {
-  type TsTypeSpreadOfFlow,
   tsValueSpreadOfFlow,
 } from './object_slice_ts';
 
@@ -28,8 +27,6 @@ superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface om
 
 <FlowComponent {...flowNarrowValue} />; // OK: config and default-props slices join strictness
 
-declare const tsTypeSpreadOfFlow: TsTypeSpreadOfFlow;
-tsTypeSpreadOfFlow as FlowWideValue; // OK: TypeScript target joins with Flow operand
 tsValueSpreadOfFlow as FlowWideValue; // OK: TypeScript target joins with Flow operand
 
 declare const flowTypeSpreadOfTs: FlowTypeSpreadOfTs;

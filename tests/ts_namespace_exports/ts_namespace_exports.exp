@@ -304,9 +304,9 @@ Cannot call `Shadow.forwardCall` with `1` bound to `s` because `1` [1] is incomp
                           ^ [1]
 
 References:
-   standalone.d.ts:40:33
-   40|   declare const laterValue: (s: string) => number;
-                                       ^^^^^^ [2]
+   standalone.d.ts:40:25
+   40|   const laterValue: (s: string) => number;
+                               ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- consumer.ts:63:8
@@ -810,95 +810,85 @@ Cannot resolve name `UnknownType`. [cannot-resolve-name]
                                              ^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- local.ts:45:3
-
-Cannot use variable declaration statements with in `declare namespace`. The statement will be ignored.
-[unsupported-syntax]
-
-   45|   export const initialized: number = 1; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- local.ts:46:3
-
-Cannot use function declaration statements with in `declare namespace`. The statement will be ignored.
-[unsupported-syntax]
-
-   46|   export function implemented(): number { return 1; } // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------------- local.ts:55:36
+Error --------------------------------------------------------------------------------------------------- local.ts:49:36
 
 Cannot assign `1` to `badTypeItem` because `1` [1] is incompatible with `Local` [2]. [incompatible-type]
 
-   local.ts:55:36
-   55| const badTypeItem: TypeOnly.Item = 1; // ERROR
+   local.ts:49:36
+   49| const badTypeItem: TypeOnly.Item = 1; // ERROR
                                           ^ [1]
 
 References:
-   local.ts:51:16
-   51|   type Local = string;
+   local.ts:45:16
+   45|   type Local = string;
                       ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- local.ts:56:30
+Error --------------------------------------------------------------------------------------------------- local.ts:50:30
 
 Cannot get `TypeOnly.Local` because property `Local` is missing in `{}` [1]. [prop-missing]
 
-   local.ts:56:30
-   56| type BadTypeLocal = TypeOnly.Local; // ERROR
+   local.ts:50:30
+   50| type BadTypeLocal = TypeOnly.Local; // ERROR
                                     ^^^^^
 
 References:
-   local.ts:50:19
-   50| declare namespace TypeOnly {
+   local.ts:44:19
+   44| declare namespace TypeOnly {
                          ^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- local.ts:57:1
+Error ---------------------------------------------------------------------------------------------------- local.ts:51:1
 
 Cannot use type-only namespace `TypeOnly` [1] as a value. Type-only namespaces are erased and don't exist at runtime.
 [type-as-value]
 
-   local.ts:57:1
-   57| TypeOnly; // ERROR
+   local.ts:51:1
+   51| TypeOnly; // ERROR
        ^^^^^^^^
 
 References:
-   local.ts:50:19
-   50| declare namespace TypeOnly {
+   local.ts:44:19
+   44| declare namespace TypeOnly {
                          ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- local.ts:73:13
+Error --------------------------------------------------------------------------------------------------- local.ts:67:13
 
 Cannot get `LocalMerged.privVal` because property `privVal` is missing in
 `{readonly val1: number, readonly val2: string}` [1]. [prop-missing]
 
-   local.ts:73:13
-   73| LocalMerged.privVal; // ERROR
+   local.ts:67:13
+   67| LocalMerged.privVal; // ERROR
                    ^^^^^^^
 
 References:
-   local.ts:60:19
-   60| declare namespace LocalMerged {
+   local.ts:54:19
+   54| declare namespace LocalMerged {
                          ^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- local.ts:76:27
+Error --------------------------------------------------------------------------------------------------- local.ts:70:27
 
 Cannot get `LocalMerged.PrivateInBlock2` because property `PrivateInBlock2` is missing in
 `{readonly val1: number, readonly val2: string}` [1]. [prop-missing]
 
-   local.ts:76:27
-   76| type BadLm2 = LocalMerged.PrivateInBlock2; // ERROR
+   local.ts:70:27
+   70| type BadLm2 = LocalMerged.PrivateInBlock2; // ERROR
                                  ^^^^^^^^^^^^^^^
 
 References:
-   local.ts:60:19
-   60| declare namespace LocalMerged {
+   local.ts:54:19
+   54| declare namespace LocalMerged {
                          ^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- local_invalid.ts:10:38
+
+Unexpected Initializers are not allowed in ambient contexts. [ParseError]
+
+   10|   export const initialized: number = 1; // ERROR
+                                            ^
 
 
 Error --------------------------------------------------------------------------------------------------- merged.ts:23:5
@@ -1190,4 +1180,4 @@ References:
 
 
 
-Found 82 errors
+Found 81 errors

@@ -23,22 +23,22 @@ declare const i: I;
 // annotation has an implicit `this: unknown`, which is not a valid `A`.
 a.m; // OK
 a.m satisfies () => void; // ERROR: `A` receiver is not satisfied by `unknown`
-a.m satisfies empty; // ERROR: proves type is not any
+a.m satisfies never; // ERROR: proves type is not any
 
 const {m} = a; // OK
 m satisfies () => void; // ERROR: `A` receiver is not satisfied by `unknown`
-m satisfies empty; // ERROR: proves type is not any
+m satisfies never; // ERROR: proves type is not any
 
 if (a.m) {} // OK
 
 // Extracting interface methods preserves their receiver too.
 i.m; // OK
 i.m satisfies () => void; // ERROR: `I` receiver is not satisfied by `unknown`
-i.m satisfies empty; // ERROR: proves type is not any
+i.m satisfies never; // ERROR: proves type is not any
 
 const {m: im} = i; // OK
 im satisfies () => void; // ERROR: `I` receiver is not satisfied by `unknown`
-im satisfies empty; // ERROR: proves type is not any
+im satisfies never; // ERROR: proves type is not any
 
 // The original `this` type is preserved.
 class B {
@@ -48,7 +48,7 @@ declare const b: B;
 const {self} = b; // OK
 self satisfies (this: B) => B; // OK
 self satisfies (this: string) => B; // ERROR: the receiver type is still B
-self satisfies empty; // ERROR: function type is not empty
+self satisfies never; // ERROR: function type is not empty
 
 // Calling an extracted method without its receiver is rejected.
 const f = a.m;

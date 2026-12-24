@@ -133,6 +133,14 @@ References:
                               ^^^^^^^^^^^^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ ts_syntax.ts:3:18
+
+Cannot resolve name `empty`. [cannot-resolve-name]
+
+   3| declare const x: empty;
+                       ^^^^^
+
+
 Error ------------------------------------------------------------------------------------------------- ts_syntax.ts:7:1
 
 Cannot cast `y` to `T` because `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
@@ -151,4 +159,4 @@ References:
 
 
 
-Found 9 errors
+Found 10 errors

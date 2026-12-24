@@ -37,7 +37,7 @@ export declare namespace Shadow {
   export { type Local as Item };
   export { type Later as ForwardItem, Later as ImplicitForwardItem, laterValue as forwardCall };
   type Later = boolean;
-  declare const laterValue: (s: string) => number;
+  const laterValue: (s: string) => number;
 }
 
 export declare namespace ExportEmpty {

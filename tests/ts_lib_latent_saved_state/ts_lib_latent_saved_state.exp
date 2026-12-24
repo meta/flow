@@ -632,7 +632,7 @@ Found 4 errors
 ======a newly created invalid declaration reuses saved state======
 Error ---------------------------------------------------------------------------------------- created-invalid.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -694,7 +694,7 @@ Found 5 errors
 ======cold scratch matches a newly created invalid declaration======
 Error ---------------------------------------------------------------------------------------- created-invalid.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -870,7 +870,7 @@ Found 4 errors
 ======a known global becoming invalid falls back to a scratch check======
 Error ------------------------------------------------------------------------------------------------- global.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -923,7 +923,7 @@ Found 5 errors
 ======cold scratch matches a known global becoming invalid======
 Error ------------------------------------------------------------------------------------------------- global.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -1423,7 +1423,7 @@ Found 4 errors
 ======an invalid global with a removed provider falls back to a scratch check======
 Error ------------------------------------------------------------------------------------------------- global.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -1467,7 +1467,7 @@ Found 5 errors
 ======cold scratch matches an invalid global with a removed provider======
 Error ------------------------------------------------------------------------------------------------- global.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -1619,7 +1619,7 @@ To learn more, visit flow.org/en/docs/lang/lazy-modes
 ======lazy invalid declaration reuses saved state======
 Error ---------------------------------------------------------------------------------------- created-invalid.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -1634,7 +1634,7 @@ To learn more, visit flow.org/en/docs/lang/lazy-modes
 ======cold scratch lazy matches invalid declaration======
 Error ---------------------------------------------------------------------------------------- created-invalid.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -1761,7 +1761,7 @@ To learn more, visit flow.org/en/docs/lang/lazy-modes
 ======lazy changed known global falls back to a scratch check======
 Error ------------------------------------------------------------------------------------------------- global.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^
@@ -1776,7 +1776,7 @@ To learn more, visit flow.org/en/docs/lang/lazy-modes
 ======cold scratch lazy matches changed known global======
 Error ------------------------------------------------------------------------------------------------- global.d.ts:1:26
 
-Unexpected token `;`, expected a type [ParseError]
+Unexpected Unexpected token [ParseError]
 
    1| declare var savedGlobal: ;
                                ^

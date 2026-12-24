@@ -18,14 +18,5 @@ declare global {
 
   export type ExportedFromGlobal = string; // ERROR
 
-  declare module "nested" { // ERROR
-    declare export const nestedValue: string;
-  }
-
-  const initialized: string = "value"; // ERROR
   const validGlobal: string;
-
-  declare global { // ERROR
-    const nestedGlobal: string;
-  }
 }

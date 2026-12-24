@@ -33,12 +33,8 @@ enum Recover {
 }
 Recover.C satisfies 3; // OK
 
-// A numeric member name is rejected by TypeScript (TS2452: "An enum member cannot
-// have a numeric name"), even though Flow's parser accepts a string-literal
-// member name. Matching tsc, non-canonical forms (`"1e3"`, `"01"`) and
-// `NaN`/`Infinity` are NOT numeric names, so only `"1"` errors below.
+// Non-canonical numeric forms (`"1e3"`, `"01"`) and `NaN`/`Infinity` are NOT numeric names.
 enum Numeric {
-  "1" = 5, // ERROR: numeric name
   foo = 6, // ok: identifier name
   "1e3" = 7, // ok: not a canonical numeric name
 }

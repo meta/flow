@@ -40,12 +40,6 @@ declare namespace Missing {
   export { unknownValue as call, type UnknownType as Item }; // ERROR
 }
 
-// Ambient namespace members cannot have initializers or implementations.
-declare namespace Invalid {
-  export const initialized: number = 1; // ERROR
-  export function implemented(): number { return 1; } // ERROR
-}
-
 // A namespace with only type exports supports qualified types without a runtime value.
 declare namespace TypeOnly {
   type Local = string;

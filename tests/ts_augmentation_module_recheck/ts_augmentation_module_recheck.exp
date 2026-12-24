@@ -174,24 +174,16 @@ Found 1 error
 No errors!
 
 === 11. Unsaved check-contents adding declare module matches on-disk checking ===
-Error ----------------------------------------------------------------------------------------------------- other.ts:3:3
+Error ---------------------------------------------------------------------------------------------------- other.ts:3:23
 
-Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+Unexpected Initializers are not allowed in ambient contexts. [ParseError]
 
    3|   const bad: string = 1;
-        ^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- other.ts:5:16
-
-Cannot resolve name `Missing`. [cannot-resolve-name]
-
-   5|     fromOther: Missing;
-                     ^^^^^^^
+                            ^
 
 
 
-Found 2 errors
+Found 1 error
 
 === 12. Edit the target (reinit) ===
 Error ------------------------------------------------------------------------------------------------ consumer.ts:14:38

@@ -2,6 +2,7 @@
 lib/
 
 [options]
+experimental.oxc_parser=true
 all=true
 experimental.typescript_library_definition_support=true
 module.file_ext=.js

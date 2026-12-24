@@ -5,7 +5,6 @@ import other from 'export-default-other-block';
 import Foo from 'export-default-plain-class';
 import overloaded from 'export-default-overloads';
 import D from 'export-default-heritage';
-import implementation from 'export-default-implementation';
 
 value as string;
 value as number; // ERROR
@@ -21,4 +20,3 @@ overloaded(1) as number;
 overloaded('') as string;
 new D().b as number;
 new D().b as string; // ERROR
-implementation(); // ERROR

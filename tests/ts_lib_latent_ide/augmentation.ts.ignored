@@ -1,5 +1,5 @@
 export {};
 
 declare global {
-  declare const IdeGlobal: string;
+  const IdeGlobal: string;
 }

@@ -10,7 +10,7 @@ export {};
 import * as console from 'node:console';
 import {DepPayload} from './dep';
 
-const localValOnly: 'val-tok' = 'val-tok';
+const localValOnly = 'val-tok';
 type globalFnWithNs = never;
 const globalFnWithIface = 'local';
 

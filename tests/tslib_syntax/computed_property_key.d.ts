@@ -34,9 +34,9 @@ export type Mixed = {
 export declare const METHOD_KEY: "myMethod";
 export type WithOptionalMethod = {[METHOD_KEY]?(x: number): void};
 
-// Computed property with spread
+// Computed property with intersection
 export declare const SPREAD_KEY: "spreadProp";
-export type WithSpread = {[SPREAD_KEY]: number, ...WithStrKey};
+export type WithSpread = {[SPREAD_KEY]: number} & WithStrKey;
 
 // Computed method in declare class (proto member)
 export declare const PROTO_KEY: "protoMethod";

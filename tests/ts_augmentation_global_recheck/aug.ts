@@ -19,7 +19,7 @@ declare global {
     customEvent: Event;
     unannotatedMethod();
   }
-  declare enum GlobalNumEnum {
+  enum GlobalNumEnum {
     A = 1,
     B = 2,
   }

@@ -1,13 +1,9 @@
 Error -------------------------------------------------------------------------------------------------- ambient.ts:11:3
 
-Cannot use nested declare global statements with in `declare module`. The statement will be ignored.
-[unsupported-syntax]
+Unexpected A 'declare' modifier cannot be used in an already ambient context. [ParseError]
 
-         v------------------------
    11|   declare global { // ERROR
-   12|     const ambientGlobal: string;
-   13|   }
-         ^
+         ^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------------- augment.ts:19:3
@@ -18,35 +14,12 @@ Cannot use export declaration statements within `declare global`. The statement 
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error -------------------------------------------------------------------------------------------------- augment.ts:21:3
+Error ------------------------------------------------------------------------------------------ augment_invalid.ts:11:3
 
-Cannot use string-named module declaration statements within `declare global`. The statement will be ignored.
-[unsupported-syntax]
+Unexpected A 'declare' modifier cannot be used in an already ambient context. [ParseError]
 
-         v---------------------------------
-   21|   declare module "nested" { // ERROR
-   22|     declare export const nestedValue: string;
-   23|   }
-         ^
-
-
-Error -------------------------------------------------------------------------------------------------- augment.ts:25:3
-
-Cannot use variable declaration statements within `declare global`. The statement will be ignored. [unsupported-syntax]
-
-   25|   const initialized: string = "value"; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------------- augment.ts:28:3
-
-Cannot use nested declare global statements within `declare global`. The statement will be ignored. [unsupported-syntax]
-
-         v------------------------
-   28|   declare global { // ERROR
-   29|     const nestedGlobal: string;
-   30|   }
-         ^
+   11|   declare module "nested" { // ERROR
+         ^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------------- consumer.js:2:1
@@ -89,13 +62,5 @@ Cannot resolve name `ambientGlobal`. [cannot-resolve-name]
       ^^^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ javascript.js:4:9
 
-Declaration without `declare` is not enabled. [unsupported-syntax]
-
-   4|   const javascriptGlobal: string; // ERROR
-              ^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-
-Found 11 errors
+Found 8 errors

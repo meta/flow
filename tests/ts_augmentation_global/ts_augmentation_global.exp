@@ -363,9 +363,9 @@ Cannot assign `localValOnlyCopy` to `bad22` because `"val-tok"` [1] is incompati
                               ^^^^^^^^^^^^^^^^
 
 References:
-   web_console.d.ts:13:21
-    13| const localValOnly: 'val-tok' = 'val-tok';
-                            ^^^^^^^^^ [1]
+   web_console.d.ts:13:22
+    13| const localValOnly = 'val-tok';
+                             ^^^^^^^^^ [1]
    consumer.ts:122:14
    122| const bad22: number = localValOnlyCopy; // error: 'val-tok' ~> number
                      ^^^^^^ [2]

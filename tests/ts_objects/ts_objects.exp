@@ -394,7 +394,7 @@ with `number` [2]. [incompatible-type]
 References:
    index_signature_relations.ts:59:26
    59| declare const callable: {(): void, [k: `a${string}`]: number};
-                                ^^^^^^^^ [1]
+                                ^^^^^^^^^ [1]
    index_signature_relations.ts:60:34
    60| callable satisfies {[k: string]: number}; // ERROR: no index signature applies to `string`
                                         ^^^^^^ [2]
@@ -755,13 +755,13 @@ References:
              ^^^^^^^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------ object_slice_consumer.js:27:1
+Error ------------------------------------------------------------------------------------ object_slice_consumer.js:26:1
 
 Cannot cast `superAccumulatedValue` to `FlowWideValue` because property `value` is missing in `{}` [1] but exists in
 `FlowWideValue` [2]. [incompatible-type]
 
-   object_slice_consumer.js:27:1
-     27| superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface omits inherited properties
+   object_slice_consumer.js:26:1
+     26| superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface omits inherited properties
          ^^^^^^^^^^^^^^^^^^^^^
 
 References:
@@ -773,14 +773,14 @@ References:
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------ object_slice_consumer.js:40:1
+Error ------------------------------------------------------------------------------------ object_slice_consumer.js:37:1
 
 Cannot cast `flowTypeSpreadOfFlow` to `FlowWideValue` because property `extra` is extra in
 `{extra: string, value: FlowDog}` [1] but missing in `FlowWideValue` [2]. Exact objects do not accept extra props.
 [incompatible-type]
 
-   object_slice_consumer.js:40:1
-   40| flowTypeSpreadOfFlow as FlowWideValue; // ERROR: Flow type-spread target and operand
+   object_slice_consumer.js:37:1
+   37| flowTypeSpreadOfFlow as FlowWideValue; // ERROR: Flow type-spread target and operand
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
@@ -792,13 +792,13 @@ References:
                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------ object_slice_consumer.js:41:1
+Error ------------------------------------------------------------------------------------ object_slice_consumer.js:38:1
 
 Cannot cast `flowValueSpreadOfFlow` to `FlowWideValue` because property `extra` is extra in object literal [1] but
 missing in `FlowWideValue` [2]. Exact objects do not accept extra props. [incompatible-type]
 
-   object_slice_consumer.js:41:1
-   41| flowValueSpreadOfFlow as FlowWideValue; // ERROR: Flow value-spread target and operand
+   object_slice_consumer.js:38:1
+   38| flowValueSpreadOfFlow as FlowWideValue; // ERROR: Flow value-spread target and operand
        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
