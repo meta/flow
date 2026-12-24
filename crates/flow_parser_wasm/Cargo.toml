@@ -16,7 +16,7 @@ quote = "1.0.47"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 syn = { version = "3.0.10", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 
 [dev-dependencies]
 buck-resources = "1"

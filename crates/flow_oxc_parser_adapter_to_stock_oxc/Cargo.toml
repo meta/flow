@@ -17,7 +17,7 @@ oxc_ast_visit = "0.164.0"
 oxc_span = "0.164.0"
 oxc_str = "0.164.0"
 oxc_syntax = { version = "0.164.0", features = ["to_js_string"] }
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 
 [dev-dependencies]
 flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }
