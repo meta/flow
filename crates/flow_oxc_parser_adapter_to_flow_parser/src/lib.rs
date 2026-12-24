@@ -448,11 +448,17 @@ fn parse_with_file_opt(
         .as_ref()
         .is_some_and(|opts| opts.allow_return_outside_function);
     let explicit_ambient = parse_options.as_ref().is_some_and(|opts| opts.ambient);
+    let flow_declaration_file = source_type.is_flow()
+        && (explicit_ambient
+            || file_name
+                .as_ref()
+                .is_some_and(|fk| fk.as_str().ends_with(".flow")));
     let module_ref_prefix = parse_options.and_then(|opts| opts.module_ref_prefix);
     let oxc_options = OxcParseOptions {
         preserve_parens: false,
         allow_return_outside_function,
         flow_comment_syntax: comment_mode,
+        flow_declaration_file,
         ..OxcParseOptions::default()
     };
     let allocator = Allocator::default();
@@ -465,7 +471,7 @@ fn parse_with_file_opt(
         &ret.program,
         &ret.diagnostics,
         module_ref_prefix,
-        explicit_ambient,
+        explicit_ambient || flow_declaration_file,
     )
 }
 

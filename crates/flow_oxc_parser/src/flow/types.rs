@@ -384,6 +384,8 @@ mod tests {
             "type C = {[K in keyof O]: T};",
             "type D = {readonly [K in keyof O]?: T,};",
             "type E = {writeonly [K in keyof O]: T,};",
+            "type EPlus = {+writeonly [K in keyof O]: T,};",
+            "type EMinus = {-writeonly [K in keyof O]: T,};",
             "type F = {+readonly [K in keyof O]: T,};",
             "type G = {-readonly [K in keyof O]: T,};",
             "type H = {\n  [K in keyof O]: T, // comment\n};",

@@ -263,7 +263,10 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         let upper = self.eat(Kind::Extends).then(|| self.parse_ts_type());
         let legacy_upper = (lower.is_none() && upper.is_none() && self.eat(Kind::Colon))
             .then(|| self.parse_ts_type());
-        let implementation = (!declare).then(|| {
+        let implementation = (!declare
+            && (!(self.ctx.has_ambient() || self.options.flow_declaration_file)
+                || self.at(Kind::Eq)))
+        .then(|| {
             self.expect(Kind::Eq);
             self.parse_ts_type()
         });

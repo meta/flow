@@ -40,7 +40,10 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             );
             let params = FlowComponentParameters::boxed(p.end_span(start), items, rest, p);
             let renders = p.parse_flow_renders_annotation();
-            let body = if declare {
+            let ambient = declare
+                || ((p.ctx.has_ambient() || p.options.flow_declaration_file)
+                    && !p.at(Kind::LCurly));
+            let body = if ambient {
                 p.asi();
                 None
             } else {
@@ -69,7 +72,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         debug_assert!(self.source_type.is_flow() && self.cur_src() == "hook");
         self.bump_any();
         let id = self.parse_binding_identifier();
-        if declare {
+        if declare || self.ctx.has_ambient() {
             let signature = self.parse_flow_hook_signature(self.cur_start(), Kind::Colon);
             self.asi();
             return Declaration::FlowDeclareFunction(FlowDeclareFunction::boxed(
@@ -89,9 +92,6 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             FormalParameterKind::FormalParameter,
             &Modifiers::empty(),
         );
-        if hook.body.is_none() {
-            self.error(diagnostics::expect_function_body(hook.span));
-        }
         hook.r#type = FunctionType::FlowHookDeclaration;
         Declaration::FunctionDeclaration(hook)
     }

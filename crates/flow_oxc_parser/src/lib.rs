@@ -336,6 +336,13 @@ pub struct ParseOptions {
     ///
     /// Default: [`FlowCommentSyntaxMode::IgnoreAll`]
     pub flow_comment_syntax: FlowCommentSyntaxMode,
+
+    /// Treat a Flow file as a `.js.flow` declaration file where ambient forms
+    /// (bodyless `component`/`opaque type`, uninitialized annotated `const`) are
+    /// allowed alongside regular declarations.
+    ///
+    /// Default: `false`
+    pub flow_declaration_file: bool,
 }
 
 impl Default for ParseOptions {
@@ -349,6 +356,7 @@ impl Default for ParseOptions {
             enable_ident_hashes: true,
             build_module_record: false,
             flow_comment_syntax: FlowCommentSyntaxMode::IgnoreAll,
+            flow_declaration_file: false,
         }
     }
 }

@@ -1688,7 +1688,7 @@ impl<'a> Converter<'a> {
             },
             |t| self.convert_type(t),
         );
-        let readonly_loc_after = |start_offset: u32, skip_sign: bool| -> Loc {
+        let keyword_loc_after = |start_offset: u32, skip_sign: bool, keyword: &str| -> Loc {
             let rest = source.get(start_offset as usize..).unwrap_or("");
             let after_sign = if skip_sign {
                 rest.strip_prefix(['+', '-']).unwrap_or(rest)
@@ -1697,35 +1697,59 @@ impl<'a> Converter<'a> {
             };
             let after_ws = skip_ws_and_comments(after_sign);
             let kw_start = start_offset + (rest.len() - after_ws.len()) as u32;
-            let kw_len = if after_ws.starts_with("readonly") {
-                "readonly".len() as u32
+            let kw_len = if after_ws.starts_with(keyword) {
+                keyword.len() as u32
             } else {
                 0
             };
             self.spans.loc(Span::new(kw_start, kw_start + kw_len))
         };
         let (variance, variance_op) = if mapped.writeonly {
-            let (kind, kw_len) = if after_open.starts_with("writeonly") {
-                (ast::VarianceKind::Writeonly, "writeonly".len() as u32)
-            } else if after_open.starts_with('-') {
-                (ast::VarianceKind::Minus, 1)
+            if let Some(after_sign) = after_open.strip_prefix('+')
+                && skip_ws_and_comments(after_sign).starts_with("writeonly")
+            {
+                (
+                    Some(ast::Variance {
+                        loc: keyword_loc_after(prop_start, true, "writeonly"),
+                        kind: ast::VarianceKind::Writeonly,
+                        comments: None,
+                    }),
+                    Some(types::object::MappedTypeVarianceOp::Add),
+                )
+            } else if let Some(after_sign) = after_open.strip_prefix('-')
+                && skip_ws_and_comments(after_sign).starts_with("writeonly")
+            {
+                (
+                    Some(ast::Variance {
+                        loc: keyword_loc_after(prop_start, true, "writeonly"),
+                        kind: ast::VarianceKind::Writeonly,
+                        comments: None,
+                    }),
+                    Some(types::object::MappedTypeVarianceOp::Remove),
+                )
             } else {
-                (ast::VarianceKind::Writeonly, 0)
-            };
-            (
-                Some(ast::Variance {
-                    loc: self.spans.loc(Span::new(prop_start, prop_start + kw_len)),
-                    kind,
-                    comments: None,
-                }),
-                None,
-            )
+                let (kind, kw_len) = if after_open.starts_with("writeonly") {
+                    (ast::VarianceKind::Writeonly, "writeonly".len() as u32)
+                } else if after_open.starts_with('-') {
+                    (ast::VarianceKind::Minus, 1)
+                } else {
+                    (ast::VarianceKind::Writeonly, 0)
+                };
+                (
+                    Some(ast::Variance {
+                        loc: self.spans.loc(Span::new(prop_start, prop_start + kw_len)),
+                        kind,
+                        comments: None,
+                    }),
+                    None,
+                )
+            }
         } else {
             match mapped.readonly {
                 None => (None, None),
                 Some(oxc::TSMappedTypeModifierOperator::True) => (
                     Some(ast::Variance {
-                        loc: readonly_loc_after(prop_start, false),
+                        loc: keyword_loc_after(prop_start, false, "readonly"),
                         kind: ast::VarianceKind::Readonly,
                         comments: None,
                     }),
@@ -1733,7 +1757,7 @@ impl<'a> Converter<'a> {
                 ),
                 Some(oxc::TSMappedTypeModifierOperator::Plus) => (
                     Some(ast::Variance {
-                        loc: readonly_loc_after(prop_start, true),
+                        loc: keyword_loc_after(prop_start, true, "readonly"),
                         kind: ast::VarianceKind::Readonly,
                         comments: None,
                     }),
@@ -1741,7 +1765,7 @@ impl<'a> Converter<'a> {
                 ),
                 Some(oxc::TSMappedTypeModifierOperator::Minus) => (
                     Some(ast::Variance {
-                        loc: readonly_loc_after(prop_start, true),
+                        loc: keyword_loc_after(prop_start, true, "readonly"),
                         kind: ast::VarianceKind::Readonly,
                         comments: None,
                     }),
@@ -2045,6 +2069,30 @@ mod tests {
             parse_flow_type_alias("type M<T> = { readonly [K in keyof T]?: T[K] };").deref(),
             types::TypeInner::Object { .. }
         ));
+        for (src, expected_op) in [
+            (
+                "type W<T> = { +writeonly [K in keyof T]: T[K] };",
+                Some(types::object::MappedTypeVarianceOp::Add),
+            ),
+            (
+                "type RW<T> = { -writeonly [K in keyof T]: number };",
+                Some(types::object::MappedTypeVarianceOp::Remove),
+            ),
+        ] {
+            let ty = parse_flow_type_alias(src);
+            if let types::TypeInner::Object { inner, .. } = ty.deref()
+                && let types::object::Property::MappedType(m) = &inner.properties[0]
+            {
+                assert_eq!(m.variance_op, expected_op, "{src}");
+                assert_eq!(
+                    m.variance.as_ref().map(|v| v.kind.clone()),
+                    Some(ast::VarianceKind::Writeonly),
+                    "{src}"
+                );
+            } else {
+                panic!("expected MappedType for {src}");
+            }
+        }
         assert!(matches!(
             parse_flow_type_alias("type I<T, K> = T?.[K];").deref(),
             types::TypeInner::OptionalIndexedAccess { .. }

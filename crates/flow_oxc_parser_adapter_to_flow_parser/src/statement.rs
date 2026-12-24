@@ -965,7 +965,7 @@ impl<'a> Converter<'a> {
             legacy_upper_bound: op.legacy_upper_bound.as_ref().map(|t| self.convert_type(t)),
             comments: self.comments_for(op.span),
         });
-        if op.declare {
+        if op.declare || op.impl_type.is_none() {
             stmt::Statement::new(stmt::StatementInner::DeclareOpaqueType { loc, inner: opaque })
         } else {
             stmt::Statement::new(stmt::StatementInner::OpaqueType { loc, inner: opaque })
@@ -2406,5 +2406,38 @@ declare module Foo {
         } else {
             panic!("expected RecordDeclaration for Bad");
         }
+
+        // 9. Ambient component/hook/opaque in declare namespace and hook overload signatures
+        let amb_prog = parse_flow(
+            "declare namespace NS {\n\
+               component Card(title: string);\n\
+               hook useCard(id: string): number;\n\
+               opaque type Token;\n\
+             }\n\
+             hook useH(x: number): string;\n\
+             hook useH(x: unknown): unknown { return x; }\n",
+        );
+        if let stmt::StatementInner::DeclareNamespace { inner: ns, .. } =
+            amb_prog.statements[0].deref()
+        {
+            assert!(matches!(
+                ns.body.1.body[0].deref(),
+                stmt::StatementInner::DeclareComponent { .. }
+            ));
+            assert!(matches!(
+                ns.body.1.body[1].deref(),
+                stmt::StatementInner::DeclareFunction { .. }
+            ));
+            assert!(matches!(
+                ns.body.1.body[2].deref(),
+                stmt::StatementInner::DeclareOpaqueType { .. }
+            ));
+        } else {
+            panic!("expected DeclareNamespace");
+        }
+        assert!(matches!(
+            amb_prog.statements[1].deref(),
+            stmt::StatementInner::DeclareFunction { inner, .. } if inner.implicit_declare
+        ));
     }
 }

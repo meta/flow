@@ -702,7 +702,13 @@ impl<'a, C: Config> ParserImpl<'a, C> {
 
     fn is_start_of_mapped_type(&mut self) -> bool {
         match self.cur_kind() {
-            Kind::Plus | Kind::Minus => self.lexer.peek_token().kind() == Kind::Readonly,
+            Kind::Plus | Kind::Minus => {
+                let next = self.lexer.peek_token();
+                next.kind() == Kind::Readonly
+                    || (self.source_type.is_flow()
+                        && next.kind() == Kind::Ident
+                        && next.span().source_text(self.source_text) == "writeonly")
+            }
             Kind::Readonly => {
                 let checkpoint = self.lexer.checkpoint();
                 let is_mapped = self.lexer.next_token().kind() == Kind::LBrack
@@ -742,15 +748,25 @@ impl<'a, C: Config> ParserImpl<'a, C> {
 
     fn parse_mapped_type(&mut self, start: u32) -> TSType<'a> {
         let mut readonly = None;
-        let writeonly = self.at_flow_writeonly();
+        let mut writeonly = self.at_flow_writeonly();
         if writeonly {
             self.bump_any();
         } else if self.eat(Kind::Readonly) {
             readonly = Some(TSMappedTypeModifierOperator::True);
-        } else if self.eat(Kind::Plus) && self.eat(Kind::Readonly) {
-            readonly = Some(TSMappedTypeModifierOperator::Plus);
-        } else if self.eat(Kind::Minus) && self.eat(Kind::Readonly) {
-            readonly = Some(TSMappedTypeModifierOperator::Minus);
+        } else if self.eat(Kind::Plus) {
+            if self.at_flow_writeonly() {
+                self.bump_any();
+                writeonly = true;
+            } else if self.eat(Kind::Readonly) {
+                readonly = Some(TSMappedTypeModifierOperator::Plus);
+            }
+        } else if self.eat(Kind::Minus) {
+            if self.at_flow_writeonly() {
+                self.bump_any();
+                writeonly = true;
+            } else if self.eat(Kind::Readonly) {
+                readonly = Some(TSMappedTypeModifierOperator::Minus);
+            }
         }
 
         self.expect(Kind::LBrack);
