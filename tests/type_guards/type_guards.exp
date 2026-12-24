@@ -1034,6 +1034,23 @@ References:
                ^^^^^ [3]
 
 
+Error -------------------------------------------------------------------------------------------- consistency.js:238:56
+
+Cannot use type guard parameter `x`, because `x` [1] is reassigned in [2]. [function-predicate]
+
+   consistency.js:238:56
+   238| function havoc_error_in_return_expression(x: unknown): x is B { // error 'x' is havoced
+                                                               ^
+
+References:
+   consistency.js:238:43
+   238| function havoc_error_in_return_expression(x: unknown): x is B { // error 'x' is havoced
+                                                  ^ [1]
+   consistency.js:243:10
+   243|   return y() && x instanceof B;
+                 ^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------- disjoint_properties.js:10:5
 
 Cannot cast `x` to `B` because property `b` is missing in `A` [1] but exists in `B` [2]. [incompatible-type]
@@ -6665,4 +6682,4 @@ References:
 
 
 
-Found 356 errors
+Found 357 errors

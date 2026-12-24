@@ -234,3 +234,11 @@ function nested_function_returns(x: unknown): x is number {
   const g = () => 2; // okay: belongs to the nested function
   return typeof x === 'number';
 }
+
+function havoc_error_in_return_expression(x: unknown): x is B { // error 'x' is havoced
+  const y = () => {
+    x = 1;
+    return true;
+  };
+  return y() && x instanceof B;
+}

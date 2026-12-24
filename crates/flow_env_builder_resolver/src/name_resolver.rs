@@ -4922,11 +4922,12 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         }
         let guard_param_loc = tg_info.loc.dupe();
         let name = &tg_info.name;
-        let havoced = tg_info.havoced.borrow();
         let inferred = tg_info.inferred;
 
         self.push_refinement_scope(RefinementMaps::empty());
         self.expression_refinement(ret_expr)?;
+        // Visiting the expression can add to this set.
+        let havoced = tg_info.havoced.borrow();
         let positive_read = self.synthesize_read(name);
         if !inferred || self.is_refining_read(&positive_read) {
             self.negate_new_refinements();
