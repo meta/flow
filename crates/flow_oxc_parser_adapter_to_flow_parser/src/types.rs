@@ -1257,13 +1257,19 @@ impl<'a> Converter<'a> {
         &self,
         r: &oxc::FlowRendersType<'_>,
     ) -> types::Renders<Loc, Loc> {
-        let variant = match r.operator {
-            oxc::FlowRendersOperator::Normal => types::RendersVariant::Normal,
-            oxc::FlowRendersOperator::Maybe => types::RendersVariant::Maybe,
-            oxc::FlowRendersOperator::Star => types::RendersVariant::Star,
+        let (variant, op_len) = match r.operator {
+            oxc::FlowRendersOperator::Normal => {
+                (types::RendersVariant::Normal, "renders".len() as u32)
+            }
+            oxc::FlowRendersOperator::Maybe => {
+                (types::RendersVariant::Maybe, "renders?".len() as u32)
+            }
+            oxc::FlowRendersOperator::Star => {
+                (types::RendersVariant::Star, "renders*".len() as u32)
+            }
         };
         types::Renders {
-            operator_loc: self.spans.point_loc(r.span.start),
+            operator_loc: self.spans.loc(Span::sized(r.span.start, op_len)),
             argument: self.convert_type(&r.type_annotation),
             comments: None,
             variant,

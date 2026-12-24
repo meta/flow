@@ -45,7 +45,18 @@ impl<'a> Converter<'a> {
                 comments: None,
             }
         });
-        let implements = self.convert_class_implements(&cls.implements);
+        let impl_search_start = cls
+            .heritage
+            .as_ref()
+            .map(|h| {
+                h.type_arguments
+                    .as_deref()
+                    .map_or(h.expression.span().end, |a| a.span.end)
+            })
+            .or_else(|| cls.type_parameters.as_deref().map(|tp| tp.span.end))
+            .or_else(|| cls.id.as_ref().map(|id| id.span.end))
+            .unwrap_or(cls.span.start);
+        let implements = self.convert_class_implements(&cls.implements, impl_search_start);
         let body = class::Body {
             loc: self.spans.loc(cls.body.span),
             body: cls
@@ -78,11 +89,19 @@ impl<'a> Converter<'a> {
     pub fn convert_class_implements(
         &self,
         implements: &[oxc::TSClassImplements<'_>],
+        search_start: u32,
     ) -> Option<class::Implements<Loc, Loc>> {
         if implements.is_empty() {
             return None;
         }
         let first_start = implements.first().map_or(0, |i| i.span.start);
+        let impl_start = crate::span::find_keyword(
+            self.spans.source_text(),
+            search_start,
+            first_start,
+            "implements",
+        )
+        .map_or(first_start, |s| s.start);
         let last_end = implements.last().map_or(first_start, |i| i.span.end);
         let interfaces = implements
             .iter()
@@ -98,7 +117,7 @@ impl<'a> Converter<'a> {
         Some(class::Implements {
             loc: self
                 .spans
-                .loc(flow_oxc_span::Span::new(first_start, last_end)),
+                .loc(flow_oxc_span::Span::new(impl_start, last_end)),
             interfaces,
             comments: None,
         })

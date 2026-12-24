@@ -540,14 +540,13 @@ impl<'a> Converter<'a> {
             .type_parameters
             .as_deref()
             .map(|tp| self.convert_type_params(tp));
-        let implements = self.convert_class_implements(&c.implements);
-
         let after_header = c
             .type_parameters
             .as_deref()
             .map(|tp| tp.span.end)
             .or_else(|| c.id.as_ref().map(|id| id.span.end))
             .unwrap_or(c.span.start);
+        let implements = self.convert_class_implements(&c.implements, after_header);
         let before_body = c
             .implements
             .first()
@@ -728,7 +727,19 @@ impl<'a> Converter<'a> {
                 ),
                 extends,
                 mixins: Arc::from([]),
-                implements: self.convert_class_implements(&c.implements),
+                implements: self.convert_class_implements(
+                    &c.implements,
+                    c.heritage
+                        .as_ref()
+                        .map(|h| {
+                            h.type_arguments
+                                .as_deref()
+                                .map_or(h.expression.span().end, |a| a.span.end)
+                        })
+                        .or_else(|| c.type_parameters.as_deref().map(|tp| tp.span.end))
+                        .or_else(|| c.id.as_ref().map(|id| id.span.end))
+                        .unwrap_or(c.span.start),
+                ),
                 abstract_: c.r#abstract,
                 comments: self.comments_for(c.span),
             }),
@@ -1212,7 +1223,15 @@ impl<'a> Converter<'a> {
                     .iter()
                     .map(|m| self.convert_interface_heritage(m))
                     .collect(),
-                implements: self.convert_class_implements(&dc.implements),
+                implements: self.convert_class_implements(
+                    &dc.implements,
+                    dc.mixins
+                        .last()
+                        .map(|m| m.span.end)
+                        .or_else(|| dc.extends.as_ref().map(|e| e.span().end))
+                        .or_else(|| dc.type_parameters.as_deref().map(|tp| tp.span.end))
+                        .unwrap_or(dc.id.span.end),
+                ),
                 abstract_: dc.r#abstract,
                 comments: self.comments_for(dc.span),
             }),
