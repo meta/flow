@@ -484,9 +484,10 @@ impl<'a> Converter<'a> {
                 .type_parameters
                 .as_deref()
                 .map_or(f.params.span.start, |tp| tp.span.start);
-            let fn_loc = self
-                .spans
-                .loc(Span::new(fn_start, f.span.end.max(fn_start)));
+            let fn_end = crate::span::trim_trailing_semicolon(self.spans.source_text(), f.span)
+                .end
+                .max(fn_start);
+            let fn_loc = self.spans.loc(Span::new(fn_start, fn_end));
             return stmt::Statement::new(stmt::StatementInner::DeclareFunction {
                 loc,
                 inner: Arc::new(stmt::DeclareFunction {
@@ -894,23 +895,9 @@ impl<'a> Converter<'a> {
                     },
                 ))
             }
-            oxc::ClassElement::TSIndexSignature(idx) => {
-                let loc = self.spans.loc(idx.span);
-                let variance = self.make_variance(idx.span.start, idx.readonly, false);
-                Some(types::object::Property::Indexer(types::object::Indexer {
-                    loc,
-                    id: Some(literal::make_identifier(
-                        self.spans.loc(idx.parameter.span),
-                        idx.parameter.name.as_str(),
-                    )),
-                    key: self.convert_type(&idx.parameter.type_annotation.type_annotation),
-                    value: self.convert_type(&idx.type_annotation.type_annotation),
-                    static_: idx.r#static,
-                    variance,
-                    optional: false,
-                    comments: None,
-                }))
-            }
+            oxc::ClassElement::TSIndexSignature(idx) => Some(types::object::Property::Indexer(
+                self.convert_ts_index_signature(idx),
+            )),
             oxc::ClassElement::FlowObjectTypeIndexer(idx) => Some(
                 types::object::Property::Indexer(self.convert_flow_indexer(idx)),
             ),

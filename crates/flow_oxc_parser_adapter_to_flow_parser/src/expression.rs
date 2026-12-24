@@ -592,15 +592,23 @@ impl<'a> Converter<'a> {
                     Some(e) => self.convert_expression(e),
                     None => literal::make_null_literal_expr(self.spans.loc(other.span())),
                 };
-                let lbrack_start = crate::span::find_token_byte(
-                    self.spans.source_text(),
-                    leading_start,
-                    other.span().start,
-                    b'[',
-                )
-                .unwrap_or(leading_start);
+                let source = self.spans.source_text();
+                let lbrack_start =
+                    crate::span::find_token_byte(source, leading_start, other.span().start, b'[')
+                        .unwrap_or(leading_start);
+                let mut after_expr = crate::span::skip_ws_and_comments(source, other.span().end);
+                while source.as_bytes().get(after_expr as usize) == Some(&b')') {
+                    after_expr = crate::span::skip_ws_and_comments(source, after_expr + 1);
+                }
+                let computed_span = if source.as_bytes().get(after_expr as usize) == Some(&b']')
+                    && source.as_bytes().get(lbrack_start as usize) == Some(&b'[')
+                {
+                    flow_oxc_span::Span::new(lbrack_start, after_expr + 1)
+                } else {
+                    other.span()
+                };
                 expr::object::Key::Computed(ast::ComputedKey {
-                    loc: self.spans.loc(other.span()),
+                    loc: self.spans.loc(computed_span),
                     expression: e,
                     comments: self.leading_comments_for(lbrack_start),
                 })

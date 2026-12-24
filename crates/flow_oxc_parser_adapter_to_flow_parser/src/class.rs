@@ -134,21 +134,7 @@ impl<'a> Converter<'a> {
             oxc::ClassElement::PropertyDefinition(p) => self.convert_property_definition(p),
             oxc::ClassElement::AccessorProperty(a) => self.convert_accessor_property(a),
             oxc::ClassElement::TSIndexSignature(idx) => {
-                let loc = self.spans.loc(idx.span);
-                let variance = self.make_variance(idx.span.start, idx.readonly, false);
-                class::BodyElement::IndexSignature(types::object::Indexer {
-                    loc,
-                    id: Some(literal::make_identifier(
-                        self.spans.loc(idx.parameter.span),
-                        idx.parameter.name.as_str(),
-                    )),
-                    key: self.convert_type(&idx.parameter.type_annotation.type_annotation),
-                    value: self.convert_type(&idx.type_annotation.type_annotation),
-                    static_: idx.r#static,
-                    variance,
-                    optional: false,
-                    comments: None,
-                })
+                class::BodyElement::IndexSignature(self.convert_ts_index_signature(idx))
             }
             oxc::ClassElement::FlowObjectTypeIndexer(idx) => {
                 class::BodyElement::IndexSignature(self.convert_flow_indexer(idx))

@@ -1351,7 +1351,10 @@ impl<'a> Converter<'a> {
     ) -> types::object::Property<Loc, Loc> {
         match sig {
             oxc::TSSignature::TSPropertySignature(prop) => {
-                let loc = self.spans.loc(prop.span);
+                let loc = self.spans.loc(crate::span::trim_trailing_member_separator(
+                    self.spans.source_text(),
+                    prop.span,
+                ));
                 let variance = self.make_variance(prop.span.start, prop.readonly, false);
                 let value = types::object::PropertyValue::Init(
                     prop.type_annotation
@@ -1375,7 +1378,10 @@ impl<'a> Converter<'a> {
                 })
             }
             oxc::TSSignature::TSMethodSignature(method) => {
-                let loc = self.spans.loc(method.span);
+                let loc = self.spans.loc(crate::span::trim_trailing_member_separator(
+                    self.spans.source_text(),
+                    method.span,
+                ));
                 let fn_ty = types::Function {
                     tparams: method
                         .type_parameters
@@ -1491,24 +1497,13 @@ impl<'a> Converter<'a> {
                 })
             }
             oxc::TSSignature::TSIndexSignature(idx) => {
-                let loc = self.spans.loc(idx.span);
-                let variance = self.make_variance(idx.span.start, idx.readonly, false);
-                types::object::Property::Indexer(types::object::Indexer {
-                    loc,
-                    id: Some(literal::make_identifier(
-                        self.spans.loc(idx.parameter.span),
-                        idx.parameter.name.as_str(),
-                    )),
-                    key: self.convert_type(&idx.parameter.type_annotation.type_annotation),
-                    value: self.convert_type(&idx.type_annotation.type_annotation),
-                    static_: idx.r#static,
-                    variance,
-                    optional: false,
-                    comments: None,
-                })
+                types::object::Property::Indexer(self.convert_ts_index_signature(idx))
             }
             oxc::TSSignature::FlowObjectTypeProperty(prop) => {
-                let loc = self.spans.loc(prop.span);
+                let loc = self.spans.loc(crate::span::trim_trailing_member_separator(
+                    self.spans.source_text(),
+                    prop.span,
+                ));
                 let variance = self.make_variance(prop.span.start, prop.readonly, prop.writeonly);
                 let ts_accessibility = prop
                     .accessibility
@@ -1569,8 +1564,14 @@ impl<'a> Converter<'a> {
                 types::object::Property::Indexer(self.convert_flow_indexer(idx))
             }
             oxc::TSSignature::FlowObjectTypeCallProperty(call) => {
-                let loc = self.spans.loc(call.span);
-                let fn_loc = self.spans.loc(call.value.span);
+                let loc = self.spans.loc(crate::span::trim_trailing_member_separator(
+                    self.spans.source_text(),
+                    call.span,
+                ));
+                let fn_loc = self.spans.loc(crate::span::trim_trailing_member_separator(
+                    self.spans.source_text(),
+                    call.value.span,
+                ));
                 types::object::Property::CallProperty(types::object::CallProperty {
                     loc,
                     value: (fn_loc, self.convert_flow_function_type(&call.value)),
@@ -1589,6 +1590,31 @@ impl<'a> Converter<'a> {
                     comments: None,
                 })
             }
+        }
+    }
+
+    pub fn convert_ts_index_signature(
+        &self,
+        idx: &oxc::TSIndexSignature<'_>,
+    ) -> types::object::Indexer<Loc, Loc> {
+        let loc = self.spans.loc(crate::span::trim_trailing_member_separator(
+            self.spans.source_text(),
+            idx.span,
+        ));
+        let variance = self.make_variance(idx.span.start, idx.readonly, false);
+        let id_span = Span::sized(idx.parameter.span.start, idx.parameter.name.len() as u32);
+        types::object::Indexer {
+            loc,
+            id: Some(literal::make_identifier(
+                self.spans.loc(id_span),
+                idx.parameter.name.as_str(),
+            )),
+            key: self.convert_type(&idx.parameter.type_annotation.type_annotation),
+            value: self.convert_type(&idx.type_annotation.type_annotation),
+            static_: idx.r#static,
+            variance,
+            optional: false,
+            comments: None,
         }
     }
 
@@ -2130,6 +2156,28 @@ mod tests {
             } else {
                 panic!("expected MappedType for {src}");
             }
+        }
+        let idx_ty = parse_flow_type_alias("type T = { [key: string]: number; };");
+        if let types::TypeInner::Object { inner, .. } = idx_ty.deref()
+            && let types::object::Property::Indexer(idx) = &inner.properties[0]
+        {
+            let id = idx.id.as_ref().expect("labeled indexer id");
+            assert_eq!(id.loc.start.column, 12);
+            assert_eq!(id.loc.end.column, 15);
+            assert_eq!(idx.loc.end.column, 32);
+        } else {
+            panic!("expected labeled Indexer");
+        }
+        let computed_ty = parse_flow_type_alias("type S = { [(foo)]: number; };");
+        if let types::TypeInner::Object { inner, .. } = computed_ty.deref()
+            && let types::object::Property::NormalProperty(p) = &inner.properties[0]
+            && let ast::expression::object::Key::Computed(ck) = &p.key
+        {
+            assert_eq!(ck.loc.start.column, 11);
+            assert_eq!(ck.loc.end.column, 18);
+            assert_eq!(p.loc.end.column, 26);
+        } else {
+            panic!("expected Computed property with [...] loc");
         }
         assert!(matches!(
             parse_flow_type_alias("type I<T, K> = T?.[K];").deref(),

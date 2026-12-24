@@ -238,3 +238,16 @@ pub(crate) fn trim_trailing_semicolon(source: &str, span: Span) -> Span {
         span
     }
 }
+
+/// Strip a single trailing `;` or `,` (and any immediately preceding ASCII whitespace) from `span`.
+pub(crate) fn trim_trailing_member_separator(source: &str, span: Span) -> Span {
+    let Some(slice) = source.get(span.start as usize..span.end as usize) else {
+        return span;
+    };
+    if let Some(without_sep) = slice.strip_suffix([';', ',']) {
+        let trimmed_len = without_sep.trim_end().len() as u32;
+        Span::new(span.start, span.start + trimmed_len)
+    } else {
+        span
+    }
+}
