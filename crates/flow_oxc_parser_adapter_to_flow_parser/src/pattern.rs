@@ -520,7 +520,10 @@ impl<'a> Converter<'a> {
                 ))
             }
         };
-        let sig_end = f.body.as_deref().map_or(f.span.end, |b| b.span.start);
+        let sig_end = f
+            .return_type
+            .as_deref()
+            .map_or(f.params.span.end, |rt| rt.span.end);
         ast::function::Function {
             id: f
                 .id
@@ -564,7 +567,10 @@ impl<'a> Converter<'a> {
                 )),
             },
         };
-        let sig_end = arrow.body.span().start;
+        let sig_end = arrow
+            .return_type
+            .as_deref()
+            .map_or(arrow.params.span.end, |rt| rt.span.end);
         ast::function::Function {
             id: None,
             params: self.convert_formal_parameters(None, &arrow.params),

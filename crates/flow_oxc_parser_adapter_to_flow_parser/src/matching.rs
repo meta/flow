@@ -29,7 +29,10 @@ impl<'a> Converter<'a> {
         m: &oxc::FlowMatchExpression<'_>,
     ) -> expr::Expression<Loc, Loc> {
         let loc = self.spans.loc(m.span);
-        let keyword_loc = self.spans.point_loc(m.span.start);
+        let keyword_loc = self.spans.loc(flow_oxc_span::Span::sized(
+            m.span.start,
+            "match".len() as u32,
+        ));
         let cases = m
             .cases
             .iter()
@@ -63,7 +66,10 @@ impl<'a> Converter<'a> {
         m: &oxc::FlowMatchStatement<'_>,
     ) -> ast::statement::Statement<Loc, Loc> {
         let loc = self.spans.loc(m.span);
-        let keyword_loc = self.spans.point_loc(m.span.start);
+        let keyword_loc = self.spans.loc(flow_oxc_span::Span::sized(
+            m.span.start,
+            "match".len() as u32,
+        ));
         let cases = m
             .cases
             .iter()

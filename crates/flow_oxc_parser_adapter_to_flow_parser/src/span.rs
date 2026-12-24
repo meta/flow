@@ -199,3 +199,42 @@ pub(crate) fn starts_with_keyword(s: &str, keyword: &str) -> bool {
         .next()
         .is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '$'))
 }
+
+/// Find the span of the first occurrence of `keyword` (at identifier boundaries)
+/// within `source[start..end]`, skipping comments.
+pub(crate) fn find_keyword(source: &str, start: u32, end: u32, keyword: &str) -> Option<Span> {
+    let mut pos = skip_ws_and_comments(source, start);
+    while pos < end {
+        let rest = source.get(pos as usize..end as usize)?;
+        if starts_with_keyword(rest, keyword) {
+            return Some(Span::sized(pos, keyword.len() as u32));
+        }
+        // Advance past the current token (identifier or single char) and trailing ws/comments.
+        let mut chars = rest.chars();
+        let first = chars.next()?;
+        let step = if first.is_alphanumeric() || first == '_' || first == '$' {
+            first.len_utf8()
+                + chars
+                    .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$')
+                    .map(char::len_utf8)
+                    .sum::<usize>()
+        } else {
+            first.len_utf8()
+        };
+        pos = skip_ws_and_comments(source, pos + step as u32);
+    }
+    None
+}
+
+/// Strip a single trailing `;` (and any immediately preceding ASCII whitespace) from `span`.
+pub(crate) fn trim_trailing_semicolon(source: &str, span: Span) -> Span {
+    let Some(slice) = source.get(span.start as usize..span.end as usize) else {
+        return span;
+    };
+    if let Some(without_semi) = slice.strip_suffix(';') {
+        let trimmed_len = without_semi.trim_end().len() as u32;
+        Span::new(span.start, span.start + trimmed_len)
+    } else {
+        span
+    }
+}

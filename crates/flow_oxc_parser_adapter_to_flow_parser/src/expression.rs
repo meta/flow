@@ -192,18 +192,40 @@ impl<'a> Converter<'a> {
                 }),
             },
             oxc::Expression::CallExpression(call) => self.convert_call_expression(call, false).0,
-            oxc::Expression::NewExpression(new_expr) => expr::ExpressionInner::New {
-                loc,
-                inner: Arc::new(expr::New {
-                    callee: self.convert_expression(&new_expr.callee),
-                    targs: new_expr
-                        .type_arguments
-                        .as_deref()
-                        .map(|a| self.convert_call_type_args(a)),
-                    arguments: Some(self.convert_arg_list(new_expr.span, &new_expr.arguments)),
-                    comments: None,
-                }),
-            },
+            oxc::Expression::NewExpression(new_expr) => {
+                let args_search_start = new_expr
+                    .type_arguments
+                    .as_deref()
+                    .map_or_else(|| new_expr.callee.span().end, |a| a.span.end);
+                let lparen = crate::span::find_token_byte(
+                    self.spans.source_text(),
+                    args_search_start,
+                    new_expr.span.end,
+                    b'(',
+                );
+                let arguments = if let Some(lparen) = lparen {
+                    Some(self.convert_arg_list(
+                        flow_oxc_span::Span::new(lparen, new_expr.span.end),
+                        &new_expr.arguments,
+                    ))
+                } else if !new_expr.arguments.is_empty() {
+                    Some(self.convert_arg_list(new_expr.span, &new_expr.arguments))
+                } else {
+                    None
+                };
+                expr::ExpressionInner::New {
+                    loc,
+                    inner: Arc::new(expr::New {
+                        callee: self.convert_expression(&new_expr.callee),
+                        targs: new_expr
+                            .type_arguments
+                            .as_deref()
+                            .map(|a| self.convert_call_type_args(a)),
+                        arguments,
+                        comments: None,
+                    }),
+                }
+            }
             oxc::Expression::ChainExpression(chain) => {
                 return self.convert_chain_element(&chain.expression);
             }
@@ -684,13 +706,26 @@ impl<'a> Converter<'a> {
         let loc = self.spans.loc(call.span);
         let (callee, callee_has_optional, assert_nonnull_loc) =
             self.convert_chain_base(&call.callee, call.optional, in_chain);
+        let args_search_start = call
+            .type_arguments
+            .as_deref()
+            .map_or_else(|| call.callee.span().end, |a| a.span.end);
+        let args_span = crate::span::find_token_byte(
+            self.spans.source_text(),
+            args_search_start,
+            call.span.end,
+            b'(',
+        )
+        .map_or(call.span, |lparen| {
+            flow_oxc_span::Span::new(lparen, call.span.end)
+        });
         let call_node = expr::Call {
             callee,
             targs: call
                 .type_arguments
                 .as_deref()
                 .map(|a| self.convert_call_type_args(a)),
-            arguments: self.convert_arg_list(call.span, &call.arguments),
+            arguments: self.convert_arg_list(args_span, &call.arguments),
             comments: None,
         };
         if call.optional || callee_has_optional {

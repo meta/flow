@@ -813,7 +813,10 @@ impl<'a> Converter<'a> {
     ) -> Option<types::object::Property<Loc, Loc>> {
         match el {
             oxc::ClassElement::MethodDefinition(m) => {
-                let loc = self.spans.loc(m.span);
+                let loc = self.spans.loc(crate::span::trim_trailing_semicolon(
+                    self.spans.source_text(),
+                    m.span,
+                ));
                 let fn_loc = loc.dupe();
                 let fn_ty = self.function_to_type(&m.value);
                 let (value, is_method) = match m.kind {
@@ -1346,7 +1349,10 @@ impl<'a> Converter<'a> {
             })
         } else {
             let body = comp.body.as_deref().map(|b| self.convert_function_body(b));
-            let sig_end = comp.body.as_deref().map_or(comp.span.end, |b| b.span.start);
+            let sig_end = comp
+                .renders
+                .as_deref()
+                .map_or(comp.params.span.end, |r| r.span.end);
             stmt::Statement::new(stmt::StatementInner::ComponentDeclaration {
                 loc,
                 inner: Arc::new(stmt::ComponentDeclaration {
@@ -1900,7 +1906,16 @@ impl<'a> Converter<'a> {
         ed: &oxc::ExportDefaultDeclaration<'_>,
     ) -> stmt::Statement<Loc, Loc> {
         let loc = self.spans.loc(ed.span);
-        let default_loc = self.spans.point_loc(ed.span.start);
+        let default_loc = crate::span::find_keyword(
+            self.spans.source_text(),
+            ed.span.start,
+            ed.declaration.span().start,
+            "default",
+        )
+        .map_or_else(
+            || self.spans.point_loc(ed.span.start),
+            |sp| self.spans.loc(sp),
+        );
         let comments = self.comments_for(ed.span);
         if let oxc::ExportDefaultDeclarationKind::FlowDeclareDefaultType(ta) = &ed.declaration {
             return stmt::Statement::new(stmt::StatementInner::DeclareExportDeclaration {
@@ -2439,5 +2454,97 @@ declare module Foo {
             amb_prog.statements[1].deref(),
             stmt::StatementInner::DeclareFunction { inner, .. } if inner.implicit_declare
         ));
+
+        // 10. Adapter parity: import() qualified spans, destructuring rest param, new without parens,
+        // export default keyword span, match keyword span, ts_accessibility span, function sig_loc
+        let imp_prog = parse_flow(
+            "type T = import('./a').B.C;\n\
+             type U = typeof import('./a').B;\n\
+             type F = (...[x]: [] | [number]) => void;\n\
+             const a = new C;\n\
+             const b = new C();\n\
+             const m = match (a) { 1 => 2 };\n\
+             function f() {}\n\
+             export default f;\n",
+        );
+        if let stmt::StatementInner::TypeAlias { inner: ta, .. } = imp_prog.statements[0].deref()
+            && let types::TypeInner::Generic { inner: g, .. } = ta.right.deref()
+            && let types::generic::Identifier::Qualified(outer) = &g.id
+            && let types::generic::Identifier::Qualified(mid) = &outer.qualification
+            && let types::generic::Identifier::ImportTypeAnnot(imp) = &mid.qualification
+        {
+            assert_eq!(imp.loc.start, outer.loc.start);
+            assert!(imp.loc.end < mid.loc.end);
+            assert!(mid.loc.end < outer.loc.end);
+        } else {
+            panic!("expected qualified ImportTypeAnnot");
+        }
+        if let stmt::StatementInner::TypeAlias { inner: ta, .. } = imp_prog.statements[1].deref()
+            && let types::TypeInner::Typeof { inner: to, .. } = ta.right.deref()
+            && let types::typeof_::Target::Qualified(q) = &to.argument
+            && let types::typeof_::Target::Import(imp) = &q.qualification
+        {
+            assert_eq!(imp.loc.start, q.loc.start);
+            assert!(imp.loc.end < q.loc.end);
+        } else {
+            panic!("expected typeof qualified Import");
+        }
+        if let stmt::StatementInner::TypeAlias { inner: ta, .. } = imp_prog.statements[2].deref()
+            && let types::TypeInner::Function { inner: f, .. } = ta.right.deref()
+            && let Some(rest) = &f.params.rest
+        {
+            assert!(matches!(
+                rest.argument.param,
+                types::function::ParamKind::Destructuring(_)
+            ));
+        } else {
+            panic!("expected destructuring rest param in function type");
+        }
+        if let stmt::StatementInner::VariableDeclaration { inner: vd, .. } =
+            imp_prog.statements[3].deref()
+            && let Some(init) = &vd.declarations[0].init
+            && let ast::expression::ExpressionInner::New { inner: n, .. } = init.deref()
+        {
+            assert!(n.arguments.is_none());
+        } else {
+            panic!("expected New without parens");
+        }
+        if let stmt::StatementInner::VariableDeclaration { inner: vd, .. } =
+            imp_prog.statements[4].deref()
+            && let Some(init) = &vd.declarations[0].init
+            && let ast::expression::ExpressionInner::New { inner: n, .. } = init.deref()
+        {
+            let args = n.arguments.as_ref().expect("expected New with parens");
+            assert_eq!(args.loc.end.column - args.loc.start.column, 2);
+        } else {
+            panic!("expected New with parens");
+        }
+        if let stmt::StatementInner::VariableDeclaration { inner: vd, .. } =
+            imp_prog.statements[5].deref()
+            && let Some(init) = &vd.declarations[0].init
+            && let ast::expression::ExpressionInner::Match { inner: m, .. } = init.deref()
+        {
+            assert_eq!(
+                m.match_keyword_loc.end.column - m.match_keyword_loc.start.column,
+                5
+            );
+        } else {
+            panic!("expected Match");
+        }
+        if let stmt::StatementInner::FunctionDeclaration { inner: f, .. } =
+            imp_prog.statements[6].deref()
+        {
+            assert_eq!(f.sig_loc.end, f.params.loc.end);
+        } else {
+            panic!("expected FunctionDeclaration");
+        }
+        if let stmt::StatementInner::ExportDefaultDeclaration { inner: ed, .. } =
+            imp_prog.statements[7].deref()
+        {
+            assert_eq!(ed.default.start.column, 7);
+            assert_eq!(ed.default.end.column, 14);
+        } else {
+            panic!("expected ExportDefaultDeclaration");
+        }
     }
 }

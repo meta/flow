@@ -574,13 +574,28 @@ impl<'a> Converter<'a> {
         )
     }
 
+    fn import_type_base_span(&self, imp: &oxc::TSImportType<'_>) -> Span {
+        let search_start = imp
+            .options
+            .as_ref()
+            .map_or(imp.source.span.end, |o| o.span.end);
+        let search_end = imp
+            .qualifier
+            .as_ref()
+            .map_or(imp.span.end, |q| q.span().start);
+        let base_end =
+            crate::span::find_token_byte(self.spans.source_text(), search_start, search_end, b')')
+                .map_or(search_end, |close| close + 1);
+        Span::new(imp.span.start, base_end.max(imp.span.start))
+    }
+
     fn convert_import_type_generic_id(
         &self,
         imp: &oxc::TSImportType<'_>,
     ) -> types::generic::Identifier<Loc, Loc> {
         let base =
             types::generic::Identifier::ImportTypeAnnot(Arc::new(types::generic::ImportType {
-                loc: self.spans.loc(imp.span),
+                loc: self.spans.loc(self.import_type_base_span(imp)),
                 source: (
                     self.spans.loc(imp.source.span),
                     literal::convert_string_literal(&self.spans, &imp.source),
@@ -589,27 +604,28 @@ impl<'a> Converter<'a> {
             }));
         match &imp.qualifier {
             None => base,
-            Some(q) => self.attach_import_qualifier_to_generic(base, q),
+            Some(q) => self.attach_import_qualifier_to_generic(imp.span.start, base, q),
         }
     }
 
     fn attach_import_qualifier_to_generic(
         &self,
+        imp_start: u32,
         base: types::generic::Identifier<Loc, Loc>,
         qualifier: &oxc::TSImportTypeQualifier<'_>,
     ) -> types::generic::Identifier<Loc, Loc> {
         match qualifier {
             oxc::TSImportTypeQualifier::Identifier(id) => {
                 types::generic::Identifier::Qualified(Arc::new(types::generic::Qualified {
-                    loc: self.spans.loc(id.span),
+                    loc: self.spans.loc(Span::new(imp_start, id.span.end)),
                     qualification: base,
                     id: literal::convert_identifier_name(&self.spans, id),
                 }))
             }
             oxc::TSImportTypeQualifier::QualifiedName(q) => {
-                let left = self.attach_import_qualifier_to_generic(base, &q.left);
+                let left = self.attach_import_qualifier_to_generic(imp_start, base, &q.left);
                 types::generic::Identifier::Qualified(Arc::new(types::generic::Qualified {
-                    loc: self.spans.loc(q.span),
+                    loc: self.spans.loc(Span::new(imp_start, q.span.end)),
                     qualification: left,
                     id: literal::convert_identifier_name(&self.spans, &q.right),
                 }))
@@ -643,7 +659,7 @@ impl<'a> Converter<'a> {
             }
             oxc::TSTypeQueryExprName::TSImportType(imp) => {
                 let base = types::typeof_::Target::Import(Arc::new(types::generic::ImportType {
-                    loc: self.spans.loc(imp.span),
+                    loc: self.spans.loc(self.import_type_base_span(imp)),
                     source: (
                         self.spans.loc(imp.source.span),
                         literal::convert_string_literal(&self.spans, &imp.source),
@@ -652,7 +668,7 @@ impl<'a> Converter<'a> {
                 }));
                 match &imp.qualifier {
                     None => base,
-                    Some(q) => self.attach_import_qualifier_to_typeof(base, q),
+                    Some(q) => self.attach_import_qualifier_to_typeof(imp.span.start, base, q),
                 }
             }
         }
@@ -681,21 +697,22 @@ impl<'a> Converter<'a> {
 
     fn attach_import_qualifier_to_typeof(
         &self,
+        imp_start: u32,
         base: types::typeof_::Target<Loc, Loc>,
         qualifier: &oxc::TSImportTypeQualifier<'_>,
     ) -> types::typeof_::Target<Loc, Loc> {
         match qualifier {
             oxc::TSImportTypeQualifier::Identifier(id) => {
                 types::typeof_::Target::Qualified(Arc::new(types::typeof_::Qualified {
-                    loc: self.spans.loc(id.span),
+                    loc: self.spans.loc(Span::new(imp_start, id.span.end)),
                     qualification: base,
                     id: literal::convert_identifier_name(&self.spans, id),
                 }))
             }
             oxc::TSImportTypeQualifier::QualifiedName(q) => {
-                let left = self.attach_import_qualifier_to_typeof(base, &q.left);
+                let left = self.attach_import_qualifier_to_typeof(imp_start, base, &q.left);
                 types::typeof_::Target::Qualified(Arc::new(types::typeof_::Qualified {
-                    loc: self.spans.loc(q.span),
+                    loc: self.spans.loc(Span::new(imp_start, q.span.end)),
                     qualification: left,
                     id: literal::convert_identifier_name(&self.spans, &q.right),
                 }))
@@ -1158,7 +1175,21 @@ impl<'a> Converter<'a> {
                     annot,
                     optional: false,
                 },
-                _ => types::function::ParamKind::Anonymous(annot),
+                pat => {
+                    let mut converted =
+                        self.convert_binding_pattern(pat, r.type_annotation.as_deref(), false);
+                    if r.type_annotation.is_none() {
+                        let any_annot = types::AnnotationOrHint::Available(types::Annotation {
+                            loc: loc.dupe(),
+                            annotation: types::Type::new(types::TypeInner::Any {
+                                loc: loc.dupe(),
+                                comments: None,
+                            }),
+                        });
+                        converted = attach_missing_pattern_annot(converted, any_annot);
+                    }
+                    types::function::ParamKind::Destructuring(converted)
+                }
             };
             types::function::RestParam {
                 loc: loc.dupe(),
@@ -1803,13 +1834,20 @@ impl<'a> Converter<'a> {
         acc: oxc::TSAccessibility,
         offset: u32,
     ) -> ast::class::ts_accessibility::TSAccessibility<Loc> {
-        let kind = match acc {
-            oxc::TSAccessibility::Public => ast::class::ts_accessibility::Kind::Public,
-            oxc::TSAccessibility::Protected => ast::class::ts_accessibility::Kind::Protected,
-            oxc::TSAccessibility::Private => ast::class::ts_accessibility::Kind::Private,
+        let (kind, kw) = match acc {
+            oxc::TSAccessibility::Public => (ast::class::ts_accessibility::Kind::Public, "public"),
+            oxc::TSAccessibility::Protected => {
+                (ast::class::ts_accessibility::Kind::Protected, "protected")
+            }
+            oxc::TSAccessibility::Private => {
+                (ast::class::ts_accessibility::Kind::Private, "private")
+            }
         };
+        let source = self.spans.source_text();
+        let loc = crate::span::find_keyword(source, offset, source.len() as u32, kw)
+            .map_or_else(|| self.spans.point_loc(offset), |sp| self.spans.loc(sp));
         ast::class::ts_accessibility::TSAccessibility {
-            loc: self.spans.point_loc(offset),
+            loc,
             kind,
             comments: None,
         }

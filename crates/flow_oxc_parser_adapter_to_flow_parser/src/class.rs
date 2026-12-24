@@ -204,11 +204,15 @@ impl<'a> Converter<'a> {
             .map(|acc| self.convert_ts_accessibility(acc, decl_start));
 
         if m.r#type == oxc::MethodDefinitionType::TSAbstractMethodDefinition {
+            let trimmed_decl =
+                crate::span::trim_trailing_semicolon(self.spans.source_text(), decl_span);
+            let trimmed_val =
+                crate::span::trim_trailing_semicolon(self.spans.source_text(), m.value.span);
             let fn_ty = self.function_to_type(&m.value);
             return class::BodyElement::AbstractMethod(class::AbstractMethod {
-                loc,
+                loc: self.spans.loc(trimmed_decl),
                 key,
-                annot: (self.spans.loc(m.value.span), fn_ty),
+                annot: (self.spans.loc(trimmed_val), fn_ty),
                 override_: m.r#override,
                 ts_accessibility,
                 comments: self.comments_for(decl_span),
@@ -216,10 +220,14 @@ impl<'a> Converter<'a> {
         }
 
         if m.value.body.is_none() {
-            let fn_loc = self.spans.loc(m.value.span);
+            let trimmed_decl =
+                crate::span::trim_trailing_semicolon(self.spans.source_text(), decl_span);
+            let trimmed_val =
+                crate::span::trim_trailing_semicolon(self.spans.source_text(), m.value.span);
+            let fn_loc = self.spans.loc(trimmed_val);
             let fn_ty = self.function_to_type(&m.value);
             return class::BodyElement::DeclareMethod(class::DeclareMethod {
-                loc,
+                loc: self.spans.loc(trimmed_decl),
                 kind,
                 key,
                 annot: types::Annotation {
