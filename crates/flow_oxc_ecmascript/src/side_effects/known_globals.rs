@@ -13,8 +13,8 @@ use flow_oxc_regular_expression::RegexUnsupportedPatterns;
 use flow_oxc_regular_expression::ast::Pattern;
 use flow_oxc_regular_expression::has_unsupported_regular_expression_flags;
 use flow_oxc_regular_expression::has_unsupported_regular_expression_pattern;
-use oxc_compat::ESFeature;
 
+use super::compat::ESFeature;
 use super::context::MayHaveSideEffectsContext;
 use crate::DetermineValueType;
 use crate::GlobalContext;

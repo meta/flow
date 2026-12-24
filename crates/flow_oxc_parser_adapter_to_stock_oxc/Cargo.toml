@@ -6,11 +6,11 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-flow_oxc_ast = { path = "../flow_oxc_ast" }
-flow_oxc_ast_visit = { path = "../flow_oxc_ast_visit" }
-flow_oxc_span = { path = "../flow_oxc_span" }
-flow_oxc_str = { path = "../flow_oxc_str" }
-flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["to_js_string"] }
+flow_oxc_ast = { path = "../flow_oxc_ast", features = ["serialize"] }
+flow_oxc_ast_visit = { path = "../flow_oxc_ast_visit", features = ["serialize"] }
+flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"] }
+flow_oxc_str = { path = "../flow_oxc_str", features = ["schemars", "serialize"] }
+flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["serialize", "to_js_string"] }
 oxc_allocator = "0.164.0"
 oxc_ast = "0.164.0"
 oxc_ast_visit = "0.164.0"
@@ -20,7 +20,7 @@ oxc_syntax = { version = "0.164.0", features = ["to_js_string"] }
 thiserror = "2.0.21"
 
 [dev-dependencies]
-flow_oxc_allocator = { path = "../flow_oxc_allocator" }
-flow_oxc_parser = { path = "../flow_oxc_parser", features = ["regular_expression"] }
+flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }
+flow_oxc_parser = { path = "../flow_oxc_parser", features = ["mutate_tokens", "regular_expression"] }
 oxc = { version = "0.164.0", features = ["ast_visit", "codegen", "minifier", "semantic", "serialize", "transformer"] }
 oxc_semantic = "0.164.0"

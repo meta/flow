@@ -1,7 +1,7 @@
 // @lint-ignore-every LICENSELINT
 use flow_oxc_ast::ast::Expression;
-use oxc_compat::EngineTargets;
 
+use super::compat::EngineTargets;
 use crate::GlobalContext;
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]

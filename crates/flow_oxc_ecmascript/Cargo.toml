@@ -9,19 +9,22 @@ edition = "2024"
 doctest = false
 
 [dependencies]
-flow_oxc_ast = { path = "../flow_oxc_ast" }
-flow_oxc_ast_visit = { path = "../flow_oxc_ast_visit" }
-flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "brands", "buffered_vec", "fieldless_enum", "inline_string", "non_null", "stack", "types"] }
-flow_oxc_span = { path = "../flow_oxc_span" }
-flow_oxc_str = { path = "../flow_oxc_str" }
-flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["to_js_string"] }
+flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }
+flow_oxc_ast = { path = "../flow_oxc_ast", features = ["serialize"] }
+flow_oxc_ast_visit = { path = "../flow_oxc_ast_visit", features = ["serialize"] }
+flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "box_macros", "branch_hints", "brands", "buffered_vec", "code_buffer", "fieldless_enum", "inline_string", "non_null", "slice_iter", "stack", "types"] }
+flow_oxc_regular_expression = { path = "../flow_oxc_regular_expression" }
+flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"] }
+flow_oxc_str = { path = "../flow_oxc_str", features = ["schemars", "serialize"] }
+flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["serialize", "to_js_string"] }
 itoa = "1.0.19"
 memchr = "2.8.4"
 num-bigint = { version = "0.5.1", features = ["rand_0_10", "serde"] }
 num-traits = { version = "0.2.19", default-features = false }
 
-[dev-dependencies]
-flow_oxc_allocator = { path = "../flow_oxc_allocator" }
+[features]
+default = ["side_effects"]
+side_effects = []
 
 [lints.rust]
 unexpected_cfgs = "allow"

@@ -11,18 +11,20 @@ doctest = false
 [dependencies]
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
 cow-utils = "0.1.3"
-flow_oxc_allocator = { path = "../flow_oxc_allocator" }
+flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }
 flow_oxc_ast_macros = { path = "../flow_oxc_ast_macros" }
-flow_oxc_estree = { path = "../flow_oxc_estree" }
-flow_oxc_span = { path = "../flow_oxc_span" }
-flow_oxc_str = { path = "../flow_oxc_str" }
+flow_oxc_estree = { path = "../flow_oxc_estree", features = ["serialize"] }
+flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"] }
+flow_oxc_str = { path = "../flow_oxc_str", features = ["schemars", "serialize"] }
 oxc_index = { version = "5.0.1", features = ["nonmax", "serde"] }
 phf = { version = "0.14.0", features = ["macros"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 unicode-ident = "1.0.27"
 zmij = "1.0.23"
 
 [features]
-default = ["to_js_string"]
+default = ["serialize", "to_js_string"]
+serialize = []
 to_js_string = []
 
 [lints.rust]

@@ -8,5 +8,14 @@ edition = "2024"
 [lib]
 doctest = false
 
+[dependencies]
+flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "box_macros", "branch_hints", "brands", "buffered_vec", "code_buffer", "fieldless_enum", "inline_string", "non_null", "slice_iter", "stack", "types"] }
+itoa = "1.0.19"
+zmij = "1.0.23"
+
+[features]
+default = ["serialize"]
+serialize = []
+
 [lints.rust]
 unexpected_cfgs = "allow"

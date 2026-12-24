@@ -10,13 +10,21 @@ doctest = false
 
 [dependencies]
 compact_str = { version = "0.10.0", features = ["serde"] }
-flow_oxc_allocator = { path = "../flow_oxc_allocator" }
-flow_oxc_span = { path = "../flow_oxc_span" }
+flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }
+flow_oxc_estree = { path = "../flow_oxc_estree", features = ["serialize"] }
+flow_oxc_schemars = { path = "../flow_oxc_schemars" }
+flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"] }
 hashbrown = { version = "0.17.2", features = ["inline-more"], default-features = false }
 memchr = "2.8.4"
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 
 [dev-dependencies]
-flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "brands", "buffered_vec", "fieldless_enum", "inline_string", "non_null", "stack", "types"] }
+flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "box_macros", "branch_hints", "brands", "buffered_vec", "code_buffer", "fieldless_enum", "inline_string", "non_null", "slice_iter", "stack", "types"] }
+
+[features]
+default = ["schemars", "serialize"]
+schemars = []
+serialize = []
 
 [lints.rust]
 unexpected_cfgs = "allow"

@@ -10,9 +10,28 @@ doctest = false
 
 [dependencies]
 allocator-api2 = "0.2.21"
-flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "branch_hints", "brands", "buffered_vec", "fieldless_enum", "inline_string", "non_null", "stack", "types"] }
+flow_oxc_ast_macros = { path = "../flow_oxc_ast_macros" }
+flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "box_macros", "branch_hints", "brands", "buffered_vec", "code_buffer", "fieldless_enum", "inline_string", "non_null", "slice_iter", "stack", "types"] }
+flow_oxc_estree = { path = "../flow_oxc_estree", features = ["serialize"] }
 hashbrown = { version = "0.17.2", features = ["allocator-api2", "inline-more"], default-features = false }
 rustc-hash = "2.1.5"
+serde = { version = "1.0.230", features = ["derive", "rc"] }
+
+[dev-dependencies]
+serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.192"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_WindowsFilteringPlatform", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_ApplicationInstallationAndServicing", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Environment", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Rpc", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_TpmBaseServices", "Win32_UI_Shell"] }
+
+[features]
+bitset = []
+default = ["bitset", "fixed_size", "pool", "serialize"]
+fixed_size = []
+pool = []
+serialize = []
 
 [lints.rust]
 unexpected_cfgs = "allow"

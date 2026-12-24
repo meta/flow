@@ -1,9 +1,87 @@
 // @lint-ignore-every LICENSELINT
 use itoa::Buffer as ItoaBuffer;
-use zmij_ecma::Buffer as ZmijBuffer;
 
 use super::ESTree;
 use super::Serializer;
+
+fn format_ecma_finite(value: f64) -> String {
+    if value == 0.0 {
+        return "0".to_owned();
+    }
+    let neg = value.is_sign_negative();
+    let mut buf = zmij::Buffer::new();
+    let s = buf.format_finite(value.abs());
+
+    let (mantissa, explicit_exp) = match s.split_once('e') {
+        Some((m, e)) => (
+            m,
+            e.parse::<i32>().expect("zmij exponent should be valid i32"),
+        ),
+        None => (s, 0),
+    };
+    let mut digits = Vec::with_capacity(24);
+    let mut dot_pos: Option<usize> = None;
+    for b in mantissa.bytes() {
+        if b == b'.' {
+            dot_pos = Some(digits.len());
+        } else {
+            digits.push(b);
+        }
+    }
+    let int_len = dot_pos.unwrap_or(digits.len()) as i32;
+    let leading_zeros = digits.iter().take_while(|&&b| b == b'0').count();
+    digits.drain(..leading_zeros);
+    while digits.last() == Some(&b'0') {
+        digits.pop();
+    }
+    let k = digits.len() as i32;
+    let n = int_len - (leading_zeros as i32) + explicit_exp;
+
+    let mut out = String::with_capacity(25);
+    if neg {
+        out.push('-');
+    }
+    if k <= n && n <= 21 {
+        for &d in &digits {
+            out.push(d as char);
+        }
+        for _ in 0..(n - k) {
+            out.push('0');
+        }
+    } else if 0 < n && n <= 21 {
+        let split = n as usize;
+        for &d in &digits[..split] {
+            out.push(d as char);
+        }
+        out.push('.');
+        for &d in &digits[split..] {
+            out.push(d as char);
+        }
+    } else if -6 < n && n <= 0 {
+        out.push_str("0.");
+        for _ in 0..(-n) {
+            out.push('0');
+        }
+        for &d in &digits {
+            out.push(d as char);
+        }
+    } else {
+        out.push(digits[0] as char);
+        if k > 1 {
+            out.push('.');
+            for &d in &digits[1..] {
+                out.push(d as char);
+            }
+        }
+        out.push('e');
+        let e = n - 1;
+        if e >= 0 {
+            out.push('+');
+        }
+        out.push_str(&e.to_string());
+    }
+    out
+}
 
 /// [`ESTree`] implementation for `bool`.
 impl ESTree for bool {
@@ -18,9 +96,8 @@ impl ESTree for bool {
 impl ESTree for f64 {
     fn serialize<S: Serializer>(&self, mut serializer: S) {
         if self.is_finite() {
-            let mut buffer = ZmijBuffer::new();
-            let s = buffer.format_finite(*self);
-            serializer.buffer_mut().print_str(s);
+            let s = format_ecma_finite(*self);
+            serializer.buffer_mut().print_str(&s);
         } else if self.is_nan() {
             // Serialize `NAN` as `null`
             // TODO: Throw an error? Use a sentinel value?

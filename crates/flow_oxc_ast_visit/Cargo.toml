@@ -9,10 +9,14 @@ edition = "2024"
 doctest = false
 
 [dependencies]
-flow_oxc_allocator = { path = "../flow_oxc_allocator" }
-flow_oxc_ast = { path = "../flow_oxc_ast" }
-flow_oxc_span = { path = "../flow_oxc_span" }
-flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["to_js_string"] }
+flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }
+flow_oxc_ast = { path = "../flow_oxc_ast", features = ["serialize"] }
+flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"] }
+flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["serialize", "to_js_string"] }
+
+[features]
+default = ["serialize"]
+serialize = []
 
 [lints.rust]
 unexpected_cfgs = "allow"

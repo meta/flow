@@ -64,6 +64,8 @@ members = [
   "crates/flow_oxc_parser_adapter_to_stock_oxc",
   "crates/flow_oxc_parser_wasm",
   "crates/flow_oxc_regular_expression",
+  "crates/flow_oxc_schemars",
+  "crates/flow_oxc_schemars_derive",
   "crates/flow_oxc_span",
   "crates/flow_oxc_str",
   "crates/flow_oxc_syntax",

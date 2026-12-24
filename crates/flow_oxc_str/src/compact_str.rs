@@ -223,7 +223,7 @@ impl<'de> Deserialize<'de> for CompactStr {
 }
 
 #[cfg(feature = "schemars")]
-impl schemars::JsonSchema for CompactStr {
+impl flow_oxc_schemars::JsonSchema for CompactStr {
     fn is_referenceable() -> bool {
         false
     }
@@ -236,7 +236,9 @@ impl schemars::JsonSchema for CompactStr {
         Cow::Borrowed("String")
     }
 
-    fn json_schema(g: &mut schemars::r#gen::SchemaGenerator) -> schemars::schema::Schema {
+    fn json_schema(
+        g: &mut flow_oxc_schemars::r#gen::SchemaGenerator,
+    ) -> flow_oxc_schemars::schema::Schema {
         <&str>::json_schema(g)
     }
 }

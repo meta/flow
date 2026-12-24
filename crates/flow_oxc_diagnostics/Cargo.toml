@@ -11,7 +11,7 @@ doctest = false
 [dependencies]
 bytecount = "0.6.9"
 cow-utils = "0.1.3"
-flow_oxc_span = { path = "../flow_oxc_span" }
+flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"] }
 itoa = "1.0.19"
 memchr = "2.8.4"
 percent-encoding = "2.1"

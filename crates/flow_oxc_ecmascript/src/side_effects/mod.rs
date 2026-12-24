@@ -1,10 +1,13 @@
 // @lint-ignore-every LICENSELINT
+mod compat;
 mod context;
 mod expressions;
 mod known_globals;
 mod pure_function;
 mod statements;
 
+pub use compat::ESFeature;
+pub use compat::EngineTargets;
 pub use context::MayHaveSideEffectsContext;
 pub use context::PropertyReadSideEffects;
 pub use known_globals::is_error_constructor;

@@ -1396,9 +1396,15 @@ name = "flow_oxc_allocator"
 version = "0.0.0"
 dependencies = [
  "allocator-api2",
+ "flow_oxc_ast_macros",
  "flow_oxc_data_structures",
+ "flow_oxc_estree",
  "hashbrown 0.17.2",
+ "libc",
  "rustc-hash",
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1467,6 +1473,7 @@ dependencies = [
  "flow_oxc_ast",
  "flow_oxc_ast_visit",
  "flow_oxc_data_structures",
+ "flow_oxc_regular_expression",
  "flow_oxc_span",
  "flow_oxc_str",
  "flow_oxc_syntax",
@@ -1479,6 +1486,11 @@ dependencies = [
 [[package]]
 name = "flow_oxc_estree"
 version = "0.0.0"
+dependencies = [
+ "flow_oxc_data_structures",
+ "itoa",
+ "zmij",
+]
 
 [[package]]
 name = "flow_oxc_parser"
@@ -1573,12 +1585,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "flow_oxc_schemars"
+version = "0.0.0"
+dependencies = [
+ "flow_oxc_schemars_derive",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "smallvec",
+]
+
+[[package]]
+name = "flow_oxc_schemars_derive"
+version = "0.0.0"
+dependencies = [
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "flow_oxc_span"
 version = "0.0.0"
 dependencies = [
  "flow_oxc_allocator",
  "flow_oxc_ast_macros",
  "flow_oxc_estree",
+ "serde",
 ]
 
 [[package]]
@@ -1588,9 +1621,12 @@ dependencies = [
  "compact_str",
  "flow_oxc_allocator",
  "flow_oxc_data_structures",
+ "flow_oxc_estree",
+ "flow_oxc_schemars",
  "flow_oxc_span",
  "hashbrown 0.17.2",
  "memchr",
+ "serde",
 ]
 
 [[package]]
@@ -1606,6 +1642,7 @@ dependencies = [
  "flow_oxc_str",
  "oxc_index",
  "phf",
+ "serde",
  "unicode-ident",
  "zmij",
 ]
