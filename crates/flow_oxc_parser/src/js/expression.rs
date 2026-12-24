@@ -84,7 +84,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     pub(crate) fn parse_paren_expression(&mut self) -> Expression<'a> {
         let opening_span = self.cur_token().span();
         self.expect(Kind::LParen);
-        let expression = self.parse_expr();
+        let expression = self.context_remove(Context::DisallowRecord, Self::parse_expr);
         self.expect_closing(Kind::RParen, opening_span);
         expression
     }
@@ -1071,9 +1071,44 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                     lhs =
                         Expression::new_ts_non_null_expression(self.end_span(lhs_start), lhs, self);
                 }
+                Kind::LCurly
+                    if allow_calls
+                        && !*in_optional_chain
+                        && self.can_start_flow_record_expression(&lhs) =>
+                {
+                    let properties = self.parse_object_expression();
+                    lhs = Expression::new_flow_record_expression(
+                        self.end_span(lhs_start),
+                        lhs,
+                        None,
+                        properties,
+                        self,
+                    );
+                }
                 Kind::LAngle | Kind::ShiftLeft if self.is_ts => {
-                    if let Some(arguments) = self.parse_type_arguments_in_expression() {
+                    let allow_record_curly = allow_calls
+                        && !*in_optional_chain
+                        && self.source_type.is_flow()
+                        && !self.ctx.has_disallow_record()
+                        && Self::is_flow_record_constructor(&lhs);
+                    if let Some(arguments) =
+                        self.parse_type_arguments_in_expression(allow_record_curly)
+                    {
                         if !self.has_fatal_error() {
+                            if allow_record_curly
+                                && self.at(Kind::LCurly)
+                                && !self.cur_token().is_on_new_line()
+                            {
+                                let properties = self.parse_object_expression();
+                                lhs = Expression::new_flow_record_expression(
+                                    self.end_span(lhs_start),
+                                    lhs,
+                                    Some(arguments),
+                                    properties,
+                                    self,
+                                );
+                                continue;
+                            }
                             if self.at(Kind::LParen) {
                                 if !allow_calls {
                                     return (lhs, Some(arguments));
@@ -1166,7 +1201,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         optional: bool,
     ) -> Expression<'a> {
         self.bump_any(); // advance `[`
-        let property = self.parse_after_delimiter(|p| p.context_add(Context::In, Self::parse_expr));
+        let property = self.parse_after_delimiter(|p| {
+            p.context(Context::In, Context::DisallowRecord, Self::parse_expr)
+        });
         self.expect(Kind::RBrack);
         Expression::new_computed_member_expression(
             self.end_span(lhs_start),
@@ -1278,7 +1315,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
 
         let mut type_arguments = None;
         if self.is_ts && matches!(self.cur_kind(), Kind::LAngle | Kind::ShiftLeft) {
-            type_arguments = self.parse_type_arguments_in_expression();
+            type_arguments = self.parse_type_arguments_in_expression(false);
             if type_arguments.is_none() {
                 // Rewinding restores the current token but can leave `<` in the token stream for `<<`.
                 self.lexer.rewrite_last_collected_token(self.token);
@@ -1308,14 +1345,18 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         //   AssignmentExpression[+In, ?Yield, ?Await]
         let opening_span = self.cur_token().span();
         self.expect(Kind::LParen);
-        let (call_arguments, _) = self.context(Context::In, Context::Decorator, |p| {
-            p.parse_delimited_list(
-                Kind::RParen,
-                Kind::Comma,
-                opening_span,
-                Self::parse_call_argument,
-            )
-        });
+        let (call_arguments, _) = self.context(
+            Context::In,
+            Context::Decorator | Context::DisallowRecord,
+            |p| {
+                p.parse_delimited_list(
+                    Kind::RParen,
+                    Kind::Comma,
+                    opening_span,
+                    Self::parse_call_argument,
+                )
+            },
+        );
         self.expect(Kind::RParen);
         Expression::new_call_expression(
             self.end_span(lhs_start),
@@ -1502,6 +1543,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             | Kind::NoSubstitutionTemplate
             | Kind::TemplateHead => true,
             Kind::Bang | Kind::LAngle | Kind::ShiftLeft => self.is_ts,
+            Kind::LCurly => self.can_start_flow_record_expression(&primary),
             _ => false,
         };
         let mut lhs = if has_lhs_rest {

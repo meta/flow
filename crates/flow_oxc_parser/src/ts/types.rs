@@ -1143,6 +1143,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     /// rules it out, or rewinds to the checkpoint when a fresh attempt fails.
     pub(crate) fn parse_type_arguments_in_expression(
         &mut self,
+        allow_record_curly: bool,
     ) -> Option<ArenaBox<'a, TSTypeParameterInstantiation<'a>>> {
         // A type-argument list can only open with `<`, or `<<` for nested generics like
         // `f<<T>() => U>()`. This mirrors TypeScript's `reScanLessThanToken`, which re-scans only
@@ -1180,7 +1181,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         let start = self.cur_start();
         let context = self.ctx;
         self.state.type_argument_depth = depth + 1;
-        let result = self.parse_type_arguments_in_expression_worker();
+        let result = self.parse_type_arguments_in_expression_worker(allow_record_curly);
         self.state.type_argument_depth = depth;
         if result.is_none() {
             self.record_type_argument_failure(
@@ -1197,6 +1198,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     #[inline(always)] // Keep the existing grammar body inside the speculation wrapper.
     fn parse_type_arguments_in_expression_worker(
         &mut self,
+        allow_record_curly: bool,
     ) -> Option<ArenaBox<'a, TSTypeParameterInstantiation<'a>>> {
         let checkpoint = self.checkpoint();
         let start = self.cur_start();
@@ -1222,7 +1224,8 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         }
         self.re_lex_ts_r_angle();
         self.expect(Kind::RAngle);
-        if self.fatal_error.is_some() || !self.can_follow_type_arguments_in_expr() {
+        if self.fatal_error.is_some() || !self.can_follow_type_arguments_in_expr(allow_record_curly)
+        {
             self.rewind(checkpoint);
             return None;
         }
@@ -1411,11 +1414,12 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         }
     }
 
-    fn can_follow_type_arguments_in_expr(&mut self) -> bool {
+    fn can_follow_type_arguments_in_expr(&mut self, allow_record_curly: bool) -> bool {
         match self.cur_kind() {
             // Prefer generic calls and tagged templates over relational expressions:
             // `f<T>(x)`, ``f<T>`text` `` and ``f<T>`text${x}` ``.
             Kind::LParen | Kind::NoSubstitutionTemplate | Kind::TemplateHead => true,
+            Kind::LCurly if allow_record_curly && !self.cur_token().is_on_new_line() => true,
             // `<` cannot continue an instantiation here; `>` may belong to a shift.
             // In `a < b > +c` / `a < b > -c`, preserve the unary operand of the comparison.
             // These exclusions take precedence even when there is a line break.

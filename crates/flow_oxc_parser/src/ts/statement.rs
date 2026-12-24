@@ -1119,7 +1119,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                     let next = self.lexer.next_token();
                     break match src {
                         "opaque" => next.kind() == Kind::Type && !next.is_on_new_line(),
-                        "component" | "hook" => {
+                        "component" | "hook" | "record" => {
                             next.kind().is_binding_identifier() && !next.is_on_new_line()
                         }
                         _ => false,

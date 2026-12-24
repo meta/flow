@@ -104,6 +104,26 @@ parser_diagnostics! {
         OxcDiagnostic::error("Expected a Flow enum member with a literal initializer or no initializer").with_label(span)
     };
 
+    flow_record_extends(span: Span) => {
+        OxcDiagnostic::error("Records cannot extend classes. Use `implements` to implement interfaces instead.").with_label(span)
+    };
+
+    flow_record_private_element(span: Span) => {
+        OxcDiagnostic::error("Records cannot have private elements.").with_label(span)
+    };
+
+    flow_record_computed_property(span: Span) => {
+        OxcDiagnostic::error("Records cannot have computed properties.").with_label(span)
+    };
+
+    flow_record_invalid_property_name(name: &'a str, span: Span) => {
+        OxcDiagnostic::error(format!("Records cannot have a member named `{name}`.")).with_label(span)
+    };
+
+    flow_record_property_annotation_required(span: Span) => {
+        OxcDiagnostic::error("Record properties must have a type annotation.").with_label(span)
+    };
+
     unescaped_block_comment_end_in_flow_comment(span: Span) => {
         OxcDiagnostic::error("Unexpected token `*/` inside Flow comment syntax")
             .with_help("Use `*-/` to close a block comment inside Flow comment syntax.")

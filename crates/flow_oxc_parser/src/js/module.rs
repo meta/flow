@@ -832,6 +832,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 Declaration::FunctionDeclaration(decl) => {
                     ExportDefaultDeclarationKind::FunctionDeclaration(decl)
                 }
+                Declaration::ClassDeclaration(decl) => {
+                    ExportDefaultDeclarationKind::ClassDeclaration(decl)
+                }
                 _ => self.unexpected(),
             };
         }

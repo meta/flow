@@ -514,6 +514,9 @@ impl<'a> Converter<'a> {
     }
 
     fn convert_class_declaration(&self, c: &oxc::Class<'_>) -> stmt::Statement<Loc, Loc> {
+        if c.r#type == oxc::ClassType::FlowRecordDeclaration {
+            return self.convert_record_declaration(c);
+        }
         let loc = self.spans.loc(c.span);
         if (c.declare || (!self.is_flow && self.is_ambient() && c.decorators.is_empty()))
             && let Some(id) = &c.id
@@ -523,6 +526,159 @@ impl<'a> Converter<'a> {
         stmt::Statement::new(stmt::StatementInner::ClassDeclaration {
             loc,
             inner: Arc::new(self.convert_class(c)),
+        })
+    }
+
+    fn convert_record_declaration(&self, c: &oxc::Class<'_>) -> stmt::Statement<Loc, Loc> {
+        let loc = self.spans.loc(c.span);
+        let id = c.id.as_ref().map_or_else(
+            || literal::make_identifier(self.spans.point_loc(c.span.start), ""),
+            |id| literal::convert_binding_identifier(&self.spans, id),
+        );
+        let tparams = c
+            .type_parameters
+            .as_deref()
+            .map(|tp| self.convert_type_params(tp));
+        let implements = self.convert_class_implements(&c.implements);
+
+        let after_header = c
+            .type_parameters
+            .as_deref()
+            .map(|tp| tp.span.end)
+            .or_else(|| c.id.as_ref().map(|id| id.span.end))
+            .unwrap_or(c.span.start);
+        let before_body = c
+            .implements
+            .first()
+            .map_or(c.body.span.start, |imp| imp.span.start);
+        let invalid_syntax =
+            crate::span::find_token_byte(self.spans.source_text(), after_header, before_body, b'=')
+                .map(|eq_pos| stmt::record_declaration::InvalidSyntax {
+                    invalid_infix_equals: Some(self.spans.loc(Span::sized(eq_pos, 1))),
+                });
+
+        let elements: Arc<[_]> = c
+            .body
+            .body
+            .iter()
+            .filter_map(|el| match el {
+                oxc::ClassElement::PropertyDefinition(p) => {
+                    let prop_loc = self.spans.loc(p.span);
+                    let key = self.convert_object_property_key_with_leading(&p.key, p.span.start);
+                    let annot = p.type_annotation.as_deref().map_or_else(
+                        || types::Annotation {
+                            loc: prop_loc.dupe(),
+                            annotation: types::Type::new(types::TypeInner::Any {
+                                loc: prop_loc.dupe(),
+                                comments: None,
+                            }),
+                        },
+                        |a| self.convert_type_annotation(a),
+                    );
+                    let invalid_variance =
+                        self.make_variance(p.span.start, p.readonly, p.writeonly);
+                    let invalid_optional = if p.optional {
+                        let annot_start = p
+                            .type_annotation
+                            .as_deref()
+                            .map_or(p.span.end, |a| a.span.start);
+                        crate::span::find_token_byte(
+                            self.spans.source_text(),
+                            p.key.span().end,
+                            annot_start,
+                            b'?',
+                        )
+                        .map(|pos| self.spans.loc(Span::sized(pos, 1)))
+                    } else {
+                        None
+                    };
+                    let invalid_suffix_semicolon =
+                        if self.spans.slice(p.span).ends_with(';') && p.span.end > p.span.start {
+                            Some(self.spans.loc(Span::sized(p.span.end - 1, 1)))
+                        } else {
+                            None
+                        };
+                    let prop_invalid_syntax = if invalid_variance.is_some()
+                        || invalid_optional.is_some()
+                        || invalid_suffix_semicolon.is_some()
+                    {
+                        Some(stmt::record_declaration::InvalidPropertySyntax {
+                            invalid_variance,
+                            invalid_optional,
+                            invalid_suffix_semicolon,
+                        })
+                    } else {
+                        None
+                    };
+                    let comments = self.leading_comments_for(p.span.start);
+                    if p.r#static {
+                        let value = p.value.as_ref().map_or_else(
+                            || literal::make_null_literal_expr(prop_loc.dupe()),
+                            |e| self.convert_expression(e),
+                        );
+                        Some(stmt::record_declaration::BodyElement::StaticProperty(
+                            stmt::record_declaration::StaticProperty {
+                                loc: prop_loc,
+                                key,
+                                annot,
+                                value,
+                                comments,
+                                invalid_syntax: prop_invalid_syntax,
+                            },
+                        ))
+                    } else {
+                        let default_value = p.value.as_ref().map(|e| self.convert_expression(e));
+                        Some(stmt::record_declaration::BodyElement::Property(
+                            stmt::record_declaration::Property {
+                                loc: prop_loc,
+                                key,
+                                annot,
+                                default_value,
+                                comments,
+                                invalid_syntax: prop_invalid_syntax,
+                            },
+                        ))
+                    }
+                }
+                oxc::ClassElement::MethodDefinition(m) => {
+                    let meth_loc = self.spans.loc(m.span);
+                    let key = self.convert_object_property_key_with_leading(&m.key, m.span.start);
+                    Some(stmt::record_declaration::BodyElement::Method(
+                        ast::class::Method {
+                            loc: meth_loc,
+                            kind: ast::class::MethodKind::Method,
+                            key,
+                            value: (
+                                self.spans.loc(m.value.span),
+                                self.convert_function(&m.value),
+                            ),
+                            static_: m.r#static,
+                            override_: false,
+                            ts_accessibility: None,
+                            decorators: Arc::from([]),
+                            comments: self.comments_for(m.span),
+                        },
+                    ))
+                }
+                _ => None,
+            })
+            .collect();
+
+        let body = stmt::record_declaration::Body {
+            loc: self.spans.loc(c.body.span),
+            body: elements,
+            comments: None,
+        };
+        stmt::Statement::new(stmt::StatementInner::RecordDeclaration {
+            loc,
+            inner: Arc::new(stmt::RecordDeclaration {
+                id,
+                tparams,
+                implements,
+                body,
+                comments: self.comments_for(c.span),
+                invalid_syntax,
+            }),
         })
     }
 
@@ -2189,6 +2345,66 @@ declare module Foo {
             assert!(sw.cases[1].case_test_loc.is_none());
         } else {
             panic!("expected Switch");
+        }
+
+        // 8. Flow record declarations (including invalid-syntax recovery metadata) and expressions
+        let rec_prog = parse_flow(
+            "export record R<T> implements I {\n\
+               a: T,\n\
+               b: number = 0,\n\
+               static c: string = 'x',\n\
+               double(): number { return 1; }\n\
+             }\n\
+             const r = R<number> { a: 1, b: 2 };\n\
+             record Bad = { +x?: number; }\n",
+        );
+        if let stmt::StatementInner::ExportNamedDeclaration { inner: exp, .. } =
+            rec_prog.statements[0].deref()
+            && let Some(decl) = &exp.declaration
+            && let stmt::StatementInner::RecordDeclaration { inner: rec, .. } = decl.deref()
+        {
+            assert_eq!(rec.id.name.as_str(), "R");
+            assert!(rec.tparams.is_some());
+            assert!(rec.implements.is_some());
+            assert_eq!(rec.body.body.len(), 4);
+            assert!(rec.invalid_syntax.is_none());
+        } else {
+            panic!("expected exported RecordDeclaration");
+        }
+        if let stmt::StatementInner::VariableDeclaration { inner: vd, .. } =
+            rec_prog.statements[1].deref()
+            && let Some(init) = &vd.declarations[0].init
+            && let ast::expression::ExpressionInner::Record {
+                inner: rec_expr, ..
+            } = init.deref()
+        {
+            assert!(rec_expr.targs.is_some());
+            assert_eq!(rec_expr.properties.1.properties.len(), 2);
+        } else {
+            panic!("expected Record expression");
+        }
+        if let stmt::StatementInner::RecordDeclaration { inner: bad, .. } =
+            rec_prog.statements[2].deref()
+        {
+            assert!(
+                bad.invalid_syntax
+                    .as_ref()
+                    .and_then(|s| s.invalid_infix_equals.as_ref())
+                    .is_some()
+            );
+            if let stmt::record_declaration::BodyElement::Property(p) = &bad.body.body[0] {
+                let inv = p
+                    .invalid_syntax
+                    .as_ref()
+                    .expect("expected invalid_syntax on +x?: number;");
+                assert!(inv.invalid_variance.is_some());
+                assert!(inv.invalid_optional.is_some());
+                assert!(inv.invalid_suffix_semicolon.is_some());
+            } else {
+                panic!("expected RecordDeclaration Property");
+            }
+        } else {
+            panic!("expected RecordDeclaration for Bad");
         }
     }
 }

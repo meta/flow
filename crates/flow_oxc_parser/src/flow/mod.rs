@@ -9,6 +9,7 @@
 
 mod matching;
 mod react;
+mod record;
 mod statement;
 mod types;
 

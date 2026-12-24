@@ -212,7 +212,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 let next = self.lexer.peek_token();
                 next.kind() == Kind::Type && !next.is_on_new_line()
             }
-            "component" | "hook" => {
+            "component" | "hook" | "record" => {
                 let next = self.lexer.peek_token();
                 next.kind().is_binding_identifier() && !next.is_on_new_line()
             }
@@ -226,7 +226,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         modifiers: &Modifiers,
     ) -> Declaration<'a> {
         let declare = modifiers.contains_declare();
-        let allowed = if self.cur_src() == "opaque" || declare {
+        let allowed = if self.cur_src() == "record" {
+            ModifierKinds::none()
+        } else if self.cur_src() == "opaque" || declare {
             ModifierKinds::new([ModifierKind::Declare])
         } else {
             ModifierKinds::new([ModifierKind::Async])
@@ -242,6 +244,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             "component" => self.parse_flow_component(span, declare, modifiers.contains_async()),
             "hook" => self.parse_flow_hook(span, declare, modifiers.contains_async()),
             "opaque" => self.parse_flow_opaque_type(start, declare),
+            "record" => self.parse_flow_record(start),
             _ => self.unexpected(),
         }
     }

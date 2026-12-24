@@ -217,7 +217,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
 
     /// `ClassHeritage`
     /// extends `LeftHandSideExpression`[?Yield, ?Await]
-    fn parse_class_extends_clause(
+    pub(crate) fn parse_class_extends_clause(
         &mut self,
     ) -> BufferedVec<
         ArenaVec<
@@ -237,7 +237,10 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         loop {
             let checkpoint = (!extends.is_empty()).then(|| self.comment_checkpoint());
             let start = self.cur_start();
-            let extend = self.parse_lhs_expression_or_higher();
+            let extend = self.context_add(
+                Context::DisallowRecord,
+                Self::parse_lhs_expression_or_higher,
+            );
             if self.fatal_error.is_some() {
                 break;
             }

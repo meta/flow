@@ -60,6 +60,11 @@ bitflags! {
         /// or a class field initializer. Arrow functions inherit this from their
         /// surrounding context, and class bodies are transparent to it.
         const NewTarget = 1 << 8;
+
+        /// Disallow parsing Flow record expressions (`Foo { ... }`), used while parsing
+        /// class `extends` heritage expressions so `class C extends Foo {}` keeps `{}` as
+        /// the class body.
+        const DisallowRecord = 1 << 9;
     }
 }
 
@@ -113,6 +118,11 @@ impl Context {
     #[inline]
     pub(crate) fn has_new_target(self) -> bool {
         self.contains(Self::NewTarget)
+    }
+
+    #[inline]
+    pub(crate) fn has_disallow_record(self) -> bool {
+        self.contains(Self::DisallowRecord)
     }
 
     #[inline]
