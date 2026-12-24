@@ -184,7 +184,11 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     ) {
         if decl.init.is_none()
             && !self.ctx.has_ambient()
-            && !(self.options.flow_declaration_file && decl.type_annotation.is_some())
+            && !(self.options.flow_declaration_file
+                && !self.ctx.has_return()
+                && kind == VariableDeclarationKind::Const
+                && matches!(decl.id, BindingPattern::BindingIdentifier(_))
+                && decl.type_annotation.is_some())
         {
             if !matches!(decl.id, BindingPattern::BindingIdentifier(_)) {
                 self.error(diagnostics::invalid_destructuring_declaration(

@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+use dupe::Dupe;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_oxc_ast::ast as oxc;
 use flow_oxc_str::JSStr;
@@ -154,20 +155,42 @@ pub fn convert_regexp_literal(
 pub fn convert_directive(
     spans: &SpanConverter<'_>,
     dir: &oxc::Directive<'_>,
+    module_ref_prefix: Option<&str>,
 ) -> ast::statement::Statement<Loc, Loc> {
     let loc = spans.loc(dir.span);
     let expr_loc = spans.loc(dir.expression.span);
     let lit = convert_string_literal(spans, &dir.expression);
-    let expression =
-        ast::expression::Expression::new(ast::expression::ExpressionInner::StringLiteral {
-            loc: expr_loc,
-            inner: Arc::new(lit),
-        });
+    let (expression, directive) = if let Some(prefix) = module_ref_prefix
+        && lit.value.starts_with(prefix)
+    {
+        (
+            ast::expression::Expression::new(ast::expression::ExpressionInner::ModuleRefLiteral {
+                loc: expr_loc.dupe(),
+                inner: Arc::new(ast::ModuleRefLiteral {
+                    value: lit.value,
+                    require_loc: expr_loc,
+                    def_loc_opt: None,
+                    prefix_len: prefix.len(),
+                    raw: lit.raw,
+                    comments: None,
+                }),
+            }),
+            None,
+        )
+    } else {
+        (
+            ast::expression::Expression::new(ast::expression::ExpressionInner::StringLiteral {
+                loc: expr_loc,
+                inner: Arc::new(lit),
+            }),
+            Some(dir.directive.as_str().to_owned()),
+        )
+    };
     ast::statement::Statement::new(ast::statement::StatementInner::Expression {
         loc,
         inner: Arc::new(ast::statement::Expression {
             expression,
-            directive: Some(dir.directive.as_str().to_owned()),
+            directive,
             comments: None,
         }),
     })

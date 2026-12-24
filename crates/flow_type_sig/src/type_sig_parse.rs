@@ -11494,7 +11494,11 @@ fn object_type<'arena, 'ast>(
                             let value_loc = tbls.push_loc(t.loc().dupe());
                             let mut t = annot(opts, scope, scopes, tbls, xs, t);
 
-                            if name.as_str() == "__proto__" && !p.optional && p.variance.is_none() {
+                            if !matches!(p.key, ast::expression::object::Key::Computed(_))
+                                && name.as_str() == "__proto__"
+                                && !p.optional
+                                && p.variance.is_none()
+                            {
                                 acc.add_proto((value_loc, t));
                             } else {
                                 if p.optional {

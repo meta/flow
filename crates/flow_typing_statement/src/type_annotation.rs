@@ -5189,7 +5189,7 @@ fn convert_object<'a>(
                                     ErrorMessage::EUnsupportedKeyInObject {
                                         loc: comp.loc.dupe(),
                                         obj_kind: intermediate_error_types::ObjKind::Type,
-                                        key_error_kind: InvalidObjKey::Other,
+                                        key_error_kind: InvalidObjKey::ComputedNotLiteral,
                                     },
                                 );
                                 let Ok(v) = polymorphic_ast_mapper::object_property_type(
@@ -8297,13 +8297,24 @@ fn add_interface_properties<'a>(
                                     }
                                 }
                                 None => {
-                                    flow_js_utils::add_output_non_speculating(
-                                        cx,
-                                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                                            ck.loc.dupe(),
-                                            intermediate_error_types::UnsupportedSyntax::IllegalName,
-                                        ))),
-                                    );
+                                    if np.method {
+                                        flow_js_utils::add_output_non_speculating(
+                                            cx,
+                                            ErrorMessage::EUnsupportedSyntax(Box::new((
+                                                ck.loc.dupe(),
+                                                intermediate_error_types::UnsupportedSyntax::IllegalName,
+                                            ))),
+                                        );
+                                    } else {
+                                        flow_js_utils::add_output_non_speculating(
+                                            cx,
+                                            ErrorMessage::EUnsupportedKeyInObject {
+                                                loc: ck.loc.dupe(),
+                                                obj_kind: obj_kind.clone(),
+                                                key_error_kind: InvalidObjKey::ComputedNotLiteral,
+                                            },
+                                        );
+                                    }
                                     let Ok(error_prop) =
                                         polymorphic_ast_mapper::object_property_type(
                                             &mut typed_ast_utils::ErrorMapper,

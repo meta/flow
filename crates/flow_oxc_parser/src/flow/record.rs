@@ -215,6 +215,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 None
             };
             self.consume_flow_record_property_separator();
+            let computed = key.is_computed();
             let mut prop = PropertyDefinition::boxed(
                 self.end_span(elem_start),
                 PropertyDefinitionType::PropertyDefinition,
@@ -223,7 +224,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 type_annotation,
                 value,
                 is_static,
-                false,
+                computed,
                 false,
                 optional,
                 false,
@@ -262,6 +263,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         if value.body.is_none() {
             self.error(diagnostics::expect_function_body(value.span));
         }
+        let computed = key.is_computed();
         Some(ClassElement::MethodDefinition(MethodDefinition::boxed(
             self.end_span(elem_start),
             MethodDefinitionType::MethodDefinition,
@@ -270,7 +272,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             value,
             MethodDefinitionKind::Method,
             is_static,
-            false,
+            computed,
             optional,
             None,
             self,

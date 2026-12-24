@@ -23,6 +23,7 @@ use flow_oxc_str::Ident;
 
 use super::FunctionKind;
 use super::grammar::CoverGrammar;
+use crate::Context;
 use crate::ParserConfig as Config;
 use crate::ParserImpl;
 use crate::diagnostics::ParserDiagnostic;
@@ -157,7 +158,10 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         mut first_identifier: Option<CoverIdentifier<'a>>,
     ) -> CoverList<'a> {
         let ctx = self.ctx;
-        self.ctx = ctx.and_in(true).and_decorator(false);
+        self.ctx = ctx
+            .and_in(true)
+            .and_decorator(false)
+            .difference(Context::DisallowRecord);
         self.state.cover_depth += 1;
 
         let mut trailing_comma = None;

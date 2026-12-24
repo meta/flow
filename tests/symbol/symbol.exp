@@ -679,7 +679,8 @@ References:
 
 Error ---------------------------------------------------------------------------------- type_well_known_symbol.js:37:21
 
-Unsupported key in object type. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    37| type BadSymbol1 = { [Symbol.xxx](): string }; // ERROR: unsupported key
                            ^^^^^^^^^^^^
@@ -701,7 +702,8 @@ References:
 
 Error ---------------------------------------------------------------------------------- type_well_known_symbol.js:38:21
 
-Unsupported key in object type. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    38| type BadSymbol2 = { [Symbol.xxx](x: unknown): boolean }; // ERROR: unsupported key
                            ^^^^^^^^^^^^

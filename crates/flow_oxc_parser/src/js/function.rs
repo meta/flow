@@ -53,7 +53,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
 
         let (directives, statements) = self.context(
             Context::Return,
-            Context::TopLevel | Context::Decorator,
+            Context::TopLevel | Context::Decorator | Context::DisallowRecord,
             |p| p.parse_directives_and_statements(StatementContext::StatementList),
         );
 

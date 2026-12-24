@@ -419,29 +419,33 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             .previous_token_no_side_effects_comments();
         self.bump_any(); // `bump` `(`
         let expr_start = self.cur_start();
-        let (expression, comma_start) = self.context(Context::In, Context::Decorator, |p| {
-            if p.at(Kind::RParen) || p.has_fatal_error() {
-                return (None, None);
-            }
-            let first = p.parse_assignment_expression_or_higher();
-            // A single parenthesized expression does not need a temporary arena vector.
-            if p.at(Kind::RParen) || p.has_fatal_error() {
-                return (Some(first), None);
-            }
-            let mut first = Some(first);
-            let (mut expressions, comma_start) =
-                p.parse_delimited_list(Kind::RParen, Kind::Comma, opening_span, |p| {
-                    first
-                        .take()
-                        .unwrap_or_else(|| p.parse_assignment_expression_or_higher())
-                });
-            let expression = if expressions.len() == 1 {
-                expressions.remove(0)
-            } else {
-                Expression::new_sequence_expression(p.end_span(expr_start), expressions, p)
-            };
-            (Some(expression), comma_start)
-        });
+        let (expression, comma_start) = self.context(
+            Context::In,
+            Context::Decorator | Context::DisallowRecord,
+            |p| {
+                if p.at(Kind::RParen) || p.has_fatal_error() {
+                    return (None, None);
+                }
+                let first = p.parse_assignment_expression_or_higher();
+                // A single parenthesized expression does not need a temporary arena vector.
+                if p.at(Kind::RParen) || p.has_fatal_error() {
+                    return (Some(first), None);
+                }
+                let mut first = Some(first);
+                let (mut expressions, comma_start) =
+                    p.parse_delimited_list(Kind::RParen, Kind::Comma, opening_span, |p| {
+                        first
+                            .take()
+                            .unwrap_or_else(|| p.parse_assignment_expression_or_higher())
+                    });
+                let expression = if expressions.len() == 1 {
+                    expressions.remove(0)
+                } else {
+                    Expression::new_sequence_expression(p.end_span(expr_start), expressions, p)
+                };
+                (Some(expression), comma_start)
+            },
+        );
 
         if let Some(comma_start) = comma_start {
             let error = diagnostics::unexpected_trailing_comma(
@@ -665,7 +669,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         let start = self.cur_start();
         let opening_span = self.cur_token().span();
         self.advance(Kind::LBrack);
-        let (elements, comma_start) = self.context_add(Context::In, |p| {
+        let (elements, comma_start) = self.context(Context::In, Context::DisallowRecord, |p| {
             p.parse_delimited_list(
                 Kind::RBrack,
                 Kind::Comma,
@@ -718,7 +722,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 let mut expressions = BufferedVec::<_, 4>::new(ArenaVec::new_in(self));
                 let mut first = Some(self.parse_template_element(tagged));
                 // TemplateHead Expression[+In, ?Yield, ?Await]
-                let expr = self.context_add(Context::In, Self::parse_expr);
+                let expr = self.context(Context::In, Context::DisallowRecord, Self::parse_expr);
                 expressions.push(expr);
                 self.re_lex_template_substitution_tail();
                 let mut finished = false;
@@ -738,7 +742,8 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                         Kind::TemplateMiddle => {
                             let quasi = p.parse_template_element(tagged);
                             // TemplateMiddle Expression[+In, ?Yield, ?Await]
-                            let expr = p.context_add(Context::In, Self::parse_expr);
+                            let expr =
+                                p.context(Context::In, Context::DisallowRecord, Self::parse_expr);
                             expressions.push(expr);
                             p.re_lex_template_substitution_tail();
                             Some(quasi)
@@ -1267,7 +1272,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         let arguments = if self.eat(Kind::LParen) {
             // ArgumentList[Yield, Await] :
             //   AssignmentExpression[+In, ?Yield, ?Await]
-            let (call_arguments, _) = self.context_add(Context::In, |p| {
+            let (call_arguments, _) = self.context(Context::In, Context::DisallowRecord, |p| {
                 p.parse_delimited_list(
                     Kind::RParen,
                     Kind::Comma,

@@ -33,7 +33,11 @@ impl<'a> Converter<'a> {
         self.without_ambient(|| {
             let mut stmts = Vec::with_capacity(body.directives.len() + body.statements.len());
             for dir in &body.directives {
-                stmts.push(literal::convert_directive(&self.spans, dir));
+                stmts.push(literal::convert_directive(
+                    &self.spans,
+                    dir,
+                    self.module_ref_prefix.as_deref(),
+                ));
             }
             for s in &body.statements {
                 stmts.push(self.convert_statement(s));
@@ -548,9 +552,11 @@ impl<'a> Converter<'a> {
             .unwrap_or(c.span.start);
         let implements = self.convert_class_implements(&c.implements, after_header);
         let before_body = c
-            .implements
-            .first()
-            .map_or(c.body.span.start, |imp| imp.span.start);
+            .heritage
+            .as_ref()
+            .map(|h| h.expression.span().start)
+            .or_else(|| c.implements.first().map(|imp| imp.span.start))
+            .unwrap_or(c.body.span.start);
         let invalid_syntax =
             crate::span::find_token_byte(self.spans.source_text(), after_header, before_body, b'=')
                 .map(|eq_pos| stmt::record_declaration::InvalidSyntax {
@@ -1342,7 +1348,7 @@ impl<'a> Converter<'a> {
             .as_deref()
             .map(|tp| self.convert_type_params(tp));
 
-        if comp.declare || comp.body.is_none() {
+        if comp.declare || (comp.body.is_none() && self.is_ambient()) {
             stmt::Statement::new(stmt::StatementInner::DeclareComponent {
                 loc,
                 inner: Arc::new(stmt::DeclareComponent {
@@ -1489,7 +1495,11 @@ impl<'a> Converter<'a> {
     ) -> (Loc, stmt::Block<Loc, Loc>) {
         let mut stmts = Vec::with_capacity(block.directives.len() + block.body.len());
         for dir in &block.directives {
-            stmts.push(literal::convert_directive(&self.spans, dir));
+            stmts.push(literal::convert_directive(
+                &self.spans,
+                dir,
+                self.module_ref_prefix.as_deref(),
+            ));
         }
         for s in &block.body {
             stmts.push(self.convert_statement(s));

@@ -287,7 +287,8 @@ Declare methods in classes are not supported. [unsupported-syntax]
 
 Error --------------------------------------------------------------------------------- computed_property_key.d.ts:86:29
 
-Unsupported key in object type. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    86| export type WithUnionKey = {[UNION_KEY]: number}; // ERROR
                                    ^^^^^^^^^^^

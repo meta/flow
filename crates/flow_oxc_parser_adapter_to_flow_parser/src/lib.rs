@@ -285,7 +285,11 @@ impl<'a> Converter<'a> {
         self.init_active_comments(&self.comments[consumed..]);
         let mut statements = Vec::with_capacity(program.directives.len() + program.body.len());
         for dir in &program.directives {
-            statements.push(literal::convert_directive(&self.spans, dir));
+            statements.push(literal::convert_directive(
+                &self.spans,
+                dir,
+                self.module_ref_prefix.as_deref(),
+            ));
         }
         for stmt in &program.body {
             statements.push(self.convert_statement(stmt));
@@ -471,7 +475,7 @@ fn parse_with_file_opt(
         &ret.program,
         &ret.diagnostics,
         module_ref_prefix,
-        explicit_ambient || flow_declaration_file,
+        explicit_ambient,
     )
 }
 

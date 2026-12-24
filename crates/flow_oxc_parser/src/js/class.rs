@@ -262,9 +262,10 @@ impl<'a, C: Config> ParserImpl<'a, C> {
 
     fn parse_class_body(&mut self, is_declare_class: bool) -> ArenaBox<'a, ClassBody<'a>> {
         let start = self.cur_start();
-        let class_elements = self.context_remove(Context::Decorator, |p| {
-            p.parse_braced_list::<true, _>(|p| p.parse_class_element(is_declare_class))
-        });
+        let class_elements = self
+            .context_remove(Context::Decorator | Context::DisallowRecord, |p| {
+                p.parse_braced_list::<true, _>(|p| p.parse_class_element(is_declare_class))
+            });
         ClassBody::boxed(self.end_span(start), class_elements, self)
     }
 

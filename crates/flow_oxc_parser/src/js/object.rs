@@ -24,14 +24,15 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         let start = self.cur_start();
         let opening_span = self.cur_token().span();
         self.advance(Kind::LCurly);
-        let (object_expression_properties, comma_start) = self.context_add(Context::In, |p| {
-            p.parse_delimited_list(
-                Kind::RCurly,
-                Kind::Comma,
-                opening_span,
-                Self::parse_object_expression_property,
-            )
-        });
+        let (object_expression_properties, comma_start) =
+            self.context(Context::In, Context::DisallowRecord, |p| {
+                p.parse_delimited_list(
+                    Kind::RCurly,
+                    Kind::Comma,
+                    opening_span,
+                    Self::parse_object_expression_property,
+                )
+            });
         if let Some(comma_start) = comma_start
             && matches!(
                 object_expression_properties.last(),
