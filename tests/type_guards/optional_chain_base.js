@@ -37,3 +37,44 @@ function this_guard(x: A) {
     x as B; // okay
   }
 }
+
+declare function isVoid(thing: unknown): thing is void;
+declare function isStringOrVoidOneSided(
+  thing: unknown,
+): implies thing is string | void;
+
+function else_branch_void(x: ?{y: ?string}) {
+  if (isVoid(x?.y)) {
+    x as {...}; // error: null or undefined
+  } else {
+    x as {...}; // okay
+  }
+}
+
+function else_branch_admits_undefined(x: ?{y: ?string}) {
+  if (isStringOrVoid(x?.y)) {
+  } else {
+    x as {...}; // okay
+  }
+}
+
+function one_sided_admits_undefined(x: ?{y: ?string}) {
+  if (isStringOrVoidOneSided(x?.y)) {
+    x as {...}; // error: null or undefined
+  } else {
+    x as {...}; // error: null or undefined
+  }
+}
+
+function two_links(x: ?{y: ?{z: ?string}}) {
+  if (isNonNull(x?.y?.z)) {
+    x as {...}; // okay
+    x.y as {...}; // okay
+  }
+}
+
+function non_optional_link(x: ?{y: {z: ?string}}) {
+  if (isNonNull(x?.y.z)) {
+    x as {...}; // okay
+  }
+}
