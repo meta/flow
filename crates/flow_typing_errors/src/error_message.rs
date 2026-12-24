@@ -4569,7 +4569,6 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
             return_,
             param,
             guard_type,
-            is_return_false_statement,
         } => Explanation::ExplanationTypeGuardPositiveConsistency {
             return_: ExpressionReferenceData {
                 loc: f(&return_.loc),
@@ -4583,7 +4582,6 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
                 loc: f(&guard_type.loc),
                 desc: guard_type.desc,
             },
-            is_return_false_statement,
         },
         Explanation::ExplanationAssertionFunctionConsistency { param, guard_type } => {
             Explanation::ExplanationAssertionFunctionConsistency {
@@ -7516,7 +7514,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             param_name,
                             guard_type_reference_loc,
                             guard_type,
-                            is_return_false_statement,
                         }),
                     ) => VirtualUseOp::op(VirtualRootUseOp::PositiveTypeGuardConsistency(
                         Box::new(PositiveTypeGuardConsistencyData {
@@ -7526,7 +7523,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             param_name: param_name.dupe(),
                             guard_type_reference_loc: guard_type_reference_loc.dupe(),
                             guard_type: f(guard_type.clone()),
-                            is_return_false_statement: *is_return_false_statement,
                         }),
                     )),
                     VirtualRootUseOp::AssertionFunctionConsistency(

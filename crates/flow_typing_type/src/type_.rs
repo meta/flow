@@ -1604,7 +1604,6 @@ pub struct PositiveTypeGuardConsistencyData<L: Dupe + PartialEq + Eq + PartialOr
     pub param_name: FlowSmolStr,
     pub guard_type_reference_loc: L,
     pub guard_type: type_or_type_desc::TypeOrTypeDescT,
-    pub is_return_false_statement: bool,
 }
 
 #[derive(

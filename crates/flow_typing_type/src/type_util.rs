@@ -906,7 +906,6 @@ where
                     param_name,
                     guard_type_reference_loc,
                     guard_type,
-                    is_return_false_statement,
                 }),
             ) => PositiveTypeGuardConsistency(Box::new(PositiveTypeGuardConsistencyData {
                 reason: mod_reason(reason),
@@ -915,7 +914,6 @@ where
                 param_name,
                 guard_type_reference_loc: f(guard_type_reference_loc),
                 guard_type,
-                is_return_false_statement,
             })),
             AssertionFunctionConsistency(
                 deref!(AssertionFunctionConsistencyData {

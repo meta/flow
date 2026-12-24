@@ -2829,7 +2829,6 @@ where
                                     param_name,
                                     guard_type_reference_loc,
                                     guard_type,
-                                    is_return_false_statement,
                                     ..
                                 }),
                             ) => {
@@ -2851,7 +2850,6 @@ where
                                             loc: guard_type_reference_loc.dupe(),
                                             desc: printed_type_desc(guard_type),
                                         },
-                                        is_return_false_statement: *is_return_false_statement,
                                     },
                                 );
                                 root_at_loc(
@@ -5732,27 +5730,19 @@ where
                 return_,
                 param,
                 guard_type,
-                is_return_false_statement,
-            } => {
-                let mut features = vec![
-                    text("The type of "),
-                    type_guard_reference(param),
-                    text(" at the return expression "),
-                    hardcoded_string_desc_ref(&expression_description(&return_.kind), &return_.loc),
-                    text(" needs to be compatible with the guard type "),
-                    ref_of_type_desc(&guard_type.loc, &guard_type.desc),
-                    text("."),
-                    text(" See 1. in "),
-                    text(
-                        "https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions",
-                    ),
-                ];
-                if *is_return_false_statement {
-                    features.push(text(". Consider replacing the body of this predicate "));
-                    features.push(text("function with a single conditional expression"));
-                }
-                friendly::Message(features)
-            }
+            } => friendly::Message(vec![
+                text("The type of "),
+                type_guard_reference(param),
+                text(" at the return expression "),
+                hardcoded_string_desc_ref(&expression_description(&return_.kind), &return_.loc),
+                text(" needs to be compatible with the guard type "),
+                ref_of_type_desc(&guard_type.loc, &guard_type.desc),
+                text("."),
+                text(" See 1. in "),
+                text(
+                    "https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions",
+                ),
+            ]),
             ExplanationAssertionFunctionConsistency { param, guard_type } => {
                 friendly::Message(vec![
                     text("The type of "),

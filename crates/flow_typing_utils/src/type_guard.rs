@@ -159,7 +159,6 @@ fn check_type_guard_consistency<'cx>(
                                         type_guard,
                                     ),
                                     return_expression: mk_expression_reference(ret_expr),
-                                    is_return_false_statement,
                                 }),
                             ));
                             flow_js::flow_t_non_speculating(cx, use_op, (&t, type_guard))?;
