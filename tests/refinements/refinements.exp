@@ -6573,20 +6573,6 @@ References:
                  ^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------- invalidation.js:192:10
-
-Refinement invalidated due to function call at [1] [InferError]
-
-   invalidation.js:192:10
-   192|   l: if (a.b) { f(); break l;                      a.b.c; } // error[unreachable-code]
-                 ^^^
-
-References:
-   invalidation.js:191:26
-   191|   l: if (a.b) { if (p) { f(); break l; }           a.b.c; } // ideally ok, error acceptable
-                                 ^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------------- invalidation.js:192:52
 
 Unreachable code. [unreachable-code]
@@ -8303,34 +8289,6 @@ Cannot get `foo.bar` because property `bar` is missing in `undefined` [1]. [inco
 
    invalidation.js:306:9
    306|     foo.bar != null && // error
-                ^^^
-
-References:
-   invalidation.js:303:22
-   303|   declare const foo: ?{bar: string, ...};
-                             ^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- invalidation.js:308:9
-
-Cannot get `foo.bar` because property `bar` is missing in `null` [1]. [incompatible-use]
-
-   invalidation.js:308:9
-   308|     foo.bar // error
-                ^^^
-
-References:
-   invalidation.js:303:22
-   303|   declare const foo: ?{bar: string, ...};
-                             ^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- invalidation.js:308:9
-
-Cannot get `foo.bar` because property `bar` is missing in `undefined` [1]. [incompatible-use]
-
-   invalidation.js:308:9
-   308|     foo.bar // error
                 ^^^
 
 References:
@@ -17907,4 +17865,4 @@ References:
 
 
 
-Found 1204 errors
+Found 1201 errors

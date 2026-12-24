@@ -305,7 +305,7 @@ declare const ff: (x: unknown) => { ... } & IteratorObject<unknown>;
   if (
     foo.bar != null && // error
     f(foo.bar) &&
-    foo.bar // error
+    foo.bar // okay, as without the call
   ) {
 
   }

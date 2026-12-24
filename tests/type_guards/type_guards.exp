@@ -2823,6 +2823,67 @@ References:
                                 ^ [2]
 
 
+Error ---------------------------------------------------------------------------------------- property_argument.js:30:7
+
+Cannot cast `c.m` to `{value: string}` because `null` [1] is incompatible with `{value: string}` [2].
+[incompatible-type]
+
+   property_argument.js:30:7
+   30|       c.m as {value: string}; // error: the call may change `c.m`
+             ^^^
+
+References:
+   property_argument.js:3:15
+    3| type C = {m?: ?{value: string}};
+                     ^^^^^^^^^^^^^^^^ [1]
+   property_argument.js:30:14
+   30|       c.m as {value: string}; // error: the call may change `c.m`
+                    ^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- property_argument.js:30:7
+
+Cannot cast `c.m` to `{value: string}` because `undefined` [1] is incompatible with `{value: string}` [2].
+[incompatible-type]
+
+   property_argument.js:30:7
+   30|       c.m as {value: string}; // error: the call may change `c.m`
+             ^^^
+
+References:
+   property_argument.js:3:15
+    3| type C = {m?: ?{value: string}};
+                     ^^^^^^^^^^^^^^^^ [1]
+   property_argument.js:30:14
+   30|       c.m as {value: string}; // error: the call may change `c.m`
+                    ^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- property_argument.js:53:5
+
+Cannot cast `y` to `null | void | number` because: [incompatible-type]
+ - Either `string` [1] is incompatible with `number` [2].
+ - Or `string` [1] is incompatible with `null` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   property_argument.js:53:5
+   53|     y as null | void | number; // error: `x` may be an `A`
+           ^
+
+References:
+   property_argument.js:50:38
+   50| function negated_guard(x: A | B, y: ?string | number) {
+                                            ^^^^^^ [1]
+   property_argument.js:53:24
+   53|     y as null | void | number; // error: `x` may be an `A`
+                              ^^^^^^ [2]
+   property_argument.js:53:10
+   53|     y as null | void | number; // error: `x` may be an `A`
+                ^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------------ refinement.js:7:5
 
 Cannot cast `y` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -6798,4 +6859,4 @@ References:
 
 
 
-Found 364 errors
+Found 367 errors

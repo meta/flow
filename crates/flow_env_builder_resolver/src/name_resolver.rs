@@ -3169,20 +3169,22 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 let applied: AppliedRefinementMap = rm
                     .applied
                     .iter()
-                    .filter(|(ssa_id, (lookup, _))| {
-                        lookup.projections.is_empty() && !havoced_ids.contains(ssa_id)
-                    })
+                    // Heap refinements stay: a property refined after the call starts
+                    // from the value read before it (see `commit_refinement`).
+                    .filter(|(ssa_id, _)| !havoced_ids.contains(ssa_id))
                     .map(|(k, v)| (*k, (v.0.dupe(), v.1)))
                     .collect();
 
-                let total = if !applied.is_empty() {
-                    Some(RefinementProp::refinements(
-                        applied.dupe(),
-                        LookupMap::new(),
-                    ))
-                } else {
-                    None
-                };
+                // One proposition per refinement, so that negating the scope negates
+                // their conjunction instead of each of them.
+                let total = applied.iter().fold(None, |total, (ssa_id, entry)| {
+                    let refinement =
+                        std::iter::once((*ssa_id, (entry.0.dupe(), entry.1))).collect();
+                    conj_total(
+                        total,
+                        Some(RefinementProp::refinements(refinement, LookupMap::new())),
+                    )
+                });
                 RefinementMaps {
                     applied,
                     changeset: Changeset::default(),
@@ -7903,6 +7905,15 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     &key,
                     Some(|resolver: &mut Self| {
                         use flow_common::reason::mk_reason;
+                        // A call between the read and the refinement, as in `f(x.y)`,
+                        // invalidates the entry: refine the value that was read.
+                        if let Some(read) = resolver
+                            .env_state
+                            .values
+                            .get(&ReadKey::ordinary(loc_for_heap.dupe()))
+                        {
+                            return read.value.dupe();
+                        }
                         let refi_key = refinement_key::RefinementKey {
                             lookup: key_for_heap.dupe(),
                             loc: loc_for_heap.dupe(),
