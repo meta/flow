@@ -527,12 +527,13 @@ fn nullish_members<'cx>(
     maybe: bool,
 ) -> Option<bool> {
     use union_rep::QuickMemResult;
+    let optimized = cx.optimized_unions().get(rep).duped();
     let mut mem = |t: Type| {
         union_rep::quick_mem_enum(
             cx,
             |_, t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
             &t,
-            rep,
+            optimized.as_ref(),
         )
     };
     let void = mem(void::why(reason.dupe()));

@@ -6894,7 +6894,7 @@ pub enum UnionEnumStar {
     Many(UnionEnumSet),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UnionEnumTag {
     SingletonStr,
     Str,
@@ -6909,7 +6909,7 @@ pub enum UnionEnumTag {
     Null,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UnionEnumSet(Rc<[UnionEnum]>);
 
 impl UnionEnumSet {
@@ -8513,9 +8513,9 @@ pub mod exports {
 /// can do so via `members`, which provides access
 /// via the standard list representation.
 pub mod union_rep {
-    use std::cell::RefCell;
     use std::collections::BTreeMap;
 
+    use flow_data_structure_wrapper::int_map::FxHashMap;
     use properties::PropertiesMap;
 
     use super::*;
@@ -8534,7 +8534,7 @@ pub mod union_rep {
         UnknownKind,
     }
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, Dupe)]
     pub enum FinallyOptimizedRep {
         /// [None] in the position of tag means that the values used to create this
         /// enum union were not of the same tag. The `bool` records whether every
@@ -8544,10 +8544,10 @@ pub mod union_rep {
         /// (`GenericT` / `ThisTypeAppT`) that predicate refinement must unwrap.
         PartiallyOptimizedUnionEnum(UnionEnumSet, bool),
         AlmostDisjointUnionWithPossiblyNonUniqueKeys(
-            Box<BTreeMap<Name, BTreeMap<UnionEnum, Vec1<Type>>>>,
+            Rc<BTreeMap<Name, BTreeMap<UnionEnum, Vec1<Type>>>>,
         ),
         PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(
-            Box<BTreeMap<Name, BTreeMap<UnionEnum, Vec1<Type>>>>,
+            Rc<BTreeMap<Name, BTreeMap<UnionEnum, Vec1<Type>>>>,
             bool,
         ),
         Empty,
@@ -8583,20 +8583,22 @@ pub mod union_rep {
         Unknown,
     }
 
-    #[derive(Debug)]
-    struct Specialization(RefCell<Option<FinallyOptimizedRep>>);
+    /// The optimized forms of unions, by the address of the union. A union that is made of enum
+    /// members only has one from the start; the others get theirs here, once their members can be
+    /// flattened. Each union is held, so that its address stays its own.
+    #[derive(Debug, Default)]
+    pub struct OptimizedUnions(FxHashMap<usize, (UnionRep, FinallyOptimizedRep)>);
 
-    impl Specialization {
-        fn new(value: Option<FinallyOptimizedRep>) -> Self {
-            Self(RefCell::new(value))
+    impl OptimizedUnions {
+        pub fn get<'a>(&'a self, rep: &'a UnionRep) -> Option<&'a FinallyOptimizedRep> {
+            rep.0
+                .optimized_when_made
+                .as_ref()
+                .or_else(|| Some(&self.0.get(&rep.ptr_id())?.1))
         }
 
-        fn borrow(&self) -> std::cell::Ref<'_, Option<FinallyOptimizedRep>> {
-            self.0.borrow()
-        }
-
-        fn borrow_mut(&self) -> std::cell::RefMut<'_, Option<FinallyOptimizedRep>> {
-            self.0.borrow_mut()
+        pub fn insert(&mut self, rep: &UnionRep, optimized: FinallyOptimizedRep) {
+            self.0.insert(rep.ptr_id(), (rep.dupe(), optimized));
         }
     }
 
@@ -8625,18 +8627,17 @@ pub mod union_rep {
         /// Optional source location of an annotated union (used as identity for fast-path
         /// checks) or per-member AST branch locations for ternary/logical expression unions.
         source: UnionSource,
-        /// if union is an enum (set of singletons over a common base) then Some (base, set)
-        /// (additional specializations probably to come)
-        specialization: Specialization,
+        /// The optimized form, if every member is an enum member. That of any other union is in
+        /// [OptimizedUnions] once it is found.
+        optimized_when_made: Option<FinallyOptimizedRep>,
         /// A union is synthetic roughly when it does not emerge from an annotation,
         /// e.g. when it emerges as the collection of lower bounds during implicit
         /// instantiation.
         kind: UnionKind,
     }
 
-    // The specialization caches an optimized form of the members and is filled in after the
-    // union is created, so it takes no part in the union's identity. Branch AST locations are
-    // error-anchoring metadata only and are also excluded from identity.
+    // The optimized form follows from the members, so it takes no part in the union's identity.
+    // Branch AST locations are error-anchoring metadata only and are also excluded from identity.
     impl PartialEq for UnionRepInner {
         fn eq(&self, other: &Self) -> bool {
             let UnionRepInner {
@@ -8644,7 +8645,7 @@ pub mod union_rep {
                 t1,
                 ts,
                 source,
-                specialization: _,
+                optimized_when_made: _,
                 kind,
             } = self;
             let UnionRepInner {
@@ -8652,7 +8653,7 @@ pub mod union_rep {
                 t1: other_t1,
                 ts: other_ts,
                 source: other_source,
-                specialization: _,
+                optimized_when_made: _,
                 kind: other_kind,
             } = other;
             t0 == other_t0
@@ -8678,7 +8679,7 @@ pub mod union_rep {
                 t1,
                 ts,
                 source,
-                specialization: _,
+                optimized_when_made: _,
                 kind,
             } = self;
             let UnionRepInner {
@@ -8686,7 +8687,7 @@ pub mod union_rep {
                 t1: other_t1,
                 ts: other_ts,
                 source: other_source,
-                specialization: _,
+                optimized_when_made: _,
                 kind: other_kind,
             } = other;
             t0.cmp(other_t0)
@@ -8712,7 +8713,7 @@ pub mod union_rep {
                 t1,
                 ts,
                 source,
-                specialization: _,
+                optimized_when_made: _,
                 kind,
             } = self;
             t0.hash(state);
@@ -8738,6 +8739,10 @@ pub mod union_rep {
     impl UnionRep {
         pub fn ptr_eq(&self, other: &UnionRep) -> bool {
             Rc::ptr_eq(&self.0, &other.0)
+        }
+
+        fn ptr_id(&self) -> usize {
+            Rc::as_ptr(&self.0) as usize
         }
 
         pub fn same_source(&self, other: &UnionRep) -> bool {
@@ -8773,8 +8778,11 @@ pub mod union_rep {
             self.0.kind
         }
 
-        pub fn disjoint_object_union_props(&self) -> Option<BTreeSet<Name>> {
-            match self.0.specialization.borrow().as_ref() {
+        pub fn disjoint_object_union_props(
+            &self,
+            optimized: &OptimizedUnions,
+        ) -> Option<BTreeSet<Name>> {
+            match optimized.get(self) {
                 Some(
                     FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(prop_map)
                     | FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(
@@ -8786,12 +8794,12 @@ pub mod union_rep {
             }
         }
 
-        pub fn is_optimized_finally(&self) -> bool {
-            self.0.specialization.borrow().is_some()
+        pub fn is_optimized_finally(&self, optimized: &OptimizedUnions) -> bool {
+            optimized.get(self).is_some()
         }
 
-        pub fn can_keep_in_predicate(&self) -> bool {
-            match self.0.specialization.borrow().as_ref() {
+        pub fn can_keep_in_predicate(&self, optimized: &OptimizedUnions) -> bool {
+            match optimized.get(self) {
                 Some(
                     FinallyOptimizedRep::EnumUnion(..)
                     | FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(_)
@@ -8811,28 +8819,34 @@ pub mod union_rep {
 
         pub fn is_direct_enum_with_tag(&self) -> bool {
             matches!(
-                self.0.specialization.borrow().as_ref(),
+                &self.0.optimized_when_made,
                 Some(FinallyOptimizedRep::EnumUnion(enums, Some(_), true)) if enums.len() > 1
             )
         }
 
-        pub fn optimize_enum_only<C, F>(&self, cx: &mut C, flatten: F)
+        /// The optimized form of this union if its members flatten to enum members only.
+        pub fn optimize_enum_only<C, F>(
+            &self,
+            cx: &mut C,
+            flatten: F,
+        ) -> Option<FinallyOptimizedRep>
         where
             F: FnOnce(&mut C, &mut dyn Iterator<Item = &Type>) -> Vec<Type>,
         {
             let mut members = self.members_iter();
             let ts = flatten(cx, &mut members);
-            if has_unflattened_types(&ts).is_none() {
-                if let Ok(FinallyOptimizedRep::EnumUnion(enums, tag, _)) = enum_optimize(&ts) {
-                    let direct = self.members_iter().all(is_base);
-                    *self.0.specialization.borrow_mut() =
-                        Some(FinallyOptimizedRep::EnumUnion(enums, tag, direct));
-                }
+            if has_unflattened_types(&ts).is_none()
+                && let Ok(FinallyOptimizedRep::EnumUnion(enums, tag, _)) = enum_optimize(&ts)
+            {
+                let direct = self.members_iter().all(is_base);
+                Some(FinallyOptimizedRep::EnumUnion(enums, tag, direct))
+            } else {
+                None
             }
         }
 
         /// Optimizes this union with the operations given, which run with `cx`.
-        pub fn optimize_<C, F2, F3, F4, F5>(
+        pub fn optimize<C, F2, F3, F4, F5>(
             &self,
             cx: &mut C,
             reasonless_eq: F2,
@@ -8873,45 +8887,25 @@ pub mod union_rep {
             }
         }
 
-        pub fn set_optimize(&self, opt: Result<FinallyOptimizedRep, OptimizedError<ALoc>>) {
-            if let Ok(opt) = opt {
-                *self.0.specialization.borrow_mut() = Some(opt);
-            }
-        }
-
-        pub fn optimize<C, F2, F3, F4, F5>(
-            &self,
-            cx: &mut C,
-            reasonless_eq: F2,
-            flatten: F3,
-            find_resolved: F4,
-            find_props: F5,
-        ) where
-            F2: Fn(&mut C, &Type, &Type) -> bool,
-            F3: FnOnce(&mut C, &mut dyn Iterator<Item = &Type>) -> Vec<Type>,
-            F4: Fn(&mut C, &Type) -> Type,
-            F5: Fn(&mut C, properties::Id) -> PropertiesMap,
-        {
-            let opt = self.optimize_(cx, reasonless_eq, flatten, find_resolved, find_props);
-            self.set_optimize(opt);
-        }
-
-        pub fn check_enum(&self) -> Option<UnionEnumSet> {
-            match self.0.specialization.borrow().as_ref() {
+        pub fn check_enum(&self, optimized: &OptimizedUnions) -> Option<UnionEnumSet> {
+            match optimized.get(self) {
                 Some(FinallyOptimizedRep::EnumUnion(enums, _, _)) => Some(enums.clone()),
                 _ => None,
             }
         }
 
-        pub fn check_enum_with_tag(&self) -> Option<(UnionEnumSet, Option<UnionEnumTag>)> {
-            match self.0.specialization.borrow().as_ref() {
+        pub fn check_enum_with_tag(
+            &self,
+            optimized: &OptimizedUnions,
+        ) -> Option<(UnionEnumSet, Option<UnionEnumTag>)> {
+            match optimized.get(self) {
                 Some(FinallyOptimizedRep::EnumUnion(enums, tag, _)) => Some((enums.clone(), *tag)),
                 _ => None,
             }
         }
 
-        pub fn string_of_specialization(&self) -> &'static str {
-            string_of_specialization_(self.0.specialization.borrow().as_ref())
+        pub fn string_of_specialization(&self, optimized: &OptimizedUnions) -> &'static str {
+            string_of_specialization_(optimized.get(self))
         }
 
         pub fn members_iter(&self) -> impl Iterator<Item = &Type> {
@@ -8974,12 +8968,6 @@ pub mod union_rep {
                 || !Rc::ptr_eq(&self.0.ts, &ts_prime)
                 || self.branch_locs().is_some();
             Ok(if changed {
-                let specialization = match self.0.specialization.borrow().as_ref() {
-                    Some(FinallyOptimizedRep::EnumUnion(enums, tag, true)) => {
-                        Some(FinallyOptimizedRep::EnumUnion(enums.clone(), *tag, true))
-                    }
-                    _ => None,
-                };
                 let source = self
                     .0
                     .source
@@ -8990,7 +8978,7 @@ pub mod union_rep {
                     t1: t1_prime,
                     ts: ts_prime,
                     source,
-                    specialization: Specialization::new(specialization),
+                    optimized_when_made: self.0.optimized_when_made.dupe(),
                     kind: self.0.kind,
                 }))
             } else {
@@ -9108,7 +9096,7 @@ pub mod union_rep {
             t1,
             ts,
             source,
-            specialization: Specialization::new(enum_opt),
+            optimized_when_made: enum_opt,
             kind,
         }))
     }
@@ -9407,9 +9395,9 @@ pub mod union_rep {
                             let hybrid_map = almost_unique(cx, reasonless_eq, idx);
                             if partial {
                                 let has_bounded = ts.iter().any(is_bounded_for_predicate);
-                                Ok(FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(Box::new(hybrid_map), has_bounded))
+                                Ok(FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(Rc::new(hybrid_map), has_bounded))
                             } else {
-                                Ok(FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(Box::new(hybrid_map)))
+                                Ok(FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(Rc::new(hybrid_map)))
                             }
                         }
                     }
@@ -9431,19 +9419,19 @@ pub mod union_rep {
         }
     }
 
-    // assume we know that l is a canonizable type
+    // assume we know that l is a canonizable type, and `optimized` is the union optimized
     pub fn quick_mem_enum<C, F>(
         cx: &mut C,
         quick_subtype: F,
         l: &Type,
-        rep: &UnionRep,
+        optimized: Option<&FinallyOptimizedRep>,
     ) -> QuickMemResult
     where
         F: FnOnce(&mut C, &Type, &Type) -> bool,
     {
         match canon(l) {
             Some(tcanon) => {
-                match &*rep.0.specialization.borrow() {
+                match optimized {
                     None => QuickMemResult::Unknown,
                     Some(FinallyOptimizedRep::Empty) => QuickMemResult::No,
                     Some(FinallyOptimizedRep::Singleton(t)) => {
@@ -9536,11 +9524,11 @@ pub mod union_rep {
         find_props: impl Fn(&mut C, properties::Id) -> PropertiesMap,
         quick_subtype: impl FnOnce(&mut C, &Type, &Type) -> bool,
         l: &Type,
-        rep: &UnionRep,
+        optimized: Option<&FinallyOptimizedRep>,
     ) -> QuickMemResult {
         match props_of(cx, &find_props, l) {
             Some(prop_map) => {
-                match rep.0.specialization.borrow().as_ref() {
+                match optimized {
                     None => QuickMemResult::Unknown,
                     Some(FinallyOptimizedRep::Empty) => QuickMemResult::No,
                     Some(FinallyOptimizedRep::Singleton(t)) => {
@@ -13930,7 +13918,7 @@ mod tests {
         assert_eq!(size_of::<super::EnumPossibleExhaustiveCheckT>(), 16);
         assert_eq!(size_of::<super::union_rep::FinallyOptimizedRep>(), 24);
         assert_eq!(size_of::<Option<flow_aloc::ALocId>>(), 32);
-        assert_eq!(size_of::<super::union_rep::UnionRepInner>(), 104);
+        assert_eq!(size_of::<super::union_rep::UnionRepInner>(), 96);
         assert_eq!(size_of::<super::nominal::Id>(), 16);
         assert_eq!(size_of::<super::constraint::Constraints<()>>(), 16);
         assert_eq!(size_of::<super::nominal::UnderlyingT>(), 16);

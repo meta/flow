@@ -9301,7 +9301,9 @@ fn expression_<'a>(
                                         | TypeInner::ThisTypeAppT(..)
                                         | TypeInner::KeysT(..)
                                         | TypeInner::NamespaceT(_) => true,
-                                        TypeInner::UnionT(_, rep) => rep.check_enum().is_none(),
+                                        TypeInner::UnionT(_, rep) => {
+                                            rep.check_enum(cx.optimized_unions()).is_none()
+                                        }
                                         _ => false,
                                     };
                                     if needs_concretize {
@@ -16042,7 +16044,7 @@ fn get_dict_values<'cx>(
             }
             // A union of literals that would all fail alike is reported once, through one member.
             TypeInner::UnionT(_, rep) => {
-                let representative = match rep.check_enum_with_tag() {
+                let representative = match rep.check_enum_with_tag(cx.optimized_unions()) {
                     Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
                     _ => None,
                 };

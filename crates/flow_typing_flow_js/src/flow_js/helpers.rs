@@ -1569,12 +1569,8 @@ pub(super) fn filter_nullish<'cx>(
                     type_util::quick_subtype(None::<&mut fn(&Type)>, t, &void_t)
                         || type_util::quick_subtype(None::<&mut fn(&Type)>, t, &null_t)
                 };
-                if !rep.is_optimized_finally() {
-                    rep.optimize_enum_only(cx, |cx, ts| {
-                        flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
-                    });
-                }
-                match rep.check_enum() {
+                flow_typing_visitors::type_mapper::optimize_union_enum_only(cx, rep);
+                match rep.check_enum(cx.optimized_unions()) {
                     Some(_) => tout.add(
                         flow_js_utils::remove_predicate_from_union(
                             union_reason.dupe(),
@@ -1776,7 +1772,7 @@ fn deep_read_only_of_concrete<'cx>(
             )?;
             type_util::slot_value_t(&new_t, true)
         }
-        TypeInner::UnionT(_, rep) if rep.check_enum().is_some() => l.dupe(),
+        TypeInner::UnionT(_, rep) if rep.check_enum(cx.optimized_unions()).is_some() => l.dupe(),
         TypeInner::UnionT(union_reason, rep) => {
             let members = rep
                 .members_iter()
@@ -1959,7 +1955,7 @@ fn hooklike_of_concrete<'cx>(
                 })?;
             type_util::slot_value_t(&t, true)
         }
-        TypeInner::UnionT(_, rep) if rep.check_enum().is_some() => l.dupe(),
+        TypeInner::UnionT(_, rep) if rep.check_enum(cx.optimized_unions()).is_some() => l.dupe(),
         TypeInner::UnionT(union_reason, rep) => {
             let members = rep
                 .members_iter()

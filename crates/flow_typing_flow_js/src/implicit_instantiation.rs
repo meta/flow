@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::alpha_rename;
 use flow_common::enclosing_context::EnclosingContext;
@@ -247,22 +248,13 @@ fn speculative_subtyping_succeeds<'cx>(
     {
         let quick_mem = match u.deref() {
             TypeInner::UnionT(_, rep) => {
-                if !rep.is_optimized_finally() {
-                    rep.optimize(
-                        cx,
-                        |cx, t1, t2| concrete_type_eq::eq_with_env(cx, env, t1, t2),
-                        |cx, ts: &mut dyn Iterator<Item = &Type>| {
-                            type_mapper::union_flatten(cx, ts.duped())
-                        },
-                        |cx, t| cx.find_resolved(t),
-                        |cx, id| cx.find_props(id),
-                    );
-                }
+                speculation_kit::optimize_union(cx, env, rep);
+                let optimized = cx.optimized_unions().get(rep).duped();
                 union_rep::quick_mem_enum(
                     cx,
                     |_, t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
                     l,
-                    rep,
+                    optimized.as_ref(),
                 )
             }
             _ => match union_rep::canon(u) {

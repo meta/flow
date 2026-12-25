@@ -100,6 +100,7 @@ use flow_typing_type::type_::constraint::forcing_state::ForcingState;
 use flow_typing_type::type_::placeholder_t;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
+use flow_typing_type::type_::union_rep::OptimizedUnions;
 use flow_utils_concurrency::check_budget::CheckBudget;
 use flow_utils_concurrency::job_error::JobError;
 use regex::Regex;
@@ -489,6 +490,7 @@ pub struct ComponentT {
     // those uses have seen, which identifies them.
     key_set_flows: HashMap<Type, Vec<Rc<type_::concretize_seen::ConcretizeSeen>>>,
     spread_cache: SpreadCache,
+    optimized_unions: OptimizedUnions,
     const_fold_cache: ConstFoldMap,
 
     // Post-inference checks
@@ -1271,6 +1273,7 @@ fn make_ccx() -> ComponentT {
         running_bound_flows: HashMap::new(),
         key_set_flows: HashMap::new(),
         spread_cache: SpreadCache::new(),
+        optimized_unions: OptimizedUnions::default(),
         const_fold_cache: Default::default(),
         exhaustive_checks: ALocMap::new(),
         signature_help_callee: ALocMap::new(),
@@ -3820,6 +3823,14 @@ impl<'a> Context<'a> {
         &mut self,
     ) -> &mut HashMap<Type, Vec<Rc<type_::concretize_seen::ConcretizeSeen>>> {
         &mut self.ccx_mut().key_set_flows
+    }
+
+    pub fn optimized_unions(&self) -> &OptimizedUnions {
+        &self.ccx().optimized_unions
+    }
+
+    pub fn optimized_unions_mut(&mut self) -> &mut OptimizedUnions {
+        &mut self.ccx_mut().optimized_unions
     }
 
     pub fn spread_cache(&self) -> &SpreadCache {

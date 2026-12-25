@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::hint::HintKind;
 use flow_common::reason::Name;
@@ -37,7 +38,6 @@ use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::ChainMData;
-use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::FuncallType;
@@ -1189,7 +1189,7 @@ fn optimize_spec_try_shortcut<'cx>(
                 TypeInner::NominalT { reason, .. } => reason,
                 _ => unreachable!(),
             };
-            let specialization = rep.optimize_(
+            let specialization = rep.optimize(
                 cx,
                 |cx, t1, t2| concrete_type_eq::eq_with_env(cx, env, t1, t2),
                 |cx, ts: &mut dyn Iterator<Item = &Type>| {
@@ -1267,17 +1267,7 @@ fn optimize_spec_try_shortcut<'cx>(
             us,
             on_success,
         } => {
-            if !rep.is_optimized_finally() {
-                rep.optimize(
-                    cx,
-                    |cx, t1, t2| concrete_type_eq::eq_with_env(cx, env, t1, t2),
-                    |cx, ts: &mut dyn Iterator<Item = &Type>| {
-                        type_mapper::union_flatten(cx, ts.duped())
-                    },
-                    |cx, t| cx.find_resolved(t),
-                    |cx, id| cx.find_props(id),
-                );
-            }
+            optimize_union(cx, env, rep);
             let result = match &**l {
                 TypeInner::DefT(_, def_t)
                     if matches!(
@@ -1312,7 +1302,7 @@ fn optimize_spec_try_shortcut<'cx>(
                             | DefTInner::ReactAbstractComponentT(_)
                             | DefTInner::EnumValueT(..)
                             | DefTInner::EnumObjectT { .. }
-                    ) && rep.check_enum().is_some() =>
+                    ) && rep.check_enum(cx.optimized_unions()).is_some() =>
                 {
                     let upper = type_util::union_of_ts(reason_op.dupe(), us.clone(), None);
                     flow_js_utils::add_output_with_env(
@@ -1342,6 +1332,25 @@ fn optimize_spec_try_shortcut<'cx>(
     }
 }
 
+/// Optimizes a union that is not optimized yet.
+pub(crate) fn optimize_union<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    rep: &union_rep::UnionRep,
+) {
+    if !rep.is_optimized_finally(cx.optimized_unions())
+        && let Ok(optimized) = rep.optimize(
+            cx,
+            |cx, t1, t2| concrete_type_eq::eq_with_env(cx, env, t1, t2),
+            |cx, ts: &mut dyn Iterator<Item = &Type>| type_mapper::union_flatten(cx, ts.duped()),
+            |cx, t| cx.find_resolved(t),
+            |cx, id| cx.find_props(id),
+        )
+    {
+        cx.optimized_unions_mut().insert(rep, optimized);
+    }
+}
+
 fn shortcut_enum<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1351,11 +1360,12 @@ fn shortcut_enum<'cx>(
     l: &Type,
     rep: &union_rep::UnionRep,
 ) -> Result<bool, FlowJsException> {
+    let optimized = cx.optimized_unions().get(rep).duped();
     let result = union_rep::quick_mem_enum(
         cx,
         |_, t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
         l,
-        rep,
+        optimized.as_ref(),
     );
     quick_mem_result(cx, env, trace, reason_op, use_op, l, rep, result)
 }
@@ -1369,13 +1379,14 @@ fn shortcut_disjoint_union<'cx>(
     l: &Type,
     rep: &union_rep::UnionRep,
 ) -> Result<bool, FlowJsException> {
+    let optimized = cx.optimized_unions().get(rep).duped();
     let result = union_rep::quick_mem_disjoint_union(
         cx,
         |cx, t| cx.find_resolved(t),
         |cx, id| cx.find_props(id),
         |_, t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
         l,
-        rep,
+        optimized.as_ref(),
     );
     quick_mem_result(cx, env, trace, reason_op, use_op, l, rep, result)
 }

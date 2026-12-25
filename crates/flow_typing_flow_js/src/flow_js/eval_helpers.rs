@@ -1606,12 +1606,8 @@ fn eval_destructor_inner<'cx>(
             ) => distributive_tparam_name.is_some(),
             Destructor::Substitution { .. } => false,
             Destructor::ReactDRO(_) if let TypeInner::UnionT(_, rep) = t.deref() => {
-                if !rep.is_optimized_finally() {
-                    rep.optimize_enum_only(cx, |cx, members| {
-                        flow_typing_visitors::type_mapper::union_flatten(cx, members.duped())
-                    });
-                }
-                rep.check_enum().is_none()
+                flow_typing_visitors::type_mapper::optimize_union_enum_only(cx, rep);
+                rep.check_enum(cx.optimized_unions()).is_none()
             }
             _ => true,
         }

@@ -1453,14 +1453,14 @@ impl FlowJs {
 
     /// Split a union unless the predicate can refine it whole.
     pub fn possible_concrete_types_for_predicate<'cx>(
-        keep_union: fn(&union_rep::UnionRep) -> bool,
+        keep_union: fn(&union_rep::UnionRep, &union_rep::OptimizedUnions) -> bool,
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
         Self::predicate_operand(cx, env, t, &|cx, env, trace, l, u, recur| {
             if let TypeInner::UnionT(_, rep) = l.deref() {
-                let keep = keep_union(rep);
+                let keep = keep_union(rep, cx.optimized_unions());
                 if keep {
                     u.collector.add(l.dupe());
                 }

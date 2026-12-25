@@ -1702,12 +1702,8 @@ fn perform_type_cast_with_env<'cx>(
                 flow(cx, l)
             } else {
                 let flowed_single = {
-                    if !rep.is_optimized_finally() {
-                        rep.optimize_enum_only(cx, |cx, ts| {
-                            flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
-                        });
-                    }
-                    match rep.check_enum_with_tag() {
+                    flow_typing_visitors::type_mapper::optimize_union_enum_only(cx, rep);
+                    match rep.check_enum_with_tag(cx.optimized_unions()) {
                         Some((enums, Some(_))) if enums.len() > 1 => {
                             let representative = rep.members_iter().next().unwrap().dupe();
                             let cast_succeeds = {

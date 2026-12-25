@@ -12,6 +12,7 @@ use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::polarity::Polarity;
@@ -128,7 +129,9 @@ enum PropGuard {
     PropGuardNotVoid,
 }
 
-fn keep_union_for_predicate(p: &Predicate) -> fn(&union_rep::UnionRep) -> bool {
+fn keep_union_for_predicate(
+    p: &Predicate,
+) -> fn(&union_rep::UnionRep, &union_rep::OptimizedUnions) -> bool {
     let test = match p.deref() {
         PredicateInner::NotP(inner) => inner.deref(),
         test => test,
@@ -137,7 +140,7 @@ fn keep_union_for_predicate(p: &Predicate) -> fn(&union_rep::UnionRep) -> bool {
         PredicateInner::MaybeP | PredicateInner::TruthyP | PredicateInner::LatentP(..) => {
             union_rep::UnionRep::can_keep_in_predicate
         }
-        _ => |_| false,
+        _ => |_, _| false,
     }
 }
 
@@ -195,7 +198,7 @@ impl RhsConcretizations {
                 FlowJs::possible_concrete_types_for_instanceof(cx, env, r)?
             }
             BinaryTest::EqTest | BinaryTest::SentinelProp(_) => {
-                FlowJs::possible_concrete_types_for_predicate(|_| true, cx, env, r)?
+                FlowJs::possible_concrete_types_for_predicate(|_, _| true, cx, env, r)?
             }
         }
         .into();
@@ -338,7 +341,7 @@ fn concretize_and_run_predicate<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    keep_union: fn(&union_rep::UnionRep) -> bool,
+    keep_union: fn(&union_rep::UnionRep, &union_rep::OptimizedUnions) -> bool,
     result_collector: &PredicateResultCollector,
     predicate_no_concretization: &dyn Fn(
         &mut Context<'cx>,
@@ -364,7 +367,7 @@ fn concretize_and_run_predicate_memo<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    keep_union: fn(&union_rep::UnionRep) -> bool,
+    keep_union: fn(&union_rep::UnionRep, &union_rep::OptimizedUnions) -> bool,
     result_collector: &PredicateResultCollector,
     predicate_no_concretization: &dyn Fn(
         &mut Context<'cx>,
@@ -2026,12 +2029,13 @@ fn intersect_type_guard<'cx>(
         // entire guard union below when its enum index can prove membership.
         let quick_t2 = cx.find_resolved(t2);
         if let TypeInner::UnionT(_, rep) = quick_t2.deref() {
+            let optimized = cx.optimized_unions().get(rep).duped();
             if matches!(
                 union_rep::quick_mem_enum(
                     cx,
                     |_, l, u| type_util::quick_subtype(None::<&mut fn(&Type)>, l, u),
                     t1,
-                    rep,
+                    optimized.as_ref(),
                 ),
                 QuickMemResult::Yes
             ) {
@@ -2995,7 +2999,7 @@ fn instanceof_test<'cx>(
                 env,
                 trace,
                 &arrt,
-                |_| false,
+                |_, _| false,
                 result_collector,
                 &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right),
             )?;
@@ -3020,7 +3024,7 @@ fn instanceof_test<'cx>(
                 env,
                 trace,
                 &arrt,
-                |_| false,
+                |_, _| false,
                 result_collector,
                 &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, false, l, &right),
             )?;
@@ -3082,7 +3086,7 @@ fn instanceof_test<'cx>(
                     env,
                     trace,
                     super_c,
-                    |_| false,
+                    |_, _| false,
                     result_collector,
                     &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right_clone),
                 )?;
@@ -3207,7 +3211,7 @@ fn instanceof_test<'cx>(
                 env,
                 trace,
                 &obj_proto,
-                |_| false,
+                |_, _| false,
                 result_collector,
                 &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right_clone),
             )?;
@@ -3231,7 +3235,7 @@ fn instanceof_test<'cx>(
                 env,
                 trace,
                 &fun_proto,
-                |_| false,
+                |_, _| false,
                 result_collector,
                 &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right_clone),
             )?;
@@ -3327,7 +3331,7 @@ fn instanceof_test<'cx>(
                     env,
                     trace,
                     super_c,
-                    |_| false,
+                    |_, _| false,
                     result_collector,
                     &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, false, l, &right_clone),
                 )?;
@@ -3513,7 +3517,10 @@ fn sentinel_prop_test_generic<'cx>(
         Ok(())
     };
 
-    fn sentinel_of_literal(t: &Type) -> Option<UnionEnumStar> {
+    fn sentinel_of_literal(
+        optimized: &union_rep::OptimizedUnions,
+        t: &Type,
+    ) -> Option<UnionEnumStar> {
         match t.deref() {
             TypeInner::DefT(_, def_t) => match def_t.deref() {
                 DefTInner::SingletonStrT { value, .. } => {
@@ -3532,12 +3539,12 @@ fn sentinel_prop_test_generic<'cx>(
                 DefTInner::NullT(_) => Some(UnionEnumStar::One(UnionEnum::Null)),
                 _ => None,
             },
-            TypeInner::UnionT(_, rep) => rep.check_enum().map(UnionEnumStar::Many),
+            TypeInner::UnionT(_, rep) => rep.check_enum(optimized).map(UnionEnumStar::Many),
             _ => None,
         }
     }
 
-    match sentinel_of_literal(t) {
+    match sentinel_of_literal(cx.optimized_unions(), t) {
         Some(s) => {
             match obj.deref() {
                 TypeInner::DefT(_, def_t) => {
@@ -3786,6 +3793,7 @@ fn sentinel_prop_test_matches<'cx>(
         // A union need not equal the sentinel, even if it contains it.
         TypeInner::UnionT(..) if !sense => Ok(true),
         TypeInner::UnionT(r, rep) => {
+            let optimized = cx.optimized_unions().get(rep).duped();
             let mut check = |one_enum| {
                 let def = enum_to_def(one_enum);
                 union_rep::quick_mem_enum(
@@ -3794,7 +3802,7 @@ fn sentinel_prop_test_matches<'cx>(
                         type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2)
                     },
                     &Type::new(TypeInner::DefT(r.dupe(), DefT::new(def))),
-                    rep,
+                    optimized.as_ref(),
                 )
             };
             let result = match sentinel {

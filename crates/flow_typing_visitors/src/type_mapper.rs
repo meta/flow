@@ -9,6 +9,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use dupe::IterDupedExt;
 use flow_common::reason::Reason;
 use flow_common_utils::list_utils;
 use flow_common_utils::option_utils;
@@ -148,6 +149,16 @@ pub fn union_flatten<'cx>(cx: &mut Context<'cx>, ts: impl IntoIterator<Item = Ty
         flatten_into_with_loc(cx, &mut seen, t, None, &mut |t, _| out.push(t));
     }
     out
+}
+
+/// Optimizes a union that is not optimized yet if its members flatten to enum members only.
+pub fn optimize_union_enum_only<'cx>(cx: &mut Context<'cx>, rep: &union_rep::UnionRep) {
+    if !rep.is_optimized_finally(cx.optimized_unions())
+        && let Some(optimized) =
+            rep.optimize_enum_only(cx, |cx, members| union_flatten(cx, members.duped()))
+    {
+        cx.optimized_unions_mut().insert(rep, optimized);
+    }
 }
 
 pub fn union_flatten_with_branch_locs<'cx>(

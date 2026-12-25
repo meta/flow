@@ -5068,10 +5068,8 @@ fn flow_union_with_enum_representative<'cx>(
     rep: &union_rep::UnionRep,
     u: &Type,
 ) -> Result<(), FlowJsException> {
-    if !rep.is_optimized_finally() {
-        rep.optimize_enum_only(cx, |cx, t| type_mapper::union_flatten(cx, t.duped()));
-    }
-    match rep.check_enum_with_tag() {
+    type_mapper::optimize_union_enum_only(cx, rep);
+    match rep.check_enum_with_tag(cx.optimized_unions()) {
         Some((enums, Some(tag))) => {
             let representative = rep.members_iter().next().duped();
             if let Some(representative) = representative {
@@ -6186,11 +6184,12 @@ pub fn rec_sub_t<'cx>(
         // meets the slot's type whole.
         (UnionT(reason, rep), UnionT(..)) if let Some(rest) = type_util::optional_slot_type(u) => {
             let void = void::make(reason.dupe());
+            let optimized = cx.optimized_unions().get(rep).duped();
             match union_rep::quick_mem_enum(
                 cx,
                 |_, t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
                 &void,
-                rep,
+                optimized.as_ref(),
             ) {
                 union_rep::QuickMemResult::No => {
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &rest)
@@ -6240,12 +6239,13 @@ pub fn rec_sub_t<'cx>(
             let r = type_util::reason_of_t(u);
             let void = void::make(r.dupe());
             let null = Type::new(DefT(r.dupe(), DefT::new(NullT(NullSource::Normal))));
+            let optimized = cx.optimized_unions().get(rep).duped();
             let mem = |cx: &mut Context<'cx>, t: &Type| {
                 union_rep::quick_mem_enum(
                     cx,
                     |_, t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
                     t,
-                    rep,
+                    optimized.as_ref(),
                 )
             };
             let is = |t: &Type, x: &Type| type_util::quick_subtype(None::<&mut fn(&Type)>, t, x);
@@ -6278,12 +6278,13 @@ pub fn rec_sub_t<'cx>(
                     .members_iter()
                     .any(|t| !matches!(t.deref(), DefT(_, deref!(VoidT(_)))))
                 && let void = void::make(reason.dupe())
+                && let optimized = cx.optimized_unions().get(rep).duped()
                 && let mem @ (union_rep::QuickMemResult::No | union_rep::QuickMemResult::Yes) =
                     union_rep::quick_mem_enum(
                         cx,
                         |_, t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
                         &void,
-                        rep,
+                        optimized.as_ref(),
                     ) =>
         {
             let is_void = |t: &Type| matches!(t.deref(), DefT(_, deref!(VoidT(_))));
@@ -6362,7 +6363,7 @@ pub fn rec_sub_t<'cx>(
         // checking for membership in the set.
         (DefT(_reason_l, deref!(SingletonStrT { value: x, .. })), UnionT(_reason_u, rep))
             if {
-                    if let Some(enums) = rep.check_enum() {
+                    if let Some(enums) = rep.check_enum(cx.optimized_unions()) {
                         if !enums.contains(&UnionEnum::Str(x.dupe())) {
                             flow_js_utils::add_output_with_env(
                                 cx,env,
@@ -6391,7 +6392,9 @@ pub fn rec_sub_t<'cx>(
             DefT(_, deref!(SingletonNumT { .. } | SingletonBoolT { .. } | SingletonBigIntT { .. })),
             UnionT(_, rep),
         ) if let Some(member) = union_rep::canon(l)
-            && rep.check_enum().is_some_and(|enums| enums.contains(&member)) =>
+            && rep
+                .check_enum(cx.optimized_unions())
+                .is_some_and(|enums| enums.contains(&member)) =>
         {
             flow_js_utils::update_lit_type_from_annot(cx, env, l);
             Ok(())

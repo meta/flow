@@ -101,14 +101,16 @@ fn attempt_union_rep_optimization<'cx>(
     cx: &mut Context<'cx>,
     rep: &flow_typing_type::type_::union_rep::UnionRep,
 ) {
-    if !rep.is_optimized_finally() {
-        rep.optimize(
+    if !rep.is_optimized_finally(cx.optimized_unions())
+        && let Ok(optimized) = rep.optimize(
             cx,
             |cx, t1, t2| concrete_type_eq::eq(cx, t1, t2),
             |cx, ts: &mut dyn Iterator<Item = &Type>| type_mapper::union_flatten(cx, ts.duped()),
             |cx, t| cx.find_resolved(t),
             |cx, id| cx.find_props(id),
-        );
+        )
+    {
+        cx.optimized_unions_mut().insert(rep, optimized);
     }
 }
 
@@ -1160,7 +1162,7 @@ mod value_union_builder {
         let mut all_sentinel_props: BTreeSet<Name> = BTreeSet::new();
         for rep in &unions {
             attempt_union_rep_optimization(cx, rep);
-            if let Some(props) = rep.disjoint_object_union_props() {
+            if let Some(props) = rep.disjoint_object_union_props(cx.optimized_unions()) {
                 all_sentinel_props.extend(props);
             }
         }

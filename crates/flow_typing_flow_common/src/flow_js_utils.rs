@@ -3614,18 +3614,13 @@ where
                 // Note that optimizing both reps with [UnionRep.optimize] can potentially
                 // cause a `RecursionCheck.LimitExceeded` exception. (`tests/typeapp_termination`
                 // is a sanity check against that.)
-                if !rep1.is_optimized_finally() {
-                    rep1.optimize_enum_only(cx, |cx, iter| {
-                        type_mapper::union_flatten(cx, iter.duped())
-                    });
-                }
-                if !rep2.is_optimized_finally() {
-                    rep2.optimize_enum_only(cx, |cx, iter| {
-                        type_mapper::union_flatten(cx, iter.duped())
-                    });
-                }
+                type_mapper::optimize_union_enum_only(cx, rep1);
+                type_mapper::optimize_union_enum_only(cx, rep2);
 
-                match (rep1.check_enum_with_tag(), rep2.check_enum_with_tag()) {
+                match (
+                    rep1.check_enum_with_tag(cx.optimized_unions()),
+                    rep2.check_enum_with_tag(cx.optimized_unions()),
+                ) {
                     (Some((enums1, tag1)), Some((enums2, tag2))) => {
                         if enums1.is_subset(&enums2) {
                             UnionOptimizationGuardResult::True

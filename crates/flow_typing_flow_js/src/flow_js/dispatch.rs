@@ -819,7 +819,8 @@ pub(super) fn flow_union_members<'cx>(
         Option<UseOp>,
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
-    if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) {
+    if matches!(rep.check_enum_with_tag(cx.optimized_unions()), Some((enums, Some(_))) if enums.len() > 1)
+    {
         flow_literal_union_members(cx, env, l, rep, use_op, flow_member)
     } else {
         rep.members_iter()
@@ -3849,12 +3850,10 @@ pub(super) fn transform_union<'cx>(
     emit: impl Fn(&Type, Vec<Type>, &mut dyn FnMut(Type)) -> bool,
 ) -> Result<(), FlowJsException> {
     let slot = type_util::optional_slot_type(l).is_some();
-    if !slot && !rep.is_optimized_finally() {
-        rep.optimize_enum_only(cx, |cx, ts| {
-            flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
-        });
+    if !slot {
+        flow_typing_visitors::type_mapper::optimize_union_enum_only(cx, rep);
     }
-    if slot || rep.check_enum().is_some() {
+    if slot || rep.check_enum(cx.optimized_unions()).is_some() {
         data.collector.add(l.dupe());
     } else {
         data.collector.add(concretize_kept_union(
@@ -10037,7 +10036,7 @@ fn __flow_impl<'cx>(
             UnionStrategy::Keep | UnionStrategy::SplitOptionalOnly => {
                 record_value_result(env, trace, l, u, *opts);
             }
-            UnionStrategy::KeepLiteralUnion if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) =>
+            UnionStrategy::KeepLiteralUnion if matches!(rep.check_enum_with_tag(cx.optimized_unions()), Some((enums, Some(_))) if enums.len() > 1) =>
             {
                 record_value_result(env, trace, l, u, *opts);
             }

@@ -879,7 +879,7 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
                 type_::union_rep::UnionKind::UnknownKind => "UnknownKind",
             };
             let members: Vec<String> = rep.members_iter().map(|t| kid(tvars, t)).collect();
-            let spec_str = rep.string_of_specialization();
+            let spec_str = rep.string_of_specialization(cx.optimized_unions());
             let extra = format!("(kind={})[{}]{}", kind_str, members.join("; "), spec_str);
             p(cx, t, true, &extra)
         }
