@@ -11,6 +11,7 @@ flow-dev-tools/**
 flow-enums-runtime/**
 flow-for-vscode/**
 flow-parser/node_modules/**
+flow-parser/oxc-based-compat.js.flow
 flow-parser/oxidized/**
 flow-parser/test/**
 flow-remove-types/**
@@ -32,6 +33,8 @@ module.name_mapper='^flow-parser/__test_utils__/\(.*\)$' -> '<PROJECT_ROOT>/flow
 module.name_mapper='^flow-parser/babel-plugin$' -> '<PROJECT_ROOT>/flow-parser/babel-plugin.js'
 module.name_mapper='^flow-parser/oxc-based$' -> '<PROJECT_ROOT>/flow-parser/oxc-based.js'
 module.name_mapper='^flow-parser/oxc-based/\(.*\)$' -> '<PROJECT_ROOT>/flow-parser/dist/oxc-based/\1'
+module.name_mapper='^flow-parser/oxc-based-compat$' -> '<PROJECT_ROOT>/flow-parser/oxidized-src/oxc-based-compat/index.js'
+module.name_mapper='^flow-parser/oxc-based-compat/\(.*\)$' -> '<PROJECT_ROOT>/flow-parser/oxidized-src/oxc-based-compat/\1'
 module.name_mapper='^flow-parser/\(.*\)$' -> '<PROJECT_ROOT>/flow-parser/oxidized-src/\1'
 module.name_mapper='^flow-estree$' -> '<PROJECT_ROOT>/flow-estree/src/index.js'
 module.name_mapper='^flow-eslint$' -> '<PROJECT_ROOT>/flow-eslint/src/index.js'

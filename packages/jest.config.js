@@ -102,6 +102,22 @@ module.exports = {
       '$1',
     ),
 
+    '^flow-parser/oxc-based-compat$': path.resolve(
+      __dirname,
+      'flow-parser',
+      'oxidized-src',
+      'oxc-based-compat',
+      'index.js',
+    ),
+
+    '^flow-parser/oxc-based-compat/(.*)$': path.resolve(
+      __dirname,
+      'flow-parser',
+      'oxidized-src',
+      'oxc-based-compat',
+      '$1',
+    ),
+
     // flow-parser
     '.*/FlowParserWASM$': path.resolve(
       __dirname,

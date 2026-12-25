@@ -12,6 +12,8 @@
     "babel-plugin.js",
     "oxc-based.js",
     "oxc-based.d.ts",
+    "oxc-based-compat.js",
+    "oxc-based-compat.js.flow",
     "dist",
     "README.md"
   ],
