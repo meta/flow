@@ -510,11 +510,251 @@ export interface OxcAssignmentPattern extends OxcSpan {
 
 export interface OxcTSParameterProperty extends OxcSpan {
   readonly type: 'TSParameterProperty';
-  readonly decorators: ReadonlyArray<OxcDecorator>;
   readonly accessibility: TSAccessibility | null;
+  readonly decorators: ReadonlyArray<OxcDecorator>;
+  readonly override: boolean;
+  readonly parameter: OxcNode;
   readonly readonly: boolean;
   readonly static: boolean;
-  readonly parameter: OxcIdentifier | OxcAssignmentPattern;
+}
+
+// ---------- Functions & Classes ----------
+
+interface OxcFunctionBase extends OxcSpan {
+  readonly id: OxcIdentifier | null;
+  readonly generator: boolean;
+  readonly async: boolean;
+  readonly declare?: boolean;
+  readonly typeParameters?: OxcTSTypeParameterDeclaration | null;
+  readonly params: ReadonlyArray<OxcNode>;
+  readonly returnType?: OxcTSTypeAnnotation | null;
+  readonly body: OxcBlockStatement | null;
+  readonly expression: false;
+}
+
+export interface OxcFunctionDeclaration extends OxcFunctionBase {
+  readonly type: 'FunctionDeclaration';
+}
+
+export interface OxcFunctionExpression extends OxcFunctionBase {
+  readonly type: 'FunctionExpression';
+}
+
+export interface OxcTSDeclareFunction extends OxcFunctionBase {
+  readonly type: 'TSDeclareFunction';
+}
+
+export interface OxcTSEmptyBodyFunctionExpression extends OxcFunctionBase {
+  readonly type: 'TSEmptyBodyFunctionExpression';
+}
+
+export interface OxcFlowHookDeclaration extends OxcFunctionBase {
+  readonly type: 'FlowHookDeclaration';
+}
+
+export interface OxcArrowFunctionExpression extends OxcSpan {
+  readonly type: 'ArrowFunctionExpression';
+  readonly id: null;
+  readonly generator: false;
+  readonly expression: boolean;
+  readonly async: boolean;
+  readonly typeParameters?: OxcTSTypeParameterDeclaration | null;
+  readonly params: ReadonlyArray<OxcNode>;
+  readonly returnType?: OxcTSTypeAnnotation | null;
+  readonly body: OxcNode;
+}
+
+export type OxcFunctionLike =
+  | OxcFunctionDeclaration
+  | OxcFunctionExpression
+  | OxcTSDeclareFunction
+  | OxcTSEmptyBodyFunctionExpression
+  | OxcFlowHookDeclaration
+  | OxcArrowFunctionExpression;
+
+interface OxcClassShared extends OxcSpan {
+  readonly decorators: ReadonlyArray<OxcDecorator>;
+  readonly id: OxcIdentifier | null;
+  readonly typeParameters?: OxcTSTypeParameterDeclaration | null;
+  readonly superClass: OxcNode | null;
+  readonly superTypeArguments?: OxcTSTypeParameterInstantiation | null;
+  readonly implements?: ReadonlyArray<OxcTSClassImplements>;
+  readonly body: OxcClassBody;
+  readonly abstract?: boolean;
+  readonly declare?: boolean;
+}
+
+export interface OxcClassDeclaration extends OxcClassShared {
+  readonly type: 'ClassDeclaration';
+}
+
+export interface OxcClassExpression extends OxcClassShared {
+  readonly type: 'ClassExpression';
+}
+
+export interface OxcFlowRecordDeclaration extends OxcClassShared {
+  readonly type: 'FlowRecordDeclaration';
+}
+
+export type OxcClassBase =
+  OxcClassDeclaration | OxcClassExpression | OxcFlowRecordDeclaration;
+
+export interface OxcClassBody extends OxcSpan {
+  readonly type: 'ClassBody';
+  readonly body: ReadonlyArray<OxcNode>;
+}
+
+interface OxcMethodDefinitionShared extends OxcSpan {
+  readonly decorators: ReadonlyArray<OxcDecorator>;
+  readonly key: OxcNode;
+  readonly value: OxcFunctionLike;
+  readonly kind: 'constructor' | 'method' | 'get' | 'set';
+  readonly computed: boolean;
+  readonly static: boolean;
+  readonly override?: boolean;
+  readonly optional?: boolean;
+  readonly accessibility?: TSAccessibility | null;
+}
+
+export interface OxcMethodDefinition extends OxcMethodDefinitionShared {
+  readonly type: 'MethodDefinition';
+}
+
+export interface OxcTSAbstractMethodDefinition extends OxcMethodDefinitionShared {
+  readonly type: 'TSAbstractMethodDefinition';
+}
+
+interface OxcPropertyDefinitionShared extends OxcSpan {
+  readonly decorators: ReadonlyArray<OxcDecorator>;
+  readonly key: OxcNode;
+  readonly typeAnnotation?: OxcTSTypeAnnotation | null;
+  readonly value: OxcNode | null;
+  readonly computed: boolean;
+  readonly static: boolean;
+  readonly declare?: boolean;
+  readonly override?: boolean;
+  readonly optional?: boolean;
+  readonly definite?: boolean;
+  readonly readonly?: boolean;
+  readonly accessibility?: TSAccessibility | null;
+}
+
+export interface OxcPropertyDefinition extends OxcPropertyDefinitionShared {
+  readonly type: 'PropertyDefinition';
+}
+
+export interface OxcTSAbstractPropertyDefinition extends OxcPropertyDefinitionShared {
+  readonly type: 'TSAbstractPropertyDefinition';
+}
+
+export interface OxcAccessorProperty extends OxcPropertyDefinitionShared {
+  readonly type: 'AccessorProperty';
+}
+
+export interface OxcTSAbstractAccessorProperty extends OxcPropertyDefinitionShared {
+  readonly type: 'TSAbstractAccessorProperty';
+}
+
+export type OxcAnyPropertyDefinition =
+  | OxcPropertyDefinition
+  | OxcTSAbstractPropertyDefinition
+  | OxcAccessorProperty
+  | OxcTSAbstractAccessorProperty;
+
+// ---------- Imports & Exports ----------
+
+export interface OxcImportDeclaration extends OxcSpan {
+  readonly type: 'ImportDeclaration';
+  readonly specifiers: ReadonlyArray<OxcNode>;
+  readonly source: OxcLiteral;
+  readonly phase: 'source' | 'defer' | null;
+  readonly attributes: ReadonlyArray<OxcImportAttribute>;
+  readonly importKind?: 'value' | 'type' | 'typeof';
+}
+
+export interface OxcImportSpecifier extends OxcSpan {
+  readonly type: 'ImportSpecifier';
+  readonly imported: OxcNode;
+  readonly local: OxcIdentifier;
+  readonly importKind?: 'value' | 'type' | 'typeof';
+}
+
+export interface OxcImportDefaultSpecifier extends OxcSpan {
+  readonly type: 'ImportDefaultSpecifier';
+  readonly local: OxcIdentifier;
+}
+
+export interface OxcImportNamespaceSpecifier extends OxcSpan {
+  readonly type: 'ImportNamespaceSpecifier';
+  readonly local: OxcIdentifier;
+}
+
+export interface OxcImportAttribute extends OxcSpan {
+  readonly type: 'ImportAttribute';
+  readonly key: OxcNode;
+  readonly value: OxcLiteral;
+}
+
+export interface OxcExportNamedDeclaration extends OxcSpan {
+  readonly type: 'ExportNamedDeclaration';
+  readonly declaration: OxcNode | null;
+  readonly specifiers: ReadonlyArray<
+    OxcExportSpecifier | OxcExportNamespaceSpecifier,
+  >;
+  readonly source: OxcLiteral | null;
+  readonly exportKind?: 'value' | 'type' | 'typeof';
+  readonly attributes: ReadonlyArray<OxcImportAttribute>;
+  readonly phase?: 'source' | 'defer' | null;
+}
+
+export interface OxcExportDefaultDeclaration extends OxcSpan {
+  readonly type: 'ExportDefaultDeclaration';
+  readonly declaration: OxcNode;
+  readonly exportKind?: 'value' | 'type';
+}
+
+export interface OxcExportAllDeclaration extends OxcSpan {
+  readonly type: 'ExportAllDeclaration';
+  readonly exported: OxcNode | null;
+  readonly source: OxcLiteral;
+  readonly attributes: ReadonlyArray<OxcImportAttribute>;
+  readonly exportKind?: 'value' | 'type' | 'typeof';
+  readonly declare?: boolean;
+  readonly phase?: 'source' | 'defer' | null;
+}
+
+export interface OxcExportSpecifier extends OxcSpan {
+  readonly type: 'ExportSpecifier';
+  readonly local: OxcNode;
+  readonly exported: OxcNode;
+  readonly exportKind?: 'value' | 'type' | 'typeof';
+}
+
+export interface OxcExportNamespaceSpecifier extends OxcSpan {
+  readonly type: 'ExportNamespaceSpecifier';
+  readonly exported: OxcNode;
+}
+
+export interface OxcTSImportEqualsDeclaration extends OxcSpan {
+  readonly type: 'TSImportEqualsDeclaration';
+  readonly id: OxcIdentifier;
+  readonly moduleReference: OxcNode;
+  readonly importKind: 'value' | 'type' | 'typeof';
+}
+
+export interface OxcTSExternalModuleReference extends OxcSpan {
+  readonly type: 'TSExternalModuleReference';
+  readonly expression: OxcLiteral;
+}
+
+export interface OxcTSExportAssignment extends OxcSpan {
+  readonly type: 'TSExportAssignment';
+  readonly expression: OxcNode;
+}
+
+export interface OxcTSNamespaceExportDeclaration extends OxcSpan {
+  readonly type: 'TSNamespaceExportDeclaration';
+  readonly id: OxcIdentifier;
 }
 
 // ---------- JSX ----------
@@ -600,6 +840,204 @@ export interface OxcJSXNamespacedName extends OxcSpan {
 export interface OxcJSXIdentifier extends OxcSpan {
   readonly type: 'JSXIdentifier';
   readonly name: string;
+}
+
+// ---------- Enums & Modules ----------
+
+export interface OxcTSEnumMember extends OxcSpan {
+  readonly type: 'TSEnumMember';
+  readonly id: OxcNode;
+  readonly initializer: OxcNode | null;
+  readonly computed: boolean;
+}
+
+export interface OxcTSEnumBody extends OxcSpan {
+  readonly type: 'TSEnumBody';
+  readonly members: ReadonlyArray<OxcTSEnumMember>;
+  readonly explicitType?:
+    'boolean' | 'number' | 'string' | 'symbol' | 'bigInt' | null;
+  readonly hasUnknownMembers?: boolean;
+}
+
+export interface OxcTSEnumDeclaration extends OxcSpan {
+  readonly type: 'TSEnumDeclaration';
+  readonly id: OxcIdentifier;
+  readonly body: OxcTSEnumBody;
+  readonly const: boolean;
+  readonly declare: boolean;
+}
+
+export interface OxcTSModuleBlock extends OxcSpan {
+  readonly type: 'TSModuleBlock';
+  readonly body: ReadonlyArray<OxcNode>;
+}
+
+export interface OxcTSModuleDeclaration extends OxcSpan {
+  readonly type: 'TSModuleDeclaration';
+  readonly id: OxcNode;
+  readonly body?: OxcTSModuleBlock | null;
+  readonly kind: 'module' | 'namespace' | 'global';
+  readonly declare: boolean;
+  readonly global: boolean;
+}
+
+// ---------- Flow Declarations & Match ----------
+
+export interface OxcFlowOpaqueTypeDeclaration extends OxcSpan {
+  readonly type: 'FlowOpaqueTypeDeclaration';
+  readonly id: OxcIdentifier;
+  readonly typeParameters: OxcTSTypeParameterDeclaration | null;
+  readonly legacyUpperBound: OxcNode | null;
+  readonly lowerBound: OxcNode | null;
+  readonly upperBound: OxcNode | null;
+  readonly implType: OxcNode | null;
+  readonly declare: boolean;
+}
+
+export interface OxcFlowDeclareClass extends OxcSpan {
+  readonly type: 'FlowDeclareClass';
+  readonly id: OxcIdentifier;
+  readonly typeParameters: OxcTSTypeParameterDeclaration | null;
+  readonly extends:
+    OxcTSInterfaceHeritage | OxcFlowDeclareClassExtendsCall | null;
+  readonly mixins: ReadonlyArray<OxcTSInterfaceHeritage>;
+  readonly implements: ReadonlyArray<OxcTSClassImplements>;
+  readonly body: OxcTSInterfaceBody;
+  readonly abstract: boolean;
+}
+
+export interface OxcFlowDeclareClassExtendsCall extends OxcSpan {
+  readonly type: 'FlowDeclareClassExtendsCall';
+  readonly callee: OxcNode;
+  readonly typeArguments: OxcTSTypeParameterInstantiation | null;
+  readonly argument: OxcTSInterfaceHeritage | OxcFlowDeclareClassExtendsCall;
+}
+
+export interface OxcFlowDeclareFunction extends OxcSpan {
+  readonly type: 'FlowDeclareFunction';
+  readonly id: OxcIdentifier;
+  readonly typeAnnotation: OxcFlowFunctionType;
+}
+
+export interface OxcFlowDeclareModuleExports extends OxcSpan {
+  readonly type: 'FlowDeclareModuleExports';
+  readonly typeAnnotation: OxcTSTypeAnnotation;
+}
+
+export interface OxcFlowComponentParameter extends OxcSpan {
+  readonly type: 'FlowComponentParameter';
+  readonly name: OxcIdentifier | OxcLiteral;
+  readonly local: OxcNode;
+  readonly typeAnnotation: OxcTSTypeAnnotation | null;
+  readonly optional: boolean;
+  readonly initializer: OxcNode | null;
+  readonly shorthand: boolean;
+}
+
+export interface OxcFlowComponentRestParameter extends OxcSpan {
+  readonly type: 'FlowComponentRestParameter';
+  readonly argument: OxcNode;
+  readonly typeAnnotation: OxcTSTypeAnnotation | null;
+  readonly optional: boolean;
+}
+
+export interface OxcFlowComponentParameters extends OxcSpan {
+  readonly type: 'FlowComponentParameters';
+  readonly items: ReadonlyArray<OxcFlowComponentParameter>;
+  readonly rest: OxcFlowComponentRestParameter | null;
+}
+
+export interface OxcFlowComponentDeclaration extends OxcSpan {
+  readonly type: 'FlowComponentDeclaration';
+  readonly id: OxcIdentifier;
+  readonly typeParameters: OxcTSTypeParameterDeclaration | null;
+  readonly params: OxcFlowComponentParameters;
+  readonly renders: OxcFlowRendersType | null;
+  readonly body: OxcBlockStatement | null;
+  readonly async: boolean;
+  readonly declare: boolean;
+}
+
+export interface OxcFlowMatchExpression extends OxcSpan {
+  readonly type: 'FlowMatchExpression';
+  readonly argument: OxcNode;
+  readonly cases: ReadonlyArray<OxcFlowMatchExpressionCase>;
+}
+
+export interface OxcFlowMatchExpressionCase extends OxcSpan {
+  readonly type: 'FlowMatchExpressionCase';
+  readonly pattern: OxcNode;
+  readonly guard: OxcNode | null;
+  readonly body: OxcNode;
+}
+
+export interface OxcFlowMatchStatement extends OxcSpan {
+  readonly type: 'FlowMatchStatement';
+  readonly argument: OxcNode;
+  readonly cases: ReadonlyArray<OxcFlowMatchStatementCase>;
+}
+
+export interface OxcFlowMatchStatementCase extends OxcSpan {
+  readonly type: 'FlowMatchStatementCase';
+  readonly pattern: OxcNode;
+  readonly guard: OxcNode | null;
+  readonly body: OxcNode;
+}
+
+export interface OxcFlowMatchWildcardPattern extends OxcSpan {
+  readonly type: 'FlowMatchWildcardPattern';
+}
+
+export interface OxcFlowMatchBindingPattern extends OxcSpan {
+  readonly type: 'FlowMatchBindingPattern';
+  readonly kind: 'var' | 'let' | 'const' | 'using' | 'await using';
+  readonly id: OxcIdentifier;
+}
+
+export interface OxcFlowMatchObjectPatternProperty extends OxcSpan {
+  readonly type: 'FlowMatchObjectPatternProperty';
+  readonly key: OxcNode;
+  readonly pattern: OxcNode;
+  readonly shorthand: boolean;
+}
+
+export interface OxcFlowMatchRestPattern extends OxcSpan {
+  readonly type: 'FlowMatchRestPattern';
+  readonly argument: OxcFlowMatchBindingPattern | null;
+}
+
+export interface OxcFlowMatchObjectPattern extends OxcSpan {
+  readonly type: 'FlowMatchObjectPattern';
+  readonly properties: ReadonlyArray<OxcFlowMatchObjectPatternProperty>;
+  readonly rest: OxcFlowMatchRestPattern | null;
+}
+
+export interface OxcFlowMatchArrayPattern extends OxcSpan {
+  readonly type: 'FlowMatchArrayPattern';
+  readonly elements: ReadonlyArray<OxcNode>;
+  readonly rest: OxcFlowMatchRestPattern | null;
+}
+
+export type OxcFlowMatchInstancePattern = Readonly<{
+  type: 'FlowMatchInstancePattern',
+  start: number,
+  end: number,
+  range: Range,
+  loc: OxcSourceLocation,
+  constructor: OxcNode,
+  properties: OxcFlowMatchObjectPattern,
+}>;
+
+export interface OxcFlowMatchOrPattern extends OxcSpan {
+  readonly type: 'FlowMatchOrPattern';
+  readonly patterns: ReadonlyArray<OxcNode>;
+}
+
+export interface OxcFlowMatchAsPattern extends OxcSpan {
+  readonly type: 'FlowMatchAsPattern';
+  readonly pattern: OxcNode;
+  readonly kind: 'var' | 'let' | 'const' | 'using' | 'await using' | null;
+  readonly id: OxcIdentifier;
 }
 
 // ---------- Types ----------
@@ -999,6 +1437,14 @@ export interface OxcFlowObjectTypeInternalSlot extends OxcSpan {
   readonly method: boolean;
 }
 
+export type OxcCallableSignature =
+  | OxcFunctionLike
+  | OxcTSFunctionType
+  | OxcTSConstructorType
+  | OxcTSMethodSignature
+  | OxcTSCallSignatureDeclaration
+  | OxcTSConstructSignatureDeclaration;
+
 export type OxcNode =
   | OxcProgram
   | OxcLiteral
@@ -1066,6 +1512,36 @@ export type OxcNode =
   | OxcRestElement
   | OxcAssignmentPattern
   | OxcTSParameterProperty
+  | OxcFunctionDeclaration
+  | OxcFunctionExpression
+  | OxcTSDeclareFunction
+  | OxcTSEmptyBodyFunctionExpression
+  | OxcFlowHookDeclaration
+  | OxcArrowFunctionExpression
+  | OxcClassDeclaration
+  | OxcClassExpression
+  | OxcFlowRecordDeclaration
+  | OxcClassBody
+  | OxcMethodDefinition
+  | OxcTSAbstractMethodDefinition
+  | OxcPropertyDefinition
+  | OxcTSAbstractPropertyDefinition
+  | OxcAccessorProperty
+  | OxcTSAbstractAccessorProperty
+  | OxcImportDeclaration
+  | OxcImportSpecifier
+  | OxcImportDefaultSpecifier
+  | OxcImportNamespaceSpecifier
+  | OxcImportAttribute
+  | OxcExportNamedDeclaration
+  | OxcExportDefaultDeclaration
+  | OxcExportAllDeclaration
+  | OxcExportSpecifier
+  | OxcExportNamespaceSpecifier
+  | OxcTSImportEqualsDeclaration
+  | OxcTSExternalModuleReference
+  | OxcTSExportAssignment
+  | OxcTSNamespaceExportDeclaration
   | OxcJSXElement
   | OxcJSXOpeningElement
   | OxcJSXClosingElement
@@ -1081,6 +1557,33 @@ export type OxcNode =
   | OxcJSXMemberExpression
   | OxcJSXNamespacedName
   | OxcJSXIdentifier
+  | OxcTSEnumMember
+  | OxcTSEnumBody
+  | OxcTSEnumDeclaration
+  | OxcTSModuleBlock
+  | OxcTSModuleDeclaration
+  | OxcFlowOpaqueTypeDeclaration
+  | OxcFlowDeclareClass
+  | OxcFlowDeclareClassExtendsCall
+  | OxcFlowDeclareFunction
+  | OxcFlowDeclareModuleExports
+  | OxcFlowComponentParameter
+  | OxcFlowComponentRestParameter
+  | OxcFlowComponentParameters
+  | OxcFlowComponentDeclaration
+  | OxcFlowMatchExpression
+  | OxcFlowMatchExpressionCase
+  | OxcFlowMatchStatement
+  | OxcFlowMatchStatementCase
+  | OxcFlowMatchWildcardPattern
+  | OxcFlowMatchBindingPattern
+  | OxcFlowMatchObjectPatternProperty
+  | OxcFlowMatchRestPattern
+  | OxcFlowMatchObjectPattern
+  | OxcFlowMatchArrayPattern
+  | OxcFlowMatchInstancePattern
+  | OxcFlowMatchOrPattern
+  | OxcFlowMatchAsPattern
   | OxcTSTypeAnnotation
   | OxcTSTypeParameterDeclaration
   | OxcTSTypeParameter
