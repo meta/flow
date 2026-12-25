@@ -1,6 +1,6 @@
 //@flow
 
-declare const f : {
+declare const f : (x: {
   red: number,
   orange: number,
   yellow: number,
@@ -8,7 +8,7 @@ declare const f : {
   blue: number,
   indigo: number,
   violet: number,
-} => void;
+}) => void;
 
 let subset = {
   red: 1,

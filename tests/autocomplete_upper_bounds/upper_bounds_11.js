@@ -7,7 +7,7 @@ type Union =
 | 'bar'
 | Id<'baz'>
 
-declare const f : Union => void
+declare const f : (x: Union) => void
 
 f(
 //^

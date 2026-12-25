@@ -364,11 +364,11 @@ Flags: --lsp
     "command":"log:<PLACEHOLDER_PROJECT_URL>",
     "title":""
   },
-  "detail":"(Union) => void",
+  "detail":"(x: Union) => void",
   "insertTextFormat":1,
   "kind":3,
   "label":"f",
-  "labelDetails":{"detail":": (Union) => void"},
+  "labelDetails":{"detail":": (x: Union) => void"},
   "sortText":"00000000000000000001",
   "textEdit":{
     "newText":"f",
@@ -516,7 +516,7 @@ Flags: --pretty
     {"name":"typeof","type":""},
     {"name":"void","type":""},
     {"name":"yield","type":""},
-    {"name":"f","type":"(Union) => void"}
+    {"name":"f","type":"(x: Union) => void"}
   ]
 }
 
@@ -537,7 +537,7 @@ Flags: --pretty
     {"name":"typeof","type":""},
     {"name":"void","type":""},
     {"name":"yield","type":""},
-    {"name":"f","type":"(Union) => void"}
+    {"name":"f","type":"(x: Union) => void"}
   ]
 }
 
@@ -558,7 +558,7 @@ Flags: --pretty
     {"name":"typeof","type":""},
     {"name":"void","type":""},
     {"name":"yield","type":""},
-    {"name":"f","type":"(Union) => void"}
+    {"name":"f","type":"(x: Union) => void"}
   ]
 }
 

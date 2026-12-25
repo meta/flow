@@ -2,6 +2,7 @@
 lib/
 
 [options]
+experimental.oxc_parser=true
 autoimports=true
 autoimports_ranked_by_usage=false
 react.runtime=classic

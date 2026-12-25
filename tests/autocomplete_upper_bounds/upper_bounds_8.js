@@ -1,6 +1,6 @@
 //@flow
 
-declare const f : {foo: number, bar: string, 'foo.bar': boolean} => void;
+declare const f : (x: {foo: number, bar: string, 'foo.bar': boolean}) => void;
 
 f({ '
 //   ^

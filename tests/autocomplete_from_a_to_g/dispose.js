@@ -1,9 +1,9 @@
 //@flow
 
-declare const foo : { @@dispose: void };
+declare const foo : { [Symbol.dispose]: void };
 foo[ ]
 //  ^
 
-declare const bar : { @@asyncDispose: Promise<void> };
+declare const bar : { [Symbol.asyncDispose]: Promise<void> };
 bar[ ]
 //  ^

@@ -1,12 +1,12 @@
 //@flow
 
-declare const f : {
+declare const f : (x: {
   a: number,
   b: number,
   c: number,
   d: number,
   e: number,
-} => void;
+}) => void;
 
 const before = {
   a: 1,

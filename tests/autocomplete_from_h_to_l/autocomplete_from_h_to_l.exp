@@ -2758,10 +2758,10 @@ Flags: --lsp
   "command":{
     "arguments":[
       "textDocument/completion",
-      "bracket syntax member",
+      "local value identifier",
       {
         "ac_type":"Acmem",
-        "completion":"'@@iterator'",
+        "completion":"bar",
         "index":0,
         "session_requests":null,
         "token":null,
@@ -2771,39 +2771,11 @@ Flags: --lsp
     "command":"log:<PLACEHOLDER_PROJECT_URL>",
     "title":""
   },
-  "detail":"Iterator<number>",
-  "insertTextFormat":1,
-  "kind":6,
-  "label":"'@@iterator'",
-  "labelDetails":{"detail":": Iterator<number>"},
-  "sortText":"00000000000000000000",
-  "textEdit":{
-    "newText":"'@@iterator'",
-    "range":{"end":{"character":4,"line":3},"start":{"character":4,"line":3}}
-  }
-}
-{
-  "command":{
-    "arguments":[
-      "textDocument/completion",
-      "local value identifier",
-      {
-        "ac_type":"Acmem",
-        "completion":"bar",
-        "index":1,
-        "session_requests":null,
-        "token":null,
-        "typed_length":null
-      }
-    ],
-    "command":"log:<PLACEHOLDER_PROJECT_URL>",
-    "title":""
-  },
-  "detail":"{\"@@asyncIterator\": AsyncIterator<number>}",
+  "detail":"{[asyncIterator]: AsyncIterator<number>}",
   "insertTextFormat":1,
   "kind":6,
   "label":"bar",
-  "labelDetails":{"detail":": {\"@@asyncIterator\": AsyncIterator<number>}"},
+  "labelDetails":{"detail":": {[asyncIterator]: AsyncIterator<number>}"},
   "sortText":"00000000000000000000",
   "textEdit":{
     "newText":"bar",
@@ -2818,7 +2790,7 @@ Flags: --lsp
       {
         "ac_type":"Acmem",
         "completion":"foo",
-        "index":2,
+        "index":1,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -2827,11 +2799,11 @@ Flags: --lsp
     "command":"log:<PLACEHOLDER_PROJECT_URL>",
     "title":""
   },
-  "detail":"{\"@@iterator\": Iterator<number>}",
+  "detail":"{[iterator]: Iterator<number>}",
   "insertTextFormat":1,
   "kind":6,
   "label":"foo",
-  "labelDetails":{"detail":": {\"@@iterator\": Iterator<number>}"},
+  "labelDetails":{"detail":": {[iterator]: Iterator<number>}"},
   "sortText":"00000000000000000000",
   "textEdit":{
     "newText":"foo",
@@ -2846,7 +2818,7 @@ Flags: --lsp
       {
         "ac_type":"Acmem",
         "completion":"takesMap1",
-        "index":3,
+        "index":2,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -2874,7 +2846,7 @@ Flags: --lsp
       {
         "ac_type":"Acmem",
         "completion":"takesMap2",
-        "index":4,
+        "index":3,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -2901,10 +2873,10 @@ Flags: --lsp
   "command":{
     "arguments":[
       "textDocument/completion",
-      "bracket syntax member",
+      "local value identifier",
       {
         "ac_type":"Acmem",
-        "completion":"'@@asyncIterator'",
+        "completion":"bar",
         "index":0,
         "session_requests":null,
         "token":null,
@@ -2914,39 +2886,11 @@ Flags: --lsp
     "command":"log:<PLACEHOLDER_PROJECT_URL>",
     "title":""
   },
-  "detail":"AsyncIterator<number>",
-  "insertTextFormat":1,
-  "kind":6,
-  "label":"'@@asyncIterator'",
-  "labelDetails":{"detail":": AsyncIterator<number>"},
-  "sortText":"00000000000000000000",
-  "textEdit":{
-    "newText":"'@@asyncIterator'",
-    "range":{"end":{"character":4,"line":7},"start":{"character":4,"line":7}}
-  }
-}
-{
-  "command":{
-    "arguments":[
-      "textDocument/completion",
-      "local value identifier",
-      {
-        "ac_type":"Acmem",
-        "completion":"bar",
-        "index":1,
-        "session_requests":null,
-        "token":null,
-        "typed_length":null
-      }
-    ],
-    "command":"log:<PLACEHOLDER_PROJECT_URL>",
-    "title":""
-  },
-  "detail":"{\"@@asyncIterator\": AsyncIterator<number>}",
+  "detail":"{[asyncIterator]: AsyncIterator<number>}",
   "insertTextFormat":1,
   "kind":6,
   "label":"bar",
-  "labelDetails":{"detail":": {\"@@asyncIterator\": AsyncIterator<number>}"},
+  "labelDetails":{"detail":": {[asyncIterator]: AsyncIterator<number>}"},
   "sortText":"00000000000000000000",
   "textEdit":{
     "newText":"bar",
@@ -2961,7 +2905,7 @@ Flags: --lsp
       {
         "ac_type":"Acmem",
         "completion":"foo",
-        "index":2,
+        "index":1,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -2970,11 +2914,11 @@ Flags: --lsp
     "command":"log:<PLACEHOLDER_PROJECT_URL>",
     "title":""
   },
-  "detail":"{\"@@iterator\": Iterator<number>}",
+  "detail":"{[iterator]: Iterator<number>}",
   "insertTextFormat":1,
   "kind":6,
   "label":"foo",
-  "labelDetails":{"detail":": {\"@@iterator\": Iterator<number>}"},
+  "labelDetails":{"detail":": {[iterator]: Iterator<number>}"},
   "sortText":"00000000000000000000",
   "textEdit":{
     "newText":"foo",
@@ -2989,7 +2933,7 @@ Flags: --lsp
       {
         "ac_type":"Acmem",
         "completion":"takesMap1",
-        "index":3,
+        "index":2,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -3017,7 +2961,7 @@ Flags: --lsp
       {
         "ac_type":"Acmem",
         "completion":"takesMap2",
-        "index":4,
+        "index":3,
         "session_requests":null,
         "token":null,
         "typed_length":null

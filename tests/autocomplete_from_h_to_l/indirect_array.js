@@ -2,7 +2,7 @@
 
 declare const y: ?Array<number>;
 
-y.
+y.;
 //^
 
 opaque type t: Array<number> = Array<number>;

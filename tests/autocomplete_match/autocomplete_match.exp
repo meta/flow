@@ -119,7 +119,10 @@ Flags: --pretty
   "result":[
     {"name":"\"bar\"","type":"{baz: 2}"},
     {"name":"\"foo\"","type":"1"},
-    {"name":"\"zip-zap\"","type":"3"}
+    {"name":"\"zip-zap\"","type":"3"},
+    {"name":"e","type":"null"},
+    {"name":"O","type":"{bar: {baz: 2}, foo: 1, \"zip-zap\": 3}"},
+    {"name":"x","type":"number"}
   ]
 }
 

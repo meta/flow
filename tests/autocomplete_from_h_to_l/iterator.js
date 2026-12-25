@@ -1,10 +1,10 @@
 //@flow
 
-declare const foo : { @@iterator: Iterator<number> };
+declare const foo : { [Symbol.iterator]: Iterator<number> };
 foo[ ]
 //  ^
 
-declare const bar : { @@asyncIterator: AsyncIterator<number> };
+declare const bar : { [Symbol.asyncIterator]: AsyncIterator<number> };
 bar[ ]
 //  ^
 
