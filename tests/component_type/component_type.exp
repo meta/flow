@@ -431,7 +431,7 @@ References:
 Error ---------------------------------------------------------------------------------------------- destructors.js:14:1
 
 Cannot cast `3` to `React.ElementRef<component(bar: number, foo?: number, ref?: React.RefSetter<undefined>)>` because
-`3` [1] is incompatible with `empty` [2]. [incompatible-type]
+`3` [1] is incompatible with `undefined | null` [2]. [incompatible-type]
 
    destructors.js:14:1
     14| 3 as React.ElementRef<typeof C>; // Error, 3 is not undefined.

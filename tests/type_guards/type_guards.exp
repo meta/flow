@@ -6682,7 +6682,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- union_guard.js:19:5
 
-Cannot cast `x` to `"" | 0` because `undefined` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x` to `"" | 0` because `undefined` [1] is incompatible with `"" | 0` [2]. [incompatible-type]
 
    union_guard.js:19:5
    19|     x as '' | 0; // error undefined ~> '' | 0

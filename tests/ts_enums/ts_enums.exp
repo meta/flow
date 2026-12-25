@@ -73,7 +73,7 @@ Unexpected Unexpected token [ParseError]
 
 Error ------------------------------------------------------------------------------------------------ importer.ts:14:20
 
-Cannot assign `99` to `bad` because `99` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `99` to `bad` because `99` [1] is incompatible with `1 | 2 | 3` [2]. [incompatible-type]
 
    importer.ts:14:20
    14| const bad: Color = 99; // ERROR
@@ -104,7 +104,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- importer_type.ts:15:21
 
-Cannot assign `99` to `xbad` because `99` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `99` to `xbad` because `99` [1] is incompatible with `1 | 2 | 3` [2]. [incompatible-type]
 
    importer_type.ts:15:21
    15| const xbad: Color = 99; // ERROR
@@ -256,7 +256,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- numeric.ts:21:18
 
-Cannot assign `99` to `c` because `99` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `99` to `c` because `99` [1] is incompatible with `1 | 2 | 3` [2]. [incompatible-type]
 
    numeric.ts:21:18
    21| const c: Color = 99; // ERROR

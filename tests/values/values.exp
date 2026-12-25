@@ -692,7 +692,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------- object_types.js:105:1
 
-Cannot cast `1` to `NumbersEnum` because `1` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `1` to `NumbersEnum` because `1` [1] is incompatible with `2 | -1` [2]. [incompatible-type]
 
    object_types.js:105:1
    105| 1 as NumbersEnum; // error, NumbersEnum = -1 | 2

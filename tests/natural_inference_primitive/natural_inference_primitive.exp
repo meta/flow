@@ -859,7 +859,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- imported.js:205:11
 
-Cannot call `set` with object literal bound to `y` because in property `f`: `3` [1] is incompatible with `empty` [2].
+Cannot call `set` with object literal bound to `y` because in property `f`: `3` [1] is incompatible with `1 | 2` [2].
 [incompatible-type]
 
    imported.js:205:11
@@ -2082,7 +2082,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- local.js:217:11
 
-Cannot call `set` with object literal bound to `y` because in property `f`: `3` [1] is incompatible with `empty` [2].
+Cannot call `set` with object literal bound to `y` because in property `f`: `3` [1] is incompatible with `1 | 2` [2].
 [incompatible-type]
 
    local.js:217:11

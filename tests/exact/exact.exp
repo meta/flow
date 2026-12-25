@@ -737,8 +737,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- union.js:4:2
 
-Cannot cast object literal to `{p: "A"} | {p: "B"}` because object literal [1] is incompatible with `empty` [2].
-[incompatible-type]
+Cannot cast object literal to `{p: "A"} | {p: "B"}` because object literal [1] is incompatible with
+`{p: "A"} | {p: "B"}` [2]. [incompatible-type]
 
    union.js:4:2
    4| ({p:'C'} as {p:'A'}|{p:'B'}); // error: no match

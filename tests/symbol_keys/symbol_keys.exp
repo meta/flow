@@ -1283,7 +1283,7 @@ References:
 
 Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:34:4
 
-Cannot add computed property because `3` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot add computed property because `3` [1] is incompatible with `1 | 2` [2]. [incompatible-type]
 
    symbol_computed_object_key.js:34:4
    34|   [Symbol.for('b')]: 3, // ERROR: 3 ~> 1 | 2

@@ -115,7 +115,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:60:7
 
-Cannot assign `2` to `y` because `2` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `2` to `y` because `2` [1] is incompatible with `"a" | 1` [2]. [incompatible-type]
 
 All writes to `y` must be compatible with the type of its initializer [3]. Add an annotation to `y` [3] if a different
 type is desired.

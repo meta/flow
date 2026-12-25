@@ -1357,7 +1357,7 @@ fn shortcut_enum<'cx>(
         l,
         rep,
     );
-    quick_mem_result(cx, env, trace, reason_op, use_op, l, result)
+    quick_mem_result(cx, env, trace, reason_op, use_op, l, rep, result)
 }
 
 fn shortcut_disjoint_union<'cx>(
@@ -1377,7 +1377,7 @@ fn shortcut_disjoint_union<'cx>(
         l,
         rep,
     );
-    quick_mem_result(cx, env, trace, reason_op, use_op, l, result)
+    quick_mem_result(cx, env, trace, reason_op, use_op, l, rep, result)
 }
 
 fn quick_mem_result<'cx>(
@@ -1387,6 +1387,7 @@ fn quick_mem_result<'cx>(
     reason_op: &Reason,
     use_op: &UseOp,
     l: &Type,
+    rep: &union_rep::UnionRep,
     result: union_rep::QuickMemResult,
 ) -> Result<bool, FlowJsException> {
     match result {
@@ -1394,16 +1395,11 @@ fn quick_mem_result<'cx>(
         union_rep::QuickMemResult::Yes => Ok(true),
         //  membership check failed
         union_rep::QuickMemResult::No => {
-            FlowJs::rec_flow_t_with_env(
+            let upper = Type::new(TypeInner::UnionT(reason_op.dupe(), rep.dupe()));
+            flow_js_utils::add_output_with_env(
                 cx,
                 env,
-                trace,
-                use_op.dupe(),
-                l,
-                &Type::new(TypeInner::DefT(
-                    reason_op.dupe(),
-                    DefT::new(DefTInner::EmptyT),
-                )),
+                flow_js_utils::incompatible_types_error(l, &upper, use_op.dupe(), None),
             )?;
             Ok(true)
         }

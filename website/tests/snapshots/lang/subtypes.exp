@@ -87,7 +87,7 @@ References:
 
 Error ------------------------------------------------------------------------------- -:9:1
 
-Cannot cast `f2` to `FuncType` because in the first parameter: `empty` [1] is incompatible with `2` [2].
+Cannot cast `f2` to `FuncType` because in the first parameter: `1 | null` [1] is incompatible with `2` [2].
 [incompatible-type]
 
    -:9:1
