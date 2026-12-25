@@ -743,7 +743,7 @@ fn read_u64(reader: &mut impl Read) -> io::Result<u64> {
 }
 
 fn compress_block(bytes: &[u8]) -> Vec<u8> {
-    lz4_flex::compress_prepend_size(bytes)
+    lz4_flex::block::compress_prepend_size(bytes)
 }
 
 fn write_block(writer: &mut impl Write, compressed: &[u8]) -> io::Result<()> {
@@ -763,7 +763,7 @@ fn read_compressed_block(reader: &mut impl Read) -> io::Result<Vec<u8>> {
 }
 
 fn decompress_block(compressed: &[u8]) -> io::Result<Vec<u8>> {
-    lz4_flex::decompress_size_prepended(compressed).map_err(io::Error::other)
+    lz4_flex::block::decompress_size_prepended(compressed).map_err(io::Error::other)
 }
 
 impl Transaction {

@@ -1015,7 +1015,7 @@ fn write_serialized_file_table(
 ) -> Result<(), InvalidReason> {
     let start = Instant::now();
     let serialized = serialize_file_table(file_table);
-    let compressed = lz4_flex::compress_prepend_size(&serialized);
+    let compressed = lz4_flex::block::compress_prepend_size(&serialized);
     flow_hh_logger::info!(
         "Serialized file table env data from {} bytes to {} bytes in {:?}",
         serialized.len(),
@@ -1048,7 +1048,7 @@ fn unmarshal_serialized<T: serde::de::DeserializeOwned>(
         serialized
     } else {
         let start = Instant::now();
-        decompressed = lz4_flex::decompress_size_prepended(compressed)
+        decompressed = lz4_flex::block::decompress_size_prepended(compressed)
             .map_err(|err| InvalidReason::Failed_to_decompress(err.to_string()))?;
         flow_hh_logger::info!(
             "Decompressed {} env data to {} bytes in {:?}",
@@ -1068,7 +1068,7 @@ fn unmarshal_serialized<T: serde::de::DeserializeOwned>(
 
 fn unmarshal_file_table(compressed: &[u8]) -> Result<SavedStateEnvFileTable, InvalidReason> {
     let start = Instant::now();
-    let serialized = lz4_flex::decompress_size_prepended(compressed)
+    let serialized = lz4_flex::block::decompress_size_prepended(compressed)
         .map_err(|err| InvalidReason::Failed_to_decompress(err.to_string()))?;
     flow_hh_logger::info!(
         "Decompressed file table env data to {} bytes in {:?}",

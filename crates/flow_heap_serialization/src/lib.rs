@@ -21,11 +21,11 @@ use flow_parser_utils::file_sig::FileSig;
 use flow_type_sig::signature_error::TolerableError;
 
 fn compress(data: &[u8]) -> Vec<u8> {
-    lz4_flex::compress_prepend_size(data)
+    lz4_flex::block::compress_prepend_size(data)
 }
 
 fn decompress(data: &[u8]) -> Vec<u8> {
-    lz4_flex::decompress_size_prepended(data).expect("failed to decompress")
+    lz4_flex::block::decompress_size_prepended(data).expect("failed to decompress")
 }
 
 fn set_file_key(file_key: &FileKey) {
