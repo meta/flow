@@ -3503,17 +3503,17 @@ impl<'a> Context<'a> {
         self.ccx_mut().validated_cyclic_tvars.insert(id);
     }
 
-    /// Register a named lookup for the duration of this provider's signature merge.
+    /// Register a named lookup for the duration of the signature merge of the module `provider`.
     pub fn with_ts_exports<R>(
         &mut self,
+        provider: FileKey,
         lookup: TsExportLookup,
         f: impl FnOnce(&mut Self) -> R,
     ) -> R {
-        let file = self.file().dupe();
         self.active_ts_exports
-            .insert(file.dupe(), (self.id(), lookup));
+            .insert(provider.dupe(), (self.id(), lookup));
         let result = f(self);
-        self.active_ts_exports.remove(&file);
+        self.active_ts_exports.remove(&provider);
         result
     }
 

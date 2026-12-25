@@ -2540,6 +2540,13 @@ pub fn merge_exports<'cx>(
                         ),
                     )
                 });
+                // The builtins merge the modules that `declare module` augments, so the context's
+                // file isn't always the one that provides the module.
+                let provider = if is_ambient_module {
+                    None
+                } else {
+                    reason.loc().source().duped()
+                };
                 let kinds = match classify_ts_exports(
                     cx,
                     file,
@@ -2547,7 +2554,7 @@ pub fn merge_exports<'cx>(
                     &exports_map,
                     &type_exports_map,
                     star_exports,
-                    is_ambient_module,
+                    provider,
                 ) {
                     Ok(kinds) => kinds,
                     Err(e) => return Rc::new(flow_lazy::Lazy::new_forced(Err(e))),
@@ -7688,7 +7695,7 @@ fn classify_ts_exports(
     values: &type_::exports::T,
     types: &type_::exports::T,
     star_exports: Option<ModuleTypeThunk>,
-    is_ambient_module: bool,
+    provider: Option<FileKey>,
 ) -> Result<Vec<TsExportKind>, JobError> {
     let edges: Rc<HashMap<_, _>> = Rc::new(
         pending
@@ -7731,9 +7738,9 @@ fn classify_ts_exports(
             })
             .collect()
     };
-    if is_ambient_module {
+    let Some(provider) = provider else {
         return classify(cx);
-    }
+    };
     let values = values.dupe();
     let types = types.dupe();
     let by_name = edges.dupe();
@@ -7753,7 +7760,7 @@ fn classify_ts_exports(
         };
         Ok(ControlFlow::Break(kind))
     });
-    cx.with_ts_exports(lookup, classify)
+    cx.with_ts_exports(provider, lookup, classify)
 }
 
 fn classify_ts_from_module(

@@ -213,6 +213,11 @@ impl<CX: ContextFamily> Builtins<CX> {
         }
     }
 
+    /// Whether `declare module` blocks augment the source module `file`.
+    pub fn is_augmented_module(&self, file: &FileKey) -> bool {
+        self.augmented_modules.contains_key(file)
+    }
+
     /// Whether the top-level `declare module` block `name` of `file` augments a module.
     pub fn augments_module(&self, file: &FileKey, name: &str) -> bool {
         match self

@@ -138,11 +138,20 @@ fn typed_builtin_module_opt(
 }
 
 /// The module `file` with the TypeScript `declare module` blocks that augment it merged in, which
-/// the builtins hold when blocks augment it.
+/// the builtins hold when blocks augment it. Like any other dependency it is only merged once it
+/// is needed, as it may import what imports it.
 fn typed_augmented_module_opt(cx: &mut Context<'_>, file: &FileKey) -> Option<ModuleTypeThunk> {
-    let builtins = cx.builtins();
-    let (_reason, module) = builtins.read_augmented_module_opt(cx, file)?;
-    Some(Rc::new(move |_cx: &mut Context<'_>| Ok(module.dupe())))
+    if !cx.builtins().is_augmented_module(file) {
+        return None;
+    }
+    let file = file.dupe();
+    Some(Rc::new(move |cx: &mut Context<'_>| {
+        let builtins = cx.builtins();
+        let (_reason, module) = builtins
+            .read_augmented_module_opt(cx, &file)
+            .expect("the builtins of all contexts of a check are the same");
+        Ok(module)
+    }))
 }
 
 fn unknown_module_t(cx: &mut Context<'_>, module_name: &FlowImportSpecifier) -> ResolvedRequire {
