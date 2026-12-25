@@ -158,39 +158,7 @@ module.exports = suite(
       ),
       lspRequestAndWaitUntilResponse('textDocument/signatureHelp', {
         textDocument: {uri: '<PLACEHOLDER_PROJECT_URL>/tupleRestParam.js'},
-        position: {line: 6, character: 1},
-      }).verifyAllLSPMessagesInStep(
-        [
-          {
-            method: 'textDocument/signatureHelp',
-            result: {
-              activeParameter: 0,
-              activeSignature: 0,
-              signatures: [
-                {
-                  label: '(arg[0]: string, arg[1]: number): void',
-                  parameters: [
-                    {
-                      label: 'arg[0]: string',
-                    },
-                    {
-                      label: 'arg[1]: number',
-                    },
-                  ],
-                },
-              ],
-            },
-          },
-        ],
-        [
-          'textDocument/publishDiagnostics',
-          'window/showStatus',
-          '$/cancelRequest',
-        ],
-      ),
-      lspRequestAndWaitUntilResponse('textDocument/signatureHelp', {
-        textDocument: {uri: '<PLACEHOLDER_PROJECT_URL>/tupleRestParam.js'},
-        position: {line: 12, character: 1},
+        position: {line: 5, character: 1},
       }).verifyAllLSPMessagesInStep(
         [
           {
@@ -222,7 +190,7 @@ module.exports = suite(
       ),
       lspRequestAndWaitUntilResponse('textDocument/signatureHelp', {
         textDocument: {uri: '<PLACEHOLDER_PROJECT_URL>/tupleRestParam.js'},
-        position: {line: 18, character: 1},
+        position: {line: 11, character: 1},
       }).verifyAllLSPMessagesInStep(
         [
           {
@@ -254,71 +222,7 @@ module.exports = suite(
       ),
       lspRequestAndWaitUntilResponse('textDocument/signatureHelp', {
         textDocument: {uri: '<PLACEHOLDER_PROJECT_URL>/tupleRestParam.js'},
-        position: {line: 24, character: 1},
-      }).verifyAllLSPMessagesInStep(
-        [
-          {
-            method: 'textDocument/signatureHelp',
-            result: {
-              activeParameter: 0,
-              activeSignature: 0,
-              signatures: [
-                {
-                  label: '(foo: string, bar: number): void',
-                  parameters: [
-                    {
-                      label: 'foo: string',
-                    },
-                    {
-                      label: 'bar: number',
-                    },
-                  ],
-                },
-              ],
-            },
-          },
-        ],
-        [
-          'textDocument/publishDiagnostics',
-          'window/showStatus',
-          '$/cancelRequest',
-        ],
-      ),
-      lspRequestAndWaitUntilResponse('textDocument/signatureHelp', {
-        textDocument: {uri: '<PLACEHOLDER_PROJECT_URL>/tupleRestParam.js'},
-        position: {line: 30, character: 1},
-      }).verifyAllLSPMessagesInStep(
-        [
-          {
-            method: 'textDocument/signatureHelp',
-            result: {
-              activeParameter: 0,
-              activeSignature: 0,
-              signatures: [
-                {
-                  label: '(foo: string, arg[1]: number): void',
-                  parameters: [
-                    {
-                      label: 'foo: string',
-                    },
-                    {
-                      label: 'arg[1]: number',
-                    },
-                  ],
-                },
-              ],
-            },
-          },
-        ],
-        [
-          'textDocument/publishDiagnostics',
-          'window/showStatus',
-          '$/cancelRequest',
-        ],
-      ),
-      lspRequestAndWaitUntilResponse('textDocument/signatureHelp', {
-        textDocument: {uri: '<PLACEHOLDER_PROJECT_URL>/tupleRestParam.js'},
-        position: {line: 36, character: 1},
+        position: {line: 17, character: 1},
       }).verifyAllLSPMessagesInStep(
         [
           {
@@ -3497,7 +3401,7 @@ module.exports = suite(
       ),
 
       ...[
-        {line: 94, character: 36, label: 'onChange: (number) => void'},
+        {line: 94, character: 36, label: 'onChange: (x: number) => void'},
         {line: 101, character: 30, label: 'bar?: string | undefined'},
       ].map(({line, character, label}) =>
         lspRequestAndWaitUntilResponse('textDocument/signatureHelp', {

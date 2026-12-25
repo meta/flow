@@ -1,2 +1,2 @@
 // @flow
-export type Base = {+id: number};
+export type Base = {readonly id: number};

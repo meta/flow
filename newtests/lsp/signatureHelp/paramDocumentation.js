@@ -10,4 +10,4 @@
  */
 function foo(bar: string, baz: number) {}
 
-foo(
+foo();

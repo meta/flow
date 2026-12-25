@@ -80,7 +80,7 @@ type T1 = {
   foo(): void;
   bar: { baz: string, ... };
   [key: string]: string;
-  [[call]]: void; ...
+  (): void; ...
 }
 
 interface I1 {

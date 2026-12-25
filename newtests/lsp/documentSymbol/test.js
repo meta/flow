@@ -1156,30 +1156,6 @@ module.exports = suite(
                 children: [
                   {
                     kind: 7,
-                    name: '[[call]]',
-                    range: {
-                      end: {
-                        character: 16,
-                        line: 82,
-                      },
-                      start: {
-                        character: 2,
-                        line: 82,
-                      },
-                    },
-                    selectionRange: {
-                      end: {
-                        character: 8,
-                        line: 82,
-                      },
-                      start: {
-                        character: 4,
-                        line: 82,
-                      },
-                    },
-                  },
-                  {
-                    kind: 7,
                     name: '[key]',
                     range: {
                       end: {
@@ -2947,24 +2923,6 @@ module.exports = suite(
                   uri: '<PLACEHOLDER_PROJECT_URL>/stuff.js',
                 },
                 name: 'T1',
-              },
-              {
-                containerName: 'T1',
-                kind: 7,
-                location: {
-                  range: {
-                    end: {
-                      character: 16,
-                      line: 82,
-                    },
-                    start: {
-                      character: 2,
-                      line: 82,
-                    },
-                  },
-                  uri: '<PLACEHOLDER_PROJECT_URL>/stuff.js',
-                },
-                name: '[[call]]',
               },
               {
                 containerName: 'T1',

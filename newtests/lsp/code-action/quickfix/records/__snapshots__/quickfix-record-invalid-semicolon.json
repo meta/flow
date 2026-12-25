@@ -16,7 +16,7 @@
         "changes": {
           "<PLACEHOLDER_PROJECT_URL>/record-invalid-semicolon.js": [
             {
-              "newText": "record R {\n  a: number,\n} //         ^\n",
+              "newText": "record R {\n  a: number,\n}",
               "range": {
                 "end": {
                   "character": 1,

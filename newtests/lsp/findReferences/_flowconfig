@@ -1,3 +1,4 @@
 [options]
+experimental.oxc_parser=true
 react.runtime=automatic
 builtin_lib=core-only

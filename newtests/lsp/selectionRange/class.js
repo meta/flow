@@ -19,5 +19,5 @@ class C extends A implements I {
 
   propA: string;
 
-  +propB: string = "foo";
+  readonly propB: string = "foo";
 }

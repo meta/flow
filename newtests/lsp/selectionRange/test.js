@@ -1661,7 +1661,7 @@ module.exports = suite(
         ),
         requestSelectionRange(
           '<PLACEHOLDER_PROJECT_URL>/class.js',
-          [{line: 21, character: 22}], // in propB initializer
+          [{line: 21, character: 30}], // in propB initializer
         ).verifyAllLSPMessagesInStep(
           [
             {
@@ -1707,7 +1707,7 @@ module.exports = suite(
                     },
                     range: {
                       end: {
-                        character: 25,
+                        character: 33,
                         line: 21,
                       },
                       start: {
@@ -1718,11 +1718,11 @@ module.exports = suite(
                   },
                   range: {
                     end: {
-                      character: 24,
+                      character: 32,
                       line: 21,
                     },
                     start: {
-                      character: 19,
+                      character: 27,
                       line: 21,
                     },
                   },

@@ -1,4 +1,5 @@
 [options]
+experimental.oxc_parser=true
 component_syntax=true
 enums=true
 builtin_lib=core-only

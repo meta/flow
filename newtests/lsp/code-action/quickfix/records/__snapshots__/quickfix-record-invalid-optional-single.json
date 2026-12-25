@@ -16,7 +16,7 @@
         "changes": {
           "<PLACEHOLDER_PROJECT_URL>/record-invalid-optional-single.js": [
             {
-              "newText": "record R {\n  a: number | void = undefined,\n} // ^\n",
+              "newText": "record R {\n  a: number | void = undefined,\n}",
               "range": {
                 "end": {
                   "character": 1,

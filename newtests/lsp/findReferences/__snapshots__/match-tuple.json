@@ -17,11 +17,11 @@
     {
       "range": {
         "end": {
-          "character": 14,
+          "character": 16,
           "line": 5
         },
         "start": {
-          "character": 13,
+          "character": 15,
           "line": 5
         }
       },

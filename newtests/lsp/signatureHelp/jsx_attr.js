@@ -91,7 +91,7 @@ function testSpread(Foo: React.ComponentType<PropsSpread>) {;
 }
 
 function testGeneric() {
-    declare function Foo<T>(props: {value: T, onChange: (T) => void}): React.Node;
+    declare function Foo<T>(props: {value: T, onChange: (x: T) => void}): React.Node;
     return <Foo value={42} onChange={/* here */} />;
 }
 
