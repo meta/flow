@@ -103,22 +103,6 @@ Deprecated type. Use `boolean` instead. [deprecated-type]
                              ^^^^
 
 
-Error ----------------------------------------------------------------------------------------- libs/deprecated.js:14:26
-
-The `+` variance sigil is deprecated. Use `out` instead. [unsupported-syntax]
-
-   14| type DeprecatedCovariant<+T> = () => T;
-                                ^
-
-
-Error ----------------------------------------------------------------------------------------- libs/deprecated.js:15:30
-
-The `-` variance sigil is deprecated. Use `in` instead. [unsupported-syntax]
-
-   15| type DeprecatedContravariant<-T> = (x: T) => void;
-                                    ^
-
-
 Error --------------------------------------------------------------------------------------------- accessibility.js:2:3
 
 Flow does not support using `private` in classes. Use JavaScript private elements instead. To fix, change `private foo`
@@ -1265,4 +1249,4 @@ References:
 
 
 
-Found 139 errors
+Found 137 errors

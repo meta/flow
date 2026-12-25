@@ -7,12 +7,12 @@ Cannot use an import statement at the toplevel of a library file. Import stateme
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------- flow-typed/crash-regression-test.js:5:31
+Error ------------------------------------------------------------------------- flow-typed/crash-regression-test.js:5:32
 
 Cannot resolve name `Unresolved`. [cannot-resolve-name]
 
-   5| declare export class A mixins Unresolved {} // error: unresolved
-                                    ^^^^^^^^^^
+   5| declare export class A extends Unresolved {} // error: unresolved
+                                     ^^^^^^^^^^
 
 
 

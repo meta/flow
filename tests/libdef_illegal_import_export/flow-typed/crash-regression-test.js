@@ -2,4 +2,4 @@
 // mini-repro for https://github.com/meta/flow/issues/9262
 
 import Unresolved from 'Unresolved'; // error: unsupported syntax
-declare export class A mixins Unresolved {} // error: unresolved
+declare export class A extends Unresolved {} // error: unresolved

@@ -1,9 +1,9 @@
-Error ----------------------------------------------------------------------------------------- libs/parse_error.js:6:21
+Error ----------------------------------------------------------------------------------------- libs/parse_error.js:6:22
 
-Unexpected token `!`, expected the token `,` [ParseError]
+Unexpected token `+`, expected the token `,` [ParseError]
 
-   6|   methodA: () => any! // parse error, !
-                          ^
+   6|   methodA: () => any + // parse error, +
+                           ^
 
 
 
