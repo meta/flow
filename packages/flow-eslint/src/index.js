@@ -35,15 +35,42 @@ type ParserModule = Readonly<{
   ) => Program,
 }>;
 
-let oxcParserModule: ?ParserModule = null;
+type OxcParserMode = 'off' | 'oxc-based' | 'oxc-based-compat';
 
-function getParser(options?: ParseForESLintOptions): ParserModule {
-  if (options?.useOxcParser === true) {
+let oxcParserModule: ?ParserModule = null;
+let oxcCompatParserModule: ?ParserModule = null;
+
+function resolveOxcParserMode(options?: ParseForESLintOptions): OxcParserMode {
+  const mode = options?.useOxcParser;
+  if (mode == null || mode === 'off') {
+    return 'off';
+  }
+  if (mode === 'oxc-based' || mode === 'oxc-based-compat') {
+    return mode;
+  }
+  throw new Error(
+    'useOxcParser option must be "off", "oxc-based", or "oxc-based-compat" if set',
+  );
+}
+
+function getParser(mode: OxcParserMode): ParserModule {
+  if (mode === 'oxc-based') {
     if (oxcParserModule == null) {
       // $FlowExpectedError[untyped-import] - `flow-parser/oxc-based` ships `.d.ts` typings
       oxcParserModule = require('flow-parser/oxc-based') as ParserModule;
     }
     return oxcParserModule;
+  }
+  if (mode === 'oxc-based-compat') {
+    if (oxcCompatParserModule == null) {
+      const mod = require('flow-parser/oxc-based-compat');
+      oxcCompatParserModule = {
+        FlowVisitorKeys: mod.FlowVisitorKeys,
+        SimpleTraverser: mod.SimpleTraverser,
+        parse: mod.parse,
+      };
+    }
+    return oxcCompatParserModule;
   }
   return {
     FlowVisitorKeys: HermesParser.FlowVisitorKeys,
@@ -70,17 +97,20 @@ type ParseForESLintOptions = Readonly<{
    */
   sourceFilename?: string,
   /**
-   * Opt in to `flow-parser/oxc-based` instead of `flow-parser`.
-   * Defaults to `false`.
+   * Select the underlying parser backend:
+   * - `'off'` (default): `flow-parser`
+   * - `'oxc-based'`: `flow-parser/oxc-based` (Oxc/TS-ESTree+Flow AST)
+   * - `'oxc-based-compat'`: `flow-parser/oxc-based-compat` (Oxc backend converted to Flow-ESTree AST)
    */
-  useOxcParser?: boolean,
+  useOxcParser?: OxcParserMode,
 }>;
 
 function parse(code: string, options?: ParseForESLintOptions): Program {
-  const parser = getParser(options);
+  const oxcMode = resolveOxcParserMode(options);
+  const parser = getParser(oxcMode);
   const fallbackFilename =
-    options?.useOxcParser === true &&
-    options.filePath != null &&
+    oxcMode !== 'off' &&
+    options?.filePath != null &&
     options.filePath !== '<input>' &&
     options.filePath !== '<text>'
       ? options.filePath
@@ -137,7 +167,8 @@ function parseForESLint(
   code: string,
   options?: ParseForESLintOptions,
 ): ParseForESLintReturn {
-  const parser = getParser(options);
+  const oxcMode = resolveOxcParserMode(options);
+  const parser = getParser(oxcMode);
   const ast = parse(code, options);
 
   // set the parent pointers
@@ -169,6 +200,6 @@ function parseForESLint(
 }
 
 export type * from './scope-manager';
-export type {ParseForESLintOptions, ParseForESLintReturn};
+export type {OxcParserMode, ParseForESLintOptions, ParseForESLintReturn};
 export {ScopeType, DefinitionType} from './scope-manager';
 export {parse, parseForESLint, VisitorKeys, meta};

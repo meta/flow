@@ -15,7 +15,8 @@ import type {Scope} from '../src';
 import {DefinitionType, parseForESLint, ScopeType} from '../src';
 import {verifyHasScopes} from '../__test_utils__/verifyHasScopes';
 
-const OXC_OPTS = {useOxcParser: true};
+const OXC_OPTS = {useOxcParser: 'oxc-based' as const};
+const OXC_COMPAT_OPTS = {useOxcParser: 'oxc-based-compat' as const};
 
 function references(scope: Scope) {
   return scope.through.map(reference => ({
@@ -26,10 +27,15 @@ function references(scope: Scope) {
 }
 
 describe('useOxcParser option', () => {
-  test('defaults to legacy flow-parser and opts in to flow-parser/oxc-based', () => {
+  test('defaults to legacy flow-parser and supports oxc-based and oxc-based-compat', () => {
     const legacy = parseForESLint('type T = number;');
     expect(legacy.ast.body[0].type).toBe('TypeAlias');
     expect(legacy.visitorKeys.TypeAlias).toBeDefined();
+
+    const explicitOff = parseForESLint('type T = number;', {
+      useOxcParser: 'off',
+    });
+    expect(explicitOff.ast.body[0].type).toBe('TypeAlias');
 
     const oxc = parseForESLint('type T = number;', OXC_OPTS);
     expect(oxc.ast.body[0].type).toBe('TSTypeAliasDeclaration');
@@ -42,6 +48,90 @@ describe('useOxcParser option', () => {
       {type: 'Identifier', value: 'number'},
       {type: 'Punctuator', value: ';'},
     ]);
+
+    const compat = parseForESLint('type T = number;', OXC_COMPAT_OPTS);
+    expect(compat.ast.body[0].type).toBe('TypeAlias');
+    expect(compat.visitorKeys).toBe(legacy.visitorKeys);
+    expect(compat.ast.body[0].parent).toBe(compat.ast);
+    expect(compat.ast.tokens).toMatchObject([
+      {type: 'Identifier', value: 'type'},
+      {type: 'Identifier', value: 'T'},
+      {type: 'Punctuator', value: '='},
+      {type: 'Identifier', value: 'number'},
+      {type: 'Punctuator', value: ';'},
+    ]);
+
+    expect(() =>
+      parseForESLint('const x = 1;', {
+        // $FlowExpectedError[incompatible-type] runtime validation test
+        useOxcParser: 'invalid',
+      }),
+    ).toThrow(
+      'useOxcParser option must be "off", "oxc-based", or "oxc-based-compat" if set',
+    );
+  });
+
+  test('oxc-based-compat produces Flow-ESTree AST and matching scopes', () => {
+    const code = `
+      type Props = {x: number};
+      component Comp<T>(a: T, b as {c}: T = 1, ...rest: Props) renders T {
+        return a ?? c ?? rest;
+      }
+      hook useThing<W>(x: W): W {
+        return x;
+      }
+      const out = match (x) {
+        const a if (a) => a,
+        _ => 0,
+      };
+    `;
+    const compat = parseForESLint(code, OXC_COMPAT_OPTS);
+    const legacy = parseForESLint(code);
+    expect(compat.ast.body.map(s => s.type)).toEqual(
+      legacy.ast.body.map(s => s.type),
+    );
+    expect(compat.scopeManager.scopes.map(s => s.type)).toEqual(
+      legacy.scopeManager.scopes.map(s => s.type),
+    );
+    expect(
+      compat.scopeManager.scopes.map(s =>
+        s.variables.map(v => [v.name, v.references.length]),
+      ),
+    ).toEqual(
+      legacy.scopeManager.scopes.map(s =>
+        s.variables.map(v => [v.name, v.references.length]),
+      ),
+    );
+  });
+
+  test('oxc-based-compat formats parse errors for ESLint and honors flow option and filePath', () => {
+    expect(() => parseForESLint('const = 1', OXC_COMPAT_OPTS)).toThrow(
+      expect.objectContaining({
+        lineNumber: 1,
+        column: 6,
+      }),
+    );
+
+    expect(() =>
+      parseForESLint('const x: number = 1;', {
+        ...OXC_COMPAT_OPTS,
+        flow: 'require-pragma',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      parseForESLint('// @flow\nconst x: number = 1;', {
+        ...OXC_COMPAT_OPTS,
+        flow: 'require-pragma',
+      }),
+    ).not.toThrow();
+
+    const tsRes = parseForESLint('export const y = <const>[1, 2];', {
+      ...OXC_COMPAT_OPTS,
+      filePath: 'a.ts',
+    });
+    expect(tsRes.ast.body[0].type).toBe('ExportNamedDeclaration');
+    expect(tsRes.scopeManager.scopes[0].through).toEqual([]);
   });
 
   test('formats parse errors for ESLint and honors flow option', () => {
