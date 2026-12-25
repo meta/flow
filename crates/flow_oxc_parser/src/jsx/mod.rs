@@ -232,7 +232,17 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                             opening_element.name.span().source_text(self.source_text),
                         ));
                     }
-                    e
+                    Some(e)
+                }
+                JSXClosing::Fragment(f) if self.options.recover_on_fatal_error => {
+                    if self.fatal_error.is_none() {
+                        self.set_fatal_error(diagnostics::jsx_element_no_match(
+                            opening_element.name.span(),
+                            f.span,
+                            opening_element.name.span().source_text(self.source_text),
+                        ));
+                    }
+                    None
                 }
                 JSXClosing::Fragment(f) => {
                     // Got a closing fragment when expecting a closing element
@@ -243,7 +253,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                     ));
                 }
             };
-            (children, Some(closing_element))
+            (children, closing_element)
         };
         JSXElement::boxed(
             self.end_span(start),
@@ -572,7 +582,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     fn parse_jsx_attributes(&mut self) -> ArenaVec<'a, JSXAttributeItem<'a>> {
         self.collect_list(|p| {
             let kind = p.cur_kind();
-            if matches!(kind, Kind::LAngle | Kind::RAngle | Kind::Slash) || p.fatal_error.is_some()
+            if matches!(kind, Kind::LAngle | Kind::RAngle | Kind::Slash)
+                || (p.options.recover_on_fatal_error && kind == Kind::Eof)
+                || p.fatal_error.is_some()
             {
                 return None;
             }

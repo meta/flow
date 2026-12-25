@@ -362,12 +362,12 @@ Unexpected Invalid characters after number [ParseError]
                                ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid02.js:1:26
+Error ------------------------------------------------------------------------------------------------ invalid02.js:1:30
 
-Unexpected Unexpected token [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| type InvalidNegDecimal = -1.0n; // error
-                               ^
+                                   ^
 
 
 Error ------------------------------------------------------------------------------------------------ invalid03.js:1:28
@@ -394,12 +394,12 @@ Unexpected Invalid characters after number [ParseError]
                          ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid06.js:1:20
+Error ------------------------------------------------------------------------------------------------ invalid06.js:1:24
 
-Unexpected Unexpected token [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| type InvalidNegE = -2e9n; // error
-                         ^
+                             ^
 
 
 Error ------------------------------------------------------------------------------------------------ invalid07.js:1:29
@@ -410,12 +410,12 @@ Unexpected Invalid characters after number [ParseError]
                                   ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid08.js:1:27
+Error ------------------------------------------------------------------------------------------------ invalid08.js:1:33
 
-Unexpected Unexpected token [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| type InvalidNegDecimalE = -2.0e9n; // error
-                                ^
+                                      ^
 
 
 Error ------------------------------------------------------------------------------------------------ invalid09.js:1:22
@@ -442,12 +442,12 @@ Unexpected Invalid characters after number [ParseError]
                                       ^
 
 
-Error ------------------------------------------------------------------------------------------------ invalid12.js:1:30
+Error ------------------------------------------------------------------------------------------------ invalid12.js:1:37
 
-Unexpected Unexpected token [ParseError]
+Unexpected Invalid characters after number [ParseError]
 
    1| type InvalidNegOctalLegacy = -016432n; // error
-                                   ^
+                                          ^
 
 
 Error ------------------------------------------------------------------------------------------------ invalid13.js:1:36

@@ -85,6 +85,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     #[cold]
     pub(crate) fn set_fatal_error(&mut self, error: ParserDiagnostic<'a>) {
         if self.fatal_error.is_none() {
+            if self.options.recover_on_fatal_error {
+                self.save_fatal_recovery();
+            }
             self.lexer.advance_to_end();
             self.fatal_error = Some(FatalError {
                 error,

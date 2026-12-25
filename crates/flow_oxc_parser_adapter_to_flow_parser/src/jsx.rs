@@ -40,7 +40,24 @@ impl<'a> Converter<'a> {
 
     pub fn convert_jsx_element(&self, el: &oxc::JSXElement<'_>) -> jsx::Element<Loc, Loc> {
         let loc = self.spans.loc(el.span);
-        let self_closing = el.closing_element.is_none();
+        let after_last = el
+            .opening_element
+            .attributes
+            .last()
+            .map(|a| a.span().end)
+            .or_else(|| {
+                el.opening_element
+                    .type_arguments
+                    .as_deref()
+                    .map(|t| t.span.end)
+            })
+            .unwrap_or(el.opening_element.name.span().end);
+        let source = self.spans.source_text();
+        let tail_start = crate::span::skip_ws_and_comments(source, after_last) as usize;
+        let tail_end = (el.opening_element.span.end as usize).min(source.len());
+        let self_closing = el.closing_element.is_none()
+            && tail_start < tail_end
+            && source[tail_start..tail_end].trim_start().starts_with('/');
         let opening_element = jsx::Opening {
             loc: self.spans.loc(el.opening_element.span),
             name: self.convert_jsx_element_name(&el.opening_element.name),
@@ -63,12 +80,12 @@ impl<'a> Converter<'a> {
             name: self.convert_jsx_element_name(&c.name),
         });
         let children = self.convert_jsx_children(&el.children);
-        let children_loc = self.children_span_loc(
-            el.opening_element.span.end,
-            el.closing_element
-                .as_deref()
-                .map_or(el.opening_element.span.end, |c| c.span.start),
-        );
+        let children_end = match el.closing_element.as_deref() {
+            Some(c) => c.span.start,
+            None if !self_closing && !el.children.is_empty() => el.span.end,
+            None => el.opening_element.span.end,
+        };
+        let children_loc = self.children_span_loc(el.opening_element.span.end, children_end);
         jsx::Element {
             opening_element,
             closing_element,

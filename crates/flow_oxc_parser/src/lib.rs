@@ -343,6 +343,12 @@ pub struct ParseOptions {
     ///
     /// Default: `false`
     pub flow_declaration_file: bool,
+
+    /// Preserve partial AST and recover at statement boundaries on fatal syntax
+    /// errors for IDE/LSP queries (autocomplete, `autoCloseJsx`, `dump-types`).
+    ///
+    /// Default: `false`
+    pub recover_on_fatal_error: bool,
 }
 
 impl Default for ParseOptions {
@@ -357,6 +363,7 @@ impl Default for ParseOptions {
             build_module_record: false,
             flow_comment_syntax: FlowCommentSyntaxMode::IgnoreAll,
             flow_declaration_file: false,
+            recover_on_fatal_error: false,
         }
     }
 }
@@ -880,6 +887,9 @@ struct ParserImpl<'a, C: ParserConfig> {
 
     /// Precomputed typescript detection
     is_ts: bool,
+
+    /// Saved lexer state from the first fatal error when `recover_on_fatal_error` is enabled.
+    pub(crate) fatal_recovery: Option<flow::recovery::FatalRecovery<'a>>,
 }
 
 impl<'a, C: ParserConfig> ParserImpl<'a, C> {
@@ -934,6 +944,7 @@ impl<'a, C: ParserConfig> ParserImpl<'a, C> {
                 options.build_module_record,
             ),
             is_ts: source_type.is_typescript() || source_type.is_flow(),
+            fatal_recovery: None,
         }
     }
 
@@ -992,14 +1003,16 @@ impl<'a, C: ParserConfig> ParserImpl<'a, C> {
                 parser.error(fatal_error.error);
             }
 
-            program = Program::dummy(parser.allocator());
-            program.source_type = parser.source_type;
-            program.source_text = parser.source_text;
+            if !parser.options.recover_on_fatal_error {
+                program = Program::dummy(parser.allocator());
+                program.source_type = parser.source_type;
+                program.source_text = parser.source_text;
+            }
         }
 
         parser.check_unfinished_errors();
 
-        if has_fatal_error {
+        if has_fatal_error && !parser.options.recover_on_fatal_error {
             comment_attachment::attach_comments_to_program(
                 &mut parser.lexer.trivia_builder.comments,
             );

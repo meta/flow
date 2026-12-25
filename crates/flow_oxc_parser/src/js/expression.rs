@@ -107,6 +107,13 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             let (span, name) = self.parse_identifier_kind(Kind::Ident);
             return Expression::Identifier(IdentifierReference::boxed(span, name, self));
         }
+        if self.options.recover_on_fatal_error
+            && !self.cur_kind().is_identifier_reference(false, false)
+            && !(self.cur_token().escaped()
+                && matches!(self.cur_kind(), Kind::In | Kind::Instanceof))
+        {
+            return self.recover_missing_expression();
+        }
         let ident = self.parse_identifier_reference();
         Expression::Identifier(self.alloc(ident))
     }

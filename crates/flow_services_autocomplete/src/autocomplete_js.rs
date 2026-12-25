@@ -912,6 +912,72 @@ impl<'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, Found> for ProcessRequestSea
                     AutocompleteType::AcJsxElement { type_ },
                 );
             }
+            ast::jsx::Name::MemberExpression(me) => {
+                let mut cur = me;
+                let mut target_depth = None;
+                let mut depth = 0usize;
+                loop {
+                    if self.covers_target(&cur.property.loc) {
+                        target_depth = Some(depth);
+                        break;
+                    }
+                    match &cur.object {
+                        ast::jsx::member_expression::Object::MemberExpression(inner) => {
+                            cur = inner;
+                            depth += 1;
+                        }
+                        ast::jsx::member_expression::Object::Identifier(_) => break,
+                    }
+                }
+                if let Some(target_depth) = target_depth {
+                    let typed_opening =
+                        Inference::typed_opening_of_jsx_element(self.cx, loc, expr)?;
+                    if let ast::jsx::Name::MemberExpression(typed_me) = &typed_opening.name {
+                        let mut untyped_me: &ast::jsx::MemberExpression<_, _> = me;
+                        let mut typed_me: &ast::jsx::MemberExpression<_, _> = typed_me;
+                        for _ in 0..target_depth {
+                            match (&untyped_me.object, &typed_me.object) {
+                                (
+                                    ast::jsx::member_expression::Object::MemberExpression(u),
+                                    ast::jsx::member_expression::Object::MemberExpression(t),
+                                ) => {
+                                    untyped_me = u;
+                                    typed_me = t;
+                                }
+                                _ => break,
+                            }
+                        }
+                        let (obj_loc, obj_type) = match (&untyped_me.object, &typed_me.object) {
+                            (
+                                ast::jsx::member_expression::Object::Identifier(u),
+                                ast::jsx::member_expression::Object::Identifier(t),
+                            ) => (&u.loc, t.loc.1.dupe()),
+                            (
+                                ast::jsx::member_expression::Object::MemberExpression(u),
+                                ast::jsx::member_expression::Object::MemberExpression(t),
+                            ) => (&u.loc, t.property.loc.1.dupe()),
+                            _ => {
+                                return Err(Found::InternalExn(
+                                    "typed AST structure mismatch".to_string(),
+                                ));
+                            }
+                        };
+                        let member_loc = Some(compute_member_loc(&untyped_me.loc, obj_loc));
+                        return self.find(
+                            untyped_me.property.loc.dupe(),
+                            untyped_me.property.name.to_string(),
+                            AutocompleteType::AcMember {
+                                obj_type,
+                                in_optional_chain: false,
+                                bracket_syntax: None,
+                                member_loc,
+                                is_type_annotation: false,
+                                is_super: false,
+                            },
+                        );
+                    }
+                }
+            }
             _ => {}
         }
 

@@ -176,7 +176,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     where
         F: FnMut(&mut Self) -> T,
     {
-        let mut finished = self.at(close) || self.has_fatal_error();
+        let mut finished = self.at(close)
+            || (self.has_fatal_error()
+                && !(self.options.recover_on_fatal_error && self.is_unterminated_string()));
         let mut trailing_separator = None;
         let list = self.collect_list(|p| {
             if let Some(first) = first.take() {
@@ -213,13 +215,23 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             return ControlFlow::Break(None);
         }
         if kind != separator {
-            self.set_fatal_error(diagnostics::expect_closing_or_separator(
+            let err = diagnostics::expect_closing_or_separator(
                 close,
                 separator,
                 kind,
                 self.cur_token().span(),
                 opening_span,
-            ));
+            );
+            if self.options.recover_on_fatal_error
+                && close == Kind::RCurly
+                && separator == Kind::Comma
+                && kind.is_identifier_name()
+                && !kind.is_reserved_keyword()
+            {
+                self.error(err);
+                return ControlFlow::Continue(());
+            }
+            self.set_fatal_error(err);
             return ControlFlow::Break(None);
         }
         self.advance(separator);
@@ -228,7 +240,10 @@ impl<'a, C: Config> ParserImpl<'a, C> {
             let trailing_separator = self.prev_token_end - 1;
             return ControlFlow::Break(Some(trailing_separator));
         }
-        if matches!(kind, Kind::Eof | Kind::Undetermined) {
+        if kind == Kind::Eof
+            || (kind == Kind::Undetermined
+                && !(self.options.recover_on_fatal_error && self.is_unterminated_string()))
+        {
             return ControlFlow::Break(None);
         }
         ControlFlow::Continue(())

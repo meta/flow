@@ -205,6 +205,12 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 let literal = self.parse_known_literal_string();
                 PropertyKey::StaticStringLiteral(self.alloc(literal))
             }
+            Kind::Undetermined
+                if self.options.recover_on_fatal_error
+                    && let Some(lit) = self.recover_unterminated_string_literal() =>
+            {
+                PropertyKey::StaticStringLiteral(lit)
+            }
             Kind::DecimalBigInt | Kind::BinaryBigInt | Kind::OctalBigInt | Kind::HexBigInt => {
                 PropertyKey::StaticBigIntLiteral(self.parse_literal_bigint())
             }

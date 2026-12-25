@@ -46,7 +46,13 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         let mut optional = true;
         loop {
             self.expect(Kind::LBrack);
-            let index = self.parse_ts_type();
+            let index = if self.options.recover_on_fatal_error
+                && let Some(recovered) = self.recover_unterminated_string_type()
+            {
+                recovered
+            } else {
+                self.parse_ts_type()
+            };
             self.expect(Kind::RBrack);
             object = TSType::new_flow_optional_indexed_access_type(
                 self.end_span(start),

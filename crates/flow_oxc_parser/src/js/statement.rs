@@ -86,6 +86,7 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 // See babel's core/categorized/not-directive fixture.
                 // Starting at a string token also excludes parenthesized strings when
                 // `preserve_parens = false`.
+                let stmt_start = p.cur_start();
                 let stmt = if expecting_directives && p.at(Kind::Str) {
                     let start = p.cur_start();
                     let expression = p.parse_expr();
@@ -99,6 +100,13 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                             let directive = Directive::new(span, string, Str::from(src), p);
                             p.finish_list_element_comments(&directive, &mut list_comments);
                             directives.push(directive);
+                            if p.fatal_error.is_some() && p.options.recover_on_fatal_error {
+                                p.recover_from_fatal_error(
+                                    stmt_start,
+                                    is_top_level,
+                                    &mut list_comments,
+                                );
+                            }
                             continue;
                         }
                         expression => {
@@ -132,6 +140,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                 }
                 if check_ambient_statement {
                     p.check_ambient_statement(&stmt, &mut reported_ambient_statement);
+                }
+                if p.fatal_error.is_some() && p.options.recover_on_fatal_error {
+                    p.recover_from_fatal_error(stmt_start, is_top_level, &mut list_comments);
                 }
                 return Some(stmt);
             }

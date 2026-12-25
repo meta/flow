@@ -463,6 +463,7 @@ fn parse_with_file_opt(
         allow_return_outside_function,
         flow_comment_syntax: comment_mode,
         flow_declaration_file,
+        recover_on_fatal_error: true,
         ..OxcParseOptions::default()
     };
     let allocator = Allocator::default();

@@ -499,6 +499,16 @@ impl<'a, C: Config> ParserImpl<'a, C> {
                             index_type,
                             self,
                         );
+                    } else if self.options.recover_on_fatal_error
+                        && let Some(index_type) = self.recover_unterminated_string_type()
+                    {
+                        self.expect(Kind::RBrack);
+                        return TSType::new_ts_indexed_access_type(
+                            self.end_span(start),
+                            ty,
+                            index_type,
+                            self,
+                        );
                     } else {
                         self.expect(Kind::RBrack);
                         ty = TSType::new_ts_array_type(self.end_span(start), ty, self);

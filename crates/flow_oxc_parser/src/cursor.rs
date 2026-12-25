@@ -405,11 +405,13 @@ impl<'a, C: Config> ParserImpl<'a, C> {
 
         // A fatal error set after the checkpoint is discarded. If it is a lexer error that
         // `set_unexpected` took from the lexer, give it back.
-        if !has_fatal_error
-            && let Some(fatal_error) = self.fatal_error.take()
-            && self.lexer.errors.len() < lexer.errors_len()
-        {
-            self.lexer.errors.push(fatal_error.error);
+        if !has_fatal_error {
+            if let Some(fatal_error) = self.fatal_error.take()
+                && self.lexer.errors.len() < lexer.errors_len()
+            {
+                self.lexer.errors.push(fatal_error.error);
+            }
+            self.fatal_recovery = None;
         }
         self.lexer.rewind(lexer);
         self.token = cur_token;

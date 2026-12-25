@@ -10,6 +10,7 @@
 mod matching;
 mod react;
 mod record;
+pub(crate) mod recovery;
 mod statement;
 mod types;
 

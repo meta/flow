@@ -652,6 +652,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
     #[cold]
     #[inline(never)]
     pub(super) fn abandon_cover(&mut self, cover: Cover) -> Expression<'a> {
+        if self.options.recover_on_fatal_error {
+            return self.recover_abandoned_cover(cover.base, cover.parenthesized_base);
+        }
         self.state.cover_elements.truncate(cover.base);
         self.state
             .cover_parenthesized

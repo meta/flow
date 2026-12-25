@@ -200,6 +200,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         element: &T,
         list: &mut ListComments,
     ) {
+        if self.fatal_error.is_some() {
+            return;
+        }
         // Comments before the current token are after the element, and lead the next one.
         // Others are assigned once the element is complete, so the list has no unassigned
         // comments unless some precede or are inside this element.
@@ -396,6 +399,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         list: &[T],
         expected: Kind,
     ) {
+        if self.fatal_error.is_some() {
+            return;
+        }
         if self.at(expected)
             && let Some(last) = list.last()
             && last.span().end == self.prev_token_end
