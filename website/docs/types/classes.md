@@ -116,10 +116,10 @@ a feature of ES2022. Private methods start with a hash symbol `#`:
 
 ```js flow-check
 class MyClass {
-  #internalMethod() {
+  #internalMethod(): number {
     return 1;
   }
-  publicApi() {
+  publicApi(): number {
     return this.#internalMethod();
   }
 }
@@ -246,7 +246,7 @@ class MyClass {
     this.#internalValue = 1;
   }
 
-  publicApi() {
+  publicApi(): number {
     return this.#internalValue;
   }
 }
