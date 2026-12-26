@@ -14,4 +14,4 @@ indexmap = { version = "2.15.0", features = ["arbitrary", "rayon", "serde"] }
 regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
-smallvec = { version = "1.16.7", features = ["const_generics", "impl_bincode", "serde", "specialization", "union", "write"] }
+smallvec = { version = "2.0.0", features = ["serde", "std"] }

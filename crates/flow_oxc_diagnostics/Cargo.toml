@@ -15,7 +15,7 @@ flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"
 itoa = "1.0.19"
 memchr = "2.8.4"
 percent-encoding = "2.1"
-smallvec = { version = "1.16.7", features = ["const_generics", "impl_bincode", "serde", "specialization", "union", "write"] }
+smallvec = { version = "2.0.0", features = ["serde", "std"] }
 textwrap = { version = "0.16.3", features = ["terminal_size"] }
 unicode-segmentation = "1.14.0"
 unicode-width = "0.2.3"

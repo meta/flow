@@ -427,16 +427,13 @@ impl<T: JsonSchema, const N: usize> JsonSchema for [T; N] {
     }
 }
 
-impl<A: smallvec::Array> JsonSchema for smallvec::SmallVec<A>
-where
-    A::Item: JsonSchema,
-{
+impl<T: JsonSchema, const N: usize> JsonSchema for smallvec::SmallVec<T, N> {
     fn schema_name() -> String {
-        format!("Array_of_{}", A::Item::schema_name())
+        format!("Array_of_{}", T::schema_name())
     }
 
     fn json_schema(r#gen: &mut SchemaGenerator) -> schema::Schema {
-        Vec::<A::Item>::json_schema(r#gen)
+        Vec::<T>::json_schema(r#gen)
     }
 }
 
@@ -569,5 +566,21 @@ impl<A: JsonSchema, B: JsonSchema, C: JsonSchema> JsonSchema for (A, B, C) {
             ..Default::default()
         }
         .into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn smallvec_schema_matches_vec() {
+        type InlineStrings = smallvec::SmallVec<String, 2>;
+
+        assert_eq!(InlineStrings::schema_name(), Vec::<String>::schema_name());
+        assert_eq!(
+            SchemaGenerator::default().root_schema_for::<InlineStrings>(),
+            SchemaGenerator::default().root_schema_for::<Vec<String>>(),
+        );
     }
 }

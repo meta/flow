@@ -20,7 +20,7 @@ use crate::Severity;
 use crate::handlers::theme::DiagnosticColorize;
 use crate::source_impls::SpanScanner;
 
-struct TitleBuffer(SmallVec<[u8; 128]>);
+struct TitleBuffer(SmallVec<u8, 128>);
 
 impl TitleBuffer {
     fn new() -> Self {
@@ -35,7 +35,7 @@ impl TitleBuffer {
 
 impl fmt::Write for TitleBuffer {
     fn write_str(&mut self, text: &str) -> fmt::Result {
-        self.0.extend_from_slice(text.as_bytes());
+        self.0.extend_from_slice_copy(text.as_bytes());
         Ok(())
     }
 }

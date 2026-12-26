@@ -1459,7 +1459,7 @@ dependencies = [
  "itoa",
  "memchr",
  "percent-encoding",
- "smallvec",
+ "smallvec 2.0.0",
  "textwrap",
  "unicode-segmentation",
  "unicode-width",
@@ -1593,7 +1593,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "smallvec",
+ "smallvec 2.0.0",
 ]
 
 [[package]]
@@ -3129,7 +3129,7 @@ dependencies = [
  "icu_normalizer_data",
  "icu_properties",
  "icu_provider",
- "smallvec",
+ "smallvec 1.16.7",
  "utf16_iter",
  "utf8_iter",
  "write16",
@@ -3191,7 +3191,7 @@ dependencies = [
  "icu_provider",
  "icu_segmenter_data",
  "potential_utf",
- "smallvec",
+ "smallvec 1.16.7",
  "utf8_iter",
  "zerotrie",
  "zerovec",
@@ -3813,7 +3813,7 @@ dependencies = [
  "oxc_str",
  "oxc_syntax",
  "rustc-hash",
- "smallvec",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -3847,7 +3847,7 @@ dependencies = [
  "memchr",
  "oxc_span",
  "percent-encoding",
- "smallvec",
+ "smallvec 1.16.7",
  "textwrap",
  "unicode-segmentation",
  "unicode-width",
@@ -3873,7 +3873,7 @@ dependencies = [
  "oxc_span",
  "oxc_str",
  "oxc_syntax",
- "smallvec",
+ "smallvec 1.16.7",
  "zmij_ecma",
 ]
 
@@ -4004,7 +4004,7 @@ dependencies = [
  "oxc_syntax",
  "rustc-hash",
  "self_cell",
- "smallvec",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -4096,7 +4096,7 @@ dependencies = [
  "rustc-hash",
  "serde",
  "serde_json",
- "smallvec",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -4159,7 +4159,7 @@ checksum = "9cfff060068cc18aa7815010fcaf80c68c7fb9e85fc7f5c0f9bf142c21d19826"
 dependencies = [
  "libc",
  "redox_syscall",
- "smallvec",
+ "smallvec 1.16.7",
  "windows-link 0.2.1",
 ]
 
@@ -4465,7 +4465,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e025feb26210bc196b908e72deb063b1b4000754304341cbc168a1e72c857ebc"
 dependencies = [
  "archery",
- "smallvec",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -4674,6 +4674,15 @@ dependencies = [
  "bincode",
  "serde",
  "unty",
+]
+
+[[package]]
+name = "smallvec"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67e30a71d94fb456138fe66a47afec4a944113e0ae911e6f58237c089ed39915"
+dependencies = [
+ "serde_core",
 ]
 
 [[package]]
@@ -5092,7 +5101,7 @@ dependencies = [
  "bitflags 2.13.2",
  "hashbrown 0.17.2",
  "rustc-hash",
- "smallvec",
+ "smallvec 1.16.7",
  "tsrs_ast",
  "tsrs_astnav",
  "tsrs_binder",
