@@ -66,6 +66,7 @@ import type {
 } from './OxcAST';
 
 export type RawNode = {[key: string]: unknown};
+export type TrimmedSpan = Readonly<{loc: SourceLocation, range: Range}>;
 
 export interface ConverterContext {
   readonly sourceText: string;
@@ -94,7 +95,10 @@ export interface ConverterContext {
   convertMappedType(node: OxcTSMappedType): RawNode;
   convertFlowFunctionType(node: OxcFlowFunctionType): RawNode;
   convertAnonymousIdentToType(p: OxcIdentifier): RawNode;
-  convertCallableToFunctionType(node: OxcCallableSignature): RawNode;
+  convertCallableToFunctionType(
+    node: OxcCallableSignature,
+    span?: TrimmedSpan,
+  ): RawNode;
   convertCallableToHookType(node: OxcCallableSignature): RawNode;
   convertFlowComponentType(node: OxcFlowComponentType): RawNode;
   detectPropertyVariance(
@@ -462,7 +466,7 @@ export function makeIdent(
 export function trimTrailingMemberSeparator(
   sourceText: string,
   node: OxcSpan,
-): Readonly<{loc: SourceLocation, range: Range}> {
+): TrimmedSpan {
   let end = node.end;
   if (end > node.start) {
     const last = sourceText.charCodeAt(end - 1);

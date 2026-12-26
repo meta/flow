@@ -52,7 +52,7 @@ import type {
   OxcTSTypeParameterInstantiation,
   OxcVariableDeclaration,
 } from './OxcAST';
-import type {ConverterContext, RawNode} from './converterUtils';
+import type {ConverterContext, RawNode, TrimmedSpan} from './converterUtils';
 
 import {
   convertAnonymousIdentToType,
@@ -651,8 +651,11 @@ class OxcToFlowESTreeConverter implements ConverterContext {
   convertAnonymousIdentToType(p: OxcIdentifier): RawNode {
     return convertAnonymousIdentToType(this, p);
   }
-  convertCallableToFunctionType(node: OxcCallableSignature): RawNode {
-    return convertCallableToFunctionType(this, node);
+  convertCallableToFunctionType(
+    node: OxcCallableSignature,
+    span?: TrimmedSpan,
+  ): RawNode {
+    return convertCallableToFunctionType(this, node, span);
   }
   convertCallableToHookType(node: OxcCallableSignature): RawNode {
     return convertCallableToHookType(this, node);

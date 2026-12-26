@@ -19,7 +19,7 @@ import type {
   OxcSpan,
   OxcTSTypeAnnotation,
 } from './OxcAST';
-import type {ConverterContext, RawNode} from './converterUtils';
+import type {ConverterContext, RawNode, TrimmedSpan} from './converterUtils';
 
 import {
   attachTypeAndOptional,
@@ -293,6 +293,7 @@ function convertAnonymousParamToType(
 export function convertCallableToFunctionType(
   ctx: ConverterContext,
   node: OxcCallableSignature,
+  span?: TrimmedSpan,
 ): RawNode {
   const rawParams = node.params;
   const params: Array<RawNode> = [];
@@ -416,7 +417,7 @@ export function convertCallableToFunctionType(
   const rt = node.returnType;
   const returnType = rt != null ? ctx.convertTypeNode(rt.typeAnnotation) : null;
 
-  const fnSpan = trimTrailingMemberSeparator(ctx.sourceText, node);
+  const fnSpan = span ?? trimTrailingMemberSeparator(ctx.sourceText, node);
   return {
     type: 'FunctionTypeAnnotation',
     loc: fnSpan.loc,
@@ -428,7 +429,7 @@ export function convertCallableToFunctionType(
       node.typeParameters != null
         ? ctx.convertTypeParameterDeclaration(node.typeParameters)
         : null,
-    range: fnSpan.range,
+    range: [fnSpan.range[0], fnSpan.range[1]],
   };
 }
 

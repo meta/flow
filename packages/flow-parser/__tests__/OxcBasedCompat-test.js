@@ -496,6 +496,14 @@ describe('flow-parser/oxc-based-compat', () => {
         'loc-test.js',
       ],
       ['declare class A<T> extends B<T> {}', 'loc-test.js'],
+      [
+        'declare class C { constructor(x: number): void; m(x: number): void; mOpt?(): void; static m2<T>(x: T): T; get g(): number /* c */ ; set g(v: number): void; static get sg(): string; [Symbol.iterator](): Iterator<number>; [[slot]](): boolean; static [[sslot]](): void; (x: number): string; static (): number; }',
+        'loc-test.js',
+      ],
+      [
+        'declare abstract class AC { abstract m(): void; public override m2(): void; }',
+        'loc-test.js',
+      ],
       ['type FC = (a /* c */ ?: number) => void;', 'loc-test.js'],
       ['type OC = { a: number /* c */ , };', 'loc-test.js'],
       ['class Foo { method(x: number): void; }', 'loc-test.js'],

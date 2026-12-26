@@ -825,7 +825,7 @@ export function convertObjectTypeFromMembers(
             optional: m.optional === true,
             static: m.static === true,
             method: true,
-            value: ctx.convertCallableToFunctionType(m.value),
+            value: ctx.convertCallableToFunctionType(m.value, span),
             range: span.range,
           });
           break;
@@ -835,7 +835,7 @@ export function convertObjectTypeFromMembers(
           type: 'ObjectTypeProperty',
           loc: span.loc,
           key: ctx.convertNode(m.key),
-          value: ctx.convertCallableToFunctionType(m.value),
+          value: ctx.convertCallableToFunctionType(m.value, span),
           method: !isAccessor,
           optional: m.optional === true,
           static: m.static === true,
@@ -872,7 +872,7 @@ export function convertObjectTypeFromMembers(
             optional: m.optional === true,
             static: m.static === true,
             method: true,
-            value: ctx.convertCallableToFunctionType(m),
+            value: ctx.convertCallableToFunctionType(m, span),
             range: span.range,
           });
           break;
@@ -882,7 +882,7 @@ export function convertObjectTypeFromMembers(
           type: 'ObjectTypeProperty',
           loc: span.loc,
           key: ctx.convertNode(m.key),
-          value: ctx.convertCallableToFunctionType(m),
+          value: ctx.convertCallableToFunctionType(m, span),
           method: !isAccessor,
           optional: m.optional === true,
           static: m.static === true,
@@ -907,7 +907,7 @@ export function convertObjectTypeFromMembers(
         callProperties.push({
           type: 'ObjectTypeCallProperty',
           loc: span.loc,
-          value: ctx.convertCallableToFunctionType(m),
+          value: ctx.convertCallableToFunctionType(m, span),
           static: false,
           range: span.range,
         });
@@ -927,7 +927,7 @@ export function convertObjectTypeFromMembers(
             subspanLoc(ctx.sourceText, m, m.start, newEnd),
             [m.start, newEnd],
           ),
-          value: ctx.convertCallableToFunctionType(m),
+          value: ctx.convertCallableToFunctionType(m, span),
           method: true,
           optional: false,
           static: false,
@@ -990,15 +990,17 @@ export function convertObjectTypeFromMembers(
         indexers.push(convertFlowObjectTypeIndexer(ctx, m));
         break;
 
-      case 'FlowObjectTypeCallProperty':
+      case 'FlowObjectTypeCallProperty': {
+        const span = trimTrailingMemberSeparator(ctx.sourceText, m);
         callProperties.push({
           type: 'ObjectTypeCallProperty',
-          loc: locOf(m),
+          loc: span.loc,
           value: ctx.convertFlowFunctionType(m.value),
           static: m.static === true,
-          range: rangeOf(m),
+          range: span.range,
         });
         break;
+      }
 
       case 'FlowObjectTypeInternalSlot':
         internalSlots.push({
