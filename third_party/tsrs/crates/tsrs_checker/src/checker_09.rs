@@ -3436,7 +3436,7 @@ impl Checker {
         let mut applicable_info: Option<P<IndexInfo>> = None;
         // Value types of all applicable index signatures, collected only when there is more than one.
         // tsrs: Go's nil slice is an empty `SmallVec`, which also leaves up to four on the stack.
-        let mut applicable_types: SmallVec<[P<Type>; 4]> = SmallVec::new();
+        let mut applicable_types: SmallVec<P<Type>, 4> = SmallVec::new();
         let mut is_readonly = true;
         for &info in index_infos {
             if info.key_type.get() == Some(self.string_type) {

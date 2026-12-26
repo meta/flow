@@ -835,7 +835,7 @@ impl Checker {
         if t.flags().intersects(TypeFlags::Intersection) {
             let mut types: Vec<P<Type>> = Vec::new();
             // tsrs: Go's nil slice is an empty `SmallVec`, which leaves up to four on the stack.
-            let mut index_info_candidates: smallvec::SmallVec<[P<Type>; 4]> =
+            let mut index_info_candidates: smallvec::SmallVec<P<Type>, 4> =
                 smallvec::SmallVec::new();
             let mut ignore_index_infos = false;
             for &constituent_type in t.types() {

@@ -13,7 +13,7 @@ doctest = false
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
 hashbrown = "0.17.2"
 rustc-hash = "2.1.5"
-smallvec = { version = "1.16.7", features = ["const_generics", "impl_bincode", "serde", "specialization", "union", "write"] }
+smallvec = { version = "2.0.0", features = ["serde", "std"] }
 tsrs_ast = { path = "../tsrs_ast" }
 tsrs_astnav = { path = "../tsrs_astnav" }
 tsrs_binder = { path = "../tsrs_binder" }

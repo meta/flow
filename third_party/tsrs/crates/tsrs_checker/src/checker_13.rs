@@ -337,7 +337,7 @@ impl Checker {
         }
         // The flattened list is a sequence of ascending runs: a new run starts at an input whose first constituent is
         // below the last one before it.
-        let mut run_starts: SmallVec<[usize; 4]> = SmallVec::new();
+        let mut run_starts: SmallVec<usize, 4> = SmallVec::new();
         let mut last_type: Option<P<Type>> = None;
         for &t in source_types {
             if Some(t) != last_type {
@@ -1391,7 +1391,7 @@ impl Checker {
         }
         let mask = |t: P<Type>| masks.get(&t).copied().unwrap_or(0);
         let mut result: Vec<P<Type>> = Vec::new();
-        let mut run_starts: SmallVec<[usize; 4]> = SmallVec::new();
+        let mut run_starts: SmallVec<usize, 4> = SmallVec::new();
         for (i, &u) in union_types.iter().enumerate() {
             let start = result.len();
             let earlier = (1u64 << i) - 1;
@@ -1502,7 +1502,7 @@ impl Checker {
         let mut unions =
             (0..types.len()).filter(|&k| types[k].flags().intersects(TypeFlags::Union));
         if let (Some(j), None) = (unions.next(), unions.next()) {
-            let others: SmallVec<[P<Type>; 4]> =
+            let others: SmallVec<P<Type>, 4> =
                 types.iter().enumerate().filter(|&(k, _)| k != j).map(|(_, &t)| t).collect();
             if let Some(fixed) = self.intersect_literal_types(&others) {
                 for &s in types[j].types() {
@@ -1791,8 +1791,8 @@ impl Checker {
             };
             // The filtered lists are only needed while constructing the result, which copies them
             // into a new type if needed, so keep them in scratch storage (Go borrows a temporary type set).
-            let mut filtered: SmallVec<[P<Type>; 4]> =
-                SmallVec::from_slice(&types[..first_removed]);
+            let mut filtered: SmallVec<P<Type>, 4> =
+                SmallVec::from(&types[..first_removed]);
             for &u in &types[first_removed + 1..] {
                 if f(self, u) {
                     filtered.push(u);
@@ -1807,7 +1807,7 @@ impl Checker {
                 // Otherwise, if we have exactly one type left in the origin set, return that as the filtered type.
                 // Otherwise, construct a new filtered origin type.
                 let origin_types = origin.types();
-                let origin_filtered: SmallVec<[P<Type>; 4]> = origin_types
+                let origin_filtered: SmallVec<P<Type>, 4> = origin_types
                     .iter()
                     .copied()
                     .filter(|&u| u.flags().intersects(TypeFlags::Union) || f(self, u))
@@ -1896,15 +1896,15 @@ fn merge_ascending_runs(c: &mut Checker, types: &mut Vec<P<Type>>, run_starts: &
         types.insert(i, t);
         return;
     }
-    let mut bounds: SmallVec<[usize; 4]> = SmallVec::with_capacity(run_starts.len() + 2);
+    let mut bounds: SmallVec<usize, 4> = SmallVec::with_capacity(run_starts.len() + 2);
     bounds.push(0);
-    bounds.extend_from_slice(run_starts);
+    bounds.extend_from_slice_copy(run_starts);
     bounds.push(n);
     let mut src = std::mem::take(types);
     let mut dst: Vec<P<Type>> = Vec::with_capacity(n);
     while bounds.len() > 2 {
         let runs = bounds.len() - 1;
-        let mut next: SmallVec<[usize; 4]> = SmallVec::with_capacity(runs / 2 + 2);
+        let mut next: SmallVec<usize, 4> = SmallVec::with_capacity(runs / 2 + 2);
         next.push(0);
         dst.clear();
         let mut j = 0;
