@@ -6,7 +6,7 @@
 import type {SuiteType} from '../Tester';
 const {suite, test} = require('../Tester');
 
-module.exports = (suite(({addFile, flowCmd}) => [
+module.exports = suite(({addFile, flowCmd}) => [
   test('prints each type once, so a recursive type is a cycle of refs', [
     addFile('cycle.js')
       .flowCmd([
@@ -1766,4 +1766,4 @@ module.exports = (suite(({addFile, flowCmd}) => [
       )
       .exitCodes([64]),
   ]).waitForRecheck(false),
-]): SuiteType);
+]) as SuiteType;

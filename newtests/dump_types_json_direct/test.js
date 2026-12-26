@@ -6,7 +6,7 @@
 import type {SuiteType} from '../Tester';
 const {suite, test} = require('../Tester');
 
-module.exports = (suite(({addFile, flowCmd, labels}) => [
+module.exports = suite(({addFile, flowCmd, labels}) => [
   test('--json-direct prints the type string as JSON', [
     addFile('main.js')
       .flowCmd([
@@ -248,4 +248,4 @@ module.exports = (suite(({addFile, flowCmd, labels}) => [
       .stderr('dump-types: --force-schema requires --for-tool')
       .exitCodes([64]),
   ]),
-]): SuiteType);
+]) as SuiteType;
