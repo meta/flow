@@ -26,7 +26,7 @@ const prettierConfig = Object.freeze({
   bracketSameLine: true,
 });
 
-type CodemodTest<TCliArgs: ?AnyObject> = $ReadOnly<{
+type CodemodTest<TCliArgs extends ?AnyObject> = $ReadOnly<{
   /** a description to add before the test to make it clearer what it's testing */
   description: string,
   /** the code to test transform */
@@ -38,8 +38,8 @@ type CodemodTest<TCliArgs: ?AnyObject> = $ReadOnly<{
 }>;
 
 type CodemodTestWithConfig<
-  TConfig: ?AnyObject,
-  TCliArgs: ?AnyObject,
+  TConfig extends ?AnyObject,
+  TCliArgs extends ?AnyObject,
 > = $ReadOnly<{
   ...CodemodTest<TCliArgs>,
   /** config for this test case */
@@ -48,15 +48,18 @@ type CodemodTestWithConfig<
   filename?: string,
 }>;
 export type CodemodTestWithConfigWithOutput<
-  TConfig: ?AnyObject,
-  TCliArgs: ?AnyObject,
+  TConfig extends ?AnyObject,
+  TCliArgs extends ?AnyObject,
 > = $ReadOnly<{
   ...CodemodTestWithConfig<TConfig, TCliArgs>,
   /** the expected transform output */
   output: string,
 }>;
 
-export function testCodemod<TConfig: ?AnyObject, TCliArgs: ?AnyObject>(
+export function testCodemod<
+  TConfig extends ?AnyObject,
+  TCliArgs extends ?AnyObject,
+>(
   codemodName: string,
   codemodModule: CodemodModule,
   tests: $ReadOnly<{

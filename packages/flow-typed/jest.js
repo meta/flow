@@ -11,7 +11,7 @@
 // https://github.com/flow-typed/flow-typed/blob/a75473352d85026e98ec017e6e78ebe622bfefce/definitions/npm/jest_v26.x.x/flow_v0.134.x-/jest_v26.x.x.js
 // flowlint unclear-type:off
 
-type JestMockFn<TArguments: $ReadOnlyArray<mixed>, TReturn> = {
+type JestMockFn<TArguments extends $ReadOnlyArray<mixed>, TReturn> = {
   (...args: TArguments): TReturn,
   /**
    * An object for introspecting mock calls
@@ -396,7 +396,7 @@ type JestObjectType = {
    * Returns a new, unused mock function. Optionally takes a mock
    * implementation.
    */
-  fn<TArguments: $ReadOnlyArray<mixed>, TReturn>(
+  fn<TArguments extends $ReadOnlyArray<mixed>, TReturn>(
     implementation?: (...args: TArguments) => TReturn,
   ): JestMockFn<TArguments, TReturn>,
   /**
