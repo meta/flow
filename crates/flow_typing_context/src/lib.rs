@@ -2154,7 +2154,7 @@ impl<'a> Context<'a> {
         &self.ccx().delayed_forcing_tvars
     }
 
-    pub fn post_component_tvar_forcing_states(&mut self) -> FlowVector<ForcingState<Cx>> {
+    fn post_component_tvar_forcing_states(&mut self) -> FlowVector<ForcingState<Cx>> {
         std::mem::take(&mut self.ccx_mut().post_component_tvar_forcing_states)
     }
 
@@ -2179,7 +2179,17 @@ impl<'a> Context<'a> {
         self.ccx_mut().fully_forced_tvars.extend(root_ids);
     }
 
-    pub fn is_active_tvar_forcing_state(&self, state: &ForcingState<Cx>) -> bool {
+    /// Whether the fully resolved type variable `id` is being forced.
+    pub fn is_active_tvar(&self, id: i32) -> bool {
+        match self.find_constraints(id) {
+            type_::constraint::Constraints::FullyResolved(state) => {
+                self.is_active_tvar_forcing_state(state)
+            }
+            type_::constraint::Constraints::Resolved(_) => false,
+        }
+    }
+
+    fn is_active_tvar_forcing_state(&self, state: &ForcingState<Cx>) -> bool {
         self.ccx()
             .active_tvar_forcing_states
             .iter()
@@ -2814,8 +2824,14 @@ impl<'a> Context<'a> {
         }
     }
 
-    pub fn add_post_component_tvar_forcing_state(&mut self, id: i32, state: ForcingState<Cx>) {
+    /// Queues the forcing of the fully resolved type variable `id` of this context's component.
+    pub fn add_post_component_tvar(&mut self, id: i32) {
         let ccx = self.ccx_mut();
+        let Some(type_::constraint::Constraints::FullyResolved(state)) = ccx.sig_cx.graph.get(id)
+        else {
+            panic!("add_post_component_tvar: {id} is not a fully resolved type variable here");
+        };
+        let state = state.clone();
         ccx.delayed_forcing_tvars.insert(id);
         ccx.post_component_tvar_forcing_states.push_front(state);
     }
@@ -3469,7 +3485,7 @@ impl<'a> Context<'a> {
     }
 
     #[inline]
-    pub fn find_constraints(&self, id: i32) -> &type_::constraint::Constraints<Cx> {
+    fn find_constraints(&self, id: i32) -> &type_::constraint::Constraints<Cx> {
         if let Some(c) = self.graph().get(id) {
             return c;
         }
@@ -3585,7 +3601,7 @@ impl<'a> Context<'a> {
         any_t::error(reason)
     }
 
-    pub fn force_fully_resolved_tvar(&mut self, s: &ForcingState<Cx>) -> Type {
+    fn force_fully_resolved_tvar(&mut self, s: &ForcingState<Cx>) -> Type {
         if let Some(t) = s.forced() {
             return t;
         }
@@ -3610,10 +3626,7 @@ impl<'a> Context<'a> {
         self.ccx_mut().active_this_specializations.remove(key);
     }
 
-    pub fn try_force_fully_resolved_tvar(
-        &mut self,
-        s: &ForcingState<Cx>,
-    ) -> Result<Type, JobError> {
+    fn try_force_fully_resolved_tvar(&mut self, s: &ForcingState<Cx>) -> Result<Type, JobError> {
         if s.forced().is_some() {
             return s.try_force(self, |cx, reason| cx.on_cyclic_tvar_error(reason.dupe()));
         }
@@ -3622,6 +3635,41 @@ impl<'a> Context<'a> {
         let t = s.try_force(self, |cx, reason| cx.on_cyclic_tvar_error(reason.dupe()));
         self.ccx_mut().active_tvar_forcing_states.truncate(len);
         t
+    }
+
+    /// Whether the type variable `id` is fully resolved: its type, which may still have to be
+    /// forced, has no placeholders.
+    pub fn is_fully_resolved_tvar(&self, id: i32) -> bool {
+        matches!(
+            self.find_constraints(id),
+            type_::constraint::Constraints::FullyResolved(_)
+        )
+    }
+
+    /// The type of the type variable `id`, unless it has yet to be forced.
+    pub fn resolved_tvar_without_forcing(&self, id: i32) -> Option<Type> {
+        match self.find_constraints(id) {
+            type_::constraint::Constraints::Resolved(t) => Some(t.dupe()),
+            type_::constraint::Constraints::FullyResolved(s) => s.forced(),
+        }
+    }
+
+    /// Whether forcing the type variable `id` turned out to depend on its own type.
+    pub fn is_cyclic_tvar(&self, id: i32) -> bool {
+        match self.find_constraints(id) {
+            type_::constraint::Constraints::FullyResolved(s) => {
+                s.already_forced_with_cyclic_error()
+            }
+            type_::constraint::Constraints::Resolved(_) => false,
+        }
+    }
+
+    /// Resolves the fully resolved type variable `id`, whose type depends on itself, to an error.
+    pub fn force_cyclic_tvar_error(&mut self, id: i32) {
+        if let type_::constraint::Constraints::FullyResolved(s) = self.find_constraints(id) {
+            let s = s.clone();
+            s.force_cyclic_error(self, |cx, r| cx.on_cyclic_tvar_error(r.dupe()));
+        }
     }
 
     pub fn resolve_tvar(&mut self, id: i32) -> Type {
@@ -3740,11 +3788,7 @@ impl<'a> Context<'a> {
 
     pub fn find_resolved_without_forcing(&self, t_in: &Type) -> FindResolved {
         let Ok(res) = Self::find_resolved_with(self, t_in, |cx, tvar| {
-            let next = match cx.find_constraints(tvar.id() as i32) {
-                type_::constraint::Constraints::Resolved(inner) => Some(inner.dupe()),
-                type_::constraint::Constraints::FullyResolved(s) => s.forced(),
-            };
-            Ok::<_, std::convert::Infallible>(next)
+            Ok::<_, std::convert::Infallible>(cx.resolved_tvar_without_forcing(tvar.id() as i32))
         });
         res
     }

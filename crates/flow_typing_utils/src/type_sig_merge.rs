@@ -430,14 +430,7 @@ fn unwrap_open_t_head<'cx>(
     t: &Type,
 ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
     if let type_::TypeInner::OpenT(tvar) = &**t {
-        let id = tvar.id() as i32;
-        return match cx.find_constraints(id) {
-            type_::constraint::Constraints::FullyResolved(s) => {
-                let s = s.clone();
-                cx.try_force_fully_resolved_tvar(&s)
-            }
-            type_::constraint::Constraints::Resolved(resolved_t) => Ok(resolved_t.dupe()),
-        };
+        return cx.try_resolve_tvar(tvar.id() as i32);
     }
     Ok(t.dupe())
 }
@@ -4465,30 +4458,28 @@ fn merge_annot<'cx>(
                             _ => (source_type, type_::MappedTypeHomomorphicFlag::Unspecialized),
                         }
                     }
-                    type_::TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
-                        type_::constraint::Constraints::FullyResolved(s) => {
-                            let s = s.clone();
-                            let forced = cx.force_fully_resolved_tvar(&s);
-                            match &*forced {
-                                type_::TypeInner::GenericT(deref!(GenericTData { bound, .. })) => {
-                                    match &**bound {
-                                        type_::TypeInner::KeysT(_, obj_t) => (
-                                            obj_t.dupe(),
-                                            type_::MappedTypeHomomorphicFlag::SemiHomomorphic(
-                                                source_type.dupe(),
-                                            ),
+                    type_::TypeInner::OpenT(tvar)
+                        if cx.is_fully_resolved_tvar(tvar.id() as i32) =>
+                    {
+                        let forced = cx.resolve_tvar(tvar.id() as i32);
+                        match &*forced {
+                            type_::TypeInner::GenericT(deref!(GenericTData { bound, .. })) => {
+                                match &**bound {
+                                    type_::TypeInner::KeysT(_, obj_t) => (
+                                        obj_t.dupe(),
+                                        type_::MappedTypeHomomorphicFlag::SemiHomomorphic(
+                                            source_type.dupe(),
                                         ),
-                                        _ => (
-                                            source_type,
-                                            type_::MappedTypeHomomorphicFlag::Unspecialized,
-                                        ),
-                                    }
+                                    ),
+                                    _ => (
+                                        source_type,
+                                        type_::MappedTypeHomomorphicFlag::Unspecialized,
+                                    ),
                                 }
-                                _ => (source_type, type_::MappedTypeHomomorphicFlag::Unspecialized),
                             }
+                            _ => (source_type, type_::MappedTypeHomomorphicFlag::Unspecialized),
                         }
-                        _ => (source_type, type_::MappedTypeHomomorphicFlag::Unspecialized),
-                    },
+                    }
                     _ => (source_type, type_::MappedTypeHomomorphicFlag::Unspecialized),
                 }
             };
@@ -4500,17 +4491,13 @@ fn merge_annot<'cx>(
                         type_::TypeInner::GenericT(deref!(GenericTData { name, .. })) => {
                             Some(name.dupe())
                         }
-                        type_::TypeInner::OpenT(tvar) => {
-                            match cx.find_constraints(tvar.id() as i32) {
-                                type_::constraint::Constraints::FullyResolved(s) => {
-                                    let s = s.clone();
-                                    let forced = cx.force_fully_resolved_tvar(&s);
-                                    match &*forced {
-                                        type_::TypeInner::GenericT(
-                                            deref!(GenericTData { name, .. }),
-                                        ) => Some(name.dupe()),
-                                        _ => None,
-                                    }
+                        type_::TypeInner::OpenT(tvar)
+                            if cx.is_fully_resolved_tvar(tvar.id() as i32) =>
+                        {
+                            let forced = cx.resolve_tvar(tvar.id() as i32);
+                            match &*forced {
+                                type_::TypeInner::GenericT(deref!(GenericTData { name, .. })) => {
+                                    Some(name.dupe())
                                 }
                                 _ => None,
                             }

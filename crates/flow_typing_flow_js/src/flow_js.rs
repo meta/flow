@@ -176,7 +176,6 @@ use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::call_of_method_app;
 use flow_typing_type::type_::concretize_seen;
-use flow_typing_type::type_::constraint;
 use flow_typing_type::type_::drop_generic;
 use flow_typing_type::type_::dummy_static;
 use flow_typing_type::type_::elemt_of_arrtype;

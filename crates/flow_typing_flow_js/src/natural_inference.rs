@@ -49,7 +49,6 @@ use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeGuard;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UniqueSymbolTData;
-use flow_typing_type::type_::constraint;
 use flow_typing_type::type_::elemt_of_arrtype;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::exports;
@@ -109,9 +108,8 @@ fn is_builtin_promise<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
                 let id = tvar.id() as i32;
                 if seen.contains(&id) {
                     false
-                } else if let constraint::Constraints::FullyResolved(s) = cx.find_constraints(id) {
-                    let s = s.clone();
-                    let t = cx.force_fully_resolved_tvar(&s);
+                } else if cx.is_fully_resolved_tvar(id) {
+                    let t = cx.resolve_tvar(id);
                     seen.insert(id);
                     loop_(cx, seen, &t)
                 } else {
@@ -274,12 +272,9 @@ fn literal_type_mapper_tvar<'cx>(
     id: u32,
 ) -> u32 {
     let tvar_id = id as i32;
-    if let constraint::Constraints::FullyResolved(s) = cx.find_constraints(tvar_id)
-        && !map_cx.contains(&tvar_id)
-    {
-        let s = s.clone();
+    if cx.is_fully_resolved_tvar(tvar_id) && !map_cx.contains(&tvar_id) {
         map_cx.with_added(tvar_id, || {
-            let t = cx.force_fully_resolved_tvar(&s);
+            let t = cx.resolve_tvar(tvar_id);
             let t_prime = type_fn(cx, map_cx, t.dupe());
             if t.ptr_eq(&t_prime) {
                 id
@@ -319,10 +314,9 @@ fn literal_array_elem_t<'cx, M: TypeMapper<'cx, LiteralMapCx>>(
     if let TypeInner::OpenT(tvar) = elem_t.deref()
         && let tvar_id = tvar.id() as i32
         && !map_cx.contains(&tvar_id)
-        && let constraint::Constraints::FullyResolved(s) = cx.find_constraints(tvar_id)
+        && cx.is_fully_resolved_tvar(tvar_id)
     {
-        let s = s.clone();
-        let t = cx.force_fully_resolved_tvar(&s);
+        let t = cx.resolve_tvar(tvar_id);
         if let TypeInner::UnionT(_, rep) = t.deref()
             && let UnionKind::ResolvedKind = rep.union_kind()
         {
@@ -726,11 +720,8 @@ fn is_literal_type<'cx>(cx: &mut Context<'cx>, seen: &mut BTreeSet<i32>, t: &Typ
     match t.deref() {
         TypeInner::OpenT(tvar) => {
             let id = tvar.id() as i32;
-            if !seen.contains(&id)
-                && let constraint::Constraints::FullyResolved(s) = cx.find_constraints(id)
-            {
-                let s = s.clone();
-                let t = cx.force_fully_resolved_tvar(&s);
+            if !seen.contains(&id) && cx.is_fully_resolved_tvar(id) {
+                let t = cx.resolve_tvar(id);
                 seen.insert(id);
                 is_literal_type(cx, seen, &t)
             } else {
@@ -1115,11 +1106,8 @@ fn is_generalization_candidate_inner<'cx>(
         }
         TypeInner::OpenT(tvar) => {
             let id = tvar.id() as i32;
-            if seen_tvars.insert(id)
-                && let constraint::Constraints::FullyResolved(s) = cx.find_constraints(id)
-            {
-                let s = s.clone();
-                let t = cx.force_fully_resolved_tvar(&s);
+            if seen_tvars.insert(id) && cx.is_fully_resolved_tvar(id) {
+                let t = cx.resolve_tvar(id);
                 is_generalization_candidate_inner(cx, seen_tvars, seen_unions, &t)
             } else {
                 false

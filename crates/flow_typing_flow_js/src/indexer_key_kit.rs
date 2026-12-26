@@ -33,7 +33,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::object::spread;
 use flow_typing_type::type_::properties;
@@ -162,22 +161,13 @@ fn force_key<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
             if self.under_way || !self.seen.insert(id) {
                 return;
             }
-            let t = match cx.find_constraints(id) {
-                Constraints::Resolved(t) => t.dupe(),
-                Constraints::FullyResolved(state) => {
-                    if let Some(t) = state.forced() {
-                        t
-                    } else if cx.is_active_tvar_forcing_state(state)
-                        || cx.delayed_forcing_tvars().contains(&id)
-                    {
-                        self.under_way = true;
-                        return;
-                    } else {
-                        let state = state.clone();
-                        cx.force_fully_resolved_tvar(&state)
-                    }
-                }
-            };
+            if cx.resolved_tvar_without_forcing(id).is_none()
+                && (cx.is_active_tvar(id) || cx.delayed_forcing_tvars().contains(&id))
+            {
+                self.under_way = true;
+                return;
+            }
+            let t = cx.resolve_tvar(id);
             self.type_(cx, pole, (), &t);
         }
 

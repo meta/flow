@@ -3281,17 +3281,8 @@ fn is_self_synthesized_hint<'cx>(cx: &mut Context<'cx>, t: &Type, obj_loc: &ALoc
                 if !visited.insert(id) {
                     return false;
                 }
-                match cx.find_constraints(id) {
-                    type_::constraint::Constraints::Resolved(inner) => {
-                        let inner = inner.dupe();
-                        check(cx, &inner, obj_loc, visited)
-                    }
-                    type_::constraint::Constraints::FullyResolved(state) => {
-                        let state = state.clone();
-                        let inner = cx.force_fully_resolved_tvar(&state);
-                        check(cx, &inner, obj_loc, visited)
-                    }
-                }
+                let inner = cx.resolve_tvar(id);
+                check(cx, &inner, obj_loc, visited)
             }
             TypeInner::DefT(reason, def) if matches!(def.deref(), DefTInner::ObjT(_)) => {
                 reason.loc() == obj_loc
@@ -4389,10 +4380,9 @@ pub fn resolve_component<'cx>(
                 None => None,
             };
             if let Some(id) = tvar_id
-                && let type_::constraint::Constraints::FullyResolved(s) = cx.find_constraints(id)
+                && cx.is_fully_resolved_tvar(id)
             {
-                let s = s.clone();
-                cx.add_post_component_tvar_forcing_state(id, s);
+                cx.add_post_component_tvar(id);
             }
         }
         cx.force_post_component_tvars()?;

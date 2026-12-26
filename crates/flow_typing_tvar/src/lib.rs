@@ -56,9 +56,9 @@ pub fn mk_fully_resolved_lazy<'cx>(
         }
         res
     });
-    let id = mk_fully_resolved_helper(cx, state.clone());
+    let id = mk_fully_resolved_helper(cx, state);
     if force_post_component {
-        cx.add_post_component_tvar_forcing_state(id, state);
+        cx.add_post_component_tvar(id);
     }
     if cx.is_verbose() {
         eprintln!("Lazy TVAR {} ({}): {:?}", id, cx.graph().len(), reason);
@@ -106,9 +106,9 @@ pub fn mk_fully_resolved_lazy_with_post_force<'cx>(
             }
         },
     );
-    cx.add_fresh_tvar(id, constraint::Constraints::FullyResolved(state.clone()));
+    cx.add_fresh_tvar(id, constraint::Constraints::FullyResolved(state));
     if force_post_component {
-        cx.add_post_component_tvar_forcing_state(id, state);
+        cx.add_post_component_tvar(id);
     }
     if cx.is_verbose() {
         eprintln!("Lazy TVAR {} ({}): {:?}", id, cx.graph().len(), reason);

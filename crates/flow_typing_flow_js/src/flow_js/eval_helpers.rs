@@ -725,10 +725,7 @@ fn is_chained_running_eval_in_cx(cx: &Context<'_>, nominal_type: &NominalType) -
 
 fn is_fully_resolved_t(cx: &Context<'_>, t: &Type) -> bool {
     match t.deref() {
-        TypeInner::OpenT(tvar) => matches!(
-            cx.find_constraints(tvar.id() as i32),
-            constraint::Constraints::FullyResolved(_)
-        ),
+        TypeInner::OpenT(tvar) => cx.is_fully_resolved_tvar(tvar.id() as i32),
         _ => true,
     }
 }

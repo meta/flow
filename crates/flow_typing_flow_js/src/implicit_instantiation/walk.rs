@@ -940,10 +940,9 @@ impl TypeVisitor<()> for MarkerVisitor<'_> {
             // the markers of the instance's type arguments. One made before the markers, whose ids
             // come from the same counter, can't have them.
             TypeInner::OpenT(tvar) if self.made_after_markers(tvar.id() as i32) => {
-                if let constraint::Constraints::FullyResolved(s) =
-                    cx.find_constraints(tvar.id() as i32)
-                    && let s = s.clone()
-                    && let resolved = cx.force_fully_resolved_tvar(&s)
+                let id = tvar.id() as i32;
+                if cx.is_fully_resolved_tvar(id)
+                    && let resolved = cx.resolve_tvar(id)
                     && let TypeInner::DefT(_, d) = resolved.deref()
                     && let DefTInner::InstanceT(i) = d.deref()
                     && i.inst.class_name.is_some()
@@ -10584,13 +10583,9 @@ fn keeps_literals<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
                 self.incomplete += 1;
                 return;
             }
-            let t = match cx.find_constraints(id as i32) {
-                constraint::Constraints::Resolved(t) => t.dupe(),
-                constraint::Constraints::FullyResolved(s) if let Some(t) = s.forced() => t,
-                constraint::Constraints::FullyResolved(_) => {
-                    self.found = true;
-                    return;
-                }
+            let Some(t) = cx.resolved_tvar_without_forcing(id as i32) else {
+                self.found = true;
+                return;
             };
             let before = self.incomplete;
             self.type_(cx, pole, (), &t);

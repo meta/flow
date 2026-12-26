@@ -100,7 +100,6 @@ use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::any_t;
-use flow_typing_type::type_::constraint;
 use flow_typing_type::type_::dummy_static;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::eval;
@@ -799,19 +798,11 @@ fn force_type_arguments(cx: &mut Context<'_>, targs: &[Targ]) {
             if cx.is_fully_forced_tvar(id) || !self.seen.insert(id) {
                 return;
             }
-            match cx.find_constraints(id) {
-                constraint::Constraints::FullyResolved(state)
-                    if !cx.is_active_tvar_forcing_state(state) =>
-                {
-                    let state = state.clone();
-                    let t = cx.force_fully_resolved_tvar(&state);
-                    self.type_(cx, pole, (), &t);
-                }
-                constraint::Constraints::Resolved(t) => {
-                    let t = t.dupe();
-                    self.type_(cx, pole, (), &t);
-                }
-                _ => self.incomplete = true,
+            if cx.is_active_tvar(id) {
+                self.incomplete = true;
+            } else {
+                let t = cx.resolve_tvar(id);
+                self.type_(cx, pole, (), &t);
             }
         }
     }

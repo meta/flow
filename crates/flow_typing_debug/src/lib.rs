@@ -960,28 +960,18 @@ fn dump_sub_t_(
 }
 
 fn dump_tvar_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, id: i32) -> String {
-    use type_::constraint::Constraints;
-
     if tvars.contains(&id) {
         return format!("{}, ^", id);
     }
     tvars.insert(id);
 
-    match cx.find_constraints(id) {
-        Constraints::Resolved(t) => {
-            format!(
-                "{}, Resolved {}",
-                id,
-                dump_t_(depth.saturating_sub(1), tvars, cx, t)
-            )
-        }
-        Constraints::FullyResolved(s) => {
-            let payload = match s.forced() {
-                None => "unevaluated".to_string(),
-                Some(t) => dump_t_(depth.saturating_sub(1), tvars, cx, &t),
-            };
-            format!("{}, FullyResolved {}", id, payload)
-        }
+    let resolved = cx.resolved_tvar_without_forcing(id);
+    let resolved = resolved.map(|t| dump_t_(depth.saturating_sub(1), tvars, cx, &t));
+    if cx.is_fully_resolved_tvar(id) {
+        let payload = resolved.unwrap_or_else(|| "unevaluated".to_string());
+        format!("{}, FullyResolved {}", id, payload)
+    } else {
+        format!("{}, Resolved {}", id, resolved.unwrap_or_default())
     }
 }
 

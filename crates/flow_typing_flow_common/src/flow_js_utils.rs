@@ -99,7 +99,6 @@ use flow_typing_type::type_::UnaryArithKind;
 use flow_typing_type::type_::UniqueSymbolTData;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::arith_kind::ArithKind;
-use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::properties;
@@ -1732,7 +1731,6 @@ pub mod invalid_cyclic_type_validation {
     use std::collections::BTreeSet;
     use std::ops::Deref;
 
-    use dupe::Dupe;
     use flow_common::polarity::Polarity;
     use flow_common::reason::Reason;
     use flow_typing_context::Context;
@@ -1741,7 +1739,6 @@ pub mod invalid_cyclic_type_validation {
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeAppTData;
     use flow_typing_type::type_::TypeInner;
-    use flow_typing_type::type_::constraint::Constraints;
     use flow_typing_visitors::type_visitor::TypeVisitor;
     use flow_typing_visitors::type_visitor::type_default;
     use flow_utils_concurrency::job_error::JobError;
@@ -1873,10 +1870,7 @@ pub mod invalid_cyclic_type_validation {
             let (mut seen, force_all, hit) = acc;
             let id = id as i32;
             if cx.is_validating_post_force_tvar(id) {
-                if let Constraints::FullyResolved(s) = cx.find_constraints(id) {
-                    let s = s.clone();
-                    s.force_cyclic_error(cx, |cx, r| cx.on_cyclic_tvar_error(r.dupe()));
-                }
+                cx.force_cyclic_tvar_error(id);
                 return (seen, force_all, true);
             }
             if cx.is_validated_cyclic_tvar(id) {
@@ -1889,19 +1883,15 @@ pub mod invalid_cyclic_type_validation {
                 return (seen, force_all, hit);
             }
             seen.insert(id);
-            let (forced_t, cyclic_err, is_resolved) = match cx.find_constraints(id) {
-                Constraints::FullyResolved(s) => {
-                    let s = s.clone();
-                    match cx.try_force_fully_resolved_tvar(&s) {
-                        Ok(t) => (t, s.already_forced_with_cyclic_error(), false),
-                        Err(e) => {
-                            self.err = Some(e);
-                            return (seen, force_all, true);
-                        }
-                    }
+            let forced_t = match cx.try_resolve_tvar(id) {
+                Ok(t) => t,
+                Err(e) => {
+                    self.err = Some(e);
+                    return (seen, force_all, true);
                 }
-                Constraints::Resolved(t) => (t.dupe(), false, true),
             };
+            let cyclic_err = cx.is_cyclic_tvar(id);
+            let is_resolved = !cx.is_fully_resolved_tvar(id);
             if !is_resolved && !cyclic_err && cx.is_validated_cyclic_tvar(id) {
                 return (seen, force_all, hit);
             }
@@ -1994,14 +1984,8 @@ pub mod invalid_cyclic_type_validation {
             if let Some(e) = visitor.err {
                 return Err(e);
             }
-            if !hit {
-                let is_cyclic = matches!(
-                    cx.find_constraints(id),
-                    Constraints::FullyResolved(s) if s.already_forced_with_cyclic_error()
-                );
-                if !is_cyclic {
-                    cx.mark_validated_cyclic_tvar(id);
-                }
+            if !hit && !cx.is_cyclic_tvar(id) {
+                cx.mark_validated_cyclic_tvar(id);
             }
             Ok(())
         })
@@ -2059,16 +2043,7 @@ pub fn unwrap_fully_resolved_open_t<'cx>(
     force_all: bool,
 ) -> Result<Type, JobError> {
     let unwrapped = match t.deref() {
-        TypeInner::OpenT(tvar) => {
-            let id = tvar.id() as i32;
-            match cx.find_constraints(id) {
-                Constraints::FullyResolved(s) => {
-                    let s = s.clone();
-                    cx.try_force_fully_resolved_tvar(&s)?
-                }
-                Constraints::Resolved(resolved_t) => resolved_t.dupe(),
-            }
-        }
+        TypeInner::OpenT(tvar) => cx.try_resolve_tvar(tvar.id() as i32)?,
         _ => t.dupe(),
     };
     invalid_cyclic_type_validation::validate_type(cx, &unwrapped, force_all)?;
@@ -2293,7 +2268,6 @@ pub mod tvar_visitors {
     use flow_typing_type::type_::NominalType;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeInner;
-    use flow_typing_type::type_::constraint::Constraints;
     use flow_typing_type::type_::nominal;
     use flow_typing_type::type_::properties;
     use flow_typing_type::type_util;
@@ -2413,17 +2387,15 @@ pub mod tvar_visitors {
             id: i32,
         ) -> Result<Seen, TvarVisitorResult> {
             let mut seen = acc?;
-            match cx.find_constraints(id) {
-                Constraints::FullyResolved(_) => Ok(seen),
-                Constraints::Resolved(t) => {
-                    self.visited_resolved_tvar = true;
-                    if !seen.tvars.insert(id) {
-                        return Ok(seen);
-                    }
-                    let t = t.dupe();
-                    self.type_(cx, pole, Ok(seen), &t)
-                }
+            if cx.is_fully_resolved_tvar(id) {
+                return Ok(seen);
             }
+            self.visited_resolved_tvar = true;
+            if !seen.tvars.insert(id) {
+                return Ok(seen);
+            }
+            let t = cx.resolve_tvar(id);
+            self.type_(cx, pole, Ok(seen), &t)
         }
     }
 
@@ -2539,10 +2511,7 @@ pub mod tvar_visitors {
             return false;
         }
         if let TypeInner::OpenT(tvar) = t.deref()
-            && matches!(
-                cx.find_constraints(tvar.id() as i32),
-                Constraints::FullyResolved(_)
-            )
+            && cx.is_fully_resolved_tvar(tvar.id() as i32)
         {
             return false;
         }
@@ -2645,23 +2614,9 @@ pub mod tvar_visitors {
                         if !self.seen_tvars.insert(id) {
                             return t;
                         }
-                        let inner_opt = match cx.find_constraints(id) {
-                            flow_typing_type::type_::constraint::Constraints::Resolved(inner) => {
-                                Some(inner.dupe())
-                            }
-                            flow_typing_type::type_::constraint::Constraints::FullyResolved(
-                                state,
-                            ) => {
-                                let state = state.clone();
-                                Some(cx.force_fully_resolved_tvar(&state))
-                            }
-                        };
-                        let result = if let Some(inner) = inner_opt {
-                            let mapped = self.type_(cx, map_cx, inner.dupe());
-                            if mapped == inner { t } else { mapped }
-                        } else {
-                            t
-                        };
+                        let inner = cx.resolve_tvar(id);
+                        let mapped = self.type_(cx, map_cx, inner.dupe());
+                        let result = if mapped == inner { t } else { mapped };
                         self.seen_tvars.remove(&id);
                         result
                     }
@@ -2684,10 +2639,7 @@ pub mod tvar_visitors {
             return false;
         }
         if let TypeInner::OpenT(tvar) = t.deref()
-            && matches!(
-                cx.find_constraints(tvar.id() as i32),
-                Constraints::FullyResolved(_)
-            )
+            && cx.is_fully_resolved_tvar(tvar.id() as i32)
         {
             return false;
         }
@@ -4275,10 +4227,9 @@ pub fn is_builtin_class_id<'cx>(
     match cx.builtin_type_opt(class_ref) {
         Some((_, t)) => {
             if let TypeInner::OpenT(tvar) = t.deref() {
-                let id = tvar.id();
-                if let Constraints::FullyResolved(s) = cx.find_constraints(id as i32) {
-                    let s = s.clone();
-                    let forced = cx.force_fully_resolved_tvar(&s);
+                let id = tvar.id() as i32;
+                if cx.is_fully_resolved_tvar(id) {
+                    let forced = cx.resolve_tvar(id);
                     if let TypeInner::DefT(_, def_t) = forced.deref() {
                         match def_t.deref() {
                             DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => {
@@ -4344,10 +4295,9 @@ pub fn builtin_react_element_nominal_id<'cx>(
     match cx.builtin_type_opt("ExactReactElement_DEPRECATED") {
         Some((_, t)) => {
             if let TypeInner::OpenT(tvar) = t.deref() {
-                let id = tvar.id();
-                if let Constraints::FullyResolved(s) = cx.find_constraints(id as i32) {
-                    let s = s.clone();
-                    let forced = cx.force_fully_resolved_tvar(&s);
+                let id = tvar.id() as i32;
+                if cx.is_fully_resolved_tvar(id) {
+                    let forced = cx.resolve_tvar(id);
                     if let TypeInner::DefT(_, def_t) = forced.deref() {
                         if let DefTInner::PolyT(deref!(PolyTData { t_out, .. })) = def_t.deref() {
                             if let TypeInner::DefT(_, inner_def_t) = t_out.deref() {
@@ -4379,11 +4329,11 @@ pub fn builtin_react_element_type<'cx>(cx: &mut Context<'cx>) -> Option<Type> {
     let TypeInner::OpenT(tvar) = t.deref() else {
         return None;
     };
-    let Constraints::FullyResolved(s) = cx.find_constraints(tvar.id() as i32) else {
+    let id = tvar.id() as i32;
+    if !cx.is_fully_resolved_tvar(id) {
         return None;
-    };
-    let s = s.clone();
-    let forced = cx.force_fully_resolved_tvar(&s);
+    }
+    let forced = cx.resolve_tvar(id);
     let TypeInner::DefT(_, def_t) = forced.deref() else {
         return None;
     };
@@ -4403,10 +4353,9 @@ pub fn builtin_react_renders_exactly_nominal_id<'cx>(
     match cx.builtin_type_opt("React$RendersExactly") {
         Some((_, t)) => {
             if let TypeInner::OpenT(tvar) = t.deref() {
-                let id = tvar.id();
-                if let Constraints::FullyResolved(s) = cx.find_constraints(id as i32) {
-                    let s = s.clone();
-                    let forced = cx.force_fully_resolved_tvar(&s);
+                let id = tvar.id() as i32;
+                if cx.is_fully_resolved_tvar(id) {
+                    let forced = cx.resolve_tvar(id);
                     if let TypeInner::DefT(_, def_t) = forced.deref() {
                         if let DefTInner::PolyT(deref!(PolyTData { t_out, .. })) = def_t.deref() {
                             if let TypeInner::DefT(_, inner_def_t) = t_out.deref() {
