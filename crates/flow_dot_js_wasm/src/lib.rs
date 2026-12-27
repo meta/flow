@@ -369,12 +369,11 @@ fn prepare_file<'cx>(
             })
                 as Box<dyn FnOnce() -> Rc<ALocTable>>)),
             Rc::new(|_: &mut Context<'_>, _: &FlowImportSpecifier| ResolvedRequire::MissingModule),
-            Rc::new(|_: &mut Context<'_>| flow_typing_builtins::Builtins::empty()),
             CheckBudget::new(None),
         );
         return Ok(PreparedFile {
             parsed,
-            cx: Context::new(ContextStore::new(vec![arena]), cx),
+            cx: Context::new(ContextStore::new(arena, None), cx),
             metadata: flow_typing_context::mk_context_metadata(&options, Arc::default()),
             lint_severities: LintSettings::<Severity>::empty_severities(),
             type_sig_options,
@@ -404,7 +403,7 @@ fn prepare_file<'cx>(
             },
         );
     let ccx = arena.add_component();
-    let mk_builtins = merge::mk_builtins(&metadata, &master_cx, arena, None);
+    merge::mk_builtins(&metadata, &master_cx, arena, None);
     let cx_id = arena.add_context(
         ccx,
         metadata.clone(),
@@ -412,10 +411,9 @@ fn prepare_file<'cx>(
         Arc::default(),
         aloc_table,
         resolve_require,
-        mk_builtins,
         CheckBudget::new(None),
     );
-    let mut cx = Context::new(ContextStore::new(vec![arena]), cx_id);
+    let mut cx = Context::new(ContextStore::new(arena, None), cx_id);
     cx.set_annot_error_dst(cx_id);
     Ok(PreparedFile {
         parsed,

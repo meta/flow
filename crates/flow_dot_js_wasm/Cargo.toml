@@ -23,7 +23,6 @@ flow_services_get_def = { path = "../flow_services_get_def" }
 flow_services_type_info = { path = "../flow_services_type_info" }
 flow_type_sig = { path = "../flow_type_sig" }
 flow_typing = { path = "../flow_typing" }
-flow_typing_builtins = { path = "../flow_typing_builtins" }
 flow_typing_context = { path = "../flow_typing_context" }
 flow_typing_errors = { path = "../flow_typing_errors" }
 flow_typing_ty_normalizer = { path = "../flow_typing_ty_normalizer" }

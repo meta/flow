@@ -46,7 +46,6 @@ use flow_type_sig::type_sig_pack as Pack;
 use flow_typing::merge::mk_builtins;
 use flow_typing::type_inference;
 use flow_typing_context::ArenaId;
-use flow_typing_context::ComponentId;
 use flow_typing_context::Context;
 use flow_typing_context::ContextArena;
 use flow_typing_context::ContextId;
@@ -56,7 +55,6 @@ use flow_typing_context::LazyType;
 use flow_typing_context::LocalDefEntry;
 use flow_typing_context::MasterContext;
 use flow_typing_context::Metadata;
-use flow_typing_context::MkBuiltins;
 use flow_typing_context::ModuleTypeThunk;
 use flow_typing_context::RemoteRefEntry;
 use flow_typing_context::ResolveRequire;
@@ -70,13 +68,13 @@ use flow_typing_type::type_::ModuleType;
 use flow_typing_type::type_::Type;
 use flow_typing_utils::type_sig_merge;
 use flow_typing_utils::type_sig_merge::Exports;
+use flow_utils_concurrency::check_budget::CheckBudget;
 
-/// Makes the context of a file in the arena of the given store with the first id. Its dependencies
-/// are made in the dependency arena with the second id, which the store has to contain as well.
+/// Makes the context of a file in the arena of the given store. Its dependencies are made in the
+/// arena with the given id, which has to be upstream of the store.
 pub type MakeCx = Box<
     dyn for<'cx> FnMut(
         ContextStore<'cx>,
-        ArenaId,
         ArenaId,
         FileKey,
         Vec<(FlowImportSpecifier, ResolvedModule)>,
@@ -140,15 +138,14 @@ fn typed_builtin_module_opt(
 /// The module `file` with the TypeScript `declare module` blocks that augment it merged in, which
 /// the builtins hold when blocks augment it. Like any other dependency it is only merged once it
 /// is needed, as it may import what imports it.
-fn typed_augmented_module_opt(cx: &mut Context<'_>, file: &FileKey) -> Option<ModuleTypeThunk> {
-    if !cx.builtins().is_augmented_module(file) {
+fn typed_augmented_module_opt(cx: &Context<'_>, file: &FileKey) -> Option<ModuleTypeThunk> {
+    if !cx.builtin_names().is_augmented_module(file) {
         return None;
     }
     let file = file.dupe();
     Some(Rc::new(move |cx: &mut Context<'_>| {
-        let builtins = cx.builtins();
-        let (_reason, module) = builtins
-            .read_augmented_module_opt(cx, &file)
+        let (_reason, module) = cx
+            .augmented_module_opt(&file)
             .expect("the builtins of all contexts of a check are the same");
         Ok(module)
     }))
@@ -184,13 +181,6 @@ fn unchecked_module_t(
     }
 }
 
-/// The dependency arena `id` of the store of `cx`, the context of a file that imports dependencies.
-fn dependency_arena<'s>(cx: &'s mut Context<'_>, id: ArenaId) -> &'s mut ContextArena {
-    cx.store_mut()
-        .arena_mut(id)
-        .expect("a context that imports a dependency belongs to a store of the dependency arena")
-}
-
 fn get_lint_severities(
     metadata: &Metadata,
     options: &Options,
@@ -221,17 +211,14 @@ pub fn mk_check_file(
         .builtins_group()
         .is_some_and(|g| !g.builtins.module_ref_sources.is_empty());
 
-    let mk_builtins_fn = cache.builtins(|arena| {
+    cache.ensure_builtins(|arena| {
         let source_resolver = has_source_refs.then(|| {
             let builtins_arena_id = arena.id();
             let tx = transaction.dupe();
             let libs = all_unordered_libs.dupe();
             let md = base_metadata.clone();
             Rc::new(
-                move |cx: &mut Context<'_>,
-                      source_file: &FileKey,
-                      mref: &Userland,
-                      mk_b: &MkBuiltins| {
+                move |cx: &mut Context<'_>, source_file: &FileKey, mref: &Userland| {
                     let Some(parse) = tx.get_typed_parse(source_file) else {
                         return ResolvedRequire::MissingModule;
                     };
@@ -256,7 +243,6 @@ pub fn mk_check_file(
                         &tx,
                         &libs,
                         &md,
-                        mk_b,
                         builtins_arena_id,
                         has_module_name_mappers,
                     )
@@ -276,7 +262,6 @@ pub fn mk_check_file(
         transaction: &Arc<Transaction>,
         all_unordered_libs: &Arc<BTreeSet<FlowSmolStr>>,
         base_metadata: &Metadata,
-        mk_builtins_fn: &MkBuiltins,
         dependencies: ArenaId,
         has_module_name_mappers: bool,
     ) -> ResolvedRequire {
@@ -353,7 +338,6 @@ pub fn mk_check_file(
                                 transaction,
                                 all_unordered_libs,
                                 base_metadata,
-                                mk_builtins_fn,
                                 dependencies,
                                 has_module_name_mappers,
                             ),
@@ -372,7 +356,6 @@ pub fn mk_check_file(
         transaction: &Arc<Transaction>,
         all_unordered_libs: &Arc<BTreeSet<FlowSmolStr>>,
         base_metadata: &Metadata,
-        mk_builtins_fn: &MkBuiltins,
         dependencies: ArenaId,
         has_module_name_mappers: bool,
     ) -> ModuleTypeThunk {
@@ -380,31 +363,21 @@ pub fn mk_check_file(
         let transaction = transaction.dupe();
         let all_unordered_libs = all_unordered_libs.dupe();
         let base_metadata = base_metadata.clone();
-        let mk_builtins_fn = mk_builtins_fn.dupe();
         Rc::new(move |cx: &mut Context<'_>| {
             cx.add_reachable_dep(file_key.dupe());
-            let (dep_cx, file) = match dependency_arena(cx, dependencies).dependency(&file_key) {
-                Some(dependency) => dependency,
-                None => {
-                    let ccx = dependency_arena(cx, dependencies).dependency_component();
-                    let dependency = dep_file(
-                        cx,
-                        dependencies,
-                        ccx,
-                        &file_key,
-                        parse.dupe(),
-                        &transaction,
-                        &all_unordered_libs,
-                        &base_metadata,
-                        &mk_builtins_fn,
-                        has_module_name_mappers,
-                    );
-                    dependency_arena(cx, dependencies).add_dependency(file_key.dupe(), dependency);
-                    dependency
-                }
-            };
-            let exports = cx.sig_file(file).exports.dupe();
-            exports(&mut cx.switch_to(dep_cx))
+            let budget = cx.budget();
+            cx.dependency_exports(dependencies, &file_key, &|arena| {
+                dep_file(
+                    arena,
+                    &file_key,
+                    parse.dupe(),
+                    &transaction,
+                    &all_unordered_libs,
+                    &base_metadata,
+                    has_module_name_mappers,
+                    budget,
+                )
+            })
         })
     }
 
@@ -412,19 +385,18 @@ pub fn mk_check_file(
     /// convert signatures into types. This function reads the signature for a file
     /// from shared memory and creates thunks (either lazy tvars or lazy types)
     /// that resolve to types. The context of the dependency and its signature file are made in
-    /// the dependency arena, which the store of `cx`, the importing context, contains.
+    /// `arena`, the dependency arena.
     fn dep_file(
-        cx: &mut Context<'_>,
-        dependencies: ArenaId,
-        ccx: ComponentId,
+        arena: &mut ContextArena,
         file_key: &FileKey,
         parse: TypedParse,
         transaction: &Arc<Transaction>,
         all_unordered_libs: &Arc<BTreeSet<FlowSmolStr>>,
         base_metadata: &Metadata,
-        mk_builtins_fn: &MkBuiltins,
         has_module_name_mappers: bool,
+        budget: CheckBudget,
     ) -> (ContextId, SigFileId) {
+        let dependencies = arena.id();
         let source = Some(file_key.dupe());
 
         let aloc_table = {
@@ -461,7 +433,6 @@ pub fn mk_check_file(
                     let m = m.to_result();
                     let transaction = transaction.dupe();
                     let base_metadata = base_metadata.clone();
-                    let mk_builtins_fn = mk_builtins_fn.dupe();
                     let all_unordered_libs = all_unordered_libs.dupe();
                     let resolved: Rc<flow_lazy::Lazy<Cx, ResolvedRequire>> =
                         Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
@@ -472,7 +443,6 @@ pub fn mk_check_file(
                                 &transaction,
                                 &all_unordered_libs,
                                 &base_metadata,
-                                &mk_builtins_fn,
                                 dependencies,
                                 has_module_name_mappers,
                             )
@@ -498,15 +468,14 @@ pub fn mk_check_file(
                     });
                     lazy_val.get_forced(cx).dupe()
                 });
-            let budget = cx.budget();
-            dependency_arena(cx, dependencies).add_context(
+            let ccx = arena.dependency_component();
+            arena.add_context(
                 ccx,
                 metadata,
                 file_key.dupe(),
                 all_unordered_libs.dupe(),
                 aloc_table,
                 resolve_require,
-                mk_builtins_fn.dupe(),
                 budget,
             )
         };
@@ -526,7 +495,7 @@ pub fn mk_check_file(
         });
         let reason = reason::mk_reason(None, file_loc);
 
-        let file_id = dependency_arena(cx, dependencies).add_sig_file(|file_id| {
+        let file_id = arena.add_sig_file(|file_id| {
             let reason_for_forcing = reason.dupe();
             let aloc_for_exports = aloc.dupe();
             let module_name = FlowSmolStr::new(file_key.as_str());
@@ -851,20 +820,16 @@ pub fn mk_check_file(
         let transaction = transaction.dupe();
         let all_unordered_libs = all_unordered_libs.dupe();
         let base_metadata = base_metadata.clone();
-        let mk_builtins_fn = mk_builtins_fn.dupe();
         let options = options.dupe();
         Box::new(
             move |mut store,
-                  own,
                   dependencies,
                   file_key,
                   resolved_modules: Vec<(FlowImportSpecifier, ResolvedModule)>,
                   ast,
                   docblock: Arc<Docblock>,
                   aloc_table| {
-                let arena = store
-                    .arena_mut(own)
-                    .expect("the store has the arena the context is made in");
+                let arena = store.arena_mut();
                 let ccx = arena.add_component();
                 let mut metadata = docblock_overrides(&docblock, &file_key, base_metadata.clone());
                 metadata.overridable.is_ts_global_augmentation =
@@ -883,7 +848,7 @@ pub fn mk_check_file(
                     Rc::new(|_cx: &mut Context<'_>, mref: &FlowImportSpecifier| {
                         panic!("resolve_require: requires are not resolved yet: {:?}", mref)
                     });
-                let budget = flow_utils_concurrency::check_budget::CheckBudget::new(
+                let budget = CheckBudget::new(
                     options
                         .merge_timeout
                         .map(std::time::Duration::from_secs_f64),
@@ -895,7 +860,6 @@ pub fn mk_check_file(
                     all_unordered_libs.dupe(),
                     aloc_table,
                     unresolved_require,
-                    mk_builtins_fn.dupe(),
                     budget,
                 );
                 let mut cx = Context::new(store, cx_id);
@@ -911,7 +875,6 @@ pub fn mk_check_file(
                                 &transaction,
                                 &all_unordered_libs,
                                 &base_metadata,
-                                &mk_builtins_fn,
                                 dependencies,
                                 has_module_name_mappers,
                             );

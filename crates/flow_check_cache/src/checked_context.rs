@@ -34,7 +34,7 @@ impl CheckedContext {
         CheckedContext {
             arena: RefCell::new(arena),
             cx,
-            dependencies: cache.dependencies().id(),
+            dependencies: cache.dependencies(),
         }
     }
 
@@ -46,12 +46,12 @@ impl CheckedContext {
     ) -> R {
         let cache = cache.check_cache();
         assert_eq!(
-            cache.dependencies().id(),
+            cache.dependencies(),
             self.dependencies,
             "a checked context is dropped whenever its cache drops the dependencies it was checked with"
         );
-        let mut arena = self.arena.borrow_mut();
-        let mut cx = Context::new(cache.store(&mut arena), self.cx);
-        f(&mut cx)
+        cache.with_store(&mut self.arena.borrow_mut(), |store| {
+            f(&mut Context::new(store, self.cx))
+        })
     }
 }

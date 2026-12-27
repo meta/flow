@@ -7,7 +7,7 @@
 
 pub mod builtins;
 
+pub use builtins::BuiltinNames;
 pub use builtins::Builtins;
 pub use builtins::LazyModule;
 pub use builtins::LazyVal;
-pub use builtins::WildcardModules;

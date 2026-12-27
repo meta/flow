@@ -596,8 +596,8 @@ fn symbol_from_loc<'cx>(
             let imported_as = env.imported_names()?.get(&def_loc).cloned();
             // A member of a namespace prints as `NS.X`, unless the file imports it by a name.
             let imported_as = imported_as.or_else(|| {
-                let builtins = env.cx.builtins();
-                let name = builtins.namespace_members.get(&def_loc)?.to_string();
+                let builtin_names = env.cx.builtin_names();
+                let name = builtin_names.namespace_members.get(&def_loc)?.to_string();
                 Some(ImportedIdent(def_loc.0.dupe(), name, ImportMode::TypeMode))
             });
             Provenance::Library(flow_common_ty::ty_symbol::RemoteInfo { imported_as })

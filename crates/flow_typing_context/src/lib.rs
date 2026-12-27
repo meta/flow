@@ -29,6 +29,7 @@ use flow_aloc::ALocMap;
 use flow_aloc::ALocSet;
 use flow_aloc::LazyALocTable;
 use flow_analysis::property_assignment::Errors as PropertyAssignmentErrors;
+use flow_common::augmentation_index::ModuleAugmentationTarget;
 use flow_common::docblock::Docblock;
 use flow_common::docblock::FlowMode;
 use flow_common::docblock::JsxRuntimePragma;
@@ -68,6 +69,7 @@ use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
 use flow_type_sig::compact_table;
 use flow_type_sig::compact_table::Table;
+use flow_typing_builtins::BuiltinNames;
 use flow_typing_builtins::Builtins;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_errors::error_suppressions::ErrorSuppressions;
@@ -585,6 +587,65 @@ pub struct ComponentT {
     enclosing_context_for_call: ALocMap<EnclosingContext>,
 }
 
+impl ComponentT {
+    fn has_property_map(&self, id: &type_::properties::Id) -> bool {
+        self.sig_cx.property_maps.contains_key(id) || self.lazy_property_maps.contains_key(id)
+    }
+
+    /// The property map `id` of this component, or the owner of the lazy one.
+    fn property_map(
+        &self,
+        id: &type_::properties::Id,
+    ) -> Option<Result<type_::properties::PropertiesMap, ContextId>> {
+        match self.sig_cx.property_maps.get(id) {
+            Some(pmap) => Some(Ok(pmap.dupe())),
+            None => self.lazy_property_maps.get(id).map(|lazy| Err(lazy.owner)),
+        }
+    }
+
+    /// The property `name` of the property map `id` of this component, or the owner of the lazy
+    /// property map if it has yet to be substituted.
+    fn prop(
+        &self,
+        id: &type_::properties::Id,
+        name: &Name,
+    ) -> Option<Result<Option<type_::Property>, ContextId>> {
+        if let Some(pmap) = self.sig_cx.property_maps.get(id) {
+            return Some(Ok(pmap.get(name).duped()));
+        }
+        let lazy = self.lazy_property_maps.get(id)?;
+        Some(match lazy.substituted.get(name) {
+            Some(prop) => Ok(Some(prop.dupe())),
+            None => Err(lazy.owner),
+        })
+    }
+
+    /// Whether the property map `id` of this component has the property `name`, or the source of
+    /// the lazy one, which has the same names.
+    fn has_prop(
+        &self,
+        id: &type_::properties::Id,
+        name: &Name,
+    ) -> Option<Result<bool, type_::properties::Id>> {
+        match self.sig_cx.property_maps.get(id) {
+            Some(pmap) => Some(Ok(pmap.contains_key(name))),
+            None => self
+                .lazy_property_maps
+                .get(id)
+                .map(|lazy| Err(lazy.source.dupe())),
+        }
+    }
+
+    fn lazy_property_map_parts(
+        &self,
+        id: &type_::properties::Id,
+    ) -> Option<(type_::properties::Id, Rc<[Type]>)> {
+        self.lazy_property_maps
+            .get(id)
+            .map(|lazy| (lazy.source.dupe(), lazy.targs.dupe()))
+    }
+}
+
 #[derive(Debug, Clone, Dupe)]
 pub enum TypingMode {
     CheckingMode,
@@ -667,7 +728,6 @@ struct ContextInner {
     jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     budget: CheckBudget,
     resolve_require: ResolveRequire,
-    builtins: Rc<flow_lazy::Lazy<Cx, Rc<Builtins<Cx>>>>,
     // The builtins read into this context so far.
     builtin_values: HashMap<FlowSmolStr, (ALoc, Type)>,
     builtin_types: HashMap<FlowSmolStr, (ALoc, Type)>,
@@ -726,8 +786,6 @@ pub type TsAliasNoncovariantTypeParams = HashMap<type_::poly::Id, Rc<BTreeSet<Su
 
 pub type ResolveRequire =
     Rc<dyn for<'a> Fn(&mut Context<'a>, &FlowImportSpecifier) -> ResolvedRequire>;
-
-pub type MkBuiltins = Rc<dyn for<'a> Fn(&mut Context<'a>) -> Builtins<Cx>>;
 
 pub type PostInferenceValidationCallback =
     Box<dyn for<'a> Fn(&mut Context<'a>) -> Result<(), JobError>>;
@@ -812,8 +870,8 @@ pub struct SigFile {
 }
 
 /// Owns contexts, the components they share, and the signature files they merge. Everything
-/// that refers to one of these from elsewhere holds its id, which a [ContextStore] containing
-/// this arena resolves.
+/// that refers to one of these from elsewhere holds its id, which a context of this arena
+/// resolves.
 pub struct ContextArena {
     id: ArenaId,
     contexts: Vec<ContextInner>,
@@ -823,6 +881,8 @@ pub struct ContextArena {
     dependencies: HashMap<FileKey, (ContextId, SigFileId)>,
     /// The single component shared by all dependency contexts in this arena.
     dependency_component: Option<ComponentId>,
+    /// The builtins, if they are merged into a context of this arena, and that context.
+    builtins: Option<(ContextId, Rc<Builtins<Cx>>)>,
 }
 
 impl ContextArena {
@@ -834,11 +894,32 @@ impl ContextArena {
             sig_files: Vec::new(),
             dependencies: HashMap::new(),
             dependency_component: None,
+            builtins: None,
         }
     }
 
     pub fn id(&self) -> ArenaId {
         self.id
+    }
+
+    pub fn has_context(&self, id: ContextId) -> bool {
+        id.arena == self.id && id.index < self.contexts.len()
+    }
+
+    /// Makes `builtins`, whose types are merged into the context `source` when they are forced,
+    /// the builtins of the contexts of this arena and of those that have it upstream.
+    pub fn set_builtins(&mut self, source: ContextId, builtins: Builtins<Cx>) {
+        assert!(
+            self.has_context(source),
+            "the builtins are merged into a context of their arena"
+        );
+        self.builtins = Some((source, Rc::new(builtins)));
+    }
+
+    /// What `f` finds in the components of this arena.
+    #[inline]
+    fn find<'s, T>(&'s self, f: impl FnMut(&'s ComponentT) -> Option<T>) -> Option<T> {
+        self.components.iter().find_map(f)
     }
 
     pub fn add_component(&mut self) -> ComponentId {
@@ -857,7 +938,6 @@ impl ContextArena {
         all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
         aloc_table: LazyALocTable,
         resolve_require: ResolveRequire,
-        mk_builtins: MkBuiltins,
         budget: CheckBudget,
     ) -> ContextId {
         assert_eq!(
@@ -878,9 +958,6 @@ impl ContextArena {
             jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
             budget,
             resolve_require,
-            builtins: Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                Rc::new(mk_builtins(cx))
-            })),
             builtin_values: HashMap::new(),
             builtin_types: HashMap::new(),
             builtin_modules: HashMap::new(),
@@ -919,18 +996,30 @@ impl ContextArena {
         id
     }
 
+    fn sig_file(&self, id: SigFileId) -> Rc<SigFile> {
+        assert_eq!(id.arena, self.id, "sig file does not belong to this arena");
+        self.sig_files[id.index].dupe()
+    }
+
     pub fn sig_file_mut(&mut self, id: SigFileId) -> &mut SigFile {
         assert_eq!(id.arena, self.id, "sig file does not belong to this arena");
         Rc::get_mut(&mut self.sig_files[id.index])
             .expect("sig file must not be shared before dependencies are wired")
     }
 
-    pub fn dependency(&self, file: &FileKey) -> Option<(ContextId, SigFileId)> {
-        self.dependencies.get(file).copied()
-    }
-
-    pub fn add_dependency(&mut self, file: FileKey, dependency: (ContextId, SigFileId)) {
-        self.dependencies.insert(file, dependency);
+    /// The context and the signature file of the dependency `file`, which `mk_dependency` makes
+    /// in this arena the first time.
+    fn dependency_or_insert_with(
+        &mut self,
+        file: &FileKey,
+        mk_dependency: &MkDependency<'_>,
+    ) -> (ContextId, SigFileId) {
+        if let Some(dependency) = self.dependencies.get(file) {
+            return *dependency;
+        }
+        let dependency = mk_dependency(self);
+        self.dependencies.insert(file.dupe(), dependency);
+        dependency
     }
 
     pub fn dependency_count(&self) -> usize {
@@ -959,57 +1048,375 @@ impl Default for ContextArena {
     }
 }
 
-/// The arenas a [Context] works on, borrowed exclusively for as long as it works on them.
+/// Makes the context of a dependency in the arena of the dependencies, and its signature file.
+pub type MkDependency<'f> = dyn Fn(&mut ContextArena) -> (ContextId, SigFileId) + 'f;
+
+type AnnotErrors = Vec<FlowError<ALoc>>;
+
+fn is_fully_resolved(constraints: &type_::constraint::Constraints<Cx>) -> bool {
+    matches!(
+        constraints,
+        type_::constraint::Constraints::FullyResolved(_)
+    )
+}
+
+fn is_cyclic(constraints: &type_::constraint::Constraints<Cx>) -> bool {
+    matches!(
+        constraints,
+        type_::constraint::Constraints::FullyResolved(s) if s.already_forced_with_cyclic_error()
+    )
+}
+
+fn resolved_without_forcing(constraints: &type_::constraint::Constraints<Cx>) -> Option<Type> {
+    match constraints {
+        type_::constraint::Constraints::Resolved(t) => Some(t.dupe()),
+        type_::constraint::Constraints::FullyResolved(s) => s.forced(),
+    }
+}
+
+#[derive(Debug, Clone, Copy, Dupe)]
+pub enum BuiltinValueKind {
+    Value,
+    Type,
+    /// A UMD global declared with `export as namespace`.
+    UmdValue,
+}
+
+#[derive(Debug, Clone, Copy, Dupe)]
+pub enum BuiltinModuleRef<'n> {
+    /// The global module declared under this exact name.
+    Exact(&'n str),
+    /// This source module, with the `declare module` blocks that augment it merged in.
+    Augmented(&'n FileKey),
+}
+
+/// What a context asks the contexts its types may come from: those of the dependencies of a
+/// checked file, then those of the builtins. The questions name what they ask about by its id,
+/// and the answers hold only types, so what is upstream may live longer than the one asking.
 ///
-/// Arenas must be ordered from reader to read-only upstream dependencies (for example
-/// `[checked_file, dependencies, builtins]`): table lookups on a context check its own component
-/// first and then fall back to later components in the same arena and to later arenas.
+/// Answering can force types upstream. `errors` gets the errors that forcing them raises for the
+/// checked file.
+pub trait Upstream {
+    fn has_property_map(&self, id: &type_::properties::Id) -> bool;
+    fn has_prop(&self, id: &type_::properties::Id, name: &Name) -> Option<bool>;
+    fn property_map(
+        &mut self,
+        id: &type_::properties::Id,
+        errors: &mut AnnotErrors,
+    ) -> Option<type_::properties::PropertiesMap>;
+    fn prop(
+        &mut self,
+        id: &type_::properties::Id,
+        name: &Name,
+        errors: &mut AnnotErrors,
+    ) -> Option<Option<type_::Property>>;
+    fn lazy_property_map_parts(
+        &self,
+        id: &type_::properties::Id,
+    ) -> Option<(type_::properties::Id, Rc<[Type]>)>;
+    fn property_map_free_vars(&self, id: &type_::properties::Id) -> Option<Rc<[SubstName]>>;
+    fn call_prop(&self, id: i32) -> Option<Type>;
+    fn export_map(&self, id: type_::exports::Id) -> Option<type_::exports::T>;
+    fn is_fully_resolved_tvar(&self, id: i32) -> Option<bool>;
+    fn is_cyclic_tvar(&self, id: i32) -> Option<bool>;
+    /// The type of the type variable `id`, or `Some(None)` if it has yet to be forced.
+    fn resolved_tvar_without_forcing(&self, id: i32) -> Option<Option<Type>>;
+    fn is_validated_cyclic_tvar(&self, id: i32) -> bool;
+    fn resolve_tvar(&mut self, id: i32, errors: &mut AnnotErrors) -> Option<Type>;
+    fn try_resolve_tvar(
+        &mut self,
+        id: i32,
+        errors: &mut AnnotErrors,
+    ) -> Option<Result<Type, JobError>>;
+    fn ts_export_cycles(&self, file: &FileKey) -> Option<Vec<ALoc>>;
+    fn builtin_names(&self) -> Option<Rc<BuiltinNames>>;
+    fn read_builtin(
+        &mut self,
+        kind: BuiltinValueKind,
+        name: &str,
+        errors: &mut AnnotErrors,
+    ) -> Option<(ALoc, Type)>;
+    fn read_builtin_module(
+        &mut self,
+        module: BuiltinModuleRef<'_>,
+        errors: &mut AnnotErrors,
+    ) -> Option<(Reason, Result<ModuleType, Type>)>;
+    /// The exports of `file`, a dependency merged in the arena `dependencies`.
+    fn dependency_exports(
+        &mut self,
+        dependencies: ArenaId,
+        file: &FileKey,
+        mk_dependency: &MkDependency<'_>,
+        errors: &mut AnnotErrors,
+    ) -> Option<Result<Result<ModuleType, Type>, JobError>>;
+}
+
+/// The arena a [Context] works on, and what is upstream of it, borrowed exclusively for as long as
+/// it works on them.
 pub struct ContextStore<'a> {
-    arenas: Vec<&'a mut ContextArena>,
+    arena: &'a mut ContextArena,
+    upstream: Option<&'a mut (dyn Upstream + 'a)>,
 }
 
 impl<'a> ContextStore<'a> {
-    pub fn new(arenas: Vec<&'a mut ContextArena>) -> Self {
-        ContextStore { arenas }
+    pub fn new(arena: &'a mut ContextArena, upstream: Option<&'a mut (dyn Upstream + 'a)>) -> Self {
+        ContextStore { arena, upstream }
     }
 
-    fn position(&self, id: ArenaId) -> Option<usize> {
-        self.arenas.iter().position(|arena| arena.id == id)
+    pub fn arena_mut(&mut self) -> &mut ContextArena {
+        self.arena
     }
 
-    pub fn arena(&self, id: ArenaId) -> Option<&ContextArena> {
-        Some(&*self.arenas[self.position(id)?])
+    /// Runs `f` with the context `id`, for a context downstream.
+    fn with_cx<R>(
+        &mut self,
+        id: ContextId,
+        errors: &mut AnnotErrors,
+        f: impl FnOnce(&mut Context<'_>) -> R,
+    ) -> R {
+        let store = ContextStore {
+            arena: &mut *self.arena,
+            upstream: match &mut self.upstream {
+                Some(upstream) => Some(&mut **upstream),
+                None => None,
+            },
+        };
+        let mut cx = Context::new(store, id);
+        cx.annot_error_dst = AnnotErrorDst::Downstream(std::mem::take(errors));
+        let result = f(&mut cx);
+        if let AnnotErrorDst::Downstream(raised) = cx.annot_error_dst {
+            *errors = raised;
+        }
+        result
     }
 
-    pub fn arena_mut(&mut self, id: ArenaId) -> Option<&mut ContextArena> {
-        let position = self.position(id)?;
-        Some(&mut *self.arenas[position])
+    /// Runs `f` with a context of this arena, for a context downstream. Which one doesn't matter:
+    /// what is forced with it switches to its own.
+    fn with_any_cx<R>(
+        &mut self,
+        errors: &mut AnnotErrors,
+        f: impl FnOnce(&mut Context<'_>) -> R,
+    ) -> R {
+        let id = ContextId {
+            arena: self.arena.id,
+            index: 0,
+        };
+        self.with_cx(id, errors, f)
     }
 
-    pub fn has_context(&self, id: ContextId) -> bool {
-        self.arena(id.arena)
-            .is_some_and(|arena| id.index < arena.contexts.len())
-    }
-
-    pub fn sig_file(&self, id: SigFileId) -> Rc<SigFile> {
-        self.arena(id.arena)
-            .and_then(|arena| arena.sig_files.get(id.index))
-            .unwrap_or_else(|| panic!("{id:?} is not a signature file of this store"))
-            .dupe()
+    fn has_tvar(&self, id: i32) -> bool {
+        self.arena
+            .find(|ccx| ccx.sig_cx.graph.get(id).map(|_| ()))
+            .is_some()
     }
 }
 
-/// The context a check is working on, with exclusive access to the arenas of the other contexts
-/// it can reach. Code that needs another context switches to it with [Context::switch_to].
+impl Upstream for ContextStore<'_> {
+    fn has_property_map(&self, id: &type_::properties::Id) -> bool {
+        self.arena
+            .find(|ccx| ccx.has_property_map(id).then_some(()))
+            .is_some()
+            || self
+                .upstream
+                .as_ref()
+                .is_some_and(|upstream| upstream.has_property_map(id))
+    }
+
+    fn has_prop(&self, id: &type_::properties::Id, name: &Name) -> Option<bool> {
+        match self.arena.find(|ccx| ccx.has_prop(id, name)) {
+            Some(Ok(has_prop)) => Some(has_prop),
+            Some(Err(source)) => self.has_prop(&source, name),
+            None => self.upstream.as_ref()?.has_prop(id, name),
+        }
+    }
+
+    fn property_map(
+        &mut self,
+        id: &type_::properties::Id,
+        errors: &mut AnnotErrors,
+    ) -> Option<type_::properties::PropertiesMap> {
+        match self.arena.find(|ccx| ccx.property_map(id)) {
+            Some(Ok(pmap)) => Some(pmap),
+            Some(Err(owner)) => {
+                Some(self.with_cx(owner, errors, |cx| cx.force_lazy_property_map(id.dupe())))
+            }
+            None => self.upstream.as_mut()?.property_map(id, errors),
+        }
+    }
+
+    fn prop(
+        &mut self,
+        id: &type_::properties::Id,
+        name: &Name,
+        errors: &mut AnnotErrors,
+    ) -> Option<Option<type_::Property>> {
+        match self.arena.find(|ccx| ccx.prop(id, name)) {
+            Some(Ok(prop)) => Some(prop),
+            Some(Err(owner)) => {
+                Some(self.with_cx(owner, errors, |cx| cx.get_prop(id.dupe(), name)))
+            }
+            None => self.upstream.as_mut()?.prop(id, name, errors),
+        }
+    }
+
+    fn lazy_property_map_parts(
+        &self,
+        id: &type_::properties::Id,
+    ) -> Option<(type_::properties::Id, Rc<[Type]>)> {
+        self.arena
+            .find(|ccx| ccx.lazy_property_map_parts(id))
+            .or_else(|| self.upstream.as_ref()?.lazy_property_map_parts(id))
+    }
+
+    fn property_map_free_vars(&self, id: &type_::properties::Id) -> Option<Rc<[SubstName]>> {
+        self.arena
+            .find(|ccx| ccx.property_map_free_vars.get(id))
+            .duped()
+            .or_else(|| self.upstream.as_ref()?.property_map_free_vars(id))
+    }
+
+    fn call_prop(&self, id: i32) -> Option<Type> {
+        self.arena
+            .find(|ccx| ccx.sig_cx.call_props.get(&id))
+            .duped()
+            .or_else(|| self.upstream.as_ref()?.call_prop(id))
+    }
+
+    fn export_map(&self, id: type_::exports::Id) -> Option<type_::exports::T> {
+        self.arena
+            .find(|ccx| ccx.sig_cx.export_maps.get(&id))
+            .duped()
+            .or_else(|| self.upstream.as_ref()?.export_map(id))
+    }
+
+    fn is_fully_resolved_tvar(&self, id: i32) -> Option<bool> {
+        self.arena
+            .find(|ccx| ccx.sig_cx.graph.get(id))
+            .map(is_fully_resolved)
+            .or_else(|| self.upstream.as_ref()?.is_fully_resolved_tvar(id))
+    }
+
+    fn is_cyclic_tvar(&self, id: i32) -> Option<bool> {
+        self.arena
+            .find(|ccx| ccx.sig_cx.graph.get(id))
+            .map(is_cyclic)
+            .or_else(|| self.upstream.as_ref()?.is_cyclic_tvar(id))
+    }
+
+    fn resolved_tvar_without_forcing(&self, id: i32) -> Option<Option<Type>> {
+        self.arena
+            .find(|ccx| ccx.sig_cx.graph.get(id))
+            .map(resolved_without_forcing)
+            .or_else(|| self.upstream.as_ref()?.resolved_tvar_without_forcing(id))
+    }
+
+    fn is_validated_cyclic_tvar(&self, id: i32) -> bool {
+        self.arena
+            .find(|ccx| ccx.validated_cyclic_tvars.contains(&id).then_some(()))
+            .is_some()
+            || self
+                .upstream
+                .as_ref()
+                .is_some_and(|upstream| upstream.is_validated_cyclic_tvar(id))
+    }
+
+    fn resolve_tvar(&mut self, id: i32, errors: &mut AnnotErrors) -> Option<Type> {
+        match self.arena.find(|ccx| ccx.sig_cx.graph.get(id)) {
+            Some(type_::constraint::Constraints::Resolved(t)) => Some(t.dupe()),
+            Some(type_::constraint::Constraints::FullyResolved(s)) => match s.forced() {
+                Some(t) => Some(t),
+                None => Some(self.with_any_cx(errors, |cx| cx.resolve_tvar(id))),
+            },
+            None => self.upstream.as_mut()?.resolve_tvar(id, errors),
+        }
+    }
+
+    fn try_resolve_tvar(
+        &mut self,
+        id: i32,
+        errors: &mut AnnotErrors,
+    ) -> Option<Result<Type, JobError>> {
+        if self.has_tvar(id) {
+            Some(self.with_any_cx(errors, |cx| cx.try_resolve_tvar(id)))
+        } else {
+            self.upstream.as_mut()?.try_resolve_tvar(id, errors)
+        }
+    }
+
+    fn ts_export_cycles(&self, file: &FileKey) -> Option<Vec<ALoc>> {
+        self.arena
+            .find(|ccx| ccx.ts_export_cycles.get(file))
+            .cloned()
+            .or_else(|| self.upstream.as_ref()?.ts_export_cycles(file))
+    }
+
+    fn builtin_names(&self) -> Option<Rc<BuiltinNames>> {
+        match &self.arena.builtins {
+            Some((_, builtins)) => Some(builtins.names().dupe()),
+            None => self.upstream.as_ref()?.builtin_names(),
+        }
+    }
+
+    fn read_builtin(
+        &mut self,
+        kind: BuiltinValueKind,
+        name: &str,
+        errors: &mut AnnotErrors,
+    ) -> Option<(ALoc, Type)> {
+        match self.arena.builtins {
+            Some((source, _)) => self.with_cx(source, errors, |cx| cx.read_builtin(kind, name)),
+            None => self.upstream.as_mut()?.read_builtin(kind, name, errors),
+        }
+    }
+
+    fn read_builtin_module(
+        &mut self,
+        module: BuiltinModuleRef<'_>,
+        errors: &mut AnnotErrors,
+    ) -> Option<(Reason, Result<ModuleType, Type>)> {
+        match self.arena.builtins {
+            Some((source, _)) => self.with_cx(source, errors, |cx| cx.read_builtin_module(module)),
+            None => self.upstream.as_mut()?.read_builtin_module(module, errors),
+        }
+    }
+
+    fn dependency_exports(
+        &mut self,
+        dependencies: ArenaId,
+        file: &FileKey,
+        mk_dependency: &MkDependency<'_>,
+        errors: &mut AnnotErrors,
+    ) -> Option<Result<Result<ModuleType, Type>, JobError>> {
+        if self.arena.id == dependencies {
+            let (cx_id, file_id) = self.arena.dependency_or_insert_with(file, mk_dependency);
+            let exports = self.arena.sig_file(file_id).exports.dupe();
+            Some(self.with_cx(cx_id, errors, |cx| exports(cx)))
+        } else {
+            self.upstream
+                .as_mut()?
+                .dependency_exports(dependencies, file, mk_dependency, errors)
+        }
+    }
+}
+
+/// Where the errors go that annotation inference raises in whatever context it works on.
+enum AnnotErrorDst {
+    /// The current context.
+    Current,
+    /// This context: that of the file being checked, whose check forces the signatures of its
+    /// dependencies. The error reaches the file however long the dependency's context is cached.
+    Checked(ContextId),
+    /// The context downstream that asked for a type, once it has it.
+    Downstream(AnnotErrors),
+}
+
+/// The context a check is working on, with exclusive access to the other contexts of its arena
+/// and to what is upstream. Code that needs another context of the arena switches to it with
+/// [Context::switch_to].
 pub struct Context<'a> {
     store: ContextStore<'a>,
     id: ContextId,
-    /// The position in `store` of the arena that owns the current context.
-    position: usize,
-    /// The context annotation inference reports errors on: the file being checked. Switching to
-    /// a dependency keeps it, so errors raised while forcing a dependency's signature reach the
-    /// file whose check forced it, however long the dependency context is cached.
-    annot_error_dst: Option<ContextId>,
+    annot_error_dst: AnnotErrorDst,
     validating_post_force_tvars: IntHashSet<i32>,
     active_ts_exports: HashMap<FileKey, (ContextId, TsExportLookup)>,
 }
@@ -1017,7 +1424,7 @@ pub struct Context<'a> {
 /// A [Context] switched to another context until this is dropped.
 pub struct ContextSwitch<'s, 'a> {
     cx: &'s mut Context<'a>,
-    previous: (ContextId, usize),
+    previous: ContextId,
 }
 
 impl<'a> std::ops::Deref for ContextSwitch<'_, 'a> {
@@ -1036,7 +1443,7 @@ impl<'a> std::ops::DerefMut for ContextSwitch<'_, 'a> {
 
 impl Drop for ContextSwitch<'_, '_> {
     fn drop(&mut self) {
-        (self.cx.id, self.cx.position) = self.previous;
+        self.cx.id = self.previous;
     }
 }
 
@@ -1309,128 +1716,140 @@ impl FindResolved {
 }
 
 impl<'a> Context<'a> {
-    /// The context `id` of `store`.
+    /// The context `id` of the arena of `store`.
     pub fn new(store: ContextStore<'a>, id: ContextId) -> Self {
         assert!(
-            store.has_context(id),
-            "{id:?} is not a context of this store"
+            store.arena.has_context(id),
+            "{id:?} is not a context of this arena"
         );
-        let position = store
-            .position(id.arena)
-            .expect("the store has the arena of its context");
         Context {
             store,
             id,
-            position,
-            annot_error_dst: None,
+            annot_error_dst: AnnotErrorDst::Current,
             validating_post_force_tvars: IntHashSet::default(),
             active_ts_exports: HashMap::new(),
         }
-    }
-
-    /// Gives the arenas back.
-    pub fn into_store(self) -> ContextStore<'a> {
-        self.store
     }
 
     pub fn id(&self) -> ContextId {
         self.id
     }
 
-    pub fn store(&self) -> &ContextStore<'a> {
-        &self.store
-    }
-
-    pub fn store_mut(&mut self) -> &mut ContextStore<'a> {
-        &mut self.store
-    }
-
-    /// Whether `id` is a context this one can switch to. A context whose arena is gone is not.
-    pub fn has_context(&self, id: ContextId) -> bool {
-        self.store.has_context(id)
-    }
-
-    /// Works on the context `id` until the returned switch is dropped.
+    /// Works on the context `id`, of the same arena, until the returned switch is dropped.
     pub fn switch_to(&mut self, id: ContextId) -> ContextSwitch<'_, 'a> {
         assert!(
-            self.store.has_context(id),
-            "{id:?} is not a context of this store"
+            self.store.arena.has_context(id),
+            "{id:?} is not a context of this arena"
         );
-        let position = self
-            .store
-            .position(id.arena)
-            .expect("the store has the arena of the context");
-        let previous = (
-            std::mem::replace(&mut self.id, id),
-            std::mem::replace(&mut self.position, position),
-        );
+        let previous = std::mem::replace(&mut self.id, id);
         ContextSwitch { cx: self, previous }
     }
 
     fn inner(&self) -> &ContextInner {
-        &self.store.arenas[self.position].contexts[self.id.index]
+        &self.store.arena.contexts[self.id.index]
     }
 
     fn inner_mut(&mut self) -> &mut ContextInner {
-        &mut self.store.arenas[self.position].contexts[self.id.index]
+        &mut self.store.arena.contexts[self.id.index]
     }
 
     fn ccx(&self) -> &ComponentT {
-        let arena = &self.store.arenas[self.position];
+        let arena = &*self.store.arena;
         &arena.components[arena.contexts[self.id.index].ccx.index]
     }
 
     fn ccx_mut(&mut self) -> &mut ComponentT {
-        let arena = &mut *self.store.arenas[self.position];
+        let arena = &mut *self.store.arena;
         let ccx = arena.contexts[self.id.index].ccx.index;
         &mut arena.components[ccx]
     }
 
+    /// What `f` finds in the component of this context, or else in a later one of the arena.
     #[inline]
-    fn find_in_fallbacks<'s, T>(
-        &'s self,
-        mut f: impl FnMut(&'s ComponentT) -> Option<T>,
-    ) -> Option<T> {
-        let cur_arena = &self.store.arenas[self.position];
-        if cur_arena.components.len() > 1 {
-            let self_ccx = cur_arena.contexts[self.id.index].ccx.index;
-            for ccx in &cur_arena.components[self_ccx + 1..] {
-                if let Some(v) = f(ccx) {
-                    return Some(v);
+    fn find_in_arena<'s, T>(&'s self, f: impl FnMut(&'s ComponentT) -> Option<T>) -> Option<T> {
+        let arena = &*self.store.arena;
+        let ccx = arena.contexts[self.id.index].ccx.index;
+        arena.components[ccx..].iter().find_map(f)
+    }
+
+    /// Asks what is upstream, and raises the errors that answering raised.
+    fn ask_upstream<R>(
+        &mut self,
+        ask: impl FnOnce(&mut dyn Upstream, &mut AnnotErrors) -> Option<R>,
+    ) -> Option<R> {
+        let mut errors = Vec::new();
+        let answer = ask(&mut **self.store.upstream.as_mut()?, &mut errors);
+        for error in errors {
+            match &mut self.annot_error_dst {
+                // Nobody checks the file, so nobody reads its errors.
+                AnnotErrorDst::Current => {}
+                AnnotErrorDst::Checked(_) | AnnotErrorDst::Downstream(_) => {
+                    self.add_annot_error(error)
                 }
             }
         }
-        for arena in &self.store.arenas[self.position + 1..] {
-            for ccx in &arena.components {
-                if let Some(v) = f(ccx) {
-                    return Some(v);
-                }
-            }
-        }
-        None
+        answer
     }
 
     pub fn sig_file(&self, id: SigFileId) -> Rc<SigFile> {
-        self.store.sig_file(id)
+        self.store.arena.sig_file(id)
     }
 
     /// Adds a signature file to the arena that owns this context.
     pub fn add_sig_file(&mut self, mk_sig_file: impl FnOnce(SigFileId) -> SigFile) -> SigFileId {
-        self.store.arenas[self.position].add_sig_file(mk_sig_file)
+        self.store.arena.add_sig_file(mk_sig_file)
     }
 
-    /// The context to report annotation inference errors on: the one set with
-    /// [Context::set_annot_error_dst], or else the current context.
-    pub fn annot_error_dst(&self) -> ContextId {
-        self.annot_error_dst
-            .filter(|id| self.store.has_context(*id))
-            .unwrap_or(self.id)
+    /// The exports of `file`, a dependency of the current context which `mk_dependency` makes in
+    /// the arena `dependencies` the first time: the arena of the current context, or one upstream.
+    pub fn dependency_exports(
+        &mut self,
+        dependencies: ArenaId,
+        file: &FileKey,
+        mk_dependency: &MkDependency<'_>,
+    ) -> Result<Result<ModuleType, Type>, JobError> {
+        if self.store.arena.id == dependencies {
+            let (cx_id, file_id) = self
+                .store
+                .arena
+                .dependency_or_insert_with(file, mk_dependency);
+            let exports = self.sig_file(file_id).exports.dupe();
+            exports(&mut self.switch_to(cx_id))
+        } else {
+            self.ask_upstream(|upstream, errors| {
+                upstream.dependency_exports(dependencies, file, mk_dependency, errors)
+            })
+            .expect(
+                "a context that imports a dependency has the arena of the dependencies upstream",
+            )
+        }
     }
 
-    /// Reports annotation inference errors raised through this context, in whatever context it
-    /// switches to, on `dst_cx`.
+    /// Whether annotation inference reports errors on the current context, as it does for the file
+    /// being checked but not for its dependencies.
+    pub fn is_annot_error_dst(&self) -> bool {
+        match &self.annot_error_dst {
+            AnnotErrorDst::Current => true,
+            AnnotErrorDst::Checked(id) => *id == self.id,
+            AnnotErrorDst::Downstream(_) => false,
+        }
+    }
+
+    /// Reports the errors that annotation inference raises on `dst_cx`, a context of this arena,
+    /// whatever context it works on.
     pub fn set_annot_error_dst(&mut self, dst_cx: ContextId) {
-        self.annot_error_dst = Some(dst_cx);
+        self.annot_error_dst = AnnotErrorDst::Checked(dst_cx);
+    }
+
+    fn add_annot_error(&mut self, error: FlowError<ALoc>) {
+        match &mut self.annot_error_dst {
+            AnnotErrorDst::Current => self.add_error(error),
+            AnnotErrorDst::Checked(id) => {
+                let id = *id;
+                self.switch_to(id).add_error(error);
+            }
+            AnnotErrorDst::Downstream(errors) => errors.push(error),
+        }
     }
 
     /// Replaces how this context resolves its requires, for a context whose requires can only be
@@ -1540,16 +1959,54 @@ impl<'a> Context<'a> {
         }
     }
 
-    pub fn builtins(&mut self) -> Rc<Builtins<Cx>> {
-        let builtins = self.inner().builtins.dupe();
-        builtins.get_forced(self).dupe()
+    /// The names of the builtins.
+    pub fn builtin_names(&self) -> Rc<BuiltinNames> {
+        self.store.builtin_names().unwrap_or_default()
+    }
+
+    /// Reads a builtin from the context it is merged into.
+    fn read_builtin(&mut self, kind: BuiltinValueKind, name: &str) -> Option<(ALoc, Type)> {
+        let Some((source, builtins)) = &self.store.arena.builtins else {
+            return self.ask_upstream(|upstream, errors| upstream.read_builtin(kind, name, errors));
+        };
+        let lazy_val = match kind {
+            BuiltinValueKind::Value => builtins.global_value(name),
+            BuiltinValueKind::Type => builtins.global_type(name),
+            BuiltinValueKind::UmdValue => builtins.global_umd_value(name),
+        }?
+        .dupe();
+        let source = *source;
+        Some(lazy_val.get_forced(&mut self.switch_to(source)).clone())
+    }
+
+    /// Reads a builtin module from the context it is merged into.
+    fn read_builtin_module(
+        &mut self,
+        module: BuiltinModuleRef<'_>,
+    ) -> Option<(Reason, Result<ModuleType, Type>)> {
+        let Some((source, builtins)) = &self.store.arena.builtins else {
+            return self
+                .ask_upstream(|upstream, errors| upstream.read_builtin_module(module, errors));
+        };
+        let (reason, forcing_state) = match module {
+            BuiltinModuleRef::Exact(name) => builtins.global_module(name),
+            BuiltinModuleRef::Augmented(file) => builtins.augmented_module(file),
+        }?
+        .clone();
+        let source = *source;
+        let module = forcing_state.force(
+            &mut self.switch_to(source),
+            |cx, r| Err(cx.on_cyclic_tvar_error(r.dupe())),
+            |r| Err(any_t::error(r.dupe())),
+        );
+        Some((reason, module))
     }
 
     pub fn builtin_value_opt(&mut self, name: &str) -> Option<(ALoc, Type)> {
         if let Some((l, t)) = self.inner().builtin_values.get(name) {
             return Some((l.dupe(), t.dupe()));
         }
-        let (l, t) = self.builtins().read_value_opt(self, name)?;
+        let (l, t) = self.read_builtin(BuiltinValueKind::Value, name)?;
         self.inner_mut()
             .builtin_values
             .insert(FlowSmolStr::from(name), (l.dupe(), t.dupe()));
@@ -1560,7 +2017,7 @@ impl<'a> Context<'a> {
         if let Some((l, t)) = self.inner().builtin_types.get(name) {
             return Some((l.dupe(), t.dupe()));
         }
-        match self.builtins().read_type_opt(self, name) {
+        match self.read_builtin(BuiltinValueKind::Type, name) {
             Some((l, t)) => {
                 self.inner_mut()
                     .builtin_types
@@ -1578,7 +2035,7 @@ impl<'a> Context<'a> {
         if let Some((l, t)) = self.inner().builtin_umd_values.get(name) {
             return Some((l.dupe(), t.dupe()));
         }
-        let (l, t) = self.builtins().read_umd_value_opt(self, name)?;
+        let (l, t) = self.read_builtin(BuiltinValueKind::UmdValue, name)?;
         self.inner_mut()
             .builtin_umd_values
             .insert(FlowSmolStr::from(name), (l.dupe(), t.dupe()));
@@ -1593,7 +2050,7 @@ impl<'a> Context<'a> {
         if let Some((r, module)) = self.inner().builtin_modules.get(name) {
             return Some((r.dupe(), module.dupe()));
         }
-        let (r, module) = self.builtins().read_exact_module_opt(self, name)?;
+        let (r, module) = self.read_builtin_module(BuiltinModuleRef::Exact(name))?;
         self.inner_mut()
             .builtin_modules
             .insert(FlowSmolStr::from(name), (r.dupe(), module.dupe()));
@@ -1607,8 +2064,31 @@ impl<'a> Context<'a> {
         if let Some((r, module)) = self.inner().builtin_modules.get(name.as_str()) {
             return Some((r.dupe(), module.dupe()));
         }
-        let canonical_name = self.builtins().resolve_module_name(name)?;
+        let canonical_name = self.builtin_names().resolve_module_name(name)?;
         self.exact_builtin_module_opt(canonical_name.as_str())
+    }
+
+    /// The source module `file`, with the `declare module` blocks that augment it merged in.
+    pub fn augmented_module_opt(
+        &mut self,
+        file: &FileKey,
+    ) -> Option<(Reason, Result<ModuleType, Type>)> {
+        self.read_builtin_module(BuiltinModuleRef::Augmented(file))
+    }
+
+    /// The module that the top-level `declare module` block `name` of the current file augments,
+    /// with the augmentations merged in.
+    pub fn module_augmentation_opt(
+        &mut self,
+        name: &str,
+    ) -> Option<(Reason, Result<ModuleType, Type>)> {
+        let names = self.builtin_names();
+        match names.module_augmentation_target(self.file(), name)? {
+            ModuleAugmentationTarget::File(target) => self.augmented_module_opt(target),
+            ModuleAugmentationTarget::Library(module) => {
+                self.read_builtin_module(BuiltinModuleRef::Exact(module))
+            }
+        }
     }
 
     pub fn component_syntax(&self) -> bool {
@@ -1811,22 +2291,13 @@ impl<'a> Context<'a> {
     }
 
     pub fn find_props(&mut self, id: type_::properties::Id) -> type_::properties::PropertiesMap {
-        if let Some(pmap) = self.ccx().sig_cx.property_maps.get(&id) {
-            return pmap.dupe();
-        }
-        if self.ccx().lazy_property_maps.contains_key(&id) {
-            return self.force_lazy_property_map(id);
-        }
-        match self.find_in_fallbacks(|ccx| {
-            if let Some(pmap) = ccx.sig_cx.property_maps.get(&id) {
-                Some(Ok(pmap.dupe()))
-            } else {
-                ccx.lazy_property_maps.get(&id).map(|l| Err(l.owner))
-            }
-        }) {
+        match self.find_in_arena(|ccx| ccx.property_map(&id)) {
             Some(Ok(pmap)) => pmap,
+            Some(Err(owner)) if owner == self.id => self.force_lazy_property_map(id),
             Some(Err(owner)) => self.switch_to(owner).force_lazy_property_map(id),
-            None => panic!("{:?}", PropsNotFound(id)),
+            None => self
+                .ask_upstream(|upstream, errors| upstream.property_map(&id, errors))
+                .unwrap_or_else(|| panic!("{:?}", PropsNotFound(id))),
         }
     }
 
@@ -1901,22 +2372,14 @@ impl<'a> Context<'a> {
         &self,
         id: &type_::properties::Id,
     ) -> Option<(type_::properties::Id, Rc<[Type]>)> {
-        if let Some(lazy) = self.ccx().lazy_property_maps.get(id) {
-            return Some((lazy.source.dupe(), lazy.targs.dupe()));
-        }
-        self.find_in_fallbacks(|ccx| {
-            ccx.lazy_property_maps
-                .get(id)
-                .map(|lazy| (lazy.source.dupe(), lazy.targs.dupe()))
-        })
+        self.find_in_arena(|ccx| ccx.lazy_property_map_parts(id))
+            .or_else(|| self.store.upstream.as_ref()?.lazy_property_map_parts(id))
     }
 
     pub fn property_map_free_vars(&self, id: &type_::properties::Id) -> Option<Rc<[SubstName]>> {
-        if let Some(fvs) = self.ccx().property_map_free_vars.get(id) {
-            return Some(fvs.dupe());
-        }
-        self.find_in_fallbacks(|ccx| ccx.property_map_free_vars.get(id))
+        self.find_in_arena(|ccx| ccx.property_map_free_vars.get(id))
             .duped()
+            .or_else(|| self.store.upstream.as_ref()?.property_map_free_vars(id))
     }
 
     pub fn set_property_map_free_vars(
@@ -1928,21 +2391,17 @@ impl<'a> Context<'a> {
     }
 
     pub fn find_call(&self, id: i32) -> Type {
-        if let Some(t) = self.ccx().sig_cx.call_props.get(&id) {
-            return t.dupe();
-        }
-        self.find_in_fallbacks(|ccx| ccx.sig_cx.call_props.get(&id))
+        self.find_in_arena(|ccx| ccx.sig_cx.call_props.get(&id))
             .duped()
+            .or_else(|| self.store.upstream.as_ref()?.call_prop(id))
             .ok_or(CallNotFound(id))
             .unwrap()
     }
 
     pub fn find_exports(&self, id: type_::exports::Id) -> type_::exports::T {
-        if let Some(tmap) = self.ccx().sig_cx.export_maps.get(&id) {
-            return tmap.dupe();
-        }
-        self.find_in_fallbacks(|ccx| ccx.sig_cx.export_maps.get(&id))
+        self.find_in_arena(|ccx| ccx.sig_cx.export_maps.get(&id))
             .duped()
+            .or_else(|| self.store.upstream.as_ref()?.export_map(id))
             .ok_or(ExportsNotFound(id))
             .unwrap()
     }
@@ -2018,16 +2477,13 @@ impl<'a> Context<'a> {
     }
 
     pub fn has_property_map(&self, id: &type_::properties::Id) -> bool {
-        if self.ccx().sig_cx.property_maps.contains_key(id)
-            || self.ccx().lazy_property_maps.contains_key(id)
-        {
-            return true;
-        }
-        self.find_in_fallbacks(|ccx| {
-            (ccx.sig_cx.property_maps.contains_key(id) || ccx.lazy_property_maps.contains_key(id))
-                .then_some(())
-        })
-        .is_some()
+        self.find_in_arena(|ccx| ccx.has_property_map(id).then_some(()))
+            .is_some()
+            || self
+                .store
+                .upstream
+                .as_ref()
+                .is_some_and(|upstream| upstream.has_property_map(id))
     }
 
     pub fn projects_options(&self) -> &ProjectsOptions {
@@ -2182,10 +2638,11 @@ impl<'a> Context<'a> {
     /// Whether the fully resolved type variable `id` is being forced.
     pub fn is_active_tvar(&self, id: i32) -> bool {
         match self.find_constraints(id) {
-            type_::constraint::Constraints::FullyResolved(state) => {
+            Some(type_::constraint::Constraints::FullyResolved(state)) => {
                 self.is_active_tvar_forcing_state(state)
             }
-            type_::constraint::Constraints::Resolved(_) => false,
+            // Nothing upstream is still being forced once it has answered.
+            Some(type_::constraint::Constraints::Resolved(_)) | None => false,
         }
     }
 
@@ -3371,24 +3828,15 @@ impl<'a> Context<'a> {
     }
 
     pub fn has_prop(&self, id: type_::properties::Id, x: &flow_common::reason::Name) -> bool {
-        if let Some(pmap) = self.ccx().sig_cx.property_maps.get(&id) {
-            return pmap.contains_key(x);
-        }
-        if let Some(lazy) = self.ccx().lazy_property_maps.get(&id) {
-            return self.has_prop(lazy.source.dupe(), x);
-        }
-        match self.find_in_fallbacks(|ccx| {
-            if let Some(pmap) = ccx.sig_cx.property_maps.get(&id) {
-                Some(Ok(pmap.contains_key(x)))
-            } else {
-                ccx.lazy_property_maps
-                    .get(&id)
-                    .map(|l| Err(l.source.dupe()))
-            }
-        }) {
-            Some(Ok(b)) => b,
-            Some(Err(src)) => self.has_prop(src, x),
-            None => panic!("{:?}", PropsNotFound(id)),
+        match self.find_in_arena(|ccx| ccx.has_prop(&id, x)) {
+            Some(Ok(has_prop)) => has_prop,
+            Some(Err(source)) => self.has_prop(source, x),
+            None => self
+                .store
+                .upstream
+                .as_ref()
+                .and_then(|upstream| upstream.has_prop(&id, x))
+                .unwrap_or_else(|| panic!("{:?}", PropsNotFound(id))),
         }
     }
 
@@ -3397,37 +3845,22 @@ impl<'a> Context<'a> {
         id: type_::properties::Id,
         x: &flow_common::reason::Name,
     ) -> Option<type_::Property> {
-        if let Some(pmap) = self.ccx().sig_cx.property_maps.get(&id) {
-            return pmap.get(x).duped();
-        }
-        if let Some(lazy) = self.ccx().lazy_property_maps.get(&id) {
-            if let Some(prop) = lazy.substituted.get(x) {
-                return Some(prop.dupe());
-            }
-            let (source, subst) = (lazy.source.dupe(), lazy.subst.dupe());
-            let prop = self.get_prop(source, x)?;
-            let prop = subst(self, &prop);
-            if let Some(lazy) = self.ccx_mut().lazy_property_maps.get_mut(&id) {
-                lazy.substituted.insert(x.dupe(), prop.dupe());
-            }
-            return Some(prop);
-        }
-        match self.find_in_fallbacks(|ccx| {
-            if let Some(pmap) = ccx.sig_cx.property_maps.get(&id) {
-                Some(Ok(pmap.get(x).duped()))
-            } else if let Some(lazy) = ccx.lazy_property_maps.get(&id) {
-                if let Some(prop) = lazy.substituted.get(x) {
-                    Some(Ok(Some(prop.dupe())))
-                } else {
-                    Some(Err(lazy.owner))
+        match self.find_in_arena(|ccx| ccx.prop(&id, x)) {
+            Some(Ok(prop)) => prop,
+            Some(Err(owner)) if owner == self.id => {
+                let lazy = self.ccx().lazy_property_maps.get(&id)?;
+                let (source, subst) = (lazy.source.dupe(), lazy.subst.dupe());
+                let prop = self.get_prop(source, x)?;
+                let prop = subst(self, &prop);
+                if let Some(lazy) = self.ccx_mut().lazy_property_maps.get_mut(&id) {
+                    lazy.substituted.insert(x.dupe(), prop.dupe());
                 }
-            } else {
-                None
+                Some(prop)
             }
-        }) {
-            Some(Ok(p)) => p,
             Some(Err(owner)) => self.switch_to(owner).get_prop(id, x),
-            None => panic!("{:?}", PropsNotFound(id)),
+            None => self
+                .ask_upstream(|upstream, errors| upstream.prop(&id, x, errors))
+                .unwrap_or_else(|| panic!("{:?}", PropsNotFound(id))),
         }
     }
 
@@ -3484,22 +3917,14 @@ impl<'a> Context<'a> {
         type_::poly::Id::of_aloc_id(type_sig, aloc_id)
     }
 
+    /// The constraints of a type variable of this arena.
     #[inline]
-    fn find_constraints(&self, id: i32) -> &type_::constraint::Constraints<Cx> {
-        if let Some(c) = self.graph().get(id) {
-            return c;
-        }
-        if let Some(c) = self.find_in_fallbacks(|ccx| ccx.sig_cx.graph.get_direct(id)) {
-            return c;
-        }
-        self.find_in_fallbacks(|ccx| ccx.sig_cx.graph.get_overflow(id))
-            .unwrap_or_else(|| {
-                panic!(
-                    "find_constraints: TvarNotFound({}) in file {:?}",
-                    id,
-                    self.file()
-                )
-            })
+    fn find_constraints(&self, id: i32) -> Option<&type_::constraint::Constraints<Cx>> {
+        self.find_in_arena(|ccx| ccx.sig_cx.graph.get(id))
+    }
+
+    fn tvar_not_found(&self, id: i32) -> ! {
+        panic!("TvarNotFound({}) in file {:?}", id, self.file())
     }
 
     pub fn set_constraints(&mut self, id: i32, constraints: type_::constraint::Constraints<Cx>) {
@@ -3512,10 +3937,13 @@ impl<'a> Context<'a> {
     }
 
     pub fn is_validated_cyclic_tvar(&self, id: i32) -> bool {
-        self.ccx().validated_cyclic_tvars.contains(&id)
+        self.find_in_arena(|ccx| ccx.validated_cyclic_tvars.contains(&id).then_some(()))
+            .is_some()
             || self
-                .find_in_fallbacks(|ccx| ccx.validated_cyclic_tvars.contains(&id).then_some(()))
-                .is_some()
+                .store
+                .upstream
+                .as_ref()
+                .is_some_and(|upstream| upstream.is_validated_cyclic_tvar(id))
     }
 
     pub fn mark_validated_cyclic_tvar(&mut self, id: i32) {
@@ -3556,8 +3984,10 @@ impl<'a> Context<'a> {
     /// A circular re-export is an error in the provider that declares it.
     pub fn report_ts_export_cycles(&mut self) {
         if let Some(locs) = self
-            .find_in_fallbacks(|ccx| ccx.ts_export_cycles.get(self.file()))
-            .cloned()
+            .store
+            .upstream
+            .as_ref()
+            .and_then(|upstream| upstream.ts_export_cycles(self.file()))
         {
             for loc in locs {
                 self.add_error(error_of_msg(
@@ -3592,12 +4022,7 @@ impl<'a> Context<'a> {
         if self.is_verbose() {
             eprintln!("\nCyclic type: {:?}", reason);
         }
-        let dst = self.annot_error_dst();
-        if dst == self.id() {
-            self.add_error(error);
-        } else {
-            self.switch_to(dst).add_error(error);
-        }
+        self.add_annot_error(error);
         any_t::error(reason)
     }
 
@@ -3640,33 +4065,37 @@ impl<'a> Context<'a> {
     /// Whether the type variable `id` is fully resolved: its type, which may still have to be
     /// forced, has no placeholders.
     pub fn is_fully_resolved_tvar(&self, id: i32) -> bool {
-        matches!(
-            self.find_constraints(id),
-            type_::constraint::Constraints::FullyResolved(_)
-        )
+        self.find_constraints(id)
+            .map(is_fully_resolved)
+            .or_else(|| self.store.upstream.as_ref()?.is_fully_resolved_tvar(id))
+            .unwrap_or_else(|| self.tvar_not_found(id))
     }
 
     /// The type of the type variable `id`, unless it has yet to be forced.
     pub fn resolved_tvar_without_forcing(&self, id: i32) -> Option<Type> {
-        match self.find_constraints(id) {
-            type_::constraint::Constraints::Resolved(t) => Some(t.dupe()),
-            type_::constraint::Constraints::FullyResolved(s) => s.forced(),
-        }
+        self.find_constraints(id)
+            .map(resolved_without_forcing)
+            .or_else(|| {
+                self.store
+                    .upstream
+                    .as_ref()?
+                    .resolved_tvar_without_forcing(id)
+            })
+            .unwrap_or_else(|| self.tvar_not_found(id))
     }
 
     /// Whether forcing the type variable `id` turned out to depend on its own type.
     pub fn is_cyclic_tvar(&self, id: i32) -> bool {
-        match self.find_constraints(id) {
-            type_::constraint::Constraints::FullyResolved(s) => {
-                s.already_forced_with_cyclic_error()
-            }
-            type_::constraint::Constraints::Resolved(_) => false,
-        }
+        self.find_constraints(id)
+            .map(is_cyclic)
+            .or_else(|| self.store.upstream.as_ref()?.is_cyclic_tvar(id))
+            .unwrap_or_else(|| self.tvar_not_found(id))
     }
 
     /// Resolves the fully resolved type variable `id`, whose type depends on itself, to an error.
+    /// It is one of this arena, which is where it is being validated.
     pub fn force_cyclic_tvar_error(&mut self, id: i32) {
-        if let type_::constraint::Constraints::FullyResolved(s) = self.find_constraints(id) {
+        if let Some(type_::constraint::Constraints::FullyResolved(s)) = self.find_constraints(id) {
             let s = s.clone();
             s.force_cyclic_error(self, |cx, r| cx.on_cyclic_tvar_error(r.dupe()));
         }
@@ -3674,24 +4103,30 @@ impl<'a> Context<'a> {
 
     pub fn resolve_tvar(&mut self, id: i32) -> Type {
         match self.find_constraints(id) {
-            type_::constraint::Constraints::Resolved(t) => t.dupe(),
-            type_::constraint::Constraints::FullyResolved(s) => {
+            Some(type_::constraint::Constraints::Resolved(t)) => t.dupe(),
+            Some(type_::constraint::Constraints::FullyResolved(s)) => {
                 if let Some(t) = s.forced() {
                     return t;
                 }
                 let s = s.clone();
                 self.force_fully_resolved_tvar(&s)
             }
+            None => self
+                .ask_upstream(|upstream, errors| upstream.resolve_tvar(id, errors))
+                .unwrap_or_else(|| self.tvar_not_found(id)),
         }
     }
 
     pub fn try_resolve_tvar(&mut self, id: i32) -> Result<Type, JobError> {
         match self.find_constraints(id) {
-            type_::constraint::Constraints::Resolved(t) => Ok(t.dupe()),
-            type_::constraint::Constraints::FullyResolved(s) => {
+            Some(type_::constraint::Constraints::Resolved(t)) => Ok(t.dupe()),
+            Some(type_::constraint::Constraints::FullyResolved(s)) => {
                 let s = s.clone();
                 self.try_force_fully_resolved_tvar(&s)
             }
+            None => self
+                .ask_upstream(|upstream, errors| upstream.try_resolve_tvar(id, errors))
+                .unwrap_or_else(|| self.tvar_not_found(id)),
         }
     }
 
@@ -3917,6 +4352,7 @@ impl<'a> Context<'a> {
 mod tests {
     use flow_aloc::ALocTable;
     use flow_common::reason::locationless_reason;
+    use flow_parser::loc::LOC_NONE;
     use flow_typing_type::type_::constraint::Constraints;
 
     use super::*;
@@ -3935,84 +4371,70 @@ mod tests {
             Arc::default(),
             aloc_table,
             Rc::new(|_: &mut Context<'_>, _: &FlowImportSpecifier| ResolvedRequire::MissingModule),
-            Rc::new(|_: &mut Context<'_>| Builtins::empty()),
             CheckBudget::new(None),
         )
+    }
+
+    /// Adds a type variable whose type depends on itself.
+    fn add_cyclic_tvar(cx: &mut Context<'_>) -> i32 {
+        let id = flow_common::reason::mk_id() as i32;
+        let file = cx.file().dupe();
+        let reason = flow_common::reason::mk_reason(
+            None,
+            ALoc::of_loc(Loc {
+                source: Some(file),
+                ..LOC_NONE
+            }),
+        );
+        let state =
+            ForcingState::of_lazy_t(reason, move |cx: &mut Context<'_>| cx.resolve_tvar(id));
+        cx.add_tvar(id, Constraints::FullyResolved(state));
+        id
     }
 
     #[test]
     fn direct_recursive_forcing_still_reports_a_cycle() {
         let mut arena = ContextArena::new();
         let cx_id = add_context(&mut arena, "/forcing_test.js");
-        let mut cx = Context::new(ContextStore::new(vec![&mut arena]), cx_id);
-        let reason = locationless_reason(None);
-        let id = flow_common::reason::mk_id() as i32;
-        // The state forces itself through the graph, which owns it.
-        let active = ForcingState::of_lazy_t(reason, move |cx: &mut Context<'_>| {
-            let Constraints::FullyResolved(state) = cx.find_constraints(id).clone() else {
-                panic!("the tvar was added as fully resolved");
-            };
-            cx.force_fully_resolved_tvar(&state)
-        });
-        cx.add_tvar(id, Constraints::FullyResolved(active.clone()));
-
-        cx.force_fully_resolved_tvar(&active);
-        assert!(active.already_forced_with_cyclic_error());
+        let mut cx = Context::new(ContextStore::new(&mut arena, None), cx_id);
+        let id = add_cyclic_tvar(&mut cx);
+        cx.resolve_tvar(id);
+        assert!(cx.is_cyclic_tvar(id));
         assert_eq!(cx.errors().len(), 1);
     }
 
     #[test]
-    fn a_context_switches_to_the_contexts_of_its_store() {
-        let mut dependencies = ContextArena::new();
-        let dependency = add_context(&mut dependencies, "/dependency.js");
-        let mut checked = ContextArena::new();
-        let checked_id = add_context(&mut checked, "/checked.js");
-        {
-            let mut cx = Context::new(
-                ContextStore::new(vec![&mut checked, &mut dependencies]),
-                checked_id,
-            );
-            assert_eq!(cx.switch_to(dependency).file().as_str(), "/dependency.js");
-            assert_eq!(cx.id(), checked_id, "dropping the switch switches back");
-        }
-        let cx = Context::new(ContextStore::new(vec![&mut dependencies]), dependency);
-        assert!(
-            !cx.has_context(checked_id),
-            "a store does not see the contexts of arenas it does not have"
-        );
+    fn a_context_switches_to_the_contexts_of_its_arena() {
+        let mut arena = ContextArena::new();
+        let first = add_context(&mut arena, "/first.js");
+        let second = add_context(&mut arena, "/second.js");
+        let mut cx = Context::new(ContextStore::new(&mut arena, None), first);
+        assert_eq!(cx.switch_to(second).file().as_str(), "/second.js");
+        assert_eq!(cx.id(), first, "dropping the switch switches back");
     }
 
     #[test]
-    fn annot_error_destination_belongs_to_the_checking_context() {
+    fn a_dependency_reports_to_the_file_whose_check_forces_it() {
         let mut dependencies = ContextArena::new();
         let dependency = add_context(&mut dependencies, "/dependency.js");
-        let mut first = ContextArena::new();
-        let first_id = add_context(&mut first, "/first.js");
-        {
+        let tvars: Vec<i32> = {
+            let mut cx = Context::new(ContextStore::new(&mut dependencies, None), dependency);
+            (0..2).map(|_| add_cyclic_tvar(&mut cx)).collect()
+        };
+        for (file, tvar) in ["/first.js", "/second.js"].into_iter().zip(tvars) {
+            let mut checked = ContextArena::new();
+            let checked_id = add_context(&mut checked, file);
+            let mut upstream = ContextStore::new(&mut dependencies, None);
             let mut cx = Context::new(
-                ContextStore::new(vec![&mut first, &mut dependencies]),
-                first_id,
+                ContextStore::new(&mut checked, Some(&mut upstream)),
+                checked_id,
             );
-            cx.set_annot_error_dst(first_id);
-            assert_eq!(
-                cx.switch_to(dependency).annot_error_dst(),
-                first_id,
-                "a dependency reports to the file whose check switched to it"
-            );
+            cx.set_annot_error_dst(checked_id);
+            cx.resolve_tvar(tvar);
+            assert_eq!(cx.errors().len(), 1);
         }
-        let mut second = ContextArena::new();
-        let second_id = add_context(&mut second, "/second.js");
-        let mut cx = Context::new(
-            ContextStore::new(vec![&mut second, &mut dependencies]),
-            second_id,
-        );
-        assert_eq!(
-            cx.switch_to(dependency).annot_error_dst(),
-            dependency,
-            "a cached dependency does not keep reporting to an earlier file"
-        );
-        cx.set_annot_error_dst(second_id);
-        assert_eq!(cx.switch_to(dependency).annot_error_dst(), second_id);
+        let cx = Context::new(ContextStore::new(&mut dependencies, None), dependency);
+        assert_eq!(cx.errors().len(), 0);
     }
 
     #[test]
@@ -4020,8 +4442,8 @@ mod tests {
         let mut arena = ContextArena::new();
         let id = add_context(&mut arena, "/a.js");
         arena.clear();
-        let store = ContextStore::new(vec![&mut arena]);
-        assert!(!store.has_context(id));
+        add_context(&mut arena, "/b.js");
+        assert!(!arena.has_context(id));
     }
 
     #[test]
@@ -4031,7 +4453,7 @@ mod tests {
         let prop_name = Name::new(FlowSmolStr::new_inline("a"));
         let nested_ids: Rc<RefCell<Vec<type_::properties::Id>>> = Rc::new(RefCell::new(Vec::new()));
         let (lazy_get, lazy_find) = {
-            let mut dep_cx = Context::new(ContextStore::new(vec![&mut deps]), dep_id);
+            let mut dep_cx = Context::new(ContextStore::new(&mut deps, None), dep_id);
             let mut src_pmap = type_::properties::PropertiesMap::new();
             src_pmap.insert(
                 prop_name.dupe(),
@@ -4071,9 +4493,8 @@ mod tests {
         {
             let mut first = ContextArena::new();
             let first_id = add_context(&mut first, "/first.js");
-            let mut cx = Context::new(ContextStore::new(vec![&mut first, &mut deps]), first_id);
-            let local_pmap = cx.generate_property_map(type_::properties::PropertiesMap::new());
-            assert!(!cx.switch_to(dep_id).has_property_map(&local_pmap));
+            let mut upstream = ContextStore::new(&mut deps, None);
+            let mut cx = Context::new(ContextStore::new(&mut first, Some(&mut upstream)), first_id);
             assert!(cx.lazy_property_map_parts(&lazy_get).is_some());
             assert!(cx.get_prop(lazy_get, &prop_name).is_some());
             let _ = cx.find_props(lazy_find);
@@ -4083,7 +4504,11 @@ mod tests {
         assert_eq!(nested.len(), 2);
         let mut second = ContextArena::new();
         let second_id = add_context(&mut second, "/second.js");
-        let cx = Context::new(ContextStore::new(vec![&mut second, &mut deps]), second_id);
+        let mut upstream = ContextStore::new(&mut deps, None);
+        let cx = Context::new(
+            ContextStore::new(&mut second, Some(&mut upstream)),
+            second_id,
+        );
         assert!(nested.iter().all(|id| cx.has_property_map(id)));
     }
 }

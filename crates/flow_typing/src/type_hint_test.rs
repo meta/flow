@@ -464,7 +464,7 @@ mod tests {
         );
         let master_cx = type_loader::get_master_cx();
         let ccx = arena.add_component();
-        let mk_builtins = merge::mk_builtins(&md, &master_cx, arena, None);
+        merge::mk_builtins(&md, &master_cx, arena, None);
         let cx_id = arena.add_context(
             ccx,
             md.clone(),
@@ -472,10 +472,9 @@ mod tests {
             Arc::default(),
             aloc_table,
             resolve_require,
-            mk_builtins,
             flow_utils_concurrency::check_budget::CheckBudget::new(None),
         );
-        Context::new(ContextStore::new(vec![arena]), cx_id)
+        Context::new(ContextStore::new(arena, None), cx_id)
     }
 
     fn mk_hint(base_t: Type, ops: Vec<ConcrHintDecompositionInner>) -> ConcrHint {

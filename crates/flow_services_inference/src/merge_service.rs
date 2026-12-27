@@ -977,13 +977,11 @@ impl Checker {
                 .collect()
         };
         let docblock_for_find_refs = docblock.dupe();
-        let dependencies = cache.dependencies().id();
+        let dependencies = cache.dependencies();
         let mut arena = ContextArena::new();
-        let own = arena.id();
-        {
+        cache.with_store(&mut arena, |store| {
             let mut cx = make_cx(
-                cache.store(&mut arena),
-                own,
+                store,
                 dependencies,
                 file.dupe(),
                 resolved_modules,
@@ -1087,7 +1085,7 @@ impl Checker {
                     duration,
                 ),
             )))
-        }
+        })
     }
 }
 
@@ -1156,12 +1154,10 @@ pub fn check_contents_context(
         None,
     );
     let mut arena = ContextArena::new();
-    let own = arena.id();
-    let dependencies = cache.dependencies().id();
-    let result = {
+    let dependencies = cache.dependencies();
+    let result = cache.with_store(&mut arena, |store| {
         let mut cx = make_cx(
-            cache.store(&mut arena),
-            own,
+            store,
             dependencies,
             file.dupe(),
             resolved_modules,
@@ -1196,7 +1192,7 @@ pub fn check_contents_context(
             Ok(typed_ast)
         });
         typed_ast.map(|typed_ast| (cx_id, typed_ast))
-    };
+    });
     let (cx, typed_ast) = match result {
         Ok(res) => res,
         Err(e) => {
@@ -1266,12 +1262,10 @@ pub fn compute_env_of_contents(
         None,
     );
     let mut arena = ContextArena::new();
-    let own = arena.id();
-    let dependencies = cache.dependencies().id();
-    let result = {
+    let dependencies = cache.dependencies();
+    let result = cache.with_store(&mut arena, |store| {
         let mut cx = make_cx(
-            cache.store(&mut arena),
-            own,
+            store,
             dependencies,
             file.dupe(),
             resolved_modules,
@@ -1291,7 +1285,7 @@ pub fn compute_env_of_contents(
             cx.check_budget()?;
             Ok(cx.id())
         })
-    };
+    });
     let cx = match result {
         Ok(cx) => cx,
         Err(e) => {

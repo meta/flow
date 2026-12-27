@@ -45,7 +45,6 @@ flow_services_references = { path = "../flow_services_references" }
 flow_tsrs = { path = "../flow_tsrs" }
 flow_type_sig = { path = "../flow_type_sig" }
 flow_typing = { path = "../flow_typing" }
-flow_typing_builtins = { path = "../flow_typing_builtins" }
 flow_typing_context = { path = "../flow_typing_context" }
 flow_typing_errors = { path = "../flow_typing_errors" }
 flow_typing_flow_common = { path = "../flow_typing_flow_common" }

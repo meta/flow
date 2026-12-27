@@ -152,9 +152,7 @@ fn declare_module_export_opt<'cx>(
     use flow_common::reason::Name;
 
     let module = if cx.is_ts_module_augmentation() {
-        let file = cx.file().dupe();
-        let builtins = cx.builtins();
-        builtins.read_module_augmentation_opt(cx, &file, module.as_str())
+        cx.module_augmentation_opt(module.as_str())
     } else {
         cx.exact_builtin_module_opt(module.as_str())
     };

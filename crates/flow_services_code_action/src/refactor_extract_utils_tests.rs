@@ -603,8 +603,6 @@ mod collect_function_method_inserting_points_tests {
                 )
             },
         );
-        let builtins_values_clone = builtins_values.dupe();
-        let builtin_types_clone = builtin_types.dupe();
         let ccx = arena.add_component();
         let cx_id = arena.add_context(
             ccx,
@@ -613,16 +611,17 @@ mod collect_function_method_inserting_points_tests {
             Arc::default(),
             aloc_table,
             resolve_require,
-            Rc::new(move |_cx: &mut Context<'_>| {
-                Builtins::of_name_map(
-                    builtins_values_clone.dupe(),
-                    builtin_types_clone.dupe(),
-                    FlowOrdMap::new(),
-                )
-            }),
             flow_utils_concurrency::check_budget::CheckBudget::new(None),
         );
-        Context::new(ContextStore::new(vec![arena]), cx_id)
+        arena.set_builtins(
+            cx_id,
+            Builtins::of_name_map(
+                builtins_values.dupe(),
+                builtin_types.dupe(),
+                FlowOrdMap::new(),
+            ),
+        );
+        Context::new(ContextStore::new(arena, None), cx_id)
     }
 
     fn typed_ast_of_ast(
@@ -849,8 +848,6 @@ mod find_closest_enclosing_class_tests {
                 )
             },
         );
-        let builtins_values_clone = builtins_values.dupe();
-        let builtin_types_clone = builtin_types.dupe();
         let ccx = arena.add_component();
         let cx_id = arena.add_context(
             ccx,
@@ -859,16 +856,17 @@ mod find_closest_enclosing_class_tests {
             Arc::default(),
             aloc_table,
             resolve_require,
-            Rc::new(move |_cx: &mut Context<'_>| {
-                Builtins::of_name_map(
-                    builtins_values_clone.dupe(),
-                    builtin_types_clone.dupe(),
-                    FlowOrdMap::new(),
-                )
-            }),
             flow_utils_concurrency::check_budget::CheckBudget::new(None),
         );
-        Context::new(ContextStore::new(vec![arena]), cx_id)
+        arena.set_builtins(
+            cx_id,
+            Builtins::of_name_map(
+                builtins_values.dupe(),
+                builtin_types.dupe(),
+                FlowOrdMap::new(),
+            ),
+        );
+        Context::new(ContextStore::new(arena, None), cx_id)
     }
 
     fn typed_ast_of_ast(
@@ -1489,8 +1487,6 @@ mod type_synthesizer_tests {
                 )
             },
         );
-        let builtins_values_clone = builtins_values.dupe();
-        let builtin_types_clone = builtin_types.dupe();
         let ccx = arena.add_component();
         let cx_id = arena.add_context(
             ccx,
@@ -1499,16 +1495,17 @@ mod type_synthesizer_tests {
             Arc::default(),
             aloc_table,
             resolve_require,
-            Rc::new(move |_cx: &mut Context<'_>| {
-                Builtins::of_name_map(
-                    builtins_values_clone.dupe(),
-                    builtin_types_clone.dupe(),
-                    FlowOrdMap::new(),
-                )
-            }),
             flow_utils_concurrency::check_budget::CheckBudget::new(None),
         );
-        Context::new(ContextStore::new(vec![arena]), cx_id)
+        arena.set_builtins(
+            cx_id,
+            Builtins::of_name_map(
+                builtins_values.dupe(),
+                builtin_types.dupe(),
+                FlowOrdMap::new(),
+            ),
+        );
+        Context::new(ContextStore::new(arena, None), cx_id)
     }
 
     fn typed_ast_of_ast(

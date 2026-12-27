@@ -22,7 +22,6 @@ use flow_aloc::ALocTable;
 use flow_analysis::property_assignment;
 use flow_common::files;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
-use flow_common::flow_import_specifier::collect_wildcard_patterns;
 use flow_common::platform_set;
 use flow_common::platform_set::PlatformSet;
 use flow_common::polarity::Polarity;
@@ -30,7 +29,6 @@ use flow_common::reason;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_common::reason::VirtualReasonDesc;
-use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lint_settings::lint_settings::LintSettings;
 use flow_lint_settings::lints::SketchyNullKind;
@@ -50,15 +48,11 @@ use flow_type_sig::type_sig_utils;
 use flow_type_sig::type_sig_utils::BuiltinSourceModule;
 use flow_type_sig::type_sig_utils::ReexportEdges;
 use flow_typing_builtins::Builtins;
-use flow_typing_builtins::LazyModule;
-use flow_typing_builtins::LazyVal;
 use flow_typing_context::BuiltinsGroup;
 use flow_typing_context::Context;
 use flow_typing_context::ContextArena;
-use flow_typing_context::Cx;
 use flow_typing_context::MasterContext;
 use flow_typing_context::Metadata;
-use flow_typing_context::MkBuiltins;
 use flow_typing_context::ResolvedRequire;
 use flow_typing_errors::error_message::EComparisonData;
 use flow_typing_errors::error_message::EConstantConditionData;
@@ -2432,145 +2426,78 @@ pub fn merge_lib_files(
     }
 }
 
-/// Merges the builtins into a context of `arena`. Contexts made with the returned function read
-/// the builtins from that context without copying, so `arena` (or, if shared, its builtins
-/// component) must come after the reading context in `ContextStore`.
+/// Merges the builtins into a context of `arena`, for the contexts of the arena and those that
+/// have it upstream.
 pub fn mk_builtins(
     metadata: &Metadata,
     master_cx: &MasterContext,
     arena: &mut ContextArena,
     source_resolver: Option<type_sig_merge::BuiltinSourceRequireResolver>,
-) -> MkBuiltins {
-    match master_cx {
-        MasterContext::EmptyMasterContext { .. } => {
-            Rc::new(|_cx: &mut Context<'_>| Builtins::empty())
-        }
-        MasterContext::NonEmptyMasterContext {
-            builtin_leader_file_key,
-            all_unordered_libs,
-            global_libdefs: _,
-            builtins,
-            augmentation_index,
-        } => {
-            let has_source_resolver = source_resolver.is_some();
-            let (file_id, values, types, modules, umd_values, augmented_modules) =
-                type_sig_merge::merge_builtins(
-                    arena,
-                    builtin_leader_file_key.dupe(),
-                    builtins.builtin_locs.dupe(),
-                    builtins.builtins.dupe(),
-                );
-            let values: FlowOrdMap<_, _> = values.into_iter().collect();
-            let types: FlowOrdMap<_, _> = types.into_iter().collect();
-            let modules: FlowOrdMap<_, _> = modules.into_iter().collect();
-            let wildcard_modules = Rc::new(collect_wildcard_patterns(
-                modules.iter().map(|(k, v)| (k.dupe(), v.clone())),
-            ));
-            let umd_values: FlowOrdMap<_, _> = umd_values.into_iter().collect();
-            let augmented_modules: FlowOrdMap<_, _> = augmented_modules.into_iter().collect();
-            let augmentation_index = augmentation_index.dupe();
-            let global_type_names = type_sig_merge::builtin_type_names(&builtins.builtins);
-            let (augmented_module_type_names, global_module_type_names) =
-                type_sig_merge::builtin_module_type_names(&builtins.builtins);
-            let namespace_members = Rc::new(type_sig_merge::builtin_namespace_members(
-                &builtins.builtin_locs,
-                &builtins.builtins,
-            ));
-            let source_cx = {
-                let values = values.dupe();
-                let types = types.dupe();
-                let global_type_names = global_type_names.dupe();
-                let modules = modules.dupe();
-                let wildcard_modules = wildcard_modules.dupe();
-                let umd_values = umd_values.dupe();
-                let augmented_modules = augmented_modules.dupe();
-                let augmented_module_type_names = augmented_module_type_names.dupe();
-                let global_module_type_names = global_module_type_names.dupe();
-                let augmentation_index = augmentation_index.dupe();
-                let ccx = if has_source_resolver {
-                    arena.dependency_component()
-                } else {
-                    arena.add_component()
-                };
-                arena.add_context(
-                    ccx,
-                    {
-                        let mut m = metadata.clone();
-                        m.overridable.checked = false;
-                        m
-                    },
-                    builtin_leader_file_key.dupe(),
-                    all_unordered_libs.dupe(),
-                    {
-                        let builtin_leader_file_key = builtin_leader_file_key.dupe();
-                        Rc::new(LazyCell::new(Box::new(move || {
-                            Rc::new(ALocTable::empty(builtin_leader_file_key))
-                        })
-                            as Box<dyn FnOnce() -> Rc<ALocTable>>))
-                    },
-                    Rc::new(|_cx: &mut Context<'_>, _: &FlowImportSpecifier| {
-                        ResolvedRequire::MissingModule
-                    }),
-                    Rc::new(move |_cx: &mut Context<'_>| {
-                        Builtins::of_name_map_with_readers(
-                            Rc::new(|cx: &mut Context<'_>, lazy_val: &LazyVal<Cx>| {
-                                lazy_val.get_forced(cx).clone()
-                            }),
-                            Rc::new(|cx: &mut Context<'_>, lazy_module: &LazyModule<Cx>| {
-                                type_sig_merge::force_builtin_module(cx, lazy_module)
-                            }),
-                            values.dupe(),
-                            types.dupe(),
-                            global_type_names.dupe(),
-                            modules.dupe(),
-                            wildcard_modules.dupe(),
-                            umd_values.dupe(),
-                            Rc::default(),
-                            augmented_modules.dupe(),
-                            augmented_module_type_names.dupe(),
-                            global_module_type_names.dupe(),
-                            augmentation_index.dupe(),
-                        )
-                    }),
-                    flow_utils_concurrency::check_budget::CheckBudget::new(None),
-                )
-            };
-            let mk_builtins_fn: MkBuiltins = Rc::new(move |_dst_cx: &mut Context<'_>| {
-                Builtins::of_name_map_with_readers(
-                    Rc::new(move |dst_cx: &mut Context<'_>, lazy_val: &LazyVal<Cx>| {
-                        lazy_val
-                            .get_forced(&mut dst_cx.switch_to(source_cx))
-                            .clone()
-                    }),
-                    Rc::new(
-                        move |dst_cx: &mut Context<'_>, lazy_module: &LazyModule<Cx>| {
-                            let mut src_cx = dst_cx.switch_to(source_cx);
-                            type_sig_merge::force_builtin_module(&mut src_cx, lazy_module)
-                        },
-                    ),
-                    values.dupe(),
-                    types.dupe(),
-                    global_type_names.dupe(),
-                    modules.dupe(),
-                    wildcard_modules.dupe(),
-                    umd_values.dupe(),
-                    namespace_members.dupe(),
-                    augmented_modules.dupe(),
-                    augmented_module_type_names.dupe(),
-                    global_module_type_names.dupe(),
-                    augmentation_index.dupe(),
-                )
-            });
-            if let Some(source_resolver) = source_resolver {
-                type_sig_merge::attach_builtin_source_requires(
-                    arena,
-                    file_id,
-                    &builtins.builtins,
-                    &mk_builtins_fn,
-                    source_resolver,
-                );
-            }
-            mk_builtins_fn
-        }
+) {
+    let MasterContext::NonEmptyMasterContext {
+        builtin_leader_file_key,
+        all_unordered_libs,
+        global_libdefs: _,
+        builtins,
+        augmentation_index,
+    } = master_cx
+    else {
+        return;
+    };
+    let (file_id, values, types, modules, umd_values, augmented_modules) =
+        type_sig_merge::merge_builtins(
+            arena,
+            builtin_leader_file_key.dupe(),
+            builtins.builtin_locs.dupe(),
+            builtins.builtins.dupe(),
+        );
+    let (augmented_module_type_names, global_module_type_names) =
+        type_sig_merge::builtin_module_type_names(&builtins.builtins);
+    let ccx = if source_resolver.is_some() {
+        arena.dependency_component()
+    } else {
+        arena.add_component()
+    };
+    let source_cx = arena.add_context(
+        ccx,
+        {
+            let mut m = metadata.clone();
+            m.overridable.checked = false;
+            m
+        },
+        builtin_leader_file_key.dupe(),
+        all_unordered_libs.dupe(),
+        {
+            let builtin_leader_file_key = builtin_leader_file_key.dupe();
+            Rc::new(LazyCell::new(Box::new(move || {
+                Rc::new(ALocTable::empty(builtin_leader_file_key))
+            })
+                as Box<dyn FnOnce() -> Rc<ALocTable>>))
+        },
+        Rc::new(|_cx: &mut Context<'_>, _: &FlowImportSpecifier| ResolvedRequire::MissingModule),
+        flow_utils_concurrency::check_budget::CheckBudget::new(None),
+    );
+    arena.set_builtins(
+        source_cx,
+        Builtins::new(
+            values.into_iter().collect(),
+            types.into_iter().collect(),
+            type_sig_merge::builtin_type_names(&builtins.builtins),
+            modules.into_iter().collect(),
+            umd_values.into_iter().collect(),
+            type_sig_merge::builtin_namespace_members(&builtins.builtin_locs, &builtins.builtins),
+            augmented_modules.into_iter().collect(),
+            augmented_module_type_names,
+            global_module_type_names,
+            augmentation_index.dupe(),
+        ),
+    );
+    if let Some(source_resolver) = source_resolver {
+        type_sig_merge::attach_builtin_source_requires(
+            arena,
+            file_id,
+            &builtins.builtins,
+            source_resolver,
+        );
     }
 }

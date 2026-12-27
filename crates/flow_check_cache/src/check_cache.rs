@@ -5,10 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use dupe::Dupe;
+use flow_typing_context::ArenaId;
 use flow_typing_context::ContextArena;
 use flow_typing_context::ContextStore;
-use flow_typing_context::MkBuiltins;
 
 /// The contexts that checking a file creates for its dependencies, and the context the builtins
 /// are merged in, kept so that checking the next file can reuse them.
@@ -16,8 +15,8 @@ use flow_typing_context::MkBuiltins;
 /// A check borrows the cache, so the cache can only be flushed between checks. All dependency
 /// contexts share a single component context in the dependency arena.
 pub struct CheckCache {
-    builtins_arena: ContextArena,
-    builtins: Option<MkBuiltins>,
+    /// The arena the builtins are merged in, once they are asked for.
+    builtins: Option<ContextArena>,
     dependencies: ContextArena,
     capacity: usize,
 }
@@ -26,37 +25,47 @@ impl CheckCache {
     /// A cache which is flushed by [CheckCache::trim] once it holds `capacity` dependencies.
     pub fn create(capacity: usize) -> Self {
         CheckCache {
-            builtins_arena: ContextArena::new(),
             builtins: None,
             dependencies: ContextArena::new(),
             capacity,
         }
     }
 
-    /// The builtins of the contexts made with this cache, which `mk_builtins` merges into the
-    /// builtins arena the first time they are asked for. The cached dependency contexts read
-    /// these, so the cache has to be cleared whenever the libraries they come from change.
-    pub fn builtins(
-        &mut self,
-        mk_builtins: impl FnOnce(&mut ContextArena) -> MkBuiltins,
-    ) -> MkBuiltins {
-        self.builtins
-            .get_or_insert_with(|| mk_builtins(&mut self.builtins_arena))
-            .dupe()
+    /// Has the contexts made with this cache find the builtins that `merge_builtins` merges into
+    /// an arena the first time. The cached dependency contexts read these, so the cache has to be
+    /// cleared whenever the libraries they come from change.
+    pub fn ensure_builtins(&mut self, merge_builtins: impl FnOnce(&mut ContextArena)) {
+        self.builtins.get_or_insert_with(|| {
+            let mut arena = ContextArena::new();
+            merge_builtins(&mut arena);
+            arena
+        });
     }
 
     /// The arena that owns the dependency contexts.
-    pub fn dependencies(&self) -> &ContextArena {
-        &self.dependencies
+    pub fn dependencies(&self) -> ArenaId {
+        self.dependencies.id()
     }
 
-    /// A store of `arena`, the arena of a checked file, with the dependencies and the builtins.
-    pub fn store<'a>(&'a mut self, arena: &'a mut ContextArena) -> ContextStore<'a> {
-        ContextStore::new(vec![
-            arena,
+    /// Runs `f` with a store of `arena`, the arena of a checked file, that has the dependencies
+    /// and then the builtins upstream.
+    pub fn with_store<R>(
+        &mut self,
+        arena: &mut ContextArena,
+        f: impl FnOnce(ContextStore<'_>) -> R,
+    ) -> R {
+        let mut builtins = self
+            .builtins
+            .as_mut()
+            .map(|builtins| ContextStore::new(builtins, None));
+        let mut dependencies = ContextStore::new(
             &mut self.dependencies,
-            &mut self.builtins_arena,
-        ])
+            match &mut builtins {
+                Some(builtins) => Some(builtins),
+                None => None,
+            },
+        );
+        f(ContextStore::new(arena, Some(&mut dependencies)))
     }
 
     /// Drops the dependency contexts. The builtins are kept.
@@ -76,7 +85,6 @@ impl CheckCache {
     /// Drops everything, the builtins included.
     pub fn clear(&mut self) {
         self.clear_dependencies();
-        self.builtins_arena.clear();
         self.builtins = None;
     }
 }

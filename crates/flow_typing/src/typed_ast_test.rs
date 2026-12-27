@@ -39,7 +39,6 @@ use flow_typing_context::ContextStore;
 use flow_typing_context::Cx;
 use flow_typing_context::FrozenMetadata;
 use flow_typing_context::Metadata;
-use flow_typing_context::MkBuiltins;
 use flow_typing_context::OverridableMetadata;
 use flow_typing_context::ResolveRequire;
 use flow_typing_context::ResolvedRequire;
@@ -79,7 +78,7 @@ fn check_before_and_after_stmts(relative_path: &str, file_name: &str) {
     // in a few tests. In order to avoid EBuiltinLookupFailed errors with an empty source location,
     // we manually add "Object" -> Any into the builtins map. We use the UnresolvedName any type
     // to avoid any "Any value used as type" errors that may otherwise appear
-    let mk_builtins: MkBuiltins = Rc::new(|_cx: &mut Context<'_>| {
+    let builtins = {
         let reason = flow_common::reason::mk_reason(None, ALoc::none());
         let t = Type::new(TypeInner::AnyT(
             reason.dupe(),
@@ -94,7 +93,7 @@ fn check_before_and_after_stmts(relative_path: &str, file_name: &str) {
             })),
         );
         Builtins::of_name_map(values, FlowOrdMap::new(), FlowOrdMap::new())
-    });
+    };
     let aloc_table: LazyALocTable = Rc::new(std::cell::LazyCell::new(Box::new({
         let fk = file_key.dupe();
         move || Rc::new(ALocTable::empty(fk))
@@ -115,10 +114,10 @@ fn check_before_and_after_stmts(relative_path: &str, file_name: &str) {
         Arc::default(),
         aloc_table,
         resolve_require,
-        mk_builtins,
         flow_utils_concurrency::check_budget::CheckBudget::new(None),
     );
-    let mut cx = Context::new(ContextStore::new(vec![&mut arena]), cx_id);
+    arena.set_builtins(cx_id, builtins);
+    let mut cx = Context::new(ContextStore::new(&mut arena, None), cx_id);
     let aloc_ast = flow_aloc::loc_to_aloc_ast(&ast);
     let type_sig_options = TypeSigOptions::of_options(
         &Options {

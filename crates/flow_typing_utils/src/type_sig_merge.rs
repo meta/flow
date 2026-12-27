@@ -8192,32 +8192,13 @@ pub fn builtin_namespace_members(
         .collect()
 }
 
-pub fn force_builtin_module<'cx>(
-    cx: &mut Context<'cx>,
-    (reason, forcing_state): &flow_typing_builtins::LazyModule<Cx>,
-) -> (Reason, Result<ModuleType, Type>) {
-    let module = forcing_state.force(
-        cx,
-        |cx, r| Err(cx.on_cyclic_tvar_error(r.dupe())),
-        |r| Err(type_::any_t::error(r.dupe())),
-    );
-    (reason.dupe(), module)
-}
-
-pub type BuiltinSourceRequireResolver = Rc<
-    dyn Fn(
-        &mut Context<'_>,
-        &FileKey,
-        &Userland,
-        &flow_typing_context::MkBuiltins,
-    ) -> ResolvedRequire,
->;
+pub type BuiltinSourceRequireResolver =
+    Rc<dyn Fn(&mut Context<'_>, &FileKey, &Userland) -> ResolvedRequire>;
 
 pub fn attach_builtin_source_requires(
     arena: &mut ContextArena,
     file_id: SigFileId,
     builtins: &packed_type_sig::Builtins<Loc>,
-    mk_builtins: &flow_typing_context::MkBuiltins,
     source_resolver: BuiltinSourceRequireResolver,
 ) {
     let sig_file = arena.sig_file_mut(file_id);
@@ -8227,9 +8208,8 @@ pub fn attach_builtin_source_requires(
         let fallback = builtin_fallback.dupe();
         let source_file = source_file.dupe();
         let resolver = source_resolver.clone();
-        let mk_builtins = mk_builtins.dupe();
         *builtin_fallback = Rc::new(flow_lazy::Lazy::new(
-            move |cx: &mut Context<'_>| match resolver(cx, &source_file, &specifier, &mk_builtins) {
+            move |cx: &mut Context<'_>| match resolver(cx, &source_file, &specifier) {
                 ResolvedRequire::MissingModule => fallback.get_forced(cx).clone(),
                 resolved => resolved,
             },

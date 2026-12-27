@@ -696,21 +696,18 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
             return false;
         }
         let file = self.0.file().dupe();
-        self.0.builtins().augments_module(&file, name)
+        self.0.builtin_names().augments_module(&file, name)
     }
 
     fn has_augmentation_target_type(&mut self, module: Option<&str>, name: &str) -> bool {
         match module {
-            None => self.0.builtins().has_type(name),
+            None => self.0.builtin_names().has_type(name),
             Some(module_name) => {
-                let file = self.0.file().dupe();
-                let builtins = self.0.builtins();
-                if builtins.has_module_augmentation_packed_type(&file, module_name, name) {
+                let names = self.0.builtin_names();
+                if names.has_module_augmentation_packed_type(self.0.file(), module_name, name) {
                     return true;
                 }
-                let Some((_, Ok(module_t))) =
-                    builtins.read_module_augmentation_opt(self.0, &file, module_name)
-                else {
+                let Some((_, Ok(module_t))) = self.0.module_augmentation_opt(module_name) else {
                     return false;
                 };
                 let key = flow_common::reason::Name::new(FlowSmolStr::new(name));
@@ -723,13 +720,9 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
 
     fn has_augmentation_target_value(&mut self, module: Option<&str>, name: &str) -> bool {
         match module {
-            None => self.0.builtins().has_value(name),
+            None => self.0.builtin_names().has_value(name),
             Some(module_name) => {
-                let file = self.0.file().dupe();
-                let builtins = self.0.builtins();
-                let Some((_, Ok(module_t))) =
-                    builtins.read_module_augmentation_opt(self.0, &file, module_name)
-                else {
+                let Some((_, Ok(module_t))) = self.0.module_augmentation_opt(module_name) else {
                     return false;
                 };
                 let key = flow_common::reason::Name::new(FlowSmolStr::new(name));
@@ -1272,7 +1265,7 @@ fn infer_lib_file<'a>(
         ref comments,
         ref all_comments,
     } = *aloc_ast;
-    let exclude_syms = cx.builtins().builtin_ordinary_name_set();
+    let exclude_syms = cx.builtin_names().builtin_ordinary_name_set();
     let _resolved_declared_types = initialize_env_with_mode(
         cx,
         Some(exclude_syms),

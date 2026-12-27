@@ -25,8 +25,9 @@ use crate::module_system_info::LspModuleSystemInfo;
 pub fn is_available_autoimport_result(
     cx: &mut Context<'_>,
 ) -> impl Fn(&str, &export_index::Source) -> bool + 'static {
-    let available_globals = cx.builtins().builtin_ordinary_name_set();
-    let available_modules = cx.builtins().builtin_modules_set();
+    let builtin_names = cx.builtin_names();
+    let available_globals = builtin_names.builtin_ordinary_name_set();
+    let available_modules = builtin_names.builtin_modules_set();
     move |name: &str, source: &export_index::Source| match source {
         export_index::Source::Global => available_globals.contains(name),
         export_index::Source::Builtin(mref) => available_modules.contains(mref.display()),

@@ -43,7 +43,6 @@ use flow_type_sig::type_sig_utils::OwnSignature;
 use flow_type_sig::type_sig_utils::ReexportEdges;
 use flow_typing::merge;
 use flow_typing::type_inference;
-use flow_typing_builtins::builtins::Builtins;
 use flow_typing_context::Context;
 use flow_typing_context::ContextArena;
 use flow_typing_context::ContextStore;
@@ -257,14 +256,13 @@ fn load_lib_files<'cx>(
                     Rc::new(|_cx: &mut Context<'_>, _: &FlowImportSpecifier| {
                         ResolvedRequire::MissingModule
                     }),
-                    Rc::new(|_cx: &mut Context<'_>| Builtins::empty()),
                     flow_utils_concurrency::check_budget::CheckBudget::new(
                         options
                             .merge_timeout
                             .map(std::time::Duration::from_secs_f64),
                     ),
                 );
-                let mut cx = Context::new(ContextStore::new(vec![arena]), cx);
+                let mut cx = Context::new(ContextStore::new(arena, None), cx);
                 let file_keys_with_comments: Vec<(FileKey, &[flow_parser::ast::Comment<Loc>])> =
                     ordered_asts
                         .iter()
