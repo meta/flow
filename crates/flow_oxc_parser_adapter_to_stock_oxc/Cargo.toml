@@ -11,16 +11,16 @@ flow_oxc_ast_visit = { path = "../flow_oxc_ast_visit", features = ["serialize"] 
 flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"] }
 flow_oxc_str = { path = "../flow_oxc_str", features = ["schemars", "serialize"] }
 flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["serialize", "to_js_string"] }
-oxc_allocator = "0.164.0"
-oxc_ast = "0.164.0"
-oxc_ast_visit = "0.164.0"
-oxc_span = "0.164.0"
-oxc_str = "0.164.0"
-oxc_syntax = { version = "0.164.0", features = ["to_js_string"] }
+oxc_allocator = "0.165.1"
+oxc_ast = "0.165.1"
+oxc_ast_visit = "0.165.1"
+oxc_span = "0.165.1"
+oxc_str = "0.165.1"
+oxc_syntax = { version = "0.165.1", features = ["to_js_string"] }
 thiserror = "2.0.24"
 
 [dev-dependencies]
 flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }
 flow_oxc_parser = { path = "../flow_oxc_parser", features = ["mutate_tokens", "regular_expression"] }
-oxc = { version = "0.164.0", features = ["ast_visit", "codegen", "minifier", "semantic", "serialize", "transformer"] }
-oxc_semantic = "0.164.0"
+oxc = { version = "0.165.1", features = ["ast_visit", "codegen", "minifier", "semantic", "serialize", "transformer"] }
+oxc_semantic = "0.165.1"
