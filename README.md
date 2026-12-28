@@ -1,8 +1,6 @@
 # Flow
 <p align="center">
-  <a href="https://circleci.com/gh/meta/flow/tree/main">
-    <img src="https://circleci.com/gh/meta/flow/tree/main.svg?style=shield" alt="CircleCI" />
-  </a>
+  CircleCI
   <a href="https://twitter.com/flowtype">
    <img src="https://img.shields.io/twitter/follow/flowtype?style=shield&logo=twitter&color=blue" alt="Follow @flowtype" />
   </a>
