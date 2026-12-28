@@ -821,7 +821,10 @@ mod test {
     }
 
     #[test]
-    #[should_panic(expected = "Cannot shrink span past zero length")]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "Cannot shrink span past zero length")
+    )]
     fn test_shrink_past_start() {
         let span = Span::new(5, 10);
         let _ = span.shrink(5);
@@ -836,7 +839,10 @@ mod test {
     }
 
     #[test]
-    #[should_panic(expected = "Cannot move span past zero length")]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "Cannot move span past zero length")
+    )]
     fn test_move_past_start() {
         let span = Span::new(5, 10);
         let _ = span.move_left(6);
@@ -854,7 +860,10 @@ mod test {
     }
 
     #[test]
-    #[should_panic(expected = "Cannot move span past `u32::MAX` length")]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "Cannot move span past `u32::MAX` length")
+    )]
     fn test_move_past_end() {
         let span = Span::new(u32::MAX.saturating_sub(2), u32::MAX.saturating_sub(1));
         let _ = span.move_right(2);
