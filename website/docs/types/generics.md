@@ -300,7 +300,7 @@ identity('bar');
 ```
 
 :::info Legacy bound syntax
-The `extends` keyword for generic bounds is enabled by default as of Flow 0.302. Older code may use the legacy colon syntax (e.g. `<T: string>` instead of `<T extends string>`). See [Modernizing Legacy Syntax](../modernizing-legacy-syntax.md#toc-deprecated-syntax) for migration details.
+Flow rejects `<T: string>` with a parse error. Write `<T extends string>` instead (`extends` is enabled by default since Flow 0.302). See [Modernizing Legacy Flow Syntax](../modernizing-legacy-syntax.md#toc-deprecated-syntax).
 :::
 
 ### Parameterized generics {#toc-parameterized-generics}
@@ -420,7 +420,7 @@ type NotActuallyCovariant<out T> = (x: T) => void; // Error
 ```
 
 :::info Legacy sigil syntax
-The `out` and `in` variance keywords are enabled by default as of Flow 0.315. Older code may use the legacy `+` and `-` sigils (e.g. `<+T>` instead of `<out T>`, `<-T>` instead of `<in T>`); these are still recognized but deprecated. See [Modernizing Legacy Syntax](../modernizing-legacy-syntax.md#toc-deprecated-syntax) for migration details.
+Flow rejects the legacy `+` and `-` variance sigils with `[unsupported-syntax]`. Write `<out T>` instead of `<+T>` and `<in T>` instead of `<-T>`. The keywords are enabled by default since Flow 0.315. See [Modernizing Legacy Flow Syntax](../modernizing-legacy-syntax.md#toc-variance-modifiers).
 :::
 
 ## See Also {#toc-see-also}

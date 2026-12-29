@@ -1,20 +1,33 @@
 ---
 title: "Modernizing Legacy Flow Syntax"
 slug: /modernizing-legacy-syntax
-description: "Reference for migrating Flow's $-prefixed utility types and other legacy syntax forms to their modern equivalents — what's been removed, what's been deprecated, and what's discouraged."
+description: "Migrate legacy Flow casts, bounds, variance, object and function types, and utility types to modern syntax. Distinguish parse errors, checker errors, and discouraged forms."
 ---
 
-Flow's syntax has evolved substantially over time, with many forms converging on TypeScript-compatible spellings. Many `$`-prefixed utility types have been renamed, some have been removed entirely, and some legacy syntactic forms have modern keyword equivalents. This page is the canonical reference for what each legacy form should become.
+Use the modern spellings below when writing Flow. If older code fails to type-check, start with the diagnostic:
 
-The forms fall into three groups:
+- [Parse errors](#toc-deprecated-syntax) — rewrite the syntax before Flow can check the file.
+- [Checker errors](#toc-deprecated) — Flow recognizes the name or modifier but reports an error, not just a warning.
+- [Removed features](#toc-removed) — replace the old feature or utility. Some replacements require more than a rename.
+- [Discouraged forms](#toc-discouraged) — the checker still accepts these by default, but prefer the alternatives for new code.
 
-- [**Removed**](#toc-removed) — Flow no longer recognizes these and they must be rewritten.
-- [**Deprecated**](#toc-deprecated) — a modern equivalent exists, and the Flow team intends to remove the legacy form in the future. Migrate now — it is cheaper than migrating later.
-- [**Discouraged**](#toc-discouraged) — still recognized by the type checker, but new code should avoid the form.
+## Syntax rejected by the parser {#toc-deprecated-syntax}
+
+The `flow` binary reports `[ParseError]` for these forms. The standalone `flow-parser` package may still parse them for tools that migrate old code.
+
+| Legacy Flow | Modern Flow | Version notes |
+|---|---|---|
+| `(x: T)` cast | [`x as T`](./types/casting.md) | `as` enabled by default since 0.229 |
+| `<T: Bound>` | [`<T extends Bound>`](./types/generics.md#toc-adding-types-to-generics) | `extends` enabled by default since 0.302 |
+| `{\| a: number \|}` exact | [`{a: number}`](./types/objects.md#exact-and-inexact-object-types) | Exact by default since 0.202 |
+| `number => string` or `(number) => string` | Name the [function type parameter](./types/functions.md): `(value: number) => string` | Required since 0.341 |
+| `{[string]: number}` | Label the [indexer key](./types/objects.md#toc-objects-as-maps): `{[key: string]: number}` | Required since 0.341 |
+
+The removed [`%checks` predicate syntax](#toc-removed) also produces a parse error. Use a [type guard](./types/type-guards.md) instead.
 
 ## Removed {#toc-removed}
 
-Flow no longer recognizes these.
+These forms are no longer supported. The version column refers to the removal of the old form.
 
 | Legacy Flow | Modern rewrite | Removed in |
 |---|---|---|
@@ -32,13 +45,13 @@ Flow no longer recognizes these.
 | `$Shape<T>` | [`Partial<T>`](./types/utilities.md#toc-partial). **Not always semantically identical** — `$Shape` was permissive about depth in ways `Partial` is not, so migrate per call site rather than blindly renaming. | 0.206.0 |
 | `$Partial<T>` | [`Partial<T>`](./types/utilities.md#toc-partial). | 0.203.0 |
 
-## Deprecated {#toc-deprecated}
+## Deprecated forms that produce checker errors {#toc-deprecated}
 
-A modern equivalent exists. Some forms already error today; others still parse but are on a deprecation path.
+Flow reports `[deprecated-utility]` for the old utility names and `[unsupported-syntax]` for legacy variance modifiers. The versions below refer to the modern spellings.
 
 ### Utility types {#toc-deprecated-utilities}
 
-| Legacy Flow | Modern Flow | Enabled by default since |
+| Legacy Flow | Modern Flow | Replacement enabled by default since |
 |---|---|---|
 | `$Keys<T>` | [`keyof T`](./types/utilities.md#toc-keys) | 0.290 |
 | `$ReadOnly<T>` | [`Readonly<T>`](./types/utilities.md#toc-readonly) | 0.290 |
@@ -48,19 +61,18 @@ A modern equivalent exists. Some forms already error today; others still parse b
 | `$Values<T>` | [`Values<T>`](./types/utilities.md#toc-values) (renamed within Flow's own utilities) | 0.290 |
 | `mixed` | [`unknown`](./types/unknown.md) | 0.290 |
 
-### Non-utility syntax forms {#toc-deprecated-syntax}
+### Variance modifiers {#toc-variance-modifiers}
 
-| Legacy Flow | Modern Flow | Enabled by default since |
+Use property modifiers for fields and type parameter modifiers for generics. This does not affect `+readonly` or `-readonly` in [mapped types](./types/mapped-types.md#toc-signed-readonly).
+
+| Legacy Flow | Modern Flow | Replacement enabled by default since |
 |---|---|---|
-| `(x: T)` cast | [`x as T`](./types/casting.md) | 0.229 |
-| `<T: Bound>` | [`<T extends Bound>`](./types/generics.md#toc-generic-types-act-as-bounds) | 0.302 |
-| `{\| a: number \|}` exact | [`{a: number}` (exact is the default)](./types/objects.md#exact-and-inexact-object-types) | 0.202 |
 | `+foo` / `-foo` property variance sigils | [`readonly foo`](./types/objects.md#read-only-object-properties) / `writeonly foo` keywords (`writeonly` is Flow-specific) | 0.315 |
 | `+T` / `-T` type parameter variance sigils | [`out T` / `in T` keywords](./types/generics.md#toc-variance-sigils) | 0.315 |
 
 ## Discouraged {#toc-discouraged}
 
-The form is still recognized by the type checker and does not error, but new code should avoid it.
+Flow accepts these forms by default, but prefer the alternatives in new code.
 
 | Form | Recommended approach |
 |---|---|

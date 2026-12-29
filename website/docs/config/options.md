@@ -677,16 +677,17 @@ returns `T | undefined` instead of `T`:
 
 ```js
 declare const arr: Array<string>;
+declare const someIndex: number;
 const x = arr[0]; // string | undefined
 const y = arr[someIndex]; // string | undefined
 ```
 
 **Objects with indexers** — accessing properties on dictionary objects (objects
-with an indexer like `{[string]: T}`) returns `T | undefined` instead of `T`, for
+with an indexer like `{[key: string]: T}`) returns `T | undefined` instead of `T`, for
 both bracket and dot access on keys not explicitly present in the type:
 
 ```js
-declare const dict: {[string]: number};
+declare const dict: {[key: string]: number};
 const a = dict["key"]; // number | undefined
 const b = dict.key; // number | undefined
 ```

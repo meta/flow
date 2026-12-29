@@ -82,7 +82,7 @@ an indexer:
 ```js flow-check
 type MappedTypeFromKeys<Keys extends string> = {[key in Keys]: number};
 type MappedFooAndBarWithIndexer = MappedTypeFromKeys<'foo' | 'bar' | string>;
-// = {foo: number, bar: number, [string]: number}
+// = {foo: number, bar: number, [key: string]: number}
 ```
 
 A source can also contain [unique symbols](./primitives.md#toc-unique-symbols). Each becomes a [symbol-keyed property](./objects.md#toc-symbol-keyed-properties) in the result. Mapped types over `keyof` likewise preserve the source's symbol keys:

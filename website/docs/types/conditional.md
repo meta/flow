@@ -141,12 +141,12 @@ type B = ElementIfNumeric<Array<string>>; // string violates the bound, so evalu
 1 as B; // ERROR: number is not false
 ```
 
-It also supplies a default. When an `infer` variable is underconstrained, because the matched type never determines it, the variable falls back to its bound rather than to `mixed`:
+It also supplies a default. When an `infer` variable is underconstrained, because the matched type never determines it, the variable falls back to its bound rather than to `unknown`:
 
 ```js flow-check
-// Without a bound, an underconstrained infer defaults to mixed:
+// Without a bound, an underconstrained infer defaults to unknown:
 type Unbounded<T> = T extends null | [infer X] ? X : number;
-type R1 = Unbounded<null>; // X is never matched, so evaluates to mixed
+type R1 = Unbounded<null>; // X is never matched, so evaluates to unknown
 1 as R1; // OK
 
 // With a bound, it defaults to that bound instead:

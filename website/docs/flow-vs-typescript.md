@@ -1657,6 +1657,10 @@ This table maps legacy Flow forms to their modern Flow replacements. Some rows a
 | `$ReadOnly<T>` | `Readonly<T>` |
 | `$NonMaybeType<T>` | `NonNullable<T>` |
 | `$ReadOnlyArray<T>` | `ReadonlyArray<T>` |
+| `$ReadOnlyMap<K, V>` / `$ReadOnlySet<T>` | `ReadonlyMap<K, V>` / `ReadonlySet<T>` |
+| `$Values<T>` | `Values<T>` (TypeScript: `T[keyof T]`) |
+| `(number) => string` | `(value: number) => string` |
+| `{[string]: number}` | `{[key: string]: number}` |
 | `<T: Bound>` | `<T extends Bound>` |
 | `(x: T)` cast | `x as T` |
 | `{\| a: number \|}` exact | `{a: number}` (exact is the default) |

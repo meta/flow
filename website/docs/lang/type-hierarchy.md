@@ -59,13 +59,13 @@ some-tuple --> inexact-empty-tuple
 some-array["Array&lt;string>"] --> roarray-unknown
 
 any-func["Function:
-  (...ReadonlyArray&lt;empty>) => unknown"]
+  (...args: ReadonlyArray&lt;empty>) => unknown"]
 any-func --> empty-interface
-some-func["(number) => boolean"] --> any-func
-some-func2["(string) => string"] --> any-func
+some-func["(n: number) => boolean"] --> any-func
+some-func2["(s: string) => string"] --> any-func
 
 inter["Intersection:
-  (number => boolean) & (string => string)"]
+  ((n: number) => boolean) & ((s: string) => string)"]
 inter --> some-func
 inter --> some-func2
 

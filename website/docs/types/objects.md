@@ -120,7 +120,7 @@ function func(o: Obj) {
 ```
 
 :::info Legacy sigil syntax
-The `readonly` and `writeonly` keywords are enabled by default as of Flow 0.315. Older code may use the legacy `+` and `-` sigils (e.g. `{+foo: string}` instead of `{readonly foo: string}`, `{-foo: string}` instead of `{writeonly foo: string}`); these are still recognized but deprecated. See [Modernizing Legacy Syntax](../modernizing-legacy-syntax.md#toc-deprecated-syntax) for migration details.
+Flow rejects the legacy `+` and `-` property sigils with `[unsupported-syntax]`. Write `{readonly foo: string}` instead of `{+foo: string}` and `{writeonly foo: string}` instead of `{-foo: string}`. The keywords are enabled by default since Flow 0.315. See [Modernizing Legacy Flow Syntax](../modernizing-legacy-syntax.md#toc-variance-modifiers).
 :::
 
 

@@ -128,27 +128,26 @@ Flow supports easily declaring third-party modules in the
 the module specifier `foo/bar/baz`, Flow will look into `@flowtyped/foo/bar/baz.js.flow` and
 `@flowtyped/foo/bar/baz/index.js.flow`.
 
-For example, if you want to declare the types for `react`, you can do:
+For example, suppose the package `text-tools` exports a `format` function that accepts a callback. Declare the function and its callback type in the same file:
 
-**@flowtyped/react.js.flow**
+**@flowtyped/text-tools.js.flow**
 ```js
-export type SetStateFunction<S> = ((S => S) | S) => void;
-declare export function useState<S>(initial: S): [S, SetStateFunction<S>];
-
-// Other stuff...
+// @flow
+export type Formatter = (value: string) => string;
+declare export function format(text: string, fn: Formatter): string;
 ```
 
-which will allow you to import these functions and types from `react`:
+Import the function and type from the package name:
 
-**foo/bar/baz/my-product-code.jsx**
+**src/message.js**
 ```js
-import * as React from 'react';
+// @flow
+import {format} from 'text-tools';
+import type {Formatter} from 'text-tools';
 
-function MyComponent({onSelect}: {onSelect: React.SetStateFunction<string>}) {
-  const [a, setA] = React.useState(new Set<string>());
-  return <div />;
-}
-// Other stuff...
+const shout: Formatter = text => text.toUpperCase();
+const message: string = format('hello', shout); // OK
+format(42, shout); // ERROR: expected a string
 ```
 
 If you want to declare the types for a scoped package like `@my-company/library-a`, you can do

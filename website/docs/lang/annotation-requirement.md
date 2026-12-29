@@ -101,7 +101,7 @@ const arrPlusOne = arr.find(x => x % 2 === 1);
 ```
 Flow infers that the type of `arr` is `Array<number>`. Combining this with the builtin
 information for `Array.find`, Flow can determine that the type of `x => x % 2 === 1`
-needs to be `number => unknown`. This type acts as a *hint* for Flow and provides enough
+needs to be `(value: number) => unknown`. This type acts as a *hint* for Flow and provides enough
 information to determine the type of `x` as `number`.
 
 A surrounding type annotation can also help Flow infer a function parameter's type. For example:
@@ -191,8 +191,7 @@ component Example() {
   return null;
 }
 ```
-Flow here infers that the type of `set` is `Set<number>`, and that `num` and `setNum`
-are `number` and `(number) => void`, respectively.
+Flow infers `Set<number>` for `set` and `number` for `num`. The setter `setNum` accepts either a number or an updater function of type `(previous: number) => number`.
 
 ### Computing a Solution
 
@@ -218,7 +217,7 @@ This final constraint allows us to compute `U` as a `number` too.
 The new signature of `map` after replacing the generic parts with the above solution
 is
 ```js
-(f: (number) => number, array: ReadonlyArray<number>) => Array<number>
+(f: (value: number) => number, array: ReadonlyArray<number>) => Array<number>
 ```
 It is easy to see that the call would be successfully checked.
 
@@ -246,7 +245,7 @@ local to the call, so Flow will not attempt to look ahead in later statements
 to determine this.
 
 In the absence of information, Flow would be at liberty to infer *any* type
-as `T`: `any`, `mixed`, `empty`, etc.
+as `T`: `any`, `unknown`, `empty`, etc.
 This kind of decision is undesirable, as it can lead to surprising results.
 For example, if we silently decided on `Set<empty>` then the call to `set.add("abc")` would
 fail with an incompatibility between `string` and `empty`, without a clear indication
@@ -306,9 +305,7 @@ component Example() {
   return null;
 }
 ```
-Passing the string `""` to the call to `useState` makes Flow infer `string` as the type
-of the state. So `setStr` will also expect a `string` as input when called later on,
-and therefore passing a `?string` will be an error.
+The initial value `""` makes Flow infer `string` for the state. `setStr` accepts a string or a function that maps the previous string to a new one. A `?string` might be `null` or `undefined`, so the call fails.
 
 Again, to fix this error it suffices to annotate the expected "wider" type of state
 when calling `useState`:

@@ -382,7 +382,7 @@ function updateLayout<T extends Layout>(
   setLayout: (value: T) => void,
 ): void {
   if (layout.kind === 'row') {
-    // `layout` is narrowed to `Row`, but `setLayout` is still `(T) => void`
+    // `layout` is narrowed to `Row`, but `setLayout` is still `(value: T) => void`
     setLayout({kind: 'row', cols: 3}); // ERROR
   }
 }
