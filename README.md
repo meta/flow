@@ -78,7 +78,7 @@ Flow is written in Rust. GitHub CI builds Flow from the Cargo workspace at the r
 4. Build an optimized `flow` binary:
 
     ```sh
-    RUSTC_BOOTSTRAP=1 cargo +1.100.0 build --release --bin flow_cli
+    RUSTC_BOOTSTRAP=1 cargo +1.100.0 build --release -p flow_cli_support --bin flow_cli
     ```
 
 5. Build `flow.js` (optional):

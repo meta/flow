@@ -105,12 +105,14 @@ jobs:
       run: cargo build
     - name: Test Rust port
       run: cargo test
+    - name: Test oxlint crates
+      run: cargo test -p flow_oxc_linter -p flow_oxlint
     - name: Build Rust port binary
       env:
         CARGO_PROFILE_RELEASE_STRIP: 'true'
         CARGO_PROFILE_RELEASE_LTO: fat
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
-      run: cargo build --release --bin flow_cli
+      run: cargo build --release -p flow_cli_support --bin flow_cli
     - name: Create artifacts
       run: |-
         mkdir -p bin/rust-port-linux dist/flow
@@ -153,7 +155,7 @@ jobs:
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
         # jemalloc fixes its page size at build time; 64 KiB pages also run on 4 and 16 KiB kernels.
         JEMALLOC_SYS_WITH_LG_PAGE: '16'
-      run: cargo build --release --bin flow_cli
+      run: cargo build --release -p flow_cli_support --bin flow_cli
     - name: Create artifacts
       run: |-
         mkdir -p bin/rust-port-linux-arm64 dist/flow
@@ -198,7 +200,7 @@ jobs:
         CARGO_PROFILE_RELEASE_STRIP: 'true'
         CARGO_PROFILE_RELEASE_LTO: fat
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
-      run: cargo build --release --bin flow_cli
+      run: cargo build --release -p flow_cli_support --bin flow_cli
     - name: Create artifacts
       run: |-
         mkdir -p bin/rust-port-macos-arm64 dist/flow
@@ -240,7 +242,7 @@ jobs:
         CARGO_PROFILE_RELEASE_STRIP: 'true'
         CARGO_PROFILE_RELEASE_LTO: fat
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
-      run: cargo build --release --bin flow_cli
+      run: cargo build --release -p flow_cli_support --bin flow_cli
     - name: Create artifacts
       run: |-
         New-Item -ItemType Directory -Force bin\rust-port-win64
