@@ -4841,7 +4841,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         };
 
         match (property_matches, lookup) {
-            (true, Some(lookup)) => {
+            (true, Some(lookup)) if self.computed_keys_are_const_like(&lookup) => {
                 let assigned_val_for_heap = assigned_val.dupe();
                 self.map_val_with_lookup(
                     &lookup,
@@ -4857,6 +4857,29 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             }
             _ => {}
         }
+    }
+
+    /// Whether every computed key in `lookup` is a variable whose reads all see the same write,
+    /// so the key cannot change between a write to the member and a later read of it.
+    fn computed_keys_are_const_like(&self, lookup: &Lookup) -> bool {
+        lookup.projections.iter().all(|proj| match proj {
+            Proj::Elem(key) => {
+                key.projections.is_empty()
+                    && self
+                        .env_read_opt(&key.base)
+                        .and_then(|val| val.def_loc.dupe())
+                        .is_some_and(|loc| {
+                            !invalidation_api::should_invalidate(
+                                true,
+                                &mut self.invalidation_caches.borrow_mut(),
+                                self.prepass_info,
+                                self.prepass_values,
+                                loc,
+                            )
+                        })
+            }
+            Proj::Prop(_) | Proj::PrivateField(_) => true,
+        })
     }
 
     // This method is called after assigning a member expression but _before_ the refinement for
