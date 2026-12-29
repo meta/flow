@@ -109,6 +109,12 @@ pub mod schema {
         }
     }
 
+    impl From<bool> for Schema {
+        fn from(value: bool) -> Self {
+            Self::Bool(value)
+        }
+    }
+
     #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
     pub struct RootSchema {
         pub schema: SchemaObject,

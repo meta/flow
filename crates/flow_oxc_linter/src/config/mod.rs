@@ -1,0 +1,229 @@
+// @lint-ignore-every LICENSELINT
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use rustc_hash::FxHashSet;
+
+mod categories;
+mod config_builder;
+mod config_store;
+mod env;
+mod external_plugins;
+mod globals;
+mod ignore_matcher;
+mod overrides;
+mod oxlintrc;
+pub mod plugins;
+mod rules;
+mod settings;
+pub use config_builder::ConfigBuilderError;
+pub use config_builder::ConfigStoreBuilder;
+pub use config_store::Config;
+pub use config_store::ConfigStore;
+pub use config_store::ResolvedLinterState;
+pub use env::OxlintEnv;
+pub use flow_oxc_config::GlobSet;
+pub use globals::GlobalValue;
+pub use globals::OxlintGlobals;
+pub use ignore_matcher::LintIgnoreMatcher;
+pub use overrides::OxlintOverrides;
+pub use oxlintrc::OxlintOptions;
+pub use oxlintrc::Oxlintrc;
+pub use plugins::LintPlugins;
+pub use rules::ESLintRule;
+pub use rules::OxlintRules;
+pub use rules::RuleConfig;
+pub use rules::normalize_rule_name;
+pub use settings::OxlintSettings;
+pub use settings::ReactVersion;
+pub use settings::jsdoc::JSDocPluginSettings;
+
+use crate::config::external_plugins::ExternalPluginEntry;
+
+#[derive(Debug, Default)]
+pub struct ConfigFileMetadata {
+    schema: Option<String>,
+    ignore_patterns: Vec<String>,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct LintConfig {
+    pub(crate) plugins: LintPlugins,
+    /// External JS plugin declarations.
+    pub(crate) external_plugins: Option<Arc<FxHashSet<ExternalPluginEntry>>>,
+    pub(crate) settings: OxlintSettings,
+    /// Environments enable and disable collections of global variables.
+    pub(crate) env: OxlintEnv,
+    /// Enabled or disabled specific global variables.
+    pub(crate) globals: OxlintGlobals,
+    /// Absolute path to the configuration file (may be `None` if there is no file).
+    pub(crate) path: Option<PathBuf>,
+    /// Options for the linter.
+    pub(crate) options: OxlintOptions,
+    /// File-level metadata shared across per-file override results.
+    pub(crate) metadata: Arc<ConfigFileMetadata>,
+}
+
+impl From<Oxlintrc> for LintConfig {
+    fn from(config: Oxlintrc) -> Self {
+        let Oxlintrc {
+            schema,
+            plugins,
+            external_plugins,
+            categories: _,
+            rules: _,
+            settings,
+            env,
+            globals,
+            overrides: _,
+            options,
+            path,
+            ignore_patterns,
+            extends: _,
+            extends_configs: _,
+        } = config;
+        Self {
+            plugins: plugins.unwrap_or_default(),
+            external_plugins: external_plugins.map(Arc::new),
+            settings,
+            env,
+            globals,
+            path: Some(path),
+            options,
+            metadata: Arc::new(ConfigFileMetadata {
+                schema,
+                ignore_patterns,
+            }),
+        }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use std::env;
+
+    use flow_oxc_str::CompactStr;
+    use rustc_hash::FxHashMap;
+    use serde::Deserialize;
+
+    use super::Oxlintrc;
+    use crate::ExternalPluginStore;
+    use crate::rules::RULES;
+
+    #[test]
+    #[cfg(feature = "upstream_fixtures")]
+    fn test_from_file() {
+        let fixture_path = env::current_dir()
+            .unwrap()
+            .join("fixtures/eslint_config.json");
+        let config = Oxlintrc::from_file(&fixture_path).unwrap();
+        assert!(!config.rules.is_empty());
+        assert!(config.path.ends_with("fixtures/eslint_config.json"));
+    }
+
+    #[test]
+    fn test_deserialize() {
+        let config = Oxlintrc::deserialize(&serde_json::json!({
+            "rules": {
+                "no-console": "off",
+                "no-debugger": 2,
+                "no-bitwise": [
+                    "error",
+                    { "allow": ["~"] }
+                ],
+                "eqeqeq": [
+                    "error",
+                    "always", { "null": "ignore" }, "foo"
+                ],
+                "@typescript-eslint/ban-types": "error",
+                "jsx-a11y/alt-text": "warn",
+                "@next/next/noop": [1]
+            },
+            "settings": {
+                "jsx-a11y": {
+                    "polymorphicPropName": "role",
+                    "components": {
+                        "Link": "Anchor",
+                        "Link2": "Anchor2"
+                    }
+                },
+            },
+            "env": { "browser": true, },
+            "globals": { "foo": "readonly", }
+        }));
+        assert!(config.is_ok());
+
+        let Oxlintrc {
+            rules,
+            settings,
+            env,
+            globals,
+            ..
+        } = config.unwrap();
+        assert!(!rules.is_empty());
+        assert_eq!(
+            settings
+                .jsx_a11y
+                .polymorphic_prop_name
+                .as_ref()
+                .map(CompactStr::as_str),
+            Some("role")
+        );
+        assert_eq!(env.iter().count(), 1);
+        assert!(globals.is_enabled("foo"));
+        assert_eq!(globals.get("foo"), Some(&super::GlobalValue::Readonly));
+    }
+
+    #[test]
+    fn test_deserialize_globals() {
+        let config = Oxlintrc::deserialize(&serde_json::json!({
+            "globals": {
+                "foo": "readable",
+                "bar": "writeable",
+                "baz": "off",
+                "qux": true,
+                "quux": false,
+                "corge": "readonly",
+                "grault": "writable"
+            }
+        }));
+        assert!(config.is_ok());
+
+        let Oxlintrc { globals, .. } = config.unwrap();
+        assert!(globals.is_enabled("foo"));
+        assert!(globals.is_enabled("bar"));
+        // Ensure they map to the correct variants
+        assert_eq!(globals.get("foo"), Some(&super::GlobalValue::Readonly));
+        assert_eq!(globals.get("bar"), Some(&super::GlobalValue::Writable));
+        assert_eq!(globals.get("baz"), Some(&super::GlobalValue::Off));
+        assert_eq!(globals.get("qux"), Some(&super::GlobalValue::Writable));
+        assert_eq!(globals.get("quux"), Some(&super::GlobalValue::Readonly));
+        assert_eq!(globals.get("corge"), Some(&super::GlobalValue::Readonly));
+        assert_eq!(globals.get("grault"), Some(&super::GlobalValue::Writable));
+    }
+
+    #[test]
+    #[cfg(feature = "upstream_fixtures")]
+    fn test_vitest_rule_replace() {
+        let fixture_path: std::path::PathBuf = env::current_dir()
+            .unwrap()
+            .join("fixtures/eslint_config_vitest_replace.json");
+        let config = Oxlintrc::from_file(&fixture_path).unwrap();
+        let mut set = FxHashMap::default();
+        let mut external_rules_for_override = FxHashMap::default();
+        let mut external_linter_store = ExternalPluginStore::default();
+        config
+            .rules
+            .override_rules(
+                &mut set,
+                &mut external_rules_for_override,
+                &RULES,
+                &mut external_linter_store,
+            )
+            .unwrap();
+
+        let (rule, _) = set.into_iter().next().unwrap();
+        assert_eq!(rule.name(), "valid-expect");
+        assert_eq!(rule.plugin_name(), "vitest");
+    }
+}

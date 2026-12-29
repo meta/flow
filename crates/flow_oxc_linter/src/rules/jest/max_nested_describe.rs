@@ -1,0 +1,261 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_macros::declare_oxc_lint;
+
+use crate::context::LintContext;
+use crate::rule::DefaultRuleConfig;
+use crate::rule::Rule;
+use crate::rules::shared::max_nested_describe::DOCUMENTATION;
+use crate::rules::shared::max_nested_describe::MaxNestedDescribeConfig;
+
+#[derive(Debug, Default, Clone)]
+pub struct MaxNestedDescribe(Box<MaxNestedDescribeConfig>);
+
+declare_oxc_lint!(
+    MaxNestedDescribe,
+    jest,
+    style,
+    config = MaxNestedDescribeConfig,
+    docs = DOCUMENTATION,
+    version = "0.4.4",
+);
+
+impl Rule for MaxNestedDescribe {
+    fn from_configuration(value: serde_json::Value) -> Result<Self, serde_json::error::Error> {
+        let config = DefaultRuleConfig::<MaxNestedDescribeConfig>::from_value(value)?;
+        Ok(Self(Box::new(config.into_inner())))
+    }
+
+    fn run_once(&self, ctx: &LintContext) {
+        self.0.run_once(ctx);
+    }
+}
+
+#[test]
+fn test() {
+    use crate::tester::Tester;
+
+    let pass = vec![
+        (
+            "
+                describe('foo', function() {
+                    describe('bar', function () {
+                        describe('baz', function () {
+                            describe('qux', function () {
+                                describe('qux', function () {
+                                    it('should get something', () => {
+                                        expect(getSomething()).toBe('Something');
+                                    });
+                                })
+                            })
+                        })
+                    })
+                });
+            ",
+            None,
+        ),
+        (
+            "
+                describe('foo', function() {
+                    describe('bar', function () {
+                        describe('baz', function () {
+                            describe('qux', function () {
+                                describe('qux', function () {
+                                    it('should get something', () => {
+                                        expect(getSomething()).toBe('Something');
+                                    });
+                                });
+
+                                fdescribe('qux', () => {
+                                    it('something', async () => {
+                                        expect('something').toBe('something');
+                                    });
+                                });
+                            })
+                        })
+                    })
+                });
+            ",
+            None,
+        ),
+        (
+            "
+                describe('foo', () => {
+                    describe('bar', () => {
+                        it('hello', async () => {
+                            expect('hello').toBe('hello');
+                        });
+                    });
+                });
+
+                xdescribe('foo', function() {
+                    describe('bar', function() {
+                        it('something', async () => {
+                            expect('something').toBe('something');
+                        });
+                    });
+                });
+            ",
+            None,
+        ),
+        (
+            "
+                describe('foo', () => {
+                    describe.only('bar', () => {
+                        describe.skip('baz', () => {
+                            it('something', async () => {
+                                expect('something').toBe('something');
+                            });
+                        });
+                    });
+                });
+            ",
+            Some(serde_json::json!([{ "max": 3 }])),
+        ),
+        (
+            "
+                it('something', async () => {
+                    expect('something').toBe('something');
+                });
+            ",
+            Some(serde_json::json!([{ "max": 0 }])),
+        ),
+        (
+            "
+                describe('foo', () => {
+                    describe.each(['hello', 'world'])(\"%s\", (a) => {});
+                });
+            ",
+            None,
+        ),
+        (
+            "
+                describe('foo', () => {
+                    describe.each`
+                    foo  | bar
+                    ${'1'} | ${'2'}
+                    `('$foo $bar', ({ foo, bar }) => {});
+                });
+            ",
+            None,
+        ),
+    ];
+
+    let fail = vec![
+        (
+            "
+                describe('foo', function() {
+                    describe('bar', function () {
+                        describe('baz', function () {
+                            describe('qux', function () {
+                                describe('quxx', function () {
+                                    describe('over limit', function () {
+                                        it('should get something', () => {
+                                            expect(getSomething()).toBe('Something');
+                                        });
+                                    });
+                                });
+                            });
+                        });
+                    });
+                });
+            ",
+            None,
+        ),
+        (
+            "
+                describe('foo', () => {
+                    describe('bar', () => {
+                        describe('baz', () => {
+                            describe('baz1', () => {
+                                describe('baz2', () => {
+                                    describe('baz3', () => {
+                                        it('should get something', () => {
+                                            expect(getSomething()).toBe('Something');
+                                        });
+                                    });
+
+                                    describe('baz4', () => {
+                                        it('should get something', () => {
+                                            expect(getSomething()).toBe('Something');
+                                        });
+                                    });
+                                });
+                            });
+                        });
+
+                        describe('qux', function () {
+                            it('should get something', () => {
+                                expect(getSomething()).toBe('Something');
+                            });
+                        });
+                    })
+                });
+            ",
+            None,
+        ),
+        (
+            "
+                fdescribe('foo', () => {
+                    describe.only('bar', () => {
+                        describe.skip('baz', () => {
+                            it('should get something', () => {
+                                expect(getSomething()).toBe('Something');
+                            });
+                        });
+
+                        describe('baz', () => {
+                            it('should get something', () => {
+                                expect(getSomething()).toBe('Something');
+                            });
+                        });
+                    });
+                });
+
+                xdescribe('qux', () => {
+                    it('should get something', () => {
+                        expect(getSomething()).toBe('Something');
+                    });
+                });
+            ",
+            Some(serde_json::json!([{ "max": 2 }])),
+        ),
+        (
+            "
+                describe('qux', () => {
+                    it('should get something', () => {
+                        expect(getSomething()).toBe('Something');
+                    });
+                });
+            ",
+            Some(serde_json::json!([{ "max": 0 }])),
+        ),
+        (
+            "
+                describe('foo', () => {
+                    describe.each(['hello', 'world'])(\"%s\", (a) => {});
+                });
+            ",
+            Some(serde_json::json!([{ "max": 1 }])),
+        ),
+        (
+            "
+                describe('foo', () => {
+                    describe.each`
+                    foo  | bar
+                    ${'1'} | ${'2'}
+                    `('$foo $bar', ({ foo, bar }) => {});
+                });
+            ",
+            Some(serde_json::json!([{ "max": 1 }])),
+        ),
+    ];
+
+    Tester::new(
+        MaxNestedDescribe::NAME,
+        MaxNestedDescribe::PLUGIN,
+        pass,
+        fail,
+    )
+    .with_jest_plugin(true)
+    .test_and_snapshot();
+}

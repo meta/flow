@@ -1,0 +1,185 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_ast::AstKind;
+use flow_oxc_ast::ast::Expression;
+use flow_oxc_ast::ast::JSXAttributeItem;
+use flow_oxc_ast::ast::JSXAttributeValue;
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_macros::declare_oxc_lint;
+use flow_oxc_span::Span;
+
+use crate::AstNode;
+use crate::context::LintContext;
+use crate::rule::Rule;
+use crate::utils::get_element_type;
+use crate::utils::get_prop_value;
+use crate::utils::has_jsx_prop_ignore_case;
+use crate::vendored::language_tags::LanguageTag;
+
+fn lang_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("`lang` attribute must have a valid value.")
+        .with_help("Set a valid value for `lang` attribute.")
+        .with_label(span)
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct Lang;
+
+declare_oxc_lint!(
+    /// ### What it does
+    ///
+    /// The lang prop on the `<html>` element must be a valid IETF BCP 47 language tag.
+    ///
+    /// ### Why is this bad?
+    ///
+    /// If the language of a webpage is not specified as valid,
+    /// the screen reader assumes the default language set by the user.
+    /// Language settings become an issue for users who speak multiple languages
+    /// and access website in more than one language.
+    ///
+    /// ### Examples
+    ///
+    /// Examples of **incorrect** code for this rule:
+    /// ```jsx
+    /// <html lang="foo">
+    /// ```
+    ///
+    /// A missing `lang` attribute is reported by `jsx-a11y/html-has-lang`.
+    ///
+    /// Examples of **correct** code for this rule:
+    /// ```jsx
+    /// <html lang="en">
+    /// <html lang="en-US">
+    /// ```
+    ///
+    /// ### Resources
+    /// - [eslint-plugin-jsx-a11y/lang](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/blob/v6.9.0/docs/rules/lang.md)
+    /// - [IANA Language Subtag Registry](https://www.iana.org/assignments/language-subtag-registry/language-subtag-registry)
+    Lang,
+    jsx_a11y,
+    correctness,
+    version = "0.1.1",
+    short_description =
+        "The lang prop on the `<html>` element must be a valid IETF BCP 47 language tag.",
+);
+
+impl Rule for Lang {
+    fn run<'a>(&self, node: &AstNode<'a>, ctx: &LintContext<'a>) {
+        let AstKind::JSXOpeningElement(jsx_el) = node.kind() else {
+            return;
+        };
+
+        let element_type = get_element_type(ctx, jsx_el);
+
+        if element_type != "html" {
+            return;
+        }
+
+        if let Some(lang_prop) = has_jsx_prop_ignore_case(jsx_el, "lang")
+            && !is_valid_lang_prop(lang_prop)
+            && let JSXAttributeItem::Attribute(attr) = lang_prop
+        {
+            ctx.diagnostic(lang_diagnostic(attr.span));
+        }
+    }
+}
+
+fn is_valid_lang_prop(item: &JSXAttributeItem) -> bool {
+    match get_prop_value(item) {
+        Some(JSXAttributeValue::ExpressionContainer(container)) => {
+            let Some(expression) = container.expression.as_expression() else {
+                return true;
+            };
+            match expression.get_inner_expression() {
+                Expression::StringLiteral(literal) => {
+                    literal.value.as_str().is_some_and(is_valid_language_tag)
+                }
+                Expression::TemplateLiteral(template) => template
+                    .single_quasi()
+                    .is_none_or(|value| value.as_str().is_some_and(is_valid_language_tag)),
+                _ => !expression.is_undefined(),
+            }
+        }
+        Some(JSXAttributeValue::StringLiteral(literal)) => {
+            literal.value.as_str().is_some_and(is_valid_language_tag)
+        }
+        _ => true,
+    }
+}
+
+fn is_valid_language_tag(value: &str) -> bool {
+    LanguageTag::parse(value)
+        .as_ref()
+        .is_ok_and(LanguageTag::is_valid)
+}
+
+#[test]
+fn test() {
+    use crate::tester::Tester;
+
+    fn settings() -> serde_json::Value {
+        serde_json::json!({
+            "settings": { "jsx-a11y": {
+                "polymorphicPropName": "as",
+                "components": {
+                    "Foo": "html",
+                }
+            } }
+        })
+    }
+
+    let pass = vec![
+        ("<div />;", None, None),
+        ("<div foo='bar' />;", None, None),
+        ("<div lang='foo' />;", None, None),
+        ("<html lang='en' />", None, None),
+        ("<html lang='en-US' />", None, None),
+        ("<html lang='zh-Hans' />", None, None),
+        ("<html lang='zh-Hant-HK' />", None, None),
+        ("<html lang='zh-yue-Hant' />", None, None),
+        ("<html lang='ja-Latn' />", None, None),
+        ("<html lang={foo} />", None, None),
+        ("<html />", None, None),
+        ("<html><body /></html>", None, None),
+        ("<HTML lang='foo' />", None, None),
+        ("<Foo lang={undefined} />", None, None),
+        ("<Foo lang='en' />", None, Some(settings())),
+        ("<Box as='html' lang='en'  />", None, Some(settings())),
+        (r#"<html lang={"en"} />"#, None, None),
+        (r#"<html lang={"en-US"} />"#, None, None),
+        (r"<html lang={`zh-Hans`} />", None, None),
+        (r"<html lang={`\u0065n`} />", None, None),
+        (r#"<html lang={("en" as const)} />"#, None, None),
+        (r"<html lang={language} />", None, None),
+        (r"<html lang={`${language}`} />", None, None),
+        (r#"<div lang={"foo"} />"#, None, None),
+        (r#"<Foo lang={"en"} />"#, None, Some(settings())),
+        (
+            r#"<Box as="html" lang={`en-US`} />"#,
+            None,
+            Some(settings()),
+        ),
+    ];
+
+    let fail = vec![
+        ("<html lang='foo' />", None, None),
+        ("<html lang='n'></html>", None, None),
+        ("<html lang='zz-LL' />", None, None),
+        ("<html lang={undefined} />", None, None),
+        ("<Foo lang={undefined} />", None, Some(settings())),
+        ("<Box as='html' lang='foo' />", None, Some(settings())),
+        (r#"<html lang={"foo"} />"#, None, None),
+        (r#"<html lang={""} />"#, None, None),
+        (r#"<html lang={"zz-LL"} />"#, None, None),
+        (r"<html lang={``} />", None, None),
+        (r"<html lang={`foo`} />", None, None),
+        (r"<html lang={`\u0066oo`} />", None, None),
+        (r#"<html lang={("foo" as const)} />"#, None, None),
+        (r"<html lang={`zz-LL`} />", None, None),
+        (r#"<Foo lang={"foo"} />"#, None, Some(settings())),
+        (r#"<Box as="html" lang={`foo`} />"#, None, Some(settings())),
+        (r#"<html lang={"\uD800"} />"#, None, None),
+        (r"<html lang={`\uD800`} />", None, None),
+    ];
+
+    Tester::new(Lang::NAME, Lang::PLUGIN, pass, fail).test_and_snapshot();
+}

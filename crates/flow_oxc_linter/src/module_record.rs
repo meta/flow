@@ -1,0 +1,736 @@
+// @lint-ignore-every LICENSELINT
+//! [ECMAScript Module Record](https://tc39.es/ecma262/#sec-abstract-module-records)
+
+use std::fmt;
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::OnceLock;
+use std::sync::RwLock;
+use std::sync::RwLockReadGuard;
+use std::sync::RwLockWriteGuard;
+use std::sync::Weak;
+use std::sync::atomic::Ordering;
+
+use flow_oxc_semantic::Semantic;
+use flow_oxc_span::Span;
+use flow_oxc_str::CompactStr;
+pub use flow_oxc_syntax::module_record::RequestedModule;
+use rustc_hash::FxHashMap;
+use rustc_hash::FxHashSet;
+
+use crate::module_graph_scc::ImportGraphGroup;
+
+type SortedLoadedModules = Arc<[(CompactStr, Weak<ModuleRecord>)]>;
+
+/// A file's position in its linked group's component table.
+#[derive(Debug)]
+struct ImportGraphSlot {
+    group: Arc<ImportGraphGroup>,
+    index: usize,
+}
+
+/// A file's strongly connected component in the import graph.
+#[derive(Debug, Clone, Copy)]
+pub struct ImportGraphComponent<'a> {
+    group: &'a ImportGraphGroup,
+    id: usize,
+    cyclic: bool,
+}
+
+impl ImportGraphComponent<'_> {
+    /// Whether the file is in an import cycle: its component has several files, or it imports
+    /// itself.
+    pub fn is_cyclic(&self) -> bool {
+        self.cyclic
+    }
+
+    /// Whether `module` is known to be in another component, so no import path from it leads
+    /// back into this one.
+    pub fn excludes_module(&self, module: &ModuleRecord) -> bool {
+        module.import_graph_component().is_some_and(|other| {
+            if std::ptr::eq(self.group, other.group) {
+                self.id != other.id
+            } else {
+                // A different completed group in this run cannot lead back to this one.
+                Arc::ptr_eq(&self.group.run, &other.group.run)
+            }
+        })
+    }
+}
+
+/// ESM Module Record
+///
+/// All data inside this data structure are for ESM, no commonjs data is allowed.
+///
+/// See
+/// * <https://tc39.es/ecma262/#table-additional-fields-of-source-text-module-records>
+/// * <https://tc39.es/ecma262/#cyclic-module-record>
+#[derive(Default)]
+pub struct ModuleRecord {
+    /// This module has ESM syntax: `import` and `export`.
+    pub has_module_syntax: bool,
+
+    /// Resolved absolute path to this module record
+    pub resolved_absolute_path: PathBuf,
+
+    /// `[[RequestedModules]]`
+    ///
+    /// A List of all the ModuleSpecifier strings used by the module represented by this record to request the importation of a module. The List is in source text occurrence order.
+    ///
+    /// Module requests from:
+    ///   import ImportClause FromClause
+    ///   import ModuleSpecifier
+    ///   export ExportFromClause FromClause
+    /// Keyed by ModuleSpecifier, valued by all node occurrences
+    pub requested_modules: FxHashMap<CompactStr, Vec<RequestedModule>>,
+
+    /// `[[LoadedModules]]`
+    ///
+    /// A map from the specifier strings used by the module represented by this record to request
+    /// the importation of a module to the resolved Module Record. The list does not contain two
+    /// different Records with the same `[[Specifier]]`.
+    ///
+    /// Note that Oxc does not support cross-file analysis, so this map will be empty after
+    /// [`ModuleRecord`] is created. You must link the module records yourself.
+    ///
+    /// Use [ModuleRecord::get_loaded_module] to get a `ModuleRecord`.
+    loaded_modules: RwLock<FxHashMap<CompactStr, Weak<ModuleRecord>>>,
+
+    sorted_loaded_modules: RwLock<Option<SortedLoadedModules>>,
+
+    // Published after linking; all lint workers read the same labels.
+    import_graph_component: OnceLock<ImportGraphSlot>,
+
+    /// `[[ImportEntries]]`
+    ///
+    /// A List of `ImportEntry` records derived from the code of this module
+    pub import_entries: Vec<ImportEntry>,
+
+    /// `[[LocalExportEntries]]`
+    ///
+    /// A List of `ExportEntry` records derived from the code of this module
+    /// that correspond to declarations that occur within the module
+    pub local_export_entries: Vec<ExportEntry>,
+
+    /// `[[IndirectExportEntries]]`
+    ///
+    /// A List of `ExportEntry` records derived from the code of this module
+    /// that correspond to reexported imports that occur within the module
+    /// or exports from `export * as namespace` declarations.
+    pub indirect_export_entries: Vec<ExportEntry>,
+
+    /// `[[StarExportEntries]]`
+    ///
+    /// A List of `ExportEntry` records derived from the code of this module
+    /// that correspond to `export *` declarations that occur within the module,
+    /// not including `export * as namespace` declarations.
+    pub star_export_entries: Vec<ExportEntry>,
+
+    /// Local exported bindings
+    pub exported_bindings: FxHashMap<CompactStr, Span>,
+
+    /// Reexported bindings from `export * from 'specifier'`
+    /// Keyed by resolved path
+    exported_bindings_from_star_export: OnceLock<FxHashMap<PathBuf, Vec<CompactStr>>>,
+
+    /// `export default name`
+    ///         ^^^^^^^ span
+    pub export_default: Option<Span>,
+}
+
+impl fmt::Debug for ModuleRecord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> std::fmt::Result {
+        // recursively formatting loaded modules can crash when the module graph is cyclic
+        let loaded_modules = self
+            .loaded_modules
+            .read()
+            .unwrap()
+            .keys()
+            .map(ToString::to_string)
+            .reduce(|acc, key| format!("{acc}, {key}"))
+            .unwrap_or_default();
+        let loaded_modules = format!("{{ {loaded_modules} }}");
+        f.debug_struct("ModuleRecord")
+            .field("has_module_syntax", &self.has_module_syntax)
+            .field("resolved_absolute_path", &self.resolved_absolute_path)
+            .field("requested_modules", &self.requested_modules)
+            .field("loaded_modules", &loaded_modules)
+            .field("sorted_loaded_modules", &self.sorted_loaded_modules)
+            .field(
+                "import_graph_component",
+                &self.import_graph_component.get().map(|slot| slot.index),
+            )
+            .field("import_entries", &self.import_entries)
+            .field("local_export_entries", &self.local_export_entries)
+            .field("indirect_export_entries", &self.indirect_export_entries)
+            .field("star_export_entries", &self.star_export_entries)
+            .field("exported_bindings", &self.exported_bindings)
+            .field(
+                "exported_bindings_from_star_export",
+                &self.exported_bindings_from_star_export,
+            )
+            .field("export_default", &self.export_default)
+            .finish()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NameSpan {
+    pub name: CompactStr,
+    pub span: Span,
+}
+
+impl NameSpan {
+    pub fn new(name: CompactStr, span: Span) -> Self {
+        Self { name, span }
+    }
+
+    pub fn name(&self) -> &str {
+        self.name.as_str()
+    }
+}
+
+impl<'a> From<&flow_oxc_syntax::module_record::NameSpan<'a>> for NameSpan {
+    fn from(other: &flow_oxc_syntax::module_record::NameSpan<'a>) -> Self {
+        Self {
+            name: CompactStr::from(other.name.as_str()),
+            span: other.span,
+        }
+    }
+}
+
+/// [`ImportEntry`](https://tc39.es/ecma262/#importentry-record)
+///
+/// ## Examples
+///
+/// ```ts
+/// //     _ local_name
+/// import v from "mod";
+/// //             ^^^ module_request
+///
+/// //     ____ is_type will be `true`
+/// import type { foo as bar } from "mod";
+/// // import_name^^^    ^^^ local_name
+///
+/// import * as ns from "mod";
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportEntry {
+    /// Span of the import statement.
+    ///
+    /// ## Examples
+    ///
+    /// ```ts
+    /// import { foo } from "mod";
+    /// ^^^^^^^^^^^^^^^^^^^^^^^^^
+    /// ```
+    pub statement_span: Span,
+
+    /// String value of the ModuleSpecifier of the ImportDeclaration.
+    ///
+    /// ## Examples
+    ///
+    /// ```ts
+    /// import { foo } from "mod";
+    /// //                   ^^^
+    /// ```
+    pub module_request: NameSpan,
+
+    /// The name under which the desired binding is exported by the module identified by `[[ModuleRequest]]`.
+    ///
+    /// ## Examples
+    ///
+    /// ```ts
+    /// import { foo } from "mod";
+    /// //       ^^^
+    /// import { foo as bar } from "mod";
+    /// //       ^^^
+    /// ```
+    pub import_name: ImportImportName,
+
+    /// The name that is used to locally access the imported value from within the importing module.
+    ///
+    /// ## Examples
+    ///
+    /// ```ts
+    /// import { foo } from "mod";
+    /// //       ^^^
+    /// import { foo as bar } from "mod";
+    /// //              ^^^
+    /// ```
+    pub local_name: NameSpan,
+
+    /// Whether this binding is for a TypeScript type-only import. This is a non-standard field.
+    /// When creating a [`ModuleRecord`] for a JavaScript file, this will always be false.
+    ///
+    /// ## Examples
+    ///
+    /// `is_type` will be `true` for the following imports:
+    /// ```ts
+    /// import type { foo } from "mod";
+    /// import { type foo } from "mod";
+    /// ```
+    ///
+    /// and will be `false` for these imports:
+    /// ```ts
+    /// import { foo } from "mod";
+    /// import { foo as type } from "mod";
+    /// ```
+    pub is_type: bool,
+}
+
+impl<'a> From<&flow_oxc_syntax::module_record::ImportEntry<'a>> for ImportEntry {
+    fn from(other: &flow_oxc_syntax::module_record::ImportEntry<'a>) -> Self {
+        Self {
+            statement_span: other.statement_span,
+            module_request: NameSpan::from(&other.module_request),
+            import_name: ImportImportName::from(&other.import_name),
+            local_name: NameSpan::from(&other.local_name),
+            is_type: other.is_type,
+        }
+    }
+}
+
+/// `ImportName` For `ImportEntry`
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImportImportName {
+    Name(NameSpan),
+    NamespaceObject,
+    Default(Span),
+    Source(Span),
+}
+
+impl ImportImportName {
+    pub fn is_default(&self) -> bool {
+        matches!(self, Self::Default(_))
+    }
+
+    pub fn is_namespace_object(&self) -> bool {
+        matches!(self, Self::NamespaceObject)
+    }
+}
+
+impl<'a> From<&flow_oxc_syntax::module_record::ImportImportName<'a>> for ImportImportName {
+    fn from(other: &flow_oxc_syntax::module_record::ImportImportName<'a>) -> Self {
+        match other {
+            flow_oxc_syntax::module_record::ImportImportName::Name(name_span) => {
+                Self::Name(NameSpan::from(name_span))
+            }
+            flow_oxc_syntax::module_record::ImportImportName::NamespaceObject => {
+                Self::NamespaceObject
+            }
+            flow_oxc_syntax::module_record::ImportImportName::Default(span) => Self::Default(*span),
+            flow_oxc_syntax::module_record::ImportImportName::Source(span) => Self::Source(*span),
+        }
+    }
+}
+
+/// [`ExportEntry`](https://tc39.es/ecma262/#exportentry-record)
+///
+/// Describes a single exported binding from a module. Named export statements that contain more
+/// than one binding produce multiple ExportEntry records.
+///
+/// ## Examples
+///
+/// ```ts
+/// // foo's ExportEntry nas no `module_request` or `import_name.
+/// //       ___ local_name
+/// export { foo };
+/// //       ^^^ export_name. Since there's no alias, it's the same as local_name.
+///
+/// // re-exports do not produce local bindings, so `local_name` is null.
+/// //       ___ import_name    __ module_request
+/// export { foo as bar } from "mod";
+/// //              ^^^ export_name
+/// ```
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ExportEntry {
+    /// Span of the export statement.
+    pub statement_span: Span,
+
+    /// Span for the entire export entry
+    pub span: Span,
+
+    /// The String value of the ModuleSpecifier of the ExportDeclaration.
+    /// null if the ExportDeclaration does not have a ModuleSpecifier.
+    pub module_request: Option<NameSpan>,
+
+    /// The name under which the desired binding is exported by the module identified by `[[ModuleRequest]]`.
+    /// null if the ExportDeclaration does not have a ModuleSpecifier.
+    /// "all" is used for `export * as ns from "mod"`` declarations.
+    /// "all-but-default" is used for `export * from "mod" declarations`.
+    pub import_name: ExportImportName,
+
+    /// The name used to export this binding by this module.
+    pub export_name: ExportExportName,
+
+    /// The name that is used to locally access the exported value from within the importing module.
+    /// null if the exported value is not locally accessible from within the module.
+    pub local_name: ExportLocalName,
+
+    /// Whether the export is a TypeScript `export type`.
+    ///
+    /// Examples:
+    ///
+    /// ```ts
+    /// export type * from 'mod'
+    /// export type * as ns from 'mod'
+    /// export type { foo }
+    /// export { type foo }
+    /// export type { foo } from 'mod'
+    /// ```
+    pub is_type: bool,
+}
+
+impl<'a> From<&flow_oxc_syntax::module_record::ExportEntry<'a>> for ExportEntry {
+    fn from(other: &flow_oxc_syntax::module_record::ExportEntry<'a>) -> Self {
+        Self {
+            statement_span: other.statement_span,
+            span: other.span,
+            module_request: other.module_request.as_ref().map(NameSpan::from),
+            import_name: ExportImportName::from(&other.import_name),
+            export_name: ExportExportName::from(&other.export_name),
+            local_name: ExportLocalName::from(&other.local_name),
+            is_type: other.is_type,
+        }
+    }
+}
+
+/// `ImportName` for `ExportEntry`
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub enum ExportImportName {
+    Name(NameSpan),
+    /// all is used for export * as ns from "mod" declarations.
+    All,
+    /// all-but-default is used for export * from "mod" declarations.
+    AllButDefault,
+    /// the ExportDeclaration does not have a ModuleSpecifier
+    #[default]
+    Null,
+    /// source is used for re-exports of `import source x from "mod"` bindings,
+    /// with the span of `x` in the import declaration.
+    Source(Span),
+}
+
+impl<'a> From<&flow_oxc_syntax::module_record::ExportImportName<'a>> for ExportImportName {
+    fn from(other: &flow_oxc_syntax::module_record::ExportImportName<'a>) -> Self {
+        match other {
+            flow_oxc_syntax::module_record::ExportImportName::Name(name_span) => {
+                Self::Name(NameSpan::from(name_span))
+            }
+            flow_oxc_syntax::module_record::ExportImportName::All => Self::All,
+            flow_oxc_syntax::module_record::ExportImportName::AllButDefault => Self::AllButDefault,
+            flow_oxc_syntax::module_record::ExportImportName::Null => Self::Null,
+            flow_oxc_syntax::module_record::ExportImportName::Source(span) => Self::Source(*span),
+        }
+    }
+}
+
+impl ExportImportName {
+    pub fn is_all(&self) -> bool {
+        matches!(self, Self::All)
+    }
+
+    pub fn is_all_but_default(&self) -> bool {
+        matches!(self, Self::AllButDefault)
+    }
+}
+
+/// `ExportName` for `ExportEntry`
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub enum ExportExportName {
+    Name(NameSpan),
+    Default(Span),
+    #[default]
+    Null,
+}
+
+impl ExportExportName {
+    /// Returns `true` if this is [`ExportExportName::Default`].
+    pub fn is_default(&self) -> bool {
+        matches!(self, Self::Default(_))
+    }
+
+    /// Returns `true` if this is [`ExportExportName::Null`].
+    pub fn is_null(&self) -> bool {
+        matches!(self, Self::Null)
+    }
+
+    /// Returns `true` if this is [`ExportExportName::Name`].
+    pub fn is_name(&self) -> bool {
+        matches!(self, Self::Name(_))
+    }
+
+    /// Attempt to get the [`Span`] of this export name.
+    pub fn span(&self) -> Option<Span> {
+        match self {
+            Self::Name(name) => Some(name.span),
+            Self::Default(span) => Some(*span),
+            Self::Null => None,
+        }
+    }
+}
+
+impl<'a> From<&flow_oxc_syntax::module_record::ExportExportName<'a>> for ExportExportName {
+    fn from(other: &flow_oxc_syntax::module_record::ExportExportName<'a>) -> Self {
+        match other {
+            flow_oxc_syntax::module_record::ExportExportName::Name(name_span) => {
+                Self::Name(NameSpan::from(name_span))
+            }
+            flow_oxc_syntax::module_record::ExportExportName::Default(span) => Self::Default(*span),
+            flow_oxc_syntax::module_record::ExportExportName::Null => Self::Null,
+        }
+    }
+}
+
+/// `LocalName` for `ExportEntry`
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub enum ExportLocalName {
+    Name(NameSpan),
+    /// `export default name_span`
+    Default(NameSpan),
+    #[default]
+    Null,
+}
+
+impl ExportLocalName {
+    /// `true` if this is a [`ExportLocalName::Default`].
+    pub fn is_default(&self) -> bool {
+        matches!(self, Self::Default(_))
+    }
+
+    /// `true` if this is a [`ExportLocalName::Null`].
+    pub fn is_null(&self) -> bool {
+        matches!(self, Self::Null)
+    }
+
+    /// Get the bound name of this export. [`None`] for [`ExportLocalName::Null`].
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Name(name) | Self::Default(name) => Some(name.name.as_str()),
+            Self::Null => None,
+        }
+    }
+}
+
+impl<'a> From<&flow_oxc_syntax::module_record::ExportLocalName<'a>> for ExportLocalName {
+    fn from(other: &flow_oxc_syntax::module_record::ExportLocalName<'a>) -> Self {
+        match other {
+            flow_oxc_syntax::module_record::ExportLocalName::Name(name_span) => {
+                Self::Name(NameSpan::from(name_span))
+            }
+            flow_oxc_syntax::module_record::ExportLocalName::Default(name_span) => {
+                Self::Default(NameSpan::from(name_span))
+            }
+            flow_oxc_syntax::module_record::ExportLocalName::Null => Self::Null,
+        }
+    }
+}
+
+impl ModuleRecord {
+    pub fn new(
+        path: &Path,
+        other: &flow_oxc_syntax::module_record::ModuleRecord,
+        _semantic: &Semantic,
+    ) -> Self {
+        Self {
+            has_module_syntax: other.has_module_syntax,
+            resolved_absolute_path: path.to_path_buf(),
+            requested_modules: other
+                .requested_modules
+                .iter()
+                .map(|(name, requested_modules)| {
+                    (
+                        CompactStr::from(name.as_str()),
+                        requested_modules.iter().copied().collect::<Vec<_>>(),
+                    )
+                })
+                .collect(),
+            import_entries: other.import_entries.iter().map(ImportEntry::from).collect(),
+
+            local_export_entries: other
+                .local_export_entries
+                .iter()
+                .map(ExportEntry::from)
+                .collect(),
+            indirect_export_entries: other
+                .indirect_export_entries
+                .iter()
+                .map(ExportEntry::from)
+                .collect(),
+            star_export_entries: other
+                .star_export_entries
+                .iter()
+                .map(ExportEntry::from)
+                .collect(),
+            exported_bindings: other
+                .exported_bindings
+                .iter()
+                .map(|(name, span)| (CompactStr::from(name.as_str()), *span))
+                .collect(),
+            export_default: other
+                .local_export_entries
+                .iter()
+                .filter_map(|export_entry| export_entry.export_name.default_export_span())
+                .chain(
+                    other
+                        .indirect_export_entries
+                        .iter()
+                        .filter_map(|export_entry| export_entry.export_name.default_export_span()),
+                )
+                .next(),
+            ..ModuleRecord::default()
+        }
+    }
+
+    /// # Panics
+    ///
+    /// * If the RwLock is poisoned (which only happens if a thread panicked while holding the lock).
+    pub fn loaded_modules(&self) -> RwLockReadGuard<'_, FxHashMap<CompactStr, Weak<ModuleRecord>>> {
+        self.loaded_modules.read().unwrap()
+    }
+
+    /// Returns a cached snapshot of loaded modules sorted by specifier.
+    ///
+    /// Stable ordering makes graph walks deterministic despite parallel insertion into the map.
+    /// Existing snapshots remain valid after changes through [`Self::write_loaded_modules`].
+    ///
+    /// # Panics
+    ///
+    /// * If either RwLock is poisoned.
+    pub(crate) fn sorted_loaded_modules(&self) -> SortedLoadedModules {
+        if let Some(sorted) = self.sorted_loaded_modules.read().unwrap().as_ref() {
+            return Arc::clone(sorted);
+        }
+
+        // Keep the map locked until publication, using the same lock order as the writer.
+        let loaded_modules = self.loaded_modules();
+        let mut sorted = self.sorted_loaded_modules.write().unwrap();
+        Arc::clone(sorted.get_or_insert_with(|| {
+            let mut entries: Vec<_> = loaded_modules
+                .iter()
+                .map(|(key, module)| (key.clone(), Weak::clone(module)))
+                .collect();
+            entries.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+            entries.into()
+        }))
+    }
+
+    /// Invalidates sorted snapshots and import-graph components before granting write access.
+    ///
+    /// # Panics
+    ///
+    /// * If either RwLock is poisoned.
+    pub fn write_loaded_modules(
+        &self,
+    ) -> RwLockWriteGuard<'_, FxHashMap<CompactStr, Weak<ModuleRecord>>> {
+        let loaded_modules = self.loaded_modules.write().unwrap();
+        if let Some(slot) = self.import_graph_component.get() {
+            slot.group.run.valid.store(false, Ordering::Release);
+        }
+        *self.sorted_loaded_modules.write().unwrap() = None;
+        loaded_modules
+    }
+
+    /// This file's strongly connected component in the import graph, once its group is linked.
+    pub fn import_graph_component(&self) -> Option<ImportGraphComponent<'_>> {
+        let slot = self.import_graph_component.get()?;
+        let group = &slot.group;
+        if !group.run.valid.load(Ordering::Acquire) {
+            return None;
+        }
+        let (id, cyclic) = group.components[slot.index];
+        Some(ImportGraphComponent { group, id, cyclic })
+    }
+
+    pub(crate) fn set_import_graph_component(&self, group: Arc<ImportGraphGroup>, index: usize) {
+        if let Err(slot) = self
+            .import_graph_component
+            .set(ImportGraphSlot { group, index })
+        {
+            // Reused records cannot retain either run's labels.
+            slot.group.run.valid.store(false, Ordering::Release);
+            let existing = self.import_graph_component.get().unwrap();
+            existing.group.run.valid.store(false, Ordering::Release);
+        }
+    }
+
+    /// Get a loaded module by upgrading the weak reference to an Arc.
+    /// Returns None if the module has been dropped or not found.
+    ///
+    /// # Panics
+    ///
+    /// * If the RwLock is poisoned (which only happens if a thread panicked while holding the lock).
+    /// * If `ModuleRecord` is dropped (fails to Weak::upgrade).
+    pub fn get_loaded_module(&self, key: &str) -> Option<Arc<ModuleRecord>> {
+        let loaded_modules = self.loaded_modules();
+        loaded_modules
+            .get(key)
+            .map(|weak| Weak::upgrade(weak).unwrap())
+    }
+
+    pub(crate) fn exported_bindings_from_star_export(
+        &self,
+    ) -> &FxHashMap<PathBuf, Vec<CompactStr>> {
+        self.exported_bindings_from_star_export.get_or_init(|| {
+            let mut exported_bindings_from_star_export: FxHashMap<PathBuf, Vec<CompactStr>> =
+                FxHashMap::default();
+            // Walk the `export *` graph with an explicit visited set instead of recursing through
+            // each remote module's own memoized `exported_bindings_from_star_export()`. The
+            // loaded-module graph can be cyclic (e.g. `a` does `export * from './b'` and `b` does
+            // `export * from './a'`), and recursing through the memoized accessor would re-enter
+            // *this* `OnceLock` while it is still initializing — which `std`'s `OnceLock` forbids
+            // (it panics, or deadlocks). Seed `visited` with our own path so a back edge to this
+            // module is skipped.
+            let mut visited = FxHashSet::default();
+            visited.insert(self.resolved_absolute_path.clone());
+            for export_entry in &self.star_export_entries {
+                let Some(module_request) = &export_entry.module_request else {
+                    continue;
+                };
+                let Some(remote_module_record) = self.get_loaded_module(module_request.name())
+                else {
+                    continue;
+                };
+                // Append the remote's own `bindings` plus its transitive star re-exports.
+                let mut remote_bindings: Vec<CompactStr> = remote_module_record
+                    .exported_bindings
+                    .keys()
+                    .cloned()
+                    .collect();
+                remote_module_record
+                    .collect_star_exported_bindings(&mut visited, &mut remote_bindings);
+                exported_bindings_from_star_export
+                    .entry(remote_module_record.resolved_absolute_path.clone())
+                    .or_default()
+                    .extend(remote_bindings);
+            }
+            exported_bindings_from_star_export
+        })
+    }
+
+    /// Collect into `out` every binding name reachable through `self`'s `export *` chain, reading
+    /// each module's entries directly (not via the memoized accessor) so the walk stays safe on a
+    /// cyclic module graph. `visited` is keyed by resolved absolute path; a module already in it
+    /// is skipped, breaking cycles.
+    fn collect_star_exported_bindings(
+        &self,
+        visited: &mut FxHashSet<PathBuf>,
+        out: &mut Vec<CompactStr>,
+    ) {
+        for export_entry in &self.star_export_entries {
+            let Some(module_request) = &export_entry.module_request else {
+                continue;
+            };
+            let Some(remote_module_record) = self.get_loaded_module(module_request.name()) else {
+                continue;
+            };
+            if !visited.insert(remote_module_record.resolved_absolute_path.clone()) {
+                continue;
+            }
+            out.extend(remote_module_record.exported_bindings.keys().cloned());
+            remote_module_record.collect_star_exported_bindings(visited, out);
+        }
+    }
+}

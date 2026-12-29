@@ -1,0 +1,231 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_ast::AstKind;
+use flow_oxc_ast::ast::BinaryExpression;
+use flow_oxc_ast::ast::Expression;
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_macros::declare_oxc_lint;
+use flow_oxc_span::GetSpan;
+use flow_oxc_span::Span;
+use flow_oxc_syntax::line_terminator::is_line_terminator;
+use flow_oxc_syntax::operator::BinaryOperator;
+
+use crate::AstNode;
+use crate::context::LintContext;
+use crate::rule::Rule;
+
+#[derive(Debug, Default, Clone)]
+pub struct NoUselessConcat;
+
+fn no_useless_concat_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Unexpected string concatenation of literals.")
+        .with_help("Rewrite into one string literal.")
+        .with_label(span)
+}
+
+declare_oxc_lint!(
+    /// ### What it does
+    ///
+    /// Disallow unnecessary concatenation of literals or template literals.
+    ///
+    /// ### Why is this bad?
+    ///
+    /// It’s unnecessary to concatenate two strings together when they could
+    /// be combined into a single literal.
+    ///
+    /// ### Examples
+    ///
+    /// Examples of **incorrect** code for this rule:
+    /// ```javascript
+    /// var foo = "a" + "b";
+    /// ```
+    ///
+    /// ```javascript
+    /// var foo = 'a' + 'b' + 'c';
+    /// ```
+    ///
+    /// Examples of **correct** code for this rule:
+    /// ```javascript
+    /// var foo = 'a' + bar;
+    ///
+    /// // When the string concatenation is multiline
+    /// var foo = 'a'
+    ///     + 'b'
+    ///     + 'c';
+    /// ```
+    NoUselessConcat,
+    eslint,
+    suspicious,
+    pending, // TODO: Make a suggestion fixer for this rule.
+    version = "0.4.2",
+    short_description = "Disallow unnecessary concatenation of literals or template literals.",
+);
+
+impl Rule for NoUselessConcat {
+    fn run<'a>(&self, node: &AstNode<'a>, ctx: &LintContext<'a>) {
+        let AstKind::BinaryExpression(binary_expr) = node.kind() else {
+            return;
+        };
+
+        if binary_expr.operator != BinaryOperator::Addition {
+            return;
+        }
+
+        let left = get_left(binary_expr);
+        let right = get_right(binary_expr);
+
+        if left.is_string_literal() && right.is_string_literal() {
+            let left_span = left.span();
+            let right_span = right.span();
+            let span = Span::new(left_span.end, right_span.start);
+            let source_text = span.source_text(ctx.source_text());
+            if source_text.chars().any(is_line_terminator) {
+                return;
+            }
+            let span = Span::new(left_span.start, right_span.end);
+            ctx.diagnostic(no_useless_concat_diagnostic(span));
+        }
+    }
+}
+
+fn get_left<'a>(expr: &'a BinaryExpression<'a>) -> &'a Expression<'a> {
+    let mut left = expr.left.without_parentheses();
+    loop {
+        if let Expression::BinaryExpression(binary_expr) = left
+            && binary_expr.operator == BinaryOperator::Addition
+        {
+            left = binary_expr.right.without_parentheses();
+            continue;
+        }
+        break;
+    }
+    left
+}
+
+fn get_right<'a>(expr: &'a BinaryExpression<'a>) -> &'a Expression<'a> {
+    let mut right = expr.right.without_parentheses();
+    loop {
+        if let Expression::BinaryExpression(binary_expr) = right
+            && binary_expr.operator == BinaryOperator::Addition
+        {
+            right = binary_expr.left.without_parentheses();
+            continue;
+        }
+        break;
+    }
+    right
+}
+
+#[test]
+fn test() {
+    use crate::tester::Tester;
+
+    let pass = vec![
+        "var a = 1 + 1;",
+        "var a = 1 * '2';",
+        "var a = 1 - 2;",
+        "var a = foo + bar;",
+        "var a = 'foo' + bar;",
+        "var foo = 'foo' +
+        'bar';",
+        "var string = (number + 1) + 'px';",
+        "'a' + 1",
+        "1 + '1'",
+        "1 + `1`",
+        "`1` + 1",
+        "(1 + +2) + `b`",
+        "
+          'a'
+          + 'b'
+          + 'c'
+        ",
+        "'a' + foo + 'b'",
+        "'a' + foo + 'b' + bar + 'b'",
+        "'a' - 'b'",
+        "'a + b'",
+        "// 'a' + 'b'",
+        "/* 'a' + 'b' */",
+        "'`a` + b'",
+        "'`a` + `b`'",
+        r#""`a` + `b`""#,
+        "`a + ${b + c}`",
+        "foo['a'] + foo['b']",
+        "`${1 + 1}`",
+        "`${'1' + 1}`",
+        "'a' +\n('b')",
+    ];
+
+    let fail = vec![
+        "'a' + 'b'",
+        "'a' +
+        'b' + 'c'",
+        "foo + 'a' + 'b'",
+        "'a' + 'b' + 'c'",
+        "(foo + 'a') + ('b' + 'c')",
+        "`a` + 'b'",
+        "`a` + `b`",
+        "foo + `a` + `b`",
+        "foo + 'a' + 'b'",
+        "'a' +
+        'b' + 'c'
+        + 'd'
+        ",
+        "'a' + 'b' + 'c' + 'd' + 'e' + foo",
+        "`${'a' + 'b'}` + 'c'",
+        "foo['a' + 'b']",
+        "var a = 'a' + ('b');\nvar b = ('a') + 'b';\nvar c = (foo + 'a') + ('b' + 'c');",
+        "'a' + ('b')",
+        "('a') + 'b'",
+        "('a') + ('b')",
+        "((('a'))) + 'b'",
+        "(foo + 'a') + 'b'",
+        "'a' + ('b' + 'c')",
+        "foo + ('a' + 'b')",
+        "'a' + ('b' + foo)",
+    ];
+
+    // TODO: Implement a suggestion for this rule.
+    let _fix = vec![
+        ("'a' + 'b'", "'ab'"),
+        (r#""a" + "b""#, r#""ab""#),
+        ("'a' + 'b' + 'c'", "'abc'"),
+        ("`a` + 'b'", "`ab`"),
+        ("`a` + `b`", "`ab`"),
+        ("foo + `a` + `b`", "foo + `ab`"),
+        ("foo + 'a' + 'b'", "foo + 'ab'"),
+        ("'a' + 'b' + 'c' + 'd' + 'e' + foo", "'abcde' + foo"),
+        (
+            "'foo bar ' + 'corge grault garply waldo fred plugh xyzzy thud'",
+            "'foo bar corge grault garply waldo fred plugh xyzzy thud'",
+        ),
+        ("'foo bar   ' + ' whatever'", "'foo bar    whatever'"),
+        ("'foo' + '' + '' + 'bar'", "'foobar'"),
+        ("(foo + 'a') + ('b' + 'c')", "(foo + 'a') + ('bc')"),
+        ("`${'a' + 'b'}` + 'c'", "`${'ab'}` + 'c'"), // this one is maybe too complex and we can opt to ignore fixing it?
+        ("'a + b' + 'c'", "'a + bc'"),
+        ("foo['a' + 'b']", "foo['ab']"),
+        ("foo[`a` + 'b']", "foo[`ab`]"),
+        // The below may be too complex and can be ignored for now.
+        (
+            "'a' +
+            'b' + 'c'
+            + 'd'",
+            "'a' +
+            'bc'
+            + 'd'",
+        ),
+        (
+            "'a' +
+            // comment
+            'b' + 'c'
+            // another comment
+            + 'd'",
+            "'a' +
+            // comment
+            'bc'
+            // another comment
+            + 'd'",
+        ),
+    ];
+
+    Tester::new(NoUselessConcat::NAME, NoUselessConcat::PLUGIN, pass, fail).test_and_snapshot();
+}

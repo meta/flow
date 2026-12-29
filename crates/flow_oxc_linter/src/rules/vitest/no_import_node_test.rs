@@ -1,0 +1,99 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_macros::declare_oxc_lint;
+use flow_oxc_span::Span;
+
+use crate::context::LintContext;
+use crate::rule::Rule;
+
+fn no_import_node_test(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Do not import from `node:test`")
+        .with_help("Import from `vitest` instead.")
+        .with_label(span)
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct NoImportNodeTest;
+
+declare_oxc_lint!(
+    /// ### What it does
+    ///
+    /// This rule warns when `node:test` is imported (usually accidentally).
+    /// With `--fix`, it will replace the import with `vitest`.
+    ///
+    /// ### Why is this bad?
+    ///
+    /// Using `node:test` instead of `vitest` can lead to inconsistent test results
+    /// and missing features. `vitest` should be used for all testing to ensure
+    /// compatibility and access to its full functionality.
+    ///
+    /// ### Examples
+    ///
+    /// Examples of **incorrect** code for this rule:
+    /// ```javascript
+    /// import { test } from 'node:test'
+    /// import { expect } from 'vitest'
+    ///
+    /// test('foo', () => {
+    ///   expect(1).toBe(1)
+    /// })
+    /// ```
+    ///
+    /// Examples of **correct** code for this rule:
+    /// ```javascript
+    /// import { test, expect } from 'vitest'
+    ///
+    /// test('foo', () => {
+    ///   expect(1).toBe(1)
+    /// })
+    /// ```
+    NoImportNodeTest,
+    vitest,
+    style,
+    recommended,
+    suggestion,
+    version = "0.7.0",
+    short_description = "Disallow importing from `node:test`, preferring `vitest` instead.",
+);
+
+impl Rule for NoImportNodeTest {
+    fn run_once(&self, ctx: &LintContext<'_>) {
+        let module_record = ctx.module_record();
+
+        if let Some(node_test_module) = module_record.requested_modules.get("node:test")
+            && let Some(requested_module) = node_test_module.first()
+        {
+            ctx.diagnostic_with_suggestion(no_import_node_test(requested_module.span), |fixer| {
+                fixer.replace(requested_module.span, "\"vitest\"")
+            });
+        }
+    }
+}
+
+#[test]
+fn test() {
+    use crate::tester::Tester;
+
+    let pass = vec![r#"import { test } from "vitest""#];
+
+    let fail = vec![
+        r#"import { test } from "node:test""#,
+        "import * as foo from 'node:test'",
+    ];
+
+    let fix = vec![
+        (
+            r#"import { test } from "node:test""#,
+            r#"import { test } from "vitest""#,
+        ),
+        (
+            "import * as foo from 'node:test'",
+            r#"import * as foo from "vitest""#,
+        ),
+    ];
+
+    Tester::new(NoImportNodeTest::NAME, NoImportNodeTest::PLUGIN, pass, fail)
+        .with_vitest_plugin(true)
+        .expect_fix(fix)
+        .test_and_snapshot();
+}

@@ -1,0 +1,168 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_ast::AstKind;
+use flow_oxc_ast::ast::Argument;
+use flow_oxc_ast::ast::CallExpression;
+use flow_oxc_ast::ast::Expression;
+use flow_oxc_ast::ast::MemberExpression;
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_semantic::AstNode;
+use flow_oxc_span::GetSpan;
+use flow_oxc_span::Span;
+
+use crate::context::LintContext;
+use crate::fixer::RuleFix;
+use crate::fixer::RuleFixer;
+use crate::utils::JestFnKind;
+use crate::utils::JestGeneralFnKind;
+use crate::utils::PossibleJestNode;
+use crate::utils::is_type_of_jest_fn_call;
+
+fn prefer_todo_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Suggest using `test.todo`.").with_label(span)
+}
+
+pub const DOCUMENTATION: &str = r"### What it does
+
+When test cases are empty then it is better to mark them as `test.todo` as it
+will be highlighted in the summary output.
+
+### Why is this bad?
+
+This rule triggers a warning if empty test cases are used without 'test.todo'.
+
+### Examples
+
+Examples of **incorrect** code for this rule:
+```javascript
+test('i need to write this test'); // invalid
+test('i need to write this test', () => {}); // invalid
+test.skip('i need to write this test', () => {}); // invalid
+```
+
+Examples of **correct** code for this rule:
+```javascript
+test.todo('i need to write this test');
+```
+";
+
+pub fn run<'a>(node: &AstNode<'a>, ctx: &LintContext<'a>) {
+    let AstKind::CallExpression(call_expr) = node.kind() else {
+        return;
+    };
+
+    let counts = call_expr.arguments.len();
+
+    if counts < 1 || should_filter_case(call_expr) || !is_string_type(&call_expr.arguments[0]) {
+        return;
+    }
+
+    let is_empty = counts > 1 && is_empty_function(call_expr);
+    if (counts == 1 && !filter_todo_case(call_expr)) || is_empty {
+        let Some(possible_jest_node) = PossibleJestNode::from_call_expression(node, call_expr, ctx)
+        else {
+            return;
+        };
+        if !is_type_of_jest_fn_call(
+            call_expr,
+            &possible_jest_node,
+            ctx,
+            &[JestFnKind::General(JestGeneralFnKind::Test)],
+        ) {
+            return;
+        }
+
+        let span = call_expr.callee.span();
+        let diagnostic = prefer_todo_diagnostic(span);
+
+        if is_safe_fix_target(call_expr) {
+            ctx.diagnostic_with_fix(diagnostic, |fixer| build_fix(fixer, call_expr));
+        } else {
+            ctx.diagnostic(diagnostic);
+        }
+    }
+}
+
+fn is_safe_fix_target(call_expr: &CallExpression) -> bool {
+    if call_expr.arguments.len() > 2 {
+        return false;
+    }
+
+    if let Some(name) = call_expr
+        .callee
+        .as_member_expression()
+        .and_then(MemberExpression::static_property_name)
+    {
+        return name == "skip";
+    }
+
+    matches!(&call_expr.callee, Expression::Identifier(_)) && call_expr.arguments.len() == 1
+}
+
+fn build_fix<'a>(fixer: RuleFixer<'_, 'a>, call_expr: &CallExpression<'a>) -> RuleFix {
+    let fix = match &call_expr.callee {
+        Expression::Identifier(ident) => fixer.insert_text_after_range(ident.span, ".todo"),
+        Expression::StaticMemberExpression(mem_expr) => {
+            fixer.replace(mem_expr.property.span, "todo")
+        }
+        Expression::ComputedMemberExpression(mem_expr) => {
+            fixer.replace(mem_expr.expression.span(), "'todo'")
+        }
+        _ => return fixer.noop(),
+    };
+
+    if call_expr.arguments.len() == 1 {
+        return fix;
+    }
+
+    let multi_fixer = fixer.for_multifix();
+    let mut multi_fix = multi_fixer.new_fix_with_capacity(2);
+    multi_fix.push(fix);
+    multi_fix.push(multi_fixer.delete_range(Span::new(
+        call_expr.arguments[0].span().end,
+        call_expr.span.end - 1,
+    )));
+    multi_fix.with_message("Replace with `test.todo` or `it.todo`.")
+}
+
+fn filter_todo_case(expr: &CallExpression) -> bool {
+    if let Some(mem_expr) = expr.callee.as_member_expression()
+        && let Some(name) = mem_expr.static_property_name()
+    {
+        return name == "todo";
+    }
+    false
+}
+
+fn should_filter_case(expr: &CallExpression) -> bool {
+    if let Expression::Identifier(ident) = &expr.callee {
+        return ident.name.starts_with('x') || ident.name.starts_with('f');
+    }
+
+    let Some(mem_expr) = expr.callee.as_member_expression() else {
+        return true;
+    };
+    !matches!(mem_expr.object(), Expression::Identifier(_))
+        || mem_expr
+            .static_property_name()
+            .is_none_or(|name| name != "skip")
+}
+
+fn is_string_type(arg: &Argument) -> bool {
+    matches!(
+        arg,
+        Argument::StringLiteral(_) | Argument::TemplateLiteral(_)
+    )
+}
+
+fn is_empty_function(expr: &CallExpression) -> bool {
+    match &expr.arguments[1] {
+        Argument::ArrowFunctionExpression(arrow) => arrow.body.is_empty(),
+        Argument::FunctionExpression(func) => {
+            let Some(func_body) = &func.body else {
+                return false;
+            };
+            func_body.is_empty()
+        }
+        _ => false,
+    }
+}

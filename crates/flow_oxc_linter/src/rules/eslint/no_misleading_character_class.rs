@@ -1,0 +1,1149 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_allocator::Allocator;
+use flow_oxc_ast::AstKind;
+use flow_oxc_ast::ast::Argument;
+use flow_oxc_ast::ast::Expression;
+use flow_oxc_ast::ast::RegExpLiteral;
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_macros::declare_oxc_lint;
+use flow_oxc_regular_expression::ConstructorParser;
+use flow_oxc_regular_expression::LiteralParser;
+use flow_oxc_regular_expression::Options;
+use flow_oxc_regular_expression::ast::Character;
+use flow_oxc_regular_expression::ast::CharacterClassContents;
+use flow_oxc_regular_expression::ast::CharacterKind;
+use flow_oxc_regular_expression::visit::RegExpAstKind;
+use flow_oxc_regular_expression::visit::Visit;
+use flow_oxc_schemars::JsonSchema;
+use flow_oxc_span::GetSpan;
+use flow_oxc_span::Span;
+use itertools::Itertools;
+use lazy_regex::Lazy;
+use lazy_regex::Regex;
+use lazy_regex::lazy_regex;
+use serde::Deserialize;
+
+use crate::AstNode;
+use crate::context::ContextHost;
+use crate::context::LintContext;
+use crate::fixer::RuleFix;
+use crate::fixer::RuleFixer;
+use crate::rule::DefaultRuleConfig;
+use crate::rule::Rule;
+use crate::utils::RegexFlagsParseResult;
+use crate::utils::get_regex_flags_span;
+use crate::utils::get_regex_pattern_span;
+use crate::utils::is_regexp_callee;
+use crate::utils::run_on_regex_node;
+
+fn surrogate_pair_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Unexpected surrogate pair in character class.")
+        .with_help("Use Unicode code point escapes (e.g., \\u{1F44D}) instead of surrogate pairs.")
+        .with_label(span)
+}
+
+fn surrogate_pair_without_flag_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Unexpected surrogate pair in character class.")
+        .with_help("Add the Unicode flag 'u'.")
+        .with_label(span)
+}
+
+fn combining_class_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Unexpected combining class in character class.")
+        .with_help("Replace the character with its normalized form (NFC) or use Unicode code point escapes instead of combining sequences.")
+        .with_label(span)
+}
+
+fn emoji_modifiers_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Unexpected emoji modifier in character class.")
+        .with_help("Use Unicode code point escapes (e.g., \\u{1F3FB} for the light skin tone modifier) instead of emoji modifier sequences in character classes.")
+        .with_label(span)
+}
+
+fn regional_indicator_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Unexpected regional indicator in character class.")
+        .with_help("Use Unicode code point escapes (e.g., \\u{1F1EF} for the regional indicator symbol for 'J') instead of regional indicator symbol pairs in character classes.")
+        .with_label(span)
+}
+
+fn zwj_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Unexpected joined character sequence in character class.")
+        .with_help("Use Unicode code point escapes (e.g., \\u{1F468}\\u200D\\u{1F469} for '👨‍👩') instead of zero-width joiner sequences in character classes.")
+        .with_label(span)
+}
+
+#[derive(Debug, Default, Clone, JsonSchema, Deserialize)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct NoMisleadingCharacterClass {
+    /// When set to `true`, the rule allows any grouping of code points
+    /// inside a character class as long as they are written using escape sequences.
+    ///
+    /// Examples of **incorrect** code for this rule with `{ "allowEscape": true }`:
+    /// ```javascript
+    /// /[\uD83D]/; // backslash can be omitted
+    /// new RegExp("[\ud83d" + "\udc4d]");
+    /// ```
+    ///
+    /// Examples of **correct** code for this rule with `{ "allowEscape": true }`:
+    /// ```javascript
+    /// /[\ud83d\udc4d]/;
+    /// /[\u00B7\u0300-\u036F]/u;
+    /// /[👨\u200d👩]/u;
+    /// new RegExp("[\x41\u0301]");
+    /// new RegExp(`[\u{1F1EF}\u{1F1F5}]`, "u");
+    /// new RegExp("[\\u{1F1EF}\\u{1F1F5}]", "u");
+    /// ```
+    allow_escape: bool,
+}
+
+declare_oxc_lint!(
+    /// ### What it does
+    ///
+    /// This rule reports regular expressions which include multiple code point characters in character class syntax. This includes:
+    ///
+    /// - Characters with combining marks (e.g., `Á` where `A` is followed by a combining acute accent)
+    /// - Characters with emoji modifiers (e.g., `👶🏻`)
+    /// - Pairs of regional indicator symbols (e.g., `🇯🇵`)
+    /// - Characters joined by zero-width joiner (ZWJ) (e.g., `👨‍👩‍👦`)
+    /// - Surrogate pairs without the Unicode flag (e.g., `/^[👍]$/`)
+    ///
+    /// ### Why is this bad?
+    ///
+    /// Unicode includes characters which are made by multiple code points.
+    /// RegExp character class syntax (`/[abc]/`) cannot handle characters
+    /// which are made by multiple code points as a character;
+    /// those characters will be dissolved to each code point.
+    /// For example, `❇️` is made by `❇` (`U+2747`) and VARIATION SELECTOR-16 (`U+FE0F`).
+    /// If this character is in a RegExp character class,
+    /// it will match either `❇` (`U+2747`) or VARIATION SELECTOR-16 (`U+FE0F`) rather than `❇️`.
+    ///
+    /// This can lead to regular expressions that do not match what the author intended,
+    /// especially for emoji, regional indicators, and characters with combining marks.
+    /// #### Examples
+    ///
+    /// Examples of **incorrect** code for this rule:
+    /// ```javascript
+    /// /^[Á]$/u;
+    /// /^[❇️]$/u;
+    /// /^[👶🏻]$/u;
+    /// /^[🇯🇵]$/u;
+    /// /^[👨‍👩‍👦]$/u;
+    /// /^[👍]$/;
+    /// new RegExp("[🎵]");
+    /// ```
+    ///
+    /// Examples of **correct** code for this rule:
+    /// ```javascript
+    /// /^[abc]$/;
+    /// /^[👍]$/u;
+    /// /[\u00B7\u0300-\u036F]/u;
+    /// new RegExp("^[\u{1F1EF}\u{1F1F5}]", "u");
+    /// ```
+    NoMisleadingCharacterClass,
+    eslint,
+    correctness,
+    recommended,
+    suggestion,
+    config = NoMisleadingCharacterClass,
+    version = "1.17.0",
+    short_description = "This rule reports regular expressions which include multiple code point characters in character class syntax.",
+);
+
+#[derive(Debug)]
+struct CharacterSequenceCollector<'a> {
+    sequences: Vec<Vec<&'a Character>>,
+    current_seq: Vec<&'a Character>,
+}
+
+impl CharacterSequenceCollector<'_> {
+    fn new() -> Self {
+        Self {
+            sequences: Vec::new(),
+            current_seq: Vec::new(),
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for CharacterSequenceCollector<'ast> {
+    fn enter_node(&mut self, kind: RegExpAstKind<'ast>) {
+        let RegExpAstKind::CharacterClassContents(class) = kind else {
+            return;
+        };
+
+        match class {
+            CharacterClassContents::Character(char) => {
+                self.current_seq.push(char.as_ref());
+            }
+            CharacterClassContents::CharacterClassRange(range) => {
+                self.current_seq.push(&range.min);
+                self.sequences.push(std::mem::take(&mut self.current_seq));
+                self.current_seq.push(&range.max);
+            }
+
+
+            CharacterClassContents::ClassStringDisjunction(_) // \q{...}
+            | CharacterClassContents::UnicodePropertyEscape(_) // \p{...}
+            | CharacterClassContents::NestedCharacterClass(_) // [[]] nested character class
+            | CharacterClassContents::CharacterClassEscape(_) // \d, \w, etc.
+             => {
+                if !self.current_seq.is_empty() {
+                    self.sequences.push(std::mem::take(&mut self.current_seq));
+                }
+            }
+        }
+    }
+
+    fn leave_node(&mut self, kind: RegExpAstKind<'ast>) {
+        // Flush the current sequence when leaving a character class to ensure
+        // sequences don't span across different character classes
+        if matches!(kind, RegExpAstKind::CharacterClass(_)) && !self.current_seq.is_empty() {
+            self.sequences.push(std::mem::take(&mut self.current_seq));
+        }
+    }
+}
+
+impl Rule for NoMisleadingCharacterClass {
+    fn from_configuration(value: serde_json::Value) -> Result<Self, serde_json::error::Error> {
+        DefaultRuleConfig::<Self>::from_value(value).map(DefaultRuleConfig::into_inner)
+    }
+
+    fn should_run(&self, ctx: &ContextHost) -> bool {
+        crate::utils::has_regex_nodes(ctx)
+    }
+
+    fn run<'a>(&self, node: &AstNode<'a>, ctx: &LintContext<'a>) {
+        run_on_regex_node(node, ctx, |pattern, _span| {
+            let mut collector = CharacterSequenceCollector::new();
+            collector.visit_pattern(pattern);
+
+            for unfiltered_chars in &collector.sequences {
+                if self.allow_escape {
+                    let has_escape = unfiltered_chars.iter().any(|c| {
+                        !matches!(
+                            c.kind,
+                            CharacterKind::Symbol
+                                | CharacterKind::Identifier
+                                | CharacterKind::SingleEscape
+                        )
+                    });
+                    if has_escape {
+                        continue;
+                    }
+                }
+
+                // Always check for combining marks, regional indicator, ZWJ, and emoji modifier sequences
+                combining_class_sequences(unfiltered_chars, ctx);
+                regional_indicator_symbol_sequences(unfiltered_chars, ctx);
+                zwj_sequences(unfiltered_chars, ctx);
+                emoji_modifier_sequences(unfiltered_chars, ctx);
+                surrogate_pair_sequences(unfiltered_chars, ctx);
+                surrogate_pair_sequences_without_flag(unfiltered_chars, node, ctx);
+            }
+        });
+    }
+}
+
+// Returns true if the code point is a regional indicator symbol
+//
+// Regional Indicator Symbols:
+// - Unicode characters in the range U+1F1E6 to U+1F1FF
+// - Each one represents an uppercase Latin letter A–Z
+// - Used in pairs to represent ISO 3166-1 alpha-2 country codes
+// - Appear as flag emojis when combined in supported systems
+fn is_regional_indicator_symbol(value: u32) -> bool {
+    (0x1F1E6..=0x1F1FF).contains(&value)
+}
+
+// Find regional indicator symbol pairs
+fn regional_indicator_symbol_sequences(chars: &[&Character], ctx: &LintContext<'_>) {
+    for (prev, curr) in chars.iter().tuple_windows() {
+        if is_regional_indicator_symbol(prev.value) && is_regional_indicator_symbol(curr.value) {
+            ctx.diagnostic(regional_indicator_diagnostic(Span::new(
+                prev.span.start,
+                curr.span.end,
+            )));
+        }
+    }
+}
+
+static COMBINING_MARK_REGEX: Lazy<Regex> = lazy_regex!(r"^\p{M}$");
+
+fn is_combining_character(value: u32) -> bool {
+    if value < 0x80 {
+        return false;
+    }
+
+    let Some(character) = char::from_u32(value) else {
+        return false;
+    };
+    let mut buffer = [0; 4];
+    COMBINING_MARK_REGEX.is_match(character.encode_utf8(&mut buffer))
+}
+
+// Find combining mark sequences: previous is not combining, current is combining
+fn combining_class_sequences(chars: &[&Character], ctx: &LintContext<'_>) {
+    for (index, &char) in chars.iter().enumerate() {
+        if index == 0 {
+            continue;
+        }
+        let previous = chars[index - 1];
+        if is_combining_character(char.value) && !is_combining_character(previous.value) {
+            ctx.diagnostic(combining_class_diagnostic(Span::new(
+                previous.span.start,
+                char.span.end,
+            )));
+        }
+    }
+}
+
+// Reports the span of a zero width joiner sequence detected between two non-ZWJ characters, if any
+fn zwj_sequences(chars: &[&Character], ctx: &LintContext<'_>) {
+    for (index, &char) in chars.iter().enumerate() {
+        let previous = if index > 0 {
+            Some(chars[index - 1])
+        } else {
+            None
+        };
+        let next = chars.get(index + 1).copied();
+        if let (Some(previous), Some(next)) = (previous, next)
+            && char.value == 0x200D
+            && previous.value != 0x200D
+            && next.value != 0x200D
+        {
+            ctx.diagnostic(zwj_diagnostic(Span::new(
+                previous.span.start,
+                next.span.end,
+            )));
+        }
+    }
+}
+
+fn is_emoji_modifier(char: &Character) -> bool {
+    char.value >= 0x1f3fb && char.value <= 0x1f3ff
+}
+
+// Reports one or multiple spans of an emoji modifier sequence detected between a non-emoji-modifier character and an emoji modifier.
+//
+// Emoji modifiers are special Unicode characters used to modify the appearance of other emojis, such as:
+// - Skin tone
+// - Gender
+// - Hair style
+// - etc.
+//
+// They’re combined with base emojis (like people or body parts) to create variant emoji sequences.
+fn emoji_modifier_sequences(chars: &[&Character], ctx: &LintContext<'_>) {
+    for (index, &char) in chars.iter().enumerate() {
+        if index == 0 {
+            continue;
+        }
+        let previous = chars[index - 1];
+
+        if is_emoji_modifier(char) && !is_emoji_modifier(previous) {
+            ctx.diagnostic(emoji_modifiers_diagnostic(Span::new(
+                previous.span.start,
+                char.span.end,
+            )));
+        }
+    }
+}
+
+// Returns true if the two code units form a surrogate pair
+//
+// Structure of a Surrogate Pair
+// - A high surrogate (also called lead surrogate)
+// A low surrogate (also called trail surrogate)
+//
+// High Surrogate (Lead)
+// - Range: U+D800 to U+DBFF
+//
+// Low Surrogate (Trail)
+// - Range: U+DC00 to U+DFFF
+fn is_surrogate_pair(hi: u32, lo: u32) -> bool {
+    (0xD800..=0xDBFF).contains(&hi) && (0xDC00..=0xDFFF).contains(&lo)
+}
+
+// Returns true if the character was written as a Unicode code point escape (e.g., \u{1F44D})
+// tries to align how `flow_oxc_parser` uses `unicode_code_point`
+fn is_unicode_code_point_escape(char: &Character, source_text: &str) -> bool {
+    let char_source = char.span.source_text(source_text);
+    let Some(hex) = char_source.strip_circumfix("\\u{", '}') else {
+        return false;
+    };
+
+    if hex.is_empty() {
+        return false;
+    }
+
+    let mut value: u32 = 0;
+    for ch in hex.chars() {
+        let Some(digit) = ch.to_digit(16) else {
+            return false;
+        };
+
+        let Some(next) = value.checked_mul(16).and_then(|v| v.checked_add(digit)) else {
+            return false;
+        };
+        value = next;
+    }
+
+    value <= 0x10_FFFF
+}
+
+// Find surrogate pairs where neither character is a Unicode code point escape
+fn surrogate_pair_sequences_without_flag(
+    chars: &[&Character],
+    node: &AstNode,
+    ctx: &LintContext<'_>,
+) {
+    for (index, &char) in chars.iter().enumerate() {
+        if index == 0 {
+            continue;
+        }
+        let previous = chars[index - 1];
+        if is_surrogate_pair(previous.value, char.value)
+            && !is_unicode_code_point_escape(previous, ctx.source_text())
+            && !is_unicode_code_point_escape(char, ctx.source_text())
+        {
+            ctx.diagnostic_with_suggestion(
+                surrogate_pair_without_flag_diagnostic(Span::new(
+                    previous.span.start,
+                    char.span.end,
+                )),
+                |fixer| {
+                    match node.kind() {
+                        AstKind::RegExpLiteral(lit) => fix_regexp_literal(fixer, lit),
+                        AstKind::NewExpression(expr) if is_regexp_callee(&expr.callee, ctx) => {
+                            fix_on_arguments(
+                                fixer,
+                                expr.arguments.first(),
+                                expr.arguments.get(1),
+                                ctx,
+                            )
+                        }
+
+                        // RegExp()
+                        AstKind::CallExpression(expr) if is_regexp_callee(&expr.callee, ctx) => {
+                            fix_on_arguments(
+                                fixer,
+                                expr.arguments.first(),
+                                expr.arguments.get(1),
+                                ctx,
+                            )
+                        }
+                        _ => fixer.noop(),
+                    }
+                },
+            );
+        }
+    }
+}
+
+// Reports the spans of any zero width joiner sequences detected between two non-ZWJ characters.
+fn surrogate_pair_sequences(chars: &[&Character], ctx: &LintContext<'_>) {
+    for (index, &char) in chars.iter().enumerate() {
+        if index == 0 {
+            continue;
+        }
+        let previous = chars[index - 1];
+        if is_surrogate_pair(previous.value, char.value)
+            && (is_unicode_code_point_escape(previous, ctx.source_text())
+                || is_unicode_code_point_escape(char, ctx.source_text()))
+        {
+            ctx.diagnostic(surrogate_pair_diagnostic(Span::new(
+                previous.span.start,
+                char.span.end,
+            )));
+        }
+    }
+}
+
+fn fix_regexp_literal(fixer: RuleFixer<'_, '_>, literal: &RegExpLiteral) -> RuleFix {
+    let literal_text = literal.regex.pattern.text;
+    if !validate_regex_pattern(&literal_text, true, Some("u")) {
+        return fixer.noop();
+    }
+    fixer.insert_text_after_range(literal.span(), "u")
+}
+
+fn fix_on_arguments<'a>(
+    fixer: RuleFixer<'_, 'a>,
+    arg1: Option<&Argument>,
+    arg2: Option<&Argument>,
+    ctx: &LintContext<'a>,
+) -> RuleFix {
+    match get_regex_flags_span(arg2) {
+        RegexFlagsParseResult::Valid(span) => {
+            let Some(arg1_expr) = arg1
+                .expect("invalid patterns should be filtered out by `run_on_regex_node`")
+                .as_expression()
+                .map(Expression::get_inner_expression)
+            else {
+                return fixer.noop();
+            };
+            if span.is_none()
+                && let Expression::RegExpLiteral(lit) = &arg1_expr
+            {
+                return fix_regexp_literal(fixer, lit);
+            }
+
+            fix_regexp_call_or_new(
+                fixer,
+                get_regex_pattern_span(arg1)
+                    .expect("invalid patterns should be filtered out by `run_on_regex_node`"),
+                arg1.unwrap().span(),
+                span.map(|span: Span| span.shrink(1)),
+                matches!(arg1_expr, Expression::RegExpLiteral(_)),
+                ctx,
+            )
+        }
+        _ => fixer.noop(),
+    }
+}
+
+fn fix_regexp_call_or_new<'a>(
+    fixer: RuleFixer<'_, 'a>,
+    pattern_span: Span,
+    first_arg_span: Span,
+    flag_span: Option<Span>,
+    is_regex_literal: bool,
+    ctx: &LintContext<'a>,
+) -> RuleFix {
+    let flags_text = flag_span.map(|span| span.source_text(ctx.source_text()));
+    if flags_text.is_some_and(|flags| flags.contains('u') || flags.contains('v')) {
+        return fixer.noop();
+    }
+
+    let pattern_text = pattern_span.source_text(ctx.source_text());
+    let flags_text = if let Some(flags) = flags_text {
+        format!("{flags}u")
+    } else {
+        "u".to_string()
+    };
+
+    if is_regex_literal {
+        if !validate_regex_pattern(pattern_text, true, Some(&flags_text)) {
+            return fixer.noop();
+        }
+    } else if !validate_regex_pattern(pattern_text, false, Some(&format!(r#""{flags_text}""#))) {
+        return fixer.noop();
+    }
+
+    if let Some(flag_span) = flag_span {
+        if flag_span.is_empty() {
+            fixer.insert_text_after(&flag_span, "u")
+        } else {
+            fixer.replace(flag_span, flags_text)
+        }
+    } else {
+        fixer.insert_text_after(&first_arg_span, r#", "u""#)
+    }
+}
+
+fn validate_regex_pattern(pattern: &str, is_regex_literal: bool, flags: Option<&str>) -> bool {
+    let allocator = Allocator::default();
+    // we do not care about the actual span positions for this validation, so we can set them to 0
+    let options = Options {
+        pattern_span_offset: 0,
+        flags_span_offset: 0,
+    };
+
+    if is_regex_literal {
+        let parser = LiteralParser::new(&allocator, pattern, flags, options);
+        parser.parse().is_ok()
+    } else {
+        let parser = ConstructorParser::new(&allocator, pattern, flags, options);
+        parser.parse().is_ok()
+    }
+}
+
+#[test]
+#[expect(clippy::unicode_not_nfc)]
+fn test() {
+    use crate::tester::Tester;
+
+    let pass = vec![
+        ("var r = /[👍]/u", None),
+        (r"var r = /[\uD83D\uDC4D]/u", None),
+        (r"var r = /[\u{1F44D}]/u", None),
+        ("var r = /❇️/", None),
+        ("var r = /Á/", None),
+        ("var r = /[❇]/", None),
+        ("var r = /👶🏻/", None),
+        ("var r = /[👶]/u", None),
+        ("var r = /🇯🇵/", None),
+        ("var r = /[JP]/", None),
+        ("var r = /👨‍👩‍👦/", None),
+        ("new RegExp()", None),
+        ("var r = RegExp(/[👍]/u)", None),
+        ("const regex = /[👍]/u; new RegExp(regex);", None),
+        // ("new RegExp('[👍]')", None), // { "globals": { "RegExp": "off" } },
+        // Ignore solo lead/tail surrogate.
+        (r"var r = /[\uD83D]/", None),
+        (r"var r = /[\uDC4D]/", None),
+        (r"var r = /[\uD83D]/u", None),
+        (r"var r = /[\uDC4D]/u", None),
+        // Ignore solo combining char.
+        (r"var r = /[\u0301]/", None),
+        (r"var r = /[\uFE0F]/", None),
+        (r"var r = /[\u0301]/u", None),
+        (r"var r = /[\uFE0F]/u", None),
+        // Ignore solo emoji modifier.
+        (r"var r = /[\u{1F3FB}]/u", None),
+        ("var r = /[🏻]/u", None),
+        // Ignore solo regional indicator symbol.
+        ("var r = /[🇯]/u", None),
+        ("var r = /[🇵]/u", None),
+        // Ignore solo ZWJ.
+        (r"var r = /[\u200D]/", None),
+        (r"var r = /[\u200D]/u", None),
+        // don't report and don't crash on invalid regex
+        ("new RegExp('[Á] [ ');", None),
+        ("var r = new RegExp('[Á] [ ');", None),
+        ("var r = RegExp('{ [Á]', 'u');", None),
+        ("var r = new globalThis.RegExp('[Á] [ ');", None), // { "ecmaVersion": 2020 },
+        ("var r = globalThis.RegExp('{ [Á]', 'u');", None), // { "ecmaVersion": 2020 },
+        // don't report on templates with expressions
+        ("var r = RegExp(`${x}[👍]`)", None),
+        // don't report on unknown flags
+        ("var r = new RegExp('[🇯🇵]', `${foo}`)", None),
+        // (r#"var r = new RegExp("[👍]", flags)"#, None),
+        // don't report on spread arguments
+        ("const args = ['[👍]', 'i']; new RegExp(...args);", None),
+        ("var r = /[👍]/v", None),         // { "ecmaVersion": 2024 },
+        (r"var r = /^[\q{👶🏻}]$/v", None),  // { "ecmaVersion": 2024 },
+        (r"var r = /[🇯\q{abc}🇵]/v", None), // { "ecmaVersion": 2024 },
+        ("var r = /[🇯[A]🇵]/v", None),      // { "ecmaVersion": 2024 },
+        ("var r = /[🇯[A--B]🇵]/v", None),   // { "ecmaVersion": 2024 },
+        (
+            r"/[\ud83d\udc4d]/",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r#"/[�d83d\udc4d]/u // U+D83D + Backslash + "udc4d""#,
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"/[A\u0301]/",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"/[👶\u{1f3fb}]/u",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"/[\u{1F1EF}\u{1F1F5}]/u",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"/[👨\u200d👩\u200d👦]/u",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"/[\u00B7\u0300-\u036F]/u",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"/[\n\u0305]/",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r#"RegExp("[\uD83D\uDC4D]")"#,
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r#"RegExp("[A\u0301]")"#,
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r#"RegExp("[\x41\\u0301]")"#,
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r#"RegExp(`[\uD83D\uDC4D]`) // Backslash + "uD83D" + Backslash + "uDC4D""#,
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        // https://github.com/oxc-project/oxc/issues/19090
+        (r"/[\u200c\u200d\p{ID_Continue}.]/u", None),
+        // Separate character classes should not trigger warnings for cross-class sequences
+        (r"/[\u200c][\u200d][a]/", None),
+        (r"/[\uD83D][\uDC4D]/", None), // Solo surrogates in separate classes
+        // with overridden flags it is valid
+        ("RegExp(/[👍]/, 'u');", None),
+    ];
+
+    let fail = vec![
+        ("var r = /[👍]/", None),
+        (r"var r = /[\uD83D\uDC4D]/", None),
+        (r"var r = /[\uD83D\uDC4D-\uffff]/", None), // { "ecmaVersion": 3, "sourceType": "script" },
+        ("var r = /[👍]/", None),                   // { "ecmaVersion": 3, "sourceType": "script" },
+        (r"var r = /before[\uD83D\uDC4D]after/", None),
+        (r"var r = /[before\uD83D\uDC4Dafter]/", None),
+        (r"var r = /\uDC4D[\uD83D\uDC4D]/", None),
+        ("var r = /[👍]/", None), // { "ecmaVersion": 5, "sourceType": "script" },
+        (r"var r = /[👍]\a/", None),
+        (r"var r = /\a[👍]\a/", None),
+        ("var r = /(?<=[👍])/", None), // { "ecmaVersion": 9 },
+        ("var r = /(?<=[👍])/", None), // { "ecmaVersion": 2018 },
+        ("var r = /[Á]/", None),
+        ("var r = /[Á]/u", None),
+        (r"var r = /[\u0041\u0301]/", None),
+        (r"var r = /[\u0041\u0301]/u", None),
+        (r"var r = /[\u{41}\u{301}]/u", None),
+        ("var r = /[❇️]/", None),
+        ("var r = /[❇️]/u", None),
+        (r"var r = /[\u2747\uFE0F]/", None),
+        (r"var r = /[\u2747\uFE0F]/u", None),
+        (r"var r = /[\u{2747}\u{FE0F}]/u", None),
+        ("var r = /[👶🏻]/", None),
+        ("var r = /[👶🏻]/u", None),
+        (r"var r = /[a\uD83C\uDFFB]/u", None),
+        (r"var r = /[\uD83D\uDC76\uD83C\uDFFB]/u", None),
+        (r"var r = /[\u{1F476}\u{1F3FB}]/u", None),
+        ("var r = /[🇯🇵]/", None),
+        ("var r = /[🇯🇵]/i", None),
+        ("var r = /[🇯🇵]/u", None),
+        (r"var r = /[\uD83C\uDDEF\uD83C\uDDF5]/u", None),
+        (r"var r = /[\u{1F1EF}\u{1F1F5}]/u", None),
+        ("var r = /[👨‍👩‍👦]/", None),
+        ("var r = /[👨‍👩‍👦]/u", None),
+        ("var r = /[👩‍👦]/u", None),
+        ("var r = /[👩‍👦][👩‍👦]/u", None),
+        ("var r = /[👨‍👩‍👦]foo[👨‍👩‍👦]/u", None),
+        ("var r = /[👨‍👩‍👦👩‍👦]/u", None),
+        (
+            r"var r = /[\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC66]/u",
+            None,
+        ),
+        (
+            r"var r = /[\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F466}]/u",
+            None,
+        ),
+        (r"var r = /[\uD83D\uDC68\u200D\uD83D\uDC69]/u", None),
+        (r"var r = /[\u{1F468}\u{200D}\u{1F469}]/u", None),
+        (
+            r"var r = /[\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F466}]foo[\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F466}]/u",
+            None,
+        ),
+        (r#"var r = RegExp("[👍]", "")"#, None),
+        (r#"var r = new RegExp("[👍]", "")"#, None),
+        ("var r = new RegExp('[👍]', ``)", None),
+        (
+            "var r = new RegExp(`
+			                [👍]`)",
+            None,
+        ),
+        (
+            "var r = new RegExp(`
+			                [❇️]`)",
+            None,
+        ),
+        (
+            "var r = new RegExp(`
+			[❇️]`)",
+            None,
+        ),
+        (
+            r#"const flags = ""; var r = new RegExp("[👍]", flags)"#,
+            None,
+        ),
+        (r#"var r = RegExp("[\\uD83D\\uDC4D]", "")"#, None),
+        (r#"var r = RegExp("before[\\uD83D\\uDC4D]after", "")"#, None),
+        (r#"var r = RegExp("[before\\uD83D\\uDC4Dafter]", "")"#, None),
+        (r#"var r = RegExp("\t\t\t👍[👍]")"#, None),
+        (r#"var r = new RegExp("\u1234[\\uD83D\\uDC4D]")"#, None),
+        (r#"var r = new RegExp("\\u1234\\u5678👎[👍]")"#, None),
+        (r#"var r = new RegExp("\\u1234\\u5678👍[👍]")"#, None),
+        (r#"var r = new RegExp("[👍]", "")"#, None), // { "ecmaVersion": 3, "sourceType": "script" },
+        (r#"var r = new RegExp("[👍]", "")"#, None), // { "ecmaVersion": 5, "sourceType": "script" },
+        (r#"var r = new RegExp("[👍]\\a", "")"#, None),
+        (r#"var r = new RegExp("/(?<=[👍])", "")"#, None), // { "ecmaVersion": 9 },
+        (r#"var r = new RegExp("/(?<=[👍])", "")"#, None), // { "ecmaVersion": 2018 },
+        (r#"var r = new RegExp("[Á]", "")"#, None),
+        (r#"var r = new RegExp("[Á]", "u")"#, None),
+        (r#"var r = new RegExp("[\\u0041\\u0301]", "")"#, None),
+        (r#"var r = new RegExp("[\\u0041\\u0301]", "u")"#, None),
+        (r#"var r = new RegExp("[\\u{41}\\u{301}]", "u")"#, None),
+        (r#"var r = new RegExp("[❇️]", "")"#, None),
+        (r#"var r = new RegExp("[❇️]", "u")"#, None),
+        (r#"new RegExp("[ \\ufe0f]", "")"#, None),
+        (r#"new RegExp("[ \\ufe0f]", "u")"#, None),
+        (r#"new RegExp("[ \\ufe0f][ \\ufe0f]")"#, None),
+        (r#"var r = new RegExp("[\\u2747\\uFE0F]", "")"#, None),
+        (r#"var r = new RegExp("[\\u2747\\uFE0F]", "u")"#, None),
+        (r#"var r = new RegExp("[\\u{2747}\\u{FE0F}]", "u")"#, None),
+        (r#"var r = new RegExp("[👶🏻]", "")"#, None),
+        (r#"var r = new RegExp("[👶🏻]", "u")"#, None),
+        (
+            r#"var r = new RegExp("[\\uD83D\\uDC76\\uD83C\\uDFFB]", "u")"#,
+            None,
+        ),
+        (r#"var r = new RegExp("[\\u{1F476}\\u{1F3FB}]", "u")"#, None),
+        ("var r = RegExp(`			👍[👍]`)", None),
+        (r"var r = RegExp(`\t\t\t👍[👍]`)", None),
+        (r#"var r = new RegExp("[🇯🇵]", "")"#, None),
+        (r#"var r = new RegExp("[🇯🇵]", "i")"#, None),
+        ("var r = new RegExp('[🇯🇵]', `i`)", None),
+        (r#"var r = new RegExp("[🇯🇵]")"#, None),
+        (r#"var r = new RegExp("[🇯🇵]",)"#, None), // { "ecmaVersion": 2017 },
+        (r#"var r = new RegExp(("[🇯🇵]"))"#, None),
+        (r#"var r = new RegExp((("[🇯🇵]")))"#, None),
+        (r#"var r = new RegExp(("[🇯🇵]"),)"#, None), // { "ecmaVersion": 2017 },
+        (r#"var r = new RegExp("[🇯🇵]", "u")"#, None),
+        (
+            r#"var r = new RegExp("[\\uD83C\\uDDEF\\uD83C\\uDDF5]", "u")"#,
+            None,
+        ),
+        (r#"var r = new RegExp("[\\u{1F1EF}\\u{1F1F5}]", "u")"#, None),
+        (r#"var r = new RegExp("[👨‍👩‍👦]", "")"#, None),
+        (r#"var r = new RegExp("[👨‍👩‍👦]", "u")"#, None),
+        (r#"var r = new RegExp("[👩‍👦]", "u")"#, None),
+        (r#"var r = new RegExp("[👩‍👦][👩‍👦]", "u")"#, None),
+        (r#"var r = new RegExp("[👨‍👩‍👦]foo[👨‍👩‍👦]", "u")"#, None),
+        (r#"var r = new RegExp("[👨‍👩‍👦👩‍👦]", "u")"#, None),
+        (
+            r#"var r = new RegExp("[\\uD83D\\uDC68\\u200D\\uD83D\\uDC69\\u200D\\uD83D\\uDC66]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("[\\u{1F468}\\u{200D}\\u{1F469}\\u{200D}\\u{1F466}]", "u")"#,
+            None,
+        ),
+        (r#"var r = new globalThis.RegExp("[❇️]", "")"#, None), // { "ecmaVersion": 2020 },
+        (r#"var r = new globalThis.RegExp("[👶🏻]", "u")"#, None), // { "ecmaVersion": 2020 },
+        (r#"var r = new globalThis.RegExp("[🇯🇵]", "")"#, None), // { "ecmaVersion": 2020 },
+        (
+            r#"var r = new globalThis.RegExp("[\\u{1F468}\\u{200D}\\u{1F469}\\u{200D}\\u{1F466}]", "u")"#,
+            None,
+        ), // { "ecmaVersion": 2020 },
+        (r"/[\ud83d\u{dc4d}]/u", None),
+        (r"/[\u{d83d}\udc4d]/u", None),
+        (r"/[\u{d83d}\u{dc4d}]/u", None),
+        (r"/[\uD83D\u{DC4d}]/u", None),
+        // complex template literal
+        // (r#"new RegExp(`${"[👍🇯🇵]"}[😊]`);"#, None),
+        // references from variables
+        // (r#"const pattern = "[👍]"; new RegExp(pattern);"#, None),
+        ("RegExp(/[a👍z]/u, '');", None),
+        ("RegExp(/[👍]/)", None),
+        ("RegExp(/[👍]/, 'i');", None),
+        ("RegExp(/[👍]/, 'g');", None), // { "globals": { "RegExp": "off" } },
+        (
+            r#"new RegExp("\x5B \\ufe0f\u005D")"#, // "[" and "]" escaped as "\x5B" and "\u005D"
+            None,
+        ),
+        (
+            r#"new RegExp("[ \u{5c}ufe0f]")"#, // backslash escaped as "\\u{5c}"
+            None,
+        ),
+        (
+            r#"new RegExp("[ \\ufe\60f]")"#, // "0" escaped as "\60"
+            None,
+        ), // { "sourceType": "script" },
+        (
+            r#"new RegExp("[ \\uf\e0f]")"#, // "e" escaped as "\e"
+            None,
+        ),
+        // (
+        //     r#"new RegExp('[ \\u\\\r\nfe0f]')"#, // line continuation: backslash + <CR> + <LF>
+        //     None
+        // ),
+        (
+            r"new RegExp(`[.\\u200D.]`)", // just a backslash escaped as "\\"
+            None,
+        ),
+        (
+            r"new RegExp(`[.\\\x75200D.]`)", // "u" escaped as "\x75"
+            None,
+        ),
+        ("var r = /[[👶🏻]]/v", None),         // { "ecmaVersion": 2024 },
+        ("new RegExp(/^[👍]$/v, '')", None), // { "ecmaVersion": 2024, },
+        (
+            r"/[Á]/",
+            Some(serde_json::json!([{ "allowEscape": false }])),
+        ),
+        (
+            r"/[\\̶]/",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"/[\n̅]/",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"/[\👍]/",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"RegExp('[\è]')",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"RegExp('[\👍]')",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"RegExp('[\\👍]')",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"RegExp('[\❇️]')",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        (
+            r"RegExp(`[\👍]`) // Backslash + U+D83D + U+DC4D",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        // references from variables
+        // (
+        //     r#"const pattern = "[\x41\u0301]"; RegExp(pattern);"#,
+        //     Some(serde_json::json!([{ "allowEscape": true }])),
+        // ),
+        // https://github.com/oxc-project/oxc/issues/19090 -- without u flag it should fail
+        // this should not be a `UnicodePropertyEscape`
+        (r"/[\u200c\u200d\p{ID_Continue}.]/", None),
+        // https://github.com/oxc-project/oxc/issues/28729
+        ("/[ગુ]/", None),
+        ("/[कि]/", None),
+        ("/[ક્]/", None),
+        ("/[नमस्ते]/", None),
+        ("new RegExp('[ગુ]', 'u');", None),
+        // combining marks of other scripts (base letter + mark)
+        ("/[а҃]/u", None),  // Cyrillic
+        ("/[אָ]/u", None),  // Hebrew
+        ("/[بَ]/u", None),  // Arabic
+        ("/[ܐܰ]/u", None),  // Syriac
+        ("/[ހަ]/u", None),  // Thaana
+        ("/[ߊ߫]/u", None),  // NKo
+        ("/[কা]/u", None),  // Bengali
+        ("/[ਕਾ]/u", None), // Gurmukhi
+        ("/[କା]/u", None),  // Oriya
+        ("/[கா]/u", None),  // Tamil
+        ("/[కా]/u", None),  // Telugu
+        ("/[ಕಾ]/u", None), // Kannada
+        ("/[കാ]/u", None),  // Malayalam
+        ("/[කා]/u", None),  // Sinhala
+        ("/[กั]/u", None),  // Thai
+        ("/[ກັ]/u", None),  // Lao
+        ("/[ཀཱ]/u", None),  // Tibetan
+        ("/[ကါ]/u", None), // Myanmar
+        ("/[កា]/u", None), // Khmer
+        ("/[ᠠ᠋]/u", None),  // Mongolian
+        ("/[ᬆ]/u", None),  // Balinese
+        ("/[が]/u", None), // Kana
+        ("/[ꦏꦴ]/u", None), // Javanese
+        ("/[𑀓𑀸]/u", None),  // Brahmi
+        ("/[𐨕𐨁]/u", None),  // Kharoshthi
+        ("/[𑌕𑌾]/u", None),  // Grantha
+    ];
+
+    let fix = vec![
+        ("var r = /[👍]/", "var r = /[👍]/u", None),
+        (
+            r"var r = /[\uD83D\uDC4D]/",
+            r"var r = /[\uD83D\uDC4D]/u",
+            None,
+        ),
+        (
+            r"var r = /before[\uD83D\uDC4D]after/",
+            r"var r = /before[\uD83D\uDC4D]after/u",
+            None,
+        ),
+        (
+            r"var r = /[before\uD83D\uDC4Dafter]/",
+            r"var r = /[before\uD83D\uDC4Dafter]/u",
+            None,
+        ),
+        (
+            r"var r = /\uDC4D[\uD83D\uDC4D]/",
+            r"var r = /\uDC4D[\uD83D\uDC4D]/u",
+            None,
+        ),
+        ("var r = /(?<=[👍])/", "var r = /(?<=[👍])/u", None),
+        ("var r = /[👶🏻]/", "var r = /[👶🏻]/u", None),
+        ("var r = /[🇯🇵]/", "var r = /[🇯🇵]/u", None),
+        ("var r = /[🇯🇵]/i", "var r = /[🇯🇵]/iu", None),
+        ("var r = /[👨‍👩‍👦]/", "var r = /[👨‍👩‍👦]/u", None),
+        (
+            r#"var r = RegExp("[👍]", "")"#,
+            r#"var r = RegExp("[👍]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("[👍]", "")"#,
+            r#"var r = new RegExp("[👍]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = RegExp("[👍]", ``)"#,
+            r#"var r = RegExp("[👍]", `u`)"#,
+            None,
+        ),
+        (
+            "var r = new RegExp(`
+                [👍]`)",
+            r#"var r = new RegExp(`
+                [👍]`, "u")"#,
+            None,
+        ),
+        (
+            r#"const flags = ""; var r = new RegExp("[👍]", flags)"#,
+            r#"const flags = ""; var r = new RegExp("[👍]", flags)"#, // no fix, regex would be invalid
+            None,
+        ),
+        (
+            r#"var r = RegExp("[\\uD83D\\uDC4D]", "")"#,
+            r#"var r = RegExp("[\\uD83D\\uDC4D]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = RegExp("before[\\uD83D\\uDC4D]after", "")"#,
+            r#"var r = RegExp("before[\\uD83D\\uDC4D]after", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = RegExp("[before\\uD83D\\uDC4Dafter]", "")"#,
+            r#"var r = RegExp("[before\\uD83D\\uDC4Dafter]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = RegExp("\t\t\t👍[👍]")"#,
+            r#"var r = RegExp("\t\t\t👍[👍]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("\u1234[\\uD83D\\uDC4D]")"#,
+            r#"var r = new RegExp("\u1234[\\uD83D\\uDC4D]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("\\u1234\\u5678👎[👍]")"#,
+            r#"var r = new RegExp("\\u1234\\u5678👎[👍]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("\\u1234\\u5678👍[👍]")"#,
+            r#"var r = new RegExp("\\u1234\\u5678👍[👍]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("/(?<=[👍])", "")"#,
+            r#"var r = new RegExp("/(?<=[👍])", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("[👶🏻]", "")"#,
+            r#"var r = new RegExp("[👶🏻]", "u")"#,
+            None,
+        ),
+        (
+            r"var r = RegExp(`\t\t\t👍[👍]`)",
+            r#"var r = RegExp(`\t\t\t👍[👍]`, "u")"#,
+            None,
+        ),
+        (
+            r"var r = RegExp(`\\t\\t\\t👍[👍]`)",
+            r#"var r = RegExp(`\\t\\t\\t👍[👍]`, "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("[🇯🇵]", "")"#,
+            r#"var r = new RegExp("[🇯🇵]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("[🇯🇵]", "i")"#,
+            r#"var r = new RegExp("[🇯🇵]", "iu")"#,
+            None,
+        ),
+        (
+            "var r = new RegExp('[🇯🇵]', `i`)",
+            "var r = new RegExp('[🇯🇵]', `iu`)",
+            None,
+        ),
+        (
+            r#"var r = new RegExp("[🇯🇵]")"#,
+            r#"var r = new RegExp("[🇯🇵]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("[🇯🇵]",)"#,
+            r#"var r = new RegExp("[🇯🇵]", "u",)"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp(("[🇯🇵]"))"#,
+            r#"var r = new RegExp(("[🇯🇵]"), "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp((("[🇯🇵]")))"#,
+            r#"var r = new RegExp((("[🇯🇵]")), "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp((("[🇯🇵]")) as string)"#,
+            r#"var r = new RegExp((("[🇯🇵]")) as string, "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp(("[🇯🇵]"),)"#,
+            r#"var r = new RegExp(("[🇯🇵]"), "u",)"#,
+            None,
+        ),
+        (
+            r#"var r = new RegExp("[👨‍👩‍👦]", "")"#,
+            r#"var r = new RegExp("[👨‍👩‍👦]", "u")"#,
+            None,
+        ),
+        (
+            r#"var r = new globalThis.RegExp("[🇯🇵]", "")"#,
+            r#"var r = new globalThis.RegExp("[🇯🇵]", "u")"#,
+            None,
+        ),
+        // complex template literal
+        // (r#"new RegExp(`${"[👍🇯🇵]"}[😊]`);"#, r#"new RegExp(`${"[👍🇯🇵]"}[😊]`, "u");"#, None),
+        // references from variables
+        // (
+        //     r#"const pattern = "[👍]"; new RegExp(pattern);"#,
+        //     r#"const pattern = "[👍]"; new RegExp(pattern, "u");"#,
+        //     None,
+        // ),
+        //
+        // see https://github.com/oxc-project/oxc/issues/13436
+        ("RegExp(/[a👍z]/u, '');", "RegExp(/[a👍z]/u, 'u');", None),
+        ("RegExp(/[👍]/)", "RegExp(/[👍]/u)", None),
+        ("RegExp(/[👍]/, 'i');", "RegExp(/[👍]/, 'iu');", None),
+        // ("RegExp(/[👍]/, 'g')", "RegExp(/[👍]/u, 'g');", None), // languageOptions: { globals: { RegExp: "off" } },
+        (
+            "new RegExp(/^[👍]$/v, '')",
+            "new RegExp(/^[👍]$/v, 'u')",
+            None,
+        ),
+        (
+            r"/[\👍]/",
+            r"/[\👍]/",
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ), // no fix, regex would be invalid
+        (r"RegExp('[\👍]')", r#"RegExp('[\👍]', "u")"#, None),
+        (
+            r"RegExp('[\\👍]')",
+            r"RegExp('[\\👍]')", // no fix, regex would be invalid
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+        // Backslash + U+D83D + U+DC4D
+        (
+            r"RegExp(`[\👍]`)",
+            r#"RegExp(`[\👍]`, "u")"#,
+            Some(serde_json::json!([{ "allowEscape": true }])),
+        ),
+    ];
+
+    Tester::new(
+        NoMisleadingCharacterClass::NAME,
+        NoMisleadingCharacterClass::PLUGIN,
+        pass,
+        fail,
+    )
+    .expect_fix(fix)
+    .test_and_snapshot();
+}

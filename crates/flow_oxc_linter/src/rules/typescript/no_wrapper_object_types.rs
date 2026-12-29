@@ -1,0 +1,222 @@
+// @lint-ignore-every LICENSELINT
+use cow_utils::CowUtils;
+use flow_oxc_ast::AstKind;
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_macros::declare_oxc_lint;
+use flow_oxc_span::Span;
+
+use crate::context::LintContext;
+use crate::rule::Rule;
+
+fn no_wrapper_object_types(ident_name: &str, span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Do not use wrapper object types.")
+        .with_note(format!(
+            "`{ident_name}` is a boxed object type, not a primitive. Boxed types have object semantics (identity/truthiness) that can be surprising. Use `{}` for values, and in `extends`/`implements` use an interface/object shape instead.",
+            ident_name.cow_to_ascii_lowercase()
+        ))
+        .with_label(span)
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct NoWrapperObjectTypes;
+
+declare_oxc_lint!(
+    /// ### What it does
+    ///
+    /// Disallow the use of wrapper object types.
+    ///
+    /// ### Why is this bad?
+    ///
+    /// Wrapper object types are types that are defined in the global scope and are not primitive types. These types are not recommended to be used in TypeScript code.
+    ///
+    /// ### Examples
+    ///
+    /// Examples of **incorrect** code for this rule:
+    /// ```ts
+    /// let myBigInt: BigInt;
+    /// let myBoolean: Boolean;
+    /// let myNumber: Number;
+    /// let myString: String;
+    /// let mySymbol: Symbol;
+    ///
+    /// let myObject: Object = 'allowed by TypeScript';
+    /// ```
+    ///
+    /// Examples of **correct** code for this rule:
+    /// ```ts
+    /// let myBigint: bigint;
+    /// let myBoolean: boolean;
+    /// let myNumber: number;
+    /// let myString: string;
+    /// let mySymbol: symbol;
+    ///
+    /// let myObject: object = "Type 'string' is not assignable to type 'object'.";
+    /// ```
+    NoWrapperObjectTypes,
+    typescript,
+    correctness,
+    recommended,
+    fix,
+    version = "0.8.0",
+    short_description = "Disallow the use of wrapper object types.",
+);
+
+impl Rule for NoWrapperObjectTypes {
+    fn run_once(&self, ctx: &LintContext) {
+        let scoping = ctx.scoping();
+        for name in ["BigInt", "Boolean", "Number", "Object", "String", "Symbol"] {
+            let Some(reference_ids) = scoping.root_unresolved_references().get(name) else {
+                continue;
+            };
+            for &reference_id in reference_ids {
+                let reference = scoping.get_reference(reference_id);
+                if reference.symbol_id().is_some() {
+                    continue;
+                }
+                let node = ctx.nodes().get_node(reference.node_id());
+                let AstKind::IdentifierReference(ident) = node.kind() else {
+                    continue;
+                };
+                let can_fix = match ctx.nodes().parent_kind(node.id()) {
+                    AstKind::TSTypeReference(_) => true,
+                    AstKind::TSClassImplements(_) | AstKind::TSInterfaceHeritage(_) => false,
+                    _ => continue,
+                };
+
+                if can_fix {
+                    ctx.diagnostic_with_fix(no_wrapper_object_types(name, ident.span), |fixer| {
+                        fixer.replace(ident.span, name.cow_to_ascii_lowercase().to_string())
+                    });
+                } else {
+                    ctx.diagnostic(no_wrapper_object_types(name, ident.span));
+                }
+            }
+        }
+    }
+
+    fn should_run(&self, ctx: &crate::rules::ContextHost) -> bool {
+        ctx.source_type().is_typescript()
+    }
+}
+
+#[test]
+fn test() {
+    use crate::tester::Tester;
+
+    let pass = vec![
+        "let value: NumberLike;",
+        "let value: Other;",
+        "let value: bigint;",
+        "let value: boolean;",
+        "let value: never;",
+        "let value: null;",
+        "let value: number;",
+        "let value: symbol;",
+        "let value: undefined;",
+        "let value: unknown;",
+        "let value: void;",
+        "let value: () => void;",
+        "let value: () => () => void;",
+        "let Bigint;",
+        "let Boolean;",
+        "let Never;",
+        "let Null;",
+        "let Number;",
+        "let Symbol;",
+        "let Undefined;",
+        "let Unknown;",
+        "let Void;",
+        "interface Bigint {}",
+        "interface Boolean {}",
+        "interface Never {}",
+        "interface Null {}",
+        "interface Number {}",
+        "interface Symbol {}",
+        "interface Undefined {}",
+        "interface Unknown {}",
+        "interface Void {}",
+        "type Bigint = {};",
+        "type Boolean = {};",
+        "type Never = {};",
+        "type Null = {};",
+        "type Number = {};",
+        "type Symbol = {};",
+        "type Undefined = {};",
+        "type Unknown = {};",
+        "type Void = {};",
+        "class MyClass extends Number {}",
+        "const value = Number(1); const object = new Object();",
+        "type Constructor = typeof Number;",
+        "let value: Number.Member;",
+        "interface Value extends Namespace.Number {}",
+        "class Value implements Namespace.Number {}",
+        "
+                  type Number = 0 | 1;
+                  let value: Number;
+                ",
+        "
+                  type Bigint = 0 | 1;
+                  let value: Bigint;
+                ",
+        "
+                  type T<Symbol> = Symbol;
+                  type U<UU> = UU extends T<infer Function> ? Function : never;
+                ",
+    ];
+
+    let fail = vec![
+        "let value: BigInt;",
+        "let value: Boolean;",
+        "let value: Number;",
+        "let value: Object;",
+        "let value: String;",
+        "let value: Symbol;",
+        "let value: Number | Symbol;",
+        "let value: { property: Number };",
+        "0 as Number;",
+        "type MyType = Number;",
+        "type MyType = [Number];",
+        "class MyClass implements Number {}",
+        "interface MyInterface extends Number {}",
+        "type MyType = Number & String;",
+        "let globalValue: Number; function f() { type Number = string; let localValue: Number; }",
+    ];
+
+    let fix = vec![
+        ("let value: BigInt;", "let value: bigint;"),
+        ("let value: Boolean;", "let value: boolean;"),
+        ("let value: Number;", "let value: number;"),
+        ("let value: Object;", "let value: object;"),
+        ("let value: String;", "let value: string;"),
+        ("let value: Symbol;", "let value: symbol;"),
+        ("let value: Number | Symbol;", "let value: number | symbol;"),
+        (
+            "let value: { property: Number };",
+            "let value: { property: number };",
+        ),
+        ("0 as Number;", "0 as number;"),
+        ("type MyType = Number;", "type MyType = number;"),
+        ("type MyType = [Number];", "type MyType = [number];"),
+        (
+            "type MyType = Number & String;",
+            "type MyType = number & string;",
+        ),
+        (
+            "class Value implements Number {}",
+            "class Value implements Number {}",
+        ),
+        (
+            "interface Value extends Number {}",
+            "interface Value extends Number {}",
+        ),
+    ];
+
+    Tester::new(
+        NoWrapperObjectTypes::NAME,
+        NoWrapperObjectTypes::PLUGIN,
+        pass,
+        fail,
+    )
+    .expect_fix(fix)
+    .test_and_snapshot();
+}

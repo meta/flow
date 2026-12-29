@@ -1,0 +1,182 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_ast::AstKind;
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_macros::declare_oxc_lint;
+use flow_oxc_span::GetSpan;
+use flow_oxc_span::Span;
+use serde::Deserialize;
+
+use crate::AstNode;
+use crate::context::ContextHost;
+use crate::context::LintContext;
+use crate::rule::DefaultRuleConfig;
+use crate::rule::Rule;
+use crate::utils::AlwaysNever;
+use crate::utils::is_es5_component;
+use crate::utils::is_es6_component;
+
+fn unexpected_es6_class_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Components should use `createReactClass` instead of an ES2015 class.")
+        .with_label(span)
+}
+
+fn expected_es6_class_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("Components should use an ES2015 class instead of `createReactClass`.")
+        .with_label(span)
+}
+
+#[derive(Debug, Default, Clone, Deserialize)]
+pub struct PreferEs6Class(AlwaysNever);
+
+declare_oxc_lint!(
+    /// ### What it does
+    ///
+    /// React offers you two ways to create traditional components: using the
+    /// `create-react-class` package or the newer ES2015 class system.
+    ///
+    /// Note that function components are preferred over class components in modern React,
+    /// and it is _especially_ discouraged to use `createReactClass` in modern React.
+    ///
+    /// ### Why is this bad?
+    ///
+    /// This rule enforces a consistent React class style.
+    ///
+    /// ### Examples
+    ///
+    /// Examples of **incorrect** code for this rule by default:
+    /// ```jsx
+    /// var Hello = createReactClass({
+    ///   render: function() {
+    ///     return <div>Hello {this.props.name}</div>;
+    ///   }
+    /// });
+    /// ```
+    PreferEs6Class,
+    react,
+    style,
+    config = AlwaysNever,
+    version = "0.5.0",
+    short_description =
+        "Enforce consistent React class style, preferring ES2015 classes over `createReactClass`.",
+);
+
+impl Rule for PreferEs6Class {
+    fn from_configuration(value: serde_json::Value) -> Result<Self, serde_json::error::Error> {
+        DefaultRuleConfig::<Self>::from_value(value).map(DefaultRuleConfig::into_inner)
+    }
+
+    fn run<'a>(&self, node: &AstNode<'a>, ctx: &LintContext<'a>) {
+        match node.kind() {
+            AstKind::CallExpression(call_expr)
+                if matches!(self.0, AlwaysNever::Always) && is_es5_component(node) =>
+            {
+                ctx.diagnostic(expected_es6_class_diagnostic(call_expr.callee.span()));
+            }
+            AstKind::Class(class_expr)
+                if !matches!(self.0, AlwaysNever::Always) && is_es6_component(node) =>
+            {
+                ctx.diagnostic(unexpected_es6_class_diagnostic(
+                    class_expr.id.as_ref().map_or(class_expr.span, |id| id.span),
+                ));
+            }
+            _ => {}
+        }
+    }
+
+    fn should_run(&self, ctx: &ContextHost) -> bool {
+        ctx.source_type().is_jsx()
+    }
+}
+
+#[test]
+fn test() {
+    use crate::tester::Tester;
+
+    let pass = vec![
+        (
+            r"
+            class Hello extends React.Component {
+              render() {
+                return <div>Hello {this.props.name}</div>;
+              }
+            }
+            Hello.displayName = 'Hello'
+            ",
+            None,
+        ),
+        (
+            r"
+            export default class Hello extends React.Component {
+              render() {
+                return <div>Hello {this.props.name}</div>;
+              }
+            }
+            Hello.displayName = 'Hello'
+            ",
+            None,
+        ),
+        (
+            r"
+            var Hello = 'foo';
+            module.exports = {};
+            ",
+            None,
+        ),
+        (
+            r"
+            var Hello = createReactClass({
+              render: function() {
+                return <div>Hello {this.props.name}</div>;
+              }
+            });
+            ",
+            Some(serde_json::json!(["never"])),
+        ),
+        (
+            r"
+            class Hello extends React.Component {
+              render() {
+                return <div>Hello {this.props.name}</div>;
+              }
+            }
+            ",
+            Some(serde_json::json!(["always"])),
+        ),
+    ];
+
+    let fail = vec![
+        (
+            r"
+            var Hello = createReactClass({
+              displayName: 'Hello',
+              render: function() {
+                return <div>Hello {this.props.name}</div>;
+              }
+            });
+            ",
+            None,
+        ),
+        (
+            r"
+            var Hello = createReactClass({
+              render: function() {
+                return <div>Hello {this.props.name}</div>;
+              }
+            });
+            ",
+            Some(serde_json::json!(["always"])),
+        ),
+        (
+            r"
+            class Hello extends React.Component {
+              render() {
+                  return <div>Hello {this.props.name}</div>;
+              }
+            }
+            ",
+            Some(serde_json::json!(["never"])),
+        ),
+    ];
+
+    Tester::new(PreferEs6Class::NAME, PreferEs6Class::PLUGIN, pass, fail).test_and_snapshot();
+}

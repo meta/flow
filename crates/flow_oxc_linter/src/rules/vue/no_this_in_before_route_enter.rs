@@ -1,0 +1,342 @@
+// @lint-ignore-every LICENSELINT
+use flow_oxc_ast::AstKind;
+use flow_oxc_ast::ast::ExportDefaultDeclarationKind;
+use flow_oxc_ast::ast::Expression;
+use flow_oxc_ast::ast::ObjectPropertyKind;
+use flow_oxc_ast_visit::VisitJs;
+use flow_oxc_diagnostics::OxcDiagnostic;
+use flow_oxc_macros::declare_oxc_lint;
+use flow_oxc_span::Span;
+
+use crate::AstNode;
+use crate::context::LintContext;
+use crate::rule::Rule;
+use crate::utils::ThisExpressionFinder;
+
+fn no_this_in_before_route_enter_diagnostic(span: Span) -> OxcDiagnostic {
+    OxcDiagnostic::warn("`beforeRouteEnter` does NOT have access to `this` component instance.")
+        .with_help("Use the callback's `vm` parameter instead of `this` in `beforeRouteEnter`.")
+        .with_label(span)
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct NoThisInBeforeRouteEnter;
+
+declare_oxc_lint!(
+    /// ### What it does
+    ///
+    /// Disallow `this` usage in a `beforeRouteEnter` method.
+    ///
+    /// This rule is only relevant when using `vue-router`.
+    ///
+    /// ### Why is this bad?
+    ///
+    /// Inside a `beforeRouteEnter` method, there is no access to `this`.
+    /// See [the vue-router docs](https://router.vuejs.org/guide/advanced/navigation-guards.html#in-component-guards).
+    /// This behavior isn't obvious, and so this lint rule can help prevent runtime errors in some cases.
+    ///
+    /// ### Examples
+    ///
+    /// Examples of **incorrect** code for this rule:
+    ///
+    /// ```js
+    /// export default {
+    ///   beforeRouteEnter(to, from, next) {
+    ///     this.a; // Error: 'this' is not available
+    ///     next();
+    ///   }
+    /// }
+    /// ```
+    ///
+    /// Examples of **correct** code for this rule:
+    ///
+    /// ```js
+    /// export default {
+    ///   beforeRouteEnter(to, from, next) {
+    ///     // anything without `this`
+    ///   }
+    /// }
+    /// ```
+    NoThisInBeforeRouteEnter,
+    vue,
+    correctness,
+    version = "1.37.0",
+    short_description = "Disallow `this` usage in a `beforeRouteEnter` method.",
+);
+
+impl Rule for NoThisInBeforeRouteEnter {
+    fn run<'a>(&self, node: &AstNode<'a>, ctx: &LintContext<'a>) {
+        let AstKind::ExportDefaultDeclaration(export_default_decl) = node.kind() else {
+            return;
+        };
+        let ExportDefaultDeclarationKind::ObjectExpression(obj_expr) =
+            &export_default_decl.declaration
+        else {
+            return;
+        };
+
+        if let Some(before_route_enter_prop) = obj_expr.find_property("beforeRouteEnter") {
+            let function_body = match before_route_enter_prop {
+                ObjectPropertyKind::ObjectProperty(prop) => match &prop.value {
+                    Expression::FunctionExpression(func_expr) => func_expr.body.as_ref(),
+                    _ => return,
+                },
+                ObjectPropertyKind::MethodProperty(prop) => prop.value.body.as_ref(),
+                ObjectPropertyKind::SpreadProperty(_) => return,
+            };
+
+            let Some(function_body) = function_body else {
+                return;
+            };
+
+            let mut finder = ThisExpressionFinder::new();
+            finder.visit_function_body(function_body);
+            for span in finder.into_spans() {
+                ctx.diagnostic(no_this_in_before_route_enter_diagnostic(span));
+            }
+        }
+    }
+
+    fn should_run(&self, ctx: &crate::context::ContextHost) -> bool {
+        ctx.file_extension().is_some_and(|ext| ext == "vue")
+    }
+}
+
+#[test]
+fn test() {
+    use std::path::PathBuf;
+
+    use crate::tester::Tester;
+
+    let pass = vec![
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter() {
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter() {
+                const variable = 42;
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter() {
+                someFunction(42)
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r"
+            <script>
+            export default {
+              beforeRouteEnter(to, from, next) {
+                function test() {
+                  this.a;
+                }
+              }
+            };
+            </script>",
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r"
+            <script>
+            let a = {
+              beforeRouteEnter() {
+                this.a;
+              }
+            };
+            export default a;
+            </script>",
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r"
+            export default {
+              beforeRouteEnter(to, from, next) {
+                this.a;
+              }
+            };
+            ",
+            None,
+            None,
+            Some(PathBuf::from("test.js")),
+        ),
+    ];
+
+    let fail = vec![
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter() {
+                this.xxx();
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter: function() {
+                this.method();
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter() {
+                this.attr = this.method();
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter: function() {
+                this.attr = this.method();
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        // this inside if condition
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter() {
+                if (this.method()) {}
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+        (
+            r#"
+            <script>
+            export default {
+              data () {
+                return {
+                  greeting: "Hello"
+                };
+              },
+              beforeRouteEnter: function() {
+                if (true) { this.method(); }
+              }
+            };
+            </script>"#,
+            None,
+            None,
+            Some(PathBuf::from("test.vue")),
+        ),
+    ];
+
+    Tester::new(
+        NoThisInBeforeRouteEnter::NAME,
+        NoThisInBeforeRouteEnter::PLUGIN,
+        pass,
+        fail,
+    )
+    .test_and_snapshot();
+}

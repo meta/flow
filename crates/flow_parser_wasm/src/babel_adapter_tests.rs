@@ -90,10 +90,9 @@ fn print_estree(source: &str, program: &Program) -> String {
         include_filename: true,
         offset_style: estree_translator::OffsetStyle::JsIndices,
     };
-    format!(
-        "{:#}\n",
-        estree_translator::program(&offset_table, &config, program)
-    )
+    let mut estree = estree_translator::program(&offset_table, &config, program);
+    estree.sort_all_objects();
+    format!("{estree:#}\n")
 }
 
 fn test_resource_dir(resource: &str, cargo_path: &str) -> std::path::PathBuf {
