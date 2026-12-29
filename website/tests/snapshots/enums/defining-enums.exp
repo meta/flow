@@ -40,11 +40,10 @@ Found 1 error
 === block 3 ===
 Error ----------------------------------------------------------------------- -:3:12
 
-The enum member initializer for `Active` needs to be a literal (either a boolean, number, bigint, or string) in enum
-`Status`. [ParseError]
+Unexpected Expected a Flow enum member with a literal initializer or no initializer [ParseError]
 
    3|   Active = 1 + 2, // Error: the value must be a literal
-                 ^
+                 ^^^^^
 
 
 Found 1 error

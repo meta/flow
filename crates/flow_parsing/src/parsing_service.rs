@@ -158,14 +158,15 @@ fn parse_source_file(
     });
 
     #[cfg(not(target_arch = "wasm32"))]
-    if options.oxc_parser {
-        return flow_oxc_parser_adapter_to_flow_parser::parse_program_file(
+    {
+        flow_oxc_parser_adapter_to_flow_parser::parse_program_file(
             parse_options,
             file.dupe(),
             content,
-        );
+        )
     }
 
+    #[cfg(target_arch = "wasm32")]
     flow_parser::parse_program_file::<()>(false, None, parse_options, file.dupe(), content)
 }
 

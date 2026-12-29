@@ -26,8 +26,8 @@ References:
    profiler.js:17:12
     17| const _b = <React.Profiler />; // Error, id and onRender are required
                    ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:813:36
-                                           v
+   <BUILTINS>/react.js:813:27
+                                  v---------
    813|   declare const Profiler: component(
    814|     children?: React$Node,
    815|     id: string,

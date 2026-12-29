@@ -1153,7 +1153,6 @@ pub fn make_options(
                 node_resolver_allow_root_relative,
                 node_resolver_dirnames: _,
                 node_resolver_root_relative_dirnames,
-                oxc_parser,
                 oxc_type_feature_parser_rules,
                 package_boundary,
                 pattern_matching,
@@ -1502,7 +1501,6 @@ pub fn make_options(
                 })
                 .collect::<Vec<_>>(),
         ),
-        oxc_parser,
         oxc_type_feature_parser_rules,
         profile: profile_override,
         projects_options,

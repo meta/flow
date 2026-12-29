@@ -338,29 +338,29 @@ References:
 Found 2 errors
 
 === block 28 ===
-Error --------------------------------------------------------------------------- -:8:12
+Error --------------------------------------------------------------------------- -:8:11
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    8| type B = {[general]: number}; // Error!
-                 ^^^^^^^
+                ^^^^^^^^^
 
-Error --------------------------------------------------------------------------- -:9:12
+Error --------------------------------------------------------------------------- -:9:11
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    9| type C = {[rebindable]: number}; // Error!
-                 ^^^^^^^^^^
+                ^^^^^^^^^^^^
 
-Error -------------------------------------------------------------------------- -:10:12
+Error -------------------------------------------------------------------------- -:10:11
 
 Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
 signature instead, label the key, as in `[key: K]`. [illegal-key]
 
    10| type D = {[holder.key]: number}; // Error!
-                  ^^^^^^^^^^
+                 ^^^^^^^^^^^^
 
 
 Found 3 errors

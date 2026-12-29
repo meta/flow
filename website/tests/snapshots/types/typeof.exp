@@ -47,7 +47,7 @@ Found 3 errors
 === block 3 ===
 Error ------------------------------------------------------------------------------- -:9:17
 
-`typeof` can only be used to get the type of variables. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    9| type T = typeof {a: 1}; // Error
                       ^

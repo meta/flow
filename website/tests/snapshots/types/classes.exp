@@ -102,10 +102,16 @@ No errors!
 === block 9 ===
 Error ------------------------------------------------------------------------------- -:4:3
 
-Private fields can only be referenced from within a class. [ParseError]
+Cannot call `a.#internalMethod` because property `#internalMethod` is missing in `MyClass` [1]. [prop-missing]
 
+   -:4:3
    4| a.#internalMethod(); // ERROR: private name outside the class
         ^^^^^^^^^^^^^^^
+
+References:
+   -:2:7
+   2| class MyClass { #internalMethod(): number { return 1; } }
+            ^^^^^^^ [1]
 
 
 Found 1 error
@@ -204,12 +210,18 @@ Found 2 errors
 No errors!
 
 === block 20 ===
-Error ------------------------------------------------------------------------------- -:4:3
+Error ------------------------------------------------------------------------------- -:4:1
 
-Private fields can only be referenced from within a class. [ParseError]
+Cannot get `a.#internalValue` because property `#internalValue` is missing in `MyClass` [1]. [prop-missing]
 
+   -:4:1
    4| a.#internalValue; // ERROR: private name outside the class
-        ^^^^^^^^^^^^^^
+      ^^^^^^^^^^^^^^^^
+
+References:
+   -:2:7
+   2| class MyClass { #internalValue: number = 1; }
+            ^^^^^^^ [1]
 
 
 Found 1 error

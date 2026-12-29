@@ -4,10 +4,10 @@ No errors!
 A libdef that no longer parses is reported after the reinit:
 Error ----------------------------------------------------------------------------------------------- lib/globals.js:2:1
 
-Unexpected token `<<` [ParseError]
+Unexpected Encountered diff marker [ParseError]
 
    2| <<<<<<< local
-      ^^
+      ^^^^^^^
 
 
 

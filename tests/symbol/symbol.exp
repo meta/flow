@@ -504,7 +504,7 @@ Cannot call `Symbol` because no more than 1 argument is expected by function typ
 References:
    <BUILTINS>/lib.es2015.symbol.js:28:5
    28|     (description?: string | number): symbol;
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- symbol.js:23:5

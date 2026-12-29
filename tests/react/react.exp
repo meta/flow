@@ -1455,8 +1455,8 @@ References:
    profiler.js:33:3
     33|   <Profiler />; // Error: no "id" or "onRender" prop
           ^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:813:36
-                                           v
+   <BUILTINS>/react.js:813:27
+                                  v---------
    813|   declare const Profiler: component(
    814|     children?: React$Node,
    815|     id: string,
@@ -1479,8 +1479,8 @@ References:
    profiler.js:34:3
     34|   <Profiler id="fake" />; // Error: no "onRender" prop
           ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:813:36
-                                           v
+   <BUILTINS>/react.js:813:27
+                                  v---------
    813|   declare const Profiler: component(
    814|     children?: React$Node,
    815|     id: string,
@@ -1504,8 +1504,8 @@ References:
    profiler.js:35:3
     35|   <Profiler onRender={onRender} />; // Error: no "id" prop
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:813:36
-                                           v
+   <BUILTINS>/react.js:813:27
+                                  v---------
    813|   declare const Profiler: component(
    814|     children?: React$Node,
    815|     id: string,
