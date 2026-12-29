@@ -9,7 +9,7 @@ import {SinceVersion} from '../../components/VersionTags';
 Flow provides a set of utility types to operate on other types to create new types.
 
 :::info TypeScript comparison
-Most utility types align directly with TypeScript: `Readonly`, `Pick`, `Omit`, `Record`, `Partial`, `Required`, `Exclude`, `Extract`, `NonNullable`, `Parameters`, `ReturnType`, `ConstructorParameters`, `InstanceType`, `Awaited`, `ThisParameterType`, `OmitThisParameter`, `NoInfer`, `Uppercase`, `Lowercase`, `Capitalize`, `Uncapitalize`, and `keyof`. See [Concepts that transfer cleanly from TypeScript](../flow-vs-typescript.md#toc-transfer-cleanly) for more.
+Flow and TypeScript share many utility names: `Readonly`, `Pick`, `Omit`, `Record`, `Partial`, `Required`, `Exclude`, `Extract`, `NonNullable`, `Parameters`, `ReturnType`, `ConstructorParameters`, `InstanceType`, `Awaited`, `ThisParameterType`, `OmitThisParameter`, `NoInfer`, `Uppercase`, `Lowercase`, `Capitalize`, `Uncapitalize`, and `keyof`. Some details differ, such as [how `Awaited` unwraps promises](#toc-awaited). See [Flow for TypeScript Users](../flow-vs-typescript.md#toc-transfer-cleanly) for an overview.
 :::
 
 ## `keyof T` {#toc-keys}
@@ -114,8 +114,7 @@ TypeScript has no `Values<T>` utility; the equivalent is the indexed access `T[k
 
 ## `Readonly<T>` {#toc-readonly}
 
-`Readonly<T>` is a type that represents the read-only version of a given [object type](./objects.md)
-or [tuple type](./tuples.md) `T`.
+`Readonly<T>` gives you a read-only view of an [object](./objects.md), [tuple](./tuples.md), or [array](./arrays.md).
 A read-only object type is an object type whose keys are all [read-only](./objects.md#read-only-object-properties).
 Similarly, a read-only tuple is one where each element is [read-only](./tuples.md#variance-annotations-and-read-only-tuples).
 
@@ -160,9 +159,17 @@ type Obj = {
 type MappedObj = Readonly<{...Obj, foo: string}> // Still read-only
 ```
 
-The `Readonly` utility works on object and tuple types.
-If you want to make other types read-only, you can use one of the following:
-- `Array<T>` -> [`ReadonlyArray<T>`](./arrays.md#toc-readonlyarray)
+For arrays, `Readonly<Array<T>>` gives you a [read-only array](./arrays.md#toc-readonlyarray), also spelled `ReadonlyArray<T>`:
+
+```js flow-check
+const values: Readonly<Array<number>> = [1, 2];
+values[0] as number; // OK
+values[0] = 3; // ERROR: read-only element
+values.push(3); // ERROR: no push method
+```
+
+For other collections, use their read-only counterparts:
+
 - `Set<T>` -> `ReadonlySet<T>`
 - `Map<K, V>` -> `ReadonlyMap<K, V>`
 - `WeakSet<T>` -> `ReadonlyWeakSet<T>`
@@ -195,9 +202,14 @@ For tuples:
 ```js flow-check
 type AllRequired = [number, string];
 [] as Partial<AllRequired>; // OK: like `[a?: number, b?: string]` now
+
+// A complete tuple also satisfies its partial form.
+const pair: AllRequired = [1, 'a'];
+const partial: Partial<AllRequired> = pair; // OK
+partial[0] = undefined; // ERROR: omission doesn't permit writing undefined
 ```
 
-An object or tuple of type `T` cannot be supplied to `Partial<T>`, due to mutability. You can resolve this by making the object [read-only](#toc-readonly):
+For a mutable object, passing `T` to `Partial<T>` can be unsafe: a caller could write `undefined` to a property that was originally required. If the function only reads the object, accept a [read-only](#toc-readonly) view:
 
 ```js flow-check
 type Person = {
@@ -288,7 +300,7 @@ declare const onlyId: Pick<Tagged, typeof id>;
 onlyId[id] as number; // Works
 
 declare const partial: Partial<Tagged>;
-partial[id] as number | void; // Works
+partial[id] as number | undefined; // OK
 ```
 
 ## `Record<Keys, Type>` {#toc-record}
@@ -312,20 +324,19 @@ type Size = Record<typeof width | typeof height, number>;
 const size: Size = {[width]: 1}; // Error! Missing the `height` property
 ```
 
-Note that `Record` is different than using an indexer:
+A finite union of literal keys creates required fields. A broad key type like `string` creates an indexer instead, so `Record<string, number>` accepts an empty object:
 ```js flow-check
 type NumberRecord = Record<'foo' | 'bar', number>;
-type IndexedObject = {[key: string]: number};
+const missing: NumberRecord = {}; // ERROR: foo and bar are required
 
-// Record uses explicit fields, which means they are all required
-const rec: NumberRecord = {}; // error
-// Indexers do not have this same requirement
-const idx: IndexedObject = {}; // no error
+// A string indexer constrains the values of the keys that are present.
+const open: Record<string, number> = {}; // OK
+const bad: Record<string, number> = {foo: 'x'}; // ERROR: expected a number
 ```
 
 ## `Exclude<T, U>` {#toc-exclude}
 
-This utility type excludes all subtypes of `U` from `T`.
+`Exclude<T, U>` removes each union member of `T` that is a subtype of `U`. It does not subtract individual values from a broader type:
 
 ```js flow-check
 type T = Exclude<1 | 2 | 3 | 4, 1 | 3>; // evaluates to 2 | 4
@@ -333,11 +344,14 @@ type T = Exclude<1 | 2 | 3 | 4, 1 | 3>; // evaluates to 2 | 4
 2 as T; // ok
 3 as T; // error
 4 as T; // ok
+
+// The type string itself is not a subtype of the literal 'abc'.
+'abc' as Exclude<string, 'abc'>; // OK
 ```
 
 ## `Extract<T, U>` {#toc-extract}
 
-This utility type retains only subtypes of `U` from `T`.
+`Extract<T, U>` keeps each union member of `T` that is a subtype of `U`.
 
 ```js flow-check
 declare class Car {}
@@ -352,7 +366,7 @@ new Cat() as T; // ok
 
 ## `ReturnType<F>` {#toc-return-type}
 
-This utility type extracts the return type from a given function type.
+This utility type extracts the return type of a function. For an overloaded function, `ReturnType` and [`Parameters`](#toc-parameters) use the last signature.
 
 ```js flow-check
 declare function f(s: string, n: number): boolean;
@@ -371,6 +385,18 @@ type Tuple = Parameters<typeof f>; // Evaluates to [string, number]
 's' as Tuple[0];
 1 as Tuple[1];
 false as Tuple[2]; // Error: tuple type only has two elements
+```
+
+For example, both overloads are callable, but only the last signature contributes to the extracted types:
+
+```js flow-check
+declare function convert(x: string): number;
+declare function convert(x: number): string;
+convert('1') as number; // OK
+[1] as Parameters<typeof convert>; // OK
+['1'] as Parameters<typeof convert>; // ERROR: expected a number
+'1' as ReturnType<typeof convert>; // OK
+1 as ReturnType<typeof convert>; // ERROR: expected a string
 ```
 
 ## `ConstructorParameters<C>` <SinceVersion version="0.317" /> {#toc-constructor-parameters}
@@ -405,7 +431,17 @@ declare const item: Item;
 item.name as string; // OK
 ```
 
-For overloaded constructors, Flow currently extracts parameters from the **first** overload, whereas TypeScript uses the last overload. This difference affects parameter extraction, not which overloads you can call with `new`.
+Like TypeScript, Flow extracts the parameters of the **last** constructor overload. This does not limit which overloads you can call with `new`:
+
+```js flow-check
+declare class Item {
+  constructor(name: string): void;
+  constructor(id: number): void;
+}
+new Item('book'); // OK
+[1] as ConstructorParameters<typeof Item>; // OK
+['book'] as ConstructorParameters<typeof Item>; // ERROR: the last signature takes a number
+```
 
 A class with no explicit constructor uses its synthesized default constructor, which takes no arguments:
 
@@ -493,7 +529,7 @@ noThisParam(''); // ok: no this type requirement
 
 ## `Awaited<T>` {#toc-awaited}
 
-`Awaited<T>` unwraps a `Promise` type to extract the type of its resolved value. If `T` is not a `Promise`, it returns `T` unchanged.
+In Flow, `Awaited<T>` unwraps **one layer** of `Promise`. If `T` is not a `Promise`, the result is `T`.
 
 ```js flow-check
 type Response = Awaited<Promise<string>>; // Evaluates to string
@@ -501,7 +537,7 @@ type Response = Awaited<Promise<string>>; // Evaluates to string
 42 as Response; // Error: number is not string
 ```
 
-This is useful when you need to refer to the resolved type of a `Promise` without manually unwrapping it. If `T` is not a `Promise`, `Awaited<T>` simply evaluates to `T`:
+Unlike TypeScript's recursive `Awaited`, Flow leaves an inner `Promise` intact. This describes the utility type, not the runtime behavior of JavaScript's `await` operator:
 
 ```js flow-check
 type A = Awaited<Promise<number>>; // number
@@ -511,6 +547,12 @@ type B = Awaited<string>; // string (non-Promise types are returned as-is)
 'hello' as B; // OK
 'hello' as A; // Error: string is not number
 42 as B; // Error: number is not string
+
+// Only the outer Promise is removed.
+type Nested = Awaited<Promise<Promise<number>>>;
+declare const result: Nested;
+result as Promise<number>; // OK
+result as number; // ERROR: still a Promise
 ```
 
 You can combine `Awaited` with other utility types like [`ReturnType`](#toc-return-type) to extract the resolved type from an async function's return type:
@@ -578,11 +620,11 @@ Now `T` is inferred as `string` from the first argument alone, and `42` fails to
 ```js flow-check
 declare function createSignal<T>(
   initialValue: T,
-  defaultValue: NoInfer<T>,
+  options: {defaultValue: NoInfer<T>},
 ): void;
 
-createSignal('hello', 'default'); // OK
-createSignal('hello', 42); // Error!
+createSignal('hello', {defaultValue: 'default'}); // OK
+createSignal('hello', {defaultValue: 42}); // ERROR: expected a string
 ```
 
 **Callbacks**

@@ -439,15 +439,66 @@ References:
 Found 1 error
 
 === block 37 ===
-No errors!
+Error ------------------------------------------------------------------------------- -:9:6
+
+Cannot call `func` with array literal bound to `obj` because array literal [1] is incompatible with `{...}` [2].
+[incompatible-type]
+
+   -:9:6
+   9| func([]); // ERROR: array
+           ^^ [1]
+
+References:
+   -:2:20
+   2| function func(obj: {...}) {
+                         ^^^^^ [2]
+
+Error ------------------------------------------------------------------------------ -:10:6
+
+Cannot call `func` with `new Date()` bound to `obj` because `Date` [1] is not a subtype of `{...}` [2]. Class instances
+are not subtypes of object types; consider rewriting `{...}` [2] as an interface. [class-object-subtyping]
+
+   -:10:6
+   10| func(new Date()); // ERROR: class instance
+            ^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
+                 ^^^^ [1]
+   -:2:20
+    2| function func(obj: {...}) {
+                          ^^^^^ [2]
+
+
+Found 2 errors
 
 === block 38 ===
 No errors!
 
 === block 39 ===
-No errors!
+Error ------------------------------------------------------------------------------- -:5:8
+
+Cannot call `accept` with `'text'` bound to `value` because `"text"` [1], a primitive, cannot be used as a subtype of
+`interface {}` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it as a subtype
+of an interface. [incompatible-type]
+
+   -:5:8
+   5| accept('text'); // ERROR: primitive
+             ^^^^^^ [1]
+
+References:
+   -:2:24
+   2| function accept(value: interface {}) {}
+                             ^^^^^^^^^^^^ [2]
+
+
+Found 1 error
 
 === block 40 ===
+No errors!
+
+=== block 41 ===
 Error ------------------------------------------------------------------------------- -:5:5
 
 Cannot access object literal [1] with computed property using `string` [2]. [invalid-computed-prop]
@@ -467,13 +518,13 @@ References:
 
 Found 1 error
 
-=== block 41 ===
-No errors!
-
 === block 42 ===
 No errors!
 
 === block 43 ===
+No errors!
+
+=== block 44 ===
 Error ------------------------------------------------------------------------------- -:9:6
 
 Cannot spread object literal because computing the spread [1] may lead to an exponentially large number of cases to
@@ -503,5 +554,5 @@ References:
 
 Found 1 error
 
-=== block 44 ===
+=== block 45 ===
 No errors!

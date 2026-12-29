@@ -8,10 +8,46 @@ No errors!
 No errors!
 
 === block 4 ===
-No errors!
+Error -------------------------------------------------------------------------- -:13:1
+
+Cannot cast `wrap(...).type` to `"unsupported"` because in at least one member of `"string" | "number"` [1]:
+`"string"` [2] is incompatible with `"unsupported"` [3]. [incompatible-type]
+
+   -:13:1
+   13| wrap(input).type as 'unsupported'; // ERROR
+       ^^^^^^^^^^^^^^^^ [1]
+
+References:
+   -:2:64
+    2| declare function wrap<T>(value: T): T extends string ? { type: 'string', value: string }
+                                                                      ^^^^^^^^ [2]
+   -:13:21
+   13| wrap(input).type as 'unsupported'; // ERROR
+                           ^^^^^^^^^^^^^ [3]
+
+
+Found 1 error
 
 === block 5 ===
-No errors!
+Error -------------------------------------------------------------------------- -:13:1
+
+Cannot cast `wrap(...).type` to `"string" | "number"` because `"unsupported"` [1] is incompatible with
+`"string" | "number"` [2]. [incompatible-type]
+
+   -:13:1
+   13| wrap(input).type as 'string' | 'number'; // ERROR
+       ^^^^^^^^^^^^^^^^
+
+References:
+   -:4:48
+    4| declare function wrap(value: unknown): { type: 'unsupported' }
+                                                      ^^^^^^^^^^^^^ [1]
+   -:13:21
+   13| wrap(input).type as 'string' | 'number'; // ERROR
+                           ^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Found 1 error
 
 === block 6 ===
 No errors!
@@ -92,4 +128,44 @@ Found 1 error
 No errors!
 
 === block 13 ===
-No errors!
+Error --------------------------------------------------------------------------- -:7:1
+
+Cannot cast `'yes'` to `Mutable<"ok">` because `"yes"` [1] is incompatible with `"no"` [2]. [incompatible-type]
+
+   -:7:1
+   7| 'yes' as Mutable<'ok'>; // ERROR
+      ^^^^^ [1]
+
+References:
+   -:2:50
+   2| type Mutable<T> = [T] extends [string] ? 'yes' : 'no';
+                                                       ^^^^ [2]
+
+Error -------------------------------------------------------------------------- -:11:1
+
+Cannot cast `'no'` to `Whole<"ok">` because `"no"` [1] is incompatible with `"yes"` [2]. [incompatible-type]
+
+   -:11:1
+   11| 'no' as Whole<'ok'>; // ERROR
+       ^^^^ [1]
+
+References:
+   -:3:60
+    3| type Whole<T> = Readonly<[T]> extends Readonly<[string]> ? 'yes' : 'no';
+                                                                  ^^^^^ [2]
+
+Error -------------------------------------------------------------------------- -:13:1
+
+Cannot cast `'yes'` to `Whole<string | null>` because `"yes"` [1] is incompatible with `"no"` [2]. [incompatible-type]
+
+   -:13:1
+   13| 'yes' as Whole<string | null>; // ERROR
+       ^^^^^ [1]
+
+References:
+   -:3:68
+    3| type Whole<T> = Readonly<[T]> extends Readonly<[string]> ? 'yes' : 'no';
+                                                                          ^^^^ [2]
+
+
+Found 3 errors

@@ -14,7 +14,7 @@ type B = IsString<number>; // 'no'
 ```
 
 :::info TypeScript comparison
-Conditional types match TypeScript in shape and most behaviors: distributivity over unions, `infer` on the right-hand side of `extends` (including the `infer T extends Bound` constraint form), and the `[T] extends [...]` non-distributive opt-out all work the same way.
+Like TypeScript, Flow distributes conditional types over unions and supports `infer` on the right of `extends`, including `infer T extends Bound`. Wrapping `T` in a tuple prevents distribution in both languages. In Flow, use [read-only tuples](#toc-distributive-conditional-type) to preserve subtyping when you do this.
 :::
 
 ## When to use this {#toc-when-to-use}
@@ -69,9 +69,14 @@ declare function wrap<T>(value: T): T extends string ? { type: 'string', value: 
 const v1 = wrap(3);   // has type { type: 'number', value: number }
 const v2 = wrap('4'); // has type { type: 'string', value: string }
 const v3 = wrap({});  // has type { type: 'unsupported' }
+
+// The conditional distributes over the union.
+declare const input: string | number;
+wrap(input).type as 'string' | 'number'; // OK
+wrap(input).type as 'unsupported'; // ERROR
 ```
 
-The above example can also be written with function overload:
+Overloads give the same results for the first three calls, but not for the union. Neither of the first two overloads accepts the entire `string | number` input, so the last overload applies:
 
 ```js flow-check
 declare function wrap(value: string): { type: 'string', value: string }
@@ -81,6 +86,11 @@ declare function wrap(value: unknown): { type: 'unsupported' }
 const v1 = wrap(3);   // has type { type: 'number', value: number }
 const v2 = wrap('4'); // has type { type: 'string', value: string }
 const v3 = wrap({});  // has type { type: 'unsupported' }
+
+// The catch-all overload accepts the whole union.
+declare const input: string | number;
+wrap(input).type as 'unsupported'; // OK
+wrap(input).type as 'string' | 'number'; // ERROR
 ```
 
 ## Inferring Within Conditional Types {#toc-infer-type}
@@ -177,18 +187,24 @@ TypeOf<string | null>
 --> (evaluate each conditional type separately) --> 'string' | 'null'
 ```
 
-If you want to avoid this behavior, you can wrap the check type and extends type with unary tuple type:
+To test a union as a whole, wrap each side of `extends` in a one-element tuple. Flow only distributes when the checked type is a bare type parameter, not when it is a tuple containing that parameter.
+
+Use read-only tuples if you want to test **subtyping**. A mutable tuple element is [invariant](../lang/variance.md#toc-invariance), so even a string literal can fail a comparison against `string`:
 
 ```js flow-check
-type NonDistributiveTypeOf<T> =
-  [T] extends [null] ? 'null' :
-  [T] extends [undefined] ? 'undefined' :
-  [T] extends [string] ? 'string' : 'other';
+type Mutable<T> = [T] extends [string] ? 'yes' : 'no';
+type Whole<T> = Readonly<[T]> extends Readonly<[string]> ? 'yes' : 'no';
 
-type Other = NonDistributiveTypeOf<string | null>; // evaluates to 'other'
+// A mutable string slot would allow writing a different string.
+'no' as Mutable<'ok'>; // OK
+'yes' as Mutable<'ok'>; // ERROR
+
+// The literal is a subtype of string, but the whole union isn't.
+'yes' as Whole<'ok'>; // OK
+'no' as Whole<'ok'>; // ERROR
+'no' as Whole<string | null>; // OK
+'yes' as Whole<string | null>; // ERROR
 ```
-
-This trick works because Flow will only enable the distributive behavior of conditional type if the check type is a generic type. The example above does not choose any true branch of the conditional type, because `[string | null]` is not a subtype of `[null]`, `[undefined]`, or `[string]`, since tuples are [invariantly](../lang/variance.md#toc-invariance) typed.
 
 ## Adoption {#toc-adoption}
 

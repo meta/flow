@@ -48,7 +48,7 @@ you can have in Flow.
 - [Template Literal Types](./template-literal-types.md) — constructing string types and matching string patterns
 - [Objects](./objects.md) — typing the shape of JavaScript objects
 - [Arrays](./arrays.md) — variable-length lists of values
-- [Tuples](./tuples.md) — fixed-length lists with per-element types
+- [Tuples](./tuples.md) — position-specific types, optional elements, and typed rest elements
 - [Functions](./functions.md) — parameters, return types, and generics
 - [Classes](./classes.md) — class fields, methods, and nominal typing
 - [Interfaces](./interfaces.md) — structural typing for classes and objects

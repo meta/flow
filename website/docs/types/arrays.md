@@ -16,7 +16,7 @@ TypeScript's `readonly T[]` [shorthand](../flow-vs-typescript.md#toc-ts-only-syn
 
 ## When to use this {#toc-when-to-use}
 
-Use arrays when you have a variable-length list of values that all share the same type. When the list has a fixed number of elements where each position has a specific type, use [tuples](./tuples.md) instead.
+Use an array for a list whose elements all share a type. Use a [tuple](./tuples.md) when positions have distinct meanings. A tuple can have a fixed prefix followed by a [typed rest element](./tuples.md#toc-tuple-rest), such as `[string, ...Array<number>]`.
 
 ## `Array` Type {#toc-array-type}
 
@@ -263,6 +263,6 @@ const arr3: (?number)[] = [null]; // Works
 
 ## See Also {#toc-see-also}
 
-- [Tuples](./tuples.md) — fixed-length collections where each element can have a different type
+- [Tuples](./tuples.md) — position-specific types, optional elements, and typed rest elements
 - [Variance](../lang/variance.md) — why `ReadonlyArray` is covariant and `Array` is invariant
 - [Objects](./objects.md) — another core data structure type in Flow

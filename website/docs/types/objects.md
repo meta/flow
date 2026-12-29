@@ -535,9 +535,7 @@ acceptsStr(1); // Error!
 
 ## Arbitrary objects
 
-If you want to accept an arbitrary object safely, there are a couple of patterns you could use.
-
-An empty inexact object `{...}` accepts any object:
+Use the empty inexact object type `{...}` when you don't require particular properties on a plain object. It also accepts functions, but it doesn't accept arrays, class instances, or interface-typed values:
 
 ```js flow-check
 function func(obj: {...}) {
@@ -545,10 +543,13 @@ function func(obj: {...}) {
 }
 
 func({}); // Works!
-func({a: 1, b: "foo"}); // Works!
+func({a: 1, b: 'foo'}); // OK
+func(() => 1); // OK
+func([]); // ERROR: array
+func(new Date()); // ERROR: class instance
 ```
 
-It's often the right choice for a [generic](./generics.md) bounded to accept any object:
+Use `{...}` as a [generic bound](./generics.md#toc-adding-types-to-generics) when you want to preserve the specific object type:
 
 ```js flow-check
 function func<T extends {...}>(obj: T) {
@@ -559,7 +560,14 @@ func({}); // Works!
 func({a: 1, b: "foo"}); // Works!
 ```
 
-However, you can't access any properties off of `{...}`.
+The bound alone doesn't guarantee any particular property. If you need to accept a wider range of non-primitive values, including arrays and class instances, use an empty [interface](./interfaces.md). Declare the members you actually use when possible.
+
+```js flow-check
+function accept(value: interface {}) {}
+accept([]); // OK
+accept(new Date()); // OK
+accept('text'); // ERROR: primitive
+```
 
 You can also try using a [dictionary](#toc-objects-as-maps) with [`unknown`](./unknown.md) values, which would allow you to access any property (with a resulting `unknown` type):
 
@@ -649,7 +657,7 @@ const obj: Flags = {...flags1, ...flags2};
 
 - [Interfaces](./interfaces.md) — structural types that can describe both class instances and objects
 - [Classes](./classes.md) — nominally typed values; use interfaces to bridge between classes and object types
-- [Tuples](./tuples.md) — fixed-length collections with per-element types
+- [Tuples](./tuples.md) — position-specific types, optional elements, and typed rest elements
 - [Indexed Access Types](./indexed-access.md) — accessing specific property types from object types
 - [Utility Types](./utilities.md) — `Partial`, `Required`, `Readonly`, `keyof`, and other object helpers
 - [Variance](../lang/variance.md) — covariant (read-only) and contravariant (write-only) properties

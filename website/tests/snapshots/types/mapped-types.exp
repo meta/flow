@@ -92,6 +92,38 @@ References:
 Found 2 errors
 
 === block 10 ===
+Error ------------------------------------------------------------------------- -:8:30
+
+Cannot assign object literal to `bad` because in property `ping`: `3` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   -:8:30
+   8| const bad: Payloads = {ping: 3, pong: 'hi'}; // ERROR: both payloads have the wrong type
+                                   ^ [1]
+
+References:
+   -:3:29
+   3|   | {kind: 'ping', payload: string}
+                                  ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------- -:8:39
+
+Cannot assign object literal to `bad` because in property `pong`: `"hi"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   -:8:39
+   8| const bad: Payloads = {ping: 3, pong: 'hi'}; // ERROR: both payloads have the wrong type
+                                            ^^^^ [1]
+
+References:
+   -:4:29
+   4|   | {kind: 'pong', payload: number};
+                                  ^^^^^^ [2]
+
+
+Found 2 errors
+
+=== block 11 ===
 Error ------------------------------------------------------------------------- -:10:8
 
 Cannot get `labels.count` because property `count` is missing in
@@ -113,7 +145,7 @@ References:
 
 Found 1 error
 
-=== block 11 ===
+=== block 12 ===
 Error ------------------------------------------------------------------------ -:10:10
 
 Cannot get `handlers[id]` because property `[symbol]` is missing in `{onchange: (event: Events["change"]) => void}` [1].
@@ -134,7 +166,7 @@ References:
 
 Found 1 error
 
-=== block 12 ===
+=== block 13 ===
 Error -------------------------------------------------------------------------- -:7:1
 
 Cannot cast `combined.value` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -154,7 +186,7 @@ References:
 
 Found 1 error
 
-=== block 13 ===
+=== block 14 ===
 Error ------------------------------------------------------------------------- -:6:22
 
 Key remapping (`as`) on tuple/array sources is not yet supported in mapped types. [unsupported-syntax]
@@ -172,9 +204,6 @@ Key remapping (`as`) on tuple/array sources is not yet supported in mapped types
 
 Found 2 errors
 
-=== block 14 ===
-No errors!
-
 === block 15 ===
 No errors!
 
@@ -182,6 +211,9 @@ No errors!
 No errors!
 
 === block 17 ===
+No errors!
+
+=== block 18 ===
 Error ------------------------------------------------------------------------- -:8:10
 
 Cannot assign `1` to `readOnly.volume` because property `volume` is not writable. [cannot-write]
@@ -192,7 +224,7 @@ Cannot assign `1` to `readOnly.volume` because property `volume` is not writable
 
 Found 1 error
 
-=== block 18 ===
+=== block 19 ===
 Error -------------------------------------------------------------------------- -:8:2
 
 Cannot cast object literal to `MutableRequired<Settings>` because property `volume` is missing in object literal [1] but
@@ -210,7 +242,7 @@ References:
 
 Found 1 error
 
-=== block 19 ===
+=== block 20 ===
 Error ------------------------------------------------------------------------- -:5:23
 
 Cannot instantiate `Mutable` because an index signature declaring the expected key / value type is not readable.
@@ -229,7 +261,7 @@ Cannot get `output.value` because property `value` is not readable. [cannot-read
 
 Found 2 errors
 
-=== block 20 ===
+=== block 21 ===
 Error ------------------------------------------------------------------------- -:6:11
 
 Cannot get `writeOnly.volume` because property `volume` is not readable. [cannot-read]
@@ -240,7 +272,7 @@ Cannot get `writeOnly.volume` because property `volume` is not readable. [cannot
 
 Found 1 error
 
-=== block 21 ===
+=== block 22 ===
 Error -------------------------------------------------------------------------- -:4:2
 
 Cannot cast object literal to `RequiredO` because property `bar` is missing in object literal [1] but exists in
@@ -258,7 +290,7 @@ References:
 
 Found 1 error
 
-=== block 22 ===
+=== block 23 ===
 Error -------------------------------------------------------------------------- -:6:1
 
 Cannot cast `m.a` to `string` because `void` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -278,7 +310,7 @@ References:
 
 Found 1 error
 
-=== block 23 ===
+=== block 24 ===
 Error -------------------------------------------------------------------------- -:4:2
 
 Cannot cast array literal to `AllRequired` because array literal [1] has 1 element but
@@ -296,7 +328,7 @@ References:
 
 Found 1 error
 
-=== block 24 ===
+=== block 25 ===
 Error -------------------------------------------------------------------------- -:6:1
 
 Cannot cast empty string to `MappedTuple[0]` because `""` [1] is incompatible with `boolean` [2]. [incompatible-type]
@@ -333,7 +365,7 @@ Cannot assign `true` to `mapped[0]` because tuple element at index `0` [1] label
 
 Found 3 errors
 
-=== block 25 ===
+=== block 26 ===
 Error ------------------------------------------------------------------------- -:7:20
 
 Mapped Types do not yet support write-only variance annotations on array inputs. [invalid-mapped-type]

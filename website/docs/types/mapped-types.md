@@ -6,7 +6,7 @@ description: "How to use mapped types in Flow to transform object types or tuple
 
 import {SinceVersion} from '../../components/VersionTags';
 
-Mapped types transform object types by iterating over their keys and producing new property types.
+Mapped types build a type by iterating over keys or by [mapping other values to keys](#toc-key-remapping).
 
 ```js flow-check
 type O = {foo: number, bar: string};
@@ -48,8 +48,7 @@ this type evaluates to:
 
 ## Mapped Type Sources {#toc-mapped-type-sources}
 
-We call the type that comes after the `in` keyword the *source* of the mapped type. The source of
-a mapped type must be a subtype of `string | number | symbol`:
+The type after `in` is the *source*. Without [key remapping](#toc-key-remapping), the source supplies the property keys directly, so it must be a subtype of `string | number | symbol`:
 ```js flow-check
 type MappedType = {[key in boolean]: number}; // ERROR!
 ```
@@ -116,7 +115,19 @@ handlers.mark; // ERROR: the key is now onmark
 
 `Handlers` has `onmark` and `onmeasure` properties. The value expression still uses the **original** key `K`. For example, `Events[K]` reads `Events['mark']`, not `Events['onmark']`.
 
-The `as` expression can also be a conditional type or an [indexed access type](./indexed-access.md). It must return a valid property-key type (`string | number | symbol`) or return `empty` to omit the key. The source still follows the [mapped type source rules](#toc-mapped-type-sources). You cannot use an arbitrary union of objects as the source.
+With `as`, the source members don't have to be property keys. The **remapped** keys must be valid property keys (`string | number | symbol`), or `empty` to omit a key. The `as` expression can be a conditional type or an [indexed access type](./indexed-access.md).
+
+For example, iterate over the members of a tagged union and use each member's `kind` as a key. The value expression still has access to the entire member, so each key gets its own payload type:
+
+```js flow-check
+type Event =
+  | {kind: 'ping', payload: string}
+  | {kind: 'pong', payload: number};
+
+type Payloads = {[E in Event as E['kind']]: E['payload']};
+const ok: Payloads = {ping: 'hi', pong: 3}; // OK
+const bad: Payloads = {ping: 3, pong: 'hi'}; // ERROR: both payloads have the wrong type
+```
 
 ### Filtering keys {#toc-filtering-keys}
 

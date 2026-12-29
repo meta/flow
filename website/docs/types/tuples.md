@@ -1,10 +1,10 @@
 ---
 title: Tuples
 slug: /types/tuples
-description: "How to type tuples in Flow, including labeled elements, optional elements, variance, and spread syntax."
+description: "How to type tuples in Flow, including labeled elements, optional elements, typed rest elements, variance, and spread syntax."
 ---
 
-Tuple types represent a fixed length list, where the elements can have different types.
+A tuple describes an array by position. Each position can have a different type. By default the length is fixed:
 
 ```js flow-check
 const pair: [string, number] = ["age", 42];
@@ -16,7 +16,7 @@ When you [spread a tuple with optional elements](../flow-vs-typescript.md#toc-tu
 
 ## When to use this {#toc-when-to-use}
 
-Use tuples over [arrays](./arrays.md) when the list has a fixed number of elements where each position has a specific meaning and potentially a different type. Use arrays when the length is variable and all elements share the same type.
+Use a tuple when the positions have specific meanings. A tuple can have [optional elements](#optional-tuple-elements) or a [typed rest element](#toc-tuple-rest). Use an [array](./arrays.md) for a variable-length list whose elements all share one type.
 
 ## Tuple Basics
 
@@ -83,8 +83,7 @@ tuple[2] = false; // Error!
 
 ## Strictly enforced tuple length (arity) {#toc-strictly-enforced-tuple-length-arity}
 
-The length of the tuple is known as the "arity". The length of a tuple is
-strictly enforced in Flow.
+The length of a tuple is its *arity*. For a tuple with only required elements, Flow enforces the exact length.
 
 This means that a shorter tuple can't be used in place of a longer one:
 
@@ -102,12 +101,11 @@ const tuple1: [number, boolean, undefined] = [1, true, undefined];
 const tuple2: [number, boolean] = tuple1; // Error!
 ```
 
-[Optional elements](#optional-tuple-elements) make the arity into a range.
+[Optional elements](#optional-tuple-elements) allow a range of lengths. A [typed rest element](#toc-tuple-rest) allows any number of additional elements of a particular type.
 
-## Tuples don't match array types {#toc-tuples-don-t-match-array-types}
+## Fixed-length tuples and arrays {#toc-tuples-don-t-match-array-types}
 
-Since Flow does not know the length of an array, an `Array<T>` type cannot be
-passed into a tuple:
+An `Array<T>` does not guarantee the length of a fixed tuple:
 
 ```js flow-check
 const array: Array<number> = [1, 2];
@@ -115,7 +113,7 @@ const array: Array<number> = [1, 2];
 const tuple: [number, number] = array; // Error!
 ```
 
-Also a tuple type cannot be passed into to an `Array<T>` type, since then you
+You also can't pass a fixed-length tuple to a function expecting an `Array<T>`, since it
 could mutate the tuple in an unsafe way (for example, `push`ing a third item onto it):
 
 ```js flow-check
@@ -241,7 +239,7 @@ type T = [...A, boolean]; // Same as `[number, string, boolean]`
 [1, "s", true] as T; // OK
 ```
 
-Tuple spreads preserve labels, variance, and optionality. You cannot spread arrays into tuples, only other tuples.
+Tuple spreads preserve labels, variance, and optionality. You can also spread an array type at the end of a tuple to specify the type of the remaining elements.
 
 At the value level, if you spread a tuple with optional elements into an array literal, then you cannot have anything after that spread and retain the tuple view of the array value.
 That is because a tuple with optional elements has a length that's a range, so we don't know at what index any subsequent values would be at.
@@ -259,6 +257,24 @@ const d: [bar?: 2] = [2];
 ```
 
 Flow reports this as `[invalid-tuple-arity]` ("array literal has an unknown number of elements"). The underlying reason is soundness: when the optional element is absent at runtime, the trailing positions shift left, so the static tuple shape no longer matches the runtime layout.
+
+## Typed rest elements {#toc-tuple-rest}
+
+Use a final `...Array<T>` for zero or more elements of type `T` after a known prefix. The tuple's `length` has type `number` rather than a fixed literal type:
+
+```js flow-check
+type Row = [string, ...Array<number>];
+const labelOnly: Row = ['score']; // OK
+const scores: Row = ['score', 1, 2]; // OK
+const missing: Row = []; // ERROR: the first element is required
+const wrong: Row = ['score', 'bad']; // ERROR: rest elements must be numbers
+
+// A rest element must come last, even when inherited from a spread.
+type Invalid = [...Array<number>, string]; // ERROR
+type InvalidRow = [...Row, string]; // ERROR
+```
+
+Unlike a typed rest element, a bare trailing `...` doesn't constrain the types of the extra elements.
 
 ## Inexact tuples
 Inexact tuple types work like [inexact objects](./objects.md#exact-and-inexact-object-types): they allow for unknown members at the end of the tuple.
