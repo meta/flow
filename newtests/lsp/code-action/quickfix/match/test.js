@@ -450,5 +450,19 @@ module.exports = suite(
         ['textDocument/publishDiagnostics', ...lspIgnoreStatusAndCancellation],
       ),
     ]),
+    test('match coded like switch', [
+      ...generateSimpleTests(
+        'quickfix',
+        {
+          addFile,
+          lspIgnoreStatusAndCancellation,
+          lspStartAndConnect,
+          lspRequestAndWaitUntilResponse,
+        },
+        __dirname,
+        'fix-match-coded-like-switch.js',
+        'fix-match-coded-like-switch',
+      ),
+    ]),
   ],
 ) as SuiteType;

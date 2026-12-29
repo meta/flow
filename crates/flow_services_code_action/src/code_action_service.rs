@@ -30,7 +30,6 @@ use flow_parser::ast::types::TypeInner;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
-use flow_parser::parse_error::ParseError;
 use flow_parser_utils::file_sig::FileSig;
 use flow_parser_utils::flow_ast_differ;
 use flow_parser_utils_output::ast_diff_printer;
@@ -63,7 +62,6 @@ use flow_typing_errors::error_message::EInvariantSubtypingWithUseOpData;
 use flow_typing_errors::error_message::EPropNotFoundInLookupData;
 use flow_typing_errors::error_message::EPropsNotFoundInInvariantSubtypingData;
 use flow_typing_errors::error_message::ETSSyntaxData;
-use flow_typing_errors::error_message::EVarianceKeywordData;
 use flow_typing_errors::error_message::EnumErrorKind;
 use flow_typing_errors::error_message::EnumInvalidMemberAccessData;
 use flow_typing_errors::error_message::EnumInvalidMemberNameData;
@@ -73,8 +71,6 @@ use flow_typing_errors::error_message::ErrorTypeReferenceWithLocData;
 use flow_typing_errors::error_message::FriendlyMessageRecipe;
 use flow_typing_errors::error_message::IncompatibleTypeUseData;
 use flow_typing_errors::error_message::MatchErrorKind;
-use flow_typing_errors::error_message::MatchInvalidCaseSyntaxData;
-use flow_typing_errors::error_message::MatchInvalidObjectShorthandData;
 use flow_typing_errors::error_message::MatchNonExhaustiveObjectPatternData;
 use flow_typing_errors::error_message::MatchNotExhaustiveData;
 use flow_typing_errors::error_message::MatchUnusedPatternData;
@@ -82,7 +78,6 @@ use flow_typing_errors::error_message::ReadonlyTypeKind;
 use flow_typing_errors::error_message::RecordErrorKind;
 use flow_typing_errors::error_message::TSSyntaxKind;
 use flow_typing_errors::error_message::UpperKind;
-use flow_typing_errors::error_message::VarianceKeywordKind;
 use flow_typing_errors::flow_error::ErrorSet;
 use flow_typing_errors::flow_error::FlowError;
 use flow_typing_errors::intermediate_error::make_intermediate_error;
@@ -91,7 +86,6 @@ use flow_typing_errors::intermediate_error_types::ExplanationWithLazyParts;
 use flow_typing_errors::intermediate_error_types::IncorrectType;
 use flow_typing_errors::intermediate_error_types::InternalType;
 use flow_typing_errors::intermediate_error_types::InvalidRenderTypeKind;
-use flow_typing_errors::intermediate_error_types::VarianceSigilParent;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
@@ -106,7 +100,6 @@ use lsp_types::TextEdit;
 use lsp_types::Uri;
 use lsp_types::WorkspaceEdit;
 
-use crate::autofix_casting_syntax;
 use crate::autofix_class_member_access;
 use crate::autofix_enum_member_name;
 use crate::autofix_exports;
@@ -1542,126 +1535,6 @@ pub fn ast_transforms_of_error(
         }
         ErrorMessage::ETSSyntax(
             deref!(ETSSyntaxData {
-                kind: TSSyntaxKind::DeprecatedTypeParamColon,
-                loc: error_loc,
-            }),
-        ) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![AstTransformOfError {
-                    title: "Convert to `extends T`".to_string(),
-                    diagnostic_title: "convert_type_param_colon".to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_ts_syntax::convert_type_param_colon(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::ETSSyntax(
-            deref!(ETSSyntaxData {
-                kind: TSSyntaxKind::TSInOutVariance,
-                loc: error_loc,
-            }),
-        ) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![AstTransformOfError {
-                    title: "Remove".to_string(),
-                    diagnostic_title: "remove_in_out_variance".to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_ts_syntax::remove_in_out_variance(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::EVarianceKeyword(
-            deref!(EVarianceKeywordData {
-                kind: VarianceKeywordKind::Plus(VarianceSigilParent::Property),
-                loc: error_loc,
-            }),
-        ) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![AstTransformOfError {
-                    title: "Convert to `readonly`".to_string(),
-                    diagnostic_title: "convert_plus_sigil_to_readonly".to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_ts_syntax::convert_plus_sigil_to_readonly(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::EVarianceKeyword(
-            deref!(EVarianceKeywordData {
-                kind: VarianceKeywordKind::Plus(VarianceSigilParent::TypeParam),
-                loc: error_loc,
-            }),
-        ) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![AstTransformOfError {
-                    title: "Convert to `out`".to_string(),
-                    diagnostic_title: "convert_plus_sigil_to_out".to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_ts_syntax::convert_plus_sigil_to_out(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::EVarianceKeyword(
-            deref!(EVarianceKeywordData {
-                kind: VarianceKeywordKind::Minus(VarianceSigilParent::Property),
-                loc: error_loc,
-            }),
-        ) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![AstTransformOfError {
-                    title: "Convert to `writeonly`".to_string(),
-                    diagnostic_title: "convert_minus_sigil_to_writeonly".to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_ts_syntax::convert_minus_sigil_to_writeonly(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::EVarianceKeyword(
-            deref!(EVarianceKeywordData {
-                kind: VarianceKeywordKind::Minus(VarianceSigilParent::TypeParam),
-                loc: error_loc,
-            }),
-        ) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![AstTransformOfError {
-                    title: "Convert to `in`".to_string(),
-                    diagnostic_title: "convert_minus_sigil_to_in".to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_ts_syntax::convert_minus_sigil_to_in(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::ETSSyntax(
-            deref!(ETSSyntaxData {
                 kind: TSSyntaxKind::TSReadonlyType(Some(ReadonlyTypeKind::Array)),
                 loc: error_loc,
             }),
@@ -1692,23 +1565,6 @@ pub fn ast_transforms_of_error(
                     diagnostic_title: "convert_readonly_tuple_type".to_string(),
                     transform: untyped_ast_transform(Box::new(|ast, loc| {
                         autofix_ts_syntax::convert_readonly_tuple_type(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::EInvalidTypeCastSyntax { loc: error_loc } => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                let title = "Convert to `as` expression `<expr> as <type>`";
-                let diagnostic_title = "convert_colon_cast";
-                vec![AstTransformOfError {
-                    title: title.to_string(),
-                    diagnostic_title: diagnostic_title.to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_casting_syntax::convert_colon_cast(ast, loc)
                     })),
                     target_loc: error_loc.dupe(),
                     confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
@@ -1950,38 +1806,6 @@ pub fn ast_transforms_of_error(
                 vec![]
             }
         }
-        ErrorMessage::EMatchError(MatchErrorKind::MatchInvalidObjectShorthand(
-            deref!(MatchInvalidObjectShorthandData {
-                loc: error_loc,
-                name,
-                pattern_kind: _,
-            }),
-        )) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![
-                    AstTransformOfError {
-                        title: format!("Convert to `const {}`", name),
-                        diagnostic_title: "convert_match_object_shorthand_to_const".to_string(),
-                        transform: untyped_ast_transform(Box::new(|ast, loc| {
-                            autofix_match_syntax::convert_object_shorthand_to_const(ast, loc)
-                        })),
-                        target_loc: error_loc.dupe(),
-                        confidence: QuickfixConfidence::BestEffort,
-                    },
-                    AstTransformOfError {
-                        title: format!("Convert to `{}: {}`", name, name),
-                        diagnostic_title: "convert_match_object_shorthand_to_reference".to_string(),
-                        transform: untyped_ast_transform(Box::new(|ast, loc| {
-                            autofix_match_syntax::convert_object_shorthand_to_reference(ast, loc)
-                        })),
-                        target_loc: error_loc.dupe(),
-                        confidence: QuickfixConfidence::BestEffort,
-                    },
-                ]
-            } else {
-                vec![]
-            }
-        }
         ErrorMessage::EMatchError(MatchErrorKind::MatchStatementInvalidBody { loc: error_loc }) => {
             if loc_opt_intersects(loc, error_loc.dupe()) {
                 vec![AstTransformOfError {
@@ -2008,41 +1832,6 @@ pub fn ast_transforms_of_error(
                     diagnostic_title: "fix_match_invalid_binding_kind".to_string(),
                     transform: untyped_ast_transform(Box::new(|ast, loc| {
                         autofix_match_syntax::fix_invalid_binding_kind(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::EMatchError(MatchErrorKind::MatchInvalidWildcardSyntax(error_loc)) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![AstTransformOfError {
-                    title: "Replace `default` with `_`".to_string(),
-                    diagnostic_title: "fix_match_invalid_wildcard_syntax".to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_match_syntax::fix_invalid_wildcard_syntax(ast, loc)
-                    })),
-                    target_loc: error_loc.dupe(),
-                    confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
-                }]
-            } else {
-                vec![]
-            }
-        }
-        ErrorMessage::EMatchError(MatchErrorKind::MatchInvalidCaseSyntax(
-            deref!(MatchInvalidCaseSyntaxData {
-                loc: error_loc,
-                kind: _,
-            }),
-        )) => {
-            if loc_opt_intersects(loc, error_loc.dupe()) {
-                vec![AstTransformOfError {
-                    title: "Fix invalid match syntax".to_string(),
-                    diagnostic_title: "fix_match_invalid_case_syntax".to_string(),
-                    transform: untyped_ast_transform(Box::new(|ast, loc| {
-                        autofix_match_syntax::fix_invalid_case_syntax(ast, loc)
                     })),
                     target_loc: error_loc.dupe(),
                     confidence: QuickfixConfidence::WillFixErrorAndSafeForRunningOnSave,
@@ -2411,57 +2200,6 @@ pub fn ast_transforms_of_error(
     }
 }
 
-fn fix_all_in_file_code_actions(
-    options: &Options,
-    loc_of_aloc: &dyn Fn(&ALoc) -> Loc,
-    ast: &ast::Program<Loc, Loc>,
-    diagnostics: &[Diagnostic],
-    errors: ErrorSet,
-    loc: Loc,
-    uri: &Uri,
-) -> Vec<CodeActionOrCommand> {
-    let has_invalid_cast_at_loc = errors.exists(|error| {
-        let error_message = ErrorMessage::map_loc_of_error_message(
-            |aloc: ALoc| loc_of_aloc(&aloc),
-            error.msg_of_error().clone(),
-        );
-        match &error_message {
-            ErrorMessage::EInvalidTypeCastSyntax { .. } => match error_message.loc_of_msg() {
-                Some(error_loc) => Loc::intersects(&error_loc, &loc),
-                None => false,
-            },
-            _ => false,
-        }
-    });
-    if !has_invalid_cast_at_loc {
-        vec![]
-    } else {
-        let new_ast = autofix_casting_syntax::convert_all_colon_casts(ast);
-        if new_ast == *ast {
-            return vec![];
-        }
-        let opts = code_action_utils::layout_options(options);
-        let diff = flow_ast_differ::program(ast, &new_ast);
-        let edits = flow_loc_patch_to_lsp_edits(&replacement_printer::mk_loc_patch_ast_differ(
-            &opts, &diff,
-        ));
-        let title = "Convert all colon casts to `as` expressions";
-        vec![CodeActionOrCommand::CodeAction(CodeAction {
-            title: title.to_string(),
-            kind: Some(CodeActionKind::QUICKFIX),
-            diagnostics: Some(diagnostics.to_vec()),
-            edit: Some(WorkspaceEdit {
-                changes: Some(HashMap::from([(uri.clone(), edits)])),
-                ..Default::default()
-            }),
-            command: Some(mk_log_command(title, "convert_all_colon_cast")),
-            is_preferred: None,
-            disabled: None,
-            data: None,
-        })]
-    }
-}
-
 fn code_actions_of_errors(
     options: &Options,
     loc_of_aloc: Arc<dyn Fn(&ALoc) -> Loc>,
@@ -2607,115 +2345,6 @@ fn code_actions_of_errors(
     }
 }
 
-fn code_action_for_parser_error_with_suggestion(
-    mut acc: Vec<CodeActionOrCommand>,
-    diagnostics: &[Diagnostic],
-    uri: &Uri,
-    error_loc: Loc,
-    editor_loc: Loc,
-    title: &str,
-    new_text: &str,
-) -> Vec<CodeActionOrCommand> {
-    if Loc::intersects(&error_loc, &editor_loc) {
-        let error_range = loc_to_lsp_range(&error_loc);
-        let relevant_diagnostics: Vec<Diagnostic> = diagnostics
-            .iter()
-            .filter(|d| d.range == error_range)
-            .cloned()
-            .collect();
-        let text_edit = TextEdit {
-            range: error_range,
-            new_text: new_text.to_string(),
-        };
-        acc.push(CodeActionOrCommand::CodeAction(CodeAction {
-            title: title.to_string(),
-            kind: Some(CodeActionKind::QUICKFIX),
-            diagnostics: Some(relevant_diagnostics),
-            edit: Some(WorkspaceEdit {
-                changes: Some(HashMap::from([(uri.clone(), vec![text_edit])])),
-                ..Default::default()
-            }),
-            command: Some(mk_log_command(title, "fix_parse_error")),
-            is_preferred: None,
-            disabled: None,
-            data: None,
-        }));
-        acc
-    } else {
-        acc
-    }
-}
-
-fn code_actions_of_parse_errors(
-    diagnostics: &[Diagnostic],
-    uri: &Uri,
-    loc: Loc,
-    parse_errors: &[(Loc, ParseError)],
-) -> Vec<CodeActionOrCommand> {
-    parse_errors
-        .iter()
-        .fold(vec![], |acc, (error_loc, parse_error)| match parse_error {
-            ParseError::UnexpectedTokenWithSuggestion(token, suggestion) => {
-                let title = format!("Replace `{}` with `{}`", token, suggestion);
-                code_action_for_parser_error_with_suggestion(
-                    acc,
-                    diagnostics,
-                    uri,
-                    error_loc.dupe(),
-                    loc.dupe(),
-                    &title,
-                    suggestion,
-                )
-            }
-            ParseError::InvalidComponentRenderAnnotation {
-                has_nested_render: false,
-            } => {
-                let title = "Replace `:` with `renders`";
-                code_action_for_parser_error_with_suggestion(
-                    acc,
-                    diagnostics,
-                    uri,
-                    error_loc.dupe(),
-                    loc.dupe(),
-                    title,
-                    " renders",
-                )
-            }
-            ParseError::InvalidComponentRenderAnnotation {
-                has_nested_render: true,
-            } => {
-                let title = "Remove `:`";
-                code_action_for_parser_error_with_suggestion(
-                    acc,
-                    diagnostics,
-                    uri,
-                    error_loc.dupe(),
-                    loc.dupe(),
-                    title,
-                    "",
-                )
-            }
-            ParseError::InvalidComponentStringParameterBinding { optional, name } => {
-                let title = "Use as-renaming";
-                let replacement = format!(
-                    " as {}{}",
-                    flow_parser::parse_error::camelize(name),
-                    if *optional { "?" } else { ":" }
-                );
-                code_action_for_parser_error_with_suggestion(
-                    acc,
-                    diagnostics,
-                    uri,
-                    error_loc.dupe(),
-                    loc.dupe(),
-                    title,
-                    &replacement,
-                )
-            }
-            _ => acc,
-        })
-}
-
 fn supported_code_actions() -> Vec<CodeActionKind> {
     vec![
         CodeActionKind::QUICKFIX,
@@ -2777,7 +2406,6 @@ pub fn code_actions_at_loc<'a>(
     ast: &ast::Program<Loc, Loc>,
     typed_ast: &ast::Program<ALoc, (ALoc, Type)>,
     scope_info: &ScopeInfo<Loc>,
-    parse_errors: &[(Loc, ParseError)],
     diagnostics: &[Diagnostic],
     only: Option<&[CodeActionKind]>,
     uri: &Uri,
@@ -2897,19 +2525,6 @@ pub fn code_actions_at_loc<'a>(
         uri,
         loc.dupe(),
     ));
-    let fix_all_in_file_actions = if include_quick_fixes(only) {
-        fix_all_in_file_code_actions(
-            options,
-            &*loc_of_aloc,
-            ast,
-            diagnostics,
-            cx.errors(),
-            loc.dupe(),
-            uri,
-        )
-    } else {
-        vec![]
-    };
     let error_fixes = code_actions_of_errors(
         options,
         loc_of_aloc.dupe(),
@@ -2978,12 +2593,9 @@ pub fn code_actions_at_loc<'a>(
         } else {
             vec![]
         };
-    let parse_error_fixes = code_actions_of_parse_errors(diagnostics, uri, loc, parse_errors);
     let mut actions = vec![];
-    actions.extend(parse_error_fixes);
     actions.extend(autofix_exports_actions);
     actions.extend(autofix_missing_local_annot_actions);
-    actions.extend(fix_all_in_file_actions);
     actions.extend(error_fixes);
     actions.extend(scope_based_auto_import_fixes);
     actions.extend(insert_inferred_render_type_actions);

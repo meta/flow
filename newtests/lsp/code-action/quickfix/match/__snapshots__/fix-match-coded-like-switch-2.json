@@ -29,15 +29,15 @@
               }
             },
             {
-              "newText": "{\n  type: //       ^\n  \"avg\",\n  const avg,\n  ...,\n} as dataPoint",
+              "newText": "{type: \"avg\", const avg, ...} as dataPoint",
               "range": {
                 "end": {
                   "character": 9,
                   "line": 10
                 },
                 "start": {
-                  "character": 0,
-                  "line": 9
+                  "character": 4,
+                  "line": 10
                 }
               }
             },

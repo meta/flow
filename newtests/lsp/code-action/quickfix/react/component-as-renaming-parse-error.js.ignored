@@ -1,2 +1,0 @@
-//@flow
-component Foo('data-id': number) {}

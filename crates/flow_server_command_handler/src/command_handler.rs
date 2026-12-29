@@ -4008,7 +4008,6 @@ fn find_code_actions(
                             &parse_artifacts.ast,
                             &typecheck_artifacts.typed_ast,
                             &scope_info,
-                            &parse_artifacts.parse_errors,
                             diagnostics,
                             only,
                             uri,

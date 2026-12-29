@@ -20,7 +20,6 @@ use flow_parser::ast::statement::StatementInner;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::ast_visitor::map_match_default;
 use flow_parser::ast_visitor::map_match_expression_default;
-use flow_parser::ast_visitor::map_match_object_pattern_property_default;
 use flow_parser::ast_visitor::map_match_pattern_default;
 use flow_parser::ast_visitor::map_match_statement_default;
 use flow_parser::ast_visitor::map_program_default;
@@ -32,12 +31,8 @@ use flow_parser::loc::Loc;
 use crate::contains_mapper::ContainsMapper;
 
 pub enum Kind {
-    ObjShorthandToConst,
-    ObjShorthandToReference,
     InvalidMatchStatementBody,
     InvalidBindingKind,
-    InvalidWildcardSyntax,
-    InvalidCaseSyntax,
     NonExhaustiveObjectPattern {
         add_rest: bool,
         missing_props: Vec<String>,
@@ -48,17 +43,6 @@ pub enum Kind {
 
 fn is_valid_ident_name(name: &str) -> bool {
     js_id_unicode::string_is_valid_identifier_name(name)
-}
-
-fn is_invalid_case_syntax(invalid_syntax: &match_::InvalidSyntax<Loc>) -> bool {
-    let match_::InvalidSyntax {
-        invalid_prefix_case,
-        invalid_infix_colon,
-        invalid_suffix_semicolon,
-    } = invalid_syntax;
-    invalid_prefix_case.is_some()
-        || invalid_infix_colon.is_some()
-        || invalid_suffix_semicolon.is_some()
 }
 
 fn empty_invalid_case_syntax() -> match_::InvalidSyntax<Loc> {
@@ -72,7 +56,6 @@ fn empty_invalid_case_syntax() -> match_::InvalidSyntax<Loc> {
 struct Mapper {
     contains: ContainsMapper,
     kind: Kind,
-    fix_all_invalid_case_syntax: bool,
 }
 
 impl<'ast> AstVisitor<'ast, Loc> for Mapper {
@@ -82,64 +65,6 @@ impl<'ast> AstVisitor<'ast, Loc> for Mapper {
 
     fn normalize_type(type_: &Loc) -> &Loc {
         type_
-    }
-
-    fn map_match_object_pattern_property(
-        &mut self,
-        prop: &object_pattern::Property<Loc, Loc>,
-    ) -> object_pattern::Property<Loc, Loc> {
-        let loc = prop.loc();
-        if !self.contains.is_target(loc) {
-            return map_match_object_pattern_property_default(self, prop);
-        }
-        match prop {
-            object_pattern::Property::Valid { .. } => {
-                map_match_object_pattern_property_default(self, prop)
-            }
-            object_pattern::Property::InvalidShorthand {
-                loc: _,
-                identifier: id,
-            } => {
-                let key = object_pattern::Key::Identifier(id.dupe());
-                match &self.kind {
-                    Kind::ObjShorthandToConst => {
-                        let pattern = match_pattern::MatchPattern::BindingPattern {
-                            loc: LOC_NONE,
-                            inner: Arc::new(match_pattern::BindingPattern {
-                                kind: VariableKind::Const,
-                                id: id.dupe(),
-                                comments: None,
-                            }),
-                        };
-                        object_pattern::Property::Valid {
-                            loc: LOC_NONE,
-                            property: object_pattern::PropertyStruct {
-                                key,
-                                pattern,
-                                shorthand: true,
-                                comments: None,
-                            },
-                        }
-                    }
-                    Kind::ObjShorthandToReference => {
-                        let pattern = match_pattern::MatchPattern::IdentifierPattern {
-                            loc: LOC_NONE,
-                            inner: Box::new(id.dupe()),
-                        };
-                        object_pattern::Property::Valid {
-                            loc: LOC_NONE,
-                            property: object_pattern::PropertyStruct {
-                                key,
-                                pattern,
-                                shorthand: false,
-                                comments: None,
-                            },
-                        }
-                    }
-                    _ => map_match_object_pattern_property_default(self, prop),
-                }
-            }
-        }
     }
 
     fn map_match_statement(
@@ -283,25 +208,6 @@ impl<'ast> AstVisitor<'ast, Loc> for Mapper {
                         kind: VariableKind::Const,
                         id: id.dupe(),
                         comments: comments.clone(),
-                    }),
-                }
-            }
-            (
-                match_pattern::MatchPattern::WildcardPattern {
-                    loc,
-                    inner: wildcard,
-                },
-                Kind::InvalidWildcardSyntax,
-            ) if self.contains.is_target(loc) => {
-                let match_pattern::WildcardPattern {
-                    comments,
-                    invalid_syntax_default_keyword: _,
-                } = &**wildcard;
-                match_pattern::MatchPattern::WildcardPattern {
-                    loc: loc.dupe(),
-                    inner: Box::new(match_pattern::WildcardPattern {
-                        comments: comments.clone(),
-                        invalid_syntax_default_keyword: false,
                     }),
                 }
             }
@@ -477,14 +383,7 @@ impl<'ast> AstVisitor<'ast, Loc> for Mapper {
     where
         Loc: Dupe,
     {
-        let match_keyword_loc = &m.match_keyword_loc;
         match &self.kind {
-            Kind::InvalidCaseSyntax if self.contains.is_target(match_keyword_loc) => {
-                self.fix_all_invalid_case_syntax = true;
-                let result = map_match_default(self, loc, m, on_case_body);
-                self.fix_all_invalid_case_syntax = false;
-                result
-            }
             Kind::UnusedPattern if self.contains.target_contained_by(loc) => {
                 let match_::Match {
                     arg,
@@ -531,45 +430,6 @@ impl<'ast> AstVisitor<'ast, Loc> for Mapper {
         }
     }
 
-    fn map_match_case<B, B2>(
-        &mut self,
-        case: &'ast match_::Case<Loc, Loc, B>,
-        on_case_body: &mut impl FnMut(&mut Self, &'ast B) -> B2,
-    ) -> match_::Case<Loc, Loc, B2>
-    where
-        Loc: Dupe,
-    {
-        let match_::Case {
-            loc,
-            pattern,
-            body,
-            guard,
-            comments,
-            invalid_syntax,
-            case_match_root_loc,
-        } = case;
-        let use_empty_invalid_syntax = matches!(self.kind, Kind::InvalidCaseSyntax)
-            && (self.fix_all_invalid_case_syntax || self.contains.target_contained_by(loc))
-            && is_invalid_case_syntax(invalid_syntax);
-        let pattern_ = self.map_match_pattern(pattern);
-        let body_ = on_case_body(self, body);
-        let guard_ = guard.as_ref().map(|g| self.map_expression(g));
-        let comments_ = self.map_syntax_opt(comments.as_ref());
-        match_::Case {
-            loc: loc.dupe(),
-            pattern: pattern_,
-            body: body_,
-            guard: guard_,
-            comments: comments_,
-            invalid_syntax: if use_empty_invalid_syntax {
-                empty_invalid_case_syntax()
-            } else {
-                invalid_syntax.clone()
-            },
-            case_match_root_loc: case_match_root_loc.dupe(),
-        }
-    }
-
     fn map_program(&mut self, program: &ast::Program<Loc, Loc>) -> ast::Program<Loc, Loc> {
         if self.contains.should_map_program(program) {
             map_program_default(self, program)
@@ -590,30 +450,6 @@ impl<'ast> AstVisitor<'ast, Loc> for Mapper {
     }
 }
 
-pub fn convert_object_shorthand_to_const(
-    ast: &ast::Program<Loc, Loc>,
-    loc: Loc,
-) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::ObjShorthandToConst,
-        fix_all_invalid_case_syntax: false,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn convert_object_shorthand_to_reference(
-    ast: &ast::Program<Loc, Loc>,
-    loc: Loc,
-) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::ObjShorthandToReference,
-        fix_all_invalid_case_syntax: false,
-    };
-    mapper.map_program(ast)
-}
-
 pub fn fix_invalid_match_statement_body(
     ast: &ast::Program<Loc, Loc>,
     loc: Loc,
@@ -621,7 +457,6 @@ pub fn fix_invalid_match_statement_body(
     let mut mapper = Mapper {
         contains: ContainsMapper::new(loc),
         kind: Kind::InvalidMatchStatementBody,
-        fix_all_invalid_case_syntax: false,
     };
     mapper.map_program(ast)
 }
@@ -630,28 +465,6 @@ pub fn fix_invalid_binding_kind(ast: &ast::Program<Loc, Loc>, loc: Loc) -> ast::
     let mut mapper = Mapper {
         contains: ContainsMapper::new(loc),
         kind: Kind::InvalidBindingKind,
-        fix_all_invalid_case_syntax: false,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn fix_invalid_wildcard_syntax(
-    ast: &ast::Program<Loc, Loc>,
-    loc: Loc,
-) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::InvalidWildcardSyntax,
-        fix_all_invalid_case_syntax: false,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn fix_invalid_case_syntax(ast: &ast::Program<Loc, Loc>, loc: Loc) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::InvalidCaseSyntax,
-        fix_all_invalid_case_syntax: false,
     };
     mapper.map_program(ast)
 }
@@ -668,7 +481,6 @@ pub fn fix_non_exhaustive_object_pattern(
             add_rest,
             missing_props,
         },
-        fix_all_invalid_case_syntax: false,
     };
     mapper.map_program(ast)
 }
@@ -681,7 +493,6 @@ pub fn fix_not_exhaustive(
     let mut mapper = Mapper {
         contains: ContainsMapper::new(loc),
         kind: Kind::NotExhaustive(patterns_to_add),
-        fix_all_invalid_case_syntax: false,
     };
     mapper.map_program(ast)
 }
@@ -690,7 +501,6 @@ pub fn remove_unused_pattern(ast: &ast::Program<Loc, Loc>, loc: Loc) -> ast::Pro
     let mut mapper = Mapper {
         contains: ContainsMapper::new(loc),
         kind: Kind::UnusedPattern,
-        fix_all_invalid_case_syntax: false,
     };
     mapper.map_program(ast)
 }

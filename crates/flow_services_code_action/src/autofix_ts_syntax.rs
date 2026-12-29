@@ -11,14 +11,10 @@ use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::ast::types::TypeInner;
 use flow_parser::ast_builder;
 use flow_parser::ast_visitor::AstVisitor;
-use flow_parser::ast_visitor::TypeParamsContext;
 use flow_parser::ast_visitor::map_expression_default;
 use flow_parser::ast_visitor::map_program_default;
 use flow_parser::ast_visitor::map_statement_default;
 use flow_parser::ast_visitor::map_type_default;
-use flow_parser::ast_visitor::map_type_param_default;
-use flow_parser::ast_visitor::map_variance_default;
-use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
 
 use crate::contains_mapper::ContainsMapper;
@@ -28,12 +24,6 @@ enum Kind {
     NeverType,
     ReadOnlyArrayType,
     ReadOnlyTupleType,
-    TypeParamColon,
-    InOutVariance,
-    PlusSigilToReadonly,
-    PlusSigilToOut,
-    MinusSigilToWriteonly,
-    MinusSigilToIn,
     AsExpression,
     SatisfiesExpression,
 }
@@ -105,90 +95,6 @@ impl AstVisitor<'_, Loc> for Mapper {
         }
     }
 
-    fn map_type_param(
-        &mut self,
-        k: &TypeParamsContext,
-        tparam: &ast::types::TypeParam<Loc, Loc>,
-    ) -> ast::types::TypeParam<Loc, Loc> {
-        use ast::types::type_param::BoundKind;
-        match tparam {
-            ast::types::TypeParam {
-                bound_kind: BoundKind::Colon,
-                loc,
-                ..
-            } if self.kind == Kind::TypeParamColon && self.contains.is_target(loc) => {
-                ast::types::TypeParam {
-                    loc: LOC_NONE,
-                    bound_kind: BoundKind::Extends,
-                    ..tparam.clone()
-                }
-            }
-            ast::types::TypeParam {
-                variance:
-                    Some(ast::Variance {
-                        loc: v_loc,
-                        kind: ast::VarianceKind::InOut,
-                        ..
-                    }),
-                ..
-            } if self.kind == Kind::InOutVariance && self.contains.is_target(v_loc) => {
-                ast::types::TypeParam {
-                    loc: LOC_NONE,
-                    variance: None,
-                    ..tparam.clone()
-                }
-            }
-            _ => map_type_param_default(self, k, tparam),
-        }
-    }
-
-    fn map_variance(&mut self, variance: &ast::Variance<Loc>) -> ast::Variance<Loc> {
-        let ast::Variance {
-            loc,
-            kind: variance_kind,
-            comments,
-        } = variance;
-        match variance_kind {
-            ast::VarianceKind::Plus
-                if self.kind == Kind::PlusSigilToReadonly && self.contains.is_target(loc) =>
-            {
-                ast::Variance {
-                    loc: LOC_NONE,
-                    kind: ast::VarianceKind::Readonly,
-                    comments: comments.clone(),
-                }
-            }
-            ast::VarianceKind::Plus
-                if self.kind == Kind::PlusSigilToOut && self.contains.is_target(loc) =>
-            {
-                ast::Variance {
-                    loc: LOC_NONE,
-                    kind: ast::VarianceKind::Out,
-                    comments: comments.clone(),
-                }
-            }
-            ast::VarianceKind::Minus
-                if self.kind == Kind::MinusSigilToWriteonly && self.contains.is_target(loc) =>
-            {
-                ast::Variance {
-                    loc: LOC_NONE,
-                    kind: ast::VarianceKind::Writeonly,
-                    comments: comments.clone(),
-                }
-            }
-            ast::VarianceKind::Minus
-                if self.kind == Kind::MinusSigilToIn && self.contains.is_target(loc) =>
-            {
-                ast::Variance {
-                    loc: LOC_NONE,
-                    kind: ast::VarianceKind::In,
-                    comments: comments.clone(),
-                }
-            }
-            _ => map_variance_default(self, variance),
-        }
-    }
-
     fn map_expression(
         &mut self,
         expr: &ast::expression::Expression<Loc, Loc>,
@@ -254,60 +160,6 @@ pub fn convert_never_type(ast: &ast::Program<Loc, Loc>, loc: Loc) -> ast::Progra
     let mut mapper = Mapper {
         contains: ContainsMapper::new(loc),
         kind: Kind::NeverType,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn convert_type_param_colon(ast: &ast::Program<Loc, Loc>, loc: Loc) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::TypeParamColon,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn remove_in_out_variance(ast: &ast::Program<Loc, Loc>, loc: Loc) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::InOutVariance,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn convert_plus_sigil_to_readonly(
-    ast: &ast::Program<Loc, Loc>,
-    loc: Loc,
-) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::PlusSigilToReadonly,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn convert_plus_sigil_to_out(ast: &ast::Program<Loc, Loc>, loc: Loc) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::PlusSigilToOut,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn convert_minus_sigil_to_writeonly(
-    ast: &ast::Program<Loc, Loc>,
-    loc: Loc,
-) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::MinusSigilToWriteonly,
-    };
-    mapper.map_program(ast)
-}
-
-pub fn convert_minus_sigil_to_in(ast: &ast::Program<Loc, Loc>, loc: Loc) -> ast::Program<Loc, Loc> {
-    let mut mapper = Mapper {
-        contains: ContainsMapper::new(loc),
-        kind: Kind::MinusSigilToIn,
     };
     mapper.map_program(ast)
 }

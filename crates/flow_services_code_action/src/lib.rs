@@ -10,7 +10,6 @@
 //! Port of `services/code_action/`
 
 pub mod ast_extraction_utils;
-pub mod autofix_casting_syntax;
 pub mod autofix_class_member_access;
 pub mod autofix_enum_member_name;
 pub mod autofix_exports;
