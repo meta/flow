@@ -78,6 +78,7 @@ members = [
   "crates/flow_oxc_span",
   "crates/flow_oxc_str",
   "crates/flow_oxc_syntax",
+  "crates/flow_oxlint",
   "crates/flow_packed_locs",
   "crates/flow_parser",
   "crates/flow_parser_utils",
