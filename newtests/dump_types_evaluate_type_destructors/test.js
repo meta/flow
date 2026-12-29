@@ -6,7 +6,7 @@
 import type {SuiteType} from '../Tester';
 const {suite, test} = require('../Tester');
 
-module.exports = (suite(({addFile, flowCmd, labels}) => [
+module.exports = suite(({addFile, flowCmd, labels}) => [
   test('--for-tool prints a type destructor evaluated', [
     addFile('destructor.js')
       .flowCmd([
@@ -86,4 +86,4 @@ module.exports = (suite(({addFile, flowCmd, labels}) => [
       .stdout(labels.read('dro.js'))
       .exitCodes([0]),
   ]),
-]): SuiteType);
+]) as SuiteType;
