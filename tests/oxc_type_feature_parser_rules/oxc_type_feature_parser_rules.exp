@@ -1,9 +1,9 @@
-Error ------------------------------------------------------------------------------------------------------ lib.js:3:37
+Error ------------------------------------------------------------------------------------------------------ lib.js:3:38
 
-Function type notation must be parenthesized when used in a union type. [ParseError]
+Unexpected Unexpected token [ParseError]
 
    3| declare type LibCallback = string | () => void; // error
-                                          ^^^^^^^^^^
+                                           ^
 
 
 Error --------------------------------------------------------------------------------------------------- checks.js:1:47

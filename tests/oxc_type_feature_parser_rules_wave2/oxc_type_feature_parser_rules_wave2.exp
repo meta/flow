@@ -1,11 +1,3 @@
-Error ------------------------------------------------------------------------------------------------------ lib.js:3:23
-
-Unexpected `,` after a mapped type, expected `;` or `}` [ParseError]
-
-   3|   [K in keyof O]: O[K], // error
-                            ^
-
-
 Error --------------------------------------------------------------------------------------------- exact_object.js:1:15
 
 Unexpected Unexpected token [ParseError]
@@ -15,4 +7,4 @@ Unexpected Unexpected token [ParseError]
 
 
 
-Found 2 errors
+Found 1 error

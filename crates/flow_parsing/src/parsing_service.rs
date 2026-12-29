@@ -158,7 +158,7 @@ fn parse_source_file(
     });
 
     #[cfg(not(target_arch = "wasm32"))]
-    if options.oxc_parser && !is_builtin_lib {
+    if options.oxc_parser {
         return flow_oxc_parser_adapter_to_flow_parser::parse_program_file(
             parse_options,
             file.dupe(),
