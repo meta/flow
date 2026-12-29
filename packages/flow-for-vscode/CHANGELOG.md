@@ -1,5 +1,11 @@
 # Changelog
 
+### 3.2.0 (2026-12-24)
+
+#### Features
+
+* Shipped Flow's TextMate grammar for `javascript` and `javascriptreact` files, adding syntax highlighting for `component`, `hook`, `match`, `record`, enums, and Flow type annotations out of the box.
+
 ### 3.1.5 (2026-08-25)
 
 #### Security

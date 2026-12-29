@@ -61,6 +61,7 @@ You can specify a configuration by amending the VS Code `settings.json` file. Ac
 
 ## Features
 
+* Flow syntax highlighting for JavaScript and JSX (including `component`, `hook`, `match`, `record`, enums, and type annotations)
 * Supports multiple flowconfig and vscode multi-root workspaces
 * IntelliSense
 * Go to Definition / Peek Definition
@@ -81,7 +82,7 @@ You can specify a configuration by amending the VS Code `settings.json` file. Ac
 
 ## Known Issues
 
-* If you're having problems with syntax highlighting try [Babel Javascript](https://marketplace.visualstudio.com/items?itemName=mgmcdermott.vscode-language-babel).
+* This extension ships Flow's TextMate grammar for `javascript` and `javascriptreact` files, replacing VS Code's built-in JavaScript grammar across all workspaces (including workspaces that do not use Flow). If you have another JavaScript grammar extension installed (such as Babel JavaScript), disable it to avoid syntax highlighting conflicts.
 
 ## Debugger configuration
 

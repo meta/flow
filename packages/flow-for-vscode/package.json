@@ -1,6 +1,6 @@
 {
   "name": "flow-for-vscode",
-  "version": "3.1.5",
+  "version": "3.2.0",
   "publisher": "flowtype",
   "description": "Flow support for VS Code",
   "displayName": "Flow Language Support",
@@ -158,10 +158,64 @@
         ]
       },
       {
+        "id": "javascriptreact",
+        "filenamePatterns": [
+          "*.jsx.flow"
+        ]
+      },
+      {
         "id": "ini",
         "filenames": [
           ".flowconfig"
         ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "javascriptreact",
+        "scopeName": "source.js.jsx",
+        "path": "./syntaxes/flow-jsx-grammar.json",
+        "embeddedLanguages": {
+          "meta.tag.jsx": "jsx-tags",
+          "meta.tag.attributes.jsx": "javascriptreact",
+          "meta.embedded.expression.js": "javascriptreact"
+        },
+        "tokenTypes": {
+          "entity.name.type.instance.jsdoc": "other",
+          "entity.name.tag.js": "other",
+          "string.quoted.module.js": "other",
+          "variable.other.jsdoc": "other"
+        },
+        "unbalancedBracketScopes": [
+          "keyword.operator.relational",
+          "storage.type.function.arrow",
+          "keyword.operator.bitwise.shift"
+        ]
+      },
+      {
+        "language": "javascript",
+        "scopeName": "source.js",
+        "path": "./syntaxes/flow-grammar.json",
+        "embeddedLanguages": {
+          "meta.tag.jsx": "jsx-tags",
+          "meta.tag.attributes.jsx": "javascript",
+          "meta.embedded.expression.js": "javascript"
+        },
+        "tokenTypes": {
+          "entity.name.type.instance.jsdoc": "other",
+          "entity.name.tag.js": "other",
+          "string.quoted.module.js": "other",
+          "variable.other.jsdoc": "other"
+        },
+        "unbalancedBracketScopes": [
+          "keyword.operator.relational",
+          "storage.type.function.arrow",
+          "keyword.operator.bitwise.shift"
+        ]
+      },
+      {
+        "scopeName": "source.regexp.flow",
+        "path": "./syntaxes/flow-regex-grammar.json"
       }
     ]
   },

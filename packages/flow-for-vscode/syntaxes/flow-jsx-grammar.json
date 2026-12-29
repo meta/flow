@@ -1,0 +1,10 @@
+{
+  "name": "Flow (JSX)",
+  "scopeName": "source.js.jsx",
+  "fileTypes": [],
+  "patterns": [
+    {
+      "include": "source.js"
+    }
+  ]
+}

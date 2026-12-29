@@ -5,6 +5,7 @@
 !package.json
 # only include js files (not *.map)
 !build/*.js
+!syntaxes/*.json
 !node_modules/flow-bin
 # only include required prettier files in plugin to reduce plugin size
 !node_modules/prettier/standalone.js
