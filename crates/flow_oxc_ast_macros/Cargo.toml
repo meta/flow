@@ -14,4 +14,4 @@ proc-macro = true
 phf = { version = "0.14.0", features = ["macros"] }
 proc-macro2 = { version = "1.0.113", features = ["span-locations"] }
 quote = "1.0.47"
-syn = { version = "3.0.10", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
+syn = { version = "3.0.12", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
