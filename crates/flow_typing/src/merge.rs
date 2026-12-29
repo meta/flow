@@ -6,6 +6,7 @@
  */
 
 use std::cell::LazyCell;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
@@ -2251,7 +2252,7 @@ fn convert_type_to_type_desc_in_errors<'cx>(
     // Errors from the same failed operation (e.g. every branch of a failed union speculation)
     // reference the same types, so each distinct type is normalized once.
     let mut descs: BTreeMap<Type, type_or_type_desc::ErrorTypeDesc> = BTreeMap::new();
-    let mut convert = |tod: TypeOrTypeDesc| -> TypeOrTypeDesc {
+    let describe = |tod: TypeOrTypeDesc| -> TypeOrTypeDesc {
         match tod {
             TypeOrTypeDesc::Type(t) => {
                 let desc = match descs.get(&t) {
@@ -2269,7 +2270,10 @@ fn convert_type_to_type_desc_in_errors<'cx>(
             TypeOrTypeDesc::TypeDesc(d) => TypeOrTypeDesc::TypeDesc(d),
         }
     };
-    let converted = errors.map(|err| FlowError::convert_type_to_type_desc(&mut convert, err));
+    // Mapping an error only borrows its mapper, which it never calls while it is running.
+    let describe = RefCell::new(describe);
+    let converted =
+        errors.map(|err| FlowError::map_types_of_error(&|tod| (*describe.borrow_mut())(tod), err));
     cx.reset_errors(converted);
 }
 

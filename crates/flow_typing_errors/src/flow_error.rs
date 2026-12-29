@@ -71,16 +71,15 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> FlowError<L> {
         }
     }
 
-    pub fn convert_type_to_type_desc(
-        f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
-        error: FlowError<L>,
-    ) -> FlowError<L>
+    /// Maps the types of `error`.
+    pub fn map_types_of_error<FT>(map_type: &FT, error: FlowError<L>) -> FlowError<L>
     where
+        FT: Fn(TypeOrTypeDesc) -> TypeOrTypeDesc,
         L: Clone,
     {
         FlowError {
             loc: error.loc,
-            msg: ErrorMessage::convert_type_to_type_desc(f, error.msg),
+            msg: ErrorMessage::map_error_message(|loc| loc, map_type, error.msg),
             source_file: error.source_file,
         }
     }

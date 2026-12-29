@@ -10,7 +10,6 @@ use std::collections::BTreeSet;
 use std::hash::Hash;
 use std::hash::Hasher;
 use std::ops::Deref;
-use std::sync::Arc;
 use std::time::Duration;
 
 use dupe::Dupe;
@@ -46,33 +45,8 @@ use flow_parser::parse_error::ParseError;
 use flow_parser_utils::graphql::GraphqlError;
 use flow_type_sig::signature_error::BindingValidation;
 use flow_type_sig::signature_error::SignatureError;
-use flow_typing_type::type_::ArrayElementCompatibilityData;
-use flow_typing_type::type_::AssertionFunctionConsistencyData;
-use flow_typing_type::type_::AssignVarInit;
-use flow_typing_type::type_::AssignVarTarget;
-use flow_typing_type::type_::ClassExtendsCheckData;
-use flow_typing_type::type_::ClassImplementsCheckData;
-use flow_typing_type::type_::ComponentRestParamCompatibilityData;
 use flow_typing_type::type_::DroType;
-use flow_typing_type::type_::EvalMappedTypeData;
-use flow_typing_type::type_::FunImplicitReturnData;
-use flow_typing_type::type_::FunMissingArgData;
-use flow_typing_type::type_::FunParamData;
-use flow_typing_type::type_::FunReturnData;
-use flow_typing_type::type_::IndexedTypeAccessData;
-use flow_typing_type::type_::IndexerKeyCompatibilityData;
-use flow_typing_type::type_::MappedTypeKeyCompatibilityData;
-use flow_typing_type::type_::MergedDeclarationData;
-use flow_typing_type::type_::OpaqueTypeCustomErrorCompatibilityData;
-use flow_typing_type::type_::PositiveTypeGuardConsistencyData;
-use flow_typing_type::type_::PropertyCompatibilityData;
-use flow_typing_type::type_::StandaloneCallThisData;
-use flow_typing_type::type_::TupleElementCompatibilityData;
-use flow_typing_type::type_::TypeGuardIncompatibilityData;
 use flow_typing_type::type_::UnionEnum;
-use flow_typing_type::type_::UnionRepresentativeData;
-use flow_typing_type::type_::ValueReference;
-use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -81,7 +55,7 @@ use flow_typing_type::type_::fold_virtual_use_op;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 pub use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT as TypeOrTypeDesc;
 use flow_typing_type::type_::union_rep::OptimizedError;
-use flow_typing_type::type_util::mod_loc_of_virtual_use_op;
+use flow_typing_type::type_util::map_virtual_use_op;
 use vec1::Vec1;
 
 use crate::intermediate_error_types::AbstractErrorKind;
@@ -4375,10 +4349,14 @@ fn map_strict_comparison_info<L, M, T, U>(
     }
 }
 
-fn map_loc_of_lazy_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
+fn map_lazy_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M, FT>(
     f: &F,
+    map_type: &FT,
     explanation: ExplanationWithLazyParts<L>,
-) -> ExplanationWithLazyParts<M> {
+) -> ExplanationWithLazyParts<M>
+where
+    FT: Fn(TypeOrTypeDesc) -> TypeOrTypeDesc,
+{
     match explanation {
         ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableArray {
             lower_array_loc,
@@ -4389,8 +4367,8 @@ fn map_loc_of_lazy_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
         } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableArray {
             lower_array_loc: f(&lower_array_loc),
             upper_array_loc: f(&upper_array_loc),
-            lower_array_desc,
-            upper_array_desc,
+            lower_array_desc: map_type(lower_array_desc),
+            upper_array_desc: map_type(upper_array_desc),
             upper_array_reference_loc: f(&upper_array_reference_loc),
         },
         ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperty {
@@ -4403,8 +4381,8 @@ fn map_loc_of_lazy_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
         } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperty {
             lower_obj_loc: f(&lower_obj_loc),
             upper_obj_loc: f(&upper_obj_loc),
-            lower_obj_desc,
-            upper_obj_desc,
+            lower_obj_desc: map_type(lower_obj_desc),
+            upper_obj_desc: map_type(upper_obj_desc),
             upper_object_loc: f(&upper_object_loc),
             property_name,
         },
@@ -4418,18 +4396,22 @@ fn map_loc_of_lazy_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
         } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperties {
             lower_obj_loc: f(&lower_obj_loc),
             upper_obj_loc: f(&upper_obj_loc),
-            lower_obj_desc,
-            upper_obj_desc,
+            lower_obj_desc: map_type(lower_obj_desc),
+            upper_obj_desc: map_type(upper_obj_desc),
             upper_object_loc: f(&upper_object_loc),
             properties,
         },
     }
 }
 
-fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
+fn map_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M, FT>(
     f: &F,
+    map_type: &FT,
     explanation: Explanation<L>,
-) -> Explanation<M> {
+) -> Explanation<M>
+where
+    FT: Fn(TypeOrTypeDesc) -> TypeOrTypeDesc,
+{
     match explanation {
         Explanation::ExplanationAbstractEnumCasting => Explanation::ExplanationAbstractEnumCasting,
         Explanation::ExplanationRecursionLimitExceeded => {
@@ -4607,9 +4589,9 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
             Explanation::ExplanationAdditionalUnionMembers(Box::new(
                 ExplanationAdditionalUnionMembersData {
                     left_loc: f(&left_loc),
-                    left_desc,
+                    left_desc: map_type(left_desc),
                     right_loc: f(&right_loc),
-                    right_desc,
+                    right_desc: map_type(right_desc),
                     members,
                     extra_number,
                 },
@@ -4635,10 +4617,22 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
         L: Clone + Dupe + PartialEq + Eq + PartialOrd + Ord,
         M: Clone + Dupe + PartialEq + Eq + PartialOrd + Ord,
     {
+        Self::map_error_message(f, &|t| t, msg)
+    }
+
+    /// Maps the locations and the types of `msg`.
+    pub fn map_error_message<F, FT, M>(f: F, map_type: &FT, msg: ErrorMessage<L>) -> ErrorMessage<M>
+    where
+        F: Fn(L) -> M + Clone,
+        FT: Fn(TypeOrTypeDesc) -> TypeOrTypeDesc,
+        L: Clone + Dupe + PartialEq + Eq + PartialOrd + Ord,
+        M: Clone + Dupe + PartialEq + Eq + PartialOrd + Ord,
+    {
         use ErrorMessage::*;
 
-        let map_use_op =
-            |use_op: VirtualUseOp<L>| -> VirtualUseOp<M> { mod_loc_of_virtual_use_op(&f, use_op) };
+        let map_use_op = |use_op: VirtualUseOp<L>| -> VirtualUseOp<M> {
+            map_virtual_use_op(&f, map_type, use_op)
+        };
         let map_enum_ref = |r: EnumReferenceData<L>| -> EnumReferenceData<M> {
             EnumReferenceData {
                 loc: f(r.loc),
@@ -4649,7 +4643,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorTypeReferenceData {
                 loc: f(r.loc),
                 reference_loc: f(r.reference_loc),
-                type_desc: r.type_desc,
+                type_desc: map_type(r.type_desc),
             }
         };
         let map_error_type_ref_with_reason =
@@ -4658,7 +4652,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     loc: f(r.loc),
                     definition_loc: f(r.definition_loc),
                     reference_loc: f(r.reference_loc),
-                    type_desc: r.type_desc,
+                    type_desc: map_type(r.type_desc),
                 }
             };
         let map_warning = |warning: ConstantConditionWarning<L>| match warning {
@@ -4670,7 +4664,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             }
         };
         let map_branch = |e: ErrorMessage<L>| -> ErrorMessage<M> {
-            Self::map_loc_of_error_message(f.clone(), e)
+            Self::map_error_message(f.clone(), map_type, e)
         };
         let map_upper_kind = |uk: UpperKind<L>| -> UpperKind<M> {
             match uk {
@@ -4727,7 +4721,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 lower_kind,
                 lower_loc: f(lower_loc),
                 lower_def_loc: f(lower_def_loc),
-                lower_desc,
+                lower_desc: map_type(lower_desc),
                 upper: IncompatibleUpperData {
                     loc: f(upper_loc),
                     kind: map_upper_kind(upper_kind),
@@ -4929,7 +4923,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 lower: map_error_type_ref_with_reason(lower),
                 upper: map_error_type_ref_with_reason(upper),
                 indexer_loc: f(indexer_loc),
-                indexer_desc,
+                indexer_desc: map_type(indexer_desc),
                 use_op: map_use_op(use_op),
             })),
 
@@ -5241,7 +5235,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EInvalidConstructor(Box::new(EInvalidConstructorData {
                 loc: f(loc),
                 value_loc: f(value_loc),
-                value_desc,
+                value_desc: map_type(value_desc),
             })),
 
             EInvalidObjectKit(
@@ -5279,9 +5273,10 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 lower_def_loc: f(lower_def_loc),
                 upper_loc: f(upper_loc),
                 upper_def_loc: f(upper_def_loc),
-                lower_desc,
-                upper_desc,
-                explanation: explanation.map(|e| map_loc_of_explanation(&|l: &L| f(l.dupe()), e)),
+                lower_desc: map_type(lower_desc),
+                upper_desc: map_type(upper_desc),
+                explanation: explanation
+                    .map(|e| map_explanation(&|l: &L| f(l.dupe()), map_type, e)),
                 example: example.map(|example| Box::new(map_branch(*example))),
                 branches: branches.into_iter().map(map_branch).collect(),
             })),
@@ -5300,11 +5295,11 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 sub_component,
                 use_op: map_use_op(use_op),
                 lower_loc: f(lower_loc),
-                lower_desc,
+                lower_desc: map_type(lower_desc),
                 upper_loc: f(upper_loc),
-                upper_desc,
+                upper_desc: map_type(upper_desc),
                 explanation: explanation
-                    .map(|e| map_loc_of_lazy_explanation(&|l: &L| f(l.dupe()), e)),
+                    .map(|e| map_lazy_explanation(&|l: &L| f(l.dupe()), map_type, e)),
             })),
 
             ENotAReactComponent(deref!(ENotAReactComponentData { component, use_op })) => {
@@ -5448,7 +5443,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EUnsupportedExact(Box::new(EUnsupportedExactData {
                 loc: f(loc),
                 value_loc: f(value_loc),
-                value_desc,
+                value_desc: map_type(value_desc),
             })),
 
             EInvalidExactObjectIntersection(
@@ -5462,7 +5457,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 loc: f(loc),
                 prop,
                 exact_object_loc: f(exact_object_loc),
-                exact_object_desc,
+                exact_object_desc: map_type(exact_object_desc),
             })),
 
             EIllegalArguments(loc) => EIllegalArguments(f(loc)),
@@ -5963,10 +5958,10 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         lower_def_loc: f(lower_def_loc),
                         upper_loc: f(upper_loc),
                         upper_def_loc: f(upper_def_loc),
-                        lower_desc,
-                        upper_desc,
+                        lower_desc: map_type(lower_desc),
+                        upper_desc: map_type(upper_desc),
                         explanation: explanation
-                            .map(|e| map_loc_of_explanation(&|l: &L| f(l.dupe()), e)),
+                            .map(|e| map_explanation(&|l: &L| f(l.dupe()), map_type, e)),
                         example: example.map(|example| Box::new(map_branch(*example))),
                         branches: branches.into_iter().map(map_branch).collect(),
                     })),
@@ -6157,7 +6152,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EBinaryInLHS(Box::new(EBinaryInLHSData {
                 loc: f(loc),
                 lhs_loc: f(lhs_loc),
-                lhs_desc,
+                lhs_desc: map_type(lhs_desc),
             })),
             EBinaryInRHS(
                 deref!(EBinaryInRHSData {
@@ -6168,7 +6163,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EBinaryInRHS(Box::new(EBinaryInRHSData {
                 loc: f(loc),
                 rhs_loc: f(rhs_loc),
-                rhs_desc,
+                rhs_desc: map_type(rhs_desc),
             })),
             EArithmeticOperand(deref!(EArithmeticOperandData { loc, operand })) => {
                 EArithmeticOperand(Box::new(EArithmeticOperandData {
@@ -6185,7 +6180,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EForInRHS(Box::new(EForInRHSData {
                 loc: f(loc),
                 rhs_loc: f(rhs_loc),
-                rhs_desc,
+                rhs_desc: map_type(rhs_desc),
             })),
             EInstanceofRHS(
                 deref!(EInstanceofRHSData {
@@ -6196,7 +6191,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EInstanceofRHS(Box::new(EInstanceofRHSData {
                 loc: f(loc),
                 rhs_loc: f(rhs_loc),
-                rhs_desc,
+                rhs_desc: map_type(rhs_desc),
             })),
 
             EObjectComputedPropertyAccess(
@@ -6316,7 +6311,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EInvalidPrototype(Box::new(EInvalidPrototypeData {
                 loc: f(loc),
                 prototype_loc: f(prototype_loc),
-                prototype_desc,
+                prototype_desc: map_type(prototype_desc),
             })),
             EUnnecessaryOptionalChain(deref!((loc, lhs_expression))) => {
                 EUnnecessaryOptionalChain(Box::new((
@@ -6380,7 +6375,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 spread_loc: f(spread_loc),
                 object: map_error_type_ref_with_reason(object),
                 key_loc: f(key_loc),
-                key_desc,
+                key_desc: map_type(key_desc),
                 use_op: map_use_op(use_op),
             })),
 
@@ -6415,9 +6410,9 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EInexactMayOverwriteIndexer(Box::new(EInexactMayOverwriteIndexerData {
                 spread_loc: f(spread_loc),
                 key_loc: f(key_loc),
-                key_desc,
+                key_desc: map_type(key_desc),
                 value_loc: f(value_loc),
-                value_desc,
+                value_desc: map_type(value_desc),
                 object2: map_error_type_ref_with_reason(object2),
                 use_op: map_use_op(use_op),
             })),
@@ -6913,7 +6908,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         desc,
                     } => OptimizedError::ContainsUnresolved {
                         loc: f(member_loc),
-                        desc,
+                        desc: map_type(desc),
                     },
                     OptimizedError::NoCandidateMembers => OptimizedError::NoCandidateMembers,
                     OptimizedError::NoCommonKeys => OptimizedError::NoCommonKeys,
@@ -6930,7 +6925,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EUnionOptimizationOnNonUnion(Box::new(EUnionOptimizationOnNonUnionData {
                 loc: f(loc),
                 arg_loc: f(arg_loc),
-                arg_desc,
+                arg_desc: map_type(arg_desc),
             })),
 
             ECannotCallReactComponent { component } => ECannotCallReactComponent {
@@ -7046,7 +7041,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         MatchInvalidIdentOrMemberPatternData {
                             loc: f(loc),
                             type_loc: f(type_loc),
-                            type_desc,
+                            type_desc: map_type(type_desc),
                         },
                     )),
                     MatchInvalidBindingKind { loc, kind } => {
@@ -7213,2117 +7208,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         .collect(),
                 }))
             }
-        }
-    }
-
-    pub fn convert_type_to_type_desc(
-        f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
-        msg: ErrorMessage<L>,
-    ) -> ErrorMessage<L>
-    where
-        L: Clone,
-    {
-        use self::ErrorMessage::*;
-        fn map_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
-            use_op: VirtualUseOp<L>,
-        ) -> VirtualUseOp<L> {
-            match use_op.deref() {
-                VirtualUseOpInner::Op(root) => match root {
-                    VirtualRootUseOp::ClassExtendsCheck(
-                        deref!(ClassExtendsCheckData {
-                            def_loc,
-                            def,
-                            extends_loc,
-                            extends,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::ClassExtendsCheck(Box::new(
-                        ClassExtendsCheckData {
-                            def_loc: def_loc.dupe(),
-                            def: f(def.clone()),
-                            extends_loc: extends_loc.dupe(),
-                            extends: f(extends.clone()),
-                        },
-                    ))),
-                    VirtualRootUseOp::ClassImplementsCheck(
-                        deref!(ClassImplementsCheckData {
-                            def,
-                            implements_loc,
-                            implements,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(Box::new(
-                        ClassImplementsCheckData {
-                            def: def.dupe(),
-                            implements_loc: implements_loc.dupe(),
-                            implements: f(implements.clone()),
-                        },
-                    ))),
-                    VirtualRootUseOp::EvalMappedType(
-                        deref!(EvalMappedTypeData {
-                            mapped_type_loc,
-                            mapped_type,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::EvalMappedType(Box::new(
-                        EvalMappedTypeData {
-                            mapped_type_loc: mapped_type_loc.dupe(),
-                            mapped_type: f(mapped_type.clone()),
-                        },
-                    ))),
-                    VirtualRootUseOp::ComponentRestParamCompatibility(
-                        deref!(ComponentRestParamCompatibilityData {
-                            rest_param_loc,
-                            rest_param,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::ComponentRestParamCompatibility(
-                        Box::new(ComponentRestParamCompatibilityData {
-                            rest_param_loc: rest_param_loc.dupe(),
-                            rest_param: f(rest_param.clone()),
-                        }),
-                    )),
-                    VirtualRootUseOp::MergedDeclaration(
-                        deref!(MergedDeclarationData {
-                            conflict,
-                            first_decl_loc,
-                            first_decl,
-                            current_decl,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::MergedDeclaration(Box::new(
-                        MergedDeclarationData {
-                            conflict: conflict.dupe(),
-                            first_decl_loc: first_decl_loc.dupe(),
-                            first_decl: f(first_decl.clone()),
-                            current_decl: current_decl.dupe(),
-                        },
-                    ))),
-                    VirtualRootUseOp::AssignVar { var, init } => {
-                        let var = var.as_deref().map(|target| {
-                            Box::new(match target {
-                                AssignVarTarget::Variable(reason) => {
-                                    AssignVarTarget::Variable(reason.dupe())
-                                }
-                                AssignVarTarget::Annotation(t) => {
-                                    AssignVarTarget::Annotation(f(t.clone()))
-                                }
-                                AssignVarTarget::Pattern { reason, annot } => {
-                                    AssignVarTarget::Pattern {
-                                        reason: reason.dupe(),
-                                        annot: f(annot.clone()),
-                                    }
-                                }
-                            })
-                        });
-                        let init = match init {
-                            AssignVarInit::Expression(expression) => {
-                                AssignVarInit::Expression(expression.clone())
-                            }
-                            AssignVarInit::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => AssignVarInit::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::AssignVar { var, init })
-                    }
-                    VirtualRootUseOp::FunReturnStatement { value } => {
-                        let value = match value {
-                            ValueReference::Expression(expression) => {
-                                ValueReference::Expression(expression.clone())
-                            }
-                            ValueReference::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::FunReturnStatement { value })
-                    }
-                    VirtualRootUseOp::GeneratorYield { value } => {
-                        let value = match value {
-                            ValueReference::Expression(expression) => {
-                                ValueReference::Expression(expression.clone())
-                            }
-                            ValueReference::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::GeneratorYield { value })
-                    }
-                    VirtualRootUseOp::ObjectSpread { op } => {
-                        let op = match op {
-                            ValueReference::Expression(expression) => {
-                                ValueReference::Expression(expression.clone())
-                            }
-                            ValueReference::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::ObjectSpread { op })
-                    }
-                    VirtualRootUseOp::ReactGetIntrinsic { literal } => {
-                        let literal = match literal {
-                            ValueReference::Expression(expression) => {
-                                ValueReference::Expression(expression.clone())
-                            }
-                            ValueReference::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::ReactGetIntrinsic { literal })
-                    }
-                    VirtualRootUseOp::GetExport(prop) => {
-                        let prop = match prop {
-                            ValueReference::Expression(expression) => {
-                                ValueReference::Expression(expression.clone())
-                            }
-                            ValueReference::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::GetExport(prop))
-                    }
-                    VirtualRootUseOp::GetProperty(prop) => {
-                        let prop = match prop {
-                            ValueReference::Expression(expression) => {
-                                ValueReference::Expression(expression.clone())
-                            }
-                            ValueReference::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::GetProperty(prop))
-                    }
-                    VirtualRootUseOp::FunCall(data) => {
-                        let mut map_vr = |v: &ValueReference<L>| match v {
-                            ValueReference::Expression(e) => ValueReference::Expression(e.clone()),
-                            ValueReference::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::FunCall(Box::new(
-                            flow_typing_type::type_::FunCallData {
-                                op: data.op.dupe(),
-                                fn_: map_vr(&data.fn_),
-                                args: data.args.iter().map(map_vr).collect(),
-                                implicit_instantiation_reference: data
-                                    .implicit_instantiation_reference
-                                    .clone(),
-                                local: data.local,
-                            },
-                        )))
-                    }
-                    VirtualRootUseOp::FunCallMethod(data) => {
-                        let map_vr = |v: &ValueReference<L>| match v {
-                            ValueReference::Expression(e) => ValueReference::Expression(e.clone()),
-                            ValueReference::Type(
-                                deref!(ValueTypeReferenceData { loc, type_desc }),
-                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                loc: loc.dupe(),
-                                type_desc: f(type_desc.clone()),
-                            })),
-                        };
-                        VirtualUseOp::op(VirtualRootUseOp::FunCallMethod(Box::new(
-                            flow_typing_type::type_::FunCallMethodData {
-                                op: data.op.dupe(),
-                                fn_: data.fn_.clone(),
-                                prop: data.prop.dupe(),
-                                args: data.args.iter().map(map_vr).collect(),
-                                implicit_instantiation_reference: data
-                                    .implicit_instantiation_reference
-                                    .clone(),
-                                local: data.local,
-                            },
-                        )))
-                    }
-                    VirtualRootUseOp::FunImplicitReturn(
-                        deref!(FunImplicitReturnData {
-                            fn_loc,
-                            fn_kind,
-                            upper,
-                            upper_t,
-                            type_guard,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::FunImplicitReturn(Box::new(
-                        FunImplicitReturnData {
-                            fn_loc: fn_loc.dupe(),
-                            fn_kind: *fn_kind,
-                            upper: upper.dupe(),
-                            upper_t: f(upper_t.clone()),
-                            type_guard: *type_guard,
-                        },
-                    ))),
-                    VirtualRootUseOp::Cast {
-                        lower,
-                        upper: deref!(upper),
-                    } => VirtualUseOp::op(VirtualRootUseOp::Cast {
-                        lower: lower.clone(),
-                        upper: Box::new(f(upper.clone())),
-                    }),
-                    VirtualRootUseOp::IndexedTypeAccess(
-                        deref!(IndexedTypeAccessData {
-                            index_loc,
-                            object,
-                            index,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::IndexedTypeAccess(Box::new(
-                        IndexedTypeAccessData {
-                            index_loc: index_loc.dupe(),
-                            object: f(object.clone()),
-                            index: f(index.clone()),
-                        },
-                    ))),
-                    VirtualRootUseOp::TypeGuardIncompatibility(
-                        deref!(TypeGuardIncompatibilityData {
-                            guard_type_loc,
-                            guard_type_reference_loc,
-                            guard_type,
-                            param_name,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::TypeGuardIncompatibility(Box::new(
-                        TypeGuardIncompatibilityData {
-                            guard_type_loc: guard_type_loc.dupe(),
-                            guard_type_reference_loc: guard_type_reference_loc.dupe(),
-                            guard_type: f(guard_type.clone()),
-                            param_name: param_name.dupe(),
-                        },
-                    ))),
-                    VirtualRootUseOp::PositiveTypeGuardConsistency(
-                        deref!(PositiveTypeGuardConsistencyData {
-                            reason,
-                            return_expression,
-                            param_loc,
-                            param_name,
-                            guard_type_reference_loc,
-                            guard_type,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::PositiveTypeGuardConsistency(
-                        Box::new(PositiveTypeGuardConsistencyData {
-                            reason: reason.dupe(),
-                            return_expression: return_expression.clone(),
-                            param_loc: param_loc.dupe(),
-                            param_name: param_name.dupe(),
-                            guard_type_reference_loc: guard_type_reference_loc.dupe(),
-                            guard_type: f(guard_type.clone()),
-                        }),
-                    )),
-                    VirtualRootUseOp::AssertionFunctionConsistency(
-                        deref!(AssertionFunctionConsistencyData {
-                            exit_reason,
-                            param_loc,
-                            param_name,
-                            guard_type_reference_loc,
-                            guard_type,
-                            implicit_return,
-                        }),
-                    ) => VirtualUseOp::op(VirtualRootUseOp::AssertionFunctionConsistency(
-                        Box::new(AssertionFunctionConsistencyData {
-                            exit_reason: exit_reason.dupe(),
-                            param_loc: param_loc.dupe(),
-                            param_name: param_name.dupe(),
-                            guard_type_reference_loc: guard_type_reference_loc.dupe(),
-                            guard_type: f(guard_type.clone()),
-                            implicit_return: *implicit_return,
-                        }),
-                    )),
-                    VirtualRootUseOp::Speculation(inner_op) => {
-                        VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(map_use_op(
-                            f,
-                            inner_op.as_ref().clone(),
-                        ))))
-                    }
-                    _ => use_op,
-                },
-                VirtualUseOpInner::Frame(frame, inner_op) => {
-                    let frame = match frame {
-                        VirtualFrameUseOp::StandaloneCallThis(
-                            deref!(StandaloneCallThisData {
-                                op,
-                                fn_,
-                                receiver_loc,
-                                receiver: deref!(receiver),
-                            }),
-                        ) => VirtualFrameUseOp::StandaloneCallThis(Box::new(
-                            StandaloneCallThisData {
-                                op: op.dupe(),
-                                fn_: match fn_ {
-                                    ValueReference::Expression(e) => {
-                                        ValueReference::Expression(e.clone())
-                                    }
-                                    ValueReference::Type(
-                                        deref!(ValueTypeReferenceData { loc, type_desc }),
-                                    ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
-                                        loc: loc.dupe(),
-                                        type_desc: f(type_desc.clone()),
-                                    })),
-                                },
-                                receiver_loc: receiver_loc.dupe(),
-                                receiver: Box::new(f(receiver.clone())),
-                            },
-                        )),
-                        VirtualFrameUseOp::MappedTypeKeyCompatibility(
-                            deref!(MappedTypeKeyCompatibilityData {
-                                source_type_loc,
-                                source_type,
-                                mapped_type_loc,
-                                mapped_type,
-                            }),
-                        ) => VirtualFrameUseOp::MappedTypeKeyCompatibility(Box::new(
-                            MappedTypeKeyCompatibilityData {
-                                source_type_loc: source_type_loc.dupe(),
-                                source_type: f(source_type.clone()),
-                                mapped_type_loc: mapped_type_loc.dupe(),
-                                mapped_type: f(mapped_type.clone()),
-                            },
-                        )),
-                        VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(
-                            deref!(OpaqueTypeCustomErrorCompatibilityData {
-                                lower,
-                                upper,
-                                lower_t,
-                                upper_t,
-                                name,
-                                custom_error_loc,
-                            }),
-                        ) => VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(Box::new(
-                            OpaqueTypeCustomErrorCompatibilityData {
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                                lower_t: f(lower_t.clone()),
-                                upper_t: f(upper_t.clone()),
-                                name: name.dupe(),
-                                custom_error_loc: custom_error_loc.dupe(),
-                            },
-                        )),
-                        VirtualFrameUseOp::FunParam(
-                            deref!(FunParamData {
-                                n,
-                                name,
-                                lower,
-                                upper,
-                                lower_t,
-                                upper_t,
-                            }),
-                        ) => VirtualFrameUseOp::FunParam(Box::new(FunParamData {
-                            n: *n,
-                            name: name.dupe(),
-                            lower: lower.dupe(),
-                            upper: upper.dupe(),
-                            lower_t: f(lower_t.clone()),
-                            upper_t: f(upper_t.clone()),
-                        })),
-                        VirtualFrameUseOp::FunMissingArg(
-                            deref!(FunMissingArgData { n, op, def, def_t }),
-                        ) => VirtualFrameUseOp::FunMissingArg(Box::new(FunMissingArgData {
-                            n: *n,
-                            op: op.dupe(),
-                            def: def.dupe(),
-                            def_t: f(def_t.clone()),
-                        })),
-                        VirtualFrameUseOp::FunReturn(
-                            deref!(FunReturnData {
-                                lower,
-                                upper,
-                                lower_t,
-                                upper_t,
-                                return_loc,
-                            }),
-                        ) => VirtualFrameUseOp::FunReturn(Box::new(FunReturnData {
-                            lower: lower.dupe(),
-                            upper: upper.dupe(),
-                            lower_t: f(lower_t.clone()),
-                            upper_t: f(upper_t.clone()),
-                            return_loc: return_loc.dupe(),
-                        })),
-                        VirtualFrameUseOp::ArrayElementCompatibility(
-                            deref!(ArrayElementCompatibilityData {
-                                lower,
-                                upper,
-                                lower_t,
-                                upper_t,
-                                elem_loc,
-                            }),
-                        ) => VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
-                            ArrayElementCompatibilityData {
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                                lower_t: f(lower_t.clone()),
-                                upper_t: f(upper_t.clone()),
-                                elem_loc: elem_loc.dupe(),
-                            },
-                        )),
-                        VirtualFrameUseOp::IndexerKeyCompatibility(
-                            deref!(IndexerKeyCompatibilityData {
-                                lower,
-                                upper,
-                                lower_t,
-                                upper_t,
-                            }),
-                        ) => VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                            IndexerKeyCompatibilityData {
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                                lower_t: f(lower_t.clone()),
-                                upper_t: f(upper_t.clone()),
-                            },
-                        )),
-                        VirtualFrameUseOp::PropertyCompatibility(
-                            deref!(PropertyCompatibilityData {
-                                prop,
-                                lower,
-                                upper,
-                                lower_t,
-                                upper_t,
-                                lower_prop_loc,
-                            }),
-                        ) => VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                            PropertyCompatibilityData {
-                                prop: prop.dupe(),
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                                lower_t: f(lower_t.clone()),
-                                upper_t: f(upper_t.clone()),
-                                lower_prop_loc: lower_prop_loc.dupe(),
-                            },
-                        )),
-                        VirtualFrameUseOp::TupleElementCompatibility(
-                            deref!(TupleElementCompatibilityData {
-                                n,
-                                lower,
-                                upper,
-                                lower_t,
-                                upper_t,
-                                elem_loc,
-                            }),
-                        ) => VirtualFrameUseOp::TupleElementCompatibility(Box::new(
-                            TupleElementCompatibilityData {
-                                n: *n,
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                                lower_t: f(lower_t.clone()),
-                                upper_t: f(upper_t.clone()),
-                                elem_loc: elem_loc.dupe(),
-                            },
-                        )),
-                        VirtualFrameUseOp::UnionRepresentative(
-                            deref!(UnionRepresentativeData {
-                                loc,
-                                reference_loc,
-                                union,
-                            }),
-                        ) => VirtualFrameUseOp::UnionRepresentative(Box::new(
-                            UnionRepresentativeData {
-                                loc: loc.dupe(),
-                                reference_loc: reference_loc.dupe(),
-                                union: f(union.clone()),
-                            },
-                        )),
-                        _ => frame.clone(),
-                    };
-                    VirtualUseOp::frame(frame, map_use_op(f, inner_op.dupe()))
-                }
-            }
-        }
-        fn map_explanation<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
-            explanation: Option<ExplanationWithLazyParts<L>>,
-        ) -> Option<ExplanationWithLazyParts<L>> {
-            explanation.map(|e| match e {
-                    ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableArray {
-                        lower_array_loc,
-                        upper_array_loc,
-                        lower_array_desc,
-                        upper_array_desc,
-                        upper_array_reference_loc,
-                    } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableArray {
-                        lower_array_loc,
-                        upper_array_loc,
-                        lower_array_desc: f(lower_array_desc),
-                        upper_array_desc: f(upper_array_desc),
-                        upper_array_reference_loc,
-                    },
-                    ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperty {
-                        lower_obj_loc,
-                        upper_obj_loc,
-                        lower_obj_desc,
-                        upper_obj_desc,
-                        upper_object_loc,
-                        property_name,
-                    } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperty {
-                        lower_obj_loc,
-                        upper_obj_loc,
-                        lower_obj_desc: f(lower_obj_desc),
-                        upper_obj_desc: f(upper_obj_desc),
-                        upper_object_loc,
-                        property_name,
-                    },
-                    ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperties {
-                        lower_obj_loc,
-                        upper_obj_loc,
-                        lower_obj_desc,
-                        upper_obj_desc,
-                        upper_object_loc,
-                        properties,
-                    } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperties {
-                        lower_obj_loc,
-                        upper_obj_loc,
-                        lower_obj_desc: f(lower_obj_desc),
-                        upper_obj_desc: f(upper_obj_desc),
-                        upper_object_loc,
-                        properties,
-                    },
-                })
-        }
-        fn map_eager_explanation<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
-            explanation: Option<Explanation<L>>,
-        ) -> Option<Explanation<L>> {
-            explanation.map(|e| match e {
-                Explanation::ExplanationAdditionalUnionMembers(
-                    deref!(ExplanationAdditionalUnionMembersData {
-                        left_loc,
-                        left_desc,
-                        right_loc,
-                        right_desc,
-                        members,
-                        extra_number,
-                    }),
-                ) => Explanation::ExplanationAdditionalUnionMembers(Box::new(
-                    ExplanationAdditionalUnionMembersData {
-                        left_loc,
-                        left_desc: f(left_desc),
-                        right_loc,
-                        right_desc: f(right_desc),
-                        members,
-                        extra_number,
-                    },
-                )),
-                e => e,
-            })
-        }
-        fn map_error_type_ref<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
-            r: ErrorTypeReferenceData<L>,
-        ) -> ErrorTypeReferenceData<L> {
-            ErrorTypeReferenceData {
-                loc: r.loc,
-                reference_loc: r.reference_loc,
-                type_desc: f(r.type_desc),
-            }
-        }
-        fn map_error_type_ref_with_reason<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
-            r: ErrorTypeReferenceWithLocData<L>,
-        ) -> ErrorTypeReferenceWithLocData<L> {
-            ErrorTypeReferenceWithLocData {
-                loc: r.loc,
-                definition_loc: r.definition_loc,
-                reference_loc: r.reference_loc,
-                type_desc: f(r.type_desc),
-            }
-        }
-
-        match msg {
-            EUnsupportedImplements(type_) => EUnsupportedImplements(map_error_type_ref(f, type_)),
-
-            ENotAReactComponent(deref!(ENotAReactComponentData { component, use_op })) => {
-                ENotAReactComponent(Box::new(ENotAReactComponentData {
-                    component: map_error_type_ref_with_reason(f, component),
-                    use_op: map_use_op(f, use_op),
-                }))
-            }
-
-            ECannotCallReactComponent { component } => ECannotCallReactComponent {
-                component: map_error_type_ref(f, component),
-            },
-
-            EReactRefInRender {
-                usage,
-                kind,
-                in_hook,
-            } => EReactRefInRender {
-                usage,
-                kind,
-                in_hook,
-            },
-
-            ESketchyNumberLint(kind, value) => {
-                ESketchyNumberLint(kind, map_error_type_ref_with_reason(f, value))
-            }
-
-            ETypeGuardFuncIncompatibility {
-                use_op,
-                lower,
-                upper,
-            } => {
-                let mut map_reference = |reference| match reference {
-                    TypeGuardFuncReference::Type(reference) => {
-                        TypeGuardFuncReference::Type(map_error_type_ref_with_reason(f, reference))
-                    }
-                    reference @ TypeGuardFuncReference::TypeGuard(_) => reference,
-                };
-                let lower = map_reference(lower);
-                let upper = map_reference(upper);
-                ETypeGuardFuncIncompatibility {
-                    use_op: map_use_op(f, use_op),
-                    lower,
-                    upper,
-                }
-            }
-
-            EHookIncompatible(
-                deref!(EHookIncompatibleData {
-                    use_op,
-                    lower,
-                    upper,
-                    lower_is_hook,
-                    hook_is_annot,
-                }),
-            ) => EHookIncompatible(Box::new(EHookIncompatibleData {
-                use_op: map_use_op(f, use_op),
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                lower_is_hook,
-                hook_is_annot,
-            })),
-
-            EHookUniqueIncompatible(
-                deref!(EHookUniqueIncompatibleData {
-                    use_op,
-                    lower,
-                    upper,
-                }),
-            ) => EHookUniqueIncompatible(Box::new(EHookUniqueIncompatibleData {
-                use_op: map_use_op(f, use_op),
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-            })),
-
-            EConstructSignatureMissingInSubtyping(
-                deref!(EConstructSignatureMissingInSubtypingData {
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EConstructSignatureMissingInSubtyping(Box::new(
-                EConstructSignatureMissingInSubtypingData {
-                    lower: map_error_type_ref_with_reason(f, lower),
-                    upper: map_error_type_ref_with_reason(f, upper),
-                    use_op: map_use_op(f, use_op),
-                },
-            )),
-
-            EPrivateLookupFailed(
-                deref!(EPrivateLookupFailedData {
-                    loc,
-                    object,
-                    prop_name,
-                    use_op,
-                }),
-            ) => EPrivateLookupFailed(Box::new(EPrivateLookupFailedData {
-                loc,
-                object: map_error_type_ref_with_reason(f, object),
-                prop_name,
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EExpectedStringLit(
-                deref!(EExpectedStringLitData {
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EExpectedStringLit(Box::new(EExpectedStringLitData {
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EExpectedBooleanLit(
-                deref!(EExpectedBooleanLitData {
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EExpectedBooleanLit(Box::new(EExpectedBooleanLitData {
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EExpectedNumberLit(
-                deref!(EExpectedNumberLitData {
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EExpectedNumberLit(Box::new(EExpectedNumberLitData {
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EExpectedBigIntLit(
-                deref!(EExpectedBigIntLitData {
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EExpectedBigIntLit(Box::new(EExpectedBigIntLitData {
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            ETupleOutOfBounds(
-                deref!(ETupleOutOfBoundsData {
-                    use_op,
-                    loc,
-                    tuple,
-                    inexact,
-                    length,
-                    index,
-                }),
-            ) => ETupleOutOfBounds(Box::new(ETupleOutOfBoundsData {
-                use_op: map_use_op(f, use_op),
-                loc,
-                tuple: map_error_type_ref_with_reason(f, tuple),
-                inexact,
-                length,
-                index,
-            })),
-
-            ETupleInvalidTypeSpread(
-                deref!(ETupleInvalidTypeSpreadData {
-                    spread_loc,
-                    argument,
-                }),
-            ) => ETupleInvalidTypeSpread(Box::new(ETupleInvalidTypeSpreadData {
-                spread_loc,
-                argument: map_error_type_ref_with_reason(f, argument),
-            })),
-
-            EPropsExtraAgainstExactObject(
-                deref!(EPropsExtraAgainstExactObjectData {
-                    prop_names,
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EPropsExtraAgainstExactObject(Box::new(EPropsExtraAgainstExactObjectData {
-                prop_names,
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EPrimitiveAsInterface(
-                deref!(EPrimitiveAsInterfaceData {
-                    use_op,
-                    lower,
-                    upper,
-                    kind,
-                }),
-            ) => EPrimitiveAsInterface(Box::new(EPrimitiveAsInterfaceData {
-                use_op: map_use_op(f, use_op),
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                kind,
-            })),
-
-            EClassToObject(
-                deref!(EClassToObjectData {
-                    lower,
-                    upper,
-                    use_op,
-                    kind,
-                }),
-            ) => EClassToObject(Box::new(EClassToObjectData {
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-                kind,
-            })),
-
-            EObjectComputedPropertyAccess(
-                deref!(EObjectComputedPropertyAccessData {
-                    object,
-                    property,
-                    fallback_loc,
-                    kind,
-                }),
-            ) => EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
-                object: map_error_type_ref_with_reason(f, object),
-                property: map_error_type_ref_with_reason(f, property),
-                fallback_loc,
-                kind,
-            })),
-
-            EObjectComputedPropertyAssign(deref!((property, key, kind))) => {
-                EObjectComputedPropertyAssign(Box::new((
-                    map_error_type_ref_with_reason(f, property),
-                    key,
-                    kind,
-                )))
-            }
-
-            EBigIntRShift3(deref!(operand)) => {
-                EBigIntRShift3(Box::new(map_error_type_ref(f, operand)))
-            }
-
-            EBigIntNumCoerce(deref!(operand)) => {
-                EBigIntNumCoerce(Box::new(map_error_type_ref(f, operand)))
-            }
-
-            EComparison(
-                deref!(EComparisonData {
-                    r1,
-                    r2,
-                    loc_opt,
-                    strict_comparison_opt,
-                }),
-            ) => EComparison(Box::new(EComparisonData {
-                r1: map_error_type_ref_with_reason(f, r1),
-                r2: map_error_type_ref_with_reason(f, r2),
-                loc_opt,
-                strict_comparison_opt: strict_comparison_opt.map(|info| {
-                    map_strict_comparison_info(
-                        info,
-                        |loc| loc,
-                        |r| map_error_type_ref_with_reason(f, r),
-                    )
-                }),
-            })),
-
-            ENonStrictEqualityComparison(
-                deref!(ENonStrictEqualityComparisonData { lower, upper }),
-            ) => ENonStrictEqualityComparison(Box::new(ENonStrictEqualityComparisonData {
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-            })),
-
-            ETupleArityMismatch(
-                deref!(ETupleArityMismatchData {
-                    use_op,
-                    lower,
-                    lower_arity,
-                    lower_inexact,
-                    lower_rest,
-                    upper,
-                    upper_arity,
-                    upper_inexact,
-                    upper_rest,
-                    unify,
-                }),
-            ) => ETupleArityMismatch(Box::new(ETupleArityMismatchData {
-                use_op: map_use_op(f, use_op),
-                lower: map_error_type_ref_with_reason(f, lower),
-                lower_arity,
-                lower_inexact,
-                lower_rest,
-                upper: map_error_type_ref_with_reason(f, upper),
-                upper_arity,
-                upper_inexact,
-                upper_rest,
-                unify,
-            })),
-
-            ENonLitArrayToTuple((lower, upper), use_op) => ENonLitArrayToTuple(
-                (
-                    map_error_type_ref_with_reason(f, lower),
-                    map_error_type_ref_with_reason(f, upper),
-                ),
-                map_use_op(f, use_op),
-            ),
-
-            ETupleElementPolarityMismatch(
-                deref!(ETupleElementPolarityMismatchData {
-                    index,
-                    lower,
-                    polarity_lower,
-                    upper,
-                    polarity_upper,
-                    use_op,
-                }),
-            ) => ETupleElementPolarityMismatch(Box::new(ETupleElementPolarityMismatchData {
-                index,
-                lower: map_error_type_ref_with_reason(f, lower),
-                polarity_lower,
-                upper: map_error_type_ref_with_reason(f, upper),
-                polarity_upper,
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EIncompatibleWithExact((lower, upper), use_op, kind) => EIncompatibleWithExact(
-                (
-                    map_error_type_ref_with_reason(f, lower),
-                    map_error_type_ref_with_reason(f, upper),
-                ),
-                map_use_op(f, use_op),
-                kind,
-            ),
-
-            EFunctionIncompatibleWithIndexer((lower, upper), use_op) => {
-                EFunctionIncompatibleWithIndexer(
-                    (
-                        map_error_type_ref_with_reason(f, lower),
-                        map_error_type_ref_with_reason(f, upper),
-                    ),
-                    map_use_op(f, use_op),
-                )
-            }
-
-            EInvalidRendersTypeArgument(
-                deref!(EInvalidRendersTypeArgumentData {
-                    loc,
-                    renders_variant,
-                    invalid_render_type_kind,
-                    invalid_types,
-                }),
-            ) => EInvalidRendersTypeArgument(Box::new(EInvalidRendersTypeArgumentData {
-                loc,
-                renders_variant,
-                invalid_render_type_kind: map_invalid_render_type_kind(
-                    |r| map_error_type_ref(f, r),
-                    invalid_render_type_kind,
-                ),
-                invalid_types: Vec1::try_from_vec(
-                    invalid_types
-                        .into_iter()
-                        .map(|r| map_error_type_ref(f, r))
-                        .collect(),
-                )
-                .unwrap(),
-            })),
-
-            ETupleRequiredAfterOptional(
-                deref!(ETupleRequiredAfterOptionalData {
-                    tuple_loc,
-                    required,
-                    optional,
-                }),
-            ) => ETupleRequiredAfterOptional(Box::new(ETupleRequiredAfterOptionalData {
-                tuple_loc,
-                required,
-                optional,
-            })),
-
-            EAnyValueUsedAsType { reference, value } => EAnyValueUsedAsType {
-                reference,
-                value: map_error_type_ref(f, value),
-            },
-
-            EValueUsedAsType { reference, value } => EValueUsedAsType {
-                reference,
-                value: map_error_type_ref(f, value),
-            },
-
-            EUnnecessaryInvariant(
-                deref!(EUnnecessaryInvariantData {
-                    loc,
-                    callee,
-                    condition,
-                    condition_kind,
-                }),
-            ) => EUnnecessaryInvariant(Box::new(EUnnecessaryInvariantData {
-                loc,
-                callee,
-                condition: map_error_type_ref(f, condition),
-                condition_kind,
-            })),
-
-            EUnnecessaryOptionalChain(deref!((loc, lhs_expression))) => {
-                EUnnecessaryOptionalChain(Box::new((loc, lhs_expression)))
-            }
-
-            EInvalidThisArg(
-                deref!(EInvalidThisArgData {
-                    loc,
-                    name,
-                    receiver_expression,
-                    kind,
-                }),
-            ) => EInvalidThisArg(Box::new(EInvalidThisArgData {
-                loc,
-                name,
-                receiver_expression,
-                kind,
-            })),
-
-            EFunctionCallExtraArg(
-                deref!(EFunctionCallExtraArgData {
-                    loc,
-                    function_reference,
-                    param_count,
-                    use_op,
-                }),
-            ) => EFunctionCallExtraArg(Box::new(EFunctionCallExtraArgData {
-                loc,
-                function_reference,
-                param_count,
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EPropNotReadable(
-                deref!(EPropNotReadableData {
-                    prop_loc,
-                    prop_name,
-                    use_op,
-                }),
-            ) => EPropNotReadable(Box::new(EPropNotReadableData {
-                prop_loc,
-                prop_name,
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EPropNotWritable(
-                deref!(EPropNotWritableData {
-                    prop_loc,
-                    prop_name,
-                    use_op,
-                }),
-            ) => EPropNotWritable(Box::new(EPropNotWritableData {
-                prop_loc,
-                prop_name,
-                use_op: map_use_op(f, use_op),
-            })),
-
-            ETupleNonIntegerIndex(
-                deref!(ETupleNonIntegerIndexData {
-                    use_op,
-                    loc,
-                    index_def_loc,
-                    index,
-                }),
-            ) => ETupleNonIntegerIndex(Box::new(ETupleNonIntegerIndexData {
-                use_op: map_use_op(f, use_op),
-                loc,
-                index_def_loc,
-                index,
-            })),
-
-            ETupleUnsafeWrite { loc, use_op } => ETupleUnsafeWrite {
-                loc,
-                use_op: map_use_op(f, use_op),
-            },
-
-            ETupleElementNotReadable(
-                deref!(ETupleElementNotReadableData {
-                    loc,
-                    index_def_loc,
-                    index,
-                    name,
-                    use_op,
-                }),
-            ) => ETupleElementNotReadable(Box::new(ETupleElementNotReadableData {
-                loc,
-                index_def_loc,
-                index,
-                name,
-                use_op: map_use_op(f, use_op),
-            })),
-
-            ETupleElementNotWritable(
-                deref!(ETupleElementNotWritableData {
-                    loc,
-                    index_def_loc,
-                    index,
-                    name,
-                    use_op,
-                }),
-            ) => ETupleElementNotWritable(Box::new(ETupleElementNotWritableData {
-                loc,
-                index_def_loc,
-                index,
-                name,
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EROArrayWrite(loc, use_op) => EROArrayWrite(loc, map_use_op(f, use_op)),
-
-            ETypeGuardIndexMismatch { use_op, parameters } => ETypeGuardIndexMismatch {
-                use_op: map_use_op(f, use_op),
-                parameters,
-            },
-
-            EIllegalAssertOperator(
-                deref!(EIllegalAssertOperatorData {
-                    op_loc,
-                    obj,
-                    specialized,
-                }),
-            ) => EIllegalAssertOperator(Box::new(EIllegalAssertOperatorData {
-                op_loc,
-                obj,
-                specialized,
-            })),
-
-            ECannotDelete(deref!(ECannotDeleteData { loc, expression })) => {
-                ECannotDelete(Box::new(ECannotDeleteData {
-                    loc,
-                    expression: map_error_type_ref(f, expression),
-                }))
-            }
-
-            EEnumError(EnumErrorKind::EnumIncompatible(
-                deref!(EIncompatibleTypesWithUseOpData {
-                    use_op,
-                    lower_loc,
-                    lower_def_loc,
-                    upper_loc,
-                    upper_def_loc,
-                    lower_desc,
-                    upper_desc,
-                    explanation,
-                    example,
-                    branches,
-                }),
-            )) => EEnumError(EnumErrorKind::EnumIncompatible(Box::new(
-                EIncompatibleTypesWithUseOpData {
-                    use_op: map_use_op(f, use_op),
-                    lower_loc,
-                    lower_def_loc,
-                    upper_loc,
-                    upper_def_loc,
-                    lower_desc: f(lower_desc),
-                    upper_desc: f(upper_desc),
-                    explanation: map_eager_explanation(f, explanation),
-                    example: example
-                        .map(|example| Box::new(Self::convert_type_to_type_desc(f, *example))),
-                    branches: branches
-                        .into_iter()
-                        .map(|branch| Self::convert_type_to_type_desc(f, branch))
-                        .collect(),
-                },
-            ))),
-
-            EEnumError(EnumErrorKind::EnumInvalidMemberAccess(
-                deref!(EnumInvalidMemberAccessData {
-                    member,
-                    member_loc,
-                    enum_,
-                }),
-            )) => EEnumError(EnumErrorKind::EnumInvalidMemberAccess(Box::new(
-                EnumInvalidMemberAccessData {
-                    member: match member {
-                        EnumMemberAccess::Named { name, suggestion } => {
-                            EnumMemberAccess::Named { name, suggestion }
-                        }
-                        EnumMemberAccess::Computed(key) => {
-                            EnumMemberAccess::Computed(map_error_type_ref(f, key))
-                        }
-                    },
-                    member_loc,
-                    enum_,
-                },
-            ))),
-
-            EEnumError(enum_error) => EEnumError(match enum_error {
-                EnumErrorKind::EnumMemberDuplicateValue(
-                    deref!(EnumMemberDuplicateValueData {
-                        loc,
-                        prev_use_loc,
-                        enum_,
-                    }),
-                ) => EnumErrorKind::EnumMemberDuplicateValue(Box::new(
-                    EnumMemberDuplicateValueData {
-                        loc,
-                        prev_use_loc,
-                        enum_,
-                    },
-                )),
-                EnumErrorKind::EnumInvalidMemberName(
-                    deref!(EnumInvalidMemberNameData {
-                        loc,
-                        enum_,
-                        member_name,
-                    }),
-                ) => EnumErrorKind::EnumInvalidMemberName(Box::new(EnumInvalidMemberNameData {
-                    loc,
-                    enum_,
-                    member_name,
-                })),
-                EnumErrorKind::EnumNonIdentifierMemberName(
-                    deref!(EnumNonIdentifierMemberNameData {
-                        loc,
-                        enum_,
-                        member_name,
-                    }),
-                ) => EnumErrorKind::EnumNonIdentifierMemberName(Box::new(
-                    EnumNonIdentifierMemberNameData {
-                        loc,
-                        enum_,
-                        member_name,
-                    },
-                )),
-                EnumErrorKind::EnumDuplicateMemberName(
-                    deref!(EnumDuplicateMemberNameData {
-                        loc,
-                        prev_use_loc,
-                        enum_,
-                        member_name,
-                    }),
-                ) => {
-                    EnumErrorKind::EnumDuplicateMemberName(Box::new(EnumDuplicateMemberNameData {
-                        loc,
-                        prev_use_loc,
-                        enum_,
-                        member_name,
-                    }))
-                }
-                EnumErrorKind::EnumInconsistentMemberValues(
-                    deref!(EnumInconsistentMemberValuesData { loc, enum_ }),
-                ) => EnumErrorKind::EnumInconsistentMemberValues(Box::new(
-                    EnumInconsistentMemberValuesData { loc, enum_ },
-                )),
-                EnumErrorKind::EnumInvalidMemberInitializer(
-                    deref!(EnumInvalidMemberInitializerData {
-                        loc,
-                        enum_,
-                        explicit_type,
-                        member_name,
-                    }),
-                ) => EnumErrorKind::EnumInvalidMemberInitializer(Box::new(
-                    EnumInvalidMemberInitializerData {
-                        loc,
-                        enum_,
-                        explicit_type,
-                        member_name,
-                    },
-                )),
-                EnumErrorKind::EnumBooleanMemberNotInitialized(
-                    deref!(EnumBooleanMemberNotInitializedData {
-                        loc,
-                        enum_,
-                        member_name,
-                    }),
-                ) => EnumErrorKind::EnumBooleanMemberNotInitialized(Box::new(
-                    EnumBooleanMemberNotInitializedData {
-                        loc,
-                        enum_,
-                        member_name,
-                    },
-                )),
-                EnumErrorKind::EnumNumberMemberNotInitialized(
-                    deref!(EnumNumberMemberNotInitializedData {
-                        loc,
-                        enum_,
-                        member_name,
-                    }),
-                ) => EnumErrorKind::EnumNumberMemberNotInitialized(Box::new(
-                    EnumNumberMemberNotInitializedData {
-                        loc,
-                        enum_,
-                        member_name,
-                    },
-                )),
-                EnumErrorKind::EnumBigIntMemberNotInitialized(
-                    deref!(EnumBigIntMemberNotInitializedData {
-                        loc,
-                        enum_,
-                        member_name,
-                    }),
-                ) => EnumErrorKind::EnumBigIntMemberNotInitialized(Box::new(
-                    EnumBigIntMemberNotInitializedData {
-                        loc,
-                        enum_,
-                        member_name,
-                    },
-                )),
-                EnumErrorKind::EnumStringMemberInconsistentlyInitialized(
-                    deref!(EnumStringMemberInconsistentlyInitializedData { loc, enum_ }),
-                ) => EnumErrorKind::EnumStringMemberInconsistentlyInitialized(Box::new(
-                    EnumStringMemberInconsistentlyInitializedData { loc, enum_ },
-                )),
-                EnumErrorKind::TSEnumInvalidMember(
-                    deref!(TSEnumInvalidMemberData {
-                        loc,
-                        enum_,
-                        member_name,
-                        kind,
-                    }),
-                ) => EnumErrorKind::TSEnumInvalidMember(Box::new(TSEnumInvalidMemberData {
-                    loc,
-                    enum_,
-                    member_name,
-                    kind,
-                })),
-                EnumErrorKind::TSEnumInvalidSyntax(
-                    deref!(TSEnumInvalidSyntaxData { loc, enum_, kind }),
-                ) => EnumErrorKind::TSEnumInvalidSyntax(Box::new(TSEnumInvalidSyntaxData {
-                    loc,
-                    enum_,
-                    kind,
-                })),
-                enum_error => enum_error,
-            }),
-
-            EIndexerCheckFailed(
-                deref!(EIndexerCheckFailedData {
-                    prop_name,
-                    lower,
-                    upper,
-                    indexer_loc,
-                    indexer_desc,
-                    use_op,
-                }),
-            ) => EIndexerCheckFailed(Box::new(EIndexerCheckFailedData {
-                prop_name,
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                indexer_loc,
-                indexer_desc: f(indexer_desc),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EMatchError(MatchErrorKind::MatchInvalidIdentOrMemberPattern(
-                deref!(MatchInvalidIdentOrMemberPatternData {
-                    loc,
-                    type_loc,
-                    type_desc,
-                }),
-            )) => EMatchError(MatchErrorKind::MatchInvalidIdentOrMemberPattern(Box::new(
-                MatchInvalidIdentOrMemberPatternData {
-                    loc,
-                    type_loc,
-                    type_desc: f(type_desc),
-                },
-            ))),
-
-            EMatchError(MatchErrorKind::MatchNonExhaustiveObjectPattern(
-                deref!(MatchNonExhaustiveObjectPatternData {
-                    loc,
-                    rest,
-                    missing_props,
-                    pattern_kind,
-                }),
-            )) => EMatchError(MatchErrorKind::MatchNonExhaustiveObjectPattern(Box::new(
-                MatchNonExhaustiveObjectPatternData {
-                    loc,
-                    rest: rest.map(|r| map_error_type_ref(f, r)),
-                    missing_props,
-                    pattern_kind,
-                },
-            ))),
-
-            ETypeGuardImpliesMismatch {
-                use_op,
-                lower,
-                upper,
-            } => ETypeGuardImpliesMismatch {
-                use_op: map_use_op(f, use_op),
-                lower,
-                upper,
-            },
-
-            ETypeGuardFunctionInvalidWrites(
-                deref!(ETypeGuardFunctionInvalidWritesData {
-                    loc,
-                    type_guard,
-                    write_locs,
-                }),
-            ) => ETypeGuardFunctionInvalidWrites(Box::new(ETypeGuardFunctionInvalidWritesData {
-                loc,
-                type_guard,
-                write_locs,
-            })),
-
-            ETypeParamConstIncompatibility(
-                deref!(ETypeParamConstIncompatibilityData {
-                    use_op,
-                    lower,
-                    upper,
-                }),
-            ) => ETypeParamConstIncompatibility(Box::new(ETypeParamConstIncompatibilityData {
-                use_op: map_use_op(f, use_op),
-                lower,
-                upper,
-            })),
-
-            ENegativeTypeGuardConsistency(
-                deref!(ENegativeTypeGuardConsistencyData {
-                    return_expression,
-                    type_,
-                }),
-            ) => ENegativeTypeGuardConsistency(Box::new(ENegativeTypeGuardConsistencyData {
-                return_expression,
-                type_: map_error_type_ref(f, type_),
-            })),
-
-            EAssertionFunctionFalsyAtExit(
-                deref!(EAssertionFunctionFalsyAtExitData {
-                    loc,
-                    param,
-                    falsy,
-                    implicit_return,
-                }),
-            ) => EAssertionFunctionFalsyAtExit(Box::new(EAssertionFunctionFalsyAtExitData {
-                loc,
-                param,
-                falsy: map_error_type_ref(f, falsy),
-                implicit_return,
-            })),
-
-            EUnrecognizedAssertionCall(data) => EUnrecognizedAssertionCall(data),
-
-            EUnableToSpread(
-                deref!(EUnableToSpreadData {
-                    spread_loc,
-                    object1,
-                    object2,
-                    propname,
-                    error_kind,
-                    use_op,
-                }),
-            ) => EUnableToSpread(Box::new(EUnableToSpreadData {
-                spread_loc,
-                object1: map_error_type_ref_with_reason(f, object1),
-                object2: map_error_type_ref_with_reason(f, object2),
-                propname,
-                error_kind,
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EExponentialSpread(
-                deref!(EExponentialSpreadData {
-                    loc,
-                    spread_loc,
-                    operand1,
-                    operand2,
-                    use_op,
-                }),
-            ) => EExponentialSpread(Box::new(EExponentialSpreadData {
-                loc,
-                spread_loc,
-                operand1: map_exponential_spread_operand_group(
-                    |r| map_error_type_ref_with_reason(f, r),
-                    operand1,
-                ),
-                operand2: map_exponential_spread_operand_group(
-                    |r| map_error_type_ref_with_reason(f, r),
-                    operand2,
-                ),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EInexactMayOverwriteIndexer(
-                deref!(EInexactMayOverwriteIndexerData {
-                    spread_loc,
-                    key_loc,
-                    key_desc,
-                    value_loc,
-                    value_desc,
-                    object2,
-                    use_op,
-                }),
-            ) => EInexactMayOverwriteIndexer(Box::new(EInexactMayOverwriteIndexerData {
-                spread_loc,
-                key_loc,
-                key_desc: f(key_desc),
-                value_loc,
-                value_desc: f(value_desc),
-                object2: map_error_type_ref_with_reason(f, object2),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            ECannotSpreadIndexerOnRight(
-                deref!(ECannotSpreadIndexerOnRightData {
-                    spread_loc,
-                    object,
-                    key_loc,
-                    key_desc,
-                    use_op,
-                }),
-            ) => ECannotSpreadIndexerOnRight(Box::new(ECannotSpreadIndexerOnRightData {
-                spread_loc,
-                object: map_error_type_ref_with_reason(f, object),
-                key_loc,
-                key_desc: f(key_desc),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EInvalidObjectKit(
-                deref!(EInvalidObjectKitData {
-                    loc,
-                    operand_loc,
-                    value,
-                    use_op,
-                    requirement,
-                }),
-            ) => EInvalidObjectKit(Box::new(EInvalidObjectKitData {
-                loc,
-                operand_loc,
-                value: map_error_type_ref(f, value),
-                use_op: map_use_op(f, use_op),
-                requirement,
-            })),
-
-            EUnsupportedExact(
-                deref!(EUnsupportedExactData {
-                    loc,
-                    value_loc,
-                    value_desc,
-                }),
-            ) => EUnsupportedExact(Box::new(EUnsupportedExactData {
-                loc,
-                value_loc,
-                value_desc: f(value_desc),
-            })),
-
-            EInvalidExactObjectIntersection(
-                deref!(EInvalidExactObjectIntersectionData {
-                    loc,
-                    prop,
-                    exact_object_loc,
-                    exact_object_desc,
-                }),
-            ) => EInvalidExactObjectIntersection(Box::new(EInvalidExactObjectIntersectionData {
-                loc,
-                prop,
-                exact_object_loc,
-                exact_object_desc: f(exact_object_desc),
-            })),
-
-            ECallTypeArity(
-                deref!(ECallTypeArityData {
-                    call_loc,
-                    is_new,
-                    callee,
-                    expected_arity,
-                }),
-            ) => ECallTypeArity(Box::new(ECallTypeArityData {
-                call_loc,
-                is_new,
-                callee: match callee {
-                    CallTypeArityCallee::Type(callee) => {
-                        CallTypeArityCallee::Type(map_error_type_ref(f, callee))
-                    }
-                    CallTypeArityCallee::Builtin(name) => CallTypeArityCallee::Builtin(name),
-                    CallTypeArityCallee::Function => CallTypeArityCallee::Function,
-                },
-                expected_arity,
-            })),
-
-            EUnionOptimizationOnNonUnion(
-                deref!(EUnionOptimizationOnNonUnionData {
-                    loc,
-                    arg_loc,
-                    arg_desc,
-                }),
-            ) => EUnionOptimizationOnNonUnion(Box::new(EUnionOptimizationOnNonUnionData {
-                loc,
-                arg_loc,
-                arg_desc: f(arg_desc),
-            })),
-
-            EUnionOptimization(
-                deref!(EUnionOptimizationData {
-                    loc,
-                    kind: OptimizedError::ContainsUnresolved {
-                        loc: member_loc,
-                        desc,
-                    },
-                }),
-            ) => EUnionOptimization(Box::new(EUnionOptimizationData {
-                loc,
-                kind: OptimizedError::ContainsUnresolved {
-                    loc: member_loc,
-                    desc: f(desc),
-                },
-            })),
-
-            EInvalidBinaryArith(
-                deref!(EInvalidBinaryArithData {
-                    loc,
-                    left,
-                    right,
-                    kind,
-                }),
-            ) => EInvalidBinaryArith(Box::new(EInvalidBinaryArithData {
-                loc,
-                left: map_error_type_ref(f, left),
-                right: map_error_type_ref(f, right),
-                kind,
-            })),
-
-            EInvalidReactCreateElement(
-                deref!(EInvalidReactCreateElementData {
-                    create_element_loc,
-                    react,
-                }),
-            ) => EInvalidReactCreateElement(Box::new(EInvalidReactCreateElementData {
-                create_element_loc,
-                react,
-            })),
-
-            EInvalidPrototype(
-                deref!(EInvalidPrototypeData {
-                    loc,
-                    prototype_loc,
-                    prototype_desc,
-                }),
-            ) => EInvalidPrototype(Box::new(EInvalidPrototypeData {
-                loc,
-                prototype_loc,
-                prototype_desc: f(prototype_desc),
-            })),
-
-            EInvalidConstructor(
-                deref!(EInvalidConstructorData {
-                    loc,
-                    value_loc,
-                    value_desc,
-                }),
-            ) => EInvalidConstructor(Box::new(EInvalidConstructorData {
-                loc,
-                value_loc,
-                value_desc: f(value_desc),
-            })),
-
-            EBinaryInRHS(
-                deref!(EBinaryInRHSData {
-                    loc,
-                    rhs_loc,
-                    rhs_desc,
-                }),
-            ) => EBinaryInRHS(Box::new(EBinaryInRHSData {
-                loc,
-                rhs_loc,
-                rhs_desc: f(rhs_desc),
-            })),
-
-            EBinaryInLHS(
-                deref!(EBinaryInLHSData {
-                    loc,
-                    lhs_loc,
-                    lhs_desc,
-                }),
-            ) => EBinaryInLHS(Box::new(EBinaryInLHSData {
-                loc,
-                lhs_loc,
-                lhs_desc: f(lhs_desc),
-            })),
-
-            EInstanceofRHS(
-                deref!(EInstanceofRHSData {
-                    loc,
-                    rhs_loc,
-                    rhs_desc,
-                }),
-            ) => EInstanceofRHS(Box::new(EInstanceofRHSData {
-                loc,
-                rhs_loc,
-                rhs_desc: f(rhs_desc),
-            })),
-
-            EForInRHS(
-                deref!(EForInRHSData {
-                    loc,
-                    rhs_loc,
-                    rhs_desc,
-                }),
-            ) => EForInRHS(Box::new(EForInRHSData {
-                loc,
-                rhs_loc,
-                rhs_desc: f(rhs_desc),
-            })),
-
-            EArithmeticOperand(deref!(EArithmeticOperandData { loc, operand })) => {
-                EArithmeticOperand(Box::new(EArithmeticOperandData {
-                    loc,
-                    operand: map_error_type_ref(f, operand),
-                }))
-            }
-
-            EImplicitInstantiationUnderconstrainedError(
-                deref!(EImplicitInstantiationUnderconstrainedErrorData {
-                    call,
-                    type_param_loc,
-                    type_param_name,
-                    use_op,
-                }),
-            ) => EImplicitInstantiationUnderconstrainedError(Box::new(
-                EImplicitInstantiationUnderconstrainedErrorData {
-                    call,
-                    type_param_loc,
-                    type_param_name,
-                    use_op: map_use_op(f, use_op),
-                },
-            )),
-
-            EIncompatibleType(
-                deref!(EIncompatibleTypeData {
-                    lower_kind,
-                    lower_loc,
-                    lower_def_loc,
-                    lower_desc,
-                    upper,
-                    use_op,
-                }),
-            ) => EIncompatibleType(Box::new(EIncompatibleTypeData {
-                lower_kind,
-                lower_loc,
-                lower_def_loc,
-                lower_desc: f(lower_desc),
-                upper,
-                use_op: use_op.map(|use_op| map_use_op(f, use_op)),
-            })),
-
-            EIncompatibleProp(
-                deref!(EIncompatiblePropData {
-                    prop,
-                    prop_loc,
-                    object,
-                    special,
-                    use_op,
-                }),
-            ) => EIncompatibleProp(Box::new(EIncompatiblePropData {
-                prop,
-                prop_loc,
-                object: map_error_type_ref_with_reason(f, object),
-                special,
-                use_op: use_op.map(|use_op| map_use_op(f, use_op)),
-            })),
-
-            EPropNotFoundInLookup(
-                deref!(EPropNotFoundInLookupData {
-                    prop_name,
-                    prop_loc,
-                    object,
-                    use_op,
-                    suggestion,
-                }),
-            ) => EPropNotFoundInLookup(Box::new(EPropNotFoundInLookupData {
-                prop_name,
-                prop_loc,
-                object: map_error_type_ref_with_reason(f, object),
-                use_op: map_use_op(f, use_op),
-                suggestion,
-            })),
-
-            EMissingTypeArgs(
-                deref!(EMissingTypeArgsData {
-                    loc,
-                    type_,
-                    arity_loc,
-                    min_arity,
-                    max_arity,
-                }),
-            ) => EMissingTypeArgs(Box::new(EMissingTypeArgsData {
-                loc,
-                type_: map_error_type_ref_with_reason(f, type_),
-                arity_loc,
-                min_arity,
-                max_arity,
-            })),
-
-            EIncompatibleTypesWithUseOp(
-                deref!(EIncompatibleTypesWithUseOpData {
-                    use_op,
-                    lower_loc,
-                    lower_def_loc,
-                    upper_loc,
-                    upper_def_loc,
-                    lower_desc,
-                    upper_desc,
-                    explanation,
-                    example,
-                    branches,
-                }),
-            ) => EIncompatibleTypesWithUseOp(Box::new(EIncompatibleTypesWithUseOpData {
-                use_op: map_use_op(f, use_op),
-                lower_loc,
-                lower_def_loc,
-                upper_loc,
-                upper_def_loc,
-                lower_desc: f(lower_desc),
-                upper_desc: f(upper_desc),
-                explanation: map_eager_explanation(f, explanation),
-                example: example
-                    .map(|example| Box::new(Self::convert_type_to_type_desc(f, *example))),
-                branches: branches
-                    .into_iter()
-                    .map(|branch| Self::convert_type_to_type_desc(f, branch))
-                    .collect(),
-            })),
-
-            EInvariantSubtypingWithUseOp(
-                deref!(EInvariantSubtypingWithUseOpData {
-                    sub_component,
-                    lower_loc,
-                    upper_loc,
-                    lower_desc,
-                    upper_desc,
-                    use_op,
-                    explanation,
-                }),
-            ) => EInvariantSubtypingWithUseOp(Box::new(EInvariantSubtypingWithUseOpData {
-                sub_component,
-                lower_loc,
-                upper_loc,
-                lower_desc: f(lower_desc),
-                upper_desc: f(upper_desc),
-                use_op: map_use_op(f, use_op),
-                explanation: map_explanation(f, explanation),
-            })),
-
-            EPropNotFoundInSubtyping(
-                deref!(EPropNotFoundInSubtypingData {
-                    prop_name,
-                    lower,
-                    upper,
-                    use_op,
-                    suggestion,
-                }),
-            ) => EPropNotFoundInSubtyping(Box::new(EPropNotFoundInSubtypingData {
-                prop_name,
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-                suggestion,
-            })),
-
-            EPropPolarityMismatch(
-                deref!(EPropPolarityMismatchData {
-                    lower,
-                    upper,
-                    props,
-                    use_op,
-                }),
-            ) => {
-                let mut map_object = |object| match object {
-                    PropPolarityMismatchObject::Type(t) => {
-                        PropPolarityMismatchObject::Type(map_error_type_ref_with_reason(f, t))
-                    }
-                    object @ PropPolarityMismatchObject::Class(_) => object,
-                };
-                let lower = map_object(lower);
-                let upper = map_object(upper);
-                EPropPolarityMismatch(Box::new(EPropPolarityMismatchData {
-                    lower,
-                    upper,
-                    props,
-                    use_op: map_use_op(f, use_op),
-                }))
-            }
-
-            EPropsNotFoundInSubtyping(
-                deref!(EPropsNotFoundInSubtypingData {
-                    prop_names,
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EPropsNotFoundInSubtyping(Box::new(EPropsNotFoundInSubtypingData {
-                prop_names,
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EPropsIncompatibleInSubtyping(
-                deref!(EPropsIncompatibleInSubtypingData {
-                    prop_names,
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EPropsIncompatibleInSubtyping(Box::new(EPropsIncompatibleInSubtypingData {
-                prop_names,
-                lower: map_error_type_ref_with_reason(f, lower),
-                upper: map_error_type_ref_with_reason(f, upper),
-                use_op: map_use_op(f, use_op),
-            })),
-
-            EPropsNotFoundInInvariantSubtyping(
-                deref!(EPropsNotFoundInInvariantSubtypingData {
-                    prop_names,
-                    lower,
-                    upper,
-                    use_op,
-                }),
-            ) => EPropsNotFoundInInvariantSubtyping(Box::new(
-                EPropsNotFoundInInvariantSubtypingData {
-                    prop_names,
-                    lower: map_error_type_ref_with_reason(f, lower),
-                    upper: map_error_type_ref_with_reason(f, upper),
-                    use_op: map_use_op(f, use_op),
-                },
-            )),
-
-            EMatchError(MatchErrorKind::MatchNotExhaustive(
-                deref!(MatchNotExhaustiveData {
-                    loc,
-                    examples,
-                    missing_pattern_asts,
-                }),
-            )) => EMatchError(MatchErrorKind::MatchNotExhaustive(Box::new(
-                MatchNotExhaustiveData {
-                    loc,
-                    examples: examples
-                        .into_iter()
-                        .map(|(pattern, references)| {
-                            (
-                                pattern,
-                                references
-                                    .into_iter()
-                                    .map(|reference| {
-                                        match reference {
-                                        MatchExampleReference::Type(reference) => {
-                                            MatchExampleReference::Type(
-                                                map_error_type_ref_with_reason(f, reference),
-                                            )
-                                        }
-                                        reference @ (MatchExampleReference::EnumMember { .. }
-                                        | MatchExampleReference::EnumUnknownMembers { .. }) => {
-                                            reference
-                                        }
-                                    }
-                                    })
-                                    .collect(),
-                            )
-                        })
-                        .collect(),
-                    missing_pattern_asts,
-                },
-            ))),
-
-            EUnionPartialOptimizationNonUniqueKey(
-                deref!(EUnionPartialOptimizationNonUniqueKeyData {
-                    loc,
-                    non_unique_keys,
-                }),
-            ) => EUnionPartialOptimizationNonUniqueKey(Box::new(
-                EUnionPartialOptimizationNonUniqueKeyData {
-                    loc,
-                    non_unique_keys: non_unique_keys
-                        .into_iter()
-                        .map(|(name, inner_map)| {
-                            (
-                                name,
-                                inner_map
-                                    .into_iter()
-                                    .map(|(enum_key, references)| {
-                                        (
-                                            enum_key,
-                                            references
-                                                .mapped(|r| map_error_type_ref_with_reason(f, r)),
-                                        )
-                                    })
-                                    .collect(),
-                            )
-                        })
-                        .collect(),
-                },
-            )),
-
-            EIncompatibleSpeculation(
-                deref!(EIncompatibleSpeculationData {
-                    use_op,
-                    loc,
-                    branches,
-                }),
-            ) => {
-                let use_op = use_op.map(|u| map_use_op(f, u));
-                let branches = branches
-                    .into_iter()
-                    .map(|b| Self::convert_type_to_type_desc(f, b))
-                    .collect();
-                EIncompatibleSpeculation(Box::new(EIncompatibleSpeculationData {
-                    use_op,
-                    loc,
-                    branches,
-                }))
-            }
-
-            EUnionSpeculationFailed(
-                deref!(EUnionSpeculationFailedData {
-                    use_op,
-                    loc,
-                    branches,
-                }),
-            ) => {
-                let use_op = map_use_op(f, use_op);
-                let branches = branches
-                    .into_iter()
-                    .map(|b| Self::convert_type_to_type_desc(f, b))
-                    .collect();
-                EUnionSpeculationFailed(Box::new(EUnionSpeculationFailedData {
-                    use_op,
-                    loc,
-                    branches,
-                }))
-            }
-
-            ERecordError(RecordErrorKind::RecordBannedTypeUtil { op_loc, op, record }) => {
-                ERecordError(RecordErrorKind::RecordBannedTypeUtil {
-                    op_loc,
-                    op,
-                    record: map_error_type_ref_with_reason(f, record),
-                })
-            }
-
-            EComponentMissingReturn(component) => EComponentMissingReturn(component),
-
-            EReactIntrinsicOverlap(
-                deref!(EReactIntrinsicOverlapData {
-                    use_,
-                    def,
-                    type_,
-                    mixed,
-                }),
-            ) => EReactIntrinsicOverlap(Box::new(EReactIntrinsicOverlapData {
-                use_,
-                def,
-                type_,
-                mixed,
-            })),
-
-            ERecursionLimitWithUseOp(deref!(ERecursionLimitWithUseOpData { loc, use_op })) => {
-                ERecursionLimitWithUseOp(Box::new(ERecursionLimitWithUseOpData {
-                    loc,
-                    use_op: map_use_op(f, use_op),
-                }))
-            }
-
-            EAbstractConstructorAssignedToNonAbstract { loc, use_op } => {
-                EAbstractConstructorAssignedToNonAbstract {
-                    loc,
-                    use_op: map_use_op(f, use_op),
-                }
-            }
-
-            ERecursiveDefinition(
-                deref!(ERecursiveDefinitionData {
-                    definition,
-                    recursion,
-                    annot_locs,
-                }),
-            ) => ERecursiveDefinition(Box::new(ERecursiveDefinitionData {
-                definition,
-                recursion,
-                annot_locs,
-            })),
-
-            e => e,
         }
     }
 }

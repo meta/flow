@@ -93,6 +93,7 @@ use crate::type_::VirtualRootUseOp;
 use crate::type_::VirtualUseOp;
 use crate::type_::VirtualUseOpInner;
 use crate::type_::concretize_seen::ConcretizeSeen;
+use crate::type_::type_or_type_desc::TypeOrTypeDescT;
 
 pub fn reason_of_t(t: &Type) -> &Reason {
     match t.deref() {
@@ -497,22 +498,30 @@ where
     }
 }
 
-pub fn mod_loc_of_virtual_use_op<L, M, F>(f: &F, use_op: VirtualUseOp<L>) -> VirtualUseOp<M>
+/// Maps the locations and the types of `use_op`.
+pub fn map_virtual_use_op<L, M, F, FT>(
+    f: &F,
+    map_type: &FT,
+    use_op: VirtualUseOp<L>,
+) -> VirtualUseOp<M>
 where
     F: Fn(L) -> M + Clone,
+    FT: Fn(TypeOrTypeDescT) -> TypeOrTypeDescT,
     L: Clone + Dupe + PartialEq + Eq + PartialOrd + Ord,
     M: Clone + Dupe + PartialEq + Eq + PartialOrd + Ord,
 {
     let mod_reason = |r: VirtualReason<L>| -> VirtualReason<M> { r.map_locs(|l: &L| f(l.dupe())) };
 
-    fn mod_loc_of_root_use_op<L, M, F, FR, FU>(
+    fn mod_loc_of_root_use_op<L, M, F, FT, FR, FU>(
         f: &F,
+        map_type: &FT,
         mod_reason: &FR,
-        mod_loc_of_virtual_use_op_rec: &FU,
+        map_virtual_use_op_rec: &FU,
         root: VirtualRootUseOp<L>,
     ) -> VirtualRootUseOp<M>
     where
         F: Fn(L) -> M + Clone,
+        FT: Fn(TypeOrTypeDescT) -> TypeOrTypeDescT,
         FR: Fn(VirtualReason<L>) -> VirtualReason<M>,
         FU: Fn(VirtualUseOp<L>) -> VirtualUseOp<M>,
         L: Dupe + PartialOrd + Ord + PartialEq + Eq,
@@ -527,7 +536,7 @@ where
             ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                 ValueReference::Type(Box::new(ValueTypeReferenceData {
                     loc: f(loc),
-                    type_desc,
+                    type_desc: map_type(type_desc),
                 }))
             }
         };
@@ -559,10 +568,10 @@ where
                         AssignVarTarget::Variable(reason) => {
                             AssignVarTarget::Variable(mod_reason(reason))
                         }
-                        AssignVarTarget::Annotation(t) => AssignVarTarget::Annotation(t),
+                        AssignVarTarget::Annotation(t) => AssignVarTarget::Annotation(map_type(t)),
                         AssignVarTarget::Pattern { reason, annot } => AssignVarTarget::Pattern {
                             reason: mod_reason(reason),
-                            annot,
+                            annot: map_type(annot),
                         },
                     })
                 }),
@@ -576,7 +585,7 @@ where
                     AssignVarInit::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                         AssignVarInit::Type(Box::new(ValueTypeReferenceData {
                             loc: f(loc),
-                            type_desc,
+                            type_desc: map_type(type_desc),
                         }))
                     }
                 },
@@ -586,7 +595,7 @@ where
                 upper: deref!(upper),
             } => Cast {
                 lower: Box::new(ExpressionReferenceData { loc: f(loc), kind }),
-                upper: Box::new(upper),
+                upper: Box::new(map_type(upper)),
             },
             ClassExtendsCheck(
                 deref!(ClassExtendsCheckData {
@@ -597,9 +606,9 @@ where
                 }),
             ) => ClassExtendsCheck(Box::new(ClassExtendsCheckData {
                 def_loc: f(def_loc),
-                def,
+                def: map_type(def),
                 extends_loc: f(extends_loc),
-                extends,
+                extends: map_type(extends),
             })),
             ClassMethodDefinition(
                 deref!(ClassMethodDefinitionData {
@@ -623,7 +632,7 @@ where
             ) => ClassImplementsCheck(Box::new(ClassImplementsCheckData {
                 def: NamedReferenceData { loc: f(loc), name },
                 implements_loc: f(implements_loc),
-                implements,
+                implements: map_type(implements),
             })),
             ClassOwnProtoCheck(
                 deref!(ClassOwnProtoCheckData {
@@ -666,7 +675,7 @@ where
             ) => MergedDeclaration(Box::new(MergedDeclarationData {
                 conflict: conflict.dupe(),
                 first_decl_loc: f(first_decl_loc),
-                first_decl,
+                first_decl: map_type(first_decl),
                 current_decl: mod_reason(current_decl),
             })),
             DeclareComponentRef { op } => DeclareComponentRef { op: mod_reason(op) },
@@ -739,7 +748,7 @@ where
                 fn_loc: f(fn_loc),
                 fn_kind,
                 upper: mod_reason(upper),
-                upper_t,
+                upper_t: map_type(upper_t),
                 type_guard,
             })),
             GeneratorYield { value } => GeneratorYield {
@@ -755,8 +764,8 @@ where
                 }),
             ) => IndexedTypeAccess(Box::new(IndexedTypeAccessData {
                 index_loc: f(index_loc),
-                object,
-                index,
+                object: map_type(object),
+                index: map_type(index),
             })),
             InferBoundCompatibilityCheck {
                 bound,
@@ -803,9 +812,7 @@ where
                 constructor: ExpressionReferenceData { loc: f(loc), kind },
                 properties: f(properties),
             })),
-            Speculation(op) => {
-                Speculation(Arc::new(mod_loc_of_virtual_use_op_rec(op.as_ref().clone())))
-            }
+            Speculation(op) => Speculation(Arc::new(map_virtual_use_op_rec(op.as_ref().clone()))),
             TypeApplication { type_ } => TypeApplication {
                 type_: match type_ {
                     TypeApplicationTarget::Reason(reason) => {
@@ -871,7 +878,7 @@ where
                 }),
             ) => EvalMappedType(Box::new(EvalMappedTypeData {
                 mapped_type_loc: f(mapped_type_loc),
-                mapped_type,
+                mapped_type: map_type(mapped_type),
             })),
             TypeGuardIncompatibility(
                 deref!(TypeGuardIncompatibilityData {
@@ -883,7 +890,7 @@ where
             ) => TypeGuardIncompatibility(Box::new(TypeGuardIncompatibilityData {
                 guard_type_loc: f(guard_type_loc),
                 guard_type_reference_loc: f(guard_type_reference_loc),
-                guard_type,
+                guard_type: map_type(guard_type),
                 param_name,
             })),
             RenderTypeInstantiation { render_type } => RenderTypeInstantiation {
@@ -896,7 +903,7 @@ where
                 }),
             ) => ComponentRestParamCompatibility(Box::new(ComponentRestParamCompatibilityData {
                 rest_param_loc: f(rest_param_loc),
-                rest_param,
+                rest_param: map_type(rest_param),
             })),
             PositiveTypeGuardConsistency(
                 deref!(PositiveTypeGuardConsistencyData {
@@ -913,7 +920,7 @@ where
                 param_loc: f(param_loc),
                 param_name,
                 guard_type_reference_loc: f(guard_type_reference_loc),
-                guard_type,
+                guard_type: map_type(guard_type),
             })),
             AssertionFunctionConsistency(
                 deref!(AssertionFunctionConsistencyData {
@@ -929,20 +936,22 @@ where
                 param_loc: f(param_loc),
                 param_name,
                 guard_type_reference_loc: f(guard_type_reference_loc),
-                guard_type,
+                guard_type: map_type(guard_type),
                 implicit_return,
             })),
             UnknownUse => UnknownUse,
         }
     }
 
-    fn mod_loc_of_frame_use_op<L, M, F, FR>(
+    fn mod_loc_of_frame_use_op<L, M, F, FT, FR>(
         f: &F,
+        map_type: &FT,
         mod_reason: &FR,
         frame: VirtualFrameUseOp<L>,
     ) -> VirtualFrameUseOp<M>
     where
         F: Fn(L) -> M + Clone,
+        FT: Fn(TypeOrTypeDescT) -> TypeOrTypeDescT,
         FR: Fn(VirtualReason<L>) -> VirtualReason<M>,
         L: Clone + Dupe + PartialEq + Eq + PartialOrd + Ord,
         M: Clone + Dupe + PartialEq + Eq + PartialOrd + Ord,
@@ -973,8 +982,8 @@ where
             ) => ArrayElementCompatibility(Box::new(ArrayElementCompatibilityData {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t,
-                upper_t,
+                lower_t: map_type(lower_t),
+                upper_t: map_type(upper_t),
                 elem_loc: elem_loc.map(f),
             })),
             FunCompatibility {
@@ -1005,19 +1014,19 @@ where
                     ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                         ValueReference::Type(Box::new(ValueTypeReferenceData {
                             loc: f(loc),
-                            type_desc,
+                            type_desc: map_type(type_desc),
                         }))
                     }
                 },
                 receiver_loc: f(receiver_loc),
-                receiver: Box::new(receiver),
+                receiver: Box::new(map_type(receiver)),
             })),
             FunMissingArg(deref!(FunMissingArgData { n, op, def, def_t })) => {
                 FunMissingArg(Box::new(FunMissingArgData {
                     n,
                     op: mod_reason(op),
                     def: mod_reason(def),
-                    def_t,
+                    def_t: map_type(def_t),
                 }))
             }
             FunParam(
@@ -1034,8 +1043,8 @@ where
                 name,
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t,
-                upper_t,
+                lower_t: map_type(lower_t),
+                upper_t: map_type(upper_t),
             })),
             FunRestParam { lower, upper } => FunRestParam {
                 lower: mod_reason(lower),
@@ -1052,8 +1061,8 @@ where
             ) => FunReturn(Box::new(FunReturnData {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t,
-                upper_t,
+                lower_t: map_type(lower_t),
+                upper_t: map_type(upper_t),
                 return_loc: return_loc.map(f),
             })),
             ImplicitTypeParam(ImplicitTypeParamLoc(loc)) => {
@@ -1069,8 +1078,8 @@ where
             ) => IndexerKeyCompatibility(Box::new(IndexerKeyCompatibilityData {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t,
-                upper_t,
+                lower_t: map_type(lower_t),
+                upper_t: map_type(upper_t),
             })),
             OpaqueTypeLowerBoundCompatibility { lower, upper } => {
                 OpaqueTypeLowerBoundCompatibility {
@@ -1097,8 +1106,8 @@ where
                 OpaqueTypeCustomErrorCompatibilityData {
                     lower: mod_reason(lower),
                     upper: mod_reason(upper),
-                    lower_t,
-                    upper_t,
+                    lower_t: map_type(lower_t),
+                    upper_t: map_type(upper_t),
                     name,
                     custom_error_loc: f(custom_error_loc),
                 },
@@ -1112,9 +1121,9 @@ where
                 }),
             ) => MappedTypeKeyCompatibility(Box::new(MappedTypeKeyCompatibilityData {
                 source_type_loc: f(source_type_loc),
-                source_type,
+                source_type: map_type(source_type),
                 mapped_type_loc: f(mapped_type_loc),
-                mapped_type,
+                mapped_type: map_type(mapped_type),
             })),
             PropertyCompatibility(
                 deref!(PropertyCompatibilityData {
@@ -1129,8 +1138,8 @@ where
                 prop,
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t,
-                upper_t,
+                lower_t: map_type(lower_t),
+                upper_t: map_type(upper_t),
                 lower_prop_loc: lower_prop_loc.map(f),
             })),
             ReactConfigCheck => ReactConfigCheck,
@@ -1149,8 +1158,8 @@ where
                 n,
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t,
-                upper_t,
+                lower_t: map_type(lower_t),
+                upper_t: map_type(upper_t),
                 elem_loc: elem_loc.map(f),
             })),
             TupleAssignment => TupleAssignment,
@@ -1199,7 +1208,7 @@ where
             ) => UnionRepresentative(Box::new(UnionRepresentativeData {
                 loc: f(loc),
                 reference_loc: f(reference_loc),
-                union,
+                union: map_type(union),
             })),
             SpreadArg(deref!(loc)) => SpreadArg(Box::new(f(loc))),
             BranchLoc(loc) => BranchLoc(loc.map(|l| Box::new(f(*l)))),
@@ -1209,19 +1218,20 @@ where
         }
     }
 
-    let mod_loc_of_virtual_use_op_rec =
-        |op: VirtualUseOp<L>| -> VirtualUseOp<M> { mod_loc_of_virtual_use_op(f, op) };
+    let map_virtual_use_op_rec =
+        |op: VirtualUseOp<L>| -> VirtualUseOp<M> { map_virtual_use_op(f, map_type, op) };
 
     match use_op.deref() {
         VirtualUseOpInner::Op(root) => VirtualUseOp::op(mod_loc_of_root_use_op(
             f,
+            map_type,
             &mod_reason,
-            &mod_loc_of_virtual_use_op_rec,
+            &map_virtual_use_op_rec,
             root.clone(),
         )),
         VirtualUseOpInner::Frame(frame, inner_op) => VirtualUseOp::frame(
-            mod_loc_of_frame_use_op(f, &mod_reason, frame.clone()),
-            mod_loc_of_virtual_use_op_rec(inner_op.dupe()),
+            mod_loc_of_frame_use_op(f, map_type, &mod_reason, frame.clone()),
+            map_virtual_use_op_rec(inner_op.dupe()),
         ),
     }
 }
