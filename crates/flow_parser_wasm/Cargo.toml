@@ -11,7 +11,7 @@ flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 flow_parser = { path = "../flow_parser" }
 flow_parser_utils_output = { path = "../flow_parser_utils_output" }
 prettyplease = { version = "0.3.0", features = ["verbatim"] }
-proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+proc-macro2 = { version = "1.0.113", features = ["span-locations"] }
 quote = "1.0.47"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
