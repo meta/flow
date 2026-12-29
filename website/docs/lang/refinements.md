@@ -185,10 +185,9 @@ function func(obj: {foo: string, value: boolean} | {bar: string, value: number})
 }
 ```
 
-This works best on unions of [exact objects](../types/objects.md#exact-and-inexact-object-types), since in the negation we know the property does not exist.
-We cannot say the same for [inexact objects](../types/objects.md#exact-and-inexact-object-types), [interfaces](../types/interfaces.md), and [instance types](../types/classes.md),
-since they may have other unknown properties, including the one we are checking.
-Additionally, [optional properties](../types/objects.md#toc-optional-object-type-properties) may or may not exist, so are not particularly useful to check against.
+In the true branch, Flow can exclude an [exact object type](../types/objects.md#exact-and-inexact-object-types) that doesn't list `foo`. An inexact object, interface, or class instance can have additional properties, so the presence of `foo` alone doesn't rule it out. In the false branch, Flow excludes variants that require `foo`.
+
+An [optional property](../types/objects.md#toc-optional-object-type-properties) can be present or absent. Checking that it exists doesn't guarantee its value isn't `undefined`.
 
 If you want to refine a union of [tuple types](../types/tuples.md) based on whether an element exists,
 check the [length](../types/tuples.md#length-refinement) property instead of attempting to use `in`.

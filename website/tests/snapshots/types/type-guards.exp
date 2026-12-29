@@ -54,7 +54,25 @@ Found 1 error
 No errors!
 
 === block 6 ===
-No errors!
+Error -------------------------------------------------------------------------- -:11:3
+
+Cannot cast `n` to `null | undefined` because `number` [1] is incompatible with `null | undefined` [2].
+[incompatible-type]
+
+   -:11:3
+   11|   n as null | undefined; // ERROR: n could still be a number
+         ^
+
+References:
+   -:6:19
+    6| declare const n: ?number;
+                         ^^^^^^ [1]
+   -:11:8
+   11|   n as null | undefined; // ERROR: n could still be a number
+              ^^^^^^^^^^^^^^^^ [2]
+
+
+Found 1 error
 
 === block 7 ===
 No errors!

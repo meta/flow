@@ -1695,7 +1695,7 @@ TypeScript uses `.d.ts` files both for third-party packages and for JavaScript i
 | TypeScript use case | Flow mechanism | Placement and resolution |
 |---|---|---|
 | Third-party package declarations, including `@types/*` packages and package-level `.d.ts` files. | [**Library definitions (libdefs)**](./libdefs/index.md). | Use `declare module 'pkg' { ... }` in `flow-typed/` or another [configured library path](./config/libs.md). |
-| A sibling declaration file next to a JavaScript implementation. | [**Declaration files**](./declarations/index.md). | Colocated `.js.flow` or `.json.flow` files (for example, `Misc.js.flow` next to `Misc.js`) that shadow the implementation file. |
+| A sibling declaration file next to a JavaScript implementation. | [**Declaration files**](./declarations/index.md). | Colocated `.js.flow` or `.json.flow` files (for example, `Misc.js.flow` next to `Misc.js`) that supply the module's public types to importers. |
 | [Module augmentation](#toc-module-augmentation) with `declare module 'pkg' { ... }`. | No equivalent in ordinary Flow source. | Library declarations can merge, but a `.js` or sibling `.js.flow` file cannot reopen another module. |
 
 The two Flow mechanisms share much of TypeScript's ambient declaration syntax, but where you put the declarations matters. `declare class`, `declare function`, `declare const`, and related forms can describe ambient values in libdefs, declaration files, or inline declarations; `declare module 'name' { ... }` is the named-package form used by libdefs. Declaration files usually describe the colocated module's exports directly, for example with `declare export ...` or `declare module.exports`.
@@ -1706,7 +1706,7 @@ Flow uses the same split-namespace model as TypeScript and supports a subset of 
 
 What Flow merges:
 
-- `interface` + `interface` - members union (compatible duplicates allowed; conflicting members error). In library definition files, `extends` lists also concatenate, call signatures overload as intersections, and type-param arity mismatches error. In regular source files, the merge is limited to members; `extends` lists and call signatures don't combine across declarations, and same-named interfaces can't both be exported from a file.
+- `interface` + `interface` - [declared and inherited members combine](./lang/declaration-merging.md#toc-merging-interfaces), including members from different `extends` clauses. In regular source files, export the merged name once. Call signatures combine into overloads in library definitions, but not across declarations in regular source files.
 - `declare class` + `interface` - interface members fold into the class (either order).
 - `function` / `declare function` + `declare namespace` - the namespace's type members fold into the function (either order), accessible as `fn.T`.
 - `class` / `declare class` + `declare namespace` - the namespace's type members fold into the class (either order), accessible as `Cls.T`.

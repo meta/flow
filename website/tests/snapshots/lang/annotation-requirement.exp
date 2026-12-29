@@ -67,6 +67,16 @@ References:
 Found 1 error
 
 === block 10 ===
+Error ---------------------------------------------------------------- -:2:27
+
+Missing an annotation on return because generic functions must be fully annotated. [missing-local-annot]
+
+   2| function identity<T>(x: T) { // ERROR: missing return type
+
+
+Found 1 error
+
+=== block 11 ===
 Error ---------------------------------------------------------------- -:4:23
 
 Missing an annotation on return. [missing-local-annot]
@@ -76,7 +86,7 @@ Missing an annotation on return. [missing-local-annot]
 
 Found 1 error
 
-=== block 11 ===
+=== block 12 ===
 Error ----------------------------------------------------------------- -:2:1
 
 The following definitions recursively depend on each other, and Flow cannot compute their types:
@@ -108,13 +118,13 @@ References:
 
 Found 1 error
 
-=== block 12 ===
-No errors!
-
 === block 13 ===
 No errors!
 
 === block 14 ===
+No errors!
+
+=== block 15 ===
 Error ---------------------------------------------------------------- -:2:17
 
 Cannot call `Set` because `T` [1] is underconstrained by new `Set` [2]. Either add explicit type arguments or cast the
@@ -135,7 +145,7 @@ References:
 
 Found 1 error
 
-=== block 15 ===
+=== block 16 ===
 Error ---------------------------------------------------------------- -:3:10
 
 Cannot use operator `+` with operands object literal [1] and `number` [2] [unsafe-addition]
@@ -155,7 +165,7 @@ References:
 
 Found 1 error
 
-=== block 16 ===
+=== block 17 ===
 Error ---------------------------------------------------------------- -:8:10
 
 Cannot call `setStr` with `maybeString` bound to `value` because: [incompatible-type]
@@ -201,10 +211,10 @@ References:
 
 Found 2 errors
 
-=== block 17 ===
+=== block 18 ===
 No errors!
 
-=== block 18 ===
+=== block 19 ===
 Error ---------------------------------------------------------------- -:7:28
 
 Cannot build a typed interface for this module. You should annotate the exports of this module with types. Missing type
@@ -230,10 +240,10 @@ annotation at function return: [signature-verification-failure]
 
 Found 3 errors
 
-=== block 19 ===
+=== block 20 ===
 No errors!
 
-=== block 20 ===
+=== block 21 ===
 Error ---------------------------------------------------------------- -:3:22
 
 Cannot build a typed interface for this module. You should annotate the exports of this module with types. Expected
@@ -245,7 +255,7 @@ simple key in object: [signature-verification-failure]
 
 Found 1 error
 
-=== block 21 ===
+=== block 22 ===
 Error ---------------------------------------------------------------- -:3:21
 
 Cannot build a typed interface for this module. You should annotate the exports of this module with types. Unexpected
@@ -257,7 +267,7 @@ spread in array: [signature-verification-failure]
 
 Found 1 error
 
-=== block 22 ===
+=== block 23 ===
 Error ---------------------------------------------------------------- -:2:22
 
 Cannot build a typed interface for this module. You should annotate the exports of this module with types. Unexpected
@@ -269,7 +279,7 @@ array hole: [signature-verification-failure]
 
 Found 1 error
 
-=== block 23 ===
+=== block 24 ===
 Error ---------------------------------------------------------------- -:2:16
 
 Cannot determine type of empty array literal. Please provide an annotation. [missing-empty-array-annot]
@@ -289,7 +299,7 @@ expression. [signature-verification-failure]
 
 Found 2 errors
 
-=== block 24 ===
+=== block 25 ===
 Error ---------------------------------------------------------------- -:3:24
 
 Cannot build a typed interface for this module. You should annotate the exports of this module with types. Cannot
@@ -302,7 +312,7 @@ expression. [signature-verification-failure]
 
 Found 1 error
 
-=== block 25 ===
+=== block 26 ===
 Error ----------------------------------------------------------------- -:2:5
 
 Variable `lastSeen` [1] should be annotated, because it is only initialized in a generic context [2]
@@ -320,10 +330,10 @@ References:
 
 Found 1 error
 
-=== block 26 ===
+=== block 27 ===
 No errors!
 
-=== block 27 ===
+=== block 28 ===
 Error ----------------------------------------------------------------- -:2:5
 
 Variable `cached` [1] should be annotated, because it is only ever assigned to by `null` and in generic context [2]
@@ -363,5 +373,5 @@ References:
 
 Found 2 errors
 
-=== block 28 ===
+=== block 29 ===
 No errors!

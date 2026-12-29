@@ -205,7 +205,7 @@ interface MyInterface<A, B, C> {
 ```
 
 Interface generics are [parameterized](./generics.md#toc-parameterized-generics).
-When you use an interface you need to pass parameters for each of its generics:
+You can omit the argument list if all type parameters have [defaults](./generics.md#toc-adding-defaults-to-parameterized-generics). Here all three arguments are required:
 
 ```js flow-check
 interface MyInterface<A, B, C> {

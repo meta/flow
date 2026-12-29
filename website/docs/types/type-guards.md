@@ -4,7 +4,7 @@ slug: /types/type-guards
 description: "How to write type guard functions in Flow to create custom type predicates for use in refinements."
 ---
 
-Type guards are functions whose return type is annotated with `param is PredicateType`, narrowing the parameter's type when they return `true`.
+A type guard narrows a parameter when it returns `true`. Flow can [infer a guard for a simple arrow function](../faq.md#why-cant-i-use-a-function-in-my-if-clause-to-check-the-type-of-a-property). To declare a guard explicitly, write `param is PredicateType` as the return type:
 
 ```js
 function predicate(param: InputType): param is PredicateType {
@@ -80,7 +80,7 @@ function isPositive(n: ?number): boolean {
   return n != null && n > 0;
 }
 ```
-If we declared `n is number` as the type guard of this function then in the following code we would be able to establish that `n` is `null | undefined` in the else-branch. This is not true, however, since `n` could just be a non-negative number:
+A two-sided `n is number` guard would tell callers that the false branch excludes all numbers. But `isPositive` also returns `false` for non-positive numbers such as `0` and `-1`, so Flow rejects that annotation:
 ```js flow-check
 function isPositiveUnsound(n: ?number): n is number {
   return n != null && n > 0; // Error
@@ -90,7 +90,7 @@ declare const n: ?number;
 if (isPositiveUnsound(n)) {
   // n is number here
 } else {
-  // n would be inferred as null | undefined, but could actually be a non-negative number
+  // The guard would exclude numbers here, even though 0 and -1 reach this branch.
 }
 ```
 
@@ -110,7 +110,8 @@ declare const n: ?number;
 if (isPositive(n)) {
   n as number; // OK: n is number here
 } else {
-  n as ?number; // OK: n is still ?number
+  n as ?number; // OK
+  n as null | undefined; // ERROR: n could still be a number
 }
 ```
 
@@ -238,8 +239,8 @@ In `filterError1`, filtering produces `Array<Success>` that is not compatible wi
 
 In `filterError2`, the predicate `response.type === 'success'` is used to refine `Response`s to `Success`s, not `Error`s.
 
-Note that it is not necessary to provide a type guard annotation for the argument of `.filter()`.
-This will be inferred from the body of the arrow function:
+Flow can infer the guard for this arrow function because its expression tests the parameter directly. An explicit `: boolean` return type would discard the narrowing information. For a function declaration, write the guard explicitly. See the [FAQ example](../faq.md#why-cant-i-use-a-function-in-my-if-clause-to-check-the-type-of-a-property).
+
 ```js flow-check
 type Success = Readonly<{type: 'success', value: 23}>;
 type Error = Readonly<{type: 'error', error: string}>;
@@ -312,7 +313,7 @@ function nonMaybe<V extends {...}>(x: ?V): x is V {
 
 ### Predicate type is consistent with refined type {#toc-consistency-checks-of-type-guard-functions}
 
-In addition to the above checks, Flow also ensures that the declared type guard is consistent with the check happening in the body of the function. To establish soundness, Flow needs to guarantee two things:
+Flow also checks the implementation of a two-sided type guard:
 
 1. The type of the refined parameter at the return location *after* the predicate of the return expression has been applied is a subtype of the guard type. For example, the following definitions are correct:
 ```js flow-check
@@ -358,7 +359,7 @@ function isPosNum(x: unknown): x is number {
     return typeof x === 'number' && x > 0; // Error [incompatible-type-guard]
 }
 ```
-This is because the negation of the predicate of `isPosNum` is "`x` is not a number or `x<=0`". This predicate is equivalent to the empty predicate and does not refine the input type it is applied to.
+For example, `isPosNum(0)` returns `false`, but `0` is a number. The false branch therefore cannot rule out `number`.
 
 If you're seeing errors related to this check, consider using a one-sided type guard (write `implies x is T`). One-sided type guards do not require this check, since they do not refine the else-branch of conditionals.
 

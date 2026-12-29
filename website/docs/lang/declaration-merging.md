@@ -24,11 +24,31 @@ declare const y: A; // `A` resolves as a type (the interface)
 
 ## Supported merges {#toc-supported-merges}
 
-- **`interface` + `interface`** — members union. Compatible duplicates are allowed; conflicting members error. In **library definition files**, `extends` lists also concatenate, call signatures overload as intersections, and a type-parameter arity mismatch errors. In **regular source files**, the merge is limited to members — `extends` lists and call signatures don't combine across declarations, and same-named interfaces can't both be exported from a file.
+- **`interface` + `interface`** — Flow combines declared and inherited members, including members from different `extends` clauses. Compatible duplicates are allowed; conflicting members are errors.
 - **`declare class` + `interface`** — interface members fold into the class (either order).
 - **`function` / `declare function` + `declare namespace`** — the namespace's type members fold into the function and are accessible as `fn.T` (either order).
 - **`class` / `declare class` + `declare namespace`** — the namespace's type members fold into the class and are accessible as `Cls.T` (either order).
 - **Multiple `declare module` blocks** — in [library definitions](../libdefs/creation.md#toc-declaration-merging), blocks for the same module combine compatible exports. Each block keeps its own local scope.
+
+### Merging interfaces {#toc-merging-interfaces}
+
+Both base interfaces contribute properties to `Entry`, even in an ordinary source file:
+
+```js flow-check
+interface Named { name: string; }
+interface Dated { year: number; }
+interface Entry extends Named {}
+interface Entry extends Dated {}
+
+declare const entry: Entry;
+entry.name as string; // OK
+entry.year as number; // OK
+entry.year as string; // ERROR: year is a number
+```
+
+In source files, call signatures do not combine across declarations. Export the merged name once with `export type {Entry}` rather than putting `export` on both declarations.
+
+In library definitions, call signatures form overloads. A declaration can omit trailing type parameters that have defaults, but not required parameters.
 
 ## Not supported {#toc-not-supported}
 

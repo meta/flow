@@ -125,8 +125,15 @@ class MyClass {
 }
 
 const a = new MyClass();
-a.#internalMethod(); // Error!
-a.publicApi(); // Works!
+a.publicApi() as number; // OK
+```
+
+Accessing the private member outside the class is a syntax error:
+
+```js flow-check
+class MyClass { #internalMethod(): number { return 1; } }
+const a = new MyClass();
+a.#internalMethod(); // ERROR: private name outside the class
 ```
 
 Flow requires return type annotations on methods in most cases.
@@ -156,8 +163,7 @@ class MyClassFixed {
 
 ### Class Fields (Properties) {#toc-class-fields-properties}
 
-Whenever you want to use a class field in Flow you must first give it an
-annotation:
+Declare fields in the class body before assigning to them in a method. Flow can infer the type from a field initializer, but assigning to an undeclared field is an error:
 
 ```js flow-check
 class MyClass {
@@ -216,8 +222,7 @@ class MyClass {
 }
 ```
 
-You can mark a class field as read-only (or write-only) using [variance](../lang/variance.md) annotations.
-These can only be written to in the constructor:
+Use [variance modifiers](../lang/variance.md) to restrict access to a field. You can initialize a `readonly` field at its declaration or assign to it in the constructor. Other methods and callers can read it but cannot write to it:
 
 ```js flow-check
 class MyClass {
@@ -237,6 +242,23 @@ const n: number = a.prop; // Works!
 a.prop = 1; // Error!
 ```
 
+A `writeonly` field allows writes from methods and callers, but not reads:
+
+```js flow-check
+class Sink {
+  writeonly value: number;
+
+  reset() {
+    this.value = 0; // OK
+  }
+}
+
+const sink = new Sink();
+const current = sink.value; // ERROR: cannot read a write-only field
+sink.value = 1; // OK
+sink.value = 'one'; // ERROR: expected a number
+```
+
 Flow supports [private fields](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes/Private_class_fields),
 a feature of ES2022. Private fields start with a hash symbol `#`:
 
@@ -254,8 +276,15 @@ class MyClass {
 }
 
 const a = new MyClass();
-const x: number = a.#internalValue; // Error!
-const y: number = a.publicApi(); // Works!
+a.publicApi() as number; // OK
+```
+
+Accessing the private member outside the class is a syntax error:
+
+```js flow-check
+class MyClass { #internalValue: number = 1; }
+const a = new MyClass();
+a.#internalValue; // ERROR: private name outside the class
 ```
 
 ### Extending classes and implementing interfaces
@@ -628,8 +657,7 @@ class MyClass<A, B, C> {
 ```
 
 Class generics are [parameterized](./generics.md#toc-parameterized-generics).
-When you use a class as a type you need to pass parameters for each of its
-generics:
+When using a class as a type, supply an argument for each parameter without a [default](./generics.md#toc-adding-defaults-to-parameterized-generics). Here all three arguments are required:
 
 ```js flow-check
 class MyClass<A, B, C> {

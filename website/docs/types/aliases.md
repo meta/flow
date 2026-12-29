@@ -48,7 +48,7 @@ type MyObject<A, B, C> = {
 ```
 
 Type alias generics are [parameterized](./generics.md#toc-parameterized-generics).
-When you use a type alias you need to pass parameters for each of its generics.
+Supply a type argument for each parameter without a [default](./generics.md#toc-adding-defaults-to-parameterized-generics). If all parameters have defaults, you can use the alias without a type argument list.
 
 ```js flow-check
 type MyObject<A, B, C> = {

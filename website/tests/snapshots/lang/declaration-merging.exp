@@ -1,2 +1,22 @@
 === block 1 ===
 No errors!
+
+=== block 2 ===
+Error ------------------------------------------------------------------- -:10:1
+
+Cannot cast `entry.year` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:10:1
+   10| entry.year as string; // ERROR: year is a number
+       ^^^^^^^^^^
+
+References:
+   -:3:25
+    3| interface Dated { year: number; }
+                               ^^^^^^ [1]
+   -:10:15
+   10| entry.year as string; // ERROR: year is a number
+                     ^^^^^^ [2]
+
+
+Found 1 error

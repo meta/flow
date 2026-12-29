@@ -97,17 +97,20 @@ Cannot assign function to `a.method` because property `method` is not writable. 
 Found 1 error
 
 === block 8 ===
-Error ------------------------------------------------------------------------------ -:12:3
+No errors!
+
+=== block 9 ===
+Error ------------------------------------------------------------------------------- -:4:3
 
 Private fields can only be referenced from within a class. [ParseError]
 
-   12| a.#internalMethod(); // Error!
-         ^^^^^^^^^^^^^^^
+   4| a.#internalMethod(); // ERROR: private name outside the class
+        ^^^^^^^^^^^^^^^
 
 
 Found 1 error
 
-=== block 9 ===
+=== block 10 ===
 Error ------------------------------------------------------------------------------- -:3:8
 
 Missing an annotation on return. [missing-local-annot]
@@ -123,10 +126,10 @@ Missing an annotation on return. [missing-local-annot]
 
 Found 2 errors
 
-=== block 10 ===
+=== block 11 ===
 No errors!
 
-=== block 11 ===
+=== block 12 ===
 Error ------------------------------------------------------------------------------ -:4:10
 
 Cannot assign `42` to `this.prop` because property `prop` is missing in `MyClass` [1]. [prop-missing]
@@ -143,9 +146,6 @@ References:
 
 Found 1 error
 
-=== block 12 ===
-No errors!
-
 === block 13 ===
 No errors!
 
@@ -156,6 +156,9 @@ No errors!
 No errors!
 
 === block 16 ===
+No errors!
+
+=== block 17 ===
 Error ----------------------------------------------------------------------------- -:10:10
 
 Cannot assign `1` to `this.prop` because property `prop` is not writable. [cannot-write]
@@ -173,24 +176,51 @@ Cannot assign `1` to `a.prop` because property `prop` is not writable. [cannot-w
 
 Found 2 errors
 
-=== block 17 ===
-Error ----------------------------------------------------------------------------- -:15:21
-
-Private fields can only be referenced from within a class. [ParseError]
-
-   15| const x: number = a.#internalValue; // Error!
-                           ^^^^^^^^^^^^^^
-
-
-Found 1 error
-
 === block 18 ===
-No errors!
+Error ----------------------------------------------------------------------------- -:11:22
+
+Cannot get `sink.value` because property `value` is not readable. [cannot-read]
+
+   11| const current = sink.value; // ERROR: cannot read a write-only field
+                            ^^^^^
+
+Error ----------------------------------------------------------------------------- -:13:14
+
+Cannot assign `'one'` to `sink.value` because `"one"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:13:14
+   13| sink.value = 'one'; // ERROR: expected a number
+                    ^^^^^ [1]
+
+References:
+   -:3:20
+    3|   writeonly value: number;
+                          ^^^^^^ [2]
+
+
+Found 2 errors
 
 === block 19 ===
 No errors!
 
 === block 20 ===
+Error ------------------------------------------------------------------------------- -:4:3
+
+Private fields can only be referenced from within a class. [ParseError]
+
+   4| a.#internalValue; // ERROR: private name outside the class
+        ^^^^^^^^^^^^^^
+
+
+Found 1 error
+
+=== block 21 ===
+No errors!
+
+=== block 22 ===
+No errors!
+
+=== block 23 ===
 Error ------------------------------------------------------------------------------- -:6:7
 
 Cannot implement `WithXNum` [1] with `MyClass` because property `x` is missing in `MyClass` [2] but exists in
@@ -211,7 +241,7 @@ References:
 
 Found 1 error
 
-=== block 21 ===
+=== block 24 ===
 Error ------------------------------------------------------------------------------ -:23:1
 
 Cannot instantiate an `abstract` class. [invalid-abstract]
@@ -222,7 +252,7 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
 
 Found 1 error
 
-=== block 22 ===
+=== block 25 ===
 Error ------------------------------------------------------------------------------- -:7:1
 
 Non-`abstract` class `Cat` does not implement inherited `abstract` member makeSound [1]. [invalid-abstract]
@@ -260,7 +290,7 @@ References:
 
 Found 2 errors
 
-=== block 23 ===
+=== block 26 ===
 Error ------------------------------------------------------------------------------ -:25:1
 
 Non-`abstract` class `Triangle` does not implement inherited `abstract` member area [1]. [invalid-abstract]
@@ -289,7 +319,7 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
 
 Found 2 errors
 
-=== block 24 ===
+=== block 27 ===
 Error ------------------------------------------------------------------------------ -:15:5
 
 `abstract` member `write` cannot be accessed via `super`. [invalid-abstract]
@@ -300,7 +330,7 @@ Error --------------------------------------------------------------------------
 
 Found 1 error
 
-=== block 25 ===
+=== block 28 ===
 Error ----------------------------------------------------------------------------- -:14:12
 
 Member `bark` can't have an `override` modifier because it isn't declared in the base class `Pet`. [invalid-override]
@@ -311,10 +341,10 @@ Member `bark` can't have an `override` modifier because it isn't declared in the
 
 Found 1 error
 
-=== block 26 ===
+=== block 29 ===
 No errors!
 
-=== block 27 ===
+=== block 30 ===
 Error ----------------------------------------------------------------------------- -:15:19
 
 Member `speak` can't have an `override` modifier because it isn't declared in the base class `Animal`.
@@ -326,7 +356,7 @@ Member `speak` can't have an `override` modifier because it isn't declared in th
 
 Found 1 error
 
-=== block 28 ===
+=== block 31 ===
 Error ------------------------------------------------------------------------------ -:9:26
 
 Cannot extend `Formatter` [1] with `StringFormatter` [2] because in property `format` > the first parameter:
@@ -355,13 +385,13 @@ References:
 
 Found 1 error
 
-=== block 29 ===
+=== block 32 ===
 No errors!
 
-=== block 30 ===
+=== block 33 ===
 No errors!
 
-=== block 31 ===
+=== block 34 ===
 Error ------------------------------------------------------------------------------ -:10:5
 
 Must call `super` before accessing `this` [1] in a derived constructor. [reference-before-declaration]
@@ -404,16 +434,16 @@ References:
 
 Found 3 errors
 
-=== block 32 ===
-No errors!
-
-=== block 33 ===
-No errors!
-
-=== block 34 ===
-No errors!
-
 === block 35 ===
+No errors!
+
+=== block 36 ===
+No errors!
+
+=== block 37 ===
+No errors!
+
+=== block 38 ===
 Error ------------------------------------------------------------------------------ -:5:20
 
 Cannot assign `MyClass` to `a` because class `MyClass` [1] is incompatible with `MyClass` [1]. [incompatible-type]
@@ -430,7 +460,7 @@ References:
 
 Found 1 error
 
-=== block 36 ===
+=== block 39 ===
 Error ------------------------------------------------------------------------------ -:15:3
 
 Cannot get `C.category` because property `category` is missing in `interface {new(name: string): Item}` [1].
@@ -448,7 +478,7 @@ References:
 
 Found 1 error
 
-=== block 37 ===
+=== block 40 ===
 Error ------------------------------------------------------------------------------- -:8:1
 
 Cannot call `tick` as a standalone function because its `this` parameter requires `Counter` [1] as the receiver. Call it
@@ -466,7 +496,7 @@ References:
 
 Found 1 error
 
-=== block 38 ===
+=== block 41 ===
 Error ------------------------------------------------------------------------------- -:5:1
 
 Cannot call `method` as a standalone function because its `this` parameter requires `MyClass` [1] as the receiver. Call
@@ -484,7 +514,7 @@ References:
 
 Found 1 error
 
-=== block 39 ===
+=== block 42 ===
 Error ----------------------------------------------------------------------------- -:11:19
 
 Cannot use `call` because its first argument must be the exact same value as the receiver `counter` [1] the method was

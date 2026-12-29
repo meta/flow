@@ -129,9 +129,18 @@ Flow will infer `number` as the type of `x`, and so the cast fails.
 Unlike function parameters, a function's return type does not need to be annotated in general.
 So the above definition of `getLength` won't raise any Flow errors.
 
-There are, however, a couple of notable exceptions to this rule. The first one is
-class methods. If we included to the `WrappedString` class a `getString` method
-that returns the internal `data` property:
+A [generic function](../types/generics.md) that returns a value needs an explicit return type even when it isn't exported:
+
+```js flow-check
+function identity<T>(x: T) { // ERROR: missing return type
+  return x;
+}
+function annotated<T>(x: T): T { // OK
+  return x;
+}
+```
+
+Class methods that return a value also need a return type:
 ```js flow-check
 class WrappedString {
   data: string;
@@ -142,7 +151,7 @@ class WrappedString {
 ```
 Flow would complain that `getString` is missing an annotation on the return.
 
-The second exception is recursive definitions. A trivial example of this would be
+Recursive definitions may require annotations to break a cycle. For example:
 ```js flow-check
 function foo() { // Error
   return bar();
@@ -266,7 +275,7 @@ The way to fix this error is by adding a type annotation. There a few potential 
 
 - Add a default type on the type parameter `T` at the definition of the class:
     ```js
-    declare class SetWithDefault<T = string> extends ReadonlySet<T> {
+    declare class SetWithDefault<T = string> {
       constructor(iterable?: ?Iterable<T>): void;
       // more methods ...
     }
@@ -328,7 +337,7 @@ the module body. This is what enables Flow to typecheck modules in parallel and
 provide fast IDE feedback: each module's type can be understood without
 typechecking its dependencies' implementations.
 
-For example, an exported function needs parameter and return annotations:
+For example, annotate the parameters and return type of an exported function that returns a value:
 
 ```js flow-check
 // Works: Flow can build a signature from the annotations

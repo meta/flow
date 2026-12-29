@@ -308,8 +308,7 @@ Flow rejects `<T: string>` with a parse error. Write `<T extends string>` instea
 Generics sometimes allow you to pass types in like arguments to a function.
 These are known as parameterized generics (or parametric polymorphism).
 
-For example, a type alias with a generic is parameterized. When you go to use
-it you will have to provide a type argument.
+For example, the alias `Item<T>` below has no [default](#toc-adding-defaults-to-parameterized-generics) for `T`, so `Item<string>` supplies the required argument:
 
 ```js flow-check
 type Item<T> = {

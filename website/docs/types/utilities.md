@@ -640,7 +640,7 @@ makeStore(ExtendedStore) as Store;
 makeStore(Model) as Model; // Error!
 ```
 
-For classes that take type parameters, you must also provide the parameter. For example:
+For a generic class, supply the required type arguments inside `Class<...>`. For example, `Class<StoreWithDefaults>` works if every type parameter of `StoreWithDefaults` has a [default](./generics.md#toc-adding-defaults-to-parameterized-generics). Here `ParamStore<T>` requires a type argument:
 
 ```js flow-check
 class ParamStore<T> {

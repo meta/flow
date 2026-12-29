@@ -112,7 +112,7 @@ Flow will make conservative assumptions to try to be sound.
 
 ## Why can't I use a function in my if-clause to check the type of a property?
 
-Flow doesn't track [refinements](./lang/refinements.md) made in separate function calls:
+A `boolean` return annotation tells Flow only what the function returns, not how the result [refines](./lang/refinements.md) its argument:
 
 ```js flow-check
 const add = (first: number, second: number) => first + second;
@@ -123,15 +123,25 @@ if (isNumber(val)) {
 }
 ```
 
-However, you can annotate your function with a [type guard](./types/type-guards.md) to get this behavior:
+For a simple arrow function like this one, Flow can [infer a type guard](./types/type-guards.md#refine-with-arrayfilter) if you omit `: boolean`. To make the narrowing explicit, use `x is number`. This also works for a function declaration, where leaving off the return annotation does not infer the guard:
 
 ```js flow-check
-const add = (first: number, second: number) => first + second;
-const val: string | number = 1;
-// Return annotation updated:
-const isNumber = (x: unknown): x is number => typeof x === 'number';
+declare const val: string | number;
+
+// The arrow's return type is inferred from its body.
+const inferred = (x: unknown) => typeof x === 'number';
+if (inferred(val)) {
+  val as number; // OK
+} else {
+  val as string; // OK
+}
+
+// A type guard states the relationship explicitly.
+function isNumber(x: unknown): x is number {
+  return typeof x === 'number';
+}
 if (isNumber(val)) {
-  add(val, 2);
+  val as number; // OK
 }
 ```
 
@@ -209,9 +219,9 @@ fn(object);
 
 ## Why can't I refine a union of objects?
 
-There are two potential reasons:
-1. You are using inexact objects.
-2. You are destructuring the object. When destructuring, Flow loses track of object properties.
+If you check whether a property exists with [`in`](./lang/refinements.md#in-checks), an inexact object type may have that property even if it isn't listed. Instead, check a tag with a distinct literal value in each variant. This works even for inexact objects.
+
+Keep the tag and payload on the same object until after the check. If you destructure them first, Flow no longer knows which payload goes with which tag:
 
 Broken example:
 
@@ -255,7 +265,7 @@ The most common case you'll encounter is when exporting a function or React comp
 export const add = a => a + 1; // Error
 ```
 
-The fix here is to add types to the parameters of `add`:
+Annotate both the parameter and the return type so Flow can [determine the exported signature](./lang/annotation-requirement.md#toc-module-exports):
 
 ```js flow-check
 export const add = (a: number): number => a + 1;
@@ -270,9 +280,7 @@ const array = ['a', 'b']
 export const genericArray = array.map(a => a) // Error
 ```
 
-Here, Flow will complain on the `export`, asking for a type annotation. Flow wants you to annotate exports returned by a generic function. `Array.prototype.map` returns an `Array<U>` where `U` is inferred from the callback's return type — this `U` is a [generic](./types/generics.md), expressing the fact that the type of the function passed to map is linked to the type of the array.
-
-Understanding the logic behind generics might be useful, but what you really need to know to make your typings valid is that you need to help Flow to understand the type of `genericArray`.
+Flow cannot determine the public type of this call from the export alone. This is not specific to generic functions: an ordinary call can also require an annotation. By contrast, a simple initializer such as `export const name = 'Alice'` supplies its own type.
 
 You can do that by annotating the exported constant:
 

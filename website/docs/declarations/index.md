@@ -4,7 +4,7 @@ slug: /declarations
 description: "A declaration file is a .flow file that declares the types of a module separately from its implementation. Use one to add types to a module you cannot or do not want to annotate directly."
 ---
 
-A **declaration file** is a `.flow` file (e.g. `Misc.js.flow`) that declares the types for a module separately from its `.js` implementation. When a `.flow` file sits next to an implementation file of the same name, Flow ignores the implementation and reads the declaration file instead. Use a declaration file to add types to a module you cannot or do not want to annotate directly — for example, generated code, code that must remain plain JavaScript, or a module whose types you want to override.
+A **declaration file** describes a module's exports separately from its implementation. For example, when you import `./Misc`, Flow can use `Misc.js.flow` to type the import instead of inferring the exports from `Misc.js`. Use this for generated code, JavaScript that must run without a build step, or a module whose public types you want to override.
 
 ## What's a Declaration File? {#toc-what-s-a-declaration-file}
 
@@ -14,11 +14,7 @@ declare types for modules: `.flow` files.
 There are two possible use cases, depending on whether an implementation file exists
 or not.
 
-In the first case, the exported types of a module are declared in a _declaration
-file_ `<FILENAME>.flow`, that is located in the same directory as the corresponding _implementation
-file_ `<FILENAME>`. The declaration file completely shadows the colocated
-implementation. In other words, Flow will completely ignore `<FILENAME>` and just
-read `<FILENAME>.flow` instead.
+If `<FILENAME>` and `<FILENAME>.flow` are in the same directory, the declaration file supplies the types that importers see. Flow can still report errors **inside** the implementation if it is a checked file. It does not verify that the implementation matches the declaration.
 
 In the second case, the implementation file is missing entirely. `<FILENAME>.flow`
 is treated as if it is named `<FILENAME>`.
