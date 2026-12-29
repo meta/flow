@@ -2,5 +2,4 @@
 **/lib/**
 
 [options]
-experimental.oxc_parser=true
 all=true

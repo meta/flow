@@ -1,5 +1,4 @@
 [options]
-experimental.oxc_parser=true
 builtin_lib=core-only
 lazy_mode=fs
 all=true

@@ -1,5 +1,4 @@
 [options]
-experimental.oxc_parser=true
 all=true
 experimental.assert_operator=false
 module.file_ext=.js

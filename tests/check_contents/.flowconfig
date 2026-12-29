@@ -5,5 +5,4 @@
 [libs]
 
 [options]
-experimental.oxc_parser=true
 all=false

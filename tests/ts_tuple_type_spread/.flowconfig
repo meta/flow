@@ -1,5 +1,4 @@
 [options]
-experimental.oxc_parser=true
 all=false
 builtin_lib=core-only
 module.file_ext=.ts
