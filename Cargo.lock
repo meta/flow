@@ -670,6 +670,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
+name = "fixedbitset"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
+
+[[package]]
 name = "flow_aloc"
 version = "0.0.0"
 dependencies = [
@@ -1444,6 +1450,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "flow_oxc_cfg"
+version = "0.0.0"
+dependencies = [
+ "bitflags 2.13.2",
+ "flow_oxc_syntax",
+ "itertools",
+ "oxc_index",
+ "petgraph",
+ "rustc-hash",
+]
+
+[[package]]
+name = "flow_oxc_codegen"
+version = "0.0.0"
+dependencies = [
+ "bitflags 2.13.2",
+ "cow-utils",
+ "flow_oxc_allocator",
+ "flow_oxc_ast",
+ "flow_oxc_data_structures",
+ "flow_oxc_ecmascript",
+ "flow_oxc_parser",
+ "flow_oxc_semantic",
+ "flow_oxc_span",
+ "flow_oxc_str",
+ "flow_oxc_syntax",
+ "oxc_index",
+ "oxc_sourcemap",
+ "rustc-hash",
+ "smallvec 2.0.0",
+]
+
+[[package]]
 name = "flow_oxc_data_structures"
 version = "0.0.0"
 
@@ -1489,6 +1528,16 @@ dependencies = [
  "flow_oxc_data_structures",
  "itoa",
  "zmij",
+]
+
+[[package]]
+name = "flow_oxc_jsdoc"
+version = "0.0.0"
+dependencies = [
+ "flow_oxc_ast",
+ "flow_oxc_span",
+ "flow_oxc_syntax",
+ "rustc-hash",
 ]
 
 [[package]]
@@ -1601,6 +1650,31 @@ version = "0.0.0"
 dependencies = [
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "flow_oxc_semantic"
+version = "0.0.0"
+dependencies = [
+ "flow_oxc_allocator",
+ "flow_oxc_ast",
+ "flow_oxc_ast_macros",
+ "flow_oxc_ast_visit",
+ "flow_oxc_cfg",
+ "flow_oxc_data_structures",
+ "flow_oxc_diagnostics",
+ "flow_oxc_ecmascript",
+ "flow_oxc_jsdoc",
+ "flow_oxc_parser",
+ "flow_oxc_span",
+ "flow_oxc_str",
+ "flow_oxc_syntax",
+ "itertools",
+ "memchr",
+ "oxc_index",
+ "rustc-hash",
+ "serde_json",
+ "smallvec 2.0.0",
 ]
 
 [[package]]
@@ -2832,6 +2906,12 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "foldhash"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
+
+[[package]]
+name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
@@ -2975,13 +3055,22 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
+version = "0.15.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
+dependencies = [
+ "foldhash 0.1.5",
+]
+
+[[package]]
+name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash",
+ "foldhash 0.2.0",
 ]
 
 [[package]]
@@ -2992,7 +3081,7 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash",
+ "foldhash 0.2.0",
 ]
 
 [[package]]
@@ -4219,6 +4308,19 @@ checksum = "9ac6154fd4418b8f0b82532c59c26f303f9ca59a64c883e8ce3971fd82733439"
 dependencies = [
  "psm",
  "stacker",
+]
+
+[[package]]
+name = "petgraph"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8701b58ea97060d5e5b155d383a69952a60943f0e6dfe30b04c287beb0b27455"
+dependencies = [
+ "fixedbitset",
+ "hashbrown 0.15.5",
+ "indexmap",
+ "serde",
+ "serde_derive",
 ]
 
 [[package]]
