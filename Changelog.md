@@ -1,3 +1,27 @@
+### 0.354.0
+
+Likely to cause new Flow errors:
+* Flow now errors on an async function whose return annotation does not accept a `Promise` when its body has no `return` statement, e.g. `async function f(): void { throw new Error(); }`.
+* Unannotated array literals no longer have an implicit tuple view. https://github.com/meta/flow/issues/7222 will be fixed. Use `flow codemod annotate-array-tuples` to help migrate.
+* Type guard functions that return `false` are now checked against all the refinements on every path to that point. This accepts guards that handle the members of a union one statement at a time, and rejects guards that can return `false` for a value of the guard type.
+* A literal that is not in a union of literals is reported as incompatible with the union, rather than with `empty`
+* Assigning to `o[k].p` no longer refines later reads of `o[k].p` when `k` is a property access or when a read of `k` can see another value.
+
+New Features:
+* Support Flow-specific JSDoc `@flow-no-export` tag to keep top-level `@typedef` and `@opaque` declarations file-local.
+
+Notable bug fixes:
+* TypeScript barrels that re-export their own bindings retain argument and return type checking for JavaScript and TypeScript callers. Circular aliases no longer invalidate unrelated exports.
+* Type guard functions that return a conditional expression (`c ? false : e`) are now checked branch by branch, like the equivalent `if` statements.
+* Fixed a crash on type guard functions whose returned expression calls a function that reassigns the guarded parameter.
+* Type guard functions can test a discriminant property in the branches of a returned conditional expression (e.g. `x.type === 'foo' ? false : x.type === 'bar'`).
+* A type guard call on an optional chain, like `isNonNull(x?.y)`, now also refines the objects of the chain, like `x`.
+* A call in a condition that is passed a property, like `c.m && !isEmpty(c.m)`, no longer drops the earlier refinements of the property.
+* A type guard assertion on an optional chain, like `assertNonNull(x?.y)`, now also refines the objects of the chain, like `x`.
+* Fixed a crash and missing errors when a module that `declare module` augments is in a cycle of re-exports
+* Computed-member refinements like `a[i]` are now invalidated when the index variable changes or leaves scope.
+* Conditions like `(x = e) != null` or `typeof (x = e) === 'number'` now refine `x`.
+
 ### 0.353.0
 
 Likely to cause new Flow errors:
