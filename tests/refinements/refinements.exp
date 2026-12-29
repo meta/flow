@@ -594,6 +594,595 @@ References:
                              ^^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:41:5
+
+Cannot cast `a[i]` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:41:5
+   41|     a[i] as string; // error
+           ^^^^
+
+References:
+   computed_index_invalidation.js:37:50
+   37| function invalidates_element_refinement(a: Array<?string>) {
+                                                        ^^^^^^^ [1]
+   computed_index_invalidation.js:41:13
+   41|     a[i] as string; // error
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:41:5
+
+Cannot cast `a[i]` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:41:5
+   41|     a[i] as string; // error
+           ^^^^
+
+References:
+   computed_index_invalidation.js:37:50
+   37| function invalidates_element_refinement(a: Array<?string>) {
+                                                        ^^^^^^^ [1]
+   computed_index_invalidation.js:41:13
+   41|     a[i] as string; // error
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:45:5
+
+Cannot cast `a[i]` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:45:5
+   45|     a[i] as string; // error
+           ^^^^
+
+References:
+   computed_index_invalidation.js:37:50
+   37| function invalidates_element_refinement(a: Array<?string>) {
+                                                        ^^^^^^^ [1]
+   computed_index_invalidation.js:45:13
+   45|     a[i] as string; // error
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:45:5
+
+Cannot cast `a[i]` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:45:5
+   45|     a[i] as string; // error
+           ^^^^
+
+References:
+   computed_index_invalidation.js:37:50
+   37| function invalidates_element_refinement(a: Array<?string>) {
+                                                        ^^^^^^^ [1]
+   computed_index_invalidation.js:45:13
+   45|     a[i] as string; // error
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:49:5
+
+Cannot cast `a[i]` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:49:5
+   49|     a[i] as string; // error
+           ^^^^
+
+References:
+   computed_index_invalidation.js:37:50
+   37| function invalidates_element_refinement(a: Array<?string>) {
+                                                        ^^^^^^^ [1]
+   computed_index_invalidation.js:49:13
+   49|     a[i] as string; // error
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:49:5
+
+Cannot cast `a[i]` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:49:5
+   49|     a[i] as string; // error
+           ^^^^
+
+References:
+   computed_index_invalidation.js:37:50
+   37| function invalidates_element_refinement(a: Array<?string>) {
+                                                        ^^^^^^^ [1]
+   computed_index_invalidation.js:49:13
+   49|     a[i] as string; // error
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:52:9
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:52:9
+   52|     i = a[i].length; // ok, read before write
+               ^^^^
+
+References:
+   computed_index_invalidation.js:51:7
+   51|   if (a[i] != null) {
+             ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:53:5
+
+Cannot cast `a[i]` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:53:5
+   53|     a[i] as string; // error
+           ^^^^
+
+References:
+   computed_index_invalidation.js:37:50
+   37| function invalidates_element_refinement(a: Array<?string>) {
+                                                        ^^^^^^^ [1]
+   computed_index_invalidation.js:53:13
+   53|     a[i] as string; // error
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:53:5
+
+Cannot cast `a[i]` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:53:5
+   53|     a[i] as string; // error
+           ^^^^
+
+References:
+   computed_index_invalidation.js:37:50
+   37| function invalidates_element_refinement(a: Array<?string>) {
+                                                        ^^^^^^^ [1]
+   computed_index_invalidation.js:53:13
+   53|     a[i] as string; // error
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:64:5
+
+Cannot cast `a[i]?.p` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:64:5
+   64|     a[i]?.p as string; // error
+           ^^^^^^^
+
+References:
+   computed_index_invalidation.js:58:12
+   58|   a: Array<?{p: ?string}>,
+                  ^^^^^^^^^^^^^ [1]
+   computed_index_invalidation.js:64:16
+   64|     a[i]?.p as string; // error
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:64:5
+
+Cannot cast `a[i]?.p` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:64:5
+   64|     a[i]?.p as string; // error
+           ^^^^^^^
+
+References:
+   computed_index_invalidation.js:58:17
+   58|   a: Array<?{p: ?string}>,
+                       ^^^^^^^ [1]
+   computed_index_invalidation.js:64:16
+   64|     a[i]?.p as string; // error
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:64:5
+
+Cannot cast `a[i]?.p` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:64:5
+   64|     a[i]?.p as string; // error
+           ^^^^^^^
+
+References:
+   computed_index_invalidation.js:58:17
+   58|   a: Array<?{p: ?string}>,
+                       ^^^^^^^ [1]
+   computed_index_invalidation.js:64:16
+   64|     a[i]?.p as string; // error
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:68:5
+
+Cannot cast `a[b[i]]` to `{p: ?string}` because `null` [1] is incompatible with `{p: ?string}` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:68:5
+   68|     a[b[i]] as {p: ?string}; // error
+           ^^^^^^^
+
+References:
+   computed_index_invalidation.js:58:12
+   58|   a: Array<?{p: ?string}>,
+                  ^^^^^^^^^^^^^ [1]
+   computed_index_invalidation.js:68:16
+   68|     a[b[i]] as {p: ?string}; // error
+                      ^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:68:5
+
+Cannot cast `a[b[i]]` to `{p: ?string}` because `undefined` [1] is incompatible with `{p: ?string}` [2].
+[incompatible-type]
+
+   computed_index_invalidation.js:68:5
+   68|     a[b[i]] as {p: ?string}; // error
+           ^^^^^^^
+
+References:
+   computed_index_invalidation.js:58:12
+   58|   a: Array<?{p: ?string}>,
+                  ^^^^^^^^^^^^^ [1]
+   computed_index_invalidation.js:68:16
+   68|     a[b[i]] as {p: ?string}; // error
+                      ^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:72:5
+
+Cannot cast `a[b[i]]` to `{p: ?string}` because `null` [1] is incompatible with `{p: ?string}` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:72:5
+   72|     a[b[i]] as {p: ?string}; // error
+           ^^^^^^^
+
+References:
+   computed_index_invalidation.js:58:12
+   58|   a: Array<?{p: ?string}>,
+                  ^^^^^^^^^^^^^ [1]
+   computed_index_invalidation.js:72:16
+   72|     a[b[i]] as {p: ?string}; // error
+                      ^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:72:5
+
+Cannot cast `a[b[i]]` to `{p: ?string}` because `undefined` [1] is incompatible with `{p: ?string}` [2].
+[incompatible-type]
+
+   computed_index_invalidation.js:72:5
+   72|     a[b[i]] as {p: ?string}; // error
+           ^^^^^^^
+
+References:
+   computed_index_invalidation.js:58:12
+   58|   a: Array<?{p: ?string}>,
+                  ^^^^^^^^^^^^^ [1]
+   computed_index_invalidation.js:72:16
+   72|     a[b[i]] as {p: ?string}; // error
+                      ^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:84:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:84:5
+   84|     a[i] as string; // ok
+           ^^^^
+
+References:
+   computed_index_invalidation.js:82:40
+   82|   if (a[0] != null && obj.b != null && a[i] != null && a[obj.i] != null) {
+                                              ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:86:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:86:5
+   86|     a[0] as string; // ok
+           ^^^^
+
+References:
+   computed_index_invalidation.js:82:7
+   82|   if (a[0] != null && obj.b != null && a[i] != null && a[obj.i] != null) {
+             ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:87:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:87:5
+   87|     obj.b as string; // ok
+           ^^^^^
+
+References:
+   computed_index_invalidation.js:82:23
+   82|   if (a[0] != null && obj.b != null && a[i] != null && a[obj.i] != null) {
+                             ^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:88:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:88:5
+   88|     a[obj.i] as string; // ok (`i` is a property name, not local `i`)
+           ^^^^^^^^
+
+References:
+   computed_index_invalidation.js:82:56
+   82|   if (a[0] != null && obj.b != null && a[i] != null && a[obj.i] != null) {
+                                                              ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:90:5
+
+Cannot cast `a[obj.i]` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:90:5
+   90|     a[obj.i] as string; // error (`obj` changed)
+           ^^^^^^^^
+
+References:
+   computed_index_invalidation.js:77:12
+   77|   a: Array<?string>,
+                  ^^^^^^^ [1]
+   computed_index_invalidation.js:90:17
+   90|     a[obj.i] as string; // error (`obj` changed)
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:90:5
+
+Cannot cast `a[obj.i]` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:90:5
+   90|     a[obj.i] as string; // error (`obj` changed)
+           ^^^^^^^^
+
+References:
+   computed_index_invalidation.js:77:12
+   77|   a: Array<?string>,
+                  ^^^^^^^ [1]
+   computed_index_invalidation.js:90:17
+   90|     a[obj.i] as string; // error (`obj` changed)
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:97:7
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:97:7
+   97|       a[0] as string; // ok
+             ^^^^
+
+References:
+   computed_index_invalidation.js:95:7
+   95|   if (a[0] != null && obj.b != null) {
+             ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------ computed_index_invalidation.js:98:7
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:98:7
+   98|       obj.b as string; // ok
+             ^^^^^
+
+References:
+   computed_index_invalidation.js:95:23
+   95|   if (a[0] != null && obj.b != null) {
+                             ^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:100:9
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:100:9
+   100|         a[i] as string; // ok
+                ^^^^
+
+References:
+   computed_index_invalidation.js:99:11
+    99|       if (a[i] != null) {
+                  ^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:103:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:103:5
+   103|     a[0] as string; // ok
+            ^^^^
+
+References:
+   computed_index_invalidation.js:95:7
+    95|   if (a[0] != null && obj.b != null) {
+              ^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:104:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:104:5
+   104|     obj.b as string; // ok
+            ^^^^^
+
+References:
+   computed_index_invalidation.js:95:23
+    95|   if (a[0] != null && obj.b != null) {
+                              ^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:108:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:108:5
+   108|     a[i] as string; // ok
+            ^^^^
+
+References:
+   computed_index_invalidation.js:107:19
+   107|   for (let i = 0; a[i] != null; i++) {
+                          ^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:114:7
+
+Cannot cast `a[k]` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:114:7
+   114|       a[k] as string; // error (`k` mutated by loop)
+              ^^^^
+
+References:
+   computed_index_invalidation.js:94:40
+    94| function for_loop_refinements(a: Array<?string>, obj: {b: ?string}) {
+                                               ^^^^^^^ [1]
+   computed_index_invalidation.js:114:15
+   114|       a[k] as string; // error (`k` mutated by loop)
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:114:7
+
+Cannot cast `a[k]` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:114:7
+   114|       a[k] as string; // error (`k` mutated by loop)
+              ^^^^
+
+References:
+   computed_index_invalidation.js:94:40
+    94| function for_loop_refinements(a: Array<?string>, obj: {b: ?string}) {
+                                               ^^^^^^^ [1]
+   computed_index_invalidation.js:114:15
+   114|       a[k] as string; // error (`k` mutated by loop)
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:122:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:122:5
+   122|     a[i] as string; // ok
+            ^^^^
+
+References:
+   computed_index_invalidation.js:121:10
+   121|   while (a[i] != null) {
+                 ^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:124:5
+
+Cannot cast `a[i]` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:124:5
+   124|     a[i] as string; // error
+            ^^^^
+
+References:
+   computed_index_invalidation.js:119:42
+   119| function while_loop_refinements(a: Array<?string>) {
+                                                 ^^^^^^^ [1]
+   computed_index_invalidation.js:124:13
+   124|     a[i] as string; // error
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:124:5
+
+Cannot cast `a[i]` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:124:5
+   124|     a[i] as string; // error
+            ^^^^
+
+References:
+   computed_index_invalidation.js:119:42
+   119| function while_loop_refinements(a: Array<?string>) {
+                                                 ^^^^^^^ [1]
+   computed_index_invalidation.js:124:13
+   124|     a[i] as string; // error
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:135:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:135:5
+   135|     a[i] as string; // ok
+            ^^^^
+
+References:
+   computed_index_invalidation.js:132:9
+   132|     if (a[i] == null) {
+                ^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:137:3
+
+Cannot cast `a[i]` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:137:3
+   137|   a[i] as string; // error (inner `i` left scope)
+          ^^^^
+
+References:
+   computed_index_invalidation.js:128:40
+   128| function shadowed_index_scope(a: Array<?string>) {
+                                               ^^^^^^^ [1]
+   computed_index_invalidation.js:137:11
+   137|   a[i] as string; // error (inner `i` left scope)
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:137:3
+
+Cannot cast `a[i]` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   computed_index_invalidation.js:137:3
+   137|   a[i] as string; // error (inner `i` left scope)
+          ^^^^
+
+References:
+   computed_index_invalidation.js:128:40
+   128| function shadowed_index_scope(a: Array<?string>) {
+                                               ^^^^^^^ [1]
+   computed_index_invalidation.js:137:11
+   137|   a[i] as string; // error (inner `i` left scope)
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- computed_index_invalidation.js:147:5
+
+Refined at [1] [InferError]
+
+   computed_index_invalidation.js:147:5
+   147|     a[i] as string; // ok
+            ^^^^
+
+References:
+   computed_index_invalidation.js:142:7
+   142|   if (a[i] != null) {
+              ^^^^^^^^^^^^ [1]
+
+
 Error --------------------------------------------------------------------------------- computed_string_literal.js:11:11
 
 Refined at [1] [InferError]
@@ -17865,4 +18454,4 @@ References:
 
 
 
-Found 1201 errors
+Found 1238 errors

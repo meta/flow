@@ -780,10 +780,28 @@ mod full_env {
                 .collect()
         }
 
-        fn remove_heap_refinements(&self, bindings: impl Iterator<Item = EnvVal>) {
-            let mut values = self.current_values().borrow_mut();
-            for env_val in bindings {
+        /// Removes `env_val`'s heap refinements and any computed-member refinements whose index
+        /// references `env_val`.
+        pub(super) fn remove_heap_refinements(&self, env_val: &EnvVal) {
+            let mut values = self.values_of(env_val).borrow_mut();
+            if values.heap_refinements.contains_key(&env_val.id) {
                 values.heap_refinements.remove(&env_val.id);
+            }
+            let VarKey::Name(name) = &env_val.id.0 else {
+                return;
+            };
+            for (id, hr) in &values.heap_refinements.dupe() {
+                let mut new_hr = hr.dupe();
+                for projs in hr.keys().filter(|p| Lookup::proj_uses_base(p, name)) {
+                    new_hr.remove(projs);
+                }
+                if new_hr.len() != hr.len() {
+                    if new_hr.is_empty() {
+                        values.heap_refinements.remove(id);
+                    } else {
+                        values.heap_refinements.insert(id.dupe(), new_hr);
+                    }
+                }
             }
         }
 
@@ -934,7 +952,7 @@ mod full_env {
         /// anymore, so they leave the values.
         pub(super) fn pop_bindings(&mut self, snapshot: FunctionScopeLocalEnvSnapshot) {
             let scope = self.scopes.last_mut().unwrap();
-            let mut popped = Vec::with_capacity(snapshot.value.len() + snapshot.type_.len());
+            let mut popped = Vec::with_capacity(snapshot.value.len());
             for (name, had_existing_stack) in snapshot.value {
                 if had_existing_stack {
                     match scope.value_local_stacked_env.get_mut(&name) {
@@ -948,20 +966,28 @@ mod full_env {
                     popped.extend(stack);
                 }
             }
-            for (name, had_existing_stack) in snapshot.type_ {
-                if had_existing_stack {
-                    match scope.type_local_stacked_env.get_mut(&name) {
-                        Some(stack) => {
-                            popped.push(stack.pop().expect("Missing type binding stack entry"));
-                            debug_assert!(!stack.is_empty());
+            {
+                let mut values = scope.values.borrow_mut();
+                for (name, had_existing_stack) in snapshot.type_ {
+                    if had_existing_stack {
+                        match scope.type_local_stacked_env.get_mut(&name) {
+                            Some(stack) => {
+                                let v = stack.pop().expect("Missing type binding stack entry");
+                                values.heap_refinements.remove(&v.id);
+                                debug_assert!(!stack.is_empty());
+                            }
+                            None => panic!("Missing type binding stack"),
                         }
-                        None => panic!("Missing type binding stack"),
+                    } else if let Some(stack) = scope.type_local_stacked_env.remove(&name) {
+                        for v in stack {
+                            values.heap_refinements.remove(&v.id);
+                        }
                     }
-                } else if let Some(stack) = scope.type_local_stacked_env.remove(&name) {
-                    popped.extend(stack);
                 }
             }
-            self.remove_heap_refinements(popped.into_iter());
+            for env_val in &popped {
+                self.remove_heap_refinements(env_val);
+            }
         }
 
         pub(super) fn push_new_function_scope(&mut self) {
@@ -3078,9 +3104,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     }
 
     fn havoc_heap_refinements(&self, env_val: &EnvVal) {
-        self.env_state
-            .env
-            .set_heap_refinements(env_val, empty_heap_refinements());
+        self.env_state.env.remove_heap_refinements(env_val);
     }
 
     fn invalidate_heap_refinements(

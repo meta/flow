@@ -69,6 +69,15 @@ impl Lookup {
         })
     }
 
+    pub fn proj_uses_base(projections: &FlowVector<Proj>, name: &str) -> bool {
+        projections.iter().any(|proj| match proj {
+            Proj::Prop(_) | Proj::PrivateField(_) => false,
+            Proj::Elem(lookup) => {
+                lookup.base.as_str() == name || Self::proj_uses_base(&lookup.projections, name)
+            }
+        })
+    }
+
     /* These functions are adapted from refinement.rs. Eventually, this will be the only place
      * where refinement logic lives, so jmbrown is ok with this temporary duplication while he is
      * fleshing out the refinement features of EnvBuilder
