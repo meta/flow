@@ -73,7 +73,7 @@ For the component-specific gotcha when `import typeof` is applied to a generic c
 
 ## Inline import type annotations {#toc-inline-import-types}
 
-<SinceVersion version="0.339" />
+<SinceVersion version="0.349" byDefault />
 
 An inline import type annotation refers to an exported type directly, so you don't need a local `import type` binding.
 
@@ -156,7 +156,9 @@ These forms appear only in type annotations. At runtime, JavaScript's `import('.
 
 ### Adoption {#toc-inline-import-types-adoption}
 
-To use this syntax, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in `flow` parser.
+Inline import types are enabled by default in Flow 0.349 and later. In Flow 0.348, set `experimental.tslib_syntax=true` under `[options]` in `.flowconfig`.
+
+For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
 
 ## See Also {#toc-see-also}
 

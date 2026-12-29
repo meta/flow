@@ -243,7 +243,7 @@ function annotated(): void {
 }
 ```
 
-## Constructor Types <SinceVersion version="0.339" /> {#toc-constructor-types}
+## Constructor Types <SinceVersion version="0.349" byDefault /> {#toc-constructor-types}
 
 A constructor type `new (...) => T` describes a value that you can call with `new` to produce `T`. Use it to accept a class constructor in a function, such as this generic factory:
 
@@ -363,7 +363,9 @@ new concrete().makeSound() as string; // OK
 
 ### Adoption {#toc-constructor-types-adoption}
 
-To use this syntax, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
+Constructor types are enabled by default in Flow 0.349 and later. In Flow 0.348, set `experimental.tslib_syntax=true` under `[options]` in `.flowconfig`.
+
+For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
 
 ## Callable Objects
 

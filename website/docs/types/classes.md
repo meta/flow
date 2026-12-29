@@ -179,7 +179,7 @@ class MyClass {
 }
 ```
 
-For an optional field, write `prop?: number`. Reading it gives `number | undefined`.
+For an optional field, write `prop?: number`. Reading it gives `number | undefined`. Optional fields are enabled by default in Flow 0.349 and later.
 
 Fields added outside of the class definition need to be annotated within the body
 of the class:
@@ -303,7 +303,7 @@ class MyClass implements WithXNum { // Error!
 
 The right-hand side of `implements` and `extends` is constrained — see [Common Issues](#toc-cannot-implement) below.
 
-### Abstract classes and members <SinceVersion version="0.339" /> {#toc-abstract-classes}
+### Abstract classes and members <SinceVersion version="0.349" byDefault /> {#toc-abstract-classes}
 
 An `abstract` class is a base class that you cannot instantiate directly. Besides ordinary implemented members, it can declare `abstract` fields and methods, which every concrete subclass must implement.
 
@@ -420,9 +420,11 @@ Abstract classes and members follow TypeScript's model of an abstract base class
 
 #### Adoption {#toc-abstract-classes-adoption}
 
-To use this syntax, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
+Abstract classes and members are enabled by default in Flow 0.349 and later. In Flow 0.348, set `experimental.tslib_syntax=true` under `[options]` in `.flowconfig`.
 
-### Overriding class members <SinceVersion version="0.339" /> {#toc-override}
+For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
+
+### Overriding class members <SinceVersion version="0.349" byDefault /> {#toc-override}
 
 Use `override` to state that a member replaces an inherited member. Flow checks for that name in the superclass chain. This catches stale overrides when you rename or remove a base-class member:
 
@@ -555,7 +557,9 @@ Use `override` to catch refactoring mistakes, as you would in TypeScript. Flow's
 
 #### Adoption {#toc-override-adoption}
 
-To use this syntax, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
+The `override` modifier is enabled by default in Flow 0.349 and later. In Flow 0.348, set `experimental.tslib_syntax=true` under `[options]` in `.flowconfig`.
+
+For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
 
 ### Class Constructors {#toc-class-fields-constructors}
 

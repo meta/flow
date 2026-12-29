@@ -11,9 +11,16 @@
 
 import * as React from 'react';
 
-export function SinceVersion({version}: {version: string}): React.MixedElement {
+export function SinceVersion({
+  version,
+  byDefault = false,
+}: {
+  version: string,
+  byDefault?: boolean,
+}): React.MixedElement {
+  const label = byDefault ? 'Enabled by default in' : 'Added in';
   return (
-    <span className="version added" title={`Added in ${version}`}>
+    <span className="version added" title={`${label} ${version}`}>
       &ge;{version}
     </span>
   );

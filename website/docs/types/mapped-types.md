@@ -97,7 +97,7 @@ meta[id] as string; // OK
 meta[Symbol()]; // ERROR: not a key of `Meta`
 ```
 
-## Key remapping via `as` <SinceVersion version="0.339" /> {#toc-key-remapping}
+## Key remapping via `as` <SinceVersion version="0.349" byDefault /> {#toc-key-remapping}
 
 Add an `as` clause after the source to choose a new key for each property. You can use [template literal types](./template-literal-types.md) to construct names:
 
@@ -180,7 +180,9 @@ type RemappedArray = {[K in keyof ArraySource as K]: ArraySource[K]}; // ERROR: 
 
 ### Adoption {#toc-key-remapping-adoption}
 
-To use key remapping and signed `+readonly`/`-readonly` modifiers, use Flow 0.348.0+, flow-parser 0.339.0+, and [Prettier 3.10.0+ with its built-in `flow` parser](../tools/prettier.md).
+Key remapping and signed `readonly` and `writeonly` modifiers are enabled by default in Flow 0.349 and later. In Flow 0.348, set `experimental.tslib_syntax=true` under `[options]` in `.flowconfig`.
+
+For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
 
 ## Distributive Mapped Types {#toc-distributive-mapped-types}
 
@@ -226,7 +228,7 @@ type O = {foo: number, bar: string}
 type ReadOnlyPartialO = {readonly [key in keyof O]?: O[key]}; // = {readonly foo?: number, readonly bar?: string};
 ```
 
-### Adding and removing `readonly` <SinceVersion version="0.339" /> {#toc-signed-readonly}
+### Adding and removing `readonly` <SinceVersion version="0.349" byDefault /> {#toc-signed-readonly}
 
 `+readonly` works like plain `readonly`, making every output property read-only. `-readonly` removes a source property's `readonly` modifier. An already-mutable property stays mutable:
 
@@ -269,7 +271,7 @@ output.value as number; // ERROR: the property is still write-only
 output.value = 1; // OK: writes remain allowed
 ```
 
-### Adding and removing `writeonly` <SinceVersion version="0.339" /> {#toc-signed-writeonly}
+### Adding and removing `writeonly` <SinceVersion version="0.349" byDefault /> {#toc-signed-writeonly}
 
 `+writeonly` works like plain `writeonly`, making every output property write-only. `-writeonly` removes write-only variance, making those output properties read-write. It does not remove an existing `readonly` modifier.
 

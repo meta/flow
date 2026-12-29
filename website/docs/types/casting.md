@@ -119,7 +119,7 @@ To use the `as` keyword for type casts, you need to upgrade your infrastructure 
 
 ## Satisfies Expressions {#toc-satisfies}
 
-<SinceVersion version="0.339" />
+<SinceVersion version="0.349" byDefault />
 
 Like a class's `implements` clause, `satisfies` checks compatibility with a contract.
 It applies to an expression and preserves its inferred type.
@@ -157,7 +157,9 @@ The read-only typing applies only to static checks, **not runtime freezing**. Ne
 
 ### Adoption {#toc-satisfies-adoption}
 
-To use `satisfies`, use Flow 0.348.0+, flow-parser 0.339.0+, and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
+`satisfies` is enabled by default in Flow 0.349 and later. In Flow 0.348, set `experimental.tslib_syntax=true` under `[options]` in `.flowconfig`.
+
+For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
 
 ## When to use `as` versus `satisfies` {#toc-as-vs-satisfies}
 

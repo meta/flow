@@ -382,7 +382,7 @@ function func(value: unknown) {
 }
 ```
 
-### Unique symbols <SinceVersion version="0.339" /> {#toc-unique-symbols}
+### Unique symbols <SinceVersion version="0.349" byDefault /> {#toc-unique-symbols}
 
 A `unique symbol` type stands for one specific symbol. It is a subtype of `symbol`, and two unique symbols declared separately are different types. Use `typeof key` to refer to the type of an existing symbol `key`:
 
@@ -489,7 +489,9 @@ const keys: Array<Key> = [key];
 
 #### Adoption {#toc-unique-symbols-adoption}
 
-To use `unique symbol` annotations, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
+`unique symbol` annotations are enabled by default in Flow 0.349 and later. In Flow 0.348, set `experimental.tslib_syntax=true` under `[options]` in `.flowconfig`.
+
+For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
 
 ### Well-known symbols {#toc-well-known-symbols}
 

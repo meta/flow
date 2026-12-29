@@ -143,7 +143,7 @@ interface MyInterface {
 }
 ```
 
-To make a method optional, write `method?(value: string): number`. Check that it exists before calling it, or use `obj.method?.(value)`.
+To make a method optional, write `method?(value: string): number`. Check that it exists before calling it, or use `obj.method?.(value)`. Optional method signatures are enabled by default in Flow 0.349 and later.
 
 Like [class instance methods](./classes.md#toc-method-extraction), extracted interface methods retain their receiver requirement, so calling one without a compatible receiver is an error.
 

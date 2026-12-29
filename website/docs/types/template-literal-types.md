@@ -8,7 +8,7 @@ import {SinceVersion} from '../../components/VersionTags';
 
 Template literal types construct string types from other types using backticks and `${...}` interpolations. Unlike JavaScript template literals, they do not construct string values at runtime.
 
-## Basic Usage <SinceVersion version="0.339" /> {#toc-basic-usage}
+## Basic Usage <SinceVersion version="0.349" byDefault /> {#toc-basic-usage}
 
 ```js flow-check
 type Field = 'name' | 'email';
@@ -145,7 +145,9 @@ Flow will not expand a union cross-product with more than 10,000 combinations. K
 
 ## Adoption {#toc-adoption}
 
-To use template literal types, use Flow 0.348.0+, flow-parser 0.339.0+, and [Prettier 3.10.0+ with its built-in `flow` parser](../tools/prettier.md).
+Template literal types are enabled by default in Flow 0.349 and later. In Flow 0.348, set `experimental.tslib_syntax=true` under `[options]` in `.flowconfig`.
+
+For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
 
 ## See Also {#toc-see-also}
 
