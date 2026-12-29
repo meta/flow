@@ -2,9 +2,6 @@
 No errors!
 
 === block 2 ===
-No errors!
-
-=== block 3 ===
 Error ------------------------------------------------------------------------ -:12:28
 
 Cannot assign `raw` to `settings` because property `theme` is extra in object literal [1] but missing in `Settings` [2].
@@ -34,10 +31,10 @@ References:
 
 Found 1 error
 
-=== block 4 ===
+=== block 3 ===
 No errors!
 
-=== block 5 ===
+=== block 4 ===
 Error ------------------------------------------------------------------------ -:15:33
 
 Cannot assign `e` to `baseExact` because property `timestamp` is extra in `LogEntry` [1] but missing in
@@ -109,7 +106,7 @@ References:
 
 Found 3 errors
 
-=== block 6 ===
+=== block 5 ===
 Error ------------------------------------------------------------------------ -:20:12
 
 Cannot call `acceptsObj` with `new Foo()` bound to `x` because `Foo` [1] is not a subtype of `Obj` [2]. Class instances
@@ -147,7 +144,7 @@ References:
 
 Found 2 errors
 
-=== block 7 ===
+=== block 6 ===
 Error ------------------------------------------------------------------------- -:4:20
 
 Cannot implement `ObjType` [1] because it is not an interface. [cannot-implement]
@@ -180,7 +177,7 @@ References:
 
 Found 2 errors
 
-=== block 8 ===
+=== block 7 ===
 Error -------------------------------------------------------------------------- -:9:8
 
 Cannot call `logAll` with `msgs` bound to `items` because `"foo"` [1], a primitive, cannot be used as a subtype of
@@ -202,18 +199,18 @@ References:
 
 Found 1 error
 
-=== block 9 ===
+=== block 8 ===
 No errors!
 
-=== block 10 ===
-Error ------------------------------------------------------------------------ -:10:11
+=== block 9 ===
+Error ------------------------------------------------------------------------ -:12:11
 
 Cannot spread object literal because Flow cannot determine a type for the spread [1]. `Counter` [2] is inexact, so it
 may contain `label` with a type that conflicts with `label`'s definition in object literal [1]. Try making `Counter` [2]
 exact. [cannot-spread-inexact]
 
-   -:10:11
-   10| const p = {label: 'a', ...c}; // ERROR: `c` may have a `label` property
+   -:12:11
+   12| const p = {label: 'a', ...c}; // ERROR: `c` may have a `label` property
                  ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
@@ -224,7 +221,7 @@ References:
 
 Found 1 error
 
-=== block 11 ===
+=== block 10 ===
 Error ------------------------------------------------------------------------- -:11:1
 
 Cannot call `tick` as a standalone function because its `this` parameter requires `Counter` [1] as the receiver. Call it
@@ -242,7 +239,7 @@ References:
 
 Found 1 error
 
-=== block 12 ===
+=== block 11 ===
 Error -------------------------------------------------------------------------- -:9:1
 
 Cannot call `tick` as a standalone function because its `this` parameter requires `{count: number, incr(): number}` [1]
@@ -260,10 +257,10 @@ References:
 
 Found 1 error
 
-=== block 13 ===
+=== block 12 ===
 No errors!
 
-=== block 14 ===
+=== block 13 ===
 Error -------------------------------------------------------------------------- -:8:5
 
 Cannot assign array literal to `fullName` because array literal [1] has an unknown number of elements, so is
@@ -286,7 +283,7 @@ References:
 
 Found 1 error
 
-=== block 15 ===
+=== block 14 ===
 Error ------------------------------------------------------------------------- -:4:10
 
 Cannot use `T` [1] in an input position because `T` [1] is expected to occur only in output positions.
@@ -304,7 +301,7 @@ References:
 
 Found 1 error
 
-=== block 16 ===
+=== block 15 ===
 Error ------------------------------------------------------------------------ -:11:10
 
 Cannot call `markFree` with `item` bound to `p` because in property `price`: `number` [1] is not exactly the same as
@@ -339,10 +336,10 @@ References:
 
 Found 1 error
 
-=== block 17 ===
+=== block 16 ===
 No errors!
 
-=== block 18 ===
+=== block 17 ===
 Error -------------------------------------------------------------------------- -:9:3
 
 Cannot call `f` with `o` bound to `obj` because property `value` is read-only in `{readonly value: number}` [1] but
@@ -363,10 +360,10 @@ References:
 
 Found 1 error
 
-=== block 19 ===
+=== block 18 ===
 No errors!
 
-=== block 20 ===
+=== block 19 ===
 Error ------------------------------------------------------------------------- -:9:13
 
 Cannot call `appendError` with `errors` bound to `es` because in array element: `string` [1] is not exactly the same as
@@ -398,10 +395,10 @@ References:
 
 Found 1 error
 
-=== block 21 ===
+=== block 20 ===
 No errors!
 
-=== block 22 ===
+=== block 21 ===
 Error ------------------------------------------------------------------------- -:13:7
 
 Cannot call `widen` with `box` bound to `b` because in type argument `T` [1]: `string` [2] is incompatible with
@@ -425,7 +422,7 @@ References:
 
 Found 1 error
 
-=== block 23 ===
+=== block 22 ===
 Error ------------------------------------------------------------------------ -:19:13
 
 Cannot call `callCompare` with `stringComparator` bound to `c` because: [incompatible-type]
@@ -495,7 +492,7 @@ References:
 
 Found 2 errors
 
-=== block 24 ===
+=== block 23 ===
 Error ------------------------------------------------------------------------- -:6:20
 
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
@@ -515,10 +512,10 @@ Cannot use `this` [1] in an input/output position because `this` [1] is expected
 
 Found 2 errors
 
-=== block 25 ===
+=== block 24 ===
 No errors!
 
-=== block 26 ===
+=== block 25 ===
 Error ------------------------------------------------------------------------- -:6:27
 
 Cannot assign `f()` to `result` because `void` [1] is incompatible with `undefined` [2]. [incompatible-type]
@@ -538,10 +535,10 @@ References:
 
 Found 1 error
 
-=== block 27 ===
+=== block 26 ===
 No errors!
 
-=== block 28 ===
+=== block 27 ===
 Error ------------------------------------------------------------------------- -:5:10
 
 Cannot return `((typeof x) === "object") && (x !== null)` because indexed `{readonly [string]: unknown}` [1] is
@@ -654,7 +651,7 @@ References:
 
 Found 4 errors
 
-=== block 29 ===
+=== block 28 ===
 Error ------------------------------------------------------------------------- -:6:10
 
 Cannot return `x instanceof B` because the negation of the predicate encoded in this expression needs to completely
@@ -673,7 +670,7 @@ References:
 
 Found 1 error
 
-=== block 30 ===
+=== block 29 ===
 Error ------------------------------------------------------------------------ -:17:23
 
 Cannot assign `obj.x` to `a` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -725,8 +722,19 @@ References:
 
 Found 3 errors
 
-=== block 31 ===
+=== block 30 ===
 No errors!
+
+=== block 31 ===
+Error ------------------------------------------------------------------------- -:5:36
+
+Cannot build a typed interface for this module. You should annotate the exports of this module with types. Missing type
+annotation at function return: [signature-verification-failure]
+
+   5| export function getUser(id: string) { // ERROR: missing return type
+
+
+Found 1 error
 
 === block 32 ===
 Error ------------------------------------------------------------------------- -:5:11
@@ -901,7 +909,25 @@ References:
 Found 1 error
 
 === block 43 ===
-No errors!
+Error ------------------------------------------------------------------------- -:13:3
+
+Cannot cast `n` to `null | undefined` because `number` [1] is incompatible with `null | undefined` [2].
+[incompatible-type]
+
+   -:13:3
+   13|   n as null | undefined; // ERROR: `n` could still be a number such as 0
+         ^
+
+References:
+   -:9:19
+    9| declare const n: ?number;
+                         ^^^^^^ [1]
+   -:13:8
+   13|   n as null | undefined; // ERROR: `n` could still be a number such as 0
+              ^^^^^^^^^^^^^^^^ [2]
+
+
+Found 1 error
 
 === block 44 ===
 No errors!

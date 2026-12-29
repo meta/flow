@@ -123,10 +123,11 @@ config as NestedInstance; // OK
 
 ### Types of imported values {#toc-inline-imported-values}
 
-Use [`typeof`](./typeof.md#toc-imported-values) to get the type of an exported value. This form is the inline counterpart of `import typeof`. Select the default export with `.default`, or omit the member to get the type of the module-namespace value:
+Use [`typeof`](./typeof.md#toc-imported-values) to get the type of an exported value. You can write `import typeof`, use `import type` and refer to the binding with `typeof`, or use an inline import. None of these imports the value at runtime. Select the default export with `.default`, or omit the member to get the type of the module-namespace value:
 
 ```js
 import typeof {Config as NamedConstructor} from './config';
+import type {Config} from './config';
 
 type Constructor = typeof import('./config').Config;
 type DefaultPort = typeof import('./config').default;
@@ -135,6 +136,7 @@ type ModuleNamespace = typeof import('./config');
 declare const exports: ModuleNamespace;
 exports.Config as Constructor; // OK: class value, not an instance
 exports.Config as NamedConstructor; // OK: same as the named import
+exports.Config as typeof Config; // OK: same with import type and typeof
 exports.default as DefaultPort; // OK: number
 exports.Options; // ERROR: a type-only export is not a value
 ```

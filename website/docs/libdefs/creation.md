@@ -288,7 +288,9 @@ NOTE: Because a given module cannot be both an ES module and a CommonJS module,
 
 ## Declaration merging {#toc-declaration-merging}
 
-A libdef should define a given module in a single `declare module 'name' { ... }` block — Flow does **not** merge multiple blocks for the same module; a second block is treated as an override of the first. For the merging that *is* supported — between interfaces, classes, and namespaces — see [Declaration Merging](../lang/declaration-merging.md).
+Multiple `declare module 'name' { ... }` blocks in library definitions can describe the same module. Flow combines their exports, so one block can add a function overload or extend an interface declared in another. Names that a block doesn't export stay local to that block.
+
+Not every declaration can merge. For example, two blocks that both export a `const` with the same name or both declare `module.exports` produce a `[libdef-override]` error. See [Declaration Merging](../lang/declaration-merging.md) for the supported combinations.
 
 ## See Also {#toc-see-also}
 

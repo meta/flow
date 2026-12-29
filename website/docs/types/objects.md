@@ -16,7 +16,7 @@ Flow supports several variants:
 - **[Indexed object types](#toc-objects-as-maps)**: used as a map, e.g. `{[key: string]: boolean}`.
 
 :::info TypeScript comparison
-TypeScript's object types look identical but are open by default — `{x: number}` admits extra properties in TypeScript, while Flow's [exact-by-default](../flow-vs-typescript.md#toc-object-exactness) `{x: number}` rejects them. TypeScript's excess-property check only fires on direct literal assignment. The Flow spelling of TS's open shape is the inexact form `{x: number, ...}`. Two related divergences: Flow's [class/interface/object subtyping](../flow-vs-typescript.md#toc-classes-nominal) is asymmetric because classes are nominal, and combining object types uses Flow's [type-level spread](../flow-vs-typescript.md#toc-type-spread) `{...A, b: T}` rather than the TS intersection `A & {b: T}`.
+TypeScript's object types look identical but are open by default — `{x: number}` admits extra properties in TypeScript, while Flow's [exact-by-default](../flow-vs-typescript.md#toc-object-exactness) `{x: number}` rejects them. TypeScript checks fresh object literals for excess properties, for example in assignments and function arguments. The Flow spelling of TS's open shape is the inexact form `{x: number, ...}`. Two related divergences: Flow's [class/interface/object subtyping](../flow-vs-typescript.md#toc-classes-nominal) is asymmetric because classes are nominal, and combining object types uses Flow's [type-level spread](../flow-vs-typescript.md#toc-type-spread) `{...A, b: T}` rather than the TS intersection `A & {b: T}`.
 :::
 
 ## When to use this {#toc-when-to-use}
@@ -278,7 +278,7 @@ function method(obj: {foo: string}) { /* ... */ }
 method({foo: "test", bar: 42}); // Error!
 ```
 
-[Intersections](./intersections.md) of exact object types are usually impossible types: a value would have to be exactly `A` *and* exactly `B` simultaneously, which is [uninhabitable](./intersections.md#toc-impossible-intersection-types) as soon as `A` and `B` differ at all. The operation that combines exact object types is [object type spread](#object-type-spread), which mirrors the runtime semantics of value-level spread directly — own properties only, later keys overwrite earlier ones, and exactness propagates:
+An [intersection](./intersections.md) requires a value to satisfy both types. If one exact type requires a property the other forbids, the intersection is [impossible](./intersections.md#toc-impossible-intersection-types). To combine their properties into a new type, use [object type spread](#object-type-spread):
 
 ```js flow-check
 type FooT = {foo: string};

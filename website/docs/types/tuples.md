@@ -11,7 +11,7 @@ const pair: [string, number] = ["age", 42];
 ```
 
 :::info TypeScript comparison
-Three TS tuple forms have no direct Flow equivalent. (1) [Spreading a tuple with optional elements](../flow-vs-typescript.md#toc-tuple-spread-optional): Flow errors with "invalid tuple arity", while TS accepts the spread and, in tuple-preserving contexts, models the optional slot as `T | undefined` while keeping following positions fixed — unsound when the optional element is absent at runtime. (2) Optional unlabeled elements like `[number, string?]`: Flow requires the labeled form, `[a: number, b?: string]`. (3) The `readonly [T, S]` [shorthand](../flow-vs-typescript.md#toc-ts-only-syntax) is not supported in Flow; use `Readonly<[T, S]>` instead (TS supports both).
+When you [spread a tuple with optional elements](../flow-vs-typescript.md#toc-tuple-spread-optional), later elements may shift positions. TypeScript can accept a fixed tuple annotation in this case, while Flow rejects it. For [tuple syntax](../flow-vs-typescript.md#toc-ts-only-syntax), use `[a: number, b?: string]` instead of `[number, string?]` and `Readonly<[T, S]>` instead of `readonly [T, S]`.
 :::
 
 ## When to use this {#toc-when-to-use}

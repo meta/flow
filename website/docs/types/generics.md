@@ -13,7 +13,7 @@ function identity<T>(value: T): T {
 ```
 
 :::info TypeScript comparison
-Two divergences from TypeScript: generic type arguments [cannot be omitted](../flow-vs-typescript.md#toc-generic-default-omission) when every parameter has a default — write `Foo<>`, not `Foo`. And type parameters are [invariant by default](../flow-vs-typescript.md#toc-variance-generics), so widening `C<number>` to `C<number | string>` is rejected; opt into variance with `out T` / `in T`. TS infers variance from usage with compatibility exceptions, which can leave read-write fields with weaker static guarantees.
+As in TypeScript, you can [omit the type arguments](#toc-adding-defaults-to-parameterized-generics) when every type parameter has a default. Unlike TypeScript, which generally infers variance from usage, Flow makes type parameters [invariant by default](../flow-vs-typescript.md#toc-variance-generics). Use `out T` or `in T` to declare variance explicitly.
 :::
 
 ## When to use this {#toc-when-to-use}
@@ -324,9 +324,7 @@ let item: Item<string> = {
 You can think of this like passing arguments to a function, only the return
 value is a type that you can use.
 
-Classes (when being used as a type), type aliases, and interfaces all require
-that you pass type arguments. Functions and function types do not have
-parameterized generics.
+When you use a generic class, type alias, or interface as a type, supply an argument for each parameter that has no [default](#toc-adding-defaults-to-parameterized-generics).
 
 ***Classes***
 
@@ -370,20 +368,18 @@ Item.prototype as HasProp; // Error!
 
 ### Adding defaults to parameterized generics {#toc-adding-defaults-to-parameterized-generics}
 
-You can also provide defaults for parameterized generics just like parameters
-of a function.
+A type parameter can have a default. If every parameter has a default, you can omit the entire argument list. In Flow, `Item` and `Item<>` both use the default; `Item<2>` overrides it:
 
 ```js flow-check
 type Item<T extends number = 1> = {
   prop: T,
 };
 
-let foo: Item<> = { prop: 1 };
-let bar: Item<2> = { prop: 2 };
+const foo: Item = {prop: 1}; // OK: T defaults to 1
+const same: Item<> = foo; // OK: same type
+const bar: Item<2> = {prop: 2}; // OK
+const wrong: Item = {prop: 2}; // ERROR: expected 1
 ```
-
-You must always include the brackets `<>` when using the type (just like
-parentheses for a function call). Writing the bare name `Item` (without `<>`) errors with `[missing-type-arg]` even when every parameter has a default. The bare name is reserved for the unapplied type constructor — applying it always requires explicit type arguments or an empty `<>` to fall back on defaults.
 
 ### Variance Keywords {#toc-variance-sigils}
 

@@ -36,45 +36,25 @@ This page is organized in four sections:
 
 Additional reference sections cover [upcoming TS-aligned work](#toc-coming-soon), [legacy Flow syntax convergence](#toc-convergence), [shared config options](#toc-shared-options), and [external declaration mechanisms](#toc-declaration-mechanisms).
 
-> **Scope note:** Unlike `tsc`, the `flow` binary itself is a typechecker only: it doesn't emit JavaScript. Compiling Flow syntax to runtime JS is handled by separate [build tools](./getting-started.md#toc-installation). TypeScript bundles both into one tool. *TypeScript claims below verified against version 6.0.3 with `strict` enabled*.
+> **Scope note:** Unlike `tsc`, the `flow` binary itself is a typechecker only: it doesn't emit JavaScript. Compiling Flow syntax to runtime JS is handled by separate [build tools](./getting-started.md#toc-installation). TypeScript bundles both into one tool. *The TypeScript examples were checked with TypeScript 7.1.2 in `strict` mode.* Unless otherwise noted, the Flow examples and rules apply to ordinary Flow-checked JavaScript (`.js`) files with default settings.
 
 ## Concepts that transfer cleanly from TypeScript {#toc-transfer-cleanly}
 
-The features below are close enough in syntax and semantics that you can reuse your TypeScript intuition more or less directly.
+Much of the TypeScript syntax you use every day also works in Flow:
 
-- [Conditional types](./types/conditional.md) with `infer`, including the `infer T extends Bound` constraint form.
-- [Mapped types](./types/mapped-types.md) including optionality removal `-?`.
-- [Type guards](./types/type-guards.md) of the form `param is T` (with additional validations), including inferred type predicates.
-- [Assertion functions](./types/assertion-functions.md) of the form `asserts param is T` or `asserts param` (with additional validations).
-- [`T[K]`](./types/indexed-access.md) indexed access types.
-- [`keyof T`](./types/utilities.md) operator.
-- [`as const`](./types/const-expression.md) assertions.
-- [`const` type parameters](./types/const-expression.md#const-type-parameters) - `function f<const T>(x: T): T`.
-- [`unknown`](./types/unknown.md) top type.
-- [Generic bounds](./types/generics.md#toc-adding-types-to-generics) with `<T extends Bound>`.
-- [All-defaulted generic type arguments](#toc-generic-default-omission) can be omitted.
-- [Utility types](./types/utilities.md): `Readonly`, `ReadonlyArray`, `ReadonlyMap`, `ReadonlySet`, `Pick`, `Omit`, `Record`, `Partial`, `Required`, `Exclude`, `Extract`, `NonNullable`, `Parameters`, `ReturnType`, `NoInfer`, `Awaited`, `ThisParameterType`, `OmitThisParameter`, `ConstructorParameters`, `InstanceType`, `Uppercase`, `Lowercase`, `Capitalize`, `Uncapitalize`.
-- [Type-only imports and exports](./types/modules.md#toc-importing-and-exporting-types) - `import type` and `export type`.
-- [Function-overload encoding via intersection](./types/intersections.md#toc-intersection-of-function-types) - `((x: number) => string) & ((x: string) => number)` resolves the per-call return type by argument type in both languages.
-- [Ambient declaration forms](./libdefs/creation.md) like `declare const`, `declare let`, `declare class`, and `declare function`.
+- **Generics and inference.** Use [bounds](./types/generics.md#toc-adding-types-to-generics) like `<T extends Bound>`, [`const` type parameters](./types/const-expression.md#const-type-parameters) like `function f<const T>(x: T): T { return x; }`, and `unknown` as the [top type](./types/unknown.md). <span id="toc-generic-default-omission">When [all parameters have defaults](./types/generics.md#toc-adding-defaults-to-parameterized-generics), as in `type Foo<T = string> = {x: T}`, both languages let you write `Foo` for `Foo<string>`; only Flow also accepts `Foo<>`.</span>
+- **Working with keys.** Use [`keyof T`](./types/utilities.md#toc-keys), [indexed access](./types/indexed-access.md) (`T[K]`), and [`unique symbol`](./types/primitives.md#toc-unique-symbols) for [symbol keys](./types/objects.md#toc-symbol-keyed-properties).
+- **Mapped types.** [Remap keys with `as`](./types/mapped-types.md#toc-key-remapping): `{[K in 'id' | 'name' as Uppercase<K>]: string}` produces properties `ID` and `NAME`. [Property modifiers](./types/mapped-types.md#toc-property-modifiers) include `-?`, `+readonly`, and `-readonly`.
+- **Transforming types.** [Conditional types](./types/conditional.md) support `infer`, including `infer T extends Bound`. [Template literal types](./types/template-literal-types.md) let you build and match string patterns: `` `on${'Click' | 'Focus'}` `` produces `'onClick' | 'onFocus'`.
+- **Checking expressions.** Use [`as const`](./types/const-expression.md) to preserve literal types and [`satisfies`](./types/casting.md#toc-satisfies) to check a value against a type while keeping its inferred type. The rules for [`as` casts](#toc-as-casts) differ.
+- **Narrowing.** Flow supports [type guards](./types/type-guards.md) (`x is T`), inferred type predicates, and [assertion functions](./types/assertion-functions.md) (`asserts x is T` or `asserts x`). Flow also [checks their implementations](#toc-type-guard-validation).
+- **Classes and interfaces.** You can declare [abstract classes and members](./types/classes.md#toc-abstract-classes) and mark [overrides](./types/classes.md#toc-override) with `override`. The syntax for [optional class fields](./types/classes.md#toc-class-fields-properties) (`name?: string`) and [optional interface methods](./types/interfaces.md#toc-interface-methods) (`close?(): void`) is the same in both languages.
+- **Constructor types.** Use [`new (name: string) => User`](./types/functions.md#toc-constructor-types) for a constructor you can call with `new`. Use `abstract new (name: string) => User` to accept abstract classes too, without allowing construction through that type.
+- **Modules and declarations.** Use [`import type` and `export type`](./types/modules.md#toc-importing-and-exporting-types), [inline import types](./types/modules.md#toc-inline-import-types) like `import('./m').Options` and `typeof import('./m').create`, and [ambient declarations](./libdefs/creation.md) like `declare const`, `declare let`, `declare class`, and `declare function`.
+- **Overloads.** An [intersection of function types](./types/intersections.md#toc-intersection-of-function-types) like `((x: number) => string) & ((x: string) => number)` gives each call a return type based on its argument.
+- **[Utility types](./types/utilities.md).** Familiar names include `Readonly`, `ReadonlyArray`, `ReadonlyMap`, `ReadonlySet`, `Pick`, `Omit`, `Record`, `Partial`, `Required`, `Exclude`, `Extract`, `NonNullable`, `Parameters`, `ReturnType`, `NoInfer`, `Awaited`, `ThisParameterType`, `OmitThisParameter`, `ConstructorParameters`, `InstanceType`, `Uppercase`, `Lowercase`, `Capitalize`, and `Uncapitalize`.
 
-Two more syntax forms match TypeScript directly even though the underlying semantics diverge - see [Variance](#toc-variance).
-
-- [Array](#toc-variance-arrays) shorthand `T[]` (in addition to `Array<T>`).
-- [Variance keywords](#toc-variance-keywords): `readonly` on properties and `in` / `out` on type parameters.
-
-### All-defaulted generic type arguments can be omitted {#toc-generic-default-omission}
-
-Like TypeScript, Flow lets you omit a generic type's argument list when every type parameter has a default. The bare `Foo` form applies the defaults just like `Foo<>` does. If any type parameter lacks a default, you still need to supply the required arguments.
-
-```js flow-check
-type Foo<T = string> = {x: T};
-type A = Foo;   // OK - uses the default `T = string`
-type B = Foo<>; // OK - equivalent explicit form
-
-const a: A = {x: "hello"};
-const b: B = a;
-```
+Both languages let you write `T[]` or `Array<T>` for a mutable array, `readonly` on properties, and `in` / `out` on type parameters. The [variance rules](#toc-variance) differ.
 
 ## Shared concepts, different rules {#toc-shared-concepts-different-rules}
 
@@ -101,16 +81,16 @@ How Flow types objects, classes, and interfaces: the exact-by-default object rul
 | Surface | TypeScript | Flow |
 |---|---|---|
 | [Object exactness](#toc-object-exactness) | `{x: number}` allows extra properties except for fresh object-literal excess-property checks. | `{x: number}` is exact by default; use `{x: number, ...}` when extra properties are allowed. |
-| [Class / interface / object subtyping](#toc-classes-nominal) | Classes, interfaces, and object types are mostly interchangeable by structure. | Classes are nominal; object types accept only themselves; interfaces can accept all three |
-| [`implements` / `extends` clauses](#toc-implements-extends-rhs) | Can target object-shaped utility types like `Pick<T, K>` or `Omit<T, K>`. | Must name an interface or class, not an object type alias. |
+| [Class / interface / object subtyping](#toc-classes-nominal) | Classes, interfaces, and object types are mostly interchangeable by structure. | Classes are nominal. Object types describe plain objects. Interfaces can describe both plain objects and class instances. |
+| [`implements` / `extends` clauses](#toc-implements-extends-rhs) | Can target object types with statically known members, including many uses of `Pick` or `Omit`. | A class implements an interface. An interface can extend an interface or a class. |
 | [Primitives vs. interfaces](#toc-primitives-interfaces) | Primitives satisfy object/interface shapes that exist on the boxed prototype. | Primitives are not subtypes of object types or interfaces. |
-| [Object combination](#toc-type-spread) | Intersections are the standard way to combine object types. | Use object type spread (`{...A, ...B}`); intersections, while supported for inexact objects, don't work for exact objects. |
+| [Object combination](#toc-type-spread) | Intersections are a common way to combine object types. | Use `{...A, ...B}` to combine properties. An intersection must satisfy both types, including their exactness constraints. |
 | [`this` bindings](#toc-method-extraction) | An implicit method receiver is lost when the method is extracted. | Extracted class, interface, and `this`-using object-literal methods retain their receiver requirement. |
-| [Tuple spread after an optional element](#toc-tuple-spread-optional) | Allowed; the resulting tuple type doesn't match the runtime layout when the optional element is absent. | Rejected when the source tuple's arity isn't statically fixed. |
+| [Spreading a tuple with optional elements](#toc-tuple-spread-optional) | Can accept a fixed tuple type even when later elements may shift. | Allows the spread but rejects a fixed tuple type that assumes the optional elements are present. |
 
 #### Object exactness {#toc-object-exactness}
 
-In Flow, object types are *exact by default*: `{x: number}` admits exactly the property `x` and no others. To allow additional properties, write the inexact form with a trailing `...`: `{x: number, ...}`. In TypeScript, object types are open at the type-system level - `{x: number}` allows additional properties, and the rule that catches extras is the *excess-property check*, which fires only on direct object-literal assignment.
+In Flow, object types are *exact by default*: `{x: number}` admits exactly the property `x` and no others. To allow additional properties, write the inexact form with a trailing `...`: `{x: number, ...}`. In TypeScript, `{x: number}` allows additional properties. TypeScript's *excess-property check* catches extras on fresh object literals, for example in assignments and function arguments.
 
 That distinction matters because it explains why TypeScript code can look like it agrees with Flow's exactness when it doesn't: `const o: {x: number} = {x: 1, y: 2}` errors in TS too, but only because the literal is inlined. Indirect cases (assigning the literal to a variable first, passing it through a function, or other paths where the literal's "fresh" status is lost) type-check in TS and would not be exactness violations there. Flow's exactness applies uniformly regardless of binding shape, and shows up in two TS-shaped patterns below.
 
@@ -216,7 +196,7 @@ const widened: WithUnixTime = baseInexact;    // ERROR
 
 TypeScript types classes structurally: `interface`, `type`, and class instances are largely interchangeable as long as the shapes match. In Flow, an *object type* describes a plain object (specifically the shape produced by an object literal `{...}`), while an [*interface*](./types/interfaces.md) describes a contract that any plain object, class instance, or interface-typed value can satisfy. From those definitions, combined with Flow's [nominal typing](./lang/nominal-structural.md) for classes (two distinct classes with the same members are not interchangeable), the one-way subtyping rules follow directly:
 
-- An object literal flows into an object type or an interface - its shape and kind are both fully known at the point of construction.
+- An object literal can satisfy an object type or an interface. If a method needs a receiver, use an interface or declare an [explicit `this` parameter](#toc-method-extraction) on the object type's method.
 - A class instance flows into an interface (the contract makes no claim about what backs it) but **not** into an object type (object types describe object literals, not instances).
 - An interface-typed value flows into another interface but **not** into an object type - it could be backed by a class instance, and the object type wouldn't accept that backing value.
 
@@ -254,14 +234,14 @@ A further consequence of the kind distinction concerns `this`: methods on plain 
 
 One more note: TypeScript's structural treatment of classes is *almost* total: `const c: C = {x: 1}` type-checks in TS even though `c` is annotated as a class instance. TS has a handful of nominal carve-outs on top of the structural default: ECMAScript `#private` fields, the `private` / `protected` access modifiers (both of which block assignability across distinct declarations), and `unique symbol` - but they're exceptions to an otherwise structural model. Classes are nominal in Flow by default; you don't need an additional marker to make distinct classes incompatible. This is why Flow's class/object error is a frequent surprise for TS users.
 
-#### `implements` and `extends` clauses must name an interface or class {#toc-implements-extends-rhs}
+#### What can a class implement or an interface extend? {#toc-implements-extends-rhs}
 
-The right-hand side of an `implements` or `extends` clause has stricter shape rules in Flow than in TypeScript. TypeScript lets you write `class C implements Omit<HTMLAttrs, "k">` or `interface I extends Pick<Y, K>` - any object type works. Flow rejects object types in those clauses with their own diagnostics:
+In Flow, `class C implements I` requires an interface, while `interface I extends Base` accepts an interface or a class. Neither clause accepts a plain object type alias. TypeScript also allows object types with statically known members, such as `Omit<HTMLAttrs, 'key'>` or `Pick<User, 'name'>`.
 
 - `class C implements ObjType` errors with `[cannot-implement]` "Cannot implement `ObjType` because it is not an interface."
 - `interface I extends ObjType` errors with `[incompatible-use]` "Cannot extend `ObjType` ... because `ObjType` is not inheritable."
 
-The standard Flow rewrite is to introduce an interface (`interface I { a: number; b: string }` then `class C implements I`) or to inline the members directly. Mapped/utility types applied to interfaces work in Flow but the result is an object type, which is exactly what these clauses won't accept - so the rewrite needs to land at an interface, not at an object-typed alias.
+If a utility such as `Pick` produces an object type, declare an [interface](./types/interfaces.md#toc-extending-interfaces) with the members you need instead.
 
 ```js flow-check
 // Flow:
@@ -310,9 +290,9 @@ The Flow rewrite is at the call site: if a one-element list was intended, wrap t
 
 #### Object spread typing {#toc-type-spread}
 
-Flow lifts `{...A, b: T}` to the type level: `type C = {...A, b: T}` is a real type annotation that combines `A`'s properties with `b: T`. TypeScript has no type-level spread; it uses intersection (`type C = A & {b: T}`) instead.
+TypeScript often uses `A & B` to combine object types. An intersection requires a value to satisfy **both** types. In Flow, `{x: number} & {y: string}` is [impossible](./types/intersections.md#toc-impossible-intersection-types): each [exact object type](./types/objects.md#exact-and-inexact-object-types) forbids the property the other requires. Exact types with compatible constraints can still intersect, for example `{readonly x: number} & {readonly x: 1}`.
 
-This isn't a stylistic choice: it falls out of [exact object types](./types/objects.md#exact-and-inexact-object-types). Because Flow's exact object types forbid unlisted properties, intersecting two exact object types produces an *impossible* type: a value would have to be exactly `A` *and* exactly `B` simultaneously, which is impossible to satisfy as soon as `A` and `B` differ at all (see [impossible intersection types](./types/intersections.md#toc-impossible-intersection-types)). So Flow needs a different operation to combine exact object types. Type-level spread (`{...A, ...B}`) is that operation, and it mirrors the runtime semantics of value-level spread: later keys overwrite earlier ones, and spreading an inexact type requires the result to also be marked inexact (with the spread before any named properties); otherwise Flow rejects the spread, since unknown properties from the source can't be soundly admitted into an exact target.
+To combine properties, use [object type spread](./types/objects.md#object-type-spread). Unlike an intersection, a spread lets a later required property replace an earlier one with the same name. TypeScript has no type-level spread.
 
 ```js flow-check
 // Flow:
@@ -321,7 +301,7 @@ type C = {...A, z: boolean};
 const c: C = {x: 1, y: "hi", z: true};
 ```
 
-Like TypeScript, Flow types a value-level spread of an interface with all of the interface's members. The result is inexact, as for a spread of an inexact object type, so properties written before the spread can't be relied on:
+A **type spread** copies the declared properties of an inexact object type or interface. You can list other properties before the spread, and the result can be exact. A **value spread** copies properties at runtime. An inexact source may have extra properties that overwrite earlier ones, so Flow checks for that possibility and the result is inexact.
 
 ```js flow-check
 // Flow:
@@ -329,6 +309,8 @@ interface Counter {
   count: number;
   incr(): number;
 }
+type Labeled = {label: string, ...Counter}; // OK: type spread
+
 declare const c: Counter;
 const o = {...c, count: 0}; // OK
 o.count as number; // OK
@@ -342,6 +324,7 @@ Flow's `this`-related rules head off the same runtime crash: a method body runni
 |   | `this` usage | Method extraction |
 |---|---|---|
 | **Class instance methods** | Allowed | Allowed; receiver requirement retained |
+| **Interface methods** | Implicit receiver | Allowed; receiver requirement retained |
 | **Class static methods** | Allowed | Allowed; receiver retained only when the method uses `this` or declares it explicitly |
 | **Object-literal methods** | Allowed (`super` banned) | Allowed; receiver retained only when the method uses `this` or declares it explicitly |
 
@@ -374,7 +357,7 @@ const counter = new Counter();
 const tick = counter.incr; // OK: `tick` retains its receiver requirement
 tick(); // ERROR: the required receiver is missing
 const tickFixed = () =>
-  counter.incr(); // OK - arrow captures `this`
+  counter.incr(); // OK - calls the method on `counter`
 tickFixed(); // OK
 ```
 
@@ -407,7 +390,7 @@ const counter = {
 counter.incr(); // OK
 const tick = counter.incr; // OK: `tick` retains its receiver requirement
 tick(); // ERROR: the required receiver is missing
-const tickFixed = () => counter.incr(); // OK - arrow captures `this`
+const tickFixed = () => counter.incr(); // OK - calls the method on `counter`
 tickFixed(); // OK
 ```
 
@@ -425,11 +408,11 @@ const tick = counter.incr; // Extraction allowed: no `this` in the function
 tick(); // OK
 ```
 
-Method-shorthand on plain object *types* (`{m(x: number): number}`) carries no `this` context to lose, so extraction is fine there; an object literal whose method references `this` therefore satisfies an `interface` rather than a plain object type. Note that `super` inside object-literal methods remains disallowed with `[object-this-reference]`.
+Method shorthand on a plain object *type* (`{m(x: number): number}`) does not require a receiver unless you declare a `this` parameter. If an object-literal method uses `this`, use an [interface](./types/interfaces.md#toc-interface-methods) or give the method a compatible explicit `this` parameter in the object type. `super` inside object-literal methods remains disallowed with `[object-this-reference]`.
 
-#### Tuple spread after an optional element is banned {#toc-tuple-spread-optional}
+#### Spreading a tuple with optional elements {#toc-tuple-spread-optional}
 
-Spreading a tuple type with optional elements into another tuple is allowed in TypeScript but produces an inaccurate tuple type: if the optional element is absent at runtime, the trailing positions shift left and the slots TS computed don't match the runtime layout.
+When you spread a tuple with optional elements into an array literal, later elements can shift to the left. TypeScript accepts the fixed-length tuple annotation below even though the middle name can be absent:
 
 ```ts
 // TypeScript:
@@ -442,7 +425,7 @@ const fullName: [
 fullName[2].toUpperCase(); // Runtime crash! `fullName[2]` is undefined, not "Lovelace"
 ```
 
-The TS type is statically known (`fullName` is annotated as `[string, string | undefined, string]` and that annotation is accepted), but it is unsound: when `middle` is empty at runtime, the value at position `1` is `"Lovelace"` (shifted) and position `2` is absent, so the tuple TS computed does not match the runtime layout. Flow rejects the spread with `[invalid-tuple-arity]` ("array literal has an unknown number of elements") because the source tuple's arity is not statically fixed, so no sound static tuple shape can be produced for the result:
+When `middle` is empty, `"Lovelace"` is at index `1` and there is no index `2`. Flow allows the spread but rejects the three-element tuple annotation with `[invalid-tuple-arity]`:
 
 ```js flow-check
 // Flow:
@@ -454,7 +437,7 @@ const fullName: [
 ] = ["Ada", ...middle, "Lovelace"]; // ERROR
 ```
 
-The Flow rewrite is to branch explicitly on whether the optional element is present and assemble each shape on its own arm.
+If the positions do not matter, use an [array type](./types/tuples.md#tuple-spread) such as `ReadonlyArray<string | undefined>`. If you need a precise tuple, branch on whether the optional element is present and construct each shape separately.
 
 ### Variance {#toc-variance}
 
@@ -831,9 +814,9 @@ if (isUser(data)) {
 }
 ```
 
-Flow validates the body of a type-guard function in **both directions**. Each direction surfaces with its own diagnostic.
+Flow checks both what a type guard proves when it returns `true` and what it rules out when it returns `false`. A failed check can produce `[incompatible-type-guard]` alongside other errors that explain why the types are incompatible.
 
-**• Positive direction (`[incompatible-type-guard]`).** At every `return` expression, the type of the refined parameter must be a subtype of the guard type. So the equivalent of the TypeScript example above is rejected:
+**• Positive direction.** At every `return` expression, the type of the refined parameter must be a subtype of the guard type. So the equivalent of the TypeScript example above is rejected:
 
 ```js flow-check
 // Flow:
@@ -843,7 +826,7 @@ function isUser(x: unknown): x is User {
 }
 ```
 
-**• Negative direction (`[incompatible-type-guard]`).** When the predicate returns `false`, the negation must completely refine away the guard type from the parameter - otherwise a caller could see a value that *should* have been excluded. A predicate typed as `x is A` that actually checks `x instanceof B` (a strict subtype) is rejected for this reason:
+**• Negative direction.** When the predicate returns `false`, the negation must completely refine away the guard type from the parameter - otherwise a caller could see a value that *should* have been excluded. A predicate typed as `x is A` that actually checks `x instanceof B` (a strict subtype) is rejected for this reason:
 
 ```js flow-check
 // Flow:
@@ -921,21 +904,20 @@ function propertyCaseFixed(obj: {
 
 #### Annotations are required at module boundaries {#toc-annotations-boundaries}
 
-Flow [requires annotations](./lang/annotation-requirement.md) on function parameters, exports, and other key boundaries, and reports `[signature-verification-failure]` if a module's exports cannot be typed from annotations alone. If you're used to leaving exports unannotated and letting the typechecker infer them across modules, that will not work in Flow: the annotations have to be there. TypeScript offers an opt-in equivalent (`--isolatedDeclarations`, TS 5.5+), but it's not part of `strict` and is off by default.
+Flow needs to build a [type signature for each module](./lang/annotation-requirement.md#toc-module-exports) without checking function bodies. This lets Flow check dependent modules in parallel. A simple initializer can supply the type of an exported constant, but an exported function that returns a value generally needs an explicit return type. If Flow cannot determine an export's type, it reports `[signature-verification-failure]`.
 
-This is a deliberate design choice that enables Flow to scale to repositories with millions of files. Because each module's exports are fully described by its annotations, Flow can extract a "typed interface" for the module without analyzing the module body, then typecheck every other module against that interface in parallel.
+TypeScript normally infers return types from function bodies, even for exported functions. Its `--isolatedDeclarations` option imposes similar annotation requirements, but `strict` does not enable it.
 
-See the [annotation requirement docs](./lang/annotation-requirement.md) and the [Module Exports](./lang/annotation-requirement.md#toc-module-exports) subsection for full mechanics.
-
-```js
+```js flow-check
 // Flow:
-// ERROR: return type inferred, not annotated.
-export function getUser(id: string) { // [signature-verification-failure]
+export const name = 'Alice'; // OK: inferred from the initializer
+
+export function getUser(id: string) { // ERROR: missing return type
   return {id, name: 'Alice', age: 30};
 }
 
 // OK - annotate the return so the module's typed interface is self-contained.
-export function getUser(id: string): {
+export function getTypedUser(id: string): {
   id: string,
   name: string,
   age: number,
@@ -1422,7 +1404,7 @@ declare const n: ?number;
 if (isPositive(n)) {
   n as number; // OK: refined to number
 } else {
-  n as ?number; // OK: stays ?number (not narrowed to null | undefined)
+  n as null | undefined; // ERROR: `n` could still be a number such as 0
 }
 ```
 
@@ -1450,9 +1432,12 @@ if (isPositive(n)) {
 
 ### `import typeof` {#toc-import-typeof}
 
-Both Flow and TypeScript support `import type` for importing a type export. Flow also supports `import typeof`, which imports the type of a value export so you can use it in a type annotation.
+Flow's `import typeof {create} from './m'` binds `create` directly as the type of the exported value. Both Flow and TypeScript let you refer to that same type in two other ways:
 
-TypeScript's nearest equivalent for `import typeof` is `typeof import('./m')`, but the binding shape differs: TypeScript produces the namespace shape and is usually combined with indexed access (`typeof import('./m')['Foo']`), while `import typeof Foo from './m'` binds a single value's type as a top-level type binding.
+- Write [`typeof import('./m').create`](./types/modules.md#toc-inline-imported-values) inline. Use `.default` for a default export.
+- Write `import type {create} from './m'` and use `typeof create` in a type annotation.
+
+None of these forms imports a value at runtime.
 
 The example below uses both forms: `import type {Node}` pulls in a type export directly as a type annotation, while `import typeof {useState}` pulls in the type of a value export. A generic value's type stays parameterizable through `import typeof` - you can write `useState<number>` against the imported type, instantiating the imported function type to its `number` specialization, so the hook parameter is callable as a `number`-typed `useState`.
 
@@ -1499,9 +1484,7 @@ type Pulled = Opt?.['foo']; // number | undefined
 
 Setting `relay_integration=true` in `[options]` makes Flow natively understand `graphql` tagged template literals and infer their types from the Relay compiler's emitted artifacts, so users can omit explicit type parameters on `useFragment`, `usePreloadedQuery`, etc. Companion options: `relay_integration.esmodules` (resolve artifacts as ES module default exports rather than CommonJS) and `relay_integration.excludes` (per-directory opt-out). See the [docs for this option](./config/options.md#toc-relay-integration).
 
-TypeScript has no typechecker-level equivalent. TypeScript users either pass the generated type explicitly (`useFragment<MyFragment$key>(...)`), use a TypeScript *language service plugin* for editor hints (not typechecking), or use document-node patterns like `graphql-typed-document-node` / `gql.tada` that require explicit imports of generated types.
-
-With `relay_integration=true`, Flow reads the Relay compiler's emitted artifact for `MyFragment` and infers the key and result types from the `graphql` tag - no type parameter, no generated-type import:
+In this example both languages have a typed fragment key, `userRef`. Flow also knows which fragment the `graphql` tag refers to, so it can check that `userRef` is a key for **that fragment**.
 
 ```js
 // Flow:
@@ -1509,6 +1492,9 @@ import {
   graphql,
   useFragment,
 } from 'react-relay';
+import type {
+  MyFragment$key,
+} from './__generated__/MyFragment.graphql';
 declare const userRef: MyFragment$key;
 
 const data = useFragment(
@@ -1517,7 +1503,7 @@ const data = useFragment(
 );
 ```
 
-TypeScript requires the explicit type parameter and a generated-type import:
+TypeScript doesn't associate the contents of the `graphql` tag with the generated artifact. With the `react-relay` typings, `useFragment` can still infer its type argument from `userRef`. You don't have to write `useFragment<MyFragment$key>` explicitly:
 
 ```ts
 // TypeScript:
@@ -1530,7 +1516,7 @@ import type {
 } from './__generated__/MyFragment.graphql';
 declare const userRef: MyFragment$key;
 
-const data = useFragment<MyFragment$key>(
+const data = useFragment(
   graphql`fragment MyFragment on User { name }`,
   userRef,
 );
@@ -1548,18 +1534,18 @@ Flow reports a type error for these forms. It still supports declaration interop
 
 ### TS-only syntactic forms {#toc-ts-only-syntax}
 
-A handful of TS surface-syntax forms have no Flow spelling, but the *concept* is available in Flow under a different name. Flow rejects the TS form at parse/type-check time with a diagnostic that points at the Flow rewrite directly.
+These TypeScript forms have different spellings in ordinary Flow source:
 
 - **Angle-bracket type assertion** - TS `<T>x` → Flow `x as T`.
 - **Optional unlabeled tuple elements** - TS `[number, string?]` → Flow `[a: number, b?: string]`. Flow requires the labeled variant for optional elements.
 - **`readonly` type operator on tuples** - TS `readonly [T, S]` → Flow `Readonly<[T, S]>`.
 - **`readonly` type operator on array shorthand** - TS `readonly T[]` → Flow `ReadonlyArray<T>`.
 
-Note that `readonly` as a *property modifier* (`{readonly x: T}`) and on type parameters (`out T`) works the same way in both languages - see [Variance keywords](#toc-variance-keywords). The two `readonly` forms above are uses of `readonly` as a *type operator* (a prefix on a structural type), which is a TS-only spelling: Flow uses the wrapper utility instead.
+Both languages use `readonly` on properties and `in` / `out` on type parameters. The [assignability rules](#toc-variance) differ. The `readonly` in `readonly T[]` or `readonly [T, S]` is a type operator, not a property modifier.
 
 ### Decorators {#toc-decorators}
 
-Flow parses decorator syntax but does not type-check it: the decorator's type is never applied to the underlying value, and the decoration is silently erased. TypeScript supports two incompatible modes: *TC39 decorators* (the default, with a context-object parameter) and *legacy decorators* (under `--experimentalDecorators`, with the old `(target, key)` signature).
+Flow parses decorator syntax but does not apply the decorator's type to the decorated value. Your build tools determine how decorators run. TypeScript supports two incompatible modes: *TC39 decorators* (the default, with a context-object parameter) and *legacy decorators* (under `--experimentalDecorators`, with the old `(target, key)` signature).
 
 ### TypeScript class syntax extensions {#toc-class-extensions}
 
@@ -1567,7 +1553,7 @@ TypeScript has several class-syntax extensions Flow has deliberately not adopted
 
 - **Parameter properties** (`constructor(public x: number)`) - a TS-only shorthand that emits runtime code: it auto-declares the field and assigns it from the constructor argument. Flow's diagnostic: "Flow does not support TypeScript parameter properties. To fix, declare the property in the class body and assign it in the constructor."
 
-- **`public` / `protected` / `private` access modifiers** - TS-checked access control. These are type-checker-only in TypeScript (the field is still publicly accessible at runtime), so dropping them is safe. Flow rejects all three; drop them (`public` / `protected` carry no runtime effect) or migrate `private foo` to `#foo`. The `#private` rewrite lands at a different runtime shape from the TS form: ECMAScript `#private` fields are nominally private at runtime, while TS `private` is erased.
+- **`public` / `protected` / `private` access modifiers** - Flow rejects these TypeScript modifiers. Omitting them preserves the JavaScript field but loses the access checks for `protected` and `private`. Use `#foo` if you want runtime privacy: unlike TypeScript's `private foo`, it creates a private field that cannot be accessed as `obj.foo`.
 
 - **`accessor` auto-accessors** (`class C { accessor x: T = init }`) - a TC39 proposal that desugars to a paired getter/setter backed by a private field. Flow does not parse the form. Write the getter and setter explicitly with a `#private` backing field, or use a plain field if no accessor wrapping is needed.
 
@@ -1652,7 +1638,7 @@ match (field) {
 
 ### User-side module augmentation {#toc-module-augmentation}
 
-No equivalent at the source level. TypeScript users routinely re-open third-party modules from source code via `declare module 'name' { ... }` to add types. Flow's `declare module` is only used inside *libdefs* under `flow-typed/`, not from arbitrary source files.
+TypeScript lets an external module augment another module with `declare module 'name' { ... }`. Flow understands this form in TypeScript modules, but you cannot reopen a module from an ordinary Flow `.js` file. In Flow [library definitions](./libdefs/creation.md#toc-declaration-merging), `declare module` describes a named module. Multiple declarations can contribute to its exports.
 
 ## Coming soon {#toc-coming-soon}
 
@@ -1700,17 +1686,15 @@ Flow has no `strict` options umbrella. Each of these flags defaults to `false` a
 
 ## Typing external code {#toc-declaration-mechanisms}
 
-TypeScript's `.d.ts` files cover two distinct concerns: typing third-party npm packages and typing first-party (or vendored) code that must remain plain JavaScript. Flow splits these into two mechanisms.
+TypeScript uses `.d.ts` files both for third-party packages and for JavaScript implementations that need separate types. When writing declarations in Flow, choose the form based on what you're describing:
 
 | TypeScript use case | Flow mechanism | Placement and resolution |
 |---|---|---|
-| Third-party package declarations, including `@types/*` packages and package-level `.d.ts` files. | [**Library definitions (libdefs)**](./libdefs/index.md). | Plain `.js` files in `flow-typed/` that usually name packages with `declare module 'pkg' { ... }`. |
+| Third-party package declarations, including `@types/*` packages and package-level `.d.ts` files. | [**Library definitions (libdefs)**](./libdefs/index.md). | Use `declare module 'pkg' { ... }` in `flow-typed/` or another [configured library path](./config/libs.md). |
 | A sibling declaration file next to a JavaScript implementation. | [**Declaration files**](./declarations/index.md). | Colocated `.js.flow` or `.json.flow` files (for example, `Misc.js.flow` next to `Misc.js`) that shadow the implementation file. |
-| Source-level module augmentation with `declare module 'pkg' { ... }` from arbitrary project files. | No source-level equivalent. | Flow's `declare module 'pkg' { ... }` form is for libdefs under `flow-typed/`, not for reopening modules from ordinary source files or colocated `.js.flow` declaration files. |
+| [Module augmentation](#toc-module-augmentation) with `declare module 'pkg' { ... }`. | No equivalent in ordinary Flow source. | Library declarations can merge, but a `.js` or sibling `.js.flow` file cannot reopen another module. |
 
 The two Flow mechanisms share much of TypeScript's ambient declaration syntax, but where you put the declarations matters. `declare class`, `declare function`, `declare const`, and related forms can describe ambient values in libdefs, declaration files, or inline declarations; `declare module 'name' { ... }` is the named-package form used by libdefs. Declaration files usually describe the colocated module's exports directly, for example with `declare export ...` or `declare module.exports`.
-
-See [User-side module augmentation](#toc-module-augmentation) for the declaration-file pattern TypeScript supports that Flow does not.
 
 ### Declaration merging is partially supported {#toc-declaration-merging}
 
@@ -1722,12 +1706,12 @@ What Flow merges:
 - `declare class` + `interface` - interface members fold into the class (either order).
 - `function` / `declare function` + `declare namespace` - the namespace's type members fold into the function (either order), accessible as `fn.T`.
 - `class` / `declare class` + `declare namespace` - the namespace's type members fold into the class (either order), accessible as `Cls.T`.
+- [Multiple `declare module` blocks](./libdefs/creation.md#toc-declaration-merging) for the same module in library definitions combine compatible exports. Functions can form overloads and interfaces can merge. Conflicting bindings and competing `declare module.exports` declarations can produce `[libdef-override]`.
 
 What Flow does *not* do:
 
-- *Runtime-merging*. Only the *type* members of a `declare namespace` reliably propagate to a sibling function or class; value members are not treated as runtime properties on the host. TS-style `function` + `namespace` value-side merging where the namespace contributes runtime members is not supported.
-- *Multi-block `declare module` merging.* Multiple `declare module 'name' { ... }` blocks for the same module do not union; the second is treated as an override of the first. A libdef for a given module should live in one place.
-- *User-side `declare module 'name' { ... }` source-level augmentation* (see [User-side module augmentation](#toc-module-augmentation)).
+- *Runtime merging.* `declare namespace` can describe properties of an existing value, but it doesn't add any properties at runtime. Flow has no [runtime `namespace` blocks](#toc-namespace-blocks).
+- *Module augmentation from ordinary Flow source* (see [User-side module augmentation](#toc-module-augmentation)).
 
 ### Generating declaration files {#toc-generating-declarations}
 

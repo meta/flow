@@ -26,7 +26,7 @@ const bar2: Serializable = new Bar(); // Works!
 ```
 
 :::info TypeScript comparison
-TypeScript types classes structurally, making interfaces and object types largely interchangeable. Flow diverges in three places: an [interface is not a subtype of an object type](../flow-vs-typescript.md#toc-classes-nominal) because interfaces may be backed by classes, which Flow types nominally; `implements` and `extends` [clauses must name an interface or class](../flow-vs-typescript.md#toc-implements-extends-rhs), not an arbitrary object type; and [primitives are not subtypes](../flow-vs-typescript.md#toc-primitives-interfaces) of interfaces or object types in Flow, while TS lets a `string` satisfy `{length: number}`.
+TypeScript types classes structurally, making interfaces and object types largely interchangeable. Flow diverges in three places: an [interface is not a subtype of an object type](../flow-vs-typescript.md#toc-classes-nominal) because interfaces may be backed by classes, which Flow types nominally; classes [implement interfaces, not classes or object types](../flow-vs-typescript.md#toc-implements-extends-rhs); and [primitives are not subtypes](../flow-vs-typescript.md#toc-primitives-interfaces) of interfaces or object types in Flow, while TS lets a `string` satisfy `{length: number}`.
 :::
 
 ## When to use this {#toc-when-to-use}
@@ -57,9 +57,9 @@ acceptsObj(o); // Works!
 acceptsObj(foo); // Error!
 ```
 
-The underlying reason is receiver safety: Flow preserves the receiver requirement of class instance and interface methods when they are extracted. Letting a class or interface value flow into an object type would erase that requirement, since object-type methods have no implicit receiver requirement unless they declare an explicit `this` parameter. Plain object-literal methods without `this` carry no receiver requirement, while object-literal methods that reference `this` retain their receiver requirement and satisfy an interface rather than a plain object type.
+The underlying reason is receiver safety: Flow preserves the receiver requirement of class instance and interface methods when they are extracted. Letting a class or interface value flow into an object type would erase that requirement, since object-type methods have no implicit receiver requirement unless they declare an explicit `this` parameter. Plain object-literal methods without `this` carry no receiver requirement. For methods that use `this`, use an interface or declare a compatible [explicit `this` parameter](./functions.md#this-parameter) in the object type.
 
-So three kinds of values relate to the two structural type shapes asymmetrically:
+The table assumes that the target type's methods have no explicit `this` parameter:
 
 | value                                       | assignable to object type | assignable to interface |
 | ------------------------------------------- | :-----------------------: | :---------------------: |
@@ -143,7 +143,9 @@ interface MyInterface {
 }
 ```
 
-Also like [class methods](./classes.md#toc-method-extraction), extracted interface methods retain their receiver requirement, so calling one without a compatible receiver is an error.
+To make a method optional, write `method?(value: string): number`. Check that it exists before calling it, or use `obj.method?.(value)`.
+
+Like [class instance methods](./classes.md#toc-method-extraction), extracted interface methods retain their receiver requirement, so calling one without a compatible receiver is an error.
 
 You can define [overloaded methods](./intersections.md#declaring-overloaded-functions) by declaring the same method name multiple times with different type signatures:
 
@@ -250,7 +252,7 @@ const d: Dog = {name: "Rex", breed: "Lab"};
 const a: Animal = d; // Works!
 ```
 
-The right-hand side of `extends` must name an interface or class — passing an object-type alias errors with `[incompatible-use]` ("not inheritable"). The same constraint applies to the `implements` clause on a class (`[cannot-implement]`). Mapped or utility types applied to interfaces produce object types, so they also won't work in either position. The rewrite is to introduce a named interface (or inline the members directly) instead.
+An interface cannot extend a plain object type alias (`[incompatible-use]`). A class can [implement](#toc-implementing-interfaces) an interface, but not a class or a plain object type (`[cannot-implement]`). If a utility such as `Pick` produces an object type, declare an interface with the members you need instead.
 
 ## Interface property variance (read-only and write-only) {#toc-interface-property-variance-read-only-and-write-only}
 

@@ -75,6 +75,23 @@ Found 1 error
 No errors!
 
 === block 10 ===
+Error ------------------------------------------------------------------------ -:4:22
+
+Cannot assign object literal to `two` because in property `x`: `2` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   -:4:22
+   4| const two: One = {x: 2}; // ERROR: x must be 1
+                           ^ [1]
+
+References:
+   -:2:48
+   2| type One = {readonly x: number} & {readonly x: 1};
+                                                     ^ [2]
+
+
+Found 1 error
+
+=== block 11 ===
 Error ------------------------------------------------------------------------- -:6:6
 
 Cannot call `func` with `3.14` bound to `value` because `3.14` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -104,7 +121,7 @@ References:
 
 Found 2 errors
 
-=== block 11 ===
+=== block 12 ===
 Error ------------------------------------------------------------------------ -:2:20
 
 Cannot normalize this intersection because property `a` is missing in exact object `{b: string}` [1]. [invalid-exact]

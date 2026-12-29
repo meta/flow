@@ -1,13 +1,13 @@
 ---
 title: Declaration Merging
 slug: /lang/declaration-merging
-description: "How Flow merges multiple declarations of the same name — interfaces, classes, and namespaces."
+description: "How Flow merges declarations of interfaces, classes, namespaces, and modules."
 ---
 
 Flow lets several declarations of the same name combine into one. Two interfaces with the same name union their members; a `declare class` and an `interface` fold together; a function or class can carry static members declared in a sibling namespace. Merging primarily shows up in [library definitions](../libdefs/creation.md), though some forms also work in regular source files.
 
 :::info TypeScript comparison
-Flow uses the same split-namespace model as TypeScript and supports merging in the cases needed to type declarations. Flow does *not* support TypeScript's runtime-merging (a `namespace` contributing runtime members to a sibling function), user-side `declare module 'name' { ... }` augmentation, or multi-block merging of `declare module` libdef definitions. See [Declaration merging is partially supported](../flow-vs-typescript.md#toc-declaration-merging) for the per-case comparison.
+Like TypeScript, Flow can merge multiple declarations of a module in library definitions. This is different from [augmenting a module](../flow-vs-typescript.md#toc-module-augmentation) from a source file or adding properties at runtime.
 :::
 
 ## The split-namespace model {#toc-split-namespace}
@@ -28,12 +28,12 @@ declare const y: A; // `A` resolves as a type (the interface)
 - **`declare class` + `interface`** — interface members fold into the class (either order).
 - **`function` / `declare function` + `declare namespace`** — the namespace's type members fold into the function and are accessible as `fn.T` (either order).
 - **`class` / `declare class` + `declare namespace`** — the namespace's type members fold into the class and are accessible as `Cls.T` (either order).
+- **Multiple `declare module` blocks** — in [library definitions](../libdefs/creation.md#toc-declaration-merging), blocks for the same module combine compatible exports. Each block keeps its own local scope.
 
 ## Not supported {#toc-not-supported}
 
-- **Runtime merging.** Only the *type* members of a `declare namespace` reliably propagate to its sibling function or class. Value members (e.g., `declare const helper: number` inside `declare namespace fn`) are not treated as runtime properties on the host.
-- **Multiple `declare module 'name' { ... }` blocks for the same module.** A second block is treated as an override of the first, not a union. A libdef for a given module should live in one place.
-- **User-side `declare module 'name' { ... }` from a source file.** The form is only valid at the top level of a library file (see [Declaring a module in the global namespace](../libdefs/creation.md#toc-declaring-a-module-globally) for the libdef-only pattern).
+- **Runtime merging.** A `declare namespace` describes an API; it doesn't create properties at runtime. Flow has no [runtime `namespace` blocks](../flow-vs-typescript.md#toc-namespace-blocks).
+- **Reopening a module from ordinary Flow source.** You cannot use `declare module 'name' { ... }` in a Flow `.js` file to augment a module. Put named module declarations in [library definitions](../libdefs/creation.md#toc-declaring-a-module-globally).
 
 ## See Also {#toc-see-also}
 

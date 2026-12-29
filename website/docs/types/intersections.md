@@ -30,12 +30,12 @@ func({length: 3}); // Error! Doesn't implement both interfaces
 ```
 
 :::info TypeScript comparison
-TypeScript routinely merges object types with intersection (`A & {b: T}`), while the Flow idiom is type-level spread (`{...A, b: T}`) instead. Flow object types are exact by default, and intersecting exact objects produces an [impossible type](#toc-impossible-intersection-types). Intersection on inexact objects (`{a: number, ...}`) is supported. Function-overload intersections used to express multiple call signatures match TypeScript directly. See [Object spread typing](../flow-vs-typescript.md#toc-type-spread) for the full comparison.
+TypeScript often uses `A & {b: T}` to add a property. In Flow, an exact `A` that does not list `b` forbids that property. Use [object type spread](../flow-vs-typescript.md#toc-type-spread) (`{...A, b: T}`) instead. Both languages support intersections of function types for overloads.
 :::
 
 ## When to use this {#toc-when-to-use}
 
-Use intersections to declare [overloaded functions](#toc-intersection-of-function-types) with multiple call signatures or to require that a value implements multiple [interfaces](./interfaces.md). To combine exact object types, use [object type spread](./objects.md#object-type-spread) instead — intersecting exact objects creates an [impossible type](#toc-impossible-intersection-types).
+Use intersections to declare [overloaded functions](#toc-intersection-of-function-types) with multiple call signatures or to require that a value implements multiple [interfaces](./interfaces.md). To combine properties from different exact object types, use [object type spread](./objects.md#object-type-spread) instead.
 
 ## Intersection type syntax {#toc-intersection-type-syntax}
 
@@ -207,13 +207,13 @@ const value: Both = {
 };
 ```
 
-**Note:** When it comes to objects, the order-specific way in which intersection
-types are implemented in Flow, may often seem counter-intuitive from a set theoretic
-point of view. In sets, the operands of intersection can change order arbitrarily
-(commutative property). For this reason, it is a better practice to define this
-kind of operation over object types using object type spread where the ordering
-semantics are better specified.
+The difference matters when properties overlap. In a spread, a later required property replaces an earlier one. In an intersection, the property must satisfy both constraints. This works even for exact objects when the constraints are compatible:
 
+```js flow-check
+type One = {readonly x: number} & {readonly x: 1};
+const one: One = {x: 1}; // OK
+const two: One = {x: 2}; // ERROR: x must be 1
+```
 
 ## Impossible intersection types {#toc-impossible-intersection-types}
 

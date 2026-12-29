@@ -179,6 +179,8 @@ class MyClass {
 }
 ```
 
+For an optional field, write `prop?: number`. Reading it gives `number | undefined`.
+
 Fields added outside of the class definition need to be annotated within the body
 of the class:
 
@@ -734,14 +736,14 @@ counter.increment.call(counter); // Works
 counter.increment.call(other); // ERROR: [invalid-this-arg]
 ```
 
-### `implements` and `extends` RHS must be an interface or class {#toc-cannot-implement}
+### What can a class implement or an interface extend? {#toc-cannot-implement}
 
-The right-hand side of `implements` (on a class) or `extends` (on an interface) must name an interface or class — passing an object-type alias errors:
+A class can implement an interface, but not another class. An interface can [extend an interface or a class](./interfaces.md#toc-extending-interfaces). Neither clause accepts a plain object type alias:
 
 - `class C implements ObjType` errors with `[cannot-implement]` ("…is not an interface").
 - `interface I extends ObjType` errors with `[incompatible-use]` ("…is not inheritable").
 
-Mapped or utility types applied to interfaces produce object types, which also won't be accepted in either clause. The fix is to introduce a named interface (or inline the members directly) instead.
+If a utility such as `Pick` produces an object type, declare an interface with the members you need instead.
 
 ## See Also {#toc-see-also}
 
