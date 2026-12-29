@@ -1438,6 +1438,9 @@ struct NameResolverState {
     /// produce the appropriate error message for self-references.
     in_param_default: bool,
     invalid_type_param_default_locs: FlowOrdSet<ALoc>,
+    /// Member assignment targets whose value `assign_member` does not record. A condition
+    /// that tests such an assignment does not refine its target either.
+    untracked_member_writes: FlowOrdSet<ALoc>,
     cyclic_type_param_locs: FlowOrdSet<ALoc>,
     recursive_type_param_locs: FlowOrdSet<ALoc>,
     /// The def locs of the type parameters of the innermost class.
@@ -1517,6 +1520,7 @@ impl NameResolverState {
             current_bindings: CACHED_BINDINGS.with(|c| c.clone()),
             in_param_default: false,
             invalid_type_param_default_locs: FlowOrdSet::new(),
+            untracked_member_writes: FlowOrdSet::new(),
             cyclic_type_param_locs: FlowOrdSet::new(),
             recursive_type_param_locs: FlowOrdSet::new(),
             class_type_params: FlowOrdSet::new(),
@@ -4855,7 +4859,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     );
                 }
             }
-            _ => {}
+            _ => {
+                self.env_state.untracked_member_writes.insert(lhs_loc);
+            }
         }
     }
 
@@ -7926,7 +7932,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     false
                 };
 
-                if should_not_refine {
+                if should_not_refine || self.env_state.untracked_member_writes.contains(&loc) {
                     return (applied, changeset, map);
                 }
 
@@ -8234,29 +8240,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 self.add_single_refinement(&key, refining_locs, env_api::RefinementKind::TruthyR);
             }
         }
-    }
-
-    fn assignment_refinement(
-        &mut self,
-        loc: ALoc,
-        assignment: &flow_parser::ast::expression::Assignment<ALoc, ALoc>,
-    ) -> Result<(), AbruptCompletion> {
-        use flow_parser::ast::pattern::Pattern;
-
-        self.assignment(&loc, assignment)?;
-        let (left, _) = ast_utils::unwrap_nonnull_lhs(&assignment.left);
-
-        match &*left {
-            Pattern::Identifier { loc: id_loc, inner } => {
-                let key =
-                    refinement_key::RefinementKey::of_name(inner.name.name.dupe(), id_loc.dupe());
-                let mut refining_locs = empty_refining_locs();
-                refining_locs.insert(loc);
-                self.add_single_refinement(&key, refining_locs, env_api::RefinementKind::TruthyR);
-            }
-            _ => {}
-        }
-        Ok(())
     }
 
     fn merge(
@@ -8954,7 +8937,10 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 refinement_key::RefinementKey::of_expression(right),
             ) {
                 (Some(lhs_key), Some(rhs_key))
-                    if strict && lhs_key.lookup.base != rhs_key.lookup.base =>
+                    if strict
+                        && lhs_key.lookup.base != rhs_key.lookup.base
+                        // `left` is refined after `right` runs, so `right` must not write.
+                        && !matches!(right.deref(), ExpressionInner::Assignment { .. }) =>
                 {
                     let reason =
                         flow_common::reason::VirtualReason::new(lhs_key.reason_desc(), loc.dupe());
@@ -9807,7 +9793,14 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 self.logical_refinement(inner.operator, &inner.left, &inner.right)?;
             }
             ExpressionInner::Assignment { inner, loc, .. } => {
-                self.assignment_refinement(loc.dupe(), inner)?;
+                self.assignment(loc, inner)?;
+                let mut refining_locs = empty_refining_locs();
+                refining_locs.insert(loc.dupe());
+                self.add_refinement_to_expr(
+                    expression,
+                    refining_locs,
+                    env_api::RefinementKind::TruthyR,
+                );
             }
             ExpressionInner::Binary { inner, loc, .. } => {
                 self.binary_refinement(loc.dupe(), inner)?;

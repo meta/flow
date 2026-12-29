@@ -1,0 +1,206 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:21:5
+
+Cannot cast `x` to `number` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:21:5
+   21|     x as number; // error
+           ^
+
+References:
+   test.js:1:26
+    1| declare var maybeNumber: ?number;
+                                ^^^^^^^ [1]
+   test.js:21:10
+   21|     x as number; // error
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:21:5
+
+Cannot cast `x` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:21:5
+   21|     x as number; // error
+           ^
+
+References:
+   test.js:1:26
+    1| declare var maybeNumber: ?number;
+                                ^^^^^^^ [1]
+   test.js:21:10
+   21|     x as number; // error
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:37:5
+
+Cannot cast `x` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:37:5
+   37|     x as number; // error
+           ^
+
+References:
+   test.js:1:26
+    1| declare var maybeNumber: ?number;
+                                ^^^^^^^ [1]
+   test.js:37:10
+   37|     x as number; // error
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:86:5
+
+Cannot cast `x` to `number` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:86:5
+   86|     x as number; // error
+           ^
+
+References:
+   test.js:1:26
+    1| declare var maybeNumber: ?number;
+                                ^^^^^^^ [1]
+   test.js:86:10
+   86|     x as number; // error
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:86:5
+
+Cannot cast `x` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:86:5
+   86|     x as number; // error
+           ^
+
+References:
+   test.js:1:26
+    1| declare var maybeNumber: ?number;
+                                ^^^^^^^ [1]
+   test.js:86:10
+   86|     x as number; // error
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:94:5
+
+Cannot cast `x` to `number` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:94:5
+   94|     x as number; // error
+           ^
+
+References:
+   test.js:1:26
+    1| declare var maybeNumber: ?number;
+                                ^^^^^^^ [1]
+   test.js:94:10
+   94|     x as number; // error
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:94:5
+
+Cannot cast `x` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:94:5
+   94|     x as number; // error
+           ^
+
+References:
+   test.js:1:26
+    1| declare var maybeNumber: ?number;
+                                ^^^^^^^ [1]
+   test.js:94:10
+   94|     x as number; // error
+                ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:113:5
+
+Cannot cast `o[k]` to `number` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:113:5
+   113|     o[k] as number; // error
+            ^^^^
+
+References:
+   test.js:110:41
+   110| function computedKey(o: {[key: string]: ?number}, n: ?number) {
+                                                ^^^^^^^ [1]
+   test.js:113:13
+   113|     o[k] as number; // error
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:113:5
+
+Cannot cast `o[k]` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:113:5
+   113|     o[k] as number; // error
+            ^^^^
+
+References:
+   test.js:110:41
+   110| function computedKey(o: {[key: string]: ?number}, n: ?number) {
+                                                ^^^^^^^ [1]
+   test.js:113:13
+   113|     o[k] as number; // error
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:126:5
+
+Cannot cast `o[k].p` to `number` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:126:5
+   126|     o[k].p as number; // error
+            ^^^^^^
+
+References:
+   test.js:123:57
+   123| function computedKeyChangedInRhs(o: {[key: string]: {p: ?number}}) {
+                                                                ^^^^^^^ [1]
+   test.js:126:15
+   126|     o[k].p as number; // error
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:126:5
+
+Cannot cast `o[k].p` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:126:5
+   126|     o[k].p as number; // error
+            ^^^^^^
+
+References:
+   test.js:123:57
+   123| function computedKeyChangedInRhs(o: {[key: string]: {p: ?number}}) {
+                                                                ^^^^^^^ [1]
+   test.js:126:15
+   126|     o[k].p as number; // error
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:138:5
+
+Cannot cast `x` to `"hi"` because `"bye"` [1] is incompatible with `"hi"` [2]. [incompatible-type]
+
+   test.js:138:5
+   138|     x as 'hi'; // error
+            ^
+
+References:
+   test.js:131:17
+   131|   let x: 'hi' | 'bye' = 'hi';
+                        ^^^^^ [1]
+   test.js:138:10
+   138|     x as 'hi'; // error
+                 ^^^^ [2]
+
+
+
+Found 12 errors

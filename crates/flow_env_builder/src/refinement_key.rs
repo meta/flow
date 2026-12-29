@@ -19,6 +19,8 @@ use flow_parser::ast::expression::Expression;
 use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::ast::expression::ExpressionOrSpread;
 use flow_parser::ast::expression::member;
+use flow_parser::ast::pattern::Pattern;
+use flow_parser::ast_utils;
 use flow_parser::loc_sig::LocSig;
 
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -192,6 +194,16 @@ impl<L: LocSig> RefinementKey<L> {
 
 impl<L: Dupe> RefinementKey<L> {
     pub fn of_expression<M: Dupe>(expr: &Expression<M, L>) -> Option<Self> {
+        // `(x = e)` evaluates to the new value of `x`.
+        if let ExpressionInner::Assignment { inner, .. } = expr.deref() {
+            return match &*ast_utils::unwrap_nonnull_lhs(&inner.left).0 {
+                Pattern::Identifier { loc, inner } => {
+                    Some(Self::of_name(inner.name.name.dupe(), loc.dupe()))
+                }
+                Pattern::Expression { inner, .. } => Self::of_expression(inner),
+                Pattern::Object { .. } | Pattern::Array { .. } => None,
+            };
+        }
         let loc = expr.loc().dupe();
         Lookup::of_expression(expr, true).map(|lookup| RefinementKey { loc, lookup })
     }
