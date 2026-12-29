@@ -14,11 +14,15 @@ use std::ops::Deref;
 use std::ops::DerefMut;
 
 use dupe::Dupe;
+use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::string_of_reason;
+use flow_data_structure_wrapper::list::FlowOcamlList;
 use flow_parser::loc_sig::LocSig;
 use flow_typing_context::Context;
+use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::CanonicalRendersForm;
@@ -58,6 +62,7 @@ use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
+use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeTKind;
 use flow_typing_type::type_::nominal;
@@ -78,11 +83,9 @@ use serde_json::json;
 /// before.
 pub struct TypeJsonCx<'a, 'cx> {
     cx: &'a mut Context<'cx>,
-    /// Keyed on the address of the `Rc<TypeInner>` allocation AND the remaining
-    /// depth. Depth belongs in the key because `type_to_json` truncates at
-    /// `depth < 0`: the same type serializes differently under different
-    /// budgets, so keying on the type alone would silently alter the output.
-    memo: RefCell<HashMap<(usize, i32), MemoEntry>>,
+    /// The same allocation prints differently at a different depth or when a
+    /// destructor in the subtree is already being evaluated on this path.
+    memo: RefCell<HashMap<TreeKey, MemoEntry>>,
     /// Holds a strong reference to every memoized type. Without it a temporary
     /// `Type` (`OpenT` resolution builds them) could be dropped and a later
     /// allocation reuse its address, serving a stale entry for another type.
@@ -96,7 +99,15 @@ pub struct TypeJsonCx<'a, 'cx> {
     next_def_id: Cell<u32>,
     /// `Some` prints the graph layout instead of trees.
     graph: Option<GraphState>,
+    /// With `--evaluate-type-destructors`, the destructors expanded on the way to this entry.
+    evaluating: Option<EvaluationPath>,
 }
+
+// A recursive spread can get a fresh evaluation id for every instantiation of
+// `P<Array<T>>`. Distinguish nested uses of the same generic destructor by the
+// operand site: in `P<P<X>>` the outer and inner applications are different.
+type EvaluationPath = FlowOcamlList<(ALoc, ALoc)>;
+type TreeKey = (usize, i32, Option<EvaluationPath>);
 
 /// The graph layout: one `$defs` entry per type value, numbered in order of first reference, with
 /// every type a value contains printed as `{"$ref": id}`.
@@ -107,7 +118,7 @@ struct GraphState {
     /// call, so without this one tvar could print as several entries.
     resolutions: HashMap<usize, Type>,
     /// Values that have an id but whose entry is not printed yet, in id order.
-    pending: VecDeque<(u32, Type)>,
+    pending: VecDeque<(u32, Type, Option<EvaluationPath>)>,
     entries: Vec<GraphEntry>,
     node_cap: usize,
     capped: bool,
@@ -167,7 +178,12 @@ impl<'a, 'cx> TypeJsonCx<'a, 'cx> {
             defs: RefCell::new(BTreeMap::new()),
             next_def_id: Cell::new(0),
             graph: None,
+            evaluating: None,
         }
+    }
+
+    pub fn evaluate_type_destructors(&mut self) {
+        self.evaluating = Some(FlowOcamlList::new());
     }
 
     /// The graph layout: callers print their roots with [`type_to_json`], which returns refs, and
@@ -190,7 +206,8 @@ impl<'a, 'cx> TypeJsonCx<'a, 'cx> {
     /// `node_cap` cut the table short. `roots` are the refs the caller printed, in the order it
     /// printed them.
     pub fn take_graph(&mut self, roots: &[u32]) -> (String, Vec<u32>, bool) {
-        while let Some((id, t)) = self.graph_state().pending.pop_front() {
+        while let Some((id, t, evaluating)) = self.graph_state().pending.pop_front() {
+            self.evaluating = evaluating;
             let entry = GraphEntry::of_json(graph_entry(self, &t));
             let graph = self.graph_state();
             // Ids are handed out in the order the values are queued, so each is the next index.
@@ -399,7 +416,11 @@ pub fn type_to_json<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, t: &Type) -> 
     }
     // `t.deref()` is the `Rc` payload, so this address identifies the
     // allocation; `keepalive` below stops it being recycled under us.
-    let key = (t.deref() as *const TypeInner as usize, depth);
+    let key = (
+        t.deref() as *const TypeInner as usize,
+        depth,
+        cx.evaluating.dupe(),
+    );
     let cached = match cx.memo.borrow().get(&key) {
         Some(MemoEntry::Inline(json)) => Some(json.clone()),
         Some(MemoEntry::Ref(id)) => Some(ref_json(*id)),
@@ -445,6 +466,7 @@ fn graph_ref<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, t: &Type) -> Json {
     // `t.deref()` is the `Rc` payload, so this address identifies the allocation; `keepalive` stops
     // it being recycled for another type while the dump runs.
     let key = t.deref() as *const TypeInner as usize;
+    let evaluating = cx.evaluating.dupe();
     let graph = cx.graph_state();
     if let Some(id) = graph.ids.get(&key) {
         return ref_json(*id);
@@ -455,7 +477,7 @@ fn graph_ref<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, t: &Type) -> Json {
     }
     let id = graph.ids.len() as u32;
     graph.ids.insert(key, id);
-    graph.pending.push_back((id, t.dupe()));
+    graph.pending.push_back((id, t.dupe(), evaluating));
     cx.keepalive.borrow_mut().push(t);
     ref_json(id)
 }
@@ -626,6 +648,55 @@ fn graph_entry<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, t: &Type) -> Json {
 }
 
 fn type_to_json_uncached<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, t: &Type) -> Json {
+    // Evaluation changes the entry itself, not its edges. In particular, don't emit a
+    // reference to another reference in a `$defs` table.
+    if matches!(t.deref(), TypeInner::EvalT { .. })
+        && let Some(mut sites) = cx.evaluating.dupe()
+    {
+        let mut current = t.dupe();
+        while let TypeInner::EvalT {
+            type_,
+            defer_use_t,
+            id,
+        } = current.deref()
+        {
+            let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
+            let site = (
+                reason.loc().dupe(),
+                type_util::reason_of_t(type_).loc().dupe(),
+            );
+            if matches!(d.deref(), Destructor::ReactDRO(_))
+                || sites.iter().any(|seen| seen == &site)
+            {
+                break;
+            }
+            let Ok(result) =
+                flow_js::mk_type_destructor(cx, use_op.dupe(), reason, type_, d, id.dupe())
+            else {
+                break;
+            };
+            let result = cx.find_resolved(&result);
+            match result.deref() {
+                TypeInner::NominalT { nominal_type, .. }
+                    if matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_)) =>
+                {
+                    break;
+                }
+                TypeInner::AnyT(_, AnySource::AnyError(_)) | TypeInner::OpenT(_) => break,
+                _ => (),
+            }
+            sites.push_front(site);
+            current = result;
+        }
+        let parent = cx.evaluating.replace(sites);
+        let result = print_type(cx, depth, &current);
+        cx.evaluating = parent;
+        return result;
+    }
+    print_type(cx, depth, t)
+}
+
+fn print_type<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, t: &Type) -> Json {
     match t.deref() {
         TypeInner::OpenT(_) => {
             let reason = type_util::reason_of_t(t);

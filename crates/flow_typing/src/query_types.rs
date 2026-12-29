@@ -1075,6 +1075,7 @@ pub fn dump_types_for_tool(
     cx: &mut Context<'_>,
     typed_ast: &ast::Program<ALoc, (ALoc, Type)>,
     layout: ForToolLayout,
+    evaluate_type_destructors: bool,
 ) -> TypeDump {
     let types = typed_ast_utils::typed_ast_to_list(typed_ast);
     let var_info = cx.environment().var_info.dupe();
@@ -1092,6 +1093,9 @@ pub fn dump_types_for_tool(
         ),
         ForToolLayout::Graph { node_cap } => (0, convert_types::TypeJsonCx::graph(cx, node_cap)),
     };
+    if evaluate_type_destructors {
+        json_cx.evaluate_type_destructors();
+    }
     let type_to_json = |json_cx: &mut convert_types::TypeJsonCx<'_, '_>, t: &Type| -> Json {
         let concrete =
             FlowJs::singleton_concrete_type_for_inspection(json_cx, type_util::reason_of_t(t), t)

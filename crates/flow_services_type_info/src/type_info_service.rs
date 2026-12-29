@@ -297,7 +297,15 @@ pub fn dump_types<'a>(
 ) -> TypeDump {
     // Print type using Flow type syntax
     match for_tool {
-        Some(layout) => query_types::dump_types_for_tool(cx, typed_ast, layout),
+        Some(layout) => query_types::dump_types_for_tool(
+            cx,
+            typed_ast,
+            layout,
+            matches!(
+                evaluate_type_destructors,
+                EvaluateTypeDestructorsMode::EvaluateAll
+            ),
+        ),
         None => {
             let opts = PrinterOptions::default();
             let printer = |elt: &flow_common_ty::ty::ALocElt| -> String {

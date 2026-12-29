@@ -52,7 +52,7 @@ struct Args {
     #[command(flatten)]
     wait_for_filesystem: WaitForFilesystemFlagArgs,
 
-    /// Use the result of type destructor evaluation if available
+    /// Evaluate type destructors where possible, including in --for-tool output. Leaves $ReactDeepReadOnly unevaluated
     #[arg(long = "evaluate-type-destructors")]
     evaluate_type_destructors: bool,
 

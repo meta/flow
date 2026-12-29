@@ -1,0 +1,4 @@
+--dedup: evaluated spread
+--graph: evaluated spread
+evaluated nested spread
+kept recursive spread
