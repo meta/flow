@@ -8,6 +8,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::LazyLock;
@@ -21,6 +22,10 @@ use flow_common::options::Options;
 use flow_common_modulename::HasteModuleInfo;
 use flow_common_modulename::Modulename;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_heap::coarse_phantom_deps::AtomicBloomFilter;
+use flow_heap::coarse_phantom_deps::CoarsePhantomDeps;
+use flow_heap::coarse_phantom_deps::contains_missing_parent_dir_in_btree;
+use flow_heap::coarse_phantom_deps::normalize_dir_key;
 use flow_heap::heap_state::HeapReader;
 use flow_heap::parse::Parse;
 use flow_heap::parsing_heaps::Transaction;
@@ -159,11 +164,143 @@ impl PackageInfo {
 }
 
 #[derive(Default)]
-pub struct PhantomAcc(BTreeMap<Modulename, Option<Dependency>>);
+enum CoarseSink<'a> {
+    #[default]
+    FineGrained,
+    Direct {
+        options: &'a Options,
+        coarse: &'a mut CoarsePhantomDeps,
+        shared_bloom: Option<&'a AtomicBloomFilter>,
+    },
+    Buffered {
+        missing: BTreeSet<Modulename>,
+        missing_directories: BTreeSet<FlowSmolStr>,
+    },
+}
 
-impl PhantomAcc {
+#[derive(Default)]
+pub struct PhantomAcc<'a> {
+    /// Dependencies stored on `ResolvedRequires`: all probes in fine-grained mode, or only
+    /// existing auxiliary dependencies in coarse mode.
+    deps: BTreeMap<Modulename, Option<Dependency>>,
+    coarse: CoarseSink<'a>,
+}
+
+impl<'a> PhantomAcc<'a> {
+    fn with_coarse(
+        options: &'a Options,
+        coarse: &'a mut CoarsePhantomDeps,
+        shared_bloom: Option<&'a AtomicBloomFilter>,
+    ) -> Self {
+        Self {
+            deps: BTreeMap::new(),
+            coarse: CoarseSink::Direct {
+                options,
+                coarse,
+                shared_bloom,
+            },
+        }
+    }
+
+    pub(crate) fn for_discovery(coarse: bool) -> PhantomAcc<'static> {
+        if coarse {
+            PhantomAcc {
+                deps: BTreeMap::new(),
+                coarse: CoarseSink::Buffered {
+                    missing: BTreeSet::new(),
+                    missing_directories: BTreeSet::new(),
+                },
+            }
+        } else {
+            PhantomAcc::default()
+        }
+    }
+
     pub fn keys(&self) -> impl Iterator<Item = &Modulename> {
-        self.0.keys()
+        self.deps.keys()
+    }
+
+    pub(crate) fn is_coarse(&self) -> bool {
+        !matches!(self.coarse, CoarseSink::FineGrained)
+    }
+
+    pub(crate) fn record_missing_directory(&mut self, dir: &str) {
+        match &mut self.coarse {
+            CoarseSink::FineGrained => {}
+            CoarseSink::Direct { coarse, .. } => coarse.insert_missing_directory(dir),
+            CoarseSink::Buffered {
+                missing_directories,
+                ..
+            } => {
+                let normalized = normalize_dir_key(dir);
+                if !normalized.is_empty() && !missing_directories.contains(normalized.as_ref()) {
+                    missing_directories.insert(FlowSmolStr::new(normalized.as_ref()));
+                }
+            }
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.deps.clear();
+        if let CoarseSink::Buffered {
+            missing,
+            missing_directories,
+        } = &mut self.coarse
+        {
+            missing.clear();
+            missing_directories.clear();
+        }
+    }
+
+    pub(crate) fn append(&mut self, other: &mut PhantomAcc<'_>) {
+        self.deps.append(&mut other.deps);
+        if let (
+            CoarseSink::Buffered {
+                missing: dst_missing,
+                missing_directories: dst_dirs,
+            },
+            CoarseSink::Buffered {
+                missing: src_missing,
+                missing_directories: src_dirs,
+            },
+        ) = (&mut self.coarse, &mut other.coarse)
+        {
+            dst_missing.append(src_missing);
+            dst_dirs.append(src_dirs);
+        }
+    }
+
+    pub(crate) fn is_affected_by(&self, changed_modules: &HashSet<Modulename>) -> bool {
+        if self.deps.keys().any(|m| changed_modules.contains(m)) {
+            return true;
+        }
+        let CoarseSink::Buffered {
+            missing,
+            missing_directories,
+        } = &self.coarse
+        else {
+            return false;
+        };
+        if missing.iter().any(|m| changed_modules.contains(m)) {
+            return true;
+        }
+        !missing_directories.is_empty()
+            && changed_modules.iter().any(|m| {
+                matches!(m, Modulename::Filename(file) if contains_missing_parent_dir_in_btree(missing_directories, &file.to_absolute()))
+            })
+    }
+
+    /// Consumes a sub-resolution's buffered probes as `(modulename, dep, is_missing)` triples.
+    pub(crate) fn into_entries(self) -> Vec<(Modulename, Option<Dependency>, bool)> {
+        let mut entries: Vec<_> = self
+            .deps
+            .into_iter()
+            .map(|(mname, dep)| (mname, dep, false))
+            .collect();
+        if let CoarseSink::Buffered { missing, .. } = self.coarse {
+            entries.extend(missing.into_iter().map(|mname| (mname, None, true)));
+        }
+        entries
     }
 }
 
@@ -198,6 +335,7 @@ pub use discovery::LocalDiscoveryCache;
 pub use discovery::PartialRequires;
 pub use discovery::discover_import;
 pub use discovery::discover_requires_batch;
+pub use discovery::discover_requires_batch_coarse;
 pub use discovery::discover_ts_reference;
 
 trait ModuleLookup {
@@ -250,15 +388,59 @@ fn is_relative_or_absolute(r: &str) -> bool {
     CURRENT_DIR_NAME.is_match(r) || PARENT_DIR_NAME.is_match(r) || ABSOLUTE_PATH_REGEXP.is_match(r)
 }
 
+#[inline]
+fn is_node_modules_package_json(options: &Options, file: &FileKey) -> bool {
+    CoarsePhantomDeps::is_package_json(file)
+        && files::under_node_modules(
+            &options.file_options,
+            options.root.as_path(),
+            Path::new(file.as_str()),
+        )
+}
+
+fn insert_coarse_missing(
+    options: &Options,
+    coarse: &mut CoarsePhantomDeps,
+    shared_bloom: Option<&AtomicBloomFilter>,
+    mname: Modulename,
+) {
+    match shared_bloom {
+        Some(bloom) => bloom.insert_modulename(&mname),
+        None => coarse.insert_modulename(&mname),
+    }
+    if let Modulename::Filename(file) = mname
+        && is_node_modules_package_json(options, &file)
+    {
+        coarse.package_jsons.insert(file);
+    }
+}
+
 fn record_phantom_dependency(
     mname: Modulename,
     dependency: Option<Dependency>,
-    phantom_acc: Option<&mut PhantomAcc>,
+    is_missing: bool,
+    phantom_acc: Option<&mut PhantomAcc<'_>>,
 ) {
-    match phantom_acc {
-        None => (),
-        Some(phantom_acc) => {
-            phantom_acc.0.insert(mname, dependency);
+    let Some(acc) = phantom_acc else {
+        return;
+    };
+    if !is_missing {
+        acc.deps.insert(mname, dependency);
+        return;
+    }
+    match &mut acc.coarse {
+        CoarseSink::FineGrained => {
+            acc.deps.insert(mname, dependency);
+        }
+        CoarseSink::Direct {
+            options,
+            coarse,
+            shared_bloom,
+        } => {
+            insert_coarse_missing(options, coarse, *shared_bloom, mname);
+        }
+        CoarseSink::Buffered { missing, .. } => {
+            missing.insert(mname);
         }
     }
 }
@@ -275,7 +457,7 @@ trait ModuleSystemSig {
         transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
         import_specifier: &FlowImportSpecifier,
     ) -> Result<Dependency, Option<FlowImportSpecifier>>;
 
@@ -339,7 +521,7 @@ mod node {
             transaction: &impl ModuleLookup,
             node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
             importing_file: &FileKey,
-            phantom_acc: Option<&mut PhantomAcc>,
+            phantom_acc: Option<&mut PhantomAcc<'_>>,
             import_specifier: &FlowImportSpecifier,
         ) -> Result<Dependency, Option<FlowImportSpecifier>> {
             imported_module_impl(
@@ -366,7 +548,7 @@ mod node {
     fn path_if_exists(
         transaction: &impl ModuleLookup,
         file_options: &FileOptions,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         path: &str,
     ) -> Option<Dependency> {
         let file_key = if let Some(discovery) = transaction.discovery() {
@@ -381,7 +563,7 @@ mod node {
         match &dependency {
             Some(dep) if transaction.reader().get_provider(dep).is_some() => dependency,
             _ => {
-                super::record_phantom_dependency(mname, dependency, phantom_acc);
+                super::record_phantom_dependency(mname, dependency, true, phantom_acc);
                 None
             }
         }
@@ -390,7 +572,7 @@ mod node {
     fn try_dts_counterpart(
         transaction: &impl ModuleLookup,
         file_options: &FileOptions,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
         ts_lib_support: bool,
         path: &str,
     ) -> Option<Dependency> {
@@ -407,7 +589,7 @@ mod node {
     fn try_ts_dts_counterpart(
         transaction: &impl ModuleLookup,
         file_options: &FileOptions,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
         ts_lib_support: bool,
         path: &str,
     ) -> Option<Dependency> {
@@ -424,7 +606,7 @@ mod node {
     fn path_if_exists_with_file_exts(
         transaction: &impl ModuleLookup,
         file_options: &FileOptions,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
         path: &str,
         file_exts: &[FlowSmolStr],
     ) -> Option<Dependency> {
@@ -453,23 +635,38 @@ mod node {
     /// only by its real path.
     fn record_package_json_dependency(
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         package_filename: &str,
         file_key: &FileKey,
     ) {
+        let reader = transaction.reader();
+        let file_mname = Modulename::eponymous_module(file_key.dupe());
+        let file_dep = reader.get_dependency(&file_mname);
+        let file_exists = file_dep
+            .as_ref()
+            .is_some_and(|dep| reader.get_provider(dep).is_some());
+        super::record_phantom_dependency(
+            file_mname,
+            file_dep,
+            !file_exists,
+            phantom_acc.as_deref_mut(),
+        );
+
         let link_key =
             FileKey::json_file_of_absolute(&files::lexically_normalize_path(package_filename));
-        let link_key = (link_key != *file_key).then_some(link_key);
-        for key in std::iter::once(file_key.dupe()).chain(link_key) {
-            let mname = Modulename::eponymous_module(key);
-            let dependency = transaction.reader().get_dependency(&mname);
-            super::record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
+        if link_key != *file_key {
+            let link_mname = Modulename::eponymous_module(link_key);
+            let link_dep = reader.get_dependency(&link_mname);
+            // When the target `package.json` already exists, keep its symlink path on
+            // `ResolvedRequires` so in-place edits and symlink retargets stay incremental
+            // rather than triggering a full-repo coarse re-resolution.
+            super::record_phantom_dependency(link_mname, link_dep, !file_exists, phantom_acc);
         }
     }
 
     fn parse_package(
         transaction: &impl ModuleLookup,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
         package_filename: &str,
     ) -> Arc<PackageJson> {
         if let Some(discovery) = transaction.discovery() {
@@ -488,7 +685,7 @@ mod node {
     fn parse_exports(
         transaction: &impl ModuleLookup,
         options: &Options,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         package_dir: &str,
         subpath: Option<&str>,
@@ -588,7 +785,7 @@ mod node {
         transaction: &impl ModuleLookup,
         file_options: &FileOptions,
         ts_lib_support: bool,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         package_filename: &str,
         file_exts: &[FlowSmolStr],
     ) -> Option<Dependency> {
@@ -642,7 +839,7 @@ mod node {
     fn resolve_types_field(
         transaction: &impl ModuleLookup,
         file_options: &FileOptions,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         package_dir: &str,
         package: &PackageJson,
         file_exts: &[FlowSmolStr],
@@ -677,7 +874,7 @@ mod node {
     pub(super) fn resolve_package(
         options: &Options,
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         subpath: Option<&str>,
         package_dir: &str,
@@ -804,7 +1001,7 @@ mod node {
     pub(super) fn resolve_reference_path(
         options: &Options,
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         relative_to_directory: &str,
         rel_path: &str,
     ) -> Option<Dependency> {
@@ -850,7 +1047,7 @@ mod node {
     pub(super) fn resolve_relative(
         options: &Options,
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         relative_to_directory: &str,
         subpath: Option<&str>,
@@ -1020,7 +1217,7 @@ mod node {
         options: &Options,
         transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         possible_node_module_container_dir: &str,
         import_specifier: &str,
@@ -1074,7 +1271,20 @@ mod node {
             } else if Path::new(possible_node_module_container_dir)
                 .starts_with(options.root.as_path())
             {
-                if let Some(discovery) = transaction.discovery() {
+                if options.coarse_phantom_dependencies
+                    && let Some(acc) = phantom_acc.as_deref_mut()
+                    && acc.is_coarse()
+                {
+                    let missing_dir =
+                        files::normalize_path(possible_node_module_container_dir, dirname);
+                    acc.record_missing_directory(&missing_dir);
+                    let resolved_container =
+                        transaction.resolve_symlinks(possible_node_module_container_dir);
+                    if resolved_container.as_ref() != possible_node_module_container_dir {
+                        let real_missing_dir = files::normalize_path(&resolved_container, dirname);
+                        acc.record_missing_directory(&real_missing_dir);
+                    }
+                } else if let Some(discovery) = transaction.discovery() {
                     discovery.record_missing_package_json(
                         possible_node_module_container_dir,
                         dirname,
@@ -1124,7 +1334,7 @@ mod node {
     pub(super) fn flow_typed_module(
         options: &Options,
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         import_specifier: &str,
     ) -> Option<Dependency> {
@@ -1207,7 +1417,7 @@ mod node {
         options: &Options,
         transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         possible_node_module_container_dir: &str,
         import_specifier: &str,
@@ -1253,7 +1463,7 @@ mod node {
         options: &Options,
         transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         possible_node_module_container_dir: &str,
         import_specifier: &str,
@@ -1270,7 +1480,7 @@ mod node {
         if !options.typescript_library_definition_support {
             result.into_option()
         } else {
-            let try_at_types = |phantom_acc: Option<&mut PhantomAcc>| {
+            let try_at_types = |phantom_acc: Option<&mut PhantomAcc<'_>>| {
                 resolve_at_types(
                     options,
                     transaction,
@@ -1312,6 +1522,7 @@ mod node {
                                 record_phantom_dependency(
                                     dep.to_modulename(),
                                     Some(dep),
+                                    false,
                                     phantom_acc,
                                 );
                                 Some(at_types_result)
@@ -1327,7 +1538,7 @@ mod node {
     pub(super) fn resolve_root_relative(
         options: &Options,
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         import_specifier: &str,
     ) -> Option<Dependency> {
@@ -1375,7 +1586,7 @@ mod node {
         transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         import_specifier: &str,
     ) -> Option<Dependency> {
         let file_buf;
@@ -1434,7 +1645,7 @@ mod node {
         transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         import_specifier: &FlowImportSpecifier,
     ) -> Result<Dependency, Option<FlowImportSpecifier>> {
         match import_specifier {
@@ -1508,7 +1719,7 @@ mod haste {
             transaction: &impl ModuleLookup,
             node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
             importing_file: &FileKey,
-            phantom_acc: Option<&mut PhantomAcc>,
+            phantom_acc: Option<&mut PhantomAcc<'_>>,
             import_specifier: &FlowImportSpecifier,
         ) -> Result<Dependency, Option<FlowImportSpecifier>> {
             imported_module_impl(
@@ -1607,7 +1818,7 @@ mod haste {
     fn resolve_haste_module(
         options: &Options,
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         importing_file_dir: &str,
         import_specifier: &str,
@@ -1632,7 +1843,7 @@ mod haste {
                 subpath.as_slice(),
             ) {
                 (Some(package_dir), []) => {
-                    record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
+                    record_phantom_dependency(mname, dependency, false, phantom_acc.as_deref_mut());
                     super::node::resolve_package(
                         options,
                         transaction,
@@ -1643,7 +1854,7 @@ mod haste {
                     )
                 }
                 (Some(package_dir), _) => {
-                    record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
+                    record_phantom_dependency(mname, dependency, false, phantom_acc.as_deref_mut());
                     let package_subpath = format!("./{}", subpath.join("/"));
                     super::node::resolve_relative(
                         options,
@@ -1660,12 +1871,15 @@ mod haste {
                     None => PackageResolution::NotFound,
                 },
                 (None, _) => {
-                    record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
+                    record_phantom_dependency(mname, dependency, false, phantom_acc.as_deref_mut());
                     PackageResolution::NotFound
                 }
             }
         } else {
-            record_phantom_dependency(mname, dependency, phantom_acc);
+            let is_missing = !dependency
+                .as_ref()
+                .is_some_and(|dep| transaction.reader().get_provider(dep).is_some());
+            record_phantom_dependency(mname, dependency, is_missing, phantom_acc);
             PackageResolution::NotFound
         }
     }
@@ -1691,7 +1905,7 @@ mod haste {
     fn resolve_haste_module_disallow_platform_specific(
         options: &Options,
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         import_specifier: &str,
     ) -> PackageResolution {
@@ -1725,7 +1939,7 @@ mod haste {
                 .iter()
                 .any(|ext| haste_module_info.module_name().ends_with(ext.as_str()))
         {
-            record_phantom_dependency(dep.to_modulename(), Some(dep.dupe()), phantom_acc);
+            record_phantom_dependency(dep.to_modulename(), Some(dep.dupe()), false, phantom_acc);
             return PackageResolution::NotFound;
         }
 
@@ -1737,7 +1951,7 @@ mod haste {
         transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
         import_specifier: &str,
     ) -> Option<Dependency> {
         let importing_file_abs_buf;
@@ -1851,7 +2065,7 @@ mod haste {
         transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
         import_specifier: &FlowImportSpecifier,
     ) -> Result<Dependency, Option<FlowImportSpecifier>> {
         match import_specifier {
@@ -1929,7 +2143,7 @@ pub fn imported_module(
     transaction: &Transaction,
     node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     importing_file: &FileKey,
-    phantom_acc: Option<&mut PhantomAcc>,
+    phantom_acc: Option<&mut PhantomAcc<'_>>,
     import_specifier: &FlowImportSpecifier,
 ) -> Result<Dependency, Option<FlowImportSpecifier>> {
     if options.lazy_node_modules {
@@ -1959,7 +2173,7 @@ fn imported_module_with_resolver(
     transaction: &impl ModuleLookup,
     node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     importing_file: &FileKey,
-    phantom_acc: Option<&mut PhantomAcc>,
+    phantom_acc: Option<&mut PhantomAcc<'_>>,
     import_specifier: &FlowImportSpecifier,
 ) -> Result<Dependency, Option<FlowImportSpecifier>> {
     // `react` is always provided by Flow's builtin libdefs for Flow files, even if a project
@@ -2036,7 +2250,7 @@ fn resolve_require(
     transaction: &Transaction,
     node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     file: &FileKey,
-    phantom_acc: &mut PhantomAcc,
+    phantom_acc: &mut PhantomAcc<'_>,
     import_specifier: &FlowImportSpecifier,
 ) -> ResolvedModule {
     match imported_module_with_resolver(
@@ -2057,10 +2271,10 @@ fn store_resolved_requires_in_transaction(
     transaction: &Transaction,
     file: &FileKey,
     resolved_modules: Vec<ResolvedModule>,
-    phantom_acc: PhantomAcc,
+    phantom_acc: PhantomAcc<'_>,
 ) {
     let phantom_dependencies: Vec<Dependency> = phantom_acc
-        .0
+        .deps
         .into_iter()
         .map(|(mname, dep_opt)| match dep_opt {
             Some(dep) => dep,
@@ -2071,11 +2285,52 @@ fn store_resolved_requires_in_transaction(
     transaction.set_resolved_requires(file, resolved_requires);
 }
 
+fn store_resolved_requires_coarse(
+    options: &Options,
+    transaction: &Transaction,
+    reader: &HeapReader<'_>,
+    file: &FileKey,
+    resolved_modules: Vec<ResolvedModule>,
+    phantom_acc: PhantomAcc<'_>,
+    coarse_out: Option<&mut CoarsePhantomDeps>,
+    only_store_if_changed: bool,
+) -> bool {
+    let PhantomAcc { deps, coarse } = phantom_acc;
+    if let (
+        CoarseSink::Buffered {
+            missing,
+            missing_directories,
+        },
+        Some(coarse_out),
+    ) = (coarse, coarse_out)
+    {
+        for mname in missing {
+            insert_coarse_missing(options, coarse_out, None, mname);
+        }
+        coarse_out.missing_directories.extend(missing_directories);
+    }
+    let existing_dependencies: Vec<Dependency> = deps
+        .into_iter()
+        .map(|(mname, dep_opt)| {
+            dep_opt.unwrap_or_else(|| transaction.intern_dependency_from_modulename(mname))
+        })
+        .collect();
+    let resolved_requires = ResolvedRequires::new(resolved_modules, existing_dependencies);
+    if only_store_if_changed
+        && let Some(Parse::Typed(current)) = reader.get_parse(file)
+        && current.resolved_requires().as_ref() == Some(&resolved_requires)
+    {
+        return false;
+    }
+    transaction.set_resolved_requires(file, resolved_requires);
+    true
+}
+
 fn store_resolved_requires(
     resolver: &ModuleResolver<'_>,
     file: &FileKey,
     resolved_modules: Vec<ResolvedModule>,
-    phantom_acc: PhantomAcc,
+    phantom_acc: PhantomAcc<'_>,
 ) {
     store_resolved_requires_in_transaction(
         resolver.transaction,
@@ -2110,6 +2365,51 @@ pub fn add_parsed_resolved_requires(
         .collect();
     store_resolved_requires(&resolver, file, resolved_modules, phantom_acc);
     Ok(())
+}
+
+/// Resolves `file`'s requires while routing non-existent (phantom) lookups into
+/// `coarse_phantoms` (and optionally `shared_bloom` for lock-free parallel writes across workers)
+/// instead of storing them on `ResolvedRequires` or in `file_dependents` / `haste_dependents`.
+///
+/// When `only_store_if_changed` is true, writes `ResolvedRequires` only if it differs from the
+/// current value in the transaction and returns whether it changed.
+pub fn add_parsed_resolved_requires_coarse(
+    options: &Options,
+    transaction: &Transaction,
+    node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
+    file: &FileKey,
+    coarse_phantoms: &mut CoarsePhantomDeps,
+    shared_bloom: Option<&AtomicBloomFilter>,
+    only_store_if_changed: bool,
+) -> bool {
+    let resolver = ModuleResolver::new(options, transaction);
+    let requires = resolver.get_requires_unsafe(file);
+    let mut phantom_acc = PhantomAcc::with_coarse(options, coarse_phantoms, shared_bloom);
+    let resolved_modules = requires
+        .iter()
+        .map(|spec| {
+            resolve_require(
+                &resolver,
+                options,
+                transaction,
+                node_modules_containers,
+                file,
+                &mut phantom_acc,
+                spec,
+            )
+        })
+        .collect();
+    let reader = resolver.reader();
+    store_resolved_requires_coarse(
+        options,
+        resolver.transaction,
+        &reader,
+        file,
+        resolved_modules,
+        phantom_acc,
+        None,
+        only_store_if_changed,
+    )
 }
 
 pub fn commit_modules(

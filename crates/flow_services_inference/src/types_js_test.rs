@@ -490,3 +490,202 @@ fn types_js_include_dependencies_and_dependents_lazy() {
     assert_checked_sets_equal(&expected_to_check, &to_check);
     assert_components_equal(expected_components, &components);
 }
+
+#[test]
+fn coarse_phantom_mode_omits_phantom_reverse_edges_and_tracks_coarsely() {
+    use std::collections::BTreeMap;
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use dupe::Dupe;
+    use flow_common::files::FileOptions;
+    use flow_common::flow_import_specifier::FlowImportSpecifier;
+    use flow_common::options::ModuleSystem;
+    use flow_common_modulename::HasteModuleInfo;
+    use flow_common_modulename::Modulename;
+    use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+    use flow_heap::coarse_phantom_deps::CoarsePhantomDeps;
+    use flow_heap::heap_state::CommittedHeap;
+    use flow_heap::parsing_heaps::ActiveTransaction;
+    use flow_imports_exports::exports::Exports;
+    use flow_imports_exports::imports::Imports;
+    use flow_parser::file_key::FileKey;
+    use flow_parser::file_key::FileKeyInner;
+    use flow_parser_utils::package_json::PackageJson;
+
+    let root = PathBuf::from("/coarse_test_root");
+    let file_options = FileOptions {
+        module_file_exts: vec![FlowSmolStr::new(".js")],
+        node_resolver_dirnames: vec!["node_modules".to_owned()],
+        ..Default::default()
+    };
+
+    let options = Options {
+        root: Arc::new(root),
+        file_options: Arc::new(file_options),
+        module_system: ModuleSystem::Haste,
+        coarse_phantom_dependencies: true,
+        ..Default::default()
+    };
+
+    let app_file = FileKey::new(FileKeyInner::SourceFile(
+        "/coarse_test_root/sub/app.js".to_owned(),
+    ));
+    let existing_file = FileKey::new(FileKeyInner::SourceFile(
+        "/coarse_test_root/sub/existing.js".to_owned(),
+    ));
+    let existing_pkg_json = FileKey::new(FileKeyInner::JsonFile(
+        "/coarse_test_root/node_modules/realpkg/package.json".to_owned(),
+    ));
+    let existing_pkg_main = FileKey::new(FileKeyInner::SourceFile(
+        "/coarse_test_root/node_modules/realpkg/main.js".to_owned(),
+    ));
+    let missing_file = FileKey::new(FileKeyInner::SourceFile(
+        "/coarse_test_root/sub/missing.js".to_owned(),
+    ));
+
+    let heap = Arc::new(CommittedHeap::default());
+    let tx = ActiveTransaction::new(heap.dupe());
+    let add_file = |tx: &ActiveTransaction, file: &FileKey, reqs: Vec<&str>| {
+        tx.add_parsed(
+            file.dupe(),
+            1,
+            None,
+            false,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Arc::new(Exports::empty()),
+            Arc::from(
+                reqs.into_iter()
+                    .map(|r| FlowImportSpecifier::userland(FlowSmolStr::new(r)))
+                    .collect::<Vec<_>>(),
+            ),
+            None,
+            Arc::new(Imports::empty()),
+        );
+    };
+    add_file(
+        &tx,
+        &app_file,
+        vec!["./existing", "./missing", "realpkg", "MissingHaste"],
+    );
+    add_file(&tx, &existing_file, vec![]);
+    add_file(&tx, &existing_pkg_main, vec![]);
+    tx.add_package(
+        existing_pkg_json.dupe(),
+        1,
+        None,
+        Arc::new(PackageJson::create(
+            Some(FlowSmolStr::new("realpkg")),
+            Some(FlowSmolStr::new("main.js")),
+            None,
+            false,
+            None,
+        )),
+    );
+
+    let mut containers: BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>> = BTreeMap::new();
+    containers.insert(
+        FlowSmolStr::new("/coarse_test_root"),
+        BTreeSet::from([FlowSmolStr::new("node_modules")]),
+    );
+
+    let mut coarse = CoarsePhantomDeps::default();
+    flow_services_module::add_parsed_resolved_requires_coarse(
+        &options,
+        &tx,
+        &containers,
+        &app_file,
+        &mut coarse,
+        None,
+        false,
+    );
+
+    // True phantoms must NOT be stored on ResolvedRequires or in reverse-dependent maps.
+    let rr = tx.get_resolved_requires_unsafe(&app_file);
+    let aux_deps = rr.get_phantom_dependencies();
+    assert_eq!(
+        aux_deps.len(),
+        1,
+        "only the existing package.json should stay on ResolvedRequires, got {aux_deps:?}"
+    );
+    assert_eq!(aux_deps[0].as_file(), Some(&existing_pkg_json));
+
+    {
+        let access = tx.latest_heap_reader();
+        let reader = access.reader();
+        assert!(reader.file_dependents(&existing_file).contains(&app_file));
+        assert!(
+            reader
+                .file_dependents(&existing_pkg_json)
+                .contains(&app_file)
+        );
+        assert!(
+            reader
+                .file_dependents(&existing_pkg_main)
+                .contains(&app_file)
+        );
+        assert!(
+            reader.file_dependents(&missing_file).is_empty(),
+            "missing file must not get a reverse-dependent edge in coarse mode"
+        );
+        let missing_haste = HasteModuleInfo::mk(FlowSmolStr::new("MissingHaste"));
+        assert!(
+            reader.haste_dependents(&missing_haste).is_empty(),
+            "missing Haste module must not get a reverse-dependent edge in coarse mode"
+        );
+        assert!(
+            reader.get_haste_module(&missing_haste).is_none(),
+            "missing Haste module must not allocate a HasteModule entry in coarse mode"
+        );
+    }
+
+    // Coarse tracker recorded the missing file, missing `sub/node_modules` dir, and missing Haste name.
+    assert!(coarse.contains_file_or_missing_parent(&missing_file));
+    assert!(
+        coarse
+            .missing_directories
+            .contains("/coarse_test_root/sub/node_modules")
+    );
+    assert!(
+        coarse.contains_module(&Modulename::Haste(HasteModuleInfo::mk(FlowSmolStr::new(
+            "MissingHaste"
+        ))))
+    );
+
+    tx.commit();
+
+    // `only_store_if_changed = true` reports unchanged before `missing.js` exists, and changed after.
+    let tx2 = ActiveTransaction::new(heap.dupe());
+    let mut coarse2 = CoarsePhantomDeps::default();
+    let changed_before = flow_services_module::add_parsed_resolved_requires_coarse(
+        &options,
+        &tx2,
+        &containers,
+        &app_file,
+        &mut coarse2,
+        None,
+        true,
+    );
+    assert!(!changed_before);
+
+    add_file(&tx2, &missing_file, vec![]);
+    let mut coarse3 = CoarsePhantomDeps::default();
+    let changed_after = flow_services_module::add_parsed_resolved_requires_coarse(
+        &options,
+        &tx2,
+        &containers,
+        &app_file,
+        &mut coarse3,
+        None,
+        true,
+    );
+    assert!(changed_after);
+    assert!(!coarse3.contains_file_or_missing_parent(&missing_file));
+}

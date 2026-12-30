@@ -30,6 +30,7 @@ use flow_common::options::Options;
 use flow_common_modulename::Modulename;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_heap::coarse_phantom_deps::CoarsePhantomDeps;
 use flow_heap::heap_state::HeapReader;
 use flow_heap::parsing_heaps::Transaction;
 use flow_heap::resolved_requires::Dependency;
@@ -49,6 +50,7 @@ use crate::is_relative_or_absolute;
 use crate::node;
 use crate::record_phantom_dependency;
 use crate::resolve_require;
+use crate::store_resolved_requires_coarse;
 use crate::store_resolved_requires_in_transaction;
 
 const CACHE_SHARDS: usize = 256;
@@ -159,7 +161,7 @@ struct CachedPackageResolve {
     result: PackageResolution,
     pending: Option<FileKey>,
     pending_packages: Vec<FileKey>,
-    phantoms: Vec<(Modulename, Option<Dependency>)>,
+    phantoms: Vec<(Modulename, Option<Dependency>, bool)>,
 }
 
 #[derive(Hash, PartialEq, Eq, Clone)]
@@ -717,10 +719,32 @@ impl<'a> Discovery<'a> {
         }
     }
 
-    fn record_phantom_file_key(&self, key: FileKey, acc: &mut PhantomAcc) {
+    fn record_file_key(&self, key: FileKey, is_missing: bool, acc: &mut PhantomAcc<'_>) {
         let mname = Modulename::eponymous_module(key);
         let dep = self.reader().get_dependency(&mname);
-        record_phantom_dependency(mname, dep, Some(acc));
+        record_phantom_dependency(mname, dep, is_missing, Some(acc));
+    }
+
+    fn record_phantom_file_key(&self, key: FileKey, acc: &mut PhantomAcc<'_>) {
+        let mname = Modulename::eponymous_module(key);
+        let dep = self.reader().get_dependency(&mname);
+        let is_missing = !dep
+            .as_ref()
+            .is_some_and(|d| self.reader().get_provider(d).is_some());
+        record_phantom_dependency(mname, dep, is_missing, Some(acc));
+    }
+
+    fn record_package_json_keys(
+        &self,
+        file: &FileKey,
+        link: &FileKey,
+        file_exists: bool,
+        acc: &mut PhantomAcc<'_>,
+    ) {
+        self.record_file_key(file.dupe(), !file_exists, acc);
+        if link != file {
+            self.record_file_key(link.dupe(), !file_exists, acc);
+        }
     }
 
     fn record_miss_real_phantom(
@@ -728,7 +752,7 @@ impl<'a> Discovery<'a> {
         entry: &ProbeEntry,
         logical: &Path,
         package_json: bool,
-        acc: &mut PhantomAcc,
+        acc: &mut PhantomAcc<'_>,
     ) {
         if let Some(real_key) = &entry.real_phantom_key {
             self.record_phantom_file_key(real_key.dupe(), acc);
@@ -752,7 +776,7 @@ impl<'a> Discovery<'a> {
     pub(super) fn probe_file(
         &self,
         path: &str,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
     ) -> Option<FileKey> {
         let options = self.options;
         let normalized_path = files::lexically_normalize_path(path);
@@ -789,7 +813,7 @@ impl<'a> Discovery<'a> {
     pub(super) fn parse_package(
         &self,
         package_filename: &str,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc<'_>>,
     ) -> Arc<PackageJson> {
         let options = self.options;
         let normalized_path = files::lexically_normalize_path(package_filename);
@@ -802,11 +826,9 @@ impl<'a> Discovery<'a> {
             let resolved = self.resolve_symlinks(package_filename);
             let file_key = self.json_file_key(&resolved);
             if let Some(acc) = phantom_acc.as_deref_mut() {
-                self.record_phantom_file_key(file_key.dupe(), acc);
+                let file_exists = self.reader().get_parse(&file_key).is_some();
                 let link_key = self.json_file_key(&normalized_path);
-                if link_key != file_key {
-                    self.record_phantom_file_key(link_key, acc);
-                }
+                self.record_package_json_keys(&file_key, &link_key, file_exists, acc);
             }
             return self
                 .reader()
@@ -818,13 +840,11 @@ impl<'a> Discovery<'a> {
         }
         let entry = self.get_probe_entry(&normalized_path, linked, true);
         if let Some((file, _)) = self.choose_candidate(&entry, logical, linked) {
+            let file_exists = self.reader().get_parse(&file).is_some();
             if let Some(acc) = phantom_acc.as_deref_mut() {
-                self.record_phantom_file_key(file.dupe(), acc);
-                if entry.logical_key != file {
-                    self.record_phantom_file_key(entry.logical_key.dupe(), acc);
-                }
+                self.record_package_json_keys(&file, &entry.logical_key, file_exists, acc);
             }
-            if self.reader().get_parse(&file).is_some() {
+            if file_exists {
                 return self
                     .reader()
                     .get_package_info(&file)
@@ -851,7 +871,7 @@ impl<'a> Discovery<'a> {
         container_dir: &str,
         dirname: &str,
         package_name: &str,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
     ) {
         let Some(acc) = phantom_acc else {
             return;
@@ -899,7 +919,7 @@ impl<'a> Discovery<'a> {
 
     pub(super) fn resolve_node_module_package(
         &self,
-        phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc<'_>>,
         importing_file: &FileKey,
         container_dir: &str,
         dirname: &str,
@@ -981,12 +1001,12 @@ impl<'a> Discovery<'a> {
                     .borrow_mut()
                     .extend(entry.pending_packages.iter().duped());
             }
-            for (mname, dep) in &entry.phantoms {
-                record_phantom_dependency(mname.clone(), dep.dupe(), Some(acc));
+            for (mname, dep, is_missing) in &entry.phantoms {
+                record_phantom_dependency(mname.clone(), dep.dupe(), *is_missing, Some(acc));
             }
             return entry.result.dupe();
         }
-        let mut sub_phantom = PhantomAcc::default();
+        let mut sub_phantom = PhantomAcc::for_discovery(acc.is_coarse());
         let saved_packages = std::mem::take(&mut *self.pending_packages.borrow_mut());
         let result = node::resolve_relative(
             options,
@@ -1003,15 +1023,15 @@ impl<'a> Discovery<'a> {
         self.pending_packages
             .borrow_mut()
             .extend(new_packages.iter().duped());
-        let phantoms: Vec<(Modulename, Option<Dependency>)> =
-            if pending.is_none() && new_packages.is_empty() {
-                for (mname, dep) in &sub_phantom.0 {
-                    record_phantom_dependency(mname.clone(), dep.dupe(), Some(acc));
-                }
-                sub_phantom.0.into_iter().collect()
-            } else {
-                Vec::new()
-            };
+        let phantoms = if pending.is_none() && new_packages.is_empty() {
+            let entries = sub_phantom.into_entries();
+            for (mname, dep, is_missing) in &entries {
+                record_phantom_dependency(mname.clone(), dep.dupe(), *is_missing, Some(acc));
+            }
+            entries
+        } else {
+            Vec::new()
+        };
         let entry = Arc::new(CachedPackageResolve {
             result: result.dupe(),
             pending,
@@ -1095,7 +1115,7 @@ pub fn discover_import(
     transaction: &Transaction,
     node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     file: &FileKey,
-    phantom_acc: Option<&mut PhantomAcc>,
+    phantom_acc: Option<&mut PhantomAcc<'_>>,
     spec: &FlowImportSpecifier,
 ) -> (
     Result<Dependency, Option<FlowImportSpecifier>>,
@@ -1126,7 +1146,7 @@ fn resolve_ts_reference_directive(
     options: &Options,
     node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     file: &FileKey,
-    phantom_acc: &mut PhantomAcc,
+    phantom_acc: &mut PhantomAcc<'_>,
     directive: &TsReferenceDirective,
 ) -> Option<Dependency> {
     if !(options.typescript_library_definition_support || options.tsrs_checker) {
@@ -1243,7 +1263,12 @@ fn resolve_ts_reference_directive(
         }
     };
     if let Some(dep) = &resolved {
-        record_phantom_dependency(dep.to_modulename(), Some(dep.dupe()), Some(phantom_acc));
+        record_phantom_dependency(
+            dep.to_modulename(),
+            Some(dep.dupe()),
+            false,
+            Some(phantom_acc),
+        );
     }
     resolved
 }
@@ -1283,7 +1308,7 @@ pub struct PartialRequires {
     pending_indices: Vec<usize>,
     ts_refs_len: usize,
     pending_ts_refs: Vec<usize>,
-    phantom_acc: PhantomAcc,
+    phantom_acc: PhantomAcc<'static>,
     linked_parent: Option<PathBuf>,
 }
 
@@ -1292,7 +1317,7 @@ impl PartialRequires {
         if changed_modules.is_empty() {
             return false;
         }
-        self.phantom_acc.keys().any(|m| changed_modules.contains(m))
+        self.phantom_acc.is_affected_by(changed_modules)
             || self.resolved_modules.iter().any(|rm| {
                 rm.as_dependency()
                     .is_some_and(|dep| changed_modules.contains(&dep.to_modulename()))
@@ -1323,13 +1348,20 @@ fn collect_pending(lookup: &Discovery<'_>, candidates: &mut BTreeSet<FileKey>) -
     spec_pending
 }
 
+enum DiscoverFileResult {
+    Pending(BTreeSet<FileKey>, PartialRequires),
+    Finalized { changed: bool },
+}
+
 fn discover_requires_with_access(
     wave: &DiscoveryWave<'_>,
     access: &HeapAccess<'_>,
     file: &FileKey,
     local_cache: &RefCell<LocalDiscoveryCache>,
     partial: Option<PartialRequires>,
-) -> Option<(BTreeSet<FileKey>, PartialRequires)> {
+    coarse_phantoms: Option<&mut CoarsePhantomDeps>,
+    only_store_if_changed: bool,
+) -> DiscoverFileResult {
     let lookup = Discovery::new(
         wave.options,
         wave.transaction,
@@ -1350,7 +1382,8 @@ fn discover_requires_with_access(
             && !state.is_affected_by(wave.prev_changed_modules)
     });
     let mut candidates = BTreeSet::new();
-    let mut spec_phantoms = PhantomAcc::default();
+    let use_coarse = wave.options.coarse_phantom_dependencies && coarse_phantoms.is_some();
+    let mut spec_phantoms = PhantomAcc::for_discovery(use_coarse);
 
     let (resolved_modules, phantom_acc, pending_indices, pending_ts_refs) =
         if let Some(mut state) = reusable {
@@ -1368,10 +1401,10 @@ fn discover_requires_with_access(
                 );
                 if collect_pending(&lookup, &mut candidates) {
                     next_pending.push(idx);
-                    spec_phantoms.0.clear();
+                    spec_phantoms.clear();
                 } else {
                     state.resolved_modules[idx] = resolved;
-                    state.phantom_acc.0.append(&mut spec_phantoms.0);
+                    state.phantom_acc.append(&mut spec_phantoms);
                 }
             }
             let mut next_pending_ts_refs = Vec::new();
@@ -1386,9 +1419,9 @@ fn discover_requires_with_access(
                 );
                 if collect_pending(&lookup, &mut candidates) {
                     next_pending_ts_refs.push(idx);
-                    spec_phantoms.0.clear();
+                    spec_phantoms.clear();
                 } else {
-                    state.phantom_acc.0.append(&mut spec_phantoms.0);
+                    state.phantom_acc.append(&mut spec_phantoms);
                 }
             }
             (
@@ -1401,7 +1434,7 @@ fn discover_requires_with_access(
             let mut resolved_modules = Vec::with_capacity(requires.len());
             let mut pending_indices = Vec::new();
             let mut pending_ts_refs = Vec::new();
-            let mut phantom_acc = PhantomAcc::default();
+            let mut phantom_acc = PhantomAcc::for_discovery(use_coarse);
             for (idx, spec) in requires.iter().enumerate() {
                 let resolved = resolve_require(
                     &lookup,
@@ -1415,10 +1448,10 @@ fn discover_requires_with_access(
                 if collect_pending(&lookup, &mut candidates) {
                     pending_indices.push(idx);
                     resolved_modules.push(ResolvedModule::null());
-                    spec_phantoms.0.clear();
+                    spec_phantoms.clear();
                 } else {
                     resolved_modules.push(resolved);
-                    phantom_acc.0.append(&mut spec_phantoms.0);
+                    phantom_acc.append(&mut spec_phantoms);
                 }
             }
             for (idx, directive) in ts_refs_slice.iter().enumerate() {
@@ -1432,9 +1465,9 @@ fn discover_requires_with_access(
                 );
                 if collect_pending(&lookup, &mut candidates) {
                     pending_ts_refs.push(idx);
-                    spec_phantoms.0.clear();
+                    spec_phantoms.clear();
                 } else {
-                    phantom_acc.0.append(&mut spec_phantoms.0);
+                    phantom_acc.append(&mut spec_phantoms);
                 }
             }
             (
@@ -1446,7 +1479,7 @@ fn discover_requires_with_access(
         };
 
     if !pending_indices.is_empty() || !pending_ts_refs.is_empty() {
-        return Some((
+        return DiscoverFileResult::Pending(
             candidates,
             PartialRequires {
                 resolved_modules,
@@ -1456,10 +1489,29 @@ fn discover_requires_with_access(
                 phantom_acc,
                 linked_parent: lookup.linked_parent,
             },
-        ));
+        );
     }
-    store_resolved_requires_in_transaction(lookup.transaction, file, resolved_modules, phantom_acc);
-    None
+    if use_coarse {
+        let changed = store_resolved_requires_coarse(
+            wave.options,
+            lookup.transaction,
+            &reader,
+            file,
+            resolved_modules,
+            phantom_acc,
+            coarse_phantoms,
+            only_store_if_changed,
+        );
+        DiscoverFileResult::Finalized { changed }
+    } else {
+        store_resolved_requires_in_transaction(
+            lookup.transaction,
+            file,
+            resolved_modules,
+            phantom_acc,
+        );
+        DiscoverFileResult::Finalized { changed: true }
+    }
 }
 
 /// Resolves a worker batch under a single heap read guard, calling `on_pending` for each importer
@@ -1476,10 +1528,55 @@ pub fn discover_requires_batch(
         if should_cancel() {
             break;
         }
-        if let Some((candidates, partial)) =
-            discover_requires_with_access(wave, &access, &file, local_cache, partial)
+        if let DiscoverFileResult::Pending(candidates, partial) =
+            discover_requires_with_access(wave, &access, &file, local_cache, partial, None, false)
         {
             on_pending(file, candidates, partial);
+        }
+    }
+}
+
+/// Coarse phantom variant of [`discover_requires_batch`]: routes non-existent lookups into
+/// `coarse_phantoms`, skips storing unchanged `ResolvedRequires` for files not in `must_store`
+/// (when `must_store` is `Some`), and reports finalized files whose `ResolvedRequires` changed via
+/// `on_changed`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "mirrors discover_requires_batch with coarse phantom sink and change filter"
+)]
+pub fn discover_requires_batch_coarse(
+    wave: &DiscoveryWave<'_>,
+    batch: Vec<(FileKey, Option<PartialRequires>)>,
+    local_cache: &RefCell<LocalDiscoveryCache>,
+    coarse_phantoms: &mut CoarsePhantomDeps,
+    must_store: Option<&FlowOrdSet<FileKey>>,
+    should_cancel: impl Fn() -> bool,
+    mut on_pending: impl FnMut(FileKey, BTreeSet<FileKey>, PartialRequires),
+    mut on_changed: impl FnMut(FileKey),
+) {
+    let access = wave.transaction.latest_heap_reader();
+    for (file, partial) in batch {
+        if should_cancel() {
+            break;
+        }
+        let only_store_if_changed = must_store.is_some_and(|set| !set.contains(&file));
+        match discover_requires_with_access(
+            wave,
+            &access,
+            &file,
+            local_cache,
+            partial,
+            Some(coarse_phantoms),
+            only_store_if_changed,
+        ) {
+            DiscoverFileResult::Pending(candidates, partial) => {
+                on_pending(file, candidates, partial);
+            }
+            DiscoverFileResult::Finalized { changed } => {
+                if only_store_if_changed && changed {
+                    on_changed(file);
+                }
+            }
         }
     }
 }
