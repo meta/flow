@@ -20,6 +20,7 @@ pub use flow_data_structure_wrapper::overlay_map::EnvCellReadGuard;
 use flow_data_structure_wrapper::overlay_map::OverlayMap;
 use flow_data_structure_wrapper::overlay_map::apply_delta_to_base_map;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_heap::coarse_phantom_deps::CoarsePhantomDeps;
 use flow_heap::parsing_heaps::ActiveTransaction;
 use flow_parser::file_key::FileKey;
 use flow_services_coverage::FileCoverage;
@@ -215,6 +216,9 @@ pub struct Env {
     /// None means auto-imports are not enabled
     pub exports: Option<ExportSearch>,
     pub master_cx: Arc<MasterContext>,
+    /// Server-wide coarse phantom dependency tracker populated when
+    /// `experimental.coarse_phantom_dependencies` is enabled.
+    pub coarse_phantom_deps: Arc<EnvCell<CoarsePhantomDeps>>,
 }
 
 pub type EnvRef = Arc<Env>;
@@ -265,6 +269,15 @@ impl Env {
     pub fn collated_errors(&self) -> EnvCellReadGuard<CollatedErrors> {
         self.collated_errors.read_arc()
     }
+
+    pub fn coarse_phantom_deps(&self) -> EnvCellReadGuard<CoarsePhantomDeps> {
+        self.coarse_phantom_deps.read_arc()
+    }
+}
+
+enum CoarsePhantomDepsUpdate {
+    Extend(CoarsePhantomDeps),
+    Replace(CoarsePhantomDeps),
 }
 
 pub struct EnvTransaction {
@@ -282,6 +295,7 @@ pub struct EnvTransaction {
     connections: Option<PersistentConnection>,
     exports: Option<Option<ExportSearch>>,
     master_cx: Option<Arc<MasterContext>>,
+    coarse_phantom_deps_update: Option<CoarsePhantomDepsUpdate>,
 }
 
 impl EnvTransaction {
@@ -301,6 +315,7 @@ impl EnvTransaction {
             connections: None,
             exports: None,
             master_cx: None,
+            coarse_phantom_deps_update: None,
         }
     }
 
@@ -485,6 +500,33 @@ impl EnvTransaction {
         self.master_cx = Some(master_cx);
     }
 
+    pub fn coarse_phantom_deps(&self) -> EnvCellReadGuard<CoarsePhantomDeps> {
+        debug_assert!(
+            self.coarse_phantom_deps_update.is_none(),
+            "reading EnvTransaction::coarse_phantom_deps after staging an update ignores staged changes"
+        );
+        self.env.coarse_phantom_deps.read_arc()
+    }
+
+    pub fn extend_coarse_phantom_deps(&mut self, delta: CoarsePhantomDeps) {
+        if delta.is_empty() {
+            return;
+        }
+        match &mut self.coarse_phantom_deps_update {
+            None => {
+                self.coarse_phantom_deps_update = Some(CoarsePhantomDepsUpdate::Extend(delta));
+            }
+            Some(CoarsePhantomDepsUpdate::Extend(existing))
+            | Some(CoarsePhantomDepsUpdate::Replace(existing)) => {
+                existing.extend(delta);
+            }
+        }
+    }
+
+    pub fn replace_coarse_phantom_deps(&mut self, fresh: CoarsePhantomDeps) {
+        self.coarse_phantom_deps_update = Some(CoarsePhantomDepsUpdate::Replace(fresh));
+    }
+
     pub fn commit(self) -> EnvRef {
         let EnvTransaction {
             env,
@@ -501,6 +543,7 @@ impl EnvTransaction {
             connections,
             exports,
             master_cx,
+            coarse_phantom_deps_update,
         } = self;
         let needs_new_env = files.is_some()
             || checked_files.is_some()
@@ -526,6 +569,13 @@ impl EnvTransaction {
         if let Some(collated_errors) = collated_errors {
             collated_errors.commit();
         }
+        if let Some(update) = coarse_phantom_deps_update {
+            let mut base = env.coarse_phantom_deps.write();
+            match update {
+                CoarsePhantomDepsUpdate::Extend(delta) => base.extend(delta),
+                CoarsePhantomDepsUpdate::Replace(fresh) => *base = fresh,
+            }
+        }
         if needs_new_env {
             Arc::new(Env {
                 files: files.unwrap_or_else(|| env.files.dupe()),
@@ -544,6 +594,7 @@ impl EnvTransaction {
                 connections: connections.unwrap_or_else(|| env.connections.dupe()),
                 exports: exports.unwrap_or_else(|| env.exports.dupe()),
                 master_cx: master_cx.unwrap_or_else(|| env.master_cx.dupe()),
+                coarse_phantom_deps: env.coarse_phantom_deps.dupe(),
             })
         } else {
             env
@@ -572,6 +623,7 @@ impl EnvTransaction {
             connections,
             exports,
             master_cx,
+            coarse_phantom_deps_update,
         } = self;
 
         if let Some(dependency_info) = dependency_info {
@@ -587,6 +639,13 @@ impl EnvTransaction {
         }
         if let Some(collated_errors) = collated_errors {
             collated_errors.commit();
+        }
+        if let Some(update) = coarse_phantom_deps_update {
+            let mut base = env.coarse_phantom_deps.write();
+            match update {
+                CoarsePhantomDepsUpdate::Extend(delta) => base.extend(delta),
+                CoarsePhantomDepsUpdate::Replace(fresh) => *base = fresh,
+            }
         }
         Env {
             files: files.unwrap_or_else(|| env.files.dupe()),
@@ -604,6 +663,7 @@ impl EnvTransaction {
             connections: connections.unwrap_or_else(|| env.connections.dupe()),
             exports: exports.unwrap_or_else(|| env.exports.dupe()),
             master_cx: master_cx.unwrap_or_else(|| env.master_cx.dupe()),
+            coarse_phantom_deps: env.coarse_phantom_deps.dupe(),
         }
     }
 
@@ -665,6 +725,7 @@ mod tests {
             connections: PersistentConnection(Arc::new(Vec::new())),
             exports: None,
             master_cx: Arc::new(MasterContext::empty()),
+            coarse_phantom_deps: env_cell(CoarsePhantomDeps::default()),
         })
     }
 

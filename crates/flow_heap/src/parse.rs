@@ -358,6 +358,10 @@ impl TypedParse {
         self.ts_reference_directives.dupe()
     }
 
+    pub fn resolved_requires(&self) -> Option<ResolvedRequires> {
+        self.resolved_requires.dupe()
+    }
+
     pub fn resolved_requires_unsafe(&self) -> ResolvedRequires {
         self.resolved_requires
             .dupe()

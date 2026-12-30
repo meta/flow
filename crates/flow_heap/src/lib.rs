@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+pub mod coarse_phantom_deps;
 pub mod haste_module;
 pub mod heap_state;
 pub mod parse;

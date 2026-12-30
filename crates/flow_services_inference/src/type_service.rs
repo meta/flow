@@ -3431,6 +3431,7 @@ fn mk_env(
             .unwrap_or_else(flow_server_env::persistent_connection::empty),
         exports,
         master_cx,
+        coarse_phantom_deps: env_cell(flow_heap::coarse_phantom_deps::CoarsePhantomDeps::default()),
     }
 }
 
@@ -4077,6 +4078,7 @@ fn init_with_initial_state(
             .unwrap_or_else(flow_server_env::persistent_connection::empty),
         exports,
         master_cx,
+        coarse_phantom_deps: env_cell(flow_heap::coarse_phantom_deps::CoarsePhantomDeps::default()),
     };
     (env, libs_ok)
 }
@@ -5247,6 +5249,7 @@ pub fn check_files_for_init(
             unparsed,
             connections,
             exports,
+            coarse_phantom_deps,
         } = env;
         let env_errors_cell = env_errors.dupe();
         let env_coverage_cell = env_coverage.dupe();
@@ -5420,6 +5423,7 @@ pub fn check_files_for_init(
             connections,
             exports,
             master_cx,
+            coarse_phantom_deps,
         };
 
         flow_hh_logger::info!(

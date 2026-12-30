@@ -255,13 +255,13 @@ enum ResolvedModuleSerde {
     Null,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 struct ResolvedRequiresInner {
     resolved_modules: Vec<ResolvedModule>,
     phantom_dependencies: Vec<Dependency>,
 }
 
-#[derive(Debug, Clone, Dupe)]
+#[derive(Debug, Clone, Dupe, PartialEq, Eq)]
 pub struct ResolvedRequires {
     inner: Arc<ResolvedRequiresInner>,
 }
