@@ -10,5 +10,5 @@ test = false
 doctest = false
 
 [dependencies]
-bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
+bitflags = { version = "2.13.3", features = ["serde", "std"], default-features = false }
 tsrs_core = { path = "../tsrs_core" }

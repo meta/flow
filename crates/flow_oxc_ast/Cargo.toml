@@ -9,7 +9,7 @@ edition = "2024"
 doctest = false
 
 [dependencies]
-bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
+bitflags = { version = "2.13.3", features = ["serde", "std"], default-features = false }
 flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }
 flow_oxc_ast_macros = { path = "../flow_oxc_ast_macros" }
 flow_oxc_data_structures = { path = "../flow_oxc_data_structures", features = ["assert_unchecked", "box_macros", "branch_hints", "brands", "buffered_vec", "code_buffer", "fieldless_enum", "inline_string", "non_null", "slice_iter", "stack", "types"] }

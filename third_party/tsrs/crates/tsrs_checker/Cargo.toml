@@ -10,7 +10,7 @@ test = false
 doctest = false
 
 [dependencies]
-bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
+bitflags = { version = "2.13.3", features = ["serde", "std"], default-features = false }
 hashbrown = "0.17.2"
 rustc-hash = "2.1.5"
 smallvec = { version = "2.0.0", features = ["serde", "std"] }

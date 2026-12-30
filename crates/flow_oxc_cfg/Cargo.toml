@@ -10,7 +10,7 @@ test = false
 doctest = false
 
 [dependencies]
-bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
+bitflags = { version = "2.13.3", features = ["serde", "std"], default-features = false }
 flow_oxc_syntax = { path = "../flow_oxc_syntax", features = ["serialize", "to_js_string"] }
 itertools = "0.16.0"
 oxc_index = { version = "5.0.1", features = ["nonmax", "serde"] }

@@ -13,7 +13,7 @@ name = "flow_oxc_linter_flow_tests"
 path = "tests/flow_lint.rs"
 
 [dependencies]
-bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
+bitflags = { version = "2.13.3", features = ["serde", "std"], default-features = false }
 convert_case = "0.12"
 cow-utils = "0.1.3"
 flow_oxc_allocator = { path = "../flow_oxc_allocator", features = ["bitset", "fixed_size", "pool", "serialize"] }

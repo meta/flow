@@ -208,9 +208,9 @@ checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a"
 
 [[package]]
 name = "bitflags"
-version = "2.13.2"
+version = "2.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+checksum = "3b5a669bcc736fea33ebf6dd91582933f8a3a409fec6b08e0a36d401736a86a6"
 dependencies = [
  "serde_core",
 ]
@@ -1460,7 +1460,7 @@ dependencies = [
 name = "flow_oxc_ast"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "flow_oxc_allocator",
  "flow_oxc_ast_macros",
  "flow_oxc_data_structures",
@@ -1497,7 +1497,7 @@ dependencies = [
 name = "flow_oxc_cfg"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "flow_oxc_syntax",
  "itertools",
  "oxc_index",
@@ -1509,7 +1509,7 @@ dependencies = [
 name = "flow_oxc_codegen"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "cow-utils",
  "flow_oxc_allocator",
  "flow_oxc_ast",
@@ -1616,7 +1616,7 @@ dependencies = [
 name = "flow_oxc_linter"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "convert_case",
  "cow-utils",
  "flow_oxc_allocator",
@@ -1675,7 +1675,7 @@ dependencies = [
 name = "flow_oxc_parser"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "cow-utils",
  "flow_oxc_allocator",
  "flow_oxc_ast",
@@ -1775,7 +1775,7 @@ dependencies = [
 name = "flow_oxc_regular_expression"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "flow_oxc_allocator",
  "flow_oxc_ast_macros",
  "flow_oxc_data_structures",
@@ -1861,7 +1861,7 @@ dependencies = [
 name = "flow_oxc_syntax"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "cow-utils",
  "flow_oxc_allocator",
  "flow_oxc_ast_macros",
@@ -3584,7 +3584,7 @@ version = "0.11.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4cc00ea907cab49550b7da656f80ebb97be1b997d931fbcd28d39734e17ce592"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "inotify-sys",
  "libc",
 ]
@@ -3692,7 +3692,7 @@ version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "07293a4e297ac234359b510362495713f75ea345d5307140414f20c69ffeb087"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "libc",
 ]
 
@@ -3940,7 +3940,7 @@ version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "cfg-if",
  "cfg_aliases",
  "libc",
@@ -3965,7 +3965,7 @@ version = "9.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e881f5cf1b314c98756a76a7e169f7108228ab74654c749b1c7bcf9127ce257f"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "inotify",
  "kqueue",
  "libc",
@@ -3985,7 +3985,7 @@ version = "2.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cbd044e85df3d939d8e32a1c35a3b737c7d0a4eeb7acd737bd207644e00f4e5f"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
 ]
 
 [[package]]
@@ -4059,7 +4059,7 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
 ]
 
 [[package]]
@@ -4157,7 +4157,7 @@ version = "0.165.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8dd35bc991b592caec267f8501587a533aa93d3b252b6f289474d69cd91a5995"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "oxc_allocator",
  "oxc_ast_macros",
  "oxc_data_structures",
@@ -4199,7 +4199,7 @@ version = "0.165.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4d231430baa80e945cb8c67021ebfd218b1c0eb9dccffc127c93360303e496e5"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "cow-utils",
  "oxc_allocator",
  "oxc_ast",
@@ -4344,7 +4344,7 @@ version = "0.165.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a197f0152ea474a0b918719563cc5fffb78382608580265dbde059da2fdb6a48"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "cow-utils",
  "memchr",
  "num-bigint",
@@ -4370,7 +4370,7 @@ version = "0.165.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7c2029576d84359c5565c8270a56f3645a7fe6475015d8d4faa2d38bcf16a60a"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "oxc_allocator",
  "oxc_ast_macros",
  "oxc_data_structures",
@@ -4478,7 +4478,7 @@ version = "0.165.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d5fdfe9a5f9a67e92abbef17d03984d584392e193c3c2a0c8903c108d7bffda"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "cow-utils",
  "memchr",
  "nonmax",
@@ -4884,7 +4884,7 @@ version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
 ]
 
 [[package]]
@@ -4893,7 +4893,7 @@ version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "580c875845b41ecb1564ad1ae4703044cef774145e3d7a94dc2b3fa7c97868fd"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
 ]
 
 [[package]]
@@ -4967,7 +4967,7 @@ version = "1.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "78fc28619c8989d5a51b5e9d2aa50debdfbb0ede0659b117f31a1bf800072f51"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "errno",
  "libc",
  "linux-raw-sys",
@@ -5665,7 +5665,7 @@ checksum = "0d15f4f5898bcfc5d8a8e45ed30b2f108d710c1a2e5489dbf80e078f707181bc"
 name = "tsrs_ast"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "hashbrown 0.17.2",
  "memchr",
  "rustc-hash",
@@ -5687,7 +5687,7 @@ dependencies = [
 name = "tsrs_binder"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "rustc-hash",
  "tsrs_ast",
  "tsrs_core",
@@ -5699,7 +5699,7 @@ dependencies = [
 name = "tsrs_checker"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "hashbrown 0.17.2",
  "rustc-hash",
  "smallvec 2.0.0",
@@ -5746,7 +5746,7 @@ dependencies = [
 name = "tsrs_module"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "hashbrown 0.17.2",
  "rustc-hash",
  "tsrs_ast",
@@ -5771,7 +5771,7 @@ dependencies = [
 name = "tsrs_printer"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "rustc-hash",
  "tsrs_ast",
  "tsrs_core",
@@ -5791,7 +5791,7 @@ dependencies = [
 name = "tsrs_scanner"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "memchr",
  "rustc-hash",
  "tsrs_ast",
@@ -5813,7 +5813,7 @@ dependencies = [
 name = "tsrs_spanmap"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "tsrs_core",
 ]
 
@@ -5835,7 +5835,7 @@ dependencies = [
 name = "tsrs_vfs"
 version = "0.0.0"
 dependencies = [
- "bitflags 2.13.2",
+ "bitflags 2.13.3",
  "rayon",
  "rustc-hash",
  "rustix",
