@@ -1868,6 +1868,7 @@ dependencies = [
  "flow_oxc_estree",
  "flow_oxc_span",
  "flow_oxc_str",
+ "memchr",
  "oxc_index",
  "phf",
  "serde",

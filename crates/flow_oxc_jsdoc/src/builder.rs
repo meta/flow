@@ -195,6 +195,7 @@ fn should_attach_jsdoc(kind: &AstKind) -> bool {
         | AstKind::Class(_)
         | AstKind::MethodDefinition(_)
         | AstKind::PropertyDefinition(_)
+        | AstKind::AccessorProperty(_)
         | AstKind::StaticBlock(_)
 
         | AstKind::Decorator(_)
@@ -206,6 +207,7 @@ fn should_attach_jsdoc(kind: &AstKind) -> bool {
         | AstKind::ExportFromDeclaration(_)
         | AstKind::ImportDeclaration(_)
 
-        // Maybe JSX, TS related kinds should be added?
+        | AstKind::TSMethodSignature(_)
+        | AstKind::TSPropertySignature(_)
     )
 }

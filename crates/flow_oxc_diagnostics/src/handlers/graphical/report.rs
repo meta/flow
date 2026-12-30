@@ -35,7 +35,7 @@ impl TitleBuffer {
 
 impl fmt::Write for TitleBuffer {
     fn write_str(&mut self, text: &str) -> fmt::Result {
-        self.0.extend_from_slice_copy(text.as_bytes());
+        self.0.extend(text.as_bytes());
         Ok(())
     }
 }

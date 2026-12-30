@@ -610,7 +610,7 @@ fn try_fold_string_from_code_point<'a>(
     if !ctx.is_global_expr("String", object) {
         return None;
     }
-    let mut points = SmallVec::<[JSChar; 8]>::new();
+    let mut points = SmallVec::<JSChar, 8>::new();
     let mut capacity = 0;
     for arg in args {
         let value = arg.as_expression()?.get_side_free_number_value(ctx)?;
@@ -829,7 +829,7 @@ fn try_fold_math_variadic<'a>(
     if !ctx.is_global_expr("Math", object) {
         return None;
     }
-    let mut numbers = SmallVec::<[f64; 8]>::new();
+    let mut numbers = SmallVec::<f64, 8>::new();
     for arg in args {
         let expr = arg.as_expression()?;
         let value = expr.get_side_free_number_value(ctx)?;

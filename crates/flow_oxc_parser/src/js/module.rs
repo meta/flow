@@ -7,6 +7,7 @@ use flow_oxc_span::GetSpan;
 use rustc_hash::FxHashMap;
 
 use super::FunctionKind;
+use crate::Context;
 use crate::ParserConfig as Config;
 use crate::ParserImpl;
 use crate::StatementContext;
@@ -741,7 +742,9 @@ impl<'a, C: Config> ParserImpl<'a, C> {
         } else {
             Modifiers::empty()
         };
-        self.ctx = self.ctx.union_ambient_if(modifiers.contains_declare());
+        if modifiers.contains_declare() {
+            self.ctx = self.ctx.union(Context::Ambient).and_await(false);
+        }
 
         let declaration = self.parse_declaration(decl_start, &modifiers, decorators);
         self.ctx = reserved_ctx;

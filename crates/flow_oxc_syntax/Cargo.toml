@@ -16,6 +16,7 @@ flow_oxc_ast_macros = { path = "../flow_oxc_ast_macros" }
 flow_oxc_estree = { path = "../flow_oxc_estree", features = ["serialize"] }
 flow_oxc_span = { path = "../flow_oxc_span", features = ["schemars", "serialize"] }
 flow_oxc_str = { path = "../flow_oxc_str", features = ["schemars", "serialize"] }
+memchr = "2.8.4"
 oxc_index = { version = "5.0.1", features = ["nonmax", "serde"] }
 phf = { version = "0.14.0", features = ["macros"] }
 serde = { version = "1.0.230", features = ["derive", "rc"] }

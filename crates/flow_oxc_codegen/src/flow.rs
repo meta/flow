@@ -54,7 +54,6 @@ impl Codegen<'_> {
         if needs_semicolon {
             self.print_semicolon_after_statement();
         } else {
-            self.print_soft_newline();
             self.needs_semicolon = false;
         }
     }

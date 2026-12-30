@@ -52,6 +52,7 @@ use flow_oxc_syntax::identifier::is_white_space;
 use flow_oxc_syntax::line_terminator::is_line_terminator;
 use flow_oxc_syntax::node::NodeId;
 use flow_oxc_syntax::scope::ScopeFlags;
+use rustc_hash::FxHashMap;
 
 const INLINE_PENDING: usize = 64;
 const INLINE_FRAMES: usize = 32;
@@ -61,6 +62,7 @@ const INLINE_FRAMES: usize = 32;
 pub struct CommentAttacher {
     pending: Vec<u32>,
     frames: Vec<Frame>,
+    pub(super) stripped_parens: FxHashMap<NodeId, Span>,
 }
 
 impl CommentAttacher {
@@ -76,7 +78,7 @@ impl CommentAttacher {
         comments: &mut [Comment],
         range: Range<usize>,
         source_text: &str,
-        allow_paren_before_comma: bool,
+        strip_parens: bool,
         visit: impl FnOnce(&mut Walker<'_, 'a>),
     ) -> u32 {
         let mut pending = BufferedVec::<&mut Vec<u32>, INLINE_PENDING>::new(&mut self.pending);
@@ -95,7 +97,7 @@ impl CommentAttacher {
             pending,
             &mut self.frames,
             source_text,
-            allow_paren_before_comma,
+            strip_parens.then_some(&self.stripped_parens),
         );
         visit(&mut walker);
         walker.finish();
@@ -129,8 +131,8 @@ pub struct Walker<'w, 'a> {
     frame: Frame,
     frames: BufferedVec<&'w mut Vec<Frame>, INLINE_FRAMES>,
     source_text: &'w str,
-    /// When `preserve_parens` is false, closing parentheses can sit between a child and its comma.
-    allow_paren_before_comma: bool,
+    /// Outermost grouping parentheses omitted from the AST, excluding syntax delimiters.
+    stripped_parens: Option<&'w FxHashMap<NodeId, Span>>,
     /// Depth of the current node. Only children of the innermost frame's node can own comments.
     depth: u32,
 }
@@ -145,7 +147,7 @@ impl<'w> Walker<'w, '_> {
         pending: &'w [u32],
         frames_overflow: &'w mut Vec<Frame>,
         source_text: &'w str,
-        allow_paren_before_comma: bool,
+        stripped_parens: Option<&'w FxHashMap<NodeId, Span>>,
     ) -> Self {
         let next_start = pending
             .first()
@@ -166,7 +168,7 @@ impl<'w> Walker<'w, '_> {
             frame: root,
             frames: BufferedVec::new(frames_overflow),
             source_text,
-            allow_paren_before_comma,
+            stripped_parens,
             depth: 0,
             pending_this_param: None,
         }
@@ -347,14 +349,32 @@ impl<'w> Walker<'w, '_> {
         let first_comment = self.pending[pending_range.start as usize] as usize;
         let last_comment = self.pending[(pending_range.end - 1) as usize] as usize;
 
-        let (follows_start, follows_end) = if frame.preceding.is_some() {
-            self.follows_range(first_comment, last_comment, frame.preceding_end)
+        // Comments inside stripped parentheses belong to that operand. Only comments
+        // between the groups can switch sides based on a comma or line break.
+        let parens = |id| self.stripped_parens.and_then(|spans| spans.get(&id));
+        let (follows_start, follows_end) = if let Some(id) = frame.preceding {
+            let mut first = first_comment;
+            let mut end = frame.preceding_end;
+            if let Some(span) = parens(id) {
+                end = span.end;
+                while first <= last_comment && self.comments[first].span.start < end {
+                    first += 1;
+                }
+            }
+            self.follows_range(first, last_comment, end)
         } else {
             (first_comment, first_comment)
         };
 
-        let (precedes_start, after_end) = if let Some((_, following_start)) = following {
-            self.precedes_range(first_comment, last_comment, following_start)
+        let (precedes_start, after_end) = if let Some((id, mut start)) = following {
+            let mut after = last_comment + 1;
+            if let Some(span) = parens(id) {
+                start = span.start;
+                while after > first_comment && self.comments[after - 1].span.end > start {
+                    after -= 1;
+                }
+            }
+            self.precedes_range(first_comment, after, start)
         } else {
             (usize::MAX, last_comment + 1)
         };
@@ -401,7 +421,7 @@ impl<'w> Walker<'w, '_> {
         last_comment: usize,
         preceding_end: u32,
     ) -> (usize, usize) {
-        if self.comments[first_comment].span.start < preceding_end {
+        if first_comment > last_comment || self.comments[first_comment].span.start < preceding_end {
             return (first_comment, first_comment);
         }
         let mut follows_start = first_comment;
@@ -423,7 +443,7 @@ impl<'w> Walker<'w, '_> {
                     break;
                 }
             } else {
-                match classify_gap_before_comment(gap, self.allow_paren_before_comma) {
+                match classify_gap_before_comment(gap, self.stripped_parens.is_some()) {
                     GapKind::Whitespace => {
                         follows_end = index + 1;
                     }
@@ -448,10 +468,9 @@ impl<'w> Walker<'w, '_> {
     fn precedes_range(
         &self,
         first_comment: usize,
-        last_comment: usize,
+        mut after_end: usize,
         following_start: u32,
     ) -> (usize, usize) {
-        let mut after_end = last_comment + 1;
         while after_end < self.comments.len()
             && self.comments[after_end].span.start < following_start
         {
@@ -628,6 +647,21 @@ impl<'a> Visit<'a> for Walker<'_, 'a> {
             self.assign_rest(frame);
         }
         self.depth -= 1;
+    }
+
+    fn visit_ts_type_annotation(&mut self, it: &TSTypeAnnotation<'a>) {
+        // In `x is (T)` the annotation shares T's span. Include the stripped group
+        // for comment attachment without changing the range exposed by ESTree.
+        let mut span = it.span;
+        if let Some(parens) = self.stripped_parens
+            && span == it.type_annotation.span()
+            && let Some(group) = parens.get(&it.type_annotation.node_id())
+        {
+            span = *group;
+        }
+        if self.enter_pruned(it.node_id(), span) {
+            walk::walk_ts_type_annotation(self, it);
+        }
     }
 
     // Quasis and expressions are visited in source order, interleaved.
@@ -831,7 +865,6 @@ impl<'a> Visit<'a> for Walker<'_, 'a> {
         visit_ts_interface_body, walk_ts_interface_body, TSInterfaceBody;
         visit_ts_type_parameter_declaration, walk_ts_type_parameter_declaration, TSTypeParameterDeclaration;
         visit_ts_type_parameter_instantiation, walk_ts_type_parameter_instantiation, TSTypeParameterInstantiation;
-        visit_ts_type_annotation, walk_ts_type_annotation, TSTypeAnnotation;
         visit_decorator, walk_decorator, Decorator;
         visit_jsx_attribute_item, walk_jsx_attribute_item, JSXAttributeItem;
     }
