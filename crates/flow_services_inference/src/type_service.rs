@@ -44,6 +44,9 @@ use flow_data_structure_wrapper::overlay_map::OverlayMap;
 use flow_data_structure_wrapper::overlay_map::OverlayMapBase;
 use flow_data_structure_wrapper::overlay_map::apply_delta_to_base_map;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_heap::coarse_phantom_deps::AtomicBloomFilter;
+use flow_heap::coarse_phantom_deps::BLOOM_PARSED_FILES_THRESHOLD;
+use flow_heap::coarse_phantom_deps::CoarsePhantomDeps;
 use flow_heap::heap_state::CommittedHeap;
 use flow_heap::parsing_heaps::ActiveTransaction;
 use flow_heap::parsing_heaps::Transaction;
@@ -533,6 +536,108 @@ fn resolve_requires_impl(
     })
 }
 
+#[derive(Default)]
+struct CoarseResolveAcc {
+    coarse_phantoms: CoarsePhantomDeps,
+    changed_files: Vec<FileKey>,
+}
+
+fn any_coarse_phantom_became_real(
+    transaction: &Transaction,
+    coarse_phantoms: &CoarsePhantomDeps,
+    changed_modules: &flow_common_modulename::ModulenameSet,
+) -> bool {
+    if coarse_phantoms.is_empty() || changed_modules.is_empty() {
+        return false;
+    }
+    let access = transaction.latest_heap_reader();
+    let reader = access.reader();
+    changed_modules.iter().any(|m| {
+        coarse_phantoms.contains_module(m)
+            && reader
+                .get_dependency(m)
+                .is_some_and(|dep| reader.get_provider(&dep).is_some())
+    })
+}
+
+fn any_deferred_coarse_phantom_became_real(
+    coarse_phantoms: &CoarsePhantomDeps,
+    deferred: &BTreeSet<Modulename>,
+) -> bool {
+    if coarse_phantoms.is_empty() || deferred.is_empty() {
+        return false;
+    }
+    deferred.iter().any(|m| match m {
+        Modulename::Filename(file) => {
+            coarse_phantoms.contains_file_or_missing_parent(file)
+                && (file.to_path_buf().is_file()
+                    || file.with_suffix(files::FLOW_EXT).to_path_buf().is_file())
+        }
+        Modulename::Haste(_) => coarse_phantoms.contains_module(m),
+    })
+}
+
+fn resolve_requires_coarse_impl(
+    pool: &ThreadPool,
+    transaction: &Arc<Transaction>,
+    options: &Arc<Options>,
+    parsed: &FlowOrdSet<FileKey>,
+    must_store: Option<&FlowOrdSet<FileKey>>,
+    cancelable: bool,
+) -> Result<(CoarsePhantomDeps, Vec<FileKey>), RecheckError> {
+    with_memory_timer(options, "ResolveRequires", || {
+        let node_modules_containers =
+            Arc::new(files::node_modules_containers.read().unwrap().clone());
+        if cancelable {
+            check_recheck_canceled()?;
+        }
+        let parsed_files: Vec<FileKey> = parsed.iter().map(|f| f.dupe()).collect();
+        let shared_bloom = (parsed_files.len() >= BLOOM_PARSED_FILES_THRESHOLD)
+            .then(|| AtomicBloomFilter::for_parsed_files(parsed_files.len()));
+        let next = flow_utils_concurrency::map_reduce::make_next(
+            pool.num_workers(),
+            None::<fn(i32, i32, i32)>,
+            None,
+            parsed_files,
+        );
+        let mut acc = flow_utils_concurrency::map_reduce::call(
+            pool,
+            next,
+            |acc: &mut CoarseResolveAcc, batch: Vec<FileKey>| {
+                for file in batch {
+                    if cancelable && worker_cancel::should_cancel() {
+                        return;
+                    }
+                    let only_store_if_changed = must_store.is_some_and(|set| !set.contains(&file));
+                    let changed = flow_services_module::add_parsed_resolved_requires_coarse(
+                        options,
+                        transaction,
+                        &node_modules_containers,
+                        &file,
+                        &mut acc.coarse_phantoms,
+                        shared_bloom.as_ref(),
+                        only_store_if_changed,
+                    );
+                    if only_store_if_changed && changed {
+                        acc.changed_files.push(file);
+                    }
+                }
+            },
+            |acc, other| {
+                acc.coarse_phantoms.extend(other.coarse_phantoms);
+                acc.changed_files.extend(other.changed_files);
+            },
+        );
+        if let Some(shared_bloom) = shared_bloom {
+            acc.coarse_phantoms.keys = shared_bloom.into_filter();
+        }
+        if cancelable {
+            check_recheck_canceled()?;
+        }
+        Ok((acc.coarse_phantoms, acc.changed_files))
+    })
+}
+
 fn resolve_requires(
     pool: &ThreadPool,
     transaction: &Arc<Transaction>,
@@ -550,7 +655,7 @@ fn resolve_for_init(
     parsed: &FlowOrdSet<FileKey>,
     duplicate_providers: flow_services_module::ErrorMap,
     dirty_modules: flow_common_modulename::ModulenameSet,
-) -> flow_services_module::ErrorMap {
+) -> (flow_services_module::ErrorMap, CoarsePhantomDeps) {
     flow_hh_logger::info!("Resolving dependencies");
     monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
     let (_, duplicate_providers) = commit_modules(
@@ -560,8 +665,16 @@ fn resolve_for_init(
         duplicate_providers,
         dirty_modules,
     );
-    resolve_requires(pool, transaction, options, parsed);
-    duplicate_providers
+    let coarse_phantom_deps = if options.coarse_phantom_dependencies {
+        let (coarse, _) =
+            resolve_requires_coarse_impl(pool, transaction, options, parsed, None, false)
+                .expect("non-recheck resolve requires should not be canceled");
+        coarse
+    } else {
+        resolve_requires(pool, transaction, options, parsed);
+        CoarsePhantomDeps::default()
+    };
+    (duplicate_providers, coarse_phantom_deps)
 }
 
 fn resolve_requires_for_recheck(
@@ -577,6 +690,8 @@ fn resolve_requires_for_recheck(
 struct PendingResolutions {
     candidates: BTreeSet<FileKey>,
     importers: BTreeMap<FileKey, flow_services_module::PartialRequires>,
+    coarse_phantoms: CoarsePhantomDeps,
+    changed_files: Vec<FileKey>,
 }
 
 #[derive(Default)]
@@ -589,6 +704,8 @@ fn discover_candidates(
     pool: &ThreadPool,
     wave: &flow_services_module::DiscoveryWave<'_>,
     to_resolve: Vec<(FileKey, Option<flow_services_module::PartialRequires>)>,
+    coarse_mode: bool,
+    must_store: Option<&FlowOrdSet<FileKey>>,
     cancelable: bool,
 ) -> Result<PendingResolutions, RecheckError> {
     with_memory_timer(wave.options, "ResolveRequires", || {
@@ -606,21 +723,47 @@ fn discover_candidates(
             next,
             |acc: &mut WorkerPendingResolutions, batch| {
                 let local_cache = std::cell::RefCell::new(std::mem::take(&mut acc.local_cache));
-                flow_services_module::discover_requires_batch(
-                    wave,
-                    batch,
-                    &local_cache,
-                    || cancelable && worker_cancel::should_cancel(),
-                    |file, candidates, partial| {
-                        acc.pending.candidates.extend(candidates);
-                        acc.pending.importers.insert(file, partial);
-                    },
-                );
+                if coarse_mode {
+                    flow_services_module::discover_requires_batch_coarse(
+                        wave,
+                        batch,
+                        &local_cache,
+                        &mut acc.pending.coarse_phantoms,
+                        must_store,
+                        || cancelable && worker_cancel::should_cancel(),
+                        |file, candidates, partial| {
+                            acc.pending.candidates.extend(candidates);
+                            acc.pending.importers.insert(file, partial);
+                        },
+                        |file| {
+                            acc.pending.changed_files.push(file);
+                        },
+                    );
+                } else {
+                    flow_services_module::discover_requires_batch(
+                        wave,
+                        batch,
+                        &local_cache,
+                        || cancelable && worker_cancel::should_cancel(),
+                        |file, candidates, partial| {
+                            acc.pending.candidates.extend(candidates);
+                            acc.pending.importers.insert(file, partial);
+                        },
+                    );
+                }
                 acc.local_cache = local_cache.into_inner();
             },
             |acc, other| {
                 acc.pending.candidates.extend(other.pending.candidates);
                 acc.pending.importers.extend(other.pending.importers);
+                if coarse_mode {
+                    acc.pending
+                        .coarse_phantoms
+                        .extend(other.pending.coarse_phantoms);
+                    acc.pending
+                        .changed_files
+                        .extend(other.pending.changed_files);
+                }
             },
         );
         if cancelable {
@@ -630,25 +773,49 @@ fn discover_candidates(
     })
 }
 
+struct CoarseDiscoveryInput<'a> {
+    must_store: Option<FlowOrdSet<FileKey>>,
+    existing_coarse_phantoms: Option<&'a CoarsePhantomDeps>,
+}
+
+struct DiscoveryResult<M> {
+    duplicate_providers: M,
+    discovered: CollatedParseResults,
+    coarse_phantoms: CoarsePhantomDeps,
+    changed_files: BTreeSet<FileKey>,
+    mid_discovery_phantom_hit: bool,
+}
+
 /// Resolve in waves: only importers waiting for a concrete candidate and files
 /// discovered by the previous wave need another pass. Parsing and provider selection
 /// stay in the same transaction as the initial batch, including on a recheck.
-fn discover_dependencies<M: DuplicateProvidersMap>(
+fn discover_dependencies_impl<M: DuplicateProvidersMap>(
     pool: &ThreadPool,
     transaction: &Arc<Transaction>,
     options: &Arc<Options>,
     parsed: &FlowOrdSet<FileKey>,
+    mut coarse: Option<CoarseDiscoveryInput<'_>>,
     mut duplicate_providers: M,
     mut recheck: Option<(Option<&ServerOrchestratorHandle>, &mut FlowOrdSet<FileKey>)>,
-) -> Result<(M, CollatedParseResults), RecheckError> {
+) -> Result<DiscoveryResult<M>, RecheckError> {
+    let coarse_mode = coarse.is_some();
     let mut discovered = CollatedParseResults::default();
     let mut to_resolve: Vec<(FileKey, Option<flow_services_module::PartialRequires>)> =
         parsed.iter().map(|f| (f.dupe(), None)).collect();
     let mut prev_changed_modules = HashSet::new();
-    let node_modules_containers = files::node_modules_containers.read().unwrap().clone();
+    let mut node_modules_containers = files::node_modules_containers.read().unwrap().clone();
     let cache = flow_services_module::DiscoveryCache::new(options);
+    let mut coarse_phantoms = CoarsePhantomDeps::default();
+    let mut changed_files = BTreeSet::new();
+    let mut finalized_files = BTreeSet::new();
+    let mut mid_discovery_phantom_hit = false;
     loop {
         cache.clear_wave_cache();
+        let wave_files: Vec<FileKey> = if coarse_mode {
+            to_resolve.iter().map(|(f, _)| f.dupe()).collect()
+        } else {
+            Vec::new()
+        };
         let wave = flow_services_module::DiscoveryWave {
             options,
             transaction,
@@ -660,9 +827,33 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
         let PendingResolutions {
             candidates,
             mut importers,
-        } = discover_candidates(pool, &wave, to_resolve, recheck.is_some())?;
+            coarse_phantoms: wave_coarse,
+            changed_files: wave_changed,
+        } = discover_candidates(
+            pool,
+            &wave,
+            to_resolve,
+            coarse_mode,
+            coarse.as_ref().and_then(|c| c.must_store.as_ref()),
+            recheck.is_some(),
+        )?;
+        if coarse_mode {
+            coarse_phantoms.extend(wave_coarse);
+            changed_files.extend(wave_changed);
+            for file in wave_files {
+                if !importers.contains_key(&file) {
+                    finalized_files.insert(file);
+                }
+            }
+        }
         if candidates.is_empty() {
-            return Ok((duplicate_providers, discovered));
+            return Ok(DiscoveryResult {
+                duplicate_providers,
+                discovered,
+                coarse_phantoms,
+                changed_files,
+                mid_discovery_phantom_hit,
+            });
         }
         let next = parsing_service::next_of_filename_set(
             pool,
@@ -670,6 +861,24 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
             None::<fn(i32, i32, i32)>,
         );
         let mut batch = parse(pool, transaction, options, next);
+        if coarse_mode {
+            // A wave can discover files inside a previously unseen `node_modules` directory;
+            // register those containers before subsequent waves re-resolve.
+            files::add_node_modules_containers(
+                &options.file_options,
+                options.root.as_path(),
+                batch
+                    .parsed
+                    .iter()
+                    .chain(batch.unparsed.iter())
+                    .chain(batch.package_json_files.iter())
+                    .map(FileKey::to_absolute),
+            );
+            node_modules_containers = files::node_modules_containers.read().unwrap().clone();
+            if let Some(must_store) = coarse.as_mut().and_then(|c| c.must_store.as_mut()) {
+                must_store.extend(batch.parsed.iter().duped());
+            }
+        }
         let dirty_modules: flow_common_modulename::ModulenameSet =
             std::mem::take(&mut batch.dirty_modules)
                 .into_iter()
@@ -686,6 +895,16 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
             dirty_modules,
         );
         duplicate_providers = duplicates;
+        let local_phantom_hit = if let Some(coarse_input) = &coarse {
+            if let Some(existing) = coarse_input.existing_coarse_phantoms
+                && any_coarse_phantom_became_real(transaction, existing, &changed_modules)
+            {
+                mid_discovery_phantom_hit = true;
+            }
+            any_coarse_phantom_became_real(transaction, &coarse_phantoms, &changed_modules)
+        } else {
+            false
+        };
         // Most candidates are known only to the deferred importers. A new provider can
         // also affect a previous resolution, e.g. a Haste name or a phantom dependency.
         let dependents = dep_service::calc_unchanged_dependents(
@@ -694,9 +913,13 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
             changed_modules,
             &batch.parsed,
         );
+        let already_tracked = coarse
+            .as_ref()
+            .and_then(|c| c.must_store.as_ref())
+            .unwrap_or(parsed);
         let mut unchanged: FlowOrdSet<_> = dependents
             .iter()
-            .filter(|f| !parsed.contains(*f) && !discovered.parsed.contains(*f))
+            .filter(|f| !already_tracked.contains(*f) && !discovered.parsed.contains(*f))
             .duped()
             .collect();
         if !unchanged.is_empty() {
@@ -709,6 +932,9 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
                     unchanged.dupe(),
                     ParseProgress::Report,
                 )?;
+                if let Some(must_store) = coarse.as_mut().and_then(|c| c.must_store.as_mut()) {
+                    must_store.extend(unchanged.iter().duped());
+                }
                 dirty.extend(unchanged);
             } else {
                 // Restored dependents have requires but no AST or signature. Refresh the
@@ -728,6 +954,14 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
             }
         }
         let mut next_files = batch.parsed.dupe();
+        if local_phantom_hit {
+            // Re-resolve already-finalized files from earlier waves so any miss that just gained a
+            // provider picks it up and `coarse_phantoms` drops the now-real entry.
+            for file in std::mem::take(&mut finalized_files) {
+                next_files.insert(file);
+            }
+            coarse_phantoms = CoarsePhantomDeps::default();
+        }
         next_files.extend(dependents.into_iter().filter(|file| {
             transaction
                 .get_typed_parse(file)
@@ -748,13 +982,33 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
     }
 }
 
+fn discover_dependencies<M: DuplicateProvidersMap>(
+    pool: &ThreadPool,
+    transaction: &Arc<Transaction>,
+    options: &Arc<Options>,
+    parsed: &FlowOrdSet<FileKey>,
+    duplicate_providers: M,
+    recheck: Option<(Option<&ServerOrchestratorHandle>, &mut FlowOrdSet<FileKey>)>,
+) -> Result<(M, CollatedParseResults), RecheckError> {
+    let result = discover_dependencies_impl(
+        pool,
+        transaction,
+        options,
+        parsed,
+        None,
+        duplicate_providers,
+        recheck,
+    )?;
+    Ok((result.duplicate_providers, result.discovered))
+}
+
 fn discover_for_init(
     pool: &ThreadPool,
     transaction: &Arc<Transaction>,
     options: &Arc<Options>,
     results: &mut CollatedParseResults,
     duplicate_providers: flow_services_module::ErrorMap,
-) -> flow_services_module::ErrorMap {
+) -> (flow_services_module::ErrorMap, CoarsePhantomDeps) {
     flow_hh_logger::info!("Resolving dependencies");
     monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
     let dirty = std::mem::take(&mut results.dirty_modules)
@@ -762,17 +1016,29 @@ fn discover_for_init(
         .collect();
     let (_, duplicate_providers) =
         commit_modules(pool, options, transaction, duplicate_providers, dirty);
-    let (duplicate_providers, discovered) = discover_dependencies(
+    let coarse = options
+        .coarse_phantom_dependencies
+        .then_some(CoarseDiscoveryInput {
+            must_store: None,
+            existing_coarse_phantoms: None,
+        });
+    let DiscoveryResult {
+        duplicate_providers,
+        discovered,
+        coarse_phantoms,
+        ..
+    } = discover_dependencies_impl(
         pool,
         transaction,
         options,
         &results.parsed,
+        coarse,
         duplicate_providers,
         None,
     )
     .expect("non-recheck resolve requires should not be canceled");
     results.extend(discovered);
-    duplicate_providers
+    (duplicate_providers, coarse_phantoms)
 }
 
 fn error_set_of_internal_error(
@@ -2404,24 +2670,6 @@ pub(crate) mod recheck {
             dirty_modules,
         );
         check_recheck_canceled()?;
-        let paths_through_links = symlink_changes::package_json_paths_through_links(
-            pool,
-            transaction,
-            options,
-            &modified_set,
-        );
-        if let Some(deferred) = deferred {
-            changed_modules.extend(deferred);
-        }
-        let changed_modules: flow_common_modulename::ModulenameSet = changed_modules
-            .into_iter()
-            .chain(
-                paths_through_links
-                    .into_iter()
-                    .map(Modulename::eponymous_module),
-            )
-            .collect();
-
         let mut unparsed_or_deleted: BTreeSet<FileKey> = {
             let mut set: BTreeSet<FileKey> = unparsed_set.iter().duped().collect();
             for f in &deleted {
@@ -2430,45 +2678,14 @@ pub(crate) mod recheck {
             set
         };
 
-        let mut dirty_direct_dependents: FlowOrdSet<FileKey> =
-            with_memory_timer(options, "DirectDependentFiles", || {
-                let dirty_direct_dependents_btree = dep_service::calc_unchanged_dependents(
-                    transaction,
-                    None,
-                    changed_modules,
-                    &new_or_changed_or_deleted_for_remove,
-                );
-                dirty_direct_dependents_btree.into_iter().collect()
-            });
-
-        flow_hh_logger::info!("Re-resolving parsed and directly dependent files");
-        let dirty_direct_dependents_set: FlowOrdSet<FileKey> = dirty_direct_dependents.dupe();
-        ensure_parsed(
-            pool,
-            transaction,
-            options,
-            dirty_direct_dependents_set,
-            ParseProgress::Report,
-        )
-        .map_err(|UnexpectedFileChanges(changed_files)| {
-            handle_unexpected_file_changes(orchestrator, changed_files)
-        })?;
-        let parsed_set_for_resolve = parsed_set.dupe().union(dirty_direct_dependents.dupe());
-        files::add_node_modules_containers(
-            &options.file_options,
-            options.root.as_path(),
-            modified_set.iter().map(|file| file.to_absolute()),
-        );
-        if options.lazy_node_modules {
-            let (duplicates, extra) = discover_dependencies(
-                pool,
-                transaction,
-                options,
-                &parsed_set_for_resolve,
-                duplicate_providers,
-                Some((orchestrator, &mut dirty_direct_dependents)),
-            )?;
-            duplicate_providers = duplicates;
+        let mut apply_discovered_extra = |env: &EnvTransaction,
+                                          extra: CollatedParseResults,
+                                          mut local_errors: OverlayErrorMap,
+                                          freshparsed: &mut CheckedSet,
+                                          parsed_set: &mut FlowOrdSet<FileKey>,
+                                          unparsed_set: &mut FlowOrdSet<FileKey>,
+                                          reparsed_package_json_files: &mut FlowOrdSet<FileKey>|
+         -> Result<OverlayErrorMap, RecheckError> {
             let changed_globals = reparse_global_scope_changes(transaction, env, true, &extra);
             if !changed_globals.is_empty() {
                 return Err(RecheckError::GlobalDeclarationChanged(changed_globals));
@@ -2489,8 +2706,254 @@ pub(crate) mod recheck {
             parsed_set.extend(extra.parsed);
             unparsed_set.extend(extra.unparsed);
             reparsed_package_json_files.extend(extra.package_json_files);
+            Ok(local_errors)
+        };
+
+        let mut dirty_direct_dependents: FlowOrdSet<FileKey>;
+        if options.coarse_phantom_dependencies {
+            let paths_through_links = symlink_changes::package_json_paths_through_links(
+                pool,
+                transaction,
+                options,
+                &modified_set,
+            );
+            let (symlink_or_dir_hit, changed_hit, deferred_hit) = {
+                let coarse_guard = env.coarse_phantom_deps();
+                let symlink_or_dir_hit = symlink_changes::coarse_symlink_or_missing_dir_became_real(
+                    pool,
+                    transaction,
+                    options,
+                    &modified_set,
+                    &coarse_guard,
+                );
+                let changed_hit =
+                    any_coarse_phantom_became_real(transaction, &coarse_guard, &changed_modules);
+                let deferred_hit = deferred.as_ref().is_some_and(|deferred| {
+                    any_deferred_coarse_phantom_became_real(&coarse_guard, deferred)
+                });
+                (symlink_or_dir_hit, changed_hit, deferred_hit)
+            };
+            let mut needs_full_reresolve = symlink_or_dir_hit || changed_hit || deferred_hit;
+            if let Some(deferred) = deferred {
+                changed_modules.extend(deferred);
+            }
+            let changed_modules: flow_common_modulename::ModulenameSet = changed_modules
+                .into_iter()
+                .chain(
+                    paths_through_links
+                        .into_iter()
+                        .map(Modulename::eponymous_module),
+                )
+                .collect();
+            dirty_direct_dependents = with_memory_timer(options, "DirectDependentFiles", || {
+                let dirty_direct_dependents_btree = dep_service::calc_unchanged_dependents(
+                    transaction,
+                    None,
+                    changed_modules,
+                    &new_or_changed_or_deleted_for_remove,
+                );
+                dirty_direct_dependents_btree.into_iter().collect()
+            });
+            ensure_parsed(
+                pool,
+                transaction,
+                options,
+                dirty_direct_dependents.dupe(),
+                ParseProgress::Report,
+            )
+            .map_err(|UnexpectedFileChanges(changed_files)| {
+                handle_unexpected_file_changes(orchestrator, changed_files)
+            })?;
+            files::add_node_modules_containers(
+                &options.file_options,
+                options.root.as_path(),
+                modified_set.iter().map(|file| file.to_absolute()),
+            );
+
+            if !needs_full_reresolve {
+                flow_hh_logger::info!("Re-resolving parsed and directly dependent files");
+                let parsed_set_for_resolve =
+                    parsed_set.dupe().union(dirty_direct_dependents.dupe());
+                if options.lazy_node_modules {
+                    let coarse_guard = env.coarse_phantom_deps();
+                    let DiscoveryResult {
+                        duplicate_providers: duplicates,
+                        discovered: extra,
+                        coarse_phantoms: delta_coarse,
+                        mid_discovery_phantom_hit,
+                        ..
+                    } = discover_dependencies_impl(
+                        pool,
+                        transaction,
+                        options,
+                        &parsed_set_for_resolve,
+                        Some(CoarseDiscoveryInput {
+                            must_store: None,
+                            existing_coarse_phantoms: Some(&coarse_guard),
+                        }),
+                        duplicate_providers,
+                        Some((orchestrator, &mut dirty_direct_dependents)),
+                    )?;
+                    drop(coarse_guard);
+                    duplicate_providers = duplicates;
+                    local_errors = apply_discovered_extra(
+                        env,
+                        extra,
+                        local_errors,
+                        &mut freshparsed,
+                        &mut parsed_set,
+                        &mut unparsed_set,
+                        &mut reparsed_package_json_files,
+                    )?;
+                    if mid_discovery_phantom_hit {
+                        needs_full_reresolve = true;
+                    } else {
+                        env.extend_coarse_phantom_deps(delta_coarse);
+                    }
+                } else {
+                    let (delta_coarse, _) = resolve_requires_coarse_impl(
+                        pool,
+                        transaction,
+                        options,
+                        &parsed_set_for_resolve,
+                        None,
+                        true,
+                    )?;
+                    env.extend_coarse_phantom_deps(delta_coarse);
+                }
+            }
+
+            if needs_full_reresolve {
+                let all_to_resolve = parsed_set.dupe().union(unchanged.dupe());
+                let must_store = parsed_set.dupe().union(dirty_direct_dependents.dupe());
+                flow_hh_logger::info!(
+                    "Coarse phantom dependency became real; re-resolving {} files",
+                    all_to_resolve.len()
+                );
+                let fresh_coarse = if options.lazy_node_modules {
+                    let DiscoveryResult {
+                        duplicate_providers: duplicates,
+                        discovered: extra,
+                        coarse_phantoms: fresh_coarse,
+                        changed_files: newly_dirty,
+                        ..
+                    } = discover_dependencies_impl(
+                        pool,
+                        transaction,
+                        options,
+                        &all_to_resolve,
+                        Some(CoarseDiscoveryInput {
+                            must_store: Some(must_store),
+                            existing_coarse_phantoms: None,
+                        }),
+                        duplicate_providers,
+                        Some((orchestrator, &mut dirty_direct_dependents)),
+                    )?;
+                    duplicate_providers = duplicates;
+                    dirty_direct_dependents.extend(newly_dirty);
+                    local_errors = apply_discovered_extra(
+                        env,
+                        extra,
+                        local_errors,
+                        &mut freshparsed,
+                        &mut parsed_set,
+                        &mut unparsed_set,
+                        &mut reparsed_package_json_files,
+                    )?;
+                    fresh_coarse
+                } else {
+                    let (fresh_coarse, newly_dirty) = resolve_requires_coarse_impl(
+                        pool,
+                        transaction,
+                        options,
+                        &all_to_resolve,
+                        Some(&must_store),
+                        true,
+                    )?;
+                    dirty_direct_dependents.extend(newly_dirty);
+                    fresh_coarse
+                };
+                ensure_parsed(
+                    pool,
+                    transaction,
+                    options,
+                    dirty_direct_dependents.dupe(),
+                    ParseProgress::Report,
+                )
+                .map_err(|UnexpectedFileChanges(changed_files)| {
+                    handle_unexpected_file_changes(orchestrator, changed_files)
+                })?;
+                env.replace_coarse_phantom_deps(fresh_coarse);
+            }
         } else {
-            resolve_requires_for_recheck(pool, transaction, options, &parsed_set_for_resolve)?;
+            let paths_through_links = symlink_changes::package_json_paths_through_links(
+                pool,
+                transaction,
+                options,
+                &modified_set,
+            );
+            if let Some(deferred) = deferred {
+                changed_modules.extend(deferred);
+            }
+            let changed_modules: flow_common_modulename::ModulenameSet = changed_modules
+                .into_iter()
+                .chain(
+                    paths_through_links
+                        .into_iter()
+                        .map(Modulename::eponymous_module),
+                )
+                .collect();
+
+            dirty_direct_dependents = with_memory_timer(options, "DirectDependentFiles", || {
+                let dirty_direct_dependents_btree = dep_service::calc_unchanged_dependents(
+                    transaction,
+                    None,
+                    changed_modules,
+                    &new_or_changed_or_deleted_for_remove,
+                );
+                dirty_direct_dependents_btree.into_iter().collect()
+            });
+
+            flow_hh_logger::info!("Re-resolving parsed and directly dependent files");
+            let dirty_direct_dependents_set: FlowOrdSet<FileKey> = dirty_direct_dependents.dupe();
+            ensure_parsed(
+                pool,
+                transaction,
+                options,
+                dirty_direct_dependents_set,
+                ParseProgress::Report,
+            )
+            .map_err(|UnexpectedFileChanges(changed_files)| {
+                handle_unexpected_file_changes(orchestrator, changed_files)
+            })?;
+            let parsed_set_for_resolve = parsed_set.dupe().union(dirty_direct_dependents.dupe());
+            files::add_node_modules_containers(
+                &options.file_options,
+                options.root.as_path(),
+                modified_set.iter().map(|file| file.to_absolute()),
+            );
+            if options.lazy_node_modules {
+                let (duplicates, extra) = discover_dependencies(
+                    pool,
+                    transaction,
+                    options,
+                    &parsed_set_for_resolve,
+                    duplicate_providers,
+                    Some((orchestrator, &mut dirty_direct_dependents)),
+                )?;
+                duplicate_providers = duplicates;
+                local_errors = apply_discovered_extra(
+                    env,
+                    extra,
+                    local_errors,
+                    &mut freshparsed,
+                    &mut parsed_set,
+                    &mut unparsed_set,
+                    &mut reparsed_package_json_files,
+                )?;
+            } else {
+                resolve_requires_for_recheck(pool, transaction, options, &parsed_set_for_resolve)?;
+            }
         }
         check_recheck_canceled()?;
         // The builtins merge each `declare module` block into the module its name resolves
@@ -3413,6 +3876,7 @@ fn mk_env(
     collated_errors: CollatedErrors,
     exports: Option<ExportSearch>,
     master_cx: Arc<MasterContext>,
+    coarse_phantom_deps: CoarsePhantomDeps,
     previous_connections: Option<&PersistentConnection>,
 ) -> Env {
     Env {
@@ -3431,7 +3895,7 @@ fn mk_env(
             .unwrap_or_else(flow_server_env::persistent_connection::empty),
         exports,
         master_cx,
-        coarse_phantom_deps: env_cell(flow_heap::coarse_phantom_deps::CoarsePhantomDeps::default()),
+        coarse_phantom_deps: env_cell(coarse_phantom_deps),
     }
 }
 
@@ -3720,6 +4184,7 @@ fn init_with_initial_state(
     saved_discovered_global_libdefs: BTreeSet<FileKey>,
     saved_global_augmentations: FlowOrdSet<FileKey>,
     saved_augmentation_index: flow_common::augmentation_index::AugmentationIndex,
+    mut saved_coarse_phantom_deps: CoarsePhantomDeps,
     env: Option<&Env>,
     parsed: FlowOrdSet<FileKey>,
     unparsed: FlowOrdSet<FileKey>,
@@ -3765,13 +4230,17 @@ fn init_with_initial_state(
     let mut parse_results = parse(pool, transaction, options, next);
     if options.lazy_node_modules {
         parse_results.dirty_modules.append(&mut dirty_modules);
-        saved_duplicate_providers = discover_for_init(
+        let (duplicates, delta_coarse) = discover_for_init(
             pool,
             transaction,
             options,
             &mut parse_results,
             saved_duplicate_providers,
         );
+        saved_duplicate_providers = duplicates;
+        if options.coarse_phantom_dependencies {
+            saved_coarse_phantom_deps.extend(delta_coarse);
+        }
         package_json_files.extend(std::mem::take(&mut parse_results.package_json_files));
     }
     let discovered_global_libdefs = parse_results.discovered_global_libdefs_state();
@@ -3836,14 +4305,18 @@ fn init_with_initial_state(
     let mut duplicate_providers = if options.lazy_node_modules {
         saved_duplicate_providers
     } else {
-        resolve_for_init(
+        let (duplicates, delta_coarse) = resolve_for_init(
             pool,
             transaction,
             options,
             &additional_parsed,
             saved_duplicate_providers,
             dirty_modules,
-        )
+        );
+        if options.coarse_phantom_dependencies {
+            saved_coarse_phantom_deps.extend(delta_coarse);
+        }
+        duplicates
     };
     let (mut parsed, mut unparsed, mut additional_local_errors) =
         (parsed, unparsed, additional_local_errors);
@@ -3897,13 +4370,17 @@ fn init_with_initial_state(
             break;
         }
         if options.lazy_node_modules {
-            duplicate_providers = discover_for_init(
+            let (duplicates, delta_coarse) = discover_for_init(
                 pool,
                 transaction,
                 options,
                 &mut extra_results,
                 duplicate_providers,
             );
+            duplicate_providers = duplicates;
+            if options.coarse_phantom_dependencies {
+                saved_coarse_phantom_deps.extend(delta_coarse);
+            }
             additional_parsed.extend(extra_results.parsed.iter().duped());
             additional_unparsed.extend(extra_results.unparsed.iter().duped());
             additional_not_found.extend(extra_results.not_found);
@@ -3932,7 +4409,20 @@ fn init_with_initial_state(
                 extra_results.dirty_modules.into_iter().collect(),
             );
             duplicate_providers = updated_dups;
-            resolve_requires(pool, transaction, options, &extra_results.parsed);
+            if options.coarse_phantom_dependencies {
+                let (delta_coarse, _) = resolve_requires_coarse_impl(
+                    pool,
+                    transaction,
+                    options,
+                    &extra_results.parsed,
+                    None,
+                    false,
+                )
+                .expect("non-recheck resolve requires should not be canceled");
+                saved_coarse_phantom_deps.extend(delta_coarse);
+            } else {
+                resolve_requires(pool, transaction, options, &extra_results.parsed);
+            }
         }
     }
 
@@ -4078,7 +4568,7 @@ fn init_with_initial_state(
             .unwrap_or_else(flow_server_env::persistent_connection::empty),
         exports,
         master_cx,
-        coarse_phantom_deps: env_cell(flow_heap::coarse_phantom_deps::CoarsePhantomDeps::default()),
+        coarse_phantom_deps: env_cell(saved_coarse_phantom_deps),
     };
     (env, libs_ok)
 }
@@ -4102,6 +4592,7 @@ pub fn init_from_saved_state(
         export_index,
         global_lib_files,
         augmentation_index,
+        coarse_phantom_deps,
         ..
     } = saved_state;
     flow_hh_logger::info!("Processing saved state file sets");
@@ -4153,6 +4644,7 @@ pub fn init_from_saved_state(
         global_lib_files.discovered,
         global_lib_files.global_augmentations,
         augmentation_index,
+        coarse_phantom_deps,
         env,
         parsed,
         unparsed,
@@ -4403,7 +4895,7 @@ pub fn init_from_scratch(
                     .collect()
             };
 
-        let duplicate_providers = if let Some(providers) = early_providers {
+        let (duplicate_providers, coarse_phantom_deps) = if let Some(providers) = early_providers {
             providers
         } else {
             resolve_for_init(
@@ -4515,6 +5007,7 @@ pub fn init_from_scratch(
             collated_errors,
             exports,
             master_cx,
+            coarse_phantom_deps,
             previous_env.map(|env| &env.connections),
         );
 
@@ -4918,6 +5411,11 @@ fn reinit_full_check(
                     env.discovered_global_libdefs().clone(),
                     env.global_augmentation_files().dupe(),
                     env.master_cx.augmentation_index().as_ref().clone(),
+                    if options.coarse_phantom_dependencies {
+                        env.coarse_phantom_deps().clone()
+                    } else {
+                        CoarsePhantomDeps::default()
+                    },
                     Some(env.as_ref()),
                     env.files.dupe(),
                     env.unparsed.dupe(),

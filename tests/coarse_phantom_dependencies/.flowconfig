@@ -1,0 +1,6 @@
+[options]
+all=true
+experimental.coarse_phantom_dependencies=true
+experimental.typescript_library_definition_support=true
+file_watcher=none
+module.system=haste

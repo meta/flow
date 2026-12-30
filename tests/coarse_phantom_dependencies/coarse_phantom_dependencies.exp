@@ -1,0 +1,508 @@
+=== 1. Initial errors ===
+Error -------------------------------------------------------------------------------------------------------- a.js:1:15
+
+Cannot resolve module `./missing`. [cannot-resolve-module]
+
+   1| import x from './missing';
+                    ^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------------- a.js:3:15
+
+Cannot resolve module `MissingHaste`. [cannot-resolve-module]
+
+   3| import h from 'MissingHaste';
+                    ^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------------- a.js:4:15
+
+Cannot resolve module `pkg`. [cannot-resolve-module]
+
+   4| import p from 'pkg';
+                    ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- sub/b.js:1:17
+
+Cannot resolve module `subpkg`. [cannot-resolve-module]
+
+   1| import {v} from 'subpkg';
+                      ^^^^^^^^
+
+
+
+Found 4 errors
+
+=== 2. Unrelated new file in existing dir does not disturb errors ===
+server matches full-check
+
+=== 3. Phantom relative file becomes real ===
+Error -------------------------------------------------------------------------------------------------------- a.js:3:15
+
+Cannot resolve module `MissingHaste`. [cannot-resolve-module]
+
+   3| import h from 'MissingHaste';
+                    ^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------------- a.js:4:15
+
+Cannot resolve module `pkg`. [cannot-resolve-module]
+
+   4| import p from 'pkg';
+                    ^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:5:1
+
+Cannot cast `x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:5:1
+   5| x as number;
+      ^
+
+References:
+   missing.js:1:16
+   1| export default "not-a-number";
+                     ^^^^^^^^^^^^^^ [1]
+   a.js:5:6
+   5| x as number;
+           ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- sub/b.js:1:17
+
+Cannot resolve module `subpkg`. [cannot-resolve-module]
+
+   1| import {v} from 'subpkg';
+                      ^^^^^^^^
+
+
+
+Found 4 errors
+server matches full-check
+
+=== 4. Higher-priority shadowing .d.ts becomes real ===
+Error -------------------------------------------------------------------------------------------------------- a.js:3:15
+
+Cannot resolve module `MissingHaste`. [cannot-resolve-module]
+
+   3| import h from 'MissingHaste';
+                    ^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------------- a.js:4:15
+
+Cannot resolve module `pkg`. [cannot-resolve-module]
+
+   4| import p from 'pkg';
+                    ^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:5:1
+
+Cannot cast `x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:5:1
+   5| x as number;
+      ^
+
+References:
+   missing.js:1:16
+   1| export default "not-a-number";
+                     ^^^^^^^^^^^^^^ [1]
+   a.js:5:6
+   5| x as number;
+           ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:6:1
+
+Cannot cast `s` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:6:1
+   6| s as number;
+      ^
+
+References:
+   shadowed.d.ts:1:18
+   1| declare const s: string;
+                       ^^^^^^ [1]
+   a.js:6:6
+   6| s as number;
+           ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- sub/b.js:1:17
+
+Cannot resolve module `subpkg`. [cannot-resolve-module]
+
+   1| import {v} from 'subpkg';
+                      ^^^^^^^^
+
+
+
+Found 5 errors
+server matches full-check
+
+=== 5. Missing Haste module becomes real ===
+Error -------------------------------------------------------------------------------------------------------- a.js:4:15
+
+Cannot resolve module `pkg`. [cannot-resolve-module]
+
+   4| import p from 'pkg';
+                    ^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:5:1
+
+Cannot cast `x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:5:1
+   5| x as number;
+      ^
+
+References:
+   missing.js:1:16
+   1| export default "not-a-number";
+                     ^^^^^^^^^^^^^^ [1]
+   a.js:5:6
+   5| x as number;
+           ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:6:1
+
+Cannot cast `s` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:6:1
+   6| s as number;
+      ^
+
+References:
+   shadowed.d.ts:1:18
+   1| declare const s: string;
+                       ^^^^^^ [1]
+   a.js:6:6
+   6| s as number;
+           ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:7:1
+
+Cannot cast `h` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:7:1
+   7| h as number;
+      ^
+
+References:
+   MissingHaste.js:1:16
+   1| export default "haste-str";
+                     ^^^^^^^^^^^ [1]
+   a.js:7:6
+   7| h as number;
+           ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- sub/b.js:1:17
+
+Cannot resolve module `subpkg`. [cannot-resolve-module]
+
+   1| import {v} from 'subpkg';
+                      ^^^^^^^^
+
+
+
+Found 5 errors
+server matches full-check
+
+=== 6. Missing sub/node_modules directory becomes real ===
+Error -------------------------------------------------------------------------------------------------------- a.js:4:15
+
+Cannot resolve module `pkg`. [cannot-resolve-module]
+
+   4| import p from 'pkg';
+                    ^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:5:1
+
+Cannot cast `x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:5:1
+   5| x as number;
+      ^
+
+References:
+   missing.js:1:16
+   1| export default "not-a-number";
+                     ^^^^^^^^^^^^^^ [1]
+   a.js:5:6
+   5| x as number;
+           ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:6:1
+
+Cannot cast `s` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:6:1
+   6| s as number;
+      ^
+
+References:
+   shadowed.d.ts:1:18
+   1| declare const s: string;
+                       ^^^^^^ [1]
+   a.js:6:6
+   6| s as number;
+           ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------------- a.js:7:1
+
+Cannot cast `h` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:7:1
+   7| h as number;
+      ^
+
+References:
+   MissingHaste.js:1:16
+   1| export default "haste-str";
+                     ^^^^^^^^^^^ [1]
+   a.js:7:6
+   7| h as number;
+           ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- sub/b.js:2:1
+
+Cannot cast `v` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   sub/b.js:2:1
+   2| v as string;
+      ^
+
+References:
+   sub/node_modules/subpkg/lib.js:1:17
+   1| export const v: number = 1;
+                      ^^^^^^ [1]
+   sub/b.js:2:6
+   2| v as string;
+           ^^^^^^ [2]
+
+
+
+Found 5 errors
+server matches full-check
+
+=== 7. Delete and re-create a dependency (phantom re-armed on delete) ===
+server matches full-check
+server matches full-check
+
+=== 8. Symlinked package into node_modules, retarget, and in-place edit ===
+server matches full-check
+server matches full-check
+server matches full-check
+
+=== 8b. Symlinked package without package.json into missing node_modules dir ===
+server matches full-check
+server matches full-check
+
+=== 9. Saved state preserves coarse phantom deps ===
+Error --------------------------------------------------------------------------------------------------------- a.js:6:1
+
+Cannot cast `s` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   a.js:6:1
+   6| s as number;
+      ^
+
+References:
+   shadowed.d.ts:1:18
+   1| declare const s: string;
+                       ^^^^^^ [1]
+   a.js:6:6
+   6| s as number;
+           ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- sub/b.js:2:1
+
+Cannot cast `v` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   sub/b.js:2:1
+   2| v as string;
+      ^
+
+References:
+   sub/node_modules/subpkg/lib.js:1:17
+   1| export const v: number = 1;
+                      ^^^^^^ [1]
+   sub/b.js:2:6
+   2| v as string;
+           ^^^^^^ [2]
+
+
+
+Found 2 errors
+server matches full-check
+
+=== 10. lazy_node_modules + coarse_phantom_dependencies (discovery, waves, and saved-state js /// <reference>) ===
+Error ------------------------------------------------------------------------------------------------------- app.js:1:9
+
+Cannot resolve module `latepkg`. [cannot-resolve-module]
+
+   1| require("latepkg") as number;
+              ^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- sub/x.js:1:15
+
+Cannot resolve module `subpkg`. [cannot-resolve-module]
+
+   1| import v from "subpkg"; v as number;
+                    ^^^^^^^^
+
+
+
+Found 2 errors
+Error ------------------------------------------------------------------------------------------------------- app.js:1:1
+
+Cannot cast `require(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   app.js:1:1
+   1| require("latepkg") as number;
+      ^^^^^^^^^^^^^^^^^^
+
+References:
+   node_modules/latepkg/index.js:1:18
+   1| module.exports = "late-str";
+                       ^^^^^^^^^^ [1]
+   app.js:1:23
+   1| require("latepkg") as number;
+                            ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- sub/x.js:1:15
+
+Cannot resolve module `subpkg`. [cannot-resolve-module]
+
+   1| import v from "subpkg"; v as number;
+                    ^^^^^^^^
+
+
+
+Found 2 errors
+server matches full-check
+Error ------------------------------------------------------------------------------------------------------- app.js:1:1
+
+Cannot cast `require(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   app.js:1:1
+   1| require("latepkg") as number;
+      ^^^^^^^^^^^^^^^^^^
+
+References:
+   node_modules/latepkg/index.js:1:18
+   1| module.exports = "late-str";
+                       ^^^^^^^^^^ [1]
+   app.js:1:23
+   1| require("latepkg") as number;
+                            ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ shadow_consumer.js:1:32
+
+Cannot cast `x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   shadow_consumer.js:1:32
+   1| import x from "shadowpkg/foo"; x as number;
+                                     ^
+
+References:
+   node_modules/shadowpkg/foo.js.flow:1:24
+   1| declare export default string;
+                             ^^^^^^ [1]
+   shadow_consumer.js:1:37
+   1| import x from "shadowpkg/foo"; x as number;
+                                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- sub/x.js:1:25
+
+Cannot cast `v` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   sub/x.js:1:25
+   1| import v from "subpkg"; v as number;
+                              ^
+
+References:
+   sub/node_modules/subpkg/index.js:1:16
+   1| export default "from-sub-nm";
+                     ^^^^^^^^^^^^^ [1]
+   sub/x.js:1:30
+   1| import v from "subpkg"; v as number;
+                                   ^^^^^^ [2]
+
+
+
+Found 3 errors
+server matches full-check
+Error ------------------------------------------------------------------------------------------------------- app.js:1:1
+
+Cannot cast `require(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   app.js:1:1
+   1| require("latepkg") as number;
+      ^^^^^^^^^^^^^^^^^^
+
+References:
+   node_modules/latepkg/index.js:1:18
+   1| module.exports = "late-str";
+                       ^^^^^^^^^^ [1]
+   app.js:1:23
+   1| require("latepkg") as number;
+                            ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ shadow_consumer.js:1:32
+
+Cannot cast `x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   shadow_consumer.js:1:32
+   1| import x from "shadowpkg/foo"; x as number;
+                                     ^
+
+References:
+   node_modules/shadowpkg/foo.js.flow:1:24
+   1| declare export default string;
+                             ^^^^^^ [1]
+   shadow_consumer.js:1:37
+   1| import x from "shadowpkg/foo"; x as number;
+                                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- sub/x.js:1:25
+
+Cannot cast `v` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   sub/x.js:1:25
+   1| import v from "subpkg"; v as number;
+                              ^
+
+References:
+   sub/node_modules/subpkg/index.js:1:16
+   1| export default "from-sub-nm";
+                     ^^^^^^^^^^^^^ [1]
+   sub/x.js:1:30
+   1| import v from "subpkg"; v as number;
+                                   ^^^^^^ [2]
+
+
+
+Found 3 errors
+server matches full-check
