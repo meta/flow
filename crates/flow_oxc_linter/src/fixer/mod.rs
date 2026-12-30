@@ -641,7 +641,7 @@ mod test {
     }
 
     #[test]
-    #[should_panic = "Negative range is invalid"]
+    #[cfg_attr(debug_assertions, should_panic(expected = "Negative range is invalid"))]
     fn ignore_reverse_range() {
         let result = get_fix_result(vec![create_message(
             reverse_range(),
@@ -854,7 +854,10 @@ mod test {
     }
 
     #[test]
-    #[should_panic(expected = "Fix must not be overlapped, last_pos: 3, span.start: 2")]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "Fix must not be overlapped, last_pos: 3, span.start: 2")
+    )]
     fn overlapping_ranges_in_composite_fix() {
         let source_text = "foo bar baz";
         let fixes = vec![
@@ -866,7 +869,10 @@ mod test {
     }
 
     #[test]
-    #[should_panic(expected = "Negative range is invalid: Span { start: 5, end: 2 }")]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "Negative range is invalid: Span { start: 5, end: 2 }")
+    )]
     fn negative_ranges_in_composite_fix() {
         let source_text = "foo bar baz";
         let fixes = vec![
@@ -916,7 +922,10 @@ mod test {
     }
 
     #[test]
-    #[should_panic(expected = "Fix must not be overlapped, last_pos: 3, span.start: 2")]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "Fix must not be overlapped, last_pos: 3, span.start: 2")
+    )]
     fn throw_error_when_ranges_overlap() {
         let source_text = "foo\nbar";
         let fixes = vec![
