@@ -158,6 +158,7 @@ pub mod opts {
         pub babel_loose_array_spread: Option<bool>,
         pub ban_declare_function_with_implementation: bool,
         pub ban_spread_key_props: Option<bool>,
+        pub coarse_phantom_dependencies: bool,
         pub comment_syntax_support: CommentSyntaxMode,
         pub component_syntax: bool,
         pub async_component_syntax: bool,
@@ -298,6 +299,7 @@ pub mod opts {
             babel_loose_array_spread: None,
             ban_declare_function_with_implementation: false,
             ban_spread_key_props: None,
+            coarse_phantom_dependencies: false,
             comment_syntax_support: CommentSyntaxMode::Recognize,
             component_syntax: true,
             async_component_syntax: false,
@@ -2096,6 +2098,19 @@ pub mod opts {
                     parse_boolean(
                         |opts, v| {
                             opts.ban_declare_function_with_implementation = v;
+                            Ok(())
+                        },
+                        values,
+                        config,
+                    )
+                },
+            ),
+            (
+                "experimental.coarse_phantom_dependencies",
+                |values, config| {
+                    parse_boolean(
+                        |opts, v| {
+                            opts.coarse_phantom_dependencies = v;
                             Ok(())
                         },
                         values,

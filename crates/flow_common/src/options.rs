@@ -156,6 +156,7 @@ pub struct Options {
     pub babel_loose_array_spread: bool,
     pub ban_declare_function_with_implementation: bool,
     pub ban_spread_key_props: bool,
+    pub coarse_phantom_dependencies: bool,
     pub comment_syntax_support: CommentSyntaxMode,
     pub component_syntax: bool,
     pub async_component_syntax: bool,
