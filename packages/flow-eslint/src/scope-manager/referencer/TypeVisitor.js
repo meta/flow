@@ -546,15 +546,6 @@ class TypeVisitor extends Visitor {
 
   visitTypeFunctionParams(params: ReadonlyArray<ESNode>): void {
     for (const param of params) {
-      // $FlowExpectedError[prop-missing] - Oxc parameters may carry decorators
-      const decorators: ?ReadonlyArray<ESNode> = param.decorators;
-      decorators?.forEach(d => this._referencer.visit(d));
-      if ((param.type as string) === 'TSParameterProperty') {
-        const innerDecorators: ?ReadonlyArray<ESNode> =
-          // $FlowExpectedError[prop-missing] - Oxc TSParameterProperty.parameter
-          param.parameter?.decorators;
-        innerDecorators?.forEach(d => this._referencer.visit(d));
-      }
       this.visitPattern(
         param,
         () => {},

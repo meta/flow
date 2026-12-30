@@ -744,7 +744,7 @@ describe('Oxc AST scope analysis', () => {
       expect(scopeManager.scopes[0].through).toEqual([]);
     });
 
-    test('TSImportEqualsDeclaration bare id, TSExportAssignment, TSEnumDeclaration sibling refs, TSConditionalType infer, TSMappedType constraint, abstract param decorators, ambient class indexer, and hook this param', () => {
+    test('TSImportEqualsDeclaration bare id, TSExportAssignment, TSEnumDeclaration sibling refs, TSConditionalType infer, TSMappedType constraint, abstract property and param decorators, ambient class indexer, and hook this param', () => {
       const tsRes = parseForESLint(
         `
           declare namespace A { export type T = number; }
@@ -763,7 +763,13 @@ describe('Oxc AST scope analysis', () => {
 
           declare function dec(...a: any[]): any;
           export abstract class C {
-            abstract m(@dec x: number): void;
+            @dec abstract p: number;
+            constructor(@dec public y: number) {
+              void y;
+            }
+            m(@dec x: number): void {
+              void x;
+            }
           }
         `,
         {...OXC_OPTS, filePath: 'a.ts'},
@@ -778,7 +784,7 @@ describe('Oxc AST scope analysis', () => {
       expect(tsVars.get('B')).toBe(1);
       expect(tsVars.get('U')).toBe(2);
       expect(tsVars.get('K')).toBe(1);
-      expect(tsVars.get('dec')).toBe(1);
+      expect(tsVars.get('dec')).toBe(3);
       expect(
         tsRes.scopeManager.scopes[0].through.filter(r => r.isValueReference),
       ).toEqual([]);
