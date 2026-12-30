@@ -1,0 +1,99 @@
+Error -------------------------------------------------------------------------------------------- flow_consumer.js:18:1
+
+Cannot cast `sub._prop` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   flow_consumer.js:18:1
+   18| sub._prop as string; // error: number ~> string
+       ^^^^^^^^^
+
+References:
+   ts_class.ts:9:10
+    9|   _prop: number = 1;
+                ^^^^^^ [1]
+   flow_consumer.js:18:14
+   18| sub._prop as string; // error: number ~> string
+                    ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- flow_consumer.js:26:1
+
+Cannot cast `1` to `SubDef` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   flow_consumer.js:26:1
+   26| 1 as SubDef; // error: number ~> string
+       ^ [1]
+
+References:
+   ts_iface.d.cts:2:24
+    2|   readonly _zod: {def: string};
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- flow_consumer.js:39:16
+
+Cannot assign `'bad'` to `dict['_foo']` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   flow_consumer.js:39:16
+   39| dict['_foo'] = 'bad'; // error: string ~> number
+                      ^^^^^ [1]
+
+References:
+   ts_iface.d.cts:16:18
+   16|   [key: string]: number;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- flow_consumer.js:51:20
+
+Cannot get `(new FlowExported())._secret` because property `_secret` is missing in `FlowExported` [1]. [prop-missing]
+
+   flow_consumer.js:51:20
+   51| new FlowExported()._secret; // error: munged in Flow .js
+                          ^^^^^^^
+
+References:
+   flow_class.js:1:14
+    1| export class FlowExported {
+                    ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- flow_consumer.js:56:20
+
+Cannot get `(new FlowLocalSub())._x` because property `_x` is missing in `FlowLocalSub` [1]. [prop-missing]
+
+   flow_consumer.js:56:20
+   56| new FlowLocalSub()._x; // error: inherited munged property in Flow .js
+                          ^^
+
+References:
+   flow_consumer.js:55:7
+   55| class FlowLocalSub extends FlowLocalBase {}
+             ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ ts_class.ts:26:10
+
+Cannot extend `TsBase` [1] with `TsBadSub` [2] because in property `_prop`: `string` [3] is incompatible with
+`number` [4]. [incompatible-type]
+
+   ts_class.ts:26:10
+   26|   _prop: string = 'bad'; // error: override incompatible with TsBase._prop
+                ^^^^^^ [3]
+
+References:
+   ts_class.ts:25:31
+   25| export class TsBadSub extends TsBase {
+                                     ^^^^^^ [1]
+   ts_class.ts:25:8
+              v------------------------------
+   25| export class TsBadSub extends TsBase {
+   26|   _prop: string = 'bad'; // error: override incompatible with TsBase._prop
+   27| }
+       ^ [2]
+   ts_class.ts:9:10
+    9|   _prop: number = 1;
+                ^^^^^^ [4]
+
+
+
+Found 6 errors

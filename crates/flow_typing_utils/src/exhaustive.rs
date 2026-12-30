@@ -2997,7 +2997,11 @@ pub fn select_value_union<'cx>(
                 && let DefTInner::InstanceT(inst) = def.deref()
                 && inst.inst.inst_react_dro.is_none()
                 && key.as_str() != "constructor"
-                && !flow_js_utils::is_munged_prop_name(cx, &Name::new(key.dupe())) =>
+                && !flow_js_utils::is_munged_prop_name_for_inst(
+                    cx,
+                    &inst.inst,
+                    &Name::new(key.dupe()),
+                ) =>
         {
             value_union_builder::get_prop(cx, &(prop_loc.dupe(), key.dupe()), t, true)
         }

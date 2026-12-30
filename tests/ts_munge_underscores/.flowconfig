@@ -1,0 +1,12 @@
+[options]
+all=true
+experimental.typescript_library_definition_support=true
+module.file_ext=.js
+module.file_ext=.ts
+module.file_ext=.tsx
+module.file_ext=.mts
+module.file_ext=.cts
+module.file_ext=.d.ts
+module.file_ext=.d.mts
+module.file_ext=.d.cts
+munge_underscores=true

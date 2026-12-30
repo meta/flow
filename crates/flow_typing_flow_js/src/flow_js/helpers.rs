@@ -2637,7 +2637,14 @@ pub(super) fn instance_lookup_kind<'cx>(
             name,
             from_indexed_access,
             ..
-        } if !from_indexed_access || flow_js_utils::is_munged_prop_name(cx, name) => {
+        } if !from_indexed_access
+            || match instance_t.deref() {
+                TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst_t))) => {
+                    flow_js_utils::is_munged_prop_name_for_inst(cx, &inst_t.inst, name)
+                }
+                _ => flow_js_utils::is_munged_prop_name(cx, name),
+            } =>
+        {
             LookupKind::Strict(instance_t.dupe())
         }
         _ => {

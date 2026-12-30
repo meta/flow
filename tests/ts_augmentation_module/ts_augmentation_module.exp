@@ -262,7 +262,7 @@ Cannot get `(new Munged())._private` because property `_private` is missing in `
                                            ^^^^^^^^
 
 References:
-   munged.ts:9:14
+   munged.js:9:14
      9| export class Munged {
                      ^^^^^^ [1]
 

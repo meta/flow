@@ -1603,6 +1603,7 @@ pub fn docblock_overrides(
         // .ts files are always checked, consistent with `types_checked` in `parsing_service_js`
         metadata.overridable.checked = true;
         metadata.overridable.check_jsdoc = false;
+        metadata.overridable.munge_underscores = false;
         let frozen = Rc::make_mut(&mut metadata.frozen);
         frozen.ts_syntax = true;
         // TS `enum`s are a distinct feature from Flow Enums and are always available

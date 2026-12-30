@@ -4409,6 +4409,10 @@ pub fn is_munged_prop_name<'cx>(cx: &Context<'cx>, name: &Name) -> bool {
     is_munged_prop_name_with_munge(name, cx.should_munge_underscores())
 }
 
+pub fn is_munged_prop_name_for_inst<'cx>(cx: &Context<'cx>, inst: &InstType, name: &Name) -> bool {
+    !inst.strictness_kind.is_typescript_loose() && is_munged_prop_name(cx, name)
+}
+
 pub fn obj_key_mirror<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -7570,7 +7574,7 @@ pub mod cjs_extract_named_exports_t_kit {
     use flow_utils_concurrency::job_error::JobError;
 
     use super::export_named_t_kit;
-    use super::is_munged_prop_name;
+    use super::is_munged_prop_name_for_inst;
 
     pub fn on_type<'cx, F>(
         cx: &mut Context<'cx>,
@@ -7726,16 +7730,17 @@ pub mod cjs_extract_named_exports_t_kit {
                     let own_props = inst.inst.own_props.dupe();
                     let proto_props = inst.inst.proto_props.dupe();
 
-                    let extract_named_exports =
-                        |cx: &mut Context<'_>, id: properties::Id| -> exports::T {
-                            let props = cx.find_props(id);
-                            let filtered: properties::PropertiesMap = props
-                                .iter()
-                                .filter(|(name, _)| !is_munged_prop_name(cx, name))
-                                .map(|(name, prop)| (name.dupe(), prop.dupe()))
-                                .collect();
-                            filtered.extract_named_exports().into_iter().collect()
-                        };
+                    let extract_named_exports = |cx: &mut Context<'_>,
+                                                 id: properties::Id|
+                     -> exports::T {
+                        let props = cx.find_props(id);
+                        let filtered: properties::PropertiesMap = props
+                            .iter()
+                            .filter(|(name, _)| !is_munged_prop_name_for_inst(cx, &inst.inst, name))
+                            .map(|(name, prop)| (name.dupe(), prop.dupe()))
+                            .collect();
+                        filtered.extract_named_exports().into_iter().collect()
+                    };
 
                     // Copy own props
                     let own_exports = extract_named_exports(cx, own_props);
@@ -9224,7 +9229,7 @@ pub mod get_prop_t_kit {
     use super::enum_proto;
     use super::is_dictionary_exempt;
     use super::is_exception_to_react_dro;
-    use super::is_munged_prop_name;
+    use super::is_munged_prop_name_for_inst;
     use super::method_property_for_read;
     use super::type_of_key_name_with_env;
     use crate::flow_js_utils::type_reference_with_reason_for_error;
@@ -10341,7 +10346,7 @@ pub mod get_prop_t_kit {
             );
         }
         let super_t = match name_of_propref(propref) {
-            Some(name) if is_munged_prop_name(cx, &name) => {
+            Some(name) if is_munged_prop_name_for_inst(cx, inst, &name) => {
                 Type::new(TypeInner::ObjProtoT(reason_of_t(&super_t).dupe()))
             }
             _ => super_t,
