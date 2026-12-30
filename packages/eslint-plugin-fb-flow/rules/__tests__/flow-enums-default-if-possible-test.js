@@ -16,7 +16,9 @@ runTest('flow-enums-default-if-possible', {
   valid: [
     'enum Status {}',
     'enum Status {Active, Off}',
+    'enum Status of string { Active, Off }',
     'enum Status {Active = "Active", Off = "off"}',
+    'enum Num { A = 1, B = 2 }',
   ],
   invalid: [
     {
@@ -24,7 +26,7 @@ runTest('flow-enums-default-if-possible', {
 enum Status {
   Active = "Active"
 }`,
-      errors: 1,
+      errors: [{messageId: 'defaultIfPossible'}],
       output: `
 enum Status {
   Active
@@ -35,7 +37,7 @@ enum Status {
 enum Status {
   Active = "Active",
 }`,
-      errors: 1,
+      errors: [{messageId: 'defaultIfPossible'}],
       output: `
 enum Status {
   Active,
@@ -47,11 +49,47 @@ enum Status {
   Active = "Active",
   Off = "Off",
 }`,
-      errors: 1,
+      errors: [{messageId: 'defaultIfPossible'}],
       output: `
 enum Status {
   Active,
   Off,
+}`,
+    },
+    {
+      code: 'enum Status of string { Active = "Active" }',
+      errors: [{messageId: 'defaultIfPossible'}],
+      output: 'enum Status of string { Active }',
+    },
+    {
+      code: `
+enum Status {
+  Active = "Active",
+  ...
+}`,
+      errors: [{messageId: 'defaultIfPossible'}],
+      output: `
+enum Status {
+  Active,
+  ...
+}`,
+    },
+    {
+      code: 'enum Status { Active /* comment */ = "Active" }',
+      errors: [{messageId: 'defaultIfPossible'}],
+      output: null,
+    },
+    {
+      code: `
+enum Status {
+  Active = "Active",
+  Off /* keep */ = "Off",
+}`,
+      errors: [{messageId: 'defaultIfPossible'}],
+      output: `
+enum Status {
+  Active,
+  Off /* keep */ = "Off",
 }`,
     },
   ],
