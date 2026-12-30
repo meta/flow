@@ -15,3 +15,5 @@ b2 as empty; // okay
 c1 as empty; // okay
 p1 as empty; // okay
 p2 as empty; // okay
+
+const meta = require('./.meta.json'); // okay

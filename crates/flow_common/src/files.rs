@@ -725,7 +725,7 @@ pub fn is_valid_path(options: &FileOptions, path: &str) -> bool {
     let Some(basename) = Path::new(path).file_name().and_then(|s| s.to_str()) else {
         return false;
     };
-    if basename.starts_with('.') {
+    if basename.starts_with('.') && !is_json_file(basename) {
         return false;
     }
     if has_dts_ext(path) && !is_included_typescript_library_definition(options, path) {
@@ -2359,6 +2359,7 @@ mod tests {
         assert!(super::is_valid_path(&opts, "/project/package.json"));
         assert!(!super::is_valid_path(&opts, "/project/.js"));
         assert!(!super::is_valid_path(&opts, "/project/.foo.js"));
+        assert!(!super::is_valid_path(&opts, "/project/.foo.png"));
         assert!(!super::is_valid_path(&opts, "/project/foo.flow"));
         assert!(!super::is_valid_path(&opts, "/project/foo."));
         assert!(super::is_valid_path(&opts, "/project/foo..js"));
@@ -2368,6 +2369,12 @@ mod tests {
             "/flow_test_flowlib/lib.dom.d.ts"
         ));
         assert!(!super::is_valid_path(&opts, "/project/src/a.d.ts"));
+
+        assert!(!super::is_valid_path(&opts, "/project/.meta.json"));
+        let mut opts = opts;
+        opts.module_file_exts.push(FlowSmolStr::new(".json"));
+        assert!(super::is_valid_path(&opts, "/project/.meta.json"));
+        assert!(!super::is_valid_path(&opts, "/project/.json"));
     }
 
     #[test]
