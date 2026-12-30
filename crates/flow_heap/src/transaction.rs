@@ -253,6 +253,33 @@ impl CommittedHeap {
         )?))
     }
 
+    /// Restores saved TypeScript triple-slash reference directives onto a freshly loaded heap.
+    pub fn restore_ts_reference_directives(
+        &self,
+        directives: Vec<(
+            FileKey,
+            Vec<flow_parser::dts_file_kind::TsReferenceDirective>,
+        )>,
+    ) {
+        if directives.is_empty() {
+            return;
+        }
+        let state = self.state.load_full();
+        let mut state = state.write();
+        for (file, refs) in directives {
+            if let Some(entry) = state.data.files.get(&file).map(Dupe::dupe)
+                && let Some(Parse::Typed(typed)) = entry.parse()
+            {
+                let updated =
+                    entry
+                        .with_parse(Some(Parse::Typed(typed.with_ts_reference_directives(
+                            Some(Arc::from(refs.into_boxed_slice())),
+                        ))));
+                state.data.files.insert(file, updated);
+            }
+        }
+    }
+
     fn should_collect(state: &crate::heap_state::CommittedHeapState, gc_state: &GcState) -> bool {
         if state.data.is_fully_empty() || state.active_transactions.load(Ordering::Acquire) != 0 {
             return false;
@@ -1004,6 +1031,31 @@ impl Transaction {
     /// swapped. It is a read of the state the transaction already holds, so it copies nothing.
     pub fn collect_heap_file_table(&self) -> Vec<FileKey> {
         self.with_committed_state(|state| Self::heap_file_table(&state.data))
+    }
+
+    pub fn collect_ts_reference_directives(
+        &self,
+    ) -> Vec<(
+        FileKey,
+        Vec<flow_parser::dts_file_kind::TsReferenceDirective>,
+    )> {
+        self.with_committed_state(|state| {
+            state
+                .data
+                .files
+                .iter()
+                .filter_map(|(file, entry)| {
+                    let Some(Parse::Typed(typed)) = entry.parse() else {
+                        return None;
+                    };
+                    let directives = typed.ts_reference_directives()?;
+                    if directives.is_empty() {
+                        return None;
+                    }
+                    Some((file.dupe(), directives.as_ref().to_vec()))
+                })
+                .collect()
+        })
     }
 
     /// Writes the heap this transaction reads. See [`Transaction::collect_heap_file_table`].

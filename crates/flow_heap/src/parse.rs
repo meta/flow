@@ -283,6 +283,14 @@ impl TypedParse {
         self
     }
 
+    pub(crate) fn with_ts_reference_directives(
+        mut self,
+        ts_reference_directives: Option<Arc<[TsReferenceDirective]>>,
+    ) -> Self {
+        self.ts_reference_directives = ts_reference_directives;
+        self
+    }
+
     pub(crate) fn with_merge_hashes(mut self, hashes: MergeHashes) -> Self {
         self.merge_hashes = Some(Arc::new(hashes));
         self

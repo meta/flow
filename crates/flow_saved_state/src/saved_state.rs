@@ -25,6 +25,10 @@ use flow_common::options::Options;
 use flow_common_utils::graph::Graph;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_heap::coarse_phantom_deps::BLOOM_BLOCK_WORDS;
+use flow_heap::coarse_phantom_deps::CoarseKeyFilter;
+use flow_heap::coarse_phantom_deps::CoarsePhantomDeps;
+use flow_heap::coarse_phantom_deps::normalize_dir_key;
 use flow_heap::heap_state::CommittedHeap;
 use flow_heap::parsing_heaps::Transaction;
 use flow_parser::file_key::FileKey;
@@ -40,6 +44,7 @@ use rayon::prelude::*;
 
 const SAVED_STATE_FILE_TABLE_MAGIC: u64 = 0x464C4F5753465431; // "FLOWSFT1"
 const SAVED_STATE_RAW_BLOCK_MAGIC: u64 = 0x464C4F5752415731; // "FLOWRAW1"
+const SAVED_STATE_COARSE_PHANTOMS_MAGIC: u64 = 0x464C4F5743504832; // "FLOWCPH2"
 
 /// The saved-state counterpart of `server_env::GlobalLibFiles`: the paths a `[libs]` stanza
 /// named, the source files discovery classified as global TypeScript declaration libraries,
@@ -72,6 +77,7 @@ pub struct SavedStateEnvData {
     pub dependency_info: DependencyInfo,
     pub duplicate_providers: BTreeMap<FlowSmolStr, (FileKey, Vec<FileKey>)>,
     pub export_index: Option<ExportIndex>,
+    pub coarse_phantom_deps: CoarsePhantomDeps,
 }
 
 struct SavedStateEnvDataForSerialization {
@@ -96,6 +102,31 @@ struct SavedStateEnvFileTable {
 struct SerializedAugmentationIndex {
     augmentation_files: Vec<u32>,
     global_augmentation_files: Vec<u32>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+enum SerializedCoarseKeyFilterMeta {
+    Exact(Vec<u64>),
+    /// Followed directly in the file by `num_blocks * BLOOM_BLOCK_WORDS` raw little-endian `u64`s.
+    Bloom {
+        num_blocks: u64,
+    },
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedStateCoarsePhantomMeta {
+    filter: SerializedCoarseKeyFilterMeta,
+    /// `FileKey` stores root-relative suffixes (relocates across roots automatically).
+    package_jsons: Vec<FileKey>,
+    /// Root-relative directory paths, denormalized on load.
+    missing_directories: Vec<FlowSmolStr>,
+    /// Indices into `SavedStateEnvFileTable` paired with their triple-slash reference directives.
+    ts_reference_directives: Vec<(u32, Vec<flow_parser::dts_file_kind::TsReferenceDirective>)>,
+}
+
+struct LoadedCoarsePhantomBlock {
+    coarse_phantom_deps: CoarsePhantomDeps,
+    ts_reference_directives: Vec<(u32, Vec<flow_parser::dts_file_kind::TsReferenceDirective>)>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -984,6 +1015,7 @@ fn join_saved_state_env_data(
         ),
         duplicate_providers,
         export_index,
+        coarse_phantom_deps: CoarsePhantomDeps::default(),
     }
 }
 
@@ -1132,6 +1164,136 @@ fn read_u64(file: &mut impl Read) -> Result<u64, InvalidReason> {
     Ok(u64::from_le_bytes(bytes))
 }
 
+fn write_u64_slice_le(file: &mut impl Write, words: &[u64]) -> Result<(), InvalidReason> {
+    const CHUNK_WORDS: usize = 8192; // 64 KiB buffer
+    let mut buf = [0u8; CHUNK_WORDS * 8];
+    for chunk in words.chunks(CHUNK_WORDS) {
+        for (i, &w) in chunk.iter().enumerate() {
+            buf[i * 8..(i + 1) * 8].copy_from_slice(&w.to_le_bytes());
+        }
+        file.write_all(&buf[..chunk.len() * 8])
+            .map_err(|err| InvalidReason::Failed_to_marshal(err.to_string()))?;
+    }
+    Ok(())
+}
+
+fn read_u64_vec_le(file: &mut impl Read, len: usize) -> Result<Vec<u64>, InvalidReason> {
+    const CHUNK_WORDS: usize = 8192; // 64 KiB buffer
+    let mut words = Vec::with_capacity(len);
+    let mut buf = [0u8; CHUNK_WORDS * 8];
+    let mut remaining = len;
+    while remaining > 0 {
+        let count = remaining.min(CHUNK_WORDS);
+        let byte_len = count * 8;
+        file.read_exact(&mut buf[..byte_len])
+            .map_err(|err| InvalidReason::Failed_to_marshal(err.to_string()))?;
+        let (chunks, _) = buf[..byte_len].as_chunks::<8>();
+        for chunk in chunks {
+            words.push(u64::from_le_bytes(*chunk));
+        }
+        remaining -= count;
+    }
+    Ok(words)
+}
+
+fn write_coarse_phantom_block(
+    file: &mut impl Write,
+    transaction: &Transaction,
+    env: &Env,
+    options: &Options,
+    file_to_index: &HashMap<FileKey, u32>,
+) -> Result<(), InvalidReason> {
+    let root = options.root.as_path();
+    let ts_reference_directives = if options.lazy_node_modules {
+        transaction
+            .collect_ts_reference_directives()
+            .into_iter()
+            .map(|(file_key, directives)| (file_index(file_to_index, &file_key), directives))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let coarse = env.coarse_phantom_deps();
+    let (filter_meta, bloom_words) = match &coarse.keys {
+        CoarseKeyFilter::Exact(set) => (
+            SerializedCoarseKeyFilterMeta::Exact(set.iter().copied().collect()),
+            None,
+        ),
+        CoarseKeyFilter::Bloom { num_blocks, words } => (
+            SerializedCoarseKeyFilterMeta::Bloom {
+                num_blocks: *num_blocks as u64,
+            },
+            Some(words.as_slice()),
+        ),
+    };
+    let meta = SavedStateCoarsePhantomMeta {
+        filter: filter_meta,
+        package_jsons: coarse.package_jsons.iter().duped().collect(),
+        missing_directories: coarse
+            .missing_directories
+            .iter()
+            .map(|dir| FlowSmolStr::new(files::relative_path(root, dir.as_str())))
+            .collect(),
+        ts_reference_directives,
+    };
+    let serialized = bincode::serde::encode_to_vec(&meta, bincode::config::legacy())
+        .map_err(|err| InvalidReason::Failed_to_marshal(err.to_string()))?;
+    let compressed = lz4_flex::block::compress_prepend_size(&serialized);
+    write_u64(file, SAVED_STATE_COARSE_PHANTOMS_MAGIC)?;
+    write_u64(file, compressed.len() as u64)?;
+    file.write_all(&compressed)
+        .map_err(|err| InvalidReason::Failed_to_marshal(err.to_string()))?;
+    if let Some(words) = bloom_words {
+        write_u64_slice_le(file, words)?;
+    }
+    Ok(())
+}
+
+fn read_coarse_phantom_block(
+    file: &mut impl Read,
+) -> Result<LoadedCoarsePhantomBlock, InvalidReason> {
+    let magic = read_u64(file)?;
+    if magic != SAVED_STATE_COARSE_PHANTOMS_MAGIC {
+        return Err(InvalidReason::Failed_to_marshal(
+            "Invalid coarse phantom saved-state trailer magic".to_string(),
+        ));
+    }
+    let compressed = read_serialized(file)?;
+    let serialized = lz4_flex::block::decompress_size_prepended(&compressed)
+        .map_err(|err| InvalidReason::Failed_to_decompress(err.to_string()))?;
+    let (meta, _): (SavedStateCoarsePhantomMeta, _) =
+        bincode::serde::decode_from_slice(&serialized, bincode::config::legacy())
+            .map_err(|err| InvalidReason::Failed_to_marshal(err.to_string()))?;
+    let keys = match meta.filter {
+        SerializedCoarseKeyFilterMeta::Exact(hashes) => {
+            CoarseKeyFilter::Exact(hashes.into_iter().collect())
+        }
+        SerializedCoarseKeyFilterMeta::Bloom { num_blocks } => {
+            let num_blocks = usize::try_from(num_blocks).map_err(|_| {
+                InvalidReason::Failed_to_marshal("Invalid Bloom block count".to_string())
+            })?;
+            if num_blocks == 0 || !num_blocks.is_power_of_two() || num_blocks > (1 << 26) {
+                return Err(InvalidReason::Failed_to_marshal(
+                    "Invalid Bloom block count".to_string(),
+                ));
+            }
+            let total_words = num_blocks.checked_mul(BLOOM_BLOCK_WORDS).ok_or_else(|| {
+                InvalidReason::Failed_to_marshal("Bloom word count overflow".to_string())
+            })?;
+            let words = read_u64_vec_le(file, total_words)?;
+            CoarseKeyFilter::Bloom { num_blocks, words }
+        }
+    };
+    Ok(LoadedCoarsePhantomBlock {
+        coarse_phantom_deps: CoarsePhantomDeps {
+            keys,
+            package_jsons: meta.package_jsons.into_iter().collect(),
+            missing_directories: meta.missing_directories.into_iter().collect(),
+        },
+        ts_reference_directives: meta.ts_reference_directives,
+    })
+}
+
 // Saving the saved state generally consists of 3 things:
 //
 // 1. Collecting the various bits of data
@@ -1175,7 +1337,14 @@ pub fn save(
     flow_hh_logger::info!("Saving heap to saved-state file");
     let result = transaction
         .save_heap_with_file_table(&mut file, &file_table.files, &file_to_index)
-        .map_err(|err| InvalidReason::Failed_to_load_heap(err.to_string()));
+        .map_err(|err| InvalidReason::Failed_to_load_heap(err.to_string()))
+        .and_then(|()| {
+            if options.coarse_phantom_dependencies {
+                write_coarse_phantom_block(&mut file, transaction, env, options, &file_to_index)
+            } else {
+                Ok(())
+            }
+        });
     drop(file);
     match result {
         Ok(()) => {
@@ -1195,6 +1364,7 @@ fn denormalize_paths(
     options: &Options,
     non_flowlib_configured: &mut BTreeSet<FlowSmolStr>,
     node_modules_containers: &mut BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
+    coarse_phantom_deps: &mut CoarsePhantomDeps,
 ) {
     // Raw string paths still need the root prepended
     let root = options.root.as_path();
@@ -1207,6 +1377,13 @@ fn denormalize_paths(
         .iter()
         .map(|(key, value)| (FlowSmolStr::new(prepend_root(key.as_str())), value.clone()))
         .collect();
+    if !coarse_phantom_deps.missing_directories.is_empty() {
+        coarse_phantom_deps.missing_directories = coarse_phantom_deps
+            .missing_directories
+            .iter()
+            .map(|dir| FlowSmolStr::new(normalize_dir_key(&prepend_root(dir.as_str())).as_ref()))
+            .collect();
+    }
 }
 
 // Loading the saved state generally consists of 2 things:
@@ -1233,6 +1410,7 @@ fn denormalize_direct_data(
         options,
         &mut data.global_lib_files.non_flowlib_configured,
         &mut data.node_modules_containers,
+        &mut data.coarse_phantom_deps,
     );
     Ok(data)
 }
@@ -1249,7 +1427,7 @@ pub fn load(
     );
     let mut file = File::open(path).map_err(|_| InvalidReason::File_does_not_exist)?;
     verify_version(options, &mut file)?;
-    let (data, heap) = if options.saved_state_parallel_decompress {
+    let (mut data, heap, files, coarse_block_result) = if options.saved_state_parallel_decompress {
         flow_hh_logger::info!("Reading env metadata from saved-state file");
         let file_table = read_serialized(&mut file)?;
         let file_table_thread = std::thread::spawn(move || unmarshal_file_table(&file_table));
@@ -1305,9 +1483,14 @@ pub fn load(
             ))
         });
         let heap_start = Instant::now();
-        let heap = CommittedHeap::from_heap_dump_with_file_table(&mut file, files)
+        let heap = CommittedHeap::from_heap_dump_with_file_table(&mut file, files.dupe())
             .map_err(|err| InvalidReason::Failed_to_load_heap(err.to_string()))?;
         flow_hh_logger::info!("Loaded heap in {:?}", heap_start.elapsed());
+        // Read the coarse phantom trailer immediately while env/graph deserialization threads
+        // finish in parallel; defer checking any trailer error until after `verify_flowconfig_hash`.
+        let coarse_block_result = options
+            .coarse_phantom_dependencies
+            .then(|| read_coarse_phantom_block(&mut file));
         let data = env_data_thread.join().map_err(|_| thread_panicked())??;
         let sig_dependency_graph = sig_dependency_graph_thread
             .join()
@@ -1318,16 +1501,30 @@ pub fn load(
         let data =
             join_saved_state_env_data(data, sig_dependency_graph, implementation_dependency_graph);
         flow_hh_logger::info!("Loaded env metadata in {:?}", env_start.elapsed());
-        (data, heap)
+        (data, heap, files, coarse_block_result)
     } else {
         flow_hh_logger::info!("Reading env metadata from saved-state file");
         flow_hh_logger::info!("Deserializing env metadata");
         let (data, files) = read_serialized_env_data_with_files(&mut file)?;
         flow_hh_logger::info!("Loading heap from saved-state file");
-        let heap = CommittedHeap::from_heap_dump_with_file_table(&mut file, files)
+        let heap = CommittedHeap::from_heap_dump_with_file_table(&mut file, files.dupe())
             .map_err(|err| InvalidReason::Failed_to_load_heap(err.to_string()))?;
-        (data, heap)
+        let coarse_block_result = options
+            .coarse_phantom_dependencies
+            .then(|| read_coarse_phantom_block(&mut file));
+        (data, heap, files, coarse_block_result)
     };
+    verify_flowconfig_hash(options, &data.flowconfig_hash)?;
+    if let Some(block_result) = coarse_block_result {
+        let block = block_result?;
+        let ts_reference_directives = block
+            .ts_reference_directives
+            .into_iter()
+            .map(|(idx, directives)| Ok((file_from_index(&files, idx)?, directives)))
+            .collect::<Result<Vec<_>, InvalidReason>>()?;
+        heap.restore_ts_reference_directives(ts_reference_directives);
+        data.coarse_phantom_deps = block.coarse_phantom_deps;
+    }
     let data = denormalize_direct_data(options, data)?;
     flow_hh_logger::info!("Finished loading saved-state");
     Ok((data, Arc::new(heap)))
