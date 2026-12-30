@@ -26,7 +26,6 @@ use flow_oxc_span::Span;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use smallvec::SmallVec;
-use smallvec::smallvec;
 
 use crate::diagnostics;
 use crate::react_compiler_hir::AliasingEffect;
@@ -3913,41 +3912,45 @@ fn create_temp_place(env: &mut Environment, span: Option<Span>) -> Place {
 /// via the block iteration order (blocks are stored in topological order).
 fn terminal_successors(terminal: &Terminal) -> SmallVec<BlockId, 2> {
     match terminal {
-        Terminal::Goto { block, .. } => smallvec![*block],
+        Terminal::Goto { block, .. } => SmallVec::from([*block]),
         Terminal::If {
             consequent,
             alternate,
             ..
-        } => smallvec![*consequent, *alternate],
+        } => SmallVec::from([*consequent, *alternate]),
         Terminal::Branch {
             consequent,
             alternate,
             ..
-        } => smallvec![*consequent, *alternate],
+        } => SmallVec::from([*consequent, *alternate]),
         Terminal::Switch { cases, .. } => cases.iter().map(|c| c.block).collect(),
-        Terminal::For { init, .. } => smallvec![*init],
-        Terminal::ForOf { init, .. } | Terminal::ForIn { init, .. } => smallvec![*init],
-        Terminal::DoWhile { loop_block, .. } => smallvec![*loop_block],
-        Terminal::While { test, .. } => smallvec![*test],
+        Terminal::For { init, .. } => SmallVec::from([*init]),
+        Terminal::ForOf { init, .. } | Terminal::ForIn { init, .. } => SmallVec::from([*init]),
+        Terminal::DoWhile { loop_block, .. } => SmallVec::from([*loop_block]),
+        Terminal::While { test, .. } => SmallVec::from([*test]),
         Terminal::Return { .. } | Terminal::Throw { .. } | Terminal::Unreachable { .. } => {
-            smallvec![]
+            SmallVec::new()
         }
-        Terminal::Try { block, .. } => smallvec![*block],
+        Terminal::Try { block, .. } => SmallVec::from([*block]),
         Terminal::MaybeThrow {
             continuation,
             handler,
             ..
         } => {
-            let mut v = smallvec![*continuation];
+            let mut v = SmallVec::from([*continuation]);
             if let Some(h) = handler {
                 v.push(*h);
             }
             v
         }
-        Terminal::Label { block, .. } | Terminal::Sequence { block, .. } => smallvec![*block],
-        Terminal::Logical { test, .. } | Terminal::Ternary { test, .. } => smallvec![*test],
-        Terminal::Optional { test, .. } => smallvec![*test],
-        Terminal::Scope { block, .. } | Terminal::PrunedScope { block, .. } => smallvec![*block],
+        Terminal::Label { block, .. } | Terminal::Sequence { block, .. } => {
+            SmallVec::from([*block])
+        }
+        Terminal::Logical { test, .. } | Terminal::Ternary { test, .. } => SmallVec::from([*test]),
+        Terminal::Optional { test, .. } => SmallVec::from([*test]),
+        Terminal::Scope { block, .. } | Terminal::PrunedScope { block, .. } => {
+            SmallVec::from([*block])
+        }
     }
 }
 

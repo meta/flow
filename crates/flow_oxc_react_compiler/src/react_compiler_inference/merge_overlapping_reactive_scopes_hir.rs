@@ -192,7 +192,7 @@ fn visit_instruction_id(
                     let mut to_union: SmallVec<ScopeId, 4> =
                         SmallVec::with_capacity(state.active_scopes.len() - idx);
                     to_union.push(*scope);
-                    to_union.extend_from_slice(&state.active_scopes[idx + 1..]);
+                    to_union.extend(&state.active_scopes[idx + 1..]);
                     state.joined.union(&to_union);
                 }
                 state.active_scopes.remove(idx);
@@ -246,7 +246,7 @@ fn visit_place(
             let mut to_union: SmallVec<ScopeId, 4> =
                 SmallVec::with_capacity(state.active_scopes.len() - idx);
             to_union.push(scope_id);
-            to_union.extend_from_slice(&state.active_scopes[idx + 1..]);
+            to_union.extend(&state.active_scopes[idx + 1..]);
             state.joined.union(&to_union);
         }
     }

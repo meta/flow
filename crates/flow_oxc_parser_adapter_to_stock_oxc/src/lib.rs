@@ -5,8 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-//! Lowering adapter from Flow's forked `flow_oxc_ast` (`0.164.0`) into stock
-//! `oxc_ast` (`0.164.0`), stripping Flow/TypeScript type syntax and lowering
+//! Lowering adapter from Flow's forked `flow_oxc_ast` (`0.165.1`) into stock
+//! `oxc_ast` (`0.165.1`), stripping Flow/TypeScript type syntax and lowering
 //! Flow runtime syntax (hooks, enums, components, records, match) similarly to
 //! `flow_parser::babel_adapter`.
 

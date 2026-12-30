@@ -2871,7 +2871,7 @@ pub fn derived_state_in_effect_from_dependencies(
         diagnostic.labels.push(span.label(label));
         diagnostic
             .labels
-            .extend(dependency_spans.map(Into::<LabeledSpan>::into));
+            .extend(dependency_spans.map(LabeledSpan::from));
     }
     diagnostic
 }

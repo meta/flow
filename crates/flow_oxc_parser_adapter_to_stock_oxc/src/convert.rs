@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-//! Primitive and leaf-node conversions between `flow_oxc_*` and stock `oxc_*` (`0.164.0`).
+//! Primitive and leaf-node conversions between `flow_oxc_*` and stock `oxc_*` (`0.165.1`).
 
 use std::collections::HashMap;
 

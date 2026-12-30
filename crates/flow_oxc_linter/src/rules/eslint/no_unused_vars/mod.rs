@@ -13,6 +13,7 @@ mod usage;
 use std::ops::Deref;
 
 use allowed::FunctionParameterKind;
+use allowed::LastUsedParameter;
 use flow_oxc_ast::AstKind;
 use flow_oxc_ast::AstType;
 use flow_oxc_ast::ast::BindingPattern;
@@ -237,13 +238,14 @@ impl Rule for NoUnusedVars {
     fn run_once(&self, ctx: &LintContext) {
         let precomputed_exported_names = Symbol::collect_exported_local_names(ctx.module_record());
 
+        let mut last_used = None;
         for symbol in ctx.scoping().symbol_ids() {
             let symbol = Symbol::new(ctx, ctx.module_record(), symbol);
             if Self::should_skip_symbol(&symbol) {
                 continue;
             }
 
-            self.run_on_symbol_internal(&symbol, ctx, &precomputed_exported_names);
+            self.run_on_symbol_internal(&symbol, ctx, &precomputed_exported_names, &mut last_used);
         }
     }
 
@@ -265,6 +267,7 @@ impl NoUnusedVars {
         symbol: &Symbol<'_, 'a>,
         ctx: &LintContext<'a>,
         exported_names: &rustc_hash::FxHashSet<&str>,
+        last_used: &mut Option<LastUsedParameter>,
     ) {
         if self.vars.is_local() && symbol.is_in_global_scope() {
             return;
@@ -353,6 +356,7 @@ impl NoUnusedVars {
                     ctx.module_record(),
                     symbol,
                     &FunctionParameterKind::Normal(param),
+                    last_used,
                 ) {
                     return;
                 }
@@ -374,6 +378,7 @@ impl NoUnusedVars {
                     ctx.module_record(),
                     symbol,
                     &FunctionParameterKind::Rest(param),
+                    last_used,
                 ) {
                     return;
                 }

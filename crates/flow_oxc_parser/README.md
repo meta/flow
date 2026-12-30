@@ -5,8 +5,8 @@ This set of crates forks the minimal `oxc_parser` transitive dependency closure 
 ## Upstream Version
 
 - **Upstream repository:** https://github.com/oxc-project/oxc
-- **Vendored version:** `0.164.0`
-- **Vendored commit:** [`949033f39bff1314a434fd988df05c039f16fd1a`](https://github.com/oxc-project/oxc/commit/949033f39bff1314a434fd988df05c039f16fd1a)
+- **Vendored version:** `0.165.1`
+- **Vendored commit:** [`244b7e9c5284e92882db919706cb9ab7bbe4c2ba`](https://github.com/oxc-project/oxc/commit/244b7e9c5284e92882db919706cb9ab7bbe4c2ba)
 
 ## Scope
 

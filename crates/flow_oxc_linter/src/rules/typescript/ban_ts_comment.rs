@@ -3,6 +3,7 @@ use cow_utils::CowUtils;
 use flow_oxc_diagnostics::OxcDiagnostic;
 use flow_oxc_macros::declare_oxc_lint;
 use flow_oxc_schemars::JsonSchema;
+use flow_oxc_span::GetSpan;
 use flow_oxc_span::Span;
 use lazy_regex::Regex;
 use serde::Deserialize;
@@ -204,6 +205,13 @@ impl Rule for BanTsComment {
     }
 
     fn run_once(&self, ctx: &LintContext) {
+        let program = ctx.nodes().program();
+        let first_statement_start = program
+            .directives
+            .first()
+            .map(|directive| directive.span.start)
+            .or_else(|| program.body.first().map(|stmt| stmt.span().start));
+
         let comments = ctx.comments();
         for comm in comments {
             let raw = ctx.source_range(comm.content_span());
@@ -217,6 +225,12 @@ impl Rule for BanTsComment {
                 }
 
                 if raw.trim_start().starts_with('/') && is_file_directive {
+                    continue;
+                }
+
+                if directive == TsCommentDirective::NoCheck
+                    && first_statement_start.is_some_and(|start| start <= comm.span.start)
+                {
                     continue;
                 }
 
@@ -358,7 +372,7 @@ pub fn find_ts_comment_directive(
 fn test() {
     use crate::fixer::FixKind;
     use crate::tester::Tester;
-    // A total of 51 test cases passed successfully.
+
     let pass = vec![
         // ts-expect-error
         (
@@ -734,9 +748,30 @@ fn test() {
                 },
             ])),
         ),
+        (
+            "export const a = 1;\n// @ts-nocheck\nexport const b = 2;",
+            None,
+        ),
+        ("export const a = 1; // @ts-nocheck", None),
+        (
+            r#"
+"use strict";
+// @ts-nocheck
+export const a = 1;
+"#,
+            None,
+        ),
+        (
+            r"
+if (false) {
+    // @ts-nocheck: Unreachable code error
+    console.log('hello');
+}
+            ",
+            None,
+        ),
     ];
 
-    // A total of 57 test cases failed.
     let fail = vec![
         // ts-expect-error
         (
@@ -1003,15 +1038,6 @@ if (false) {
         ),
         ("// @ts-nocheck", None),
         ("// @ts-nocheck: Suppress next line", None),
-        (
-            r"
-if (false) {
-    // @ts-nocheck: Unreachable code error
-    console.log('hello');
-}
-            ",
-            None,
-        ),
         (
             "// @ts-nocheck",
             Some(serde_json::json!([{ "ts-nocheck": "allow-with-description" }])),

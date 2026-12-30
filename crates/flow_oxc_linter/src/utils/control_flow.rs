@@ -1,5 +1,7 @@
 // @lint-ignore-every LICENSELINT
 use flow_oxc_ast::AstKind;
+use flow_oxc_ast::ast::Expression;
+use flow_oxc_cfg::BlockNodeId;
 use flow_oxc_cfg::EdgeType;
 use flow_oxc_cfg::ErrorEdgeKind;
 use flow_oxc_cfg::EvalConstConditionResult;
@@ -99,6 +101,35 @@ pub fn definitely_returns_in_all_codepaths(
         );
 
     output.break_value().is_none()
+}
+
+pub fn is_always_true_loop_condition(node: BlockNodeId, ctx: &LintContext) -> bool {
+    let cfg = ctx.cfg();
+    let instructions = cfg.basic_block(node).instructions();
+    if instructions.is_empty() {
+        return cfg
+            .is_infinite_loop_start(node, |_| EvalConstConditionResult::NotFound)
+            .is_some_and(|(_, loop_end)| loop_end == node);
+    }
+
+    let [
+        Instruction {
+            kind: InstructionKind::Condition,
+            node_id: Some(id),
+        },
+    ] = instructions.as_slice()
+    else {
+        return false;
+    };
+    let test = match ctx.nodes().parent_kind(*id) {
+        AstKind::WhileStatement(statement) => Some(&statement.test),
+        AstKind::DoWhileStatement(statement) => Some(&statement.test),
+        AstKind::ForStatement(statement) => statement.test.as_ref(),
+        _ => None,
+    };
+    test.is_some_and(
+        |test| matches!(test.without_parentheses(), Expression::BooleanLiteral(lit) if lit.value),
+    )
 }
 
 pub fn effective_unreachable_blocks(ctx: &LintContext<'_>) -> Vec<bool> {

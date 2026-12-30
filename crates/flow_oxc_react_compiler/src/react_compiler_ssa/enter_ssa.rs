@@ -108,7 +108,7 @@ struct SSABuilder<'a> {
     block_id_to_local: Vec<u32>,
     /// Per-block SSA state indexed by local block index `0..num_registered_blocks`.
     states: Vec<State>,
-    /// Per-block predecessors stored inline (`SmallVec<[BlockId; 2]>`) to avoid cloning.
+    /// Per-block predecessors stored inline (`SmallVec<BlockId, 2>`) to avoid cloning.
     block_preds: Vec<SmallVec<BlockId, 2>>,
     /// Remaining unsealed predecessor count per local block (`u32::MAX` = not yet tracked).
     unsealed_preds: Vec<u32>,

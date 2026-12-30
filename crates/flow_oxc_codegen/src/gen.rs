@@ -2559,7 +2559,7 @@ impl GenExpr for ConditionalExpression<'_> {
                 // an arrow return type. The same ambiguity arises after `(x, y)`.
                 // The normal printer already keeps parentheses around the parameter.
                 let wrap_arrow = p.options.minify
-                    && p.source_type.is_typescript()
+                    && (p.source_type.is_typescript() || p.source_type.is_flow())
                     && matches!(
                         self.alternate.without_parentheses(),
                         Expression::ArrowFunctionExpression(arrow) if !arrow.r#async

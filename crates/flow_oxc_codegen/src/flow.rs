@@ -687,6 +687,8 @@ impl Gen for FlowMatchStatementCase<'_> {
         p.print_soft_space();
         p.print_str("=>");
         p.print_body(&self.body, ctx);
+        p.print_statement_trailing_comments(self.node_id());
+        p.print_statement_newline();
     }
 }
 
@@ -842,6 +844,7 @@ mod tests {
     use flow_oxc_span::SourceType;
 
     use crate::Codegen;
+    use crate::CodegenOptions;
 
     #[test]
     fn codegen_flow_syntax() {
@@ -852,6 +855,10 @@ mod tests {
             declare class C { (x: number): string; [string]: mixed; }\n\
             enum E of string { A, ... }\n\
             component App(x: ?ID) {\n\
+                match (x) {\n\
+                    'a' => { a(); }\n\
+                    _ => { b(); }\n\
+                }\n\
                 return match (x) { const s => s };\n\
             }\n";
         let allocator = Allocator::default();
@@ -876,5 +883,40 @@ mod tests {
         assert!(output.contains("enum E of string"), "{output}");
         assert!(output.contains("component App(x: ?ID)"), "{output}");
         assert!(output.contains("match (x)"), "{output}");
+        assert!(output.contains("}\n\t\t_ => {"), "{output}");
+        assert!(output.contains("}\n\t}\n"), "{output}");
+        let reparsed = Source::from_str(&output, SourceType::mjs(), &allocator).parse();
+        assert!(
+            reparsed.diagnostics.is_empty(),
+            "reparse errors: {:?}\n{output}",
+            reparsed.diagnostics
+        );
+    }
+
+    #[test]
+    fn codegen_flow_minified_conditional_arrow() {
+        for source in [
+            "// @flow\na ? (b ? async(x) : (y => z)) : w;\n",
+            "// @flow\na ? (b ? (x, y) : (z => w)) : q;\n",
+        ] {
+            let allocator = Allocator::default();
+            let parsed = Source::from_str(source, SourceType::mjs(), &allocator).parse();
+            assert!(
+                parsed.diagnostics.is_empty(),
+                "parse errors: {:?}",
+                parsed.diagnostics
+            );
+            let output = Codegen::new()
+                .with_options(CodegenOptions::minify())
+                .build(&parsed.program)
+                .code;
+            let flow_output = format!("// @flow\n{output}");
+            let reparsed = Source::from_str(&flow_output, SourceType::mjs(), &allocator).parse();
+            assert!(
+                reparsed.diagnostics.is_empty(),
+                "reparse errors for `{output}`: {:?}",
+                reparsed.diagnostics
+            );
+        }
     }
 }

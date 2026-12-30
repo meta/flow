@@ -18,6 +18,7 @@ use flow_oxc_syntax::scope::ScopeId;
 use serde::Deserialize;
 
 use crate::AstNode;
+use crate::ast_util::has_comments_outside;
 use crate::context::LintContext;
 use crate::rule::DefaultRuleConfig;
 use crate::rule::Rule;
@@ -73,11 +74,13 @@ fn report_coercion<'a>(
         CoercionKind::Number => static_ident!("Number"),
         CoercionKind::String => static_ident!("String"),
     };
-    if ctx.scoping().find_binding(scope_id, wrapper).is_some() {
+    let operand = operand.without_parentheses();
+    if ctx.scoping().find_binding(scope_id, wrapper).is_some()
+        || has_comments_outside(span, operand.span(), ctx)
+    {
         ctx.diagnostic(diagnostic);
         return;
     }
-    let operand = operand.without_parentheses();
     let operand_text = ctx.source_range(operand.span());
     let prefix = if ctx
         .source_range(Span::new(0, span.start))
@@ -878,6 +881,25 @@ fn test() {
             "typeof Number(foo)",
             None,
             FixKind::Suggestion,
+        ),
+        (
+            "!!(/* keep */ value)",
+            "!!(/* keep */ value)",
+            None,
+            FixKind::All,
+        ),
+        ("!/* keep */!value", "!/* keep */!value", None, FixKind::All),
+        (
+            "value /* keep */ * 1",
+            "value /* keep */ * 1",
+            None,
+            FixKind::All,
+        ),
+        (
+            "!!(a /* keep */ && b)",
+            "Boolean(a /* keep */ && b)",
+            None,
+            FixKind::SafeFix,
         ),
     ];
     Tester::new(

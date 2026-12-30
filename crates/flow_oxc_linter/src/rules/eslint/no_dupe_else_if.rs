@@ -9,7 +9,6 @@ use flow_oxc_span::GetSpan;
 use flow_oxc_span::Span;
 use flow_oxc_syntax::operator::LogicalOperator;
 use smallvec::SmallVec;
-use smallvec::smallvec;
 
 use crate::AstNode;
 use crate::context::LintContext;
@@ -134,7 +133,7 @@ impl Rule for NoDupeElseIf {
             return;
         }
 
-        let mut conditions_to_check: SmallVec<_, 2> = smallvec![&if_stmt.test];
+        let mut conditions_to_check: SmallVec<_, 2> = SmallVec::from([&if_stmt.test]);
 
         if let Expression::LogicalExpression(expr) = &if_stmt.test
             && expr.operator == LogicalOperator::And

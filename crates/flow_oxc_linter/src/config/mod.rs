@@ -108,7 +108,7 @@ mod test {
 
     use super::Oxlintrc;
     use crate::ExternalPluginStore;
-    use crate::rules::RULES;
+    use crate::LintPlugins;
 
     #[test]
     #[cfg(feature = "upstream_fixtures")]
@@ -217,7 +217,7 @@ mod test {
             .override_rules(
                 &mut set,
                 &mut external_rules_for_override,
-                &RULES,
+                LintPlugins::all(),
                 &mut external_linter_store,
             )
             .unwrap();

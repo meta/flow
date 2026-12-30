@@ -1065,7 +1065,7 @@ fn reduce_maybe_optional_chains(
             let (identifier, reactive, span) = {
                 let fp = &registry.nodes[original_idx].full_path;
                 path_buf.clear();
-                path_buf.extend_from_slice(&fp.path);
+                path_buf.extend(&fp.path);
                 (fp.identifier, fp.reactive, fp.span)
             };
 

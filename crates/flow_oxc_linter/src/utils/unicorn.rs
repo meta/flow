@@ -10,8 +10,10 @@ use flow_oxc_ast::ast::ImportDeclarationSpecifier;
 use flow_oxc_ast::ast::LogicalExpression;
 use flow_oxc_ast::ast::MemberExpression;
 use flow_oxc_ast::ast::Statement;
+use flow_oxc_ast::ast::VariableDeclarationKind;
 use flow_oxc_ast::ast::match_member_expression;
 use flow_oxc_semantic::AstNode;
+use flow_oxc_semantic::IsGlobalReference;
 use flow_oxc_span::ContentEq;
 use flow_oxc_span::Span;
 use flow_oxc_syntax::operator::LogicalOperator;
@@ -20,6 +22,8 @@ use flow_oxc_syntax::precedence::Precedence;
 use smallvec::SmallVec;
 
 use crate::LintContext;
+use crate::ast_util::get_declaration_of_variable;
+use crate::ast_util::variable_declaration_kind;
 
 mod boolean;
 pub use boolean::*;
@@ -176,6 +180,43 @@ pub fn is_prototype_property(
             }
         }
         _ => false,
+    }
+}
+
+// Only follow constant bindings; a reassigned receiver may be an array.
+pub fn is_known_non_indexed_receiver<'a>(
+    expression: &Expression<'a>,
+    ctx: &LintContext<'a>,
+) -> bool {
+    let mut expression = expression.get_inner_expression();
+    if let Expression::Identifier(identifier) = expression
+        && let Some(declaration) = get_declaration_of_variable(identifier, ctx)
+        && let AstKind::VariableDeclarator(declaration) = declaration.kind()
+        && variable_declaration_kind(declaration, ctx.nodes())
+            .is_some_and(VariableDeclarationKind::is_const)
+        && declaration.id.is_binding_identifier()
+        && let Some(initializer) = &declaration.init
+    {
+        expression = initializer.get_inner_expression();
+    }
+
+    match expression {
+        Expression::ObjectExpression(_)
+        | Expression::FunctionExpression(_)
+        | Expression::ArrowFunctionExpression(_)
+        | Expression::ClassExpression(_)
+        | Expression::TemplateLiteral(_) => true,
+        Expression::NewExpression(constructor) => {
+            // Arrays and typed arrays are indexed collections; other constructors are not.
+            !matches!(constructor.callee.get_inner_expression(), Expression::Identifier(identifier)
+                if matches!(identifier.name.as_str(),
+                    "Array" | "Int8Array" | "Uint8Array" | "Uint8ClampedArray"
+                    | "Int16Array" | "Uint16Array" | "Int32Array" | "Uint32Array"
+                    | "Float16Array" | "Float32Array" | "Float64Array"
+                    | "BigInt64Array" | "BigUint64Array")
+                && identifier.is_global_reference(ctx.scoping()))
+        }
+        _ => expression.is_literal(),
     }
 }
 

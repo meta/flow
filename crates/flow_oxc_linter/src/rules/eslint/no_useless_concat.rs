@@ -44,6 +44,7 @@ declare_oxc_lint!(
     /// ```
     ///
     /// Examples of **correct** code for this rule:
+    /// <!-- oxfmt-ignore-start -->
     /// ```javascript
     /// var foo = 'a' + bar;
     ///
@@ -52,6 +53,7 @@ declare_oxc_lint!(
     ///     + 'b'
     ///     + 'c';
     /// ```
+    /// <!-- oxfmt-ignore-end -->
     NoUselessConcat,
     eslint,
     suspicious,

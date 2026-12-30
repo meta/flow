@@ -24,7 +24,7 @@ pub use self::lint::ReportUnusedDirectives;
 pub use self::lint::WarningOptions;
 pub use self::lint::lint_command;
 
-pub const VERSION: &str = "1.98.0";
+pub const VERSION: &str = "1.100.0";
 
 /// Miscellaneous
 #[derive(Debug, Default, Clone)]

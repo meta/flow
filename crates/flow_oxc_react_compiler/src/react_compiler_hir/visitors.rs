@@ -419,7 +419,7 @@ pub fn has_matching_instruction<'a, E>(
     env: &Environment<'a>,
     mut predicate: impl FnMut(&Instruction<'a>) -> Result<bool, E>,
 ) -> Result<bool, E> {
-    let mut worklist: SmallVec<_, 1> = smallvec::smallvec![func];
+    let mut worklist: SmallVec<_, 1> = SmallVec::from([func]);
     while let Some(func) = worklist.pop() {
         for block in func.body.blocks.values() {
             for &id in &block.instructions {

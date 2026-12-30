@@ -7,7 +7,6 @@ use flow_oxc_ast::ast::Expression;
 use flow_oxc_ast::ast::IdentifierReference;
 use flow_oxc_ast::ast::MemberExpression;
 use flow_oxc_ast::ast::ObjectPattern;
-use flow_oxc_ast::ast::match_member_expression;
 use flow_oxc_diagnostics::OxcDiagnostic;
 use flow_oxc_macros::declare_oxc_lint;
 use flow_oxc_semantic::AstNode;
@@ -81,7 +80,7 @@ declare_oxc_lint!(
     short_description = "Disallow calling some global objects as functions.",
 );
 
-const GLOBAL_OBJECTS: [&str; 5] = ["Atomics", "Intl", "JSON", "Math", "Reflect"];
+const GLOBAL_OBJECTS: [&str; 6] = ["Atomics", "Intl", "JSON", "Math", "Reflect", "Temporal"];
 
 fn is_global_obj(s: &str) -> bool {
     GLOBAL_OBJECTS.contains(&s)
@@ -141,7 +140,7 @@ fn resolve_global_binding<'a>(
         let AstKind::VariableDeclarator(decl) = decl.kind() else {
             return None;
         };
-        let init = decl.init.as_ref()?;
+        let init = decl.init.as_ref()?.get_inner_expression();
 
         match &decl.id {
             BindingPattern::BindingIdentifier(_) => match init {
@@ -153,10 +152,7 @@ fn resolve_global_binding<'a>(
                     ident = init_ident;
                 }
                 // handles "let a = globalThis.JSON; let b = a; a();"
-                _ if init.is_member_expression() => {
-                    return global_this_member(init.to_member_expression(), ctx);
-                }
-                _ => return None,
+                _ => return global_this_member(init.get_member_expr()?, ctx),
             },
             // handles "const { JSON: j } = globalThis; j();"
             BindingPattern::ObjectPattern(pattern) if is_global_this(init, ctx) => {
@@ -186,25 +182,17 @@ impl Rule for NoObjCalls {
 }
 
 fn check_callee<'a>(callee: &'a Expression, span: Span, ctx: &LintContext<'a>) {
-    match callee {
-        Expression::Identifier(ident) => {
-            // handle new Math(), Math(), etc
-            if let Some(top_level_reference) = resolve_global_binding(ident, ctx)
-                && is_global_obj(top_level_reference)
-            {
-                ctx.diagnostic(no_obj_calls_diagnostic(ident.name.as_str(), span));
-            }
+    if let Expression::Identifier(ident) = callee.get_inner_expression() {
+        if let Some(name) = resolve_global_binding(ident, ctx)
+            && is_global_obj(name)
+        {
+            ctx.diagnostic(no_obj_calls_diagnostic(ident.name.as_str(), span));
         }
-
-        match_member_expression!(Expression) => {
-            // handle new globalThis.Math(), globalThis.Math(), etc
-            if let Some(global_member) = global_this_member(callee.to_member_expression(), ctx)
-                && is_global_obj(global_member)
-            {
-                ctx.diagnostic(no_obj_calls_diagnostic(global_member, span));
-            }
-        }
-        _ => {}
+    } else if let Some(member) = callee.get_member_expr()
+        && let Some(name) = global_this_member(member, ctx)
+        && is_global_obj(name)
+    {
+        ctx.diagnostic(no_obj_calls_diagnostic(name, span));
     }
 }
 
@@ -290,6 +278,12 @@ fn test() {
             let j = x => x;
             return x();
         }",
+        "function f(Math) { (Math)(); }",
+        "function f(globalThis) { (globalThis?.JSON)(); }",
+        "class C { static { const Reflect = factory; new (Reflect)(); } }",
+        "const Temporal = fn; Temporal();",
+        "Temporal.Now.instant();",
+        "const alias = (globalThis?.JSON.parse); alias();",
     ];
 
     let fail = vec![
@@ -345,8 +339,6 @@ fn test() {
         // "var foo = window.Intl; foo();", // { "ecmaVersion": 2020, "globals": globals.browser },
         // "var foo = window.Intl; new foo;", // { "ecmaVersion": 2020, "globals": globals.browser },
         "var x = globalThis?.Reflect();", // { "ecmaVersion": 2020 },
-        // TODO: Fix.
-        // "var x = (globalThis?.Reflect)();", // { "ecmaVersion": 2020 }
         // reference test cases
         "let j = JSON; j();",
         "let a = JSON; let b = a; let c = b; b();",
@@ -355,6 +347,13 @@ fn test() {
         "const { Math: M } = globalThis; M();",
         "const { ['JSON']: J } = globalThis; new J();",
         "const { Reflect = () => {} } = globalThis; Reflect();",
+        "(Math)();",
+        "new ((JSON))();",
+        "(globalThis?.Reflect)();",
+        "const alias = (globalThis?.Intl); (alias)();",
+        "const a = (Atomics); const b = (a); b?.();",
+        "Temporal();",
+        "new globalThis.Temporal();",
     ];
 
     Tester::new(NoObjCalls::NAME, NoObjCalls::PLUGIN, pass, fail).test_and_snapshot();
@@ -378,7 +377,7 @@ fn shadowed_global_this() {
         "try {} catch (globalThis) { globalThis.Math(); }".to_string(),
     ];
     let mut fail = Vec::new();
-    for name in ["Math", "JSON", "Reflect", "Atomics", "Intl"] {
+    for name in GLOBAL_OBJECTS {
         pass.push(format!("function f(globalThis) {{ globalThis.{name}(); }}"));
         pass.push(format!(
             "function f(globalThis) {{ new globalThis.{name}(); }}"

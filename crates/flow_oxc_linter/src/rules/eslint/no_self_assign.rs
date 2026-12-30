@@ -183,10 +183,18 @@ impl NoSelfAssign {
 
                     // After a spread element, those indices are unknown.
                     if let ArrayExpressionElement::SpreadElement(_) = right {
-                        break;
+                        return;
                     }
 
                     i += 1;
+                }
+
+                if let Some(rest) = &array_pattern.rest
+                    && array_expr.elements.len() == array_pattern.elements.len() + 1
+                    && let Some(ArrayExpressionElement::SpreadElement(spread)) =
+                        array_expr.elements.last()
+                {
+                    self.each_self_assignment(&rest.target, &spread.argument, ctx);
                 }
             }
 
@@ -425,6 +433,12 @@ fn test() {
         ("foo |= foo;", None),
         ("foo &= foo;", None),
         ("let foo = foo;", None),
+        ("[...x] = [...y]", None),
+        ("[a, ...x] = [...b, ...x]", None),
+        (
+            "[...obj.x] = [...obj.x]",
+            Some(serde_json::json!([{ "props": false }])),
+        ),
     ];
 
     let fail = vec![
@@ -495,6 +509,11 @@ fn test() {
         ("a &&= a", None),
         ("a ||= a", None),
         ("a ??= a", None),
+        ("[...x] = [...x]", None),
+        ("[a, ...b] = [x, ...b]", None),
+        ("[,, ...x] = [a, b, ...x]", None),
+        ("[...obj.x] = [...obj.x]", None),
+        ("[...[x]] = [...[x]]", None),
     ];
 
     Tester::new(NoSelfAssign::NAME, NoSelfAssign::PLUGIN, pass, fail).test_and_snapshot();

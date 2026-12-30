@@ -197,7 +197,7 @@ impl NoConstantCondition {
     ) {
         match self.check_loops {
             CheckLoops::None => return,
-            CheckLoops::AllExceptWhileTrue if is_while => match test {
+            CheckLoops::AllExceptWhileTrue if is_while => match test.without_parentheses() {
                 Expression::BooleanLiteral(bool) if bool.value => return,
                 _ => {}
             },
@@ -208,7 +208,7 @@ impl NoConstantCondition {
             return;
         }
 
-        if self.check_loops == CheckLoops::AllExceptWhileTrue && has_yield_before_loop_exit() {
+        if has_yield_before_loop_exit() {
             return;
         }
 
@@ -451,6 +451,23 @@ fn test() {
             "function* foo() { for (let x = yield; ; x++) { yield; }}",
             None,
         ),
+        ("while ((true)) {}", None),
+        (
+            "while (((true))) {}",
+            Some(json!([{ "checkLoops": "allExceptWhileTrue" }])),
+        ),
+        (
+            "function* f() { while (true) yield x; }",
+            Some(json!([{ "checkLoops": "all" }])),
+        ),
+        (
+            "function* f() { do { yield x; } while (true); }",
+            Some(json!([{ "checkLoops": true }])),
+        ),
+        (
+            "function* f() { for (; true; yield x) {} }",
+            Some(json!([{ "checkLoops": "all" }])),
+        ),
     ];
 
     let fail = vec![
@@ -652,6 +669,11 @@ fn test() {
         (
             "function* foo() { for (let foo = 1 + 2 + 3 + (yield); true; baz) {}}",
             None,
+        ),
+        ("while ((true)) {}", Some(json!([{ "checkLoops": "all" }]))),
+        (
+            "function* f() { for (let x = yield; true;) {} }",
+            Some(json!([{ "checkLoops": true }])),
         ),
     ];
 

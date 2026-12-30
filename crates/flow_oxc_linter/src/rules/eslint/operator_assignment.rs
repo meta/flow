@@ -18,6 +18,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::AstNode;
+use crate::ast_util::has_comments_outside;
 use crate::context::LintContext;
 use crate::rule::DefaultRuleConfig;
 use crate::rule::Rule;
@@ -152,10 +153,11 @@ fn verify(expr: &AssignmentExpression, mode: &AlwaysNever, ctx: &LintContext) {
                         binary_operator.as_str(),
                         ctx,
                     );
-                    if ctx.has_comments_between(Span::new(
-                        operator_span.end,
-                        binary_operator_span.start,
-                    )) {
+                    if has_comments_outside(
+                        Span::new(operator_span.end, expr.span.end),
+                        Span::new(binary_operator_span.start, binary_expr.span.end),
+                        ctx,
+                    ) {
                         return fixer.noop();
                     }
                     // e.g. x = x + y => x += y
@@ -732,6 +734,9 @@ fn test() {
             "x = x * (c ? a : b)",
             Some(serde_json::json!(["never"])),
         ),
+        ("x = (x + y /* keep */)", "x = (x + y /* keep */)", None),
+        ("x = ((x + y) // keep\n)", "x = ((x + y) // keep\n)", None),
+        ("x = (x + /* keep */ y)", "x += /* keep */ y", None),
     ];
     Tester::new(
         OperatorAssignment::NAME,

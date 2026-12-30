@@ -173,7 +173,7 @@ impl RefAccessType {
         let Self::Structure { value, fn_type } = self else {
             return false;
         };
-        let mut pending: SmallVec<_, 4> = smallvec::smallvec![(value, fn_type)];
+        let mut pending: SmallVec<_, 4> = SmallVec::from([(value, fn_type)]);
         while let Some((value, fn_type)) = pending.pop() {
             if let Some(fn_type) = fn_type {
                 if fn_type.read_ref_effect {

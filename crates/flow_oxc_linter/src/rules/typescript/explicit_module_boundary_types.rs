@@ -372,7 +372,7 @@ impl<'a, 'c> ExplicitTypesChecker<'a, 'c> {
             rule,
             ctx,
             target_symbol: None,
-            fns: smallvec::smallvec![],
+            fns: SmallVec::new(),
             fn_returns: FxHashMap::default(),
             scope_flags: ScopeFlags::empty(),
             overloaded_methods: FxHashSet::default(),

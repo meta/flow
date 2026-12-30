@@ -6,20 +6,17 @@ use flow_oxc_ast::ast::Argument;
 use flow_oxc_ast::ast::BindingPattern;
 use flow_oxc_ast::ast::CallExpression;
 use flow_oxc_ast::ast::Expression;
-use flow_oxc_ast::ast::VariableDeclarationKind;
 use flow_oxc_diagnostics::OxcDiagnostic;
 use flow_oxc_macros::declare_oxc_lint;
-use flow_oxc_semantic::IsGlobalReference;
 use flow_oxc_span::GetSpan;
 use flow_oxc_span::Span;
 
 use crate::AstNode;
-use crate::ast_util::get_declaration_of_variable;
 use crate::ast_util::is_method_call;
-use crate::ast_util::variable_declaration_kind;
 use crate::context::LintContext;
 use crate::fixer::Fix;
 use crate::rule::Rule;
+use crate::utils::is_known_non_indexed_receiver;
 
 fn prefer_array_flat_map_diagnostic(span: Span) -> OxcDiagnostic {
     OxcDiagnostic::warn("`Array.flatMap` performs `Array.map` and `Array.flat` in one step.")
@@ -205,40 +202,6 @@ fn check_filter_flat_map<'a>(call: &CallExpression<'a>, ctx: &LintContext<'a>) {
                     .with_message("Replace `.filter(…).flatMap(…)` with a single `.flatMap(…)`.")
             },
         );
-    }
-}
-
-// Only follow constant bindings; a reassigned receiver may be an array.
-fn is_known_non_indexed_receiver<'a>(expression: &Expression<'a>, ctx: &LintContext<'a>) -> bool {
-    let mut expression = expression.get_inner_expression();
-    if let Expression::Identifier(identifier) = expression
-        && let Some(declaration) = get_declaration_of_variable(identifier, ctx)
-        && let AstKind::VariableDeclarator(declaration) = declaration.kind()
-        && variable_declaration_kind(declaration, ctx.nodes())
-            .is_some_and(VariableDeclarationKind::is_const)
-        && declaration.id.is_binding_identifier()
-        && let Some(initializer) = &declaration.init
-    {
-        expression = initializer.get_inner_expression();
-    }
-
-    match expression {
-        Expression::ObjectExpression(_)
-        | Expression::FunctionExpression(_)
-        | Expression::ArrowFunctionExpression(_)
-        | Expression::ClassExpression(_)
-        | Expression::TemplateLiteral(_) => true,
-        Expression::NewExpression(constructor) => {
-            // Arrays and typed arrays are indexed collections; other constructors are not.
-            !matches!(constructor.callee.get_inner_expression(), Expression::Identifier(identifier)
-                if matches!(identifier.name.as_str(),
-                    "Array" | "Int8Array" | "Uint8Array" | "Uint8ClampedArray"
-                    | "Int16Array" | "Uint16Array" | "Int32Array" | "Uint32Array"
-                    | "Float16Array" | "Float32Array" | "Float64Array"
-                    | "BigInt64Array" | "BigUint64Array")
-                && identifier.is_global_reference(ctx.scoping()))
-        }
-        _ => expression.is_literal(),
     }
 }
 
