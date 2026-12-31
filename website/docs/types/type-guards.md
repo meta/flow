@@ -70,7 +70,40 @@ function test(x: AorB) {
   }
 }
 ```
-In the then-branch of the conditional `if (isA(x))`, `x` will have the type `A`.
+
+### Optional chaining {#toc-optional-chaining}
+
+If `user` is `null` or `undefined`, `user?.name` evaluates to `undefined`. A successful guard that excludes `undefined` therefore narrows `user` too. The same reasoning applies when an [assertion function](./assertion-functions.md) returns normally:
+
+```js flow-check
+declare function isString(value: unknown): value is string;
+declare function assertString(value: unknown): asserts value is string;
+
+function read(user: ?{name: ?string}) {
+  if (isString(user?.name)) {
+    user.name as string; // OK
+  } else {
+    user as {...}; // ERROR: user itself could be null or undefined
+  }
+
+  assertString(user?.name);
+  user.name as string; // OK
+}
+```
+
+If the *call* is optional, the guard might not run. A truthy result still proves the guard succeeded, but a falsy result can also mean the guard was missing:
+
+```js flow-check
+declare const isString: ?((value: unknown) => value is string);
+
+function test(value: string | number) {
+  if (isString?.(value)) {
+    value as string; // OK
+  } else {
+    value as number; // ERROR: value could still be a string
+  }
+}
+```
 
 ### One-sided Type Guards {#toc-one-sided-type-guards}
 
@@ -203,8 +236,7 @@ const invalidObject = {
 
 ## Refine with `Array.filter`
 
-Flow recognizes when you call `filter` on an array of type `Array<T>` with a callback function that holds a type guard with type `(value: T) => value is S`.
-It will use this to produce an output array of type `Array<S>`. Note that `S` needs to be a subtype of the type of the array element `T`.
+If `S` is a subtype of `T`, filtering an `Array<T>` with a guard `value is S` or `implies value is S` produces an `Array<S>`. A [one-sided guard](#toc-one-sided-type-guards) is enough because `filter` keeps only the values for which the guard returns `true`.
 
 For example
 ```js flow-check
@@ -253,6 +285,20 @@ function filterSuccessShort(response: Array<Response>): Array<Success> {
 }
 ```
 
+### Filtering out `null` and `undefined`
+
+Use `s => s != null` to keep every string, including `''`. Both `Boolean` and `s => !!s` also discard `''` at runtime, but Flow has a special overload for `Boolean` on arrays. It removes `null` and `undefined` from the element type. Iterator helpers don't have this overload.
+
+```js flow-check
+declare const values: Array<?string>;
+values.filter(s => s != null) as Array<string>; // OK
+values.filter(Boolean) as Array<string>; // OK
+values.filter(s => !!s) as Array<string>; // ERROR
+
+declare const it: IteratorObject<?string>;
+it.filter(s => s != null) as IteratorObject<string>; // OK
+it.filter(Boolean) as IteratorObject<string>; // ERROR
+```
 
 ## Defining Type Guard Functions {#toc-restrictions-of-type-guard-functions}
 
@@ -353,15 +399,37 @@ if (isNumber(value)) {
   value as string; // also okay
 }
 ```
-Therefore, the inverse form of the first requirement also needs to hold. Specifically, if we negate the predicate encoded in the function, and use it to refine the input, then the result must not overlap with the type guard at all. This condition is equivalent to checking that the type guard refined with the negation of the function predicate is a subtype of `empty`. For example the following raises an error:
+
+For a two-sided guard, every path that returns `false` must rule out the entire guard type. In other words, the overlap between the remaining possibilities and the guard type must be [`empty`](./empty.md). Flow takes earlier checks into account:
+
 ```js flow-check
-function isPosNum(x: unknown): x is number {
-    return typeof x === 'number' && x > 0; // Error [incompatible-type-guard]
+type Status = 'queued' | 'running' | 'done';
+
+function isPending(status: Status): status is 'queued' | 'running' {
+  if (status === 'queued') return true;
+  if (status === 'running') return true;
+  return false; // OK: only 'done' remains
+}
+
+function missesRunning(status: Status): status is 'queued' | 'running' {
+  if (status === 'queued') return true;
+  return false; // ERROR: 'running' also reaches this return
 }
 ```
-For example, `isPosNum(0)` returns `false`, but `0` is a number. The false branch therefore cannot rule out `number`.
 
-If you're seeing errors related to this check, consider using a one-sided type guard (write `implies x is T`). One-sided type guards do not require this check, since they do not refine the else-branch of conditionals.
+Flow checks each branch of a conditional expression separately, just as it checks separate `return` statements:
+
+```js flow-check
+function isString(value: string | number | boolean): value is string {
+  return typeof value === 'number' ? false : typeof value === 'string'; // OK
+}
+
+function isNonEmptyString(value: string | number): value is string {
+  return value === '' ? false : typeof value === 'string'; // ERROR: '' is a string
+}
+```
+
+If the check can fail for a value of the guard type, use a [one-sided guard](#toc-one-sided-type-guards) such as `implies value is string`.
 
 3. The parameter that is refined cannot be reassigned in the body of the type guard function. Therefore the following are errors:
 ```js flow-check

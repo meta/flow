@@ -30,6 +30,8 @@ function uppercase(value: unknown): string {
 
 After `assertString(value)` returns, Flow narrows `value` to `string`. You do not need an `if` at the call site.
 
+If you pass an [optional chain](./type-guards.md#toc-optional-chaining) like `user?.name` to `assertString`, Flow also narrows `user` because the assertion rules out `undefined`.
+
 ## Asserting a Condition {#toc-asserting-a-condition}
 
 Use `asserts parameter` without an `is Type` clause to assert that the argument is truthy. You can pass a value directly or an expression that Flow understands as a [refinement](../lang/refinements.md):
@@ -53,7 +55,19 @@ function check(name: ?string, count: unknown) {
 
 A truthiness assertion rejects falsy values such as `0`, `false`, and `''`, as well as `null` and `undefined`.
 
-Flow treats `assert(false)` as an abnormal exit, so code after the call is unreachable.
+Flow treats `assert(false)` as an abnormal exit. For example, this `catch` handler never returns normally, so it doesn't add `undefined` to the possible fulfillment values of the promise:
+
+```js flow-check
+declare function assert(condition: unknown): asserts condition;
+
+function load(request: Promise<number>) {
+  const result = request.catch(() => {
+    assert(false);
+  });
+  result as Promise<number>; // OK
+  result as Promise<void>; // ERROR
+}
+```
 
 ## Validating the Function Body {#toc-validating-the-function-body}
 
@@ -99,15 +113,19 @@ function check(value: unknown, callbackValue: unknown, callback: StringAssertion
 
 ## Call Restrictions {#toc-call-restrictions}
 
-Assertion functions return `void`, so a standalone call is the usual way to use them. Flow applies assertion narrowing to standalone call statements; assigning the result to a variable does not narrow the argument:
+Use a standalone call to narrow the argument. Assigning the result to a variable doesn't narrow the argument, and neither does an optional call that might be skipped:
 
 ```js flow-check
 declare function assertString(value: unknown): asserts value is string;
+declare const maybeAssert: typeof assertString | undefined;
 
 function check(value: unknown) {
   const result = assertString(value);
   result as void; // OK
   value as string; // ERROR: this call did not narrow value
+
+  maybeAssert?.(value);
+  value as string; // ERROR: maybeAssert might be undefined
 
   assertString(value);
   value as string; // OK
@@ -182,7 +200,7 @@ Assertion functions are available starting in Flow 0.336. In Flow 0.336, enable 
 experimental.assertion_functions=true
 ```
 
-Starting in Flow 0.337, assertion functions are enabled by default and you do not need this flag.
+Assertion functions are enabled by default starting in Flow 0.337. Omit `experimental.assertion_functions` in current versions of Flow; the option has been removed.
 
 :::note Migrating `invariant`
 

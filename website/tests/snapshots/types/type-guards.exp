@@ -29,9 +29,65 @@ References:
 Found 1 error
 
 === block 3 ===
-No errors!
+Error --------------------------------------------------------------------------- -:9:5
+
+Cannot cast `user` to `{...}` because `null` [1] is incompatible with `{...}` [2]. [incompatible-type]
+
+   -:9:5
+   9|     user as {...}; // ERROR: user itself could be null or undefined
+          ^^^^
+
+References:
+   -:5:21
+   5| function read(user: ?{name: ?string}) {
+                          ^^^^^^^^^^^^^^^^ [1]
+   -:9:13
+   9|     user as {...}; // ERROR: user itself could be null or undefined
+                  ^^^^^ [2]
+
+Error --------------------------------------------------------------------------- -:9:5
+
+Cannot cast `user` to `{...}` because `undefined` [1] is incompatible with `{...}` [2]. [incompatible-type]
+
+   -:9:5
+   9|     user as {...}; // ERROR: user itself could be null or undefined
+          ^^^^
+
+References:
+   -:5:21
+   5| function read(user: ?{name: ?string}) {
+                          ^^^^^^^^^^^^^^^^ [1]
+   -:9:13
+   9|     user as {...}; // ERROR: user itself could be null or undefined
+                  ^^^^^ [2]
+
+
+Found 2 errors
 
 === block 4 ===
+Error --------------------------------------------------------------------------- -:8:5
+
+Cannot cast `value` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:8:5
+   8|     value as number; // ERROR: value could still be a string
+          ^^^^^
+
+References:
+   -:4:22
+   4| function test(value: string | number) {
+                           ^^^^^^ [1]
+   -:8:14
+   8|     value as number; // ERROR: value could still be a string
+                   ^^^^^^ [2]
+
+
+Found 1 error
+
+=== block 5 ===
+No errors!
+
+=== block 6 ===
 Error -------------------------------------------------------------------------- -:3:10
 
 Cannot return `(n != null) && (n > 0)` because the negation of the predicate encoded in this expression needs to
@@ -50,10 +106,10 @@ References:
 
 Found 1 error
 
-=== block 5 ===
+=== block 7 ===
 No errors!
 
-=== block 6 ===
+=== block 8 ===
 Error -------------------------------------------------------------------------- -:11:3
 
 Cannot cast `n` to `null | undefined` because `number` [1] is incompatible with `null | undefined` [2].
@@ -74,13 +130,13 @@ References:
 
 Found 1 error
 
-=== block 7 ===
-No errors!
-
-=== block 8 ===
-No errors!
-
 === block 9 ===
+No errors!
+
+=== block 10 ===
+No errors!
+
+=== block 11 ===
 Error ------------------------------------------------------------------------- -:12:12
 
 Cannot return `true` because `Shape` [1] is incompatible with `Square` [2]. [incompatible-type-guard]
@@ -109,7 +165,7 @@ References:
 
 Found 1 error
 
-=== block 10 ===
+=== block 12 ===
 Error -------------------------------------------------------------------------- -:6:15
 
 Cannot use this [1] as a type guard variable in this context. `this` type guards are only supported in non-static class
@@ -145,7 +201,7 @@ or interface methods. [function-predicate]
 
 Found 4 errors
 
-=== block 11 ===
+=== block 13 ===
 Error ------------------------------------------------------------------------- -:19:10
 
 Cannot return `result` because in array element: `Success` [1] is not exactly the same as `Error` [2].
@@ -275,10 +331,82 @@ References:
 
 Found 5 errors
 
-=== block 12 ===
+=== block 14 ===
 No errors!
 
-=== block 13 ===
+=== block 15 ===
+Error --------------------------------------------------------------------------- -:5:1
+
+Cannot cast `values.filter(...)` to `Array<string>` because in array element: `?string` [1] is not exactly the same as
+`string` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<?string>` [3] and `Array<string>` [4] exactly the same
+- Or make `Array<string>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   -:5:1
+      5| values.filter(s => !!s) as Array<string>; // ERROR
+         ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   -:2:29
+      2| declare const values: Array<?string>;
+                                     ^^^^^^^ [1]
+   -:5:34
+      5| values.filter(s => !!s) as Array<string>; // ERROR
+                                          ^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1445:107
+   1445|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
+                                                                                                                   ^^^ [3]
+   -:5:28
+      5| values.filter(s => !!s) as Array<string>; // ERROR
+                                    ^^^^^^^^^^^^^ [4]
+
+Error --------------------------------------------------------------------------- -:9:1
+
+Cannot cast `it.filter(...)` to `IteratorObject<string>` because in type argument `T` [1]: `null` [2] is incompatible
+with `string` [3]. [incompatible-type]
+
+   -:9:1
+     9| it.filter(Boolean) as IteratorObject<string>; // ERROR
+        ^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:254:30
+   254| interface IteratorObject<out T, out TReturn, in TNext> {}
+                                     ^ [1]
+   -:7:34
+     7| declare const it: IteratorObject<?string>;
+                                         ^^^^^^^ [2]
+   -:9:38
+     9| it.filter(Boolean) as IteratorObject<string>; // ERROR
+                                             ^^^^^^ [3]
+
+Error --------------------------------------------------------------------------- -:9:1
+
+Cannot cast `it.filter(...)` to `IteratorObject<string>` because in type argument `T` [1]: `undefined` [2] is
+incompatible with `string` [3]. [incompatible-type]
+
+   -:9:1
+     9| it.filter(Boolean) as IteratorObject<string>; // ERROR
+        ^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:254:30
+   254| interface IteratorObject<out T, out TReturn, in TNext> {}
+                                     ^ [1]
+   -:7:34
+     7| declare const it: IteratorObject<?string>;
+                                         ^^^^^^^ [2]
+   -:9:38
+     9| it.filter(Boolean) as IteratorObject<string>; // ERROR
+                                             ^^^^^^ [3]
+
+
+Found 3 errors
+
+=== block 16 ===
 Error -------------------------------------------------------------------------- -:2:35
 
 Cannot find type guard parameter `prop` [1] in the parameters of this function (type). [function-predicate]
@@ -289,7 +417,7 @@ Cannot find type guard parameter `prop` [1] in the parameters of this function (
 
 Found 1 error
 
-=== block 14 ===
+=== block 17 ===
 Error -------------------------------------------------------------------------- -:2:50
 
 A type guard parameter `prop` [1] cannot reference pattern parameter `prop` [2]. [function-predicate]
@@ -306,7 +434,7 @@ References:
 
 Found 1 error
 
-=== block 15 ===
+=== block 18 ===
 Error -------------------------------------------------------------------------- -:2:42
 
 A type guard parameter `value` [1] cannot reference rest parameter `value` [2]. [function-predicate]
@@ -323,7 +451,7 @@ References:
 
 Found 1 error
 
-=== block 16 ===
+=== block 19 ===
 Error -------------------------------------------------------------------------- -:2:36
 
 The type predicate `number` [1] needs to be compatible with parameter `x`'s type: `number` [1] is incompatible with
@@ -341,7 +469,7 @@ References:
 
 Found 1 error
 
-=== block 17 ===
+=== block 20 ===
 Error -------------------------------------------------------------------------- -:2:39
 
 Cannot declare a type guard [1] for function [2] because `boolean` [1] is incompatible with `void` [1].
@@ -359,7 +487,7 @@ References:
 
 Found 1 error
 
-=== block 18 ===
+=== block 21 ===
 Error -------------------------------------------------------------------------- -:3:10
 
 Cannot return `x` because `{...}` [1] is incompatible with `boolean` [2]. [incompatible-type]
@@ -411,13 +539,13 @@ References:
 
 Found 3 errors
 
-=== block 19 ===
+=== block 22 ===
 No errors!
 
-=== block 20 ===
+=== block 23 ===
 No errors!
 
-=== block 21 ===
+=== block 24 ===
 Error -------------------------------------------------------------------------- -:3:36
 
 Cannot return `((typeof x) === "number") || ((typeof x) === "boolean")` because: [incompatible-type-guard]
@@ -468,30 +596,48 @@ References:
 
 Found 2 errors
 
-=== block 22 ===
+=== block 25 ===
 No errors!
 
-=== block 23 ===
-Error -------------------------------------------------------------------------- -:3:12
+=== block 26 ===
+Error ------------------------------------------------------------------------- -:12:10
 
-Cannot return `((typeof x) === 'number') && (x > 0)` because the negation of the predicate encoded in this expression
-needs to completely refine away the guard type `number` [1]. Consider using a one-sided type-guard (`implies x is T`).
-See 2. in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
-[incompatible-type-guard]
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `"queued" | "running"` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
 
-   -:3:12
-   3|     return typeof x === 'number' && x > 0; // Error [incompatible-type-guard]
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   -:12:10
+   12|   return false; // ERROR: 'running' also reaches this return
+                ^^^^^
 
 References:
-   -:2:37
-   2| function isPosNum(x: unknown): x is number {
-                                          ^^^^^^ [1]
+   -:10:51
+   10| function missesRunning(status: Status): status is 'queued' | 'running' {
+                                                         ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Found 1 error
 
-=== block 24 ===
+=== block 27 ===
+Error -------------------------------------------------------------------------- -:7:25
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `string` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   -:7:25
+   7|   return value === '' ? false : typeof value === 'string'; // ERROR: '' is a string
+                              ^^^^^
+
+References:
+   -:6:61
+   6| function isNonEmptyString(value: string | number): value is string {
+                                                                  ^^^^^^ [1]
+
+
+Found 1 error
+
+=== block 28 ===
 Error -------------------------------------------------------------------------- -:4:10
 
 Cannot use type guard parameter `x` [1] because at this return point it is written to in [2]. [function-predicate]
@@ -511,7 +657,7 @@ References:
 
 Found 1 error
 
-=== block 25 ===
+=== block 29 ===
 Error -------------------------------------------------------------------------- -:2:38
 
 Cannot use type guard parameter `x`, because `x` [1] is reassigned in [2]. [function-predicate]
@@ -531,10 +677,10 @@ References:
 
 Found 1 error
 
-=== block 26 ===
+=== block 30 ===
 No errors!
 
-=== block 27 ===
+=== block 31 ===
 Error -------------------------------------------------------------------------- -:7:10
 
 Cannot return `x.tag === 'known'` because property `data` is extra in `{data: number, tag: T}` [1] but missing in
@@ -626,5 +772,5 @@ References:
 
 Found 3 errors
 
-=== block 28 ===
+=== block 32 ===
 No errors!

@@ -39,6 +39,30 @@ References:
 Found 1 error
 
 === block 3 ===
+Error ------------------------------------------------------------------- -:9:3
+
+Cannot cast `result` to `Promise<void>` because in type argument `T` [1]: `number` [2] is incompatible with `void` [3].
+[incompatible-type]
+
+   -:9:3
+     9|   result as Promise<void>; // ERROR
+          ^^^^^^
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   -:4:32
+     4| function load(request: Promise<number>) {
+                                       ^^^^^^ [2]
+   -:9:21
+     9|   result as Promise<void>; // ERROR
+                            ^^^^ [3]
+
+
+Found 1 error
+
+=== block 4 ===
 Error ------------------------------------------------------------------ -:2:40
 
 Cannot return from assertion function at the end of its body because `unknown` [1] is incompatible with `string` [2].
@@ -104,30 +128,46 @@ References:
 
 Found 3 errors
 
-=== block 4 ===
+=== block 5 ===
 No errors!
 
-=== block 5 ===
-Error ------------------------------------------------------------------- -:7:3
+=== block 6 ===
+Error ------------------------------------------------------------------- -:8:3
 
 Cannot cast `value` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   -:7:3
-   7|   value as string; // ERROR: this call did not narrow value
+   -:8:3
+   8|   value as string; // ERROR: this call did not narrow value
         ^^^^^
 
 References:
-   -:4:23
-   4| function check(value: unknown) {
+   -:5:23
+   5| function check(value: unknown) {
                             ^^^^^^^ [1]
-   -:7:12
-   7|   value as string; // ERROR: this call did not narrow value
+   -:8:12
+   8|   value as string; // ERROR: this call did not narrow value
                  ^^^^^^ [2]
 
+Error ------------------------------------------------------------------ -:11:3
 
-Found 1 error
+Cannot cast `value` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
-=== block 6 ===
+   -:11:3
+   11|   value as string; // ERROR: maybeAssert might be undefined
+         ^^^^^
+
+References:
+   -:5:23
+    5| function check(value: unknown) {
+                             ^^^^^^^ [1]
+   -:11:12
+   11|   value as string; // ERROR: maybeAssert might be undefined
+                  ^^^^^^ [2]
+
+
+Found 2 errors
+
+=== block 7 ===
 Error ------------------------------------------------------------------ -:14:3
 
 Cannot cast `message.text` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -147,7 +187,7 @@ References:
 
 Found 1 error
 
-=== block 7 ===
+=== block 8 ===
 Error ------------------------------------------------------------------- -:7:3
 
 Cannot narrow with this call to an assertion function because `inferred` [1] is not declared with an explicit type
@@ -165,7 +205,7 @@ References:
 
 Found 1 error
 
-=== block 8 ===
+=== block 9 ===
 Error ------------------------------------------------------------------- -:8:3
 
 Cannot narrow with this call to an assertion function because the call target is not an identifier or a dotted name such
@@ -185,5 +225,5 @@ as `a.b.c`. [unrecognized-assertion-call]
 
 Found 2 errors
 
-=== block 9 ===
+=== block 10 ===
 No errors!

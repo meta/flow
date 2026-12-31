@@ -143,9 +143,7 @@ function func(value: A | B) {
 
 ### Truthiness checks
 
-You can use non-booleans in JavaScript conditionals.
-`0`, `NaN`, `""`, `null`, and `undefined` will all coerce to `false` (and so are considered "falsey").
-Other values will coerce to `true` (and so are considered "truthy").
+You can use non-booleans in JavaScript conditionals. Falsy values include `false`, `0`, `0n`, `NaN`, `""`, `null`, and `undefined`.
 
 ```js flow-check
 function func(value: ?string) {
@@ -187,7 +185,19 @@ function func(obj: {foo: string, value: boolean} | {bar: string, value: number})
 
 In the true branch, Flow can exclude an [exact object type](../types/objects.md#exact-and-inexact-object-types) that doesn't list `foo`. An inexact object, interface, or class instance can have additional properties, so the presence of `foo` alone doesn't rule it out. In the false branch, Flow excludes variants that require `foo`.
 
-An [optional property](../types/objects.md#toc-optional-object-type-properties) can be present or absent. Checking that it exists doesn't guarantee its value isn't `undefined`.
+An [optional property](../types/objects.md#toc-optional-object-type-properties) can be present with the value `undefined`. To use `port` as a number, check its value instead of just its presence:
+
+```js flow-check
+function readPort(options: {port?: number}) {
+  if ('port' in options) {
+    options.port as number | undefined; // OK
+    options.port as number; // ERROR
+  }
+  if (options.port !== undefined) {
+    options.port as number; // OK
+  }
+}
+```
 
 If you want to refine a union of [tuple types](../types/tuples.md) based on whether an element exists,
 check the [length](../types/tuples.md#length-refinement) property instead of attempting to use `in`.
@@ -239,6 +249,18 @@ x = "hi";
 x as string; // Works
 ```
 
+A condition can test the result of an assignment. Here the loop only runs when `readLine()` returns a string. When the test fails, `line` holds the `null` or `undefined` that ended the loop:
+
+```js flow-check
+declare function readLine(): ?string;
+let line: ?string;
+while ((line = readLine()) != null) {
+  line as string; // OK
+}
+line as null | undefined; // OK
+line as string; // ERROR
+```
+
 ### Type Guards
 
 You can create a reusable refinement by defining a function which is a [type guard](../types/type-guards.md).
@@ -259,13 +281,19 @@ function func(value: ?string) {
 
 ### Refinement Invalidations {#toc-refinement-invalidations}
 
-Flow drops a refinement when intervening code could have changed the underlying value at the refined storage location. Concretely, a refinement is invalidated when:
+Flow drops a refinement when the value you checked could have changed. Assigning to the variable or property you checked is one way this happens. For an indexed access like `items[i]`, changing `i` also invalidates the refinement, even if the array hasn't changed:
 
-- The refined binding or property is written to (`x = ...`, `obj.k = ...`).
-- A refinement on an *object property* is in scope, and the property is reachable through aliasing or could be mutated by a callee (a bare call between the check and the use drops the refinement).
-- A refinement on a binding *captured by a closure* is in scope, and an intervening call could invoke that closure.
+```js flow-check
+function read(items: Array<?string>, i: number) {
+  if (items[i] != null) {
+    items[i] as string; // OK
+    i++;
+    items[i] as string; // ERROR: this is a different element
+  }
+}
+```
 
-A bare call to a function that does not visibly touch the refined location does **not**, on its own, drop a refinement on a *local* binding. This is the most common over-correction: users assume any function call invalidates refinements when actually only property and closure-captured refinements are conservative across calls.
+A function call can invalidate a refinement on a property or on a variable that a closure could reassign. A call alone doesn't invalidate a refinement on a local variable that the callee can't change:
 
 ```js flow-check
 declare function sideEffect(): void;
@@ -316,6 +344,21 @@ function func(value: {prop?: string}) {
     const prop = value.prop;
     otherFunc();
     prop.charAt(0);
+  }
+}
+```
+
+In a condition, Flow can preserve an earlier check on a property when you pass that property to a function. Passing the whole object lets the function replace the property. Here the `!= null` check narrows `user.profile`, not the `boolean` returned by `isValid`:
+
+```js flow-check
+declare function isValid(value: unknown): boolean;
+
+function read(user: {profile?: {name: string}}) {
+  if (user.profile != null && isValid(user.profile)) {
+    user.profile.name as string; // OK
+  }
+  if (user.profile != null && isValid(user)) {
+    user.profile.name as string; // ERROR: the call could have changed user.profile
   }
 }
 ```
