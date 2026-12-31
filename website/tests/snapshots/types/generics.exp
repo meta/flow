@@ -8,7 +8,15 @@ No errors!
 No errors!
 
 === block 4 ===
-No errors!
+Error ----------------------------------------------------------------------------- -:4:18
+
+Static members cannot reference class type parameter `T`. [cannot-resolve-name]
+
+   4|   static shared: T; // ERROR: there is no single T for all instances
+                       ^
+
+
+Found 1 error
 
 === block 5 ===
 No errors!
@@ -32,9 +40,6 @@ No errors!
 No errors!
 
 === block 12 ===
-No errors!
-
-=== block 13 ===
 Error ----------------------------------------------------------------------------- -:3:10
 
 Cannot return `"foo"` because `"foo"` [1] is incompatible with `T` [2]. [incompatible-type]
@@ -51,7 +56,7 @@ References:
 
 Found 1 error
 
-=== block 14 ===
+=== block 13 ===
 Error ----------------------------------------------------------------------------- -:3:11
 
 Cannot assign `"foo"` to `value` because `"foo"` [1] is incompatible with `T` [2]. [incompatible-type]
@@ -84,7 +89,7 @@ References:
 
 Found 2 errors
 
-=== block 15 ===
+=== block 14 ===
 Error ----------------------------------------------------------------------------- -:8:16
 
 Cannot assign `identity(...)` to `three` because `42` [1] is incompatible with `3` [2]. [incompatible-type]
@@ -104,7 +109,7 @@ References:
 
 Found 1 error
 
-=== block 16 ===
+=== block 15 ===
 Error ----------------------------------------------------------------------------- -:3:19
 
 Cannot get `obj.foo` because property `foo` is missing in `unknown` [1]. [incompatible-use]
@@ -121,10 +126,10 @@ References:
 
 Found 1 error
 
-=== block 17 ===
+=== block 16 ===
 No errors!
 
-=== block 18 ===
+=== block 17 ===
 Error ------------------------------------------------------------------------------ -:8:8
 
 Cannot call `logFoo` because in type argument `T`: property `foo` is missing in object literal [1] but exists in
@@ -142,7 +147,7 @@ References:
 
 Found 1 error
 
-=== block 19 ===
+=== block 18 ===
 Error ----------------------------------------------------------------------------- -:8:31
 
 Cannot call `identity` because in type argument `T`: `"three"` [1] is incompatible with `number` [2].
@@ -160,10 +165,10 @@ References:
 
 Found 1 error
 
-=== block 20 ===
+=== block 19 ===
 No errors!
 
-=== block 21 ===
+=== block 20 ===
 Error ----------------------------------------------------------------------------- -:7:18
 
 Cannot assign `identity(...)` to `bar` because `string` [1] is incompatible with `"bar"` [2]. [incompatible-type]
@@ -183,10 +188,10 @@ References:
 
 Found 1 error
 
-=== block 22 ===
+=== block 21 ===
 No errors!
 
-=== block 23 ===
+=== block 22 ===
 Error ----------------------------------------------------------------------------- -:4:21
 
 Cannot assign `val` to `bar` because `string` [1] is incompatible with `"bar"` [2]. [incompatible-type]
@@ -206,10 +211,10 @@ References:
 
 Found 1 error
 
-=== block 24 ===
+=== block 23 ===
 No errors!
 
-=== block 25 ===
+=== block 24 ===
 Error ---------------------------------------------------------------------------- -:10:12
 
 Cannot use class `Item` [1] without 1 type argument. [missing-type-arg]
@@ -226,7 +231,7 @@ References:
 
 Found 1 error
 
-=== block 26 ===
+=== block 25 ===
 Error ----------------------------------------------------------------------------- -:7:12
 
 Cannot use `Item` [1] without 1 type argument. [missing-type-arg]
@@ -243,7 +248,7 @@ References:
 
 Found 1 error
 
-=== block 27 ===
+=== block 26 ===
 Error ---------------------------------------------------------------------------- -:11:19
 
 Cannot use interface `HasProp` [1] without 1 type argument. [missing-type-arg]
@@ -260,7 +265,7 @@ References:
 
 Found 1 error
 
-=== block 28 ===
+=== block 27 ===
 Error ----------------------------------------------------------------------------- -:9:28
 
 Cannot assign object literal to `wrong` because in property `prop`: `2` [1] is incompatible with `1` [2].
@@ -277,6 +282,42 @@ References:
 
 
 Found 1 error
+
+=== block 28 ===
+Error ------------------------------------------------------------------------------ -:6:1
+
+Cannot cast `message` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:6:1
+   6| message as number; // ERROR
+      ^^^^^^^
+
+References:
+   -:2:27
+   2| declare function make<T = string>(value?: T): T;
+                                ^^^^^^ [1]
+   -:6:12
+   6| message as number; // ERROR
+                 ^^^^^^ [2]
+
+Error ----------------------------------------------------------------------------- -:10:1
+
+Cannot cast `count` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:10:1
+   10| count as string; // ERROR
+       ^^^^^
+
+References:
+   -:8:20
+    8| const count = make(42);
+                          ^^ [1]
+   -:10:10
+   10| count as string; // ERROR
+                ^^^^^^ [2]
+
+
+Found 2 errors
 
 === block 29 ===
 No errors!

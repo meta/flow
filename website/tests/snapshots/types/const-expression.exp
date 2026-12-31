@@ -32,4 +32,19 @@ No errors!
 No errors!
 
 === block 9 ===
-No errors!
+Error ---------------------------------------------------------------------- -:6:5
+
+Cannot assign `42` to `obj.f` because property `f` is not writable. [cannot-write]
+
+   6| obj.f = 42; // ERROR: read-only property
+          ^
+
+Error --------------------------------------------------------------------- -:11:1
+
+Cannot assign `'hello'` to `pair[1]` because tuple element at index `1` [1] is not writable. [cannot-write]
+
+   11| pair[1] = 'hello'; // ERROR: read-only tuple element
+       ^^^^^^^ [1]
+
+
+Found 2 errors

@@ -56,9 +56,27 @@ Unexpected Unexpected token [ParseError]
 Found 1 error
 
 === block 4 ===
-No errors!
+Error ------------------------------------------------------------------------------- -:8:16
+
+Cannot call `stringIdentity` with `42` bound to `value` because `42` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   -:8:16
+   8| stringIdentity(42); // ERROR: expected a string
+                     ^^ [1]
+
+References:
+   -:6:39
+   6| const stringIdentity: typeof identity<string> = identity;
+                                            ^^^^^^ [2]
+
+
+Found 1 error
 
 === block 5 ===
+No errors!
+
+=== block 6 ===
 Error ------------------------------------------------------------------------------- -:3:25
 
 Cannot assign `3.14` to `num2` because `3.14` [1] is incompatible with `42` [2]. [incompatible-type]
@@ -101,7 +119,7 @@ References:
 
 Found 3 errors
 
-=== block 6 ===
+=== block 7 ===
 Error ------------------------------------------------------------------------------ -:10:29
 
 Cannot assign `YourClass` to `test1` because `YourClass` [1] is incompatible with `MyClass` [2]. [incompatible-type]
@@ -121,5 +139,5 @@ References:
 
 Found 1 error
 
-=== block 7 ===
+=== block 8 ===
 No errors!

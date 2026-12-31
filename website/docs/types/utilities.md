@@ -31,6 +31,19 @@ const nope: Country = 'nope'; // Error!
 
 In the example above, the type of `Country` is equivalent to `type Country = 'US' | 'IT' | 'FR'`, but Flow was able to extract it from the keys of `countries`.
 
+For a [union](./unions.md) of object types, `keyof` gives you only the keys shared by every member. For an [intersection](./intersections.md), you get the keys from both objects. Adding `null` to a union leaves no shared keys, so `keyof` gives you [`empty`](./empty.md):
+
+```js flow-check
+type User = {id: number, name: string, ...};
+type Post = {id: number, title: string, ...};
+
+'id' as keyof (User | Post); // OK
+'name' as keyof (User | Post); // ERROR: Post has no name
+'name' as keyof (User & Post); // OK
+'title' as keyof (User & Post); // OK
+'id' as keyof (User | null); // ERROR: null has no keys
+```
+
 `keyof` also includes [symbol keys](./objects.md#toc-symbol-keyed-properties), each as its own unique symbol type. In contrast, `Object.keys` and `Object.entries` omit symbol keys during runtime enumeration, matching JavaScript's behavior:
 
 ```js flow-check
@@ -209,6 +222,13 @@ const partial: Partial<AllRequired> = pair; // OK
 partial[0] = undefined; // ERROR: omission doesn't permit writing undefined
 ```
 
+For arrays, `Partial` adds `undefined` to the element type. In contrast to the tuple above, you can write `undefined` to an element of `Partial<Array<number>>`:
+
+```js flow-check
+const scores: Partial<Array<number>> = [1, undefined]; // OK
+const invalid: Partial<Array<number>> = [1, 'two']; // ERROR
+```
+
 For a mutable object, passing `T` to `Partial<T>` can be unsafe: a caller could write `undefined` to a property that was originally required. If the function only reads the object, accept a [read-only](#toc-readonly) view:
 
 ```js flow-check
@@ -255,6 +275,15 @@ For tuples:
 ```js flow-check
 type AllOptional = [a?: number, b?: string];
 [] as Required<AllOptional>; // ERROR: like `[a: number, b: string]` now
+```
+
+For arrays, `Required` removes `undefined` from the element type. It doesn't require the array to contain any elements:
+
+```js flow-check
+type Scores = Required<Array<number | undefined>>;
+const none: Scores = []; // OK
+const scores: Scores = [1, 2]; // OK
+const missing: Scores = [1, undefined]; // ERROR: expected a number
 ```
 
 ## `Pick<O, Keys>` {#toc-pick}

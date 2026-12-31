@@ -191,6 +191,38 @@ References:
 Found 2 errors
 
 === block 8 ===
+Error ---------------------------------------------------------------- -:7:2
+
+Cannot cast array literal to `Parts` because in index `0`: `"a:b"` [1] is incompatible with `"a"` [2].
+[incompatible-type]
+
+   -:7:2
+   7| ['a:b', 'c'] as Parts; // ERROR: the first part is 'a'
+       ^^^^^ [1]
+
+References:
+   -:5:24
+   5| type Parts = SplitOnce<'a:b:c'>;
+                             ^^^^^^^ [2]
+
+Error ---------------------------------------------------------------- -:7:9
+
+Cannot cast array literal to `Parts` because in index `1`: `"c"` [1] is incompatible with `"b:c"` [2].
+[incompatible-type]
+
+   -:7:9
+   7| ['a:b', 'c'] as Parts; // ERROR: the first part is 'a'
+              ^^^ [1]
+
+References:
+   -:5:24
+   5| type Parts = SplitOnce<'a:b:c'>;
+                             ^^^^^^^ [2]
+
+
+Found 2 errors
+
+=== block 9 ===
 Error ---------------------------------------------------------------- -:6:1
 
 Cannot cast `'onclick'` to `EventName` because `"onclick"` [1] is incompatible with `EventName` [2]. [incompatible-type]
@@ -207,7 +239,7 @@ References:
 
 Found 1 error
 
-=== block 9 ===
+=== block 10 ===
 Error --------------------------------------------------------------- -:2:19
 
 Template literal type placeholder must be a subtype of `string | number | bigint | boolean | null | undefined`.

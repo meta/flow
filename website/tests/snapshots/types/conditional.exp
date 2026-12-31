@@ -8,6 +8,38 @@ No errors!
 No errors!
 
 === block 4 ===
+Error --------------------------------------------------------------------------- -:7:1
+
+Cannot cast `'EDIT'` to `UppercaseField<Button, "label">` because `"EDIT"` [1] is incompatible with `"SAVE"` [2].
+[incompatible-type]
+
+   -:7:1
+   7| 'EDIT' as UppercaseField<Button, 'label'>; // ERROR: the result is 'SAVE'
+      ^^^^^^ [1]
+
+References:
+   -:3:25
+   3|   T[K] extends string ? Uppercase<T[K]> : empty;
+                              ^^^^^^^^^^^^^^^ [2]
+
+Error --------------------------------------------------------------------------- -:8:1
+
+Cannot cast `'SAVE'` to `UppercaseField<Button, "width">` because `"SAVE"` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   -:8:1
+   8| 'SAVE' as UppercaseField<Button, 'width'>; // ERROR: the result is empty
+      ^^^^^^ [1]
+
+References:
+   -:3:3
+   3|   T[K] extends string ? Uppercase<T[K]> : empty;
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Found 2 errors
+
+=== block 5 ===
 Error -------------------------------------------------------------------------- -:13:1
 
 Cannot cast `wrap(...).type` to `"unsupported"` because in at least one member of `"string" | "number"` [1]:
@@ -28,7 +60,7 @@ References:
 
 Found 1 error
 
-=== block 5 ===
+=== block 6 ===
 Error -------------------------------------------------------------------------- -:13:1
 
 Cannot cast `wrap(...).type` to `"string" | "number"` because `"unsupported"` [1] is incompatible with
@@ -49,13 +81,13 @@ References:
 
 Found 1 error
 
-=== block 6 ===
-No errors!
-
 === block 7 ===
 No errors!
 
 === block 8 ===
+No errors!
+
+=== block 9 ===
 Error -------------------------------------------------------------------------- -:6:17
 
 Cannot instantiate `ReturnType` because in type argument `T`: `string` [1] is incompatible with
@@ -73,7 +105,7 @@ References:
 
 Found 1 error
 
-=== block 9 ===
+=== block 10 ===
 Error --------------------------------------------------------------------------- -:5:1
 
 Cannot cast `'name'` to `DataName<"name">` because `"name"` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -90,7 +122,7 @@ References:
 
 Found 1 error
 
-=== block 10 ===
+=== block 11 ===
 Error --------------------------------------------------------------------------- -:7:1
 
 Cannot cast `1` to `B` because `1` [1] is incompatible with `false` [2]. [incompatible-type]
@@ -107,7 +139,7 @@ References:
 
 Found 1 error
 
-=== block 11 ===
+=== block 12 ===
 Error -------------------------------------------------------------------------- -:11:1
 
 Cannot cast `1` to `R2` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -124,10 +156,10 @@ References:
 
 Found 1 error
 
-=== block 12 ===
+=== block 13 ===
 No errors!
 
-=== block 13 ===
+=== block 14 ===
 Error --------------------------------------------------------------------------- -:7:1
 
 Cannot cast `'yes'` to `Mutable<"ok">` because `"yes"` [1] is incompatible with `"no"` [2]. [incompatible-type]

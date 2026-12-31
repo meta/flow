@@ -42,7 +42,30 @@ References:
 Found 1 error
 
 === block 6 ===
-No errors!
+Error ----------------------------------------------------------------------- -:12:1
+
+Cannot cast `null` to `CatValues` because: [incompatible-type]
+ - Either `null` [1] is incompatible with `number` [2].
+ - Or `null` [1] is incompatible with `boolean` [3].
+ - Or `null` [1] is incompatible with `string` [4].
+
+   -:12:1
+   12| null as CatValues; // ERROR: no property accepts null
+       ^^^^ [1]
+
+References:
+   -:4:8
+    4|   age: number,
+              ^^^^^^ [2]
+   -:5:11
+    5|   hungry: boolean,
+                 ^^^^^^^ [3]
+   -:3:9
+    3|   name: string,
+               ^^^^^^ [4]
+
+
+Found 1 error
 
 === block 7 ===
 Error ----------------------------------------------------------------------- -:7:19

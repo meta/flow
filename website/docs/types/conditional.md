@@ -57,6 +57,18 @@ type T6 = TypeOf<(x: string)=>boolean>; // evaluates to 'function'
 type T7 = TypeOf<{foo: string}>; // evaluates to 'object'
 ```
 
+When you test an [indexed access](./indexed-access.md) like `T[K]`, Flow narrows it in the true branch. Here, `T[K]` satisfies the `string` bound of [`Uppercase`](./utilities.md#toc-string-casing) in that branch, even though not every property is a string:
+
+```js flow-check
+type UppercaseField<T, K extends keyof T> =
+  T[K] extends string ? Uppercase<T[K]> : empty;
+
+type Button = {label: 'save', width: number};
+'SAVE' as UppercaseField<Button, 'label'>; // OK
+'EDIT' as UppercaseField<Button, 'label'>; // ERROR: the result is 'SAVE'
+'SAVE' as UppercaseField<Button, 'width'>; // ERROR: the result is empty
+```
+
 ## Function return types dependent on input types {#toc-dependent-function-return}
 
 Conditional types also allow you to intuitively describe the conditions for choosing different function overloads:

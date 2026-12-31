@@ -49,6 +49,22 @@ let arr2: typeof arr1 = [3, 2, 1];
 type T = typeof {a: 1}; // Error
 ```
 
+### Generic functions {#toc-generic-functions}
+
+To get the type of a [generic function](./generics.md#toc-functions-with-generics) for a particular type argument, write the argument after the function name. For example, `typeof identity<string>` describes a function that takes a string and returns a string:
+
+```js flow-check
+function identity<T>(value: T): T {
+  return value;
+}
+
+const stringIdentity: typeof identity<string> = identity;
+stringIdentity('hello') as string; // OK
+stringIdentity(42); // ERROR: expected a string
+```
+
+The type argument belongs to the annotation. Flow doesn't support [`identity<string>` as a standalone value expression](../flow-vs-typescript.md#toc-expression-type-args).
+
 ### Imported values {#toc-imported-values}
 
 <SinceVersion version="0.349" byDefault />

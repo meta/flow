@@ -116,6 +116,17 @@ type DataName<S extends string> = S extends `data-${infer Name}` ? Name : empty;
 'name' as DataName<'name'>; // ERROR: the result is empty
 ```
 
+You can also extract more than one part. In this pattern, the first `:` separates the two parts. Any later colons stay in `Rest`:
+
+```js flow-check
+type SplitOnce<S extends string> =
+  S extends `${infer First}:${infer Rest}` ? [First, Rest] : empty;
+
+type Parts = SplitOnce<'a:b:c'>;
+['a', 'b:c'] as Parts; // OK
+['a:b', 'c'] as Parts; // ERROR: the first part is 'a'
+```
+
 ## String Casing {#toc-string-casing}
 
 You can combine templates with the existing [`Uppercase`, `Lowercase`, `Capitalize`, and `Uncapitalize` utilities](./utilities.md#toc-string-casing):

@@ -172,7 +172,16 @@ combined.value as number | string; // OK
 combined.value as number; // ERROR: the value can also be a string
 ```
 
-Without explicit property modifiers, a merged property is optional if any contributor is optional. It remains read-only if any contributor is `readonly`. You can omit an optional merged property, and reading it includes `undefined` in the value type. Use the [property modifiers](#toc-property-modifiers) to change these attributes.
+Without explicit [property modifiers](#toc-property-modifiers), the merged property is optional if any source property is optional, and read-only if any source property is `readonly`:
+
+```js flow-check
+type Source = {readonly count?: number, label: string};
+type Combined = {[K in keyof Source as 'value']: Source[K]};
+
+const item: Combined = {}; // OK: value is optional
+item.value as number | string | undefined; // OK
+item.value = 1; // ERROR: value is read-only
+```
 
 Identity remapping (`as K`) over an inline `keyof` preserves an inexact source's open shape and dictionary indexers. A nonidentity remapping produces an exact object when no destination indexer survives. Dropping every indexer and property with `as empty` produces `{}`. Do not assume that remapping an open-ended string pattern behaves the same as remapping a finite union of names.
 
@@ -197,26 +206,29 @@ For parsing and formatting, use `flow-parser` 0.339.0+ and [Prettier 3.10.0+](..
 
 ## Distributive Mapped Types {#toc-distributive-mapped-types}
 
-When the mapped type uses an inline `keyof` or a type parameter bound by `keyof`
-Flow will distribute the mapped type over unions of object types.
+When you map over `keyof O` and pass a union of object types for `O`, Flow maps each member separately. Unlike [`keyof` on the union itself](./utilities.md#toc-keys), the mapped type can keep keys that appear in just one member:
 
-For example:
 ```js flow-check
-// This mapped type uses keyof inline
-type MakeAllValuesNumber<O extends {...}> = {[key in keyof O]: number};
-type ObjWithFoo = {foo: string};
-type ObjWithBar = {bar: string};
+type ToNumbers<O extends {...}> = {[K in keyof O]: number};
+type Result = ToNumbers<{foo: string} | {bar: string}>;
 
-type DistributedMappedType = MakeAllValuesNumber<
-  | ObjWithFoo
-  | ObjWithBar
->; // = {foo: number} | {bar: number};
+const left: Result = {foo: 1}; // OK
+const right: Result = {bar: 1}; // OK
+const neither: Result = {}; // ERROR: expected foo or bar
+const wrong: Result = {foo: 'x'}; // ERROR: foo must be a number
+```
 
-// This mapped type uses a type parameter bound by keyof
-type Pick<O extends {...}, Keys extends keyof O> = {[key in Keys]: O[key]};
+A mapped type can also distribute when its keys are a type parameter bounded by `keyof O`. Here, both members have a `bar` property, but its type differs:
+
+```js flow-check
+type Pick<O extends {...}, Keys extends keyof O> = {[K in Keys]: O[K]};
 type O1 = {foo: number, bar: number};
 type O2 = {bar: string, baz: number};
-type PickBar = Pick<O1 | O2, 'bar'>; // = {bar: number} | {bar: string};
+type PickBar = Pick<O1 | O2, 'bar'>; // {bar: number} | {bar: string}
+
+const first: PickBar = {bar: 1}; // OK
+const second: PickBar = {bar: 'x'}; // OK
+const wrong: PickBar = {bar: false}; // ERROR: neither member has a boolean bar
 ```
 
 Distributive mapped types will also distribute over `null` and `undefined`:

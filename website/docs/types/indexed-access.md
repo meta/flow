@@ -65,7 +65,7 @@ const age: Pair[1] = 6; // OK - `Pair[1]` is an alias for `number`
 const wrong: Pair[2] = true; // Error - `Pair` only has two elements
 ```
 
-The index can be a union, including the result of calling [`keyof`](./utilities.md#toc-keys):
+The index can be a union of keys. For example, `Cat[keyof Cat]` combines the value types of all the [keys](./utilities.md#toc-keys) of `Cat`:
 ```js flow-check
 type Cat = {
   name: string,
@@ -73,7 +73,11 @@ type Cat = {
   hungry: boolean,
 };
 
-type CatValues = Cat[keyof Cat]; // type CatValues = string | number | boolean
+type CatValues = Cat[keyof Cat]; // string | number | boolean
+'Kitty' as CatValues; // OK
+3 as CatValues; // OK
+true as CatValues; // OK
+null as CatValues; // ERROR: no property accepts null
 ```
 
 The index can also be a generic:

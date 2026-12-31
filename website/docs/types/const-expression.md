@@ -96,37 +96,31 @@ To use the `as const` syntax, you need to upgrade your infrastructure:
 
 ## `const` Type Parameters
 
-Sometimes it is useful to specify that an argument to a function is always expected
-to be a const-expression. In such cases, you can annotate the type parameter with
-the `const` modifier. We refer to these type parameters as const-type parameters.
+A `const` type parameter lets you preserve literal types and read-only structure when callers pass literals to a generic function. Without it, callers can use `as const` on each argument:
 
-When are `const` type parameters useful?
-
-One example is when you want to enforce that all arguments passed to a function
-`foo` with signature
-```
-declare function foo<X>(x: X): X;
-```
-need to be treated as const-expressions. One way to support this is by always
-calling `foo` with `as const` on its argument:
 ```js flow-check
-declare function foo<X>(x: X): X;
+declare function identity<T>(value: T): T;
 
-const x1 = foo({ f: 42 } as const);
-const x2 = foo([42, "hello"] as const);
+const obj = identity({f: 42} as const);
+const pair = identity([42, 'hello'] as const);
+obj.f as 42; // OK
+pair[1] as 'hello'; // OK
 ```
-The variables `x1` and `x2` will have the types `{readonly f: 42}` and `Readonly<[42, "hello"]>`,
-respectively.
 
-To avoid repeating and potentially forgetting to pass `as const`, you can use the
-`const` modifier on type parameter `X`:
+With `const T`, Flow infers the same types without `as const` at the call site. The property and tuple element are read-only, even if you try to write back the same value:
+
 ```js flow-check
-declare function constFoo<const X>(x: X): X;
+declare function identity<const T>(value: T): T;
 
-const y1 = constFoo({ f: 42 });
-const y2 = constFoo([42, "hello"]);
+const obj = identity({f: 42});
+obj.f as 42; // OK
+obj.f = 42; // ERROR: read-only property
+
+const pair = identity([42, 'hello']);
+pair as Readonly<[42, 'hello']>; // OK
+pair[1] as 'hello'; // OK
+pair[1] = 'hello'; // ERROR: read-only tuple element
 ```
-The variables `y1` and `y2` will have the same type as `x1` and `x2`, respectively.
 
 ## Adoption of `const` type parameter syntax
 To use the `const` type parameter syntax, you need to upgrade your infrastructure:

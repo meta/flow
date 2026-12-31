@@ -21,6 +21,36 @@ References:
 Found 1 error
 
 === block 2 ===
+Error ----------------------------------------------------------------------------- -:6:1
+
+Cannot cast `'name'` to `keyof (User | Post)` because property `name` is missing in `Post` [1]. [prop-missing]
+
+   -:6:1
+   6| 'name' as keyof (User | Post); // ERROR: Post has no name
+      ^^^^^^
+
+References:
+   -:3:13
+   3| type Post = {id: number, title: string, ...};
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+Error ----------------------------------------------------------------------------- -:9:1
+
+Cannot cast `'id'` to `keyof (User | null)` because property `id` is missing in `null` [1]. [incompatible-use]
+
+   -:9:1
+   9| 'id' as keyof (User | null); // ERROR: null has no keys
+      ^^^^
+
+References:
+   -:9:23
+   9| 'id' as keyof (User | null); // ERROR: null has no keys
+                            ^^^^ [1]
+
+
+Found 2 errors
+
+=== block 3 ===
 Error ----------------------------------------------------------------------------- -:8:1
 
 Cannot cast `Symbol()` to `Keys` because `symbol` [1] is incompatible with `keyof {name: string, [symbol]: number}` [2].
@@ -41,7 +71,7 @@ References:
 
 Found 1 error
 
-=== block 3 ===
+=== block 4 ===
 Error --------------------------------------------------------------------------- -:13:25
 
 Cannot assign `true` to `fn` because: [incompatible-type]
@@ -63,13 +93,13 @@ References:
 
 Found 1 error
 
-=== block 4 ===
-No errors!
-
 === block 5 ===
 No errors!
 
 === block 6 ===
+No errors!
+
+=== block 7 ===
 Error --------------------------------------------------------------------------- -:10:15
 
 Cannot call `acceptsValues` with `3` bound to `x` because `3` [1] is incompatible with `2 | 1` [2]. [incompatible-type]
@@ -86,13 +116,13 @@ References:
 
 Found 1 error
 
-=== block 7 ===
-No errors!
-
 === block 8 ===
 No errors!
 
 === block 9 ===
+No errors!
+
+=== block 10 ===
 Error ---------------------------------------------------------------------------- -:11:9
 
 Cannot assign `42` to `props.age` because property `age` is not writable. [cannot-write]
@@ -103,10 +133,10 @@ Cannot assign `42` to `props.age` because property `age` is not writable. [canno
 
 Found 1 error
 
-=== block 10 ===
+=== block 11 ===
 No errors!
 
-=== block 11 ===
+=== block 12 ===
 Error ----------------------------------------------------------------------------- -:4:1
 
 Cannot assign `3` to `values[0]` because read-only arrays cannot be written to. [cannot-write]
@@ -130,7 +160,7 @@ References:
 
 Found 2 errors
 
-=== block 12 ===
+=== block 13 ===
 Error ---------------------------------------------------------------------------- -:13:1
 
 Cannot cast `c` to `Person` because properties `age` and `name` of `{age?: number, name?: string}` [1] are not exactly
@@ -158,7 +188,7 @@ References:
 
 Found 1 error
 
-=== block 13 ===
+=== block 14 ===
 Error ---------------------------------------------------------------------------- -:8:14
 
 Cannot assign `undefined` to `partial[0]` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -175,7 +205,29 @@ References:
 
 Found 1 error
 
-=== block 14 ===
+=== block 15 ===
+Error ---------------------------------------------------------------------------- -:3:45
+
+Cannot assign array literal to `invalid` because in array element: [incompatible-type]
+ - Either `"two"` [1] is incompatible with `number` [2].
+ - Or `"two"` [1] is incompatible with `undefined` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   -:3:45
+   3| const invalid: Partial<Array<number>> = [1, 'two']; // ERROR
+                                                  ^^^^^ [1]
+
+References:
+   -:3:30
+   3| const invalid: Partial<Array<number>> = [1, 'two']; // ERROR
+                                   ^^^^^^ [2]
+
+
+Found 1 error
+
+=== block 16 ===
 Error --------------------------------------------------------------------------- -:13:10
 
 Cannot call `noPerson` with `person` bound to `o` because properties `age` and `name` of `Person` [1] are not exactly
@@ -203,7 +255,7 @@ References:
 
 Found 1 error
 
-=== block 15 ===
+=== block 17 ===
 Error --------------------------------------------------------------------------- -:10:19
 
 Cannot assign object literal to `b` because property `name` is missing in object literal [1] but exists in
@@ -225,7 +277,7 @@ References:
 
 Found 1 error
 
-=== block 16 ===
+=== block 18 ===
 Error ----------------------------------------------------------------------------- -:3:1
 
 Cannot cast array literal to `Required<AllOptional>` because array literal [1] has 0 elements but `AllOptional` [2] has
@@ -243,7 +295,25 @@ References:
 
 Found 1 error
 
-=== block 17 ===
+=== block 19 ===
+Error ---------------------------------------------------------------------------- -:5:29
+
+Cannot assign array literal to `missing` because in array element: `undefined` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   -:5:29
+   5| const missing: Scores = [1, undefined]; // ERROR: expected a number
+                                  ^^^^^^^^^ [1]
+
+References:
+   -:2:30
+   2| type Scores = Required<Array<number | undefined>>;
+                                   ^^^^^^ [2]
+
+
+Found 1 error
+
+=== block 20 ===
 Error ---------------------------------------------------------------------------- -:6:11
 
 Cannot get `fooAndBar.baz` because property `baz` (did you mean `bar`?) is missing in
@@ -261,7 +331,7 @@ References:
 
 Found 1 error
 
-=== block 18 ===
+=== block 21 ===
 Error ----------------------------------------------------------------------------- -:7:9
 
 Cannot get `justBaz.foo` because property `foo` is missing in `{baz: O["baz"]}` [1]. [prop-missing]
@@ -292,7 +362,7 @@ References:
 
 Found 2 errors
 
-=== block 19 ===
+=== block 22 ===
 Error ---------------------------------------------------------------------------- -:7:11
 
 Cannot get `withoutId[id]` because property `[symbol]` is missing in `{name: Tagged["name"]}` [1]. [prop-missing]
@@ -309,7 +379,7 @@ References:
 
 Found 1 error
 
-=== block 20 ===
+=== block 23 ===
 Error ---------------------------------------------------------------------------- -:6:14
 
 Cannot get `numberRecord.baz` because property `baz` (did you mean `bar`?) is missing in
@@ -327,7 +397,7 @@ References:
 
 Found 1 error
 
-=== block 21 ===
+=== block 24 ===
 Error ---------------------------------------------------------------------------- -:6:20
 
 Cannot assign object literal to `size` because property `[symbol]` is missing in object literal [1] but exists in
@@ -345,7 +415,7 @@ References:
 
 Found 1 error
 
-=== block 22 ===
+=== block 25 ===
 Error ---------------------------------------------------------------------------- -:3:31
 
 Cannot assign object literal to `missing` because properties `bar` and `foo` are missing in object literal [1] but exist
@@ -377,7 +447,7 @@ References:
 
 Found 2 errors
 
-=== block 23 ===
+=== block 26 ===
 Error ----------------------------------------------------------------------------- -:3:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `2 | 4` [2]. [incompatible-type]
@@ -407,7 +477,7 @@ References:
 
 Found 2 errors
 
-=== block 24 ===
+=== block 27 ===
 Error ----------------------------------------------------------------------------- -:7:1
 
 Cannot cast `new Car()` to `T` because: [incompatible-type]
@@ -432,7 +502,7 @@ References:
 
 Found 1 error
 
-=== block 25 ===
+=== block 28 ===
 Error ----------------------------------------------------------------------------- -:5:1
 
 Cannot cast `1` to `Bool` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
@@ -449,7 +519,7 @@ References:
 
 Found 1 error
 
-=== block 26 ===
+=== block 29 ===
 Error ---------------------------------------------------------------------------- -:6:16
 
 Cannot access `2` on `Tuple` because `[s: string, n: number]` [1] only has 2 elements, so index 2 is out of bounds.
@@ -467,7 +537,7 @@ References:
 
 Found 1 error
 
-=== block 27 ===
+=== block 30 ===
 Error ----------------------------------------------------------------------------- -:6:2
 
 Cannot cast array literal to `Parameters<((x: string) => number) & ((x: number) => string)>` because in index `0`:
@@ -499,7 +569,7 @@ References:
 
 Found 2 errors
 
-=== block 28 ===
+=== block 31 ===
 Error ---------------------------------------------------------------------------- -:13:1
 
 Cannot cast `'x'` to `PointArgs[0]` because `"x"` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -516,7 +586,7 @@ References:
 
 Found 1 error
 
-=== block 29 ===
+=== block 32 ===
 Error ----------------------------------------------------------------------------- -:7:2
 
 Cannot cast array literal to `ItemArgs` because in index `0`: `123` [1] is incompatible with `string` [2].
@@ -534,7 +604,7 @@ References:
 
 Found 1 error
 
-=== block 30 ===
+=== block 33 ===
 Error ----------------------------------------------------------------------------- -:8:2
 
 Cannot cast array literal to `ConstructorParameters<typeof Item>` because in index `0`: `"book"` [1] is incompatible
@@ -552,7 +622,7 @@ References:
 
 Found 1 error
 
-=== block 31 ===
+=== block 34 ===
 Error ----------------------------------------------------------------------------- -:5:1
 
 Cannot cast array literal to `EmptyArgs` because array literal [1] has 1 element but `Readonly<[]>` [2] has 0 elements.
@@ -570,7 +640,7 @@ References:
 
 Found 1 error
 
-=== block 32 ===
+=== block 35 ===
 Error ---------------------------------------------------------------------------- -:12:2
 
 Cannot cast array literal to `DogArgs` because in index `0`: `1` [1] is incompatible with `string` [2].
@@ -588,13 +658,13 @@ References:
 
 Found 1 error
 
-=== block 33 ===
+=== block 36 ===
 No errors!
 
-=== block 34 ===
+=== block 37 ===
 No errors!
 
-=== block 35 ===
+=== block 38 ===
 Error ----------------------------------------------------------------------------- -:3:1
 
 Cannot cast `'1'` to `T` because `"1"` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -611,7 +681,7 @@ References:
 
 Found 1 error
 
-=== block 36 ===
+=== block 39 ===
 Error ----------------------------------------------------------------------------- -:7:1
 
 Cannot call `hasThisParam` as a standalone function because its `this` parameter requires `number` [1] as the receiver.
@@ -629,7 +699,7 @@ References:
 
 Found 1 error
 
-=== block 37 ===
+=== block 40 ===
 Error ----------------------------------------------------------------------------- -:4:1
 
 Cannot cast `42` to `Response` because `42` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -646,7 +716,7 @@ References:
 
 Found 1 error
 
-=== block 38 ===
+=== block 41 ===
 Error ----------------------------------------------------------------------------- -:7:1
 
 Cannot cast `'hello'` to `A` because `"hello"` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -692,7 +762,7 @@ References:
 
 Found 3 errors
 
-=== block 39 ===
+=== block 42 ===
 Error ---------------------------------------------------------------------------- -:9:19
 
 Cannot assign `'not a user'` to `bad` because `"not a user"` [1] is incompatible with `{name: string}` [2].
@@ -710,7 +780,7 @@ References:
 
 Found 1 error
 
-=== block 40 ===
+=== block 43 ===
 Error ----------------------------------------------------------------------------- -:8:1
 
 Cannot cast `null` to `Name` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -727,10 +797,10 @@ References:
 
 Found 1 error
 
-=== block 41 ===
+=== block 44 ===
 No errors!
 
-=== block 42 ===
+=== block 45 ===
 Error ---------------------------------------------------------------------------- -:5:22
 
 Cannot call `assertEqual` with `42` bound to `expected` because `42` [1] is incompatible with `string` [2].
@@ -748,7 +818,7 @@ References:
 
 Found 1 error
 
-=== block 43 ===
+=== block 46 ===
 Error ---------------------------------------------------------------------------- -:8:38
 
 Cannot call `createSignal` with object literal bound to `options` because in property `defaultValue`: `42` [1] is
@@ -766,10 +836,10 @@ References:
 
 Found 1 error
 
-=== block 44 ===
+=== block 47 ===
 No errors!
 
-=== block 45 ===
+=== block 48 ===
 Error ---------------------------------------------------------------------------- -:13:1
 
 Cannot cast `newObj.b` to `"a"` because `"b"` [1] is incompatible with `"a"` [2]. [incompatible-type]
@@ -789,7 +859,7 @@ References:
 
 Found 1 error
 
-=== block 46 ===
+=== block 49 ===
 Error ---------------------------------------------------------------------------- -:12:1
 
 Cannot cast `makeStore(...)` to `Model` because `Store` [1] is incompatible with `Model` [2]. [incompatible-type]
@@ -826,7 +896,7 @@ References:
 
 Found 2 errors
 
-=== block 47 ===
+=== block 50 ===
 Error --------------------------------------------------------------------------- -:10:28
 
 Cannot call `makeParamStore` with `1` bound to `data` because `1` [1] is incompatible with `boolean` [2].
@@ -844,7 +914,7 @@ References:
 
 Found 1 error
 
-=== block 48 ===
+=== block 51 ===
 Error ----------------------------------------------------------------------------- -:5:1
 
 Cannot cast `'other-name'` to `DataProp` because `"other-name"` [1] is incompatible with `DataProp` [2].
@@ -875,7 +945,7 @@ References:
 
 Found 2 errors
 
-=== block 49 ===
+=== block 52 ===
 Error ----------------------------------------------------------------------------- -:5:1
 
 Cannot cast `'random string'` to `DataProp` because `"random string"` [1] is incompatible with
@@ -893,7 +963,7 @@ References:
 
 Found 1 error
 
-=== block 50 ===
+=== block 53 ===
 Error ----------------------------------------------------------------------------- -:5:1
 
 Cannot cast `'random string'` to `Exclaim` because `"random string"` [1] is incompatible with
@@ -911,7 +981,7 @@ References:
 
 Found 1 error
 
-=== block 51 ===
+=== block 54 ===
 Error ----------------------------------------------------------------------------- -:4:1
 
 Cannot cast `'random string'` to `CSSVar` because `"random string"` [1] is incompatible with
@@ -943,7 +1013,7 @@ References:
 
 Found 2 errors
 
-=== block 52 ===
+=== block 55 ===
 Error ----------------------------------------------------------------------------- -:5:1
 
 Cannot cast `'$999'` to `Price` because `"$999"` [1] is incompatible with `` `${"$"}${"1" | "2"}` `` [2].
@@ -961,7 +1031,7 @@ References:
 
 Found 1 error
 
-=== block 53 ===
+=== block 56 ===
 Error ----------------------------------------------------------------------------- -:4:1
 
 Cannot cast `'hello'` to `Greeting` because `"hello"` [1] is incompatible with `Greeting` [2]. [incompatible-type]
@@ -978,7 +1048,7 @@ References:
 
 Found 1 error
 
-=== block 54 ===
+=== block 57 ===
 Error ----------------------------------------------------------------------------- -:4:1
 
 Cannot cast `'WARNING'` to `Tag` because `"WARNING"` [1] is incompatible with `Tag` [2]. [incompatible-type]
@@ -995,7 +1065,7 @@ References:
 
 Found 1 error
 
-=== block 55 ===
+=== block 58 ===
 Error ----------------------------------------------------------------------------- -:4:1
 
 Cannot cast `'flow'` to `Name` because `"flow"` [1] is incompatible with `Name` [2]. [incompatible-type]
@@ -1025,7 +1095,7 @@ References:
 
 Found 2 errors
 
-=== block 56 ===
+=== block 59 ===
 Error ----------------------------------------------------------------------------- -:4:1
 
 Cannot cast `'FullName'` to `Field` because `"FullName"` [1] is incompatible with `Field` [2]. [incompatible-type]
@@ -1055,7 +1125,7 @@ References:
 
 Found 2 errors
 
-=== block 57 ===
+=== block 60 ===
 Error ----------------------------------------------------------------------------- -:5:1
 
 Cannot cast `'south'` to `Direction` because `"south"` [1] is incompatible with `Direction` [2]. [incompatible-type]
@@ -1072,10 +1142,10 @@ References:
 
 Found 1 error
 
-=== block 58 ===
+=== block 61 ===
 No errors!
 
-=== block 59 ===
+=== block 62 ===
 Error ----------------------------------------------------------------------------- -:6:1
 
 Cannot cast `'anything'` to `Loud` because `"anything"` [1] is incompatible with `Loud` [2]. [incompatible-type]
@@ -1094,7 +1164,7 @@ References:
 
 Found 1 error
 
-=== block 60 ===
+=== block 63 ===
 Error ----------------------------------------------------------------------------- -:8:1
 
 Cannot cast `'onclick'` to `EventName` because `"click"` [1] is incompatible with `"Click" | "Change"` [2].
@@ -1112,8 +1182,8 @@ References:
 
 Found 1 error
 
-=== block 61 ===
+=== block 64 ===
 No errors!
 
-=== block 62 ===
+=== block 65 ===
 No errors!

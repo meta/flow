@@ -20,9 +20,7 @@ As in TypeScript, you can [omit the type arguments](#toc-adding-defaults-to-para
 
 Use generics when a function, class, or type alias needs to work across multiple types while preserving the relationship between inputs and outputs. If the type doesn't matter and you don't need to track it, use [`unknown`](./unknown.md) instead. If there are a fixed number of specific types, a [union](./unions.md) may be clearer.
 
-> **Warning:** Flow does not infer generic types. If you want something to have a
-generic type, **annotate it**. Otherwise, Flow may infer a type that is less
-polymorphic than you expect.
+Declare type parameters on the function itself to make it generic. When you call a generic function, Flow can infer the [type arguments](#toc-supplying-type-arguments-to-callables) for that call.
 
 ## Syntax of generics {#toc-syntax-of-generics}
 
@@ -68,21 +66,12 @@ function method(func: <T>(param: T) => T) {
 
 ### Classes with generics {#toc-classes-with-generics}
 
-Classes can create generics by placing the type parameter list before the body
-of the class.
+Declare a class's type parameters after its name. You can use them in instance fields, the constructor, and instance methods. Static members are shared by all instances, so they can't use the class's type parameters. A static method can declare its own:
 
 ```js flow-check
 class Item<T> {
-  // ...
-}
-```
-
-You can use generics in the same places you'd add any other type in a class
-(property types and method parameter/return types).
-
-```js flow-check
-class Item<T> {
-  prop: T;
+  prop: T; // OK
+  static shared: T; // ERROR: there is no single T for all instances
 
   constructor(param: T) {
     this.prop = param;
@@ -90,6 +79,10 @@ class Item<T> {
 
   method(): T {
     return this.prop;
+  }
+
+  static create<U>(value: U): Item<U> {
+    return new Item(value); // OK
   }
 }
 ```
@@ -378,6 +371,20 @@ const foo: Item = {prop: 1}; // OK: T defaults to 1
 const same: Item<> = foo; // OK: same type
 const bar: Item<2> = {prop: 2}; // OK
 const wrong: Item = {prop: 2}; // ERROR: expected 1
+```
+
+At a call site, Flow uses the default if it can't infer a type argument. Here, omitting the optional argument leaves `T` at its default of `string`, but passing `42` lets Flow infer `number`:
+
+```js flow-check
+declare function make<T = string>(value?: T): T;
+
+const message = make();
+message as string; // OK
+message as number; // ERROR
+
+const count = make(42);
+count as number; // OK
+count as string; // ERROR
 ```
 
 ### Variance Keywords {#toc-variance-sigils}
