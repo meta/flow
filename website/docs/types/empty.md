@@ -33,11 +33,17 @@ function f(x: 'a' | 'b'): number {
 }
 ```
 
-If you had not checked for all members of the union (for example, changed `x` to be of type `'a' | 'b' | 'c'`),
-then `x` would no longer be `empty` in the `default`, and Flow would error.
+If you add `'c'` to the union without handling it, the cast pinpoints the missing case. You can use this technique after a series of early returns too:
 
-> Note: If you want exhaustively checked enums by default, without having to cast to `empty`,
-> you could enable and use [Flow Enums](../enums/index.md) in your project.
+```js flow-check
+function remaining(x: 'a' | 'b' | 'c'): number {
+  if (x === 'a') return 1;
+  if (x === 'b') return 2;
+  return x as empty; // ERROR: x can still be 'c'
+}
+```
+
+Flow also checks [enum switches](../enums/using-enums.md#toc-exhaustively-checking-enums-with-a-switch) and [`match`](../match/index.md#exhaustive-checking) for exhaustiveness without an explicit cast.
 
 Since `empty` is the subtype of all types, all operations are permitted on something that has the `empty` type.
 However since no values can be `empty`, this is "safe", unlike with [`any`](./any.md).

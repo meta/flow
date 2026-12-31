@@ -139,19 +139,20 @@ declare function fn(x: "number"): number;
 declare function fn(x: string): unknown;
 ```
 
-A limitation in Flow is that it can't *check* the body of a function against
-an intersection type. In other words, if we provided the following implementation
-for `fn` right after the above declarations
+Use `declare function` in [library definitions](../libdefs/index.md) to describe an API without an implementation. In source code, you can put [overload signatures](./functions.md#toc-overload-signatures) directly before the implementation.
+
+Be careful: Flow checks the body against the implementation's annotations, but doesn't check the relationship between the input and output of each overload. Here the implementation just returns its input, even though the first signature promises a number for a string:
+
 ```js flow-check
-function fn(x: unknown) {
-  if (x === "string") { return ""; }
-  else if (x === "number") { return 0; }
-  else { return null; }
+function convert(x: string): number;
+function convert(x: number): string;
+function convert(x: unknown): unknown {
+  return x;
 }
+
+const n: number = convert('hello'); // OK in Flow, but 'hello' at runtime
+const s: string = convert('hello'); // ERROR: callers see the first signature
 ```
-Flow silently accepts it (and uses `Fn` as the inferred type), but does not check
-the implementation against this signature. This makes this kind of declaration
-a better suited candidate for [library definitions](../libdefs/index.md), where implementations are omitted.
 
 
 ## Intersections of object types {#toc-intersections-of-object-types}

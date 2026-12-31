@@ -45,7 +45,22 @@ No errors!
 No errors!
 
 === block 7 ===
-No errors!
+Error ---------------------------------------------------------------------------- -:5:13
+
+Cannot call `onChange` with `'one'` bound to `previous` because `"one"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   -:5:13
+   5| onChange(2, 'one'); // ERROR: previous must be a number
+                  ^^^^^ [1]
+
+References:
+   -:3:34
+   3| declare const onChange: OnChange<number>;
+                                       ^^^^^^ [2]
+
+
+Found 1 error
 
 === block 8 ===
 No errors!
@@ -57,6 +72,9 @@ No errors!
 No errors!
 
 === block 11 ===
+No errors!
+
+=== block 12 ===
 Error ---------------------------------------------------------------------------- -:10:6
 
 Cannot call `func` with `null` bound to `optionalValue` because `null` [1] is incompatible with `string` [2].
@@ -74,13 +92,52 @@ References:
 
 Found 1 error
 
-=== block 12 ===
-No errors!
-
 === block 13 ===
 No errors!
 
 === block 14 ===
+Error ----------------------------------------------------------------------------- -:4:1
+
+Cannot call `register` because `(...args: [name: string, age: number]) => void` [1] requires another argument.
+[incompatible-type]
+
+   -:4:1
+   4| register('Ada'); // ERROR: missing age
+      ^^^^^^^^
+
+References:
+   -:2:26
+   2| declare function register(...args: [name: string, age: number]): void;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+Error ---------------------------------------------------------------------------- -:5:21
+
+Cannot call `register` because no more than 2 arguments are expected by function type [1]. [extra-arg]
+
+   -:5:21
+   5| register('Ada', 36, true); // ERROR: extra argument
+                          ^^^^
+
+References:
+   -:2:26
+   2| declare function register(...args: [name: string, age: number]): void;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Found 2 errors
+
+=== block 15 ===
+Error ---------------------------------------------------------------------------- -:8:23
+
+Cannot resolve name `arguments`. [cannot-resolve-name]
+
+   8| const outside = () => arguments.length; // ERROR: no enclosing function
+                            ^^^^^^^^^
+
+
+Found 1 error
+
+=== block 16 ===
 Error --------------------------------------------------------------------------- -:13:21
 
 Cannot assign `counter.getX()` to `str` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -100,10 +157,10 @@ References:
 
 Found 1 error
 
-=== block 15 ===
+=== block 17 ===
 No errors!
 
-=== block 16 ===
+=== block 18 ===
 Error ---------------------------------------------------------------------------- -:2:18
 
 Cannot expect `boolean` as the return type of function because `boolean` [1] is incompatible with `undefined` [1].
@@ -115,13 +172,40 @@ Cannot expect `boolean` as the return type of function because `boolean` [1] is 
 
 Found 1 error
 
-=== block 17 ===
-No errors!
-
-=== block 18 ===
-No errors!
-
 === block 19 ===
+Error ---------------------------------------------------------------------------- -:9:33
+
+Cannot expect `number` as the return type of function because `number` [1] is incompatible with `undefined` [1].
+[incompatible-type]
+
+   9| function byIf(size: 's' | 'm'): number { // ERROR: implicit return
+                                      ^^^^^^ [1]
+
+
+Found 1 error
+
+=== block 20 ===
+Error ---------------------------------------------------------------------------- -:7:23
+
+Cannot expect `void` as the return type of async function because `void` [1] is incompatible with `Promise<empty>` [2].
+[incompatible-type]
+
+   -:7:23
+     7| async function bad(): void { throw new Error(); } // ERROR
+                              ^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [2]
+
+
+Found 1 error
+
+=== block 21 ===
+No errors!
+
+=== block 22 ===
 Error ---------------------------------------------------------------------------- -:6:26
 
 Cannot assign `returnsNothing()` to `value` because `void` [1] is incompatible with `undefined` [2]. [incompatible-type]
@@ -141,7 +225,7 @@ References:
 
 Found 1 error
 
-=== block 20 ===
+=== block 23 ===
 Error ---------------------------------------------------------------------------- -:3:27
 
 Cannot assign `callback()` to `result` because `void` [1] is incompatible with `undefined` [2]. [incompatible-type]
@@ -174,10 +258,41 @@ References:
 
 Found 2 errors
 
-=== block 21 ===
+=== block 24 ===
+Error ---------------------------------------------------------------------------- -:10:9
+
+Cannot call `answers.next` because: [incompatible-type]
+ - Either in index `0`: `"yes"` [1] is incompatible with `boolean` [2].
+ - Or `["yes"]` [3] has 1 element but `Readonly<[]>` [4] has 0 elements.
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   -:10:9
+   10| answers.next('yes'); // ERROR: expected a boolean
+               ^^^^
+
+References:
+   -:10:14
+   10| answers.next('yes'); // ERROR: expected a boolean
+                    ^^^^^ [1]
+   -:2:44
+    2| function* ask(): Generator<string, number, boolean> {
+                                                  ^^^^^^^ [2]
+   -:10:1
+   10| answers.next('yes'); // ERROR: expected a boolean
+       ^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2015.generator.js:22:22
+   22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+                            ^^ [4]
+
+
+Found 1 error
+
+=== block 25 ===
 No errors!
 
-=== block 22 ===
+=== block 26 ===
 Error ---------------------------------------------------------------------------- -:11:7
 
 Cannot call `C` with `123` bound to `name` because `123` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -227,7 +342,7 @@ References:
 
 Found 3 errors
 
-=== block 23 ===
+=== block 27 ===
 Error --------------------------------------------------------------------------- -:19:13
 
 Cannot call `instantiate` with `Point` bound to `C` because in the first argument: `string` [1] is incompatible with
@@ -248,7 +363,7 @@ References:
 
 Found 1 error
 
-=== block 24 ===
+=== block 28 ===
 Error --------------------------------------------------------------------------- -:10:31
 
 Cannot assign `OtherItem` to `wrong` because in the return value: `OtherItem` [1] is incompatible with `Item` [2].
@@ -269,7 +384,7 @@ References:
 
 Found 1 error
 
-=== block 25 ===
+=== block 29 ===
 Error ----------------------------------------------------------------------------- -:4:5
 
 Cannot use `new` on `{new(): {value: number}}` [1]. Only classes and interfaces with a construct signature can be
@@ -287,7 +402,7 @@ References:
 
 Found 1 error
 
-=== block 26 ===
+=== block 30 ===
 Error ---------------------------------------------------------------------------- -:13:1
 
 Cannot instantiate an `abstract` class. [invalid-abstract]
@@ -313,10 +428,10 @@ non-`abstract` constructor type. [invalid-abstract]
 
 Found 3 errors
 
-=== block 27 ===
+=== block 31 ===
 No errors!
 
-=== block 28 ===
+=== block 32 ===
 Error --------------------------------------------------------------------------- -:10:38
 
 Cannot assign function to `badFormat` because in the first parameter: `number` [1] is incompatible with `string` [2].
@@ -334,7 +449,7 @@ References:
 
 Found 1 error
 
-=== block 29 ===
+=== block 33 ===
 Error ---------------------------------------------------------------------------- -:6:10
 
 Cannot assign `"runs later"` to `callback.description` because property `description` is missing in `{...}` [1].
@@ -352,11 +467,59 @@ References:
 
 Found 1 error
 
-=== block 30 ===
+=== block 34 ===
 No errors!
 
-=== block 31 ===
+=== block 35 ===
+Error ---------------------------------------------------------------------------- -:10:1
+
+Cannot cast `convert(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:10:1
+   10| convert(1) as number; // ERROR: the number overload returns a string
+       ^^^^^^^^^^
+
+References:
+   -:2:30
+    2| function convert(x: number): string;
+                                    ^^^^^^ [1]
+   -:10:15
+   10| convert(1) as number; // ERROR: the number overload returns a string
+                     ^^^^^^ [2]
+
+Error ---------------------------------------------------------------------------- -:11:1
+
+Cannot call `convert` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `number` [2].
+ - Or `true` [1] is incompatible with `string` [3].
+
+   -:11:1
+   11| convert(true); // ERROR: neither overload accepts a boolean
+       ^^^^^^^
+
+References:
+   -:11:9
+   11| convert(true); // ERROR: neither overload accepts a boolean
+               ^^^^ [1]
+   -:2:21
+    2| function convert(x: number): string;
+                           ^^^^^^ [2]
+   -:3:21
+    3| function convert(x: string): number;
+                           ^^^^^^ [3]
+
+Error --------------------------------------------------------------------------- -:13:10
+
+Function implementation is missing or not immediately following the declaration. [missing-overload-implementation]
+
+   13| function missing(x: string): void; // ERROR: no implementation follows
+                ^^^^^^^
+
+
+Found 3 errors
+
+=== block 36 ===
 No errors!
 
-=== block 32 ===
+=== block 37 ===
 No errors!

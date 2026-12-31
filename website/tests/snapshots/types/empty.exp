@@ -5,4 +5,24 @@ No errors!
 No errors!
 
 === block 3 ===
+Error -------------------------------------------------------------------------------- -:5:10
+
+Cannot cast `x` to `empty` because `"c"` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   -:5:10
+   5|   return x as empty; // ERROR: x can still be 'c'
+               ^
+
+References:
+   -:2:35
+   2| function remaining(x: 'a' | 'b' | 'c'): number {
+                                        ^^^ [1]
+   -:5:15
+   5|   return x as empty; // ERROR: x can still be 'c'
+                    ^^^^^ [2]
+
+
+Found 1 error
+
+=== block 4 ===
 No errors!

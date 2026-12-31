@@ -46,7 +46,24 @@ Found 1 error
 No errors!
 
 === block 6 ===
-No errors!
+Error ------------------------------------------------------------------------ -:9:19
+
+Cannot assign `convert(...)` to `s` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:9:19
+   9| const s: string = convert('hello'); // ERROR: callers see the first signature
+                        ^^^^^^^^^^^^^^^^
+
+References:
+   -:2:30
+   2| function convert(x: string): number;
+                                   ^^^^^^ [1]
+   -:9:10
+   9| const s: string = convert('hello'); // ERROR: callers see the first signature
+               ^^^^^^ [2]
+
+
+Found 1 error
 
 === block 7 ===
 No errors!

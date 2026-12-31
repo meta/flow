@@ -49,14 +49,23 @@ let func = (str: string, bool?: boolean, ...nums: Array<number>): void => {
 type T = (str: string, bool?: boolean, ...nums: Array<number>) => void;
 ```
 
-Every parameter must be named. The names are only for documentation and don't have to match the names in the implementation:
+Name each parameter in the function type. The names don't have to match those in the implementation:
 
 ```js flow-check
 type T = (str: string, bool?: boolean, ...nums: Array<number>) => void;
 const f: T = (s, b, ...n) => {};
 ```
 
-You might use these functions types for something like a callback.
+You can refer to an earlier parameter with [`typeof`](./typeof.md) in a later parameter's type or in the return type. The values needn't be equal, but their types must agree with the signature:
+
+```js flow-check
+type OnChange<T> = (value: T, previous: typeof value) => void;
+declare const onChange: OnChange<number>;
+onChange(2, 1); // OK
+onChange(2, 'one'); // ERROR: previous must be a number
+```
+
+You can also use a function type to describe a callback:
 
 ```js flow-check
 function func(callback: (error: Error | null, value: string | null) => void) {
@@ -117,20 +126,7 @@ func(null);      // Error!
 
 ### Rest Parameters
 
-JavaScript also supports having rest parameters or parameters that collect an
-array of arguments at the end of a list of parameters. These have an ellipsis
-`...` before them.
-
-You can also add type annotations for rest parameters using the same syntax but
-with an `Array`.
-
-```js flow-check
-function func(...args: Array<number>) {
-  // ...
-}
-```
-
-You can pass as many arguments as you want into a rest parameter.
+A rest parameter collects the remaining arguments into an array. Use `Array<T>` or `ReadonlyArray<T>` to accept any number of arguments of type `T`:
 
 ```js flow-check
 function func(...args: Array<number>) {
@@ -143,8 +139,28 @@ func(1, 2);    // Works.
 func(1, 2, 3); // Works.
 ```
 
-> Note: If you add a type annotation to a rest parameter, it must be an
-> array-like type (e.g., `Array<T>`, `ReadonlyArray<T>`, or a tuple type).
+Use a [tuple](./tuples.md) to specify the argument types by position. A tuple with two required elements and no rest element accepts exactly two arguments:
+
+```js flow-check
+declare function register(...args: [name: string, age: number]): void;
+register('Ada', 36); // OK
+register('Ada'); // ERROR: missing age
+register('Ada', 36, true); // ERROR: extra argument
+```
+
+### `arguments` <SinceVersion version="0.351" /> {#toc-arguments}
+
+A regular function also has an `arguments` object of type `IArguments`. Unlike a rest parameter, it includes the named arguments and isn't an array. An arrow function doesn't bind `arguments` itself, so it uses the enclosing function's binding if there is one:
+
+```js flow-check
+function count(): number {
+  const args: IArguments = arguments; // OK
+  const length = () => arguments.length; // OK: uses count's arguments
+  return length();
+}
+
+const outside = () => arguments.length; // ERROR: no enclosing function
+```
 
 ### `this` parameter
 
@@ -191,9 +207,7 @@ function func(): number {
 }
 ```
 
-Return types ensure that every branch of your function returns the same type.
-This prevents you from accidentally not returning a value under certain
-conditions.
+Each return value must be compatible with the annotation. If execution can reach the end of a function, the annotation must also allow the implicit `undefined` result:
 
 ```js flow-check
 function func(): boolean { // Error
@@ -203,12 +217,33 @@ function func(): boolean { // Error
 }
 ```
 
-Async functions implicitly return a promise, so the return type must always be a `Promise`.
+Flow recognizes an exhaustive `switch` over a union of literals when checking for an implicit return. It doesn't treat a series of `if` statements the same way:
 
 ```js flow-check
-async function func(): Promise<number> {
-  return 123;
+function bySwitch(size: 's' | 'm'): number { // OK
+  switch (size) {
+    case 's': return 1;
+    case 'm': return 2;
+  }
 }
+
+function byIf(size: 's' | 'm'): number { // ERROR: implicit return
+  if (size === 's') return 1;
+  if (size === 'm') return 2;
+}
+```
+
+In `byIf`, use `else` for the last case, or end with `return size as empty;` to [check that no cases remain](./empty.md#toc-when-to-use).
+
+An async function returns a promise even if it only throws. Its return annotation must accept that promise:
+
+```js flow-check
+async function load(): Promise<number> {
+  return 123; // OK
+}
+
+async function fail(): Promise<void> { throw new Error(); } // OK
+async function bad(): void { throw new Error(); } // ERROR
 ```
 
 You can also use a special return type to declare that your function refines the type of a parameter.
@@ -241,6 +276,22 @@ const result: undefined = callback(); // Error! The result has type `void`
 function annotated(): void {
   return 123; // Error!
 }
+```
+
+### Generator functions
+
+`Generator<Yield, Return, Next>` describes three different values: what the generator yields, what it returns when it finishes, and what the caller sends back with `.next(value)`. The `yield` expression evaluates to the value sent back, not the one it yielded.
+
+```js flow-check
+function* ask(): Generator<string, number, boolean> {
+  const yes: boolean = yield 'Continue?'; // OK: yields a string, receives a boolean
+  return yes ? 1 : 0; // OK: returns a number
+}
+
+const answers = ask();
+answers.next(); // OK: starts the generator
+answers.next(true); // OK
+answers.next('yes'); // ERROR: expected a boolean
 ```
 
 ## Constructor Types <SinceVersion version="0.349" byDefault /> {#toc-constructor-types}
@@ -428,6 +479,27 @@ declare const fn:
 const s: string = fn('string');
 const n: number = fn('number');
 ```
+
+### Overload signatures with an implementation <SinceVersion version="0.347" /> {#toc-overload-signatures}
+
+When you implement an overloaded function, write the signatures without bodies immediately before the implementation. If you export the function, export all its signatures too. Callers see only the overloads, not the implementation signature:
+
+```js flow-check
+function convert(x: number): string;
+function convert(x: string): number;
+function convert(x: number | string): number | string {
+  return typeof x === 'string' ? x.length : String(x);
+}
+
+convert(1) as string; // OK
+convert('hello') as number; // OK
+convert(1) as number; // ERROR: the number overload returns a string
+convert(true); // ERROR: neither overload accepts a boolean
+
+function missing(x: string): void; // ERROR: no implementation follows
+```
+
+Flow checks the body against the implementation's own annotations. It [doesn't prove that each overload returns the promised type](./intersections.md#declaring-overloaded-functions).
 
 ## Any function
 
