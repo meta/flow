@@ -60,7 +60,7 @@ match (username) {
 
 ## Variable declaration patterns
 
-Variable declaration patterns, like `const name`, take whatever value is at that position and assign it to a new variable. Conditional check wise, they act like a wildcard and match everything.
+A variable declaration pattern like `const name` matches any value, just like a [wildcard](#wildcard-patterns), and binds it to a new variable.
 
 Example:
 ```js flow-check
@@ -71,7 +71,38 @@ const greeting = match (input) {
 };
 ```
 
-While `let` variables are also supported by the runtime, these are a type error for now and only `const` variables are allowed. If you have a use case, please share it with the team. `var` is not supported.
+You can use a new variable in the case body or its [guard](./index.md#match-expressions), but not elsewhere in the same pattern. To check whether two elements are equal, bind them separately and compare them in the guard:
+
+```js flow-check
+declare const pair: [number, number];
+
+const invalid = match (pair) {
+  [const a, a] => true, // ERROR: `a` isn't available in its own pattern
+  _ => false,
+};
+
+const same = match (pair) {
+  [const a, const b] if (a === b) => true, // OK
+  _ => false,
+};
+```
+
+A binding captures only the values left after earlier cases. If the input has a [generic type](../types/generics.md), the binding also retains the type parameter. Here `rest` can only be `'dark'`, and you can still return it as `T`:
+
+```js flow-check
+function keepTheme<T extends 'light' | 'dark'>(theme: T): T {
+  match (theme) {
+    'light' => { return theme; }
+    const rest => {
+      rest as 'dark'; // OK
+      rest as 'light'; // ERROR
+      return rest; // OK: still a T
+    }
+  }
+}
+```
+
+Flow only allows `const` bindings in patterns. The runtime also supports `let`, but Flow reports a type error. `var` is not supported.
 
 ## Object patterns
 
@@ -83,7 +114,20 @@ Doing just `{name}` is ambiguous \- it could mean `{name: name}` (matching again
 
 If you have a property with either a wildcard or variable declaration pattern, e.g. `{foo: _}` or `{foo: const x}`, it is checked that the property is [in](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/in) the object (checks own and non-own properties).
 
-When checking objects with optional properties, in order to make the check exhaustive you must include a pattern that doesn’t include the optional properties. For example, for `{name: string, age?: number}`, if you first match with the pattern `{name: _, age: _}`, you still need to match with the pattern `{name: _, ...}` in order to handle the cases where the `age` property doesn’t exist.
+For an optional property, matching every possible value, even `undefined`, doesn’t cover the case where the property is missing. Include a pattern that omits the property:
+
+```js flow-check
+declare const item: {name: string, featured?: true};
+
+match (item) { // ERROR: `featured` might be missing
+  {name: _, featured: true | undefined} => {}
+}
+
+match (item) { // OK
+  {name: _, featured: true} => {}
+  {name: _, ...} => {}
+}
+```
 
 Property names can be identifiers (e.g. `foo: pattern`), string literals (e.g. `'foo': <pattern>`), or number literals (e.g. `2: <pattern>`). Repeated object keys are banned, and BigInts are not supported as object keys (Flow doesn’t yet support them).
 
@@ -193,7 +237,32 @@ const sum = match (p) {
 };
 ```
 
-The constructor must reference a single class. Using a type, interface, or other value is an error.
+If the input has an [interface type](../types/interfaces.md), a class pattern lets you access fields specific to that class. Other values can satisfy the interface too, so include a wildcard or an object pattern to handle them:
+
+```js flow-check
+interface Named {
+  name: string;
+}
+class User implements Named {
+  name: string;
+  id: number;
+}
+declare const item: Named;
+
+match (item) {
+  User {const id, ...} => {
+    id as number; // OK
+    id as string; // ERROR
+  }
+  _ => {} // OK: handles other Named values
+}
+
+match (item) { // ERROR: not every Named value is a User
+  User {...} => {}
+}
+```
+
+The constructor in an instance pattern must refer to a single class. You can’t use `Named {...}` as a fallback above: `Named` is an interface, so it doesn’t exist at runtime.
 ```js flow-check
 class Point {
   x: number;

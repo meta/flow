@@ -8,12 +8,80 @@ No errors!
 No errors!
 
 === block 4 ===
-No errors!
+Error ----------------------------------------------------------------------------- -:5:13
+
+Can't use variable `a` [1] within the same match pattern it is defined. [match-invalid-pattern]
+
+   -:5:13
+   5|   [const a, a] => true, // ERROR: `a` isn't available in its own pattern
+                  ^
+
+References:
+   -:5:10
+   5|   [const a, a] => true, // ERROR: `a` isn't available in its own pattern
+               ^ [1]
+
+Error ----------------------------------------------------------------------------- -:5:13
+
+Cannot use variable `a` [1] because the declaration either comes later or was skipped. [reference-before-declaration]
+
+   -:5:13
+   5|   [const a, a] => true, // ERROR: `a` isn't available in its own pattern
+                  ^
+
+References:
+   -:5:10
+   5|   [const a, a] => true, // ERROR: `a` isn't available in its own pattern
+               ^ [1]
+
+
+Found 2 errors
 
 === block 5 ===
-No errors!
+Error ------------------------------------------------------------------------------ -:7:7
+
+Cannot cast `rest` to `"light"` because `"dark"` [1] is incompatible with `"light"` [2]. [incompatible-type]
+
+   -:7:7
+   7|       rest as 'light'; // ERROR
+            ^^^^
+
+References:
+   -:2:40
+   2| function keepTheme<T extends 'light' | 'dark'>(theme: T): T {
+                                             ^^^^^^ [1]
+   -:7:15
+   7|       rest as 'light'; // ERROR
+                    ^^^^^^^ [2]
+
+
+Found 1 error
 
 === block 6 ===
+Error ------------------------------------------------------------------------------ -:4:1
+
+`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `{name: _, ...}` to match
+`{featured?: true, name: string}` [1]. [match-not-exhaustive]
+
+   -:4:1
+   4| match (item) { // ERROR: `featured` might be missing
+      ^^^^^
+
+References:
+   -:2:21
+   2| declare const item: {name: string, featured?: true};
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Found 1 error
+
+=== block 7 ===
+No errors!
+
+=== block 8 ===
+No errors!
+
+=== block 9 ===
 Error ------------------------------------------------------------------------------ -:9:3
 
 This instance pattern hasn't considered all possible properties of the input. There could be additional properties due
@@ -31,16 +99,50 @@ References:
 
 Found 1 error
 
-=== block 7 ===
-No errors!
-
-=== block 8 ===
-No errors!
-
-=== block 9 ===
-No errors!
-
 === block 10 ===
+No errors!
+
+=== block 11 ===
+No errors!
+
+=== block 12 ===
+No errors!
+
+=== block 13 ===
+Error ----------------------------------------------------------------------------- -:14:5
+
+Cannot cast `id` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:14:5
+   14|     id as string; // ERROR
+           ^^
+
+References:
+   -:7:7
+    7|   id: number;
+             ^^^^^^ [1]
+   -:14:11
+   14|     id as string; // ERROR
+                 ^^^^^^ [2]
+
+Error ----------------------------------------------------------------------------- -:19:1
+
+`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `Named {...}` to match
+`Named` [1]. [match-not-exhaustive]
+
+   -:19:1
+   19| match (item) { // ERROR: not every Named value is a User
+       ^^^^^
+
+References:
+   -:2:11
+    2| interface Named {
+                 ^^^^^ [1]
+
+
+Found 2 errors
+
+=== block 14 ===
 Error ----------------------------------------------------------------------------- -:11:3
 
 Invalid match instance pattern constructor. It must reference a single class. [match-invalid-pattern]
@@ -51,11 +153,11 @@ Invalid match instance pattern constructor. It must reference a single class. [m
 
 Found 1 error
 
-=== block 11 ===
+=== block 15 ===
 No errors!
 
-=== block 12 ===
+=== block 16 ===
 No errors!
 
-=== block 13 ===
+=== block 17 ===
 No errors!

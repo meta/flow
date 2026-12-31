@@ -2,12 +2,38 @@
 No errors!
 
 === block 2 ===
-No errors!
+Error -------------------------------------------------------------------------------- -:4:20
+
+`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `_` to match `string` [1].
+[match-not-exhaustive]
+
+   -:4:20
+   4| const incomplete = match (username) { // ERROR: no fallback
+                         ^^^^^
+
+References:
+   -:2:25
+   2| declare const username: string;
+                              ^^^^^^ [1]
+
+Error --------------------------------------------------------------------------------- -:5:3
+
+Cannot have a wildcard which is guarded using an `if` in the last case of a `match`. Either reorder this case, add a
+final unguarded (no `if`) wildcard `_` in a case after this one, or remove the pattern. [match-not-exhaustive]
+
+   5|   const s if (s.length > 0) => s, // ERROR: the last case is guarded
+        ^^^^^^^
+
+
+Found 2 errors
 
 === block 3 ===
 No errors!
 
 === block 4 ===
+No errors!
+
+=== block 5 ===
 Error --------------------------------------------------------------------------------- -:4:1
 
 `match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `'details'` to match
@@ -25,7 +51,7 @@ References:
 
 Found 1 error
 
-=== block 5 ===
+=== block 6 ===
 Error --------------------------------------------------------------------------------- -:4:1
 
 `match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `{type: 'ok', value: _}`
@@ -43,7 +69,7 @@ References:
 
 Found 1 error
 
-=== block 6 ===
+=== block 7 ===
 Error -------------------------------------------------------------------------------- -:6:10
 
 `match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `['end', 'below']` to
@@ -61,7 +87,7 @@ References:
 
 Found 1 error
 
-=== block 7 ===
+=== block 8 ===
 Error --------------------------------------------------------------------------------- -:8:3
 
 This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part

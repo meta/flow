@@ -50,7 +50,22 @@ const e = match (<arg>) {
 };
 ```
 
-The guard applies to the entire pattern, including ["or" patterns](./patterns.md#or-patterns), e.g. `1 | 2 if (cond)` will first match if the value is `1 | 2`, and then finally succeed if `cond` is also true. Guarded cases do not count toward [exhaustiveness checks](#exhaustive-checking), since they may or may not match based on the condition.
+The guard applies to the entire pattern, including [“or” patterns](./patterns.md#or-patterns). For example, `1 | 2 if (cond)` matches either `1` or `2` only when `cond` is truthy.
+
+Guarded cases don’t count toward [exhaustiveness checks](#exhaustive-checking). Even a pattern like `const s` that matches every string can fail its guard. Add an unguarded fallback to handle the empty string:
+
+```js flow-check
+declare const username: string;
+
+const incomplete = match (username) { // ERROR: no fallback
+  const s if (s.length > 0) => s, // ERROR: the last case is guarded
+};
+
+const label = match (username) {
+  const s if (s.length > 0) => s,
+  _ => 'anonymous', // OK
+};
+```
 
 You can initialize two or more variables using a `match`, either with a tuple:
 ```js flow-check

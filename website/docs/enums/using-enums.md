@@ -37,6 +37,31 @@ declare function calculateStatus(): Status;
 const status: Status = calculateStatus();
 ```
 
+`Status.Active` is a value, not a separate type. Even the [indexed access type](../types/indexed-access.md) for `Active` is `Status`, so it accepts `Status.Paused` too. The [`Values`](../types/utilities.md#toc-values) utility can extract the value types of an object, but not of an enum. Use `Status` instead:
+
+```js flow-check
+enum Status {Active, Paused}
+
+const other: (typeof Status)['Active'] = Status.Paused; // OK: both have type Status
+type Member = Status.Active; // ERROR: a member is a value, not a type
+type Choices = Values<typeof Status>; // ERROR: use Status instead
+```
+
+### Comparing enum members {#toc-comparing-enum-members}
+
+Use `===` or `!==` to compare a value with a member of the same enum. Compare against the member itself, not its underlying string or number:
+
+```js flow-check
+enum Status {Active, Paused}
+declare const status: Status;
+
+status === Status.Active; // OK
+status == Status.Active; // ERROR: use strict equality
+status === 'Active'; // ERROR: a string is not a Status
+```
+
+If `status` has type `?Status`, you can still use [`status != null`](#toc-enums-in-a-union) to rule out both `null` and `undefined`.
+
 ### Casting to representation type {#toc-casting-to-representation-type}
 Enums do not implicitly coerce to their representation type or vice-versa.
 If you want to convert from the enum type to the representation type, you can use an explicit cast `x as string`:
@@ -585,7 +610,24 @@ You can use enum members as computed keys in object literals if you type the obj
 
 
 ### Enums in a union {#toc-enums-in-a-union}
-If your enum value is in a union (e.g. `?Status`), first refine to only the enum type:
+You can [match](../match/index.md) a nullable enum directly. For `?Status`, cover the enum members as well as `null` and `undefined`:
+
+```js flow-check
+enum Status {Active, Paused}
+declare const status: ?Status;
+
+match (status) { // OK
+  Status.Active | Status.Paused => {}
+  null | undefined => {}
+}
+
+match (status) { // ERROR: missing `undefined`
+  Status.Active | Status.Paused => {}
+  null => {}
+}
+```
+
+To use a `switch` with only enum members as cases, first refine `status` to `Status`:
 
 ```js flow-check
 enum Status {Active, Paused, Off}

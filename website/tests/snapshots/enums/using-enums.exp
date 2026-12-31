@@ -20,6 +20,78 @@ Found 1 error
 No errors!
 
 === block 3 ===
+Error -------------------------------------------------------------------------- -:5:15
+
+Cannot use `Active` as a type. Enum members are not separate types. Only the enum itself, `Status` [1], is a type.
+[enum-value-as-type]
+
+   -:5:15
+   5| type Member = Status.Active; // ERROR: a member is a value, not a type
+                    ^^^^^^^^^^^^^
+
+References:
+   -:2:6
+   2| enum Status {Active, Paused}
+           ^^^^^^ [1]
+
+Error -------------------------------------------------------------------------- -:6:16
+
+Cannot instantiate `Values` because enum `Status` [1] is not an object. You can use the enum's name `Status` as the type
+of its members. [not-an-object]
+
+   -:6:16
+   6| type Choices = Values<typeof Status>; // ERROR: use Status instead
+                     ^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   -:2:6
+   2| enum Status {Active, Paused}
+           ^^^^^^ [1]
+
+
+Found 2 errors
+
+=== block 4 ===
+Error --------------------------------------------------------------------------- -:6:1
+
+Cannot compare `Status` [1] to `Status` [1] with a non-strict equality check. Make sure the arguments are valid, or try
+using strict equality (`===` or `!==`) instead. [invalid-compare]
+
+   -:6:1
+   6| status == Status.Active; // ERROR: use strict equality
+      ^^^^^^
+
+References:
+   -:2:6
+   2| enum Status {Active, Paused}
+           ^^^^^^ [1]
+
+Error --------------------------------------------------------------------------- -:7:1
+
+Cannot compare `Status` [1] to `"Active"` [2], because `Status` [3] is not a subtype of `"Active"` [2] and
+`"Active"` [2] is not a subtype of `Status` [3]. In **rare** cases, these types may have overlapping values but lack a
+subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
+[invalid-compare]
+
+   -:7:1
+   7| status === 'Active'; // ERROR: a string is not a Status
+      ^^^^^^^^^^^^^^^^^^^
+
+References:
+   -:3:15
+   3| declare const status: Status;
+                    ^^^^^^ [1]
+   -:7:12
+   7| status === 'Active'; // ERROR: a string is not a Status
+                 ^^^^^^^^ [2]
+   -:2:6
+   2| enum Status {Active, Paused}
+           ^^^^^^ [3]
+
+
+Found 2 errors
+
+=== block 5 ===
 Error -------------------------------------------------------------------------- -:4:19
 
 Cannot assign `Status.Active` to `s` because `Status` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -40,12 +112,6 @@ References:
 
 
 Found 1 error
-
-=== block 4 ===
-No errors!
-
-=== block 5 ===
-No errors!
 
 === block 6 ===
 No errors!
@@ -75,6 +141,12 @@ No errors!
 No errors!
 
 === block 15 ===
+No errors!
+
+=== block 16 ===
+No errors!
+
+=== block 17 ===
 Error --------------------------------------------------------------------------- -:9:9
 
 Incomplete exhaustive check: the member `Off` of enum `Status` [1] has not been considered in check of `status`.
@@ -92,7 +164,7 @@ References:
 
 Found 1 error
 
-=== block 16 ===
+=== block 18 ===
 Error -------------------------------------------------------------------------- -:16:8
 
 Invalid exhaustive check: case checks for enum member `Paused` of `Status` [1], but member `Paused` was already checked
@@ -113,7 +185,7 @@ References:
 
 Found 1 error
 
-=== block 17 ===
+=== block 19 ===
 Error -------------------------------------------------------------------------- -:16:3
 
 Invalid exhaustive check: default case checks for additional enum members of `Status` [1], but all of its members have
@@ -133,16 +205,16 @@ References:
 
 Found 1 error
 
-=== block 18 ===
-No errors!
-
-=== block 19 ===
-No errors!
-
 === block 20 ===
 No errors!
 
 === block 21 ===
+No errors!
+
+=== block 22 ===
+No errors!
+
+=== block 23 ===
 Error --------------------------------------------------------------------------- -:9:1
 
 `match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `Status.Off` to match
@@ -160,13 +232,13 @@ References:
 
 Found 1 error
 
-=== block 22 ===
-No errors!
-
-=== block 23 ===
-No errors!
-
 === block 24 ===
+No errors!
+
+=== block 25 ===
+No errors!
+
+=== block 26 ===
 Error -------------------------------------------------------------------------- -:11:9
 
 Incomplete exhaustive check: the member `Off` of enum `Status` [1] has not been considered in check of `status`. The
@@ -204,12 +276,6 @@ References:
 
 Found 2 errors
 
-=== block 25 ===
-No errors!
-
-=== block 26 ===
-No errors!
-
 === block 27 ===
 No errors!
 
@@ -226,7 +292,22 @@ No errors!
 No errors!
 
 === block 32 ===
-No errors!
+Error -------------------------------------------------------------------------- -:10:1
+
+`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `undefined` to match
+`undefined` [1]. [match-not-exhaustive]
+
+   -:10:1
+   10| match (status) { // ERROR: missing `undefined`
+       ^^^^^
+
+References:
+   -:3:23
+    3| declare const status: ?Status;
+                             ^^^^^^^ [1]
+
+
+Found 1 error
 
 === block 33 ===
 No errors!
@@ -241,6 +322,15 @@ No errors!
 No errors!
 
 === block 37 ===
+No errors!
+
+=== block 38 ===
+No errors!
+
+=== block 39 ===
+No errors!
+
+=== block 40 ===
 Error --------------------------------------------------------------------------- -:6:1
 
 Cannot cast `Status.Active` to `EnumValue<number>` because in the enum's representation type: `string` [1] is
@@ -261,19 +351,19 @@ References:
 
 Found 1 error
 
-=== block 38 ===
-No errors!
-
-=== block 39 ===
-No errors!
-
-=== block 40 ===
-No errors!
-
 === block 41 ===
 No errors!
 
 === block 42 ===
+No errors!
+
+=== block 43 ===
+No errors!
+
+=== block 44 ===
+No errors!
+
+=== block 45 ===
 Error ------------------------------------------------------------------------- -:13:20
 
 Cannot assign `o[LegacyStatus.Active]` to `z` because `string` [1] is incompatible with `boolean` [2].
@@ -294,5 +384,5 @@ References:
 
 Found 1 error
 
-=== block 43 ===
+=== block 46 ===
 No errors!
