@@ -1909,8 +1909,12 @@ impl<'a> Context<'a> {
         self.inner().budget
     }
 
-    pub fn is_global_libdef(&self, file: &FileKey) -> bool {
+    pub fn is_configured_lib_file(&self, file: &FileKey) -> bool {
         files::is_lib_file(&self.inner().all_unordered_libs, file)
+    }
+
+    pub fn is_global_libdef(&self, file: &FileKey) -> bool {
+        self.is_configured_lib_file(file)
             || self.inner().metadata.frozen.global_libdefs.contains(file)
     }
 

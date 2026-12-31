@@ -23,6 +23,7 @@ use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::enclosing_context::EnclosingContext;
+use flow_common::files;
 use flow_common::flow_import_specifier;
 use flow_common::js_number::numeric_property_name;
 use flow_common::polarity::Polarity;
@@ -59,6 +60,7 @@ use flow_parser_utils::graphql;
 use flow_parser_utils::symbol_call;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
+use flow_typing_context::ResolvedRequire;
 use flow_typing_errors::error_message::CallTypeArityCallee;
 use flow_typing_errors::error_message::EAbstractClassData;
 use flow_typing_errors::error_message::ECallTypeArityData;
@@ -4572,23 +4574,37 @@ fn statement_<'a>(
                 };
             let module_name =
                 flow_import_specifier::Userland::from_smol_str(module_name_str.dupe());
-            let source_module_rc = match flow_js_utils::import_export_utils::get_module_type_or_any(
-                cx,
-                perform_platform_validation,
-                import_kind_for_untyped_import_validation,
-                source_loc.dupe(),
-                module_name.dupe(),
-            ) {
-                Ok(t) => t,
-                Err(FlowJsException::WorkerCanceled(c)) => {
-                    return Err(c.into());
-                }
-                Err(FlowJsException::TimedOut(t)) => {
-                    return Err(t.into());
-                }
-                Err(err) => panic!("Should not be under speculation: {:?}", err),
+            let source_module = if inner.import_kind == statement::ImportKind::ImportValue
+                && inner.phase.is_none()
+                && inner.default.is_none()
+                && inner.specifiers.is_none()
+                && !cx.in_declare_module()
+                && !cx.file().is_lib_file()
+                && !cx.is_builtin_ts_module(cx.file())
+                && let ResolvedRequire::GlobalLibdefModule(libdef) = cx.find_require(
+                    &flow_import_specifier::FlowImportSpecifier::Userland(module_name.dupe()),
+                )
+                && has_dts_ext(libdef.as_str())
+                && !cx.is_configured_lib_file(&libdef)
+                && !files::is_in_flowlib(&cx.file_options(), &libdef.to_absolute())
+            {
+                None
+            } else {
+                Some(
+                    match flow_js_utils::import_export_utils::get_module_type_or_any(
+                        cx,
+                        perform_platform_validation,
+                        import_kind_for_untyped_import_validation,
+                        source_loc.dupe(),
+                        module_name.dupe(),
+                    ) {
+                        Ok(t) => t,
+                        Err(FlowJsException::WorkerCanceled(c)) => return Err(c.into()),
+                        Err(FlowJsException::TimedOut(t)) => return Err(t.into()),
+                        Err(err) => panic!("Should not be under speculation: {:?}", err),
+                    },
+                )
             };
-            let source_module: Result<type_::ModuleType, Type> = source_module_rc;
             let source_ast = (
                 (
                     source_loc.dupe(),
@@ -4599,7 +4615,8 @@ fn statement_<'a>(
             let specifiers_ast = inner
                 .specifiers
                 .as_ref()
-                .map(|specifiers| -> Result<_, CheckExprError> {
+                .zip(source_module.as_ref())
+                .map(|(specifiers, source_module)| -> Result<_, CheckExprError> {
                     Ok(match specifiers {
                         statement::import_declaration::Specifier::ImportNamedSpecifiers(
                             named_specifiers,
@@ -4626,7 +4643,7 @@ fn statement_<'a>(
                                         },
                                         &spec_import_kind,
                                         module_name.dupe(),
-                                        &source_module,
+                                        source_module,
                                         remote_name,
                                         local_name,
                                     ) {
@@ -4695,7 +4712,7 @@ fn statement_<'a>(
                                     local_name.dupe(),
                                     local_loc.dupe(),
                                 ),
-                                &source_module,
+                                source_module,
                                 local_loc.dupe(),
                             ) {
                                 Ok(t) => t,
@@ -4719,7 +4736,8 @@ fn statement_<'a>(
             let default_ast = inner
                 .default
                 .as_ref()
-                .map(|default| -> Result<_, CheckExprError> {
+                .zip(source_module.as_ref())
+                .map(|(default, source_module)| -> Result<_, CheckExprError> {
                     let id = &default.identifier;
                     let id_loc = id.loc.dupe();
                     let local_name = &id.name;
@@ -4736,7 +4754,7 @@ fn statement_<'a>(
                             },
                             &inner.import_kind,
                             module_name.dupe(),
-                            &source_module,
+                            source_module,
                             local_name,
                         ) {
                             Ok(t) => t,

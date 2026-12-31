@@ -1,0 +1,92 @@
+Error ---------------------------------------------------------------------------------------------------- test.js:12:17
+
+Cannot import `pkg-ambient-side-effect` because `node_modules/pkg-ambient-side-effect/types/index.d.ts` is a global
+library definition file, so it is not a module. Its declarations are already available in global scope; remove this
+import and reference them directly. [cannot-resolve-module]
+
+   12| import {x} from 'pkg-ambient-side-effect'; // error: cannot-resolve-module
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:13:16
+
+Cannot import `pkg-ambient-side-effect` because `node_modules/pkg-ambient-side-effect/types/index.d.ts` is a global
+library definition file, so it is not a module. Its declarations are already available in global scope; remove this
+import and reference them directly. [cannot-resolve-module]
+
+   13| import {} from 'pkg-ambient-side-effect'; // error: cannot-resolve-module
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:14:17
+
+Cannot import `pkg-ambient-side-effect` because `node_modules/pkg-ambient-side-effect/types/index.d.ts` is a global
+library definition file, so it is not a module. Its declarations are already available in global scope; remove this
+import and reference them directly. [cannot-resolve-module]
+
+   14| import def from 'pkg-ambient-side-effect'; // error: cannot-resolve-module
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:15:21
+
+Cannot import `pkg-ambient-side-effect` because `node_modules/pkg-ambient-side-effect/types/index.d.ts` is a global
+library definition file, so it is not a module. Its declarations are already available in global scope; remove this
+import and reference them directly. [cannot-resolve-module]
+
+   15| import * as ns from 'pkg-ambient-side-effect'; // error: cannot-resolve-module
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:16:22
+
+Cannot import `pkg-ambient-side-effect` because `node_modules/pkg-ambient-side-effect/types/index.d.ts` is a global
+library definition file, so it is not a module. Its declarations are already available in global scope; remove this
+import and reference them directly. [cannot-resolve-module]
+
+   16| import type {T} from 'pkg-ambient-side-effect'; // error: cannot-resolve-module
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:17:9
+
+Cannot import `pkg-ambient-side-effect` because `node_modules/pkg-ambient-side-effect/types/index.d.ts` is a global
+library definition file, so it is not a module. Its declarations are already available in global scope; remove this
+import and reference them directly. [cannot-resolve-module]
+
+   17| require('pkg-ambient-side-effect'); // error: cannot-resolve-module
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:18:15
+
+Cannot import `pkg-ambient-side-effect` because `node_modules/pkg-ambient-side-effect/types/index.d.ts` is a global
+library definition file, so it is not a module. Its declarations are already available in global scope; remove this
+import and reference them directly. [cannot-resolve-module]
+
+   18| export * from 'pkg-ambient-side-effect'; // error: cannot-resolve-module
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:21:8
+
+Cannot import `./libs/configured` because `libs/configured.d.ts` is a global library definition file, so it is not a
+module. Its declarations are already available in global scope; remove this import and reference them directly.
+[cannot-resolve-module]
+
+   21| import './libs/configured'; // error: cannot-resolve-module
+              ^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:22:8
+
+Cannot import `./libs_dir/in_dir` because `libs_dir/in_dir.d.ts` is a global library definition file, so it is not a
+module. Its declarations are already available in global scope; remove this import and reference them directly.
+[cannot-resolve-module]
+
+   22| import './libs_dir/in_dir'; // error: cannot-resolve-module
+              ^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 9 errors

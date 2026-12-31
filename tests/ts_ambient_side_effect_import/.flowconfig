@@ -1,0 +1,7 @@
+[libs]
+libs/configured.d.ts
+libs_dir
+
+[options]
+all=false
+experimental.typescript_library_definition_support=true
