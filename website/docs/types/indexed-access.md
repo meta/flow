@@ -142,21 +142,6 @@ With Optional Indexed Access Types, for implementation reasons, the resulting ty
 However, if your object type is not nullable then you don't need to use an Optional Indexed Access Type, but should just use a regular Indexed Access Type.
 
 
-## Adoption {#toc-adoption}
-
-To use Indexed Access Types, you need to upgrade your infrastructure so that it supports the syntax:
-
-- `flow` and `flow-parser`: 0.155
-- `prettier`: 2.3.2
-- `babel`: 7.14
-
-Install [`eslint-plugin-fb-flow`](https://www.npmjs.com/package/eslint-plugin-fb-flow), and add `fb-flow` to your ESLint plugin list.
-Then enable the rule in your ESLint config:
-
-```
-'fb-flow/use-indexed-access-type': 1,
-```
-
 ## See Also {#toc-see-also}
 
 - [Objects](./objects.md) — the primary type indexed access is used with

@@ -78,8 +78,6 @@ module.exports = defineConfig([
 
       'fb-flow/flow-enums-default-if-possible': 'error',
       'fb-flow/no-flow-enums-object-mapping': 'error',
-      'fb-flow/use-exact-by-default-object-type': 'error',
-      'fb-flow/use-indexed-access-type': 'error',
 
       'ft-flow/array-style-complex-type': ['error', 'verbose'],
       'ft-flow/array-style-simple-type': ['error', 'verbose'],
