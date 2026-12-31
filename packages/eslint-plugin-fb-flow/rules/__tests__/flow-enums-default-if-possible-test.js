@@ -19,6 +19,10 @@ runTest('flow-enums-default-if-possible', {
     'enum Status of string { Active, Off }',
     'enum Status {Active = "Active", Off = "off"}',
     'enum Num { A = 1, B = 2 }',
+    {
+      code: 'declare enum E { A = "A", B = "B" }',
+      filename: 'lib.d.ts',
+    },
   ],
   invalid: [
     {
@@ -86,11 +90,7 @@ enum Status {
   Off /* keep */ = "Off",
 }`,
       errors: [{messageId: 'defaultIfPossible'}],
-      output: `
-enum Status {
-  Active,
-  Off /* keep */ = "Off",
-}`,
+      output: null,
     },
   ],
 });

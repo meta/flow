@@ -10,6 +10,8 @@
 
 'use strict';
 
+const TS_FILE_RE = /\.(?:[cm]?tsx?|d\.ts)$/i;
+
 module.exports = {
   meta: {
     type: 'suggestion',
@@ -25,58 +27,63 @@ module.exports = {
     schema: [],
   },
   create(context) {
-    const sourceCode = context.getSourceCode();
+    const filename = context.filename ?? context.getFilename();
+    if (TS_FILE_RE.test(filename)) {
+      return {};
+    }
 
-    function isMirroredStringEnum(node) {
-      return (
-        node.members.length &&
+    const sourceCode = context.sourceCode ?? context.getSourceCode();
+
+    function checkFlowEnumBody(node) {
+      if (node.parent != null && node.parent.const === true) {
+        return;
+      }
+      if (
+        Array.isArray(node.members) &&
+        node.members.length > 0 &&
         node.members.every(
           member =>
             member.type === 'EnumStringMember' &&
+            member.id != null &&
             member.init != null &&
+            typeof member.init.value === 'string' &&
             member.id.name === member.init.value,
         )
-      );
-    }
-
-    function report(node) {
-      context.report({
-        node,
-        messageId: 'defaultIfPossible',
-        fix(fixer) {
-          return node.members
-            .map(member => {
+      ) {
+        context.report({
+          node,
+          messageId: 'defaultIfPossible',
+          fix(fixer) {
+            const fixes = [];
+            for (const member of node.members) {
+              const endOffset = Array.isArray(member.init.range)
+                ? member.init.range[1]
+                : member.range[1];
               const hasCommentsInInitializer = sourceCode
                 .getCommentsInside(member)
                 .some(
                   comment =>
                     comment.range[0] >= member.id.range[1] &&
-                    comment.range[1] <= member.range[1],
+                    comment.range[1] <= endOffset,
                 );
               if (hasCommentsInInitializer) {
+                // Flow enums cannot mix defaulted and initialized members, so
+                // bail out of the whole autofix if any member has a comment.
                 return null;
               }
-              return fixer.removeRange([member.id.range[1], member.range[1]]);
-            })
-            .filter(fix => fix !== null);
-        },
-      });
+              fixes.push(fixer.removeRange([member.id.range[1], endOffset]));
+            }
+            return fixes;
+          },
+        });
+      }
     }
 
     return {
       // Older parsers emit one body node per enum kind.
-      EnumStringBody(node) {
-        if (isMirroredStringEnum(node)) {
-          report(node);
-        }
-      },
-      // Newer parsers emit a single `EnumBody` node with an
-      // `explicitType` string (or null) and `hasUnknownMembers` boolean.
-      EnumBody(node) {
-        if (isMirroredStringEnum(node)) {
-          report(node);
-        }
-      },
+      EnumStringBody: checkFlowEnumBody,
+      // Newer Flow ESTree parsers emit a single `EnumBody` node.
+      EnumBody: checkFlowEnumBody,
     };
   },
 };

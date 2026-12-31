@@ -108,12 +108,12 @@ enum Status {
 
 Instead of:
 ```
-const STATUS_ICON: {[Status]: string} = {
-  [(Status.Active: string)]: 'green-checkmark',
-  [(Status.Paused: string)]: 'grey-pause',
-  [(Status.Off: string)]: 'red-x',
+const STATUS_ICON: {[key: string]: string} = {
+  [Status.Active as string]: 'green-checkmark',
+  [Status.Paused as string]: 'grey-pause',
+  [Status.Off as string]: 'red-x',
 };
-const icon = STATUS_ICON[status];
+const icon = STATUS_ICON[status as string];
 ```
 
 Write:

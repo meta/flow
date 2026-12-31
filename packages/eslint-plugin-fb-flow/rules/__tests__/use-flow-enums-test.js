@@ -25,6 +25,7 @@ runTest('use-flow-enums', {
     'Object.freeze({ComputedValue: 1 + 2});',
     'Object.freeze({A: "duplicateValue", B: "duplicateValue"});',
     'Object.freeze({Different: null, Typed: "foo", Values: 1})',
+    'Object[freeze]({A: "a", B: "b"});',
   ],
   invalid: [
     {

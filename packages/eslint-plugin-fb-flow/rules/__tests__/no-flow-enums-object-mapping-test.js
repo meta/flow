@@ -16,26 +16,16 @@ runTest('no-flow-enums-object-mapping', {
   valid: [
     'const o = {A: 1, B: 2};',
     'const o = {[Foo.A]: 1, [Foo.B]: 2};',
-    'const o = {[(Foo[x]: string)]: 1};',
+    'const o = {[Foo[x] as string]: 1};',
     'const o = {[Foo.B]: 2};',
-    'const o = {[(x: string)]: 1};',
-    'const o = {[(String(x))]: 2};',
-    'const o = {[(Foo.A: T)]: 1};',
+    'const o = {[String(x)]: 2};',
     'const o = {[f(Foo.A)]: 1};',
-    'const o = {[(Foo.A: string)]: 1, ...Bar};',
+    'const o = {[Foo.A as string]: 1, ...Bar};',
     'const o = {[x as string]: 1};',
     'const o = {[Foo.A as T]: 1};',
     'const o = {};',
   ],
   invalid: [
-    {
-      code: 'const o = {[(Foo.A: string)]: 1, [(Foo.B: string)]: 2};',
-      errors: [
-        {
-          messageId: 'message',
-        },
-      ],
-    },
     {
       code: 'const o = {[String(Foo.A)]: 1, [String(Foo.B)]: 2};',
       errors: [
@@ -46,6 +36,14 @@ runTest('no-flow-enums-object-mapping', {
     },
     {
       code: 'const o = {[Foo.A as string]: 1, [Foo.B as string]: 3};',
+      errors: [
+        {
+          messageId: 'message',
+        },
+      ],
+    },
+    {
+      code: 'const o = {[(Foo.A as string)]: 1, [(Foo.B as string)]: 2};',
       errors: [
         {
           messageId: 'message',

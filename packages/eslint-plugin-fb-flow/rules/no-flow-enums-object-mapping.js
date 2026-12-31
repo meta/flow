@@ -12,10 +12,16 @@
 
 module.exports = {
   meta: {
+    type: 'suggestion',
+    docs: {
+      description:
+        'Disallow object literals keyed by Flow Enum members cast to string',
+    },
     messages: {
       message:
         'Use a function with a switch statement rather than an object literal to map Flow Enums to other values.',
     },
+    schema: [],
   },
   create(context) {
     return {
@@ -41,42 +47,48 @@ module.exports = {
   },
 };
 
-/**
- * Member expression with identifier property.
- */
+function unwrapParens(node) {
+  let current = node;
+  while (current != null && current.type === 'ParenthesizedExpression') {
+    current = current.expression;
+  }
+  return current;
+}
+
 function isEnumAccess(node) {
+  const inner = unwrapParens(node);
   return (
-    node != null &&
-    node.type === 'MemberExpression' &&
-    node.property.type === 'Identifier' &&
-    !node.computed
+    inner != null &&
+    inner.type === 'MemberExpression' &&
+    inner.property != null &&
+    inner.property.type === 'Identifier' &&
+    !inner.computed
   );
 }
 
 /**
- * Either
- * `String(Foo.A)`
- * or
- * `(Foo.A: string)`
+ * Matches `String(Foo.A)` or `Foo.A as string`.
  */
 function isEnumStringCast(node) {
-  if (node.type === 'CallExpression') {
-    const {callee, arguments: args} = node;
+  const inner = unwrapParens(node);
+  if (inner == null) {
+    return false;
+  }
+  if (inner.type === 'CallExpression') {
+    const {callee, arguments: args} = inner;
     return (
+      callee != null &&
       callee.type === 'Identifier' &&
       callee.name === 'String' &&
+      args.length === 1 &&
       isEnumAccess(args[0])
     );
-  } else if (node.type === 'TypeCastExpression') {
-    const {typeAnnotation, expression} = node;
+  }
+  if (inner.type === 'AsExpression') {
     return (
-      typeAnnotation.typeAnnotation.type == 'StringTypeAnnotation' &&
-      isEnumAccess(expression)
-    );
-  } else if (node.type === 'AsExpression') {
-    const {typeAnnotation, expression} = node;
-    return (
-      typeAnnotation.type == 'StringTypeAnnotation' && isEnumAccess(expression)
+      inner.typeAnnotation != null &&
+      inner.typeAnnotation.type === 'StringTypeAnnotation' &&
+      isEnumAccess(inner.expression)
     );
   }
   return false;
