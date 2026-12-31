@@ -13,5 +13,5 @@ flow_oxc_schemars_derive = { path = "../flow_oxc_schemars_derive" }
 indexmap = { version = "2.15.0", features = ["arbitrary", "rayon", "serde"] }
 regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
-serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+serde_json = { version = "1.0.158", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 smallvec = { version = "2.0.0", features = ["serde", "std"] }

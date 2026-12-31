@@ -18,7 +18,7 @@ rustc-hash = "2.1.5"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 
 [dev-dependencies]
-serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+serde_json = { version = "1.0.158", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2.192"

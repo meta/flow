@@ -21,7 +21,7 @@ flow_type_sig = { path = "../flow_type_sig" }
 rayon = "1.12.0"
 regex = "1.13.2"
 rustc-hash = "2.1.5"
-serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+serde_json = { version = "1.0.158", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 tsrs_ast = { path = "../../third_party/tsrs/crates/tsrs_ast" }
 tsrs_binder = { path = "../../third_party/tsrs/crates/tsrs_binder" }
 tsrs_checker = { path = "../../third_party/tsrs/crates/tsrs_checker" }

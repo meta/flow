@@ -48,7 +48,7 @@ phf = { version = "0.14.0", features = ["macros"] }
 rayon = "1.12.0"
 rustc-hash = "2.1.5"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
-serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+serde_json = { version = "1.0.158", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 simdutf8 = "0.1.5"
 smallvec = { version = "2.0.0", features = ["serde", "std"] }
 unicode-segmentation = "1.14.0"

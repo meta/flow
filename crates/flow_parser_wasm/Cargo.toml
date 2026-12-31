@@ -14,7 +14,7 @@ prettyplease = { version = "0.3.2", features = ["verbatim"] }
 proc-macro2 = { version = "1.0.113", features = ["span-locations"] }
 quote = "1.0.47"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
-serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+serde_json = { version = "1.0.158", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 syn = { version = "3.0.12", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
 thiserror = "2.0.27"
 

@@ -29,7 +29,7 @@ smallvec = { version = "2.0.0", features = ["serde", "std"] }
 
 [dev-dependencies]
 flow_oxc_parser = { path = "../flow_oxc_parser", features = ["mutate_tokens", "regular_expression"] }
-serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+serde_json = { version = "1.0.158", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 
 [features]
 cfg = []
