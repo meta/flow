@@ -8,9 +8,36 @@ No errors!
 No errors!
 
 === block 4 ===
-No errors!
+Error -------------------------------------------------------------------------------- -:4:1
+
+Cannot cast `id` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:4:1
+   4| id as number; // ERROR: the element could be a string
+      ^^
+
+References:
+   -:2:18
+   2| const [id] = [1, 'Ada'];
+                       ^^^^^ [1]
+   -:4:7
+   4| id as number; // ERROR: the element could be a string
+            ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:11:1
+
+Cannot assign `1` to `pair[0]` because tuple element at index `0` [1] is not writable. [cannot-write]
+
+   11| pair[0] = 1; // ERROR: read-only
+       ^^^^^^^ [1]
+
+
+Found 2 errors
 
 === block 5 ===
+No errors!
+
+=== block 6 ===
 Error ------------------------------------------------------------------------------- -:4:14
 
 Cannot get `tuple[3]` because `[number, boolean, string]` [1] only has 3 elements, so index 3 is out of bounds.
@@ -28,10 +55,10 @@ References:
 
 Found 1 error
 
-=== block 6 ===
+=== block 7 ===
 No errors!
 
-=== block 7 ===
+=== block 8 ===
 Error ------------------------------------------------------------------------------- -:8:12
 
 Cannot assign `"bar"` to `tuple[0]` because `"bar"` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -74,7 +101,7 @@ References:
 
 Found 3 errors
 
-=== block 8 ===
+=== block 9 ===
 Error ------------------------------------------------------------------------------- -:4:46
 
 Cannot assign `tuple1` to `tuple2` because `[number, boolean]` [1] has 2 elements but `[number, boolean, undefined]` [2]
@@ -95,7 +122,7 @@ References:
 
 Found 1 error
 
-=== block 9 ===
+=== block 10 ===
 Error ------------------------------------------------------------------------------- -:4:35
 
 Cannot assign `tuple1` to `tuple2` because `[number, boolean, undefined]` [1] has 3 elements but `[number, boolean]` [2]
@@ -116,7 +143,7 @@ References:
 
 Found 1 error
 
-=== block 10 ===
+=== block 11 ===
 Error ------------------------------------------------------------------------------- -:4:33
 
 Cannot assign `array` to `tuple` because `Array<number>` [1] has an unknown number of elements, so is incompatible with
@@ -137,7 +164,7 @@ References:
 
 Found 1 error
 
-=== block 11 ===
+=== block 12 ===
 Error ------------------------------------------------------------------------------- -:4:30
 
 Cannot assign `tuple` to `array` because `[number, number]` [1] is incompatible with `Array<number>` [2].
@@ -158,10 +185,10 @@ References:
 
 Found 1 error
 
-=== block 12 ===
+=== block 13 ===
 No errors!
 
-=== block 13 ===
+=== block 14 ===
 Error -------------------------------------------------------------------------------- -:5:7
 
 Cannot call `tuple.push` because property `push` is missing in `ReadonlyArray<number>` [1]. [prop-missing]
@@ -178,9 +205,6 @@ References:
 
 Found 1 error
 
-=== block 14 ===
-No errors!
-
 === block 15 ===
 No errors!
 
@@ -188,6 +212,9 @@ No errors!
 No errors!
 
 === block 17 ===
+No errors!
+
+=== block 18 ===
 Error -------------------------------------------------------------------------------- -:4:3
 
 Cannot assign `1` to `readOnlyTuple[1]` because tuple element at index `1` [1] labeled `bar` is not writable.
@@ -212,13 +239,13 @@ References:
 
 Found 2 errors
 
-=== block 18 ===
-No errors!
-
 === block 19 ===
 No errors!
 
 === block 20 ===
+No errors!
+
+=== block 21 ===
 Error -------------------------------------------------------------------------------- -:4:8
 
 Cannot assign `undefined` to `x[0]` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -249,7 +276,7 @@ References:
 
 Found 2 errors
 
-=== block 21 ===
+=== block 22 ===
 Error -------------------------------------------------------------------------------- -:6:1
 
 Cannot cast array literal to `Required<AllOptional>` because array literal [1] has 0 elements but `AllOptional` [2] has
@@ -267,10 +294,10 @@ References:
 
 Found 1 error
 
-=== block 22 ===
+=== block 23 ===
 No errors!
 
-=== block 23 ===
+=== block 24 ===
 Error -------------------------------------------------------------------------------- -:3:1
 
 Cannot cast array literal to `[0, 1 | undefined, 2]` because array literal [1] has an unknown number of elements, so is
@@ -302,7 +329,7 @@ References:
 
 Found 2 errors
 
-=== block 24 ===
+=== block 25 ===
 Error ------------------------------------------------------------------------------- -:5:22
 
 Cannot assign array literal to `missing` because array literal [1] has 0 elements but `[string, ...Array<number>]` [2]
@@ -354,10 +381,10 @@ Cannot have element after spread of tuple with a rest element. [element-after-tu
 
 Found 4 errors
 
-=== block 25 ===
+=== block 26 ===
 No errors!
 
-=== block 26 ===
+=== block 27 ===
 Error -------------------------------------------------------------------------------- -:3:1
 
 Cannot cast array literal to `[number, number]` because array literal [1] has 2 or more elements (inexact tuple) but
@@ -382,7 +409,7 @@ Cannot have element after spread of inexact tuple. [element-after-inexact-tuple-
 
 Found 2 errors
 
-=== block 27 ===
+=== block 28 ===
 Error ------------------------------------------------------------------------------- -:14:1
 
 Cannot call `mapTupleArray` because in type argument `T`: `Array<number>` [1] has an unknown number of elements, so is

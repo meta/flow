@@ -626,7 +626,7 @@ class MyClass extends Base {
 }
 ```
 
-However, Flow will not enforce that all class properties are initialized in constructors:
+By default, Flow doesn't require every instance property to be initialized. Enable the [`uninitialized-instance-property` lint](../linting/rule-reference.md#toc-uninitialized-instance-property) to catch missing assignments like the one to `bar` below. With the lint off, Flow accepts this code even though `this.bar` is `undefined` at runtime:
 
 ```js flow-check
 class MyClass {
@@ -738,7 +738,7 @@ Method shorthand on a plain [object type](./objects.md#toc-object-methods) has n
 
 `call`, `apply` and `bind` cannot safely accept a receiver merely because its type is compatible. A subclass method can rely on a more specific `this` than is visible at the call site:
 
-```js
+```js flow-check
 class X {
   x: string = 'x';
   foo(this: X): string { return this.x; }
@@ -746,11 +746,12 @@ class X {
 
 class Y extends X {
   y: string = 'y';
-  foo(this: Y): string { return this.y; }
+  override foo(this: Y): string { return this.y; }
 }
 
-const x: X = new Y(); // Fine: Y is a subtype of X
-x.foo.call(new X()); // Would run Y.prototype.foo with an X as this
+const x: X = new Y(); // OK: Y is a subtype of X
+x.foo.call(x); // OK: the original receiver
+x.foo.call(new X()); // ERROR: a different receiver
 ```
 
 At runtime, `x.foo` is `Y.prototype.foo`, so rebinding it to `new X()` would evaluate `this.y` on an object with no `y`. Flow therefore only lets `call`, `apply` and `bind` re-supply the receiver from which the method was read. A different receiver reports `invalid-this-arg`:

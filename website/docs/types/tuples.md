@@ -35,6 +35,21 @@ const tuple2: [number, boolean] = [1, true];
 const tuple3: [number, boolean, string] = [1, true, "three"];
 ```
 
+Starting in Flow 0.354, destructuring an array literal doesn't by itself make it a tuple. Without a [contextual type](../lang/annotation-requirement.md#toc-contextual-typing), Flow infers `Array<number | string>` for `[1, 'Ada']`. Add a tuple annotation to preserve each position's type, or use [`as const`](./const-expression.md) for a read-only tuple:
+
+```js flow-check
+const [id] = [1, 'Ada'];
+id as number | string; // OK
+id as number; // ERROR: the element could be a string
+
+const [typedId]: [number, string] = [1, 'Ada'];
+typedId as number; // OK
+
+const pair = [1, 'Ada'] as const;
+pair[0] as 1; // OK
+pair[0] = 1; // ERROR: read-only
+```
+
 When you get a value from a tuple at a specific index, it will return the
 type at that index:
 

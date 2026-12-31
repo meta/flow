@@ -190,9 +190,49 @@ No errors!
 No errors!
 
 === block 17 ===
-No errors!
+Error ------------------------------------------------------------------------------ -:5:45
+
+Cannot assign `data` to `full` because properties `left` and `right` of object literal [1] are not exactly the same as
+those of `{left: number, right: number}` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because properties `left` and `right` are invariantly typed. To fix the
+error,
+- Either annotate object literal [1] with `{left: number, right: number}` [2]
+- Or make properties `left` and `right` in `{left: number, right: number}` [2] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   -:5:45
+   5| const full: {left: number, right: number} = data; // ERROR: either property could be absent
+                                                  ^^^^
+
+References:
+   -:3:14
+   3| const data = {[key]: 1};
+                   ^^^^^^^^^^ [1]
+   -:5:13
+   5| const full: {left: number, right: number} = data; // ERROR: either property could be absent
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:6:6
+
+Cannot get `data.center` because property `center` is missing in object literal [1]. [prop-missing]
+
+   -:6:6
+   6| data.center; // ERROR: not a possible key
+           ^^^^^^
+
+References:
+   -:3:14
+   3| const data = {[key]: 1};
+                   ^^^^^^^^^^ [1]
+
+
+Found 2 errors
 
 === block 18 ===
+No errors!
+
+=== block 19 ===
 Error ------------------------------------------------------------------------------- -:2:7
 
 Cannot compute a type for `Utils` because its definition includes references to itself [1]. Please add an annotation to
@@ -216,10 +256,10 @@ References:
 
 Found 1 error
 
-=== block 19 ===
+=== block 20 ===
 No errors!
 
-=== block 20 ===
+=== block 21 ===
 Error ------------------------------------------------------------------------------- -:4:8
 
 Cannot call `method` with object literal bound to `obj` because property `bar` is extra in object literal [1] but
@@ -237,7 +277,7 @@ References:
 
 Found 1 error
 
-=== block 21 ===
+=== block 22 ===
 Error ------------------------------------------------------------------------------ -:8:20
 
 Cannot normalize this intersection because property `foo` is missing in exact object `BarT` [1]. [invalid-exact]
@@ -254,13 +294,13 @@ References:
 
 Found 1 error
 
-=== block 22 ===
-No errors!
-
 === block 23 ===
 No errors!
 
 === block 24 ===
+No errors!
+
+=== block 25 ===
 Error ------------------------------------------------------------------------------ -:6:13
 
 Flow cannot determine a type for the spread [1]. `Dict` [2] cannot be spread because the indexer `string` [3] may
@@ -289,10 +329,27 @@ References:
 
 Found 1 error
 
-=== block 25 ===
+=== block 26 ===
 No errors!
 
-=== block 26 ===
+=== block 27 ===
+Error ----------------------------------------------------------------------------- -:13:12
+
+Cannot get `{...}.run` because property `run` is missing in object literal [1]. [prop-missing]
+
+   -:13:12
+   13| ({...job}).run; // ERROR: prototype method
+                  ^^^
+
+References:
+   -:13:2
+   13| ({...job}).run; // ERROR: prototype method
+        ^^^^^^^^ [1]
+
+
+Found 1 error
+
+=== block 28 ===
 Error ------------------------------------------------------------------------------- -:9:8
 
 Cannot access `Tagged` [1] with computed property using `symbol` [2]. [invalid-computed-prop]
@@ -312,7 +369,7 @@ References:
 
 Found 1 error
 
-=== block 27 ===
+=== block 29 ===
 Error ------------------------------------------------------------------------------- -:7:8
 
 Cannot access `Tagged` [1] with computed property using `symbol` [2]. [invalid-computed-prop]
@@ -332,12 +389,6 @@ References:
 
 Found 1 error
 
-=== block 28 ===
-No errors!
-
-=== block 29 ===
-No errors!
-
 === block 30 ===
 No errors!
 
@@ -345,9 +396,61 @@ No errors!
 No errors!
 
 === block 32 ===
-No errors!
+Error ------------------------------------------------------------------------------ -:4:25
+
+Cannot assign object literal to `missing` because property `right` is missing in object literal [1] but exists in
+`{left: number, right: number}` [2]. [incompatible-type]
+
+   -:4:25
+      4| const missing: Counts = {left: 1}; // ERROR: right is required
+                                 ^^^^^^^^^ [1]
+
+References:
+   <BUILTINS>/lib.es5.js:1596:5
+   1596|     [P in K]: T;
+             ^^^^^^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------ -:5:23
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   5| type Invalid = {[key: 'left' | 'right']: number}; // ERROR: literal-dictionary-key
+                            ^^^^^^^^^^^^^^^^
+
+
+Found 2 errors
 
 === block 33 ===
+No errors!
+
+=== block 34 ===
+No errors!
+
+=== block 35 ===
+No errors!
+
+=== block 36 ===
+Error ------------------------------------------------------------------------------- -:6:1
+
+Cannot cast `data[0]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:6:1
+   6| data[0] as string; // ERROR: the numeric index has a number value
+      ^^^^^^^
+
+References:
+   -:2:62
+   2| declare const data: {[key: string]: string, [index: number]: number};
+                                                                   ^^^^^^ [1]
+   -:6:12
+   6| data[0] as string; // ERROR: the numeric index has a number value
+                 ^^^^^^ [2]
+
+
+Found 1 error
+
+=== block 37 ===
 Error ------------------------------------------------------------------------------ -:8:22
 
 Cannot assign object literal to `named` because property `[symbol]` is missing in object literal [1] but exists in
@@ -378,7 +481,7 @@ References:
 
 Found 2 errors
 
-=== block 34 ===
+=== block 38 ===
 Error ----------------------------------------------------------------------------- -:13:13
 
 Cannot call `acceptsKeys` with `'hi'` bound to `k` because property `hi` is missing in `Obj` [1]. [prop-missing]
@@ -399,7 +502,7 @@ References:
 
 Found 1 error
 
-=== block 35 ===
+=== block 39 ===
 Error ----------------------------------------------------------------------------- -:13:15
 
 Cannot call `acceptsValues` with `true` bound to `v` because: [incompatible-type]
@@ -421,7 +524,7 @@ References:
 
 Found 1 error
 
-=== block 36 ===
+=== block 40 ===
 Error ----------------------------------------------------------------------------- -:12:12
 
 Cannot call `acceptsStr` with `1` bound to `x` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -438,7 +541,7 @@ References:
 
 Found 1 error
 
-=== block 37 ===
+=== block 41 ===
 Error ------------------------------------------------------------------------------- -:9:6
 
 Cannot call `func` with array literal bound to `obj` because array literal [1] is incompatible with `{...}` [2].
@@ -473,10 +576,64 @@ References:
 
 Found 2 errors
 
-=== block 38 ===
+=== block 42 ===
 No errors!
 
-=== block 39 ===
+=== block 43 ===
+Error ------------------------------------------------------------------------------- -:4:3
+
+Cannot cast `obj` to `{}` because inexact `{...}` [1] is incompatible with exact `{}` [2]. [incompatible-exact]
+
+   -:4:3
+   4|   obj as {}; // ERROR: the object might have properties
+        ^^^
+
+References:
+   -:2:25
+   2| function keep<T extends ExactObjectType>(obj: T): T {
+                              ^^^^^^^^^^^^^^^ [1]
+   -:4:10
+   4|   obj as {}; // ERROR: the object might have properties
+               ^^ [2]
+
+Error ------------------------------------------------------------------------------ -:11:6
+
+Cannot call `keep` because in type argument `T`: inexact `{a: number, ...}` [1] is incompatible with exact
+`ExactObjectType` [2]. [incompatible-exact]
+
+   -:11:6
+   11| keep(open); // ERROR: inexact object
+            ^^^^
+
+References:
+   -:10:21
+   10| declare const open: {a: number, ...};
+                           ^^^^^^^^^^^^^^^^ [1]
+   -:2:25
+    2| function keep<T extends ExactObjectType>(obj: T): T {
+                               ^^^^^^^^^^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------ -:13:6
+
+Cannot call `keep` because in type argument `T`: indexed `{[key: string]: number}` [1] is incompatible with exact
+`ExactObjectType` [2]. [incompatible-indexer]
+
+   -:13:6
+   13| keep(dict); // ERROR: dictionary
+            ^^^^
+
+References:
+   -:12:21
+   12| declare const dict: {[key: string]: number};
+                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   -:2:25
+    2| function keep<T extends ExactObjectType>(obj: T): T {
+                               ^^^^^^^^^^^^^^^ [2]
+
+
+Found 3 errors
+
+=== block 44 ===
 Error ------------------------------------------------------------------------------- -:5:8
 
 Cannot call `accept` with `'text'` bound to `value` because `"text"` [1], a primitive, cannot be used as a subtype of
@@ -495,10 +652,10 @@ References:
 
 Found 1 error
 
-=== block 40 ===
+=== block 45 ===
 No errors!
 
-=== block 41 ===
+=== block 46 ===
 Error ------------------------------------------------------------------------------- -:5:5
 
 Cannot access object literal [1] with computed property using `string` [2]. [invalid-computed-prop]
@@ -518,13 +675,13 @@ References:
 
 Found 1 error
 
-=== block 42 ===
+=== block 47 ===
 No errors!
 
-=== block 43 ===
+=== block 48 ===
 No errors!
 
-=== block 44 ===
+=== block 49 ===
 Error ------------------------------------------------------------------------------- -:9:6
 
 Cannot spread object literal because computing the spread [1] may lead to an exponentially large number of cases to
@@ -554,5 +711,5 @@ References:
 
 Found 1 error
 
-=== block 45 ===
+=== block 50 ===
 No errors!

@@ -43,7 +43,7 @@ const c: OpaqueID = "abc"; // Error — outside the defining file, string is not
 const d: string = oid; // Error — outside the defining file, OpaqueID is not a string
 ```
 
-Reach for `opaque type` when callers must obtain a value only through a constructor function the defining module controls — for example IDs, sanitized strings, or units of measure. Keep `type` when the alias is documentation only and you're fine with consumers treating it as its underlying representation. Use the optional [supertype constraint](#toc-subtyping-constraints) when consumers need partial access (e.g. reading an `ID` as a `string` but not creating one from a `string`).
+Use an opaque type without a lower bound when callers must obtain values through a function you control, as with IDs or sanitized strings. Add [bounds](#toc-subtyping-constraints) to let callers use an `ID` as a `string` or supply specific values directly. If you only want a descriptive name for a type, use a regular `type` alias.
 
 ## Opaque Type Alias Syntax {#toc-opaque-type-alias-syntax}
 
@@ -54,14 +54,15 @@ name, an equals sign `=`, and a type definition.
 opaque type Alias = Type;
 ```
 
-You can optionally add a subtyping constraint to an opaque type alias by adding
-a colon `:` and a type after the name.
+You can add [bounds](#toc-subtyping-constraints) after the name. Use `super` for a lower bound, `extends` for an upper bound, or both in that order:
 
-```js
-opaque type Alias: SuperType = Type;
+```js flow-check
+opaque type Status super 'pending' | 'done' extends string = string;
 ```
 
-Any type can appear as the super type or type of an opaque type alias.
+You may also see `opaque type ID: string = string`. The colon specifies an upper bound, just like `opaque type ID extends string = string`.
+
+The underlying type can itself be an opaque type:
 
 ```js flow-check
 opaque type StringAlias = string;
@@ -70,8 +71,8 @@ opaque type ObjectAlias = {
   method(): number,
 };
 opaque type UnionAlias = 1 | 2 | 3;
-opaque type AliasAlias: ObjectAlias = ObjectAlias;
-opaque type VeryOpaque: AliasAlias = ObjectAlias;
+opaque type AliasAlias extends ObjectAlias = ObjectAlias;
+opaque type VeryOpaque extends AliasAlias = ObjectAlias;
 ```
 
 ## Opaque Type Alias Type Checking {#toc-opaque-type-alias-type-checking}
@@ -120,36 +121,45 @@ function convert(x: NumberAlias): number {
 
 ### Subtyping Constraints {#toc-subtyping-constraints}
 
-When you add a subtyping constraint to an opaque type alias, we allow the opaque
-type to be used as the super type when outside of the defining file.
+An **upper bound** tells callers how they can use an opaque value. With `ID extends string`, callers can use an `ID` wherever a `string` is expected, but they can't turn an arbitrary string into an `ID`:
 
 **`exports.js`**
 
 ```js flow-check
-export opaque type ID: string = string;
+export opaque type ID extends string = string;
 ```
 
 **`imports.js`**
 
 ```js flow-check
-// In imports.js, ID is opaque with a supertype constraint of string
-declare opaque type ID: string;
+declare opaque type ID extends string;
 
 function formatID(x: ID): string {
-    return "ID: " + x; // OK! IDs are strings.
+  return 'ID: ' + x; // OK
 }
 
 function toID(x: string): ID {
-    return x; // Error: strings are not IDs.
+  return x; // ERROR: a string isn't necessarily an ID
 }
 ```
 
-When you create an opaque type alias with a subtyping constraint, the type in
-the type position must be a subtype of the type in the super type position.
+A **lower bound** tells callers which values they can supply directly. For example, a library can accept two common status strings and still return other statuses. The caller can read any `Status` as a string, but only the two listed strings are guaranteed to be valid inputs:
 
 ```js flow-check
-opaque type Bad: string = number; // Error: number is not a subtype of string
-opaque type Good: {x: string, ...} = {x: string, y: number};
+declare opaque type Status super 'pending' | 'done' extends string;
+declare const status: Status;
+
+'pending' as Status; // OK: part of the lower bound
+status as string; // OK: the upper bound
+'cancelled' as Status; // ERROR: not part of the lower bound
+```
+
+Flow checks that the lower bound is a subtype of the underlying type and that the underlying type is a subtype of the upper bound:
+
+```js flow-check
+opaque type Good extends {x: string, ...} = {x: string, y: number}; // OK
+opaque type BadUpper extends string = number; // ERROR: number isn't a string
+opaque type BadLower super string = 'done'; // ERROR: not every string is 'done'
 ```
 
 ### Generics {#toc-generics}
@@ -158,7 +168,7 @@ Opaque type aliases can also have their own [generics](./generics.md),
 and they work exactly as generics do in regular [type aliases](./aliases.md#toc-type-alias-generics)
 
 ```js flow-check
-opaque type MyObject<A, B, C>: {foo: A, bar: B, ...} = {
+opaque type MyObject<A, B, C> extends {foo: A, bar: B, ...} = {
   foo: A,
   bar: B,
   baz: C,
@@ -173,13 +183,11 @@ const val: MyObject<number, boolean, string> = {
 
 ### Library Definitions {#toc-library-definitions}
 
-You can also declare opaque type aliases in
-[libdefs](../libdefs/index.md). There, you omit the underlying
-type, but may still optionally include a super type.
+In [library definitions](../libdefs/index.md), use `declare opaque type` without an underlying type. You can still specify either or both bounds:
 
 ```js flow-check
 declare opaque type Foo;
-declare opaque type PositiveNumber: number;
+declare opaque type PositiveNumber extends number;
 ```
 
 ## See Also {#toc-see-also}

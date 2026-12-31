@@ -4,6 +4,8 @@ slug: /types/objects
 description: "How to type objects in Flow: exact vs inexact types, optional and read-only properties, indexers, object spread, and more."
 ---
 
+import {SinceVersion} from '../../components/VersionTags';
+
 Object types describe the shape of JavaScript objects.
 
 ```js flow-check
@@ -228,6 +230,16 @@ const foo: number | string = obj.foo; // Works!
 obj.foo = "hi"; // Works!
 ```
 
+When a computed key is a union of string literals, Flow infers an exact object with an optional property for each possible key. The expression writes only one of the keys, so you can't count on both being present:
+
+```js flow-check
+declare const key: 'left' | 'right';
+const data = {[key]: 1};
+const partial: {left?: number, right?: number} = data; // OK
+const full: {left: number, right: number} = data; // ERROR: either property could be absent
+data.center; // ERROR: not a possible key
+```
+
 The empty object can be interpreted as a [dictionary](#toc-objects-as-maps), if you supply the appropriate type annotation:
 
 ```js flow-check
@@ -363,6 +375,25 @@ type ObjB = {
 const x: ObjB = {a: 1, b: 'hi', c: true};
 ```
 
+When you spread a **value**, Flow includes all the declared members of an interface, including inherited methods. For a class instance, Flow includes only own properties, not methods on the prototype:
+
+```js flow-check
+interface Runnable { run(): number; }
+interface Task extends Runnable { id: number; }
+declare class Job {
+  id: number;
+  run(): number;
+}
+
+declare const task: Task;
+declare const job: Job;
+({...task}).run() as number; // OK: inherited interface method
+({...job}).id as number; // OK: instance field
+({...job}).run; // ERROR: prototype method
+```
+
+An interface doesn't say which properties are own properties. At runtime, JavaScript copies only enumerable own properties, regardless of the annotation.
+
 ## Symbol-keyed properties {#toc-symbol-keyed-properties}
 
 A computed key in an object type, `{[key]: T}`, names a single property when `key` is a [unique symbol](./primitives.md#toc-unique-symbols). Flow infers a unique symbol type for a `const` initialized directly with `Symbol()` or `Symbol.for()`. You can also annotate a symbol with `unique symbol`, for example on a `static readonly` class field or a `readonly` property:
@@ -425,9 +456,16 @@ obj[3] = "Justin";
 obj[4] = "Mark";
 ```
 
-Indexer key types cannot be literal types (such as `'a' | 'b'` or a `unique symbol`); use an object type or a [mapped type](./mapped-types.md) instead.
+An indexer can't use a literal key type, including a union of literals or a `unique symbol`. To require every key in a finite set, use [`Record`](./utilities.md#toc-record), a [mapped type](./mapped-types.md), or an object type with named properties:
 
-When an object type has an indexer property, property accesses are assumed to
+```js flow-check
+type Counts = Record<'left' | 'right', number>;
+const counts: Counts = {left: 1, right: 2}; // OK
+const missing: Counts = {left: 1}; // ERROR: right is required
+type Invalid = {[key: 'left' | 'right']: number}; // ERROR: literal-dictionary-key
+```
+
+By default, when an object type has an indexer property, property accesses are assumed to
 have the annotated type, even if the object does not have a value in that slot
 at runtime. It is the programmer's responsibility to ensure the access is safe,
 as with arrays.
@@ -458,6 +496,18 @@ You can mark an indexer property as read-only (or write-only) using [variance](.
 ```js flow-check
 type ReadOnly = {readonly [key: string]: number};
 type WriteOnly = {writeonly [key: string]: number};
+```
+
+### Multiple indexers <SinceVersion version="0.347" byDefault /> {#toc-multiple-indexers}
+
+An object can have more than one indexer. When one matching indexer is more specific than the others, Flow uses it regardless of declaration order. Here `0` and `'0'` both select the `number` indexer, while `'title'` selects the `string` indexer:
+
+```js flow-check
+declare const data: {[key: string]: string, [index: number]: number};
+data[0] as number; // OK
+data['0'] as number; // OK
+data.title as string; // OK
+data[0] as string; // ERROR: the numeric index has a number value
 ```
 
 ### Symbol indexers {#toc-symbol-indexers}
@@ -560,7 +610,24 @@ func({}); // Works!
 func({a: 1, b: "foo"}); // Works!
 ```
 
-The bound alone doesn't guarantee any particular property. If you need to accept a wider range of non-primitive values, including arrays and class instances, use an empty [interface](./interfaces.md). Declare the members you actually use when possible.
+Use `ExactObjectType` as the bound to accept any [exact object type](#exact-and-inexact-object-types) but reject inexact objects and dictionaries. Unlike `{}`, which describes an empty object, `ExactObjectType` doesn't specify which properties the object has:
+
+```js flow-check
+function keep<T extends ExactObjectType>(obj: T): T {
+  obj as {...}; // OK
+  obj as {}; // ERROR: the object might have properties
+  return obj;
+}
+
+keep({a: 1}).a as number; // OK: the result keeps the input's shape
+keep({name: 'Ada'}).name as string; // OK
+declare const open: {a: number, ...};
+keep(open); // ERROR: inexact object
+declare const dict: {[key: string]: number};
+keep(dict); // ERROR: dictionary
+```
+
+If you need to accept a wider range of non-primitive values, including arrays and class instances, use an empty [interface](./interfaces.md). Declare the members you actually use when possible.
 
 ```js flow-check
 function accept(value: interface {}) {}

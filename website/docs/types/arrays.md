@@ -225,15 +225,24 @@ const value: number = array[1]; // Works
 
 In both cases Flow accepts the code and types `value` as `number`, even though the value is `undefined` at runtime.
 
-To catch this, enable the [`no_unchecked_indexed_access`](../config/options.md#toc-no-unchecked-indexed-access) option. With it on, every array (and dictionary) element access returns `T | undefined` instead of `T`, so Flow makes you handle the `undefined` case before using the value:
+To catch this, enable [`no_unchecked_indexed_access`](../config/options.md#toc-no-unchecked-indexed-access). Flow then infers `T | undefined` instead of `T` when you read an array element or look up a dictionary key. For example, in a project with this option enabled:
 
-```js flow-check
+```js
 const array: Array<number> = [0, 1, 2];
-const value: number | undefined = array[1];
+const value = array[3];
+value as number; // ERROR with no_unchecked_indexed_access=true
 
 if (value !== undefined) {
-  // number
+  value as number; // OK
 }
+```
+
+The option only changes reads at the value level. An [indexed access type](./indexed-access.md) still gives you the declared element type with or without the option:
+
+```js flow-check
+type Item = Array<number>[number];
+const present: Item = 1; // OK
+const absent: Item = undefined; // ERROR: the element type is number
 ```
 
 ## Discouraged Array Type Shorthand Syntax {#toc-array-type-shorthand-syntax}

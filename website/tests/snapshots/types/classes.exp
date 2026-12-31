@@ -527,6 +527,25 @@ References:
 Found 1 error
 
 === block 42 ===
+Error ------------------------------------------------------------------------------ -:14:7
+
+Cannot use `call` because its first argument must be the exact same value as the receiver `x` [1] the method was read
+from. `Function.prototype.call` may not rebind a method to a different receiver. See
+https://flow.org/en/docs/types/classes/#toc-this-rebinding [invalid-this-arg]
+
+   -:14:7
+   14| x.foo.call(new X()); // ERROR: a different receiver
+             ^^^^
+
+References:
+   -:14:1
+   14| x.foo.call(new X()); // ERROR: a different receiver
+       ^ [1]
+
+
+Found 1 error
+
+=== block 43 ===
 Error ----------------------------------------------------------------------------- -:11:19
 
 Cannot use `call` because its first argument must be the exact same value as the receiver `counter` [1] the method was
