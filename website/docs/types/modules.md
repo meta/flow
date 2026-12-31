@@ -31,7 +31,27 @@ import type MyClass from './exports';
 import type {MyObject, MyInterface} from './exports';
 ```
 
-> ***Don't forget to add `@flow` at the top of your file, otherwise Flow won't report errors***.
+Add `@flow` at the top of each file unless your project checks [all files](../config/options.md#toc-all).
+
+Use `import type * as` to refer to several types through one namespace. You can also use `typeof` to get the type of a value export. Unlike `import * as`, this import doesn't create a runtime binding:
+
+```js flow-check
+import type * as React from 'react';
+
+type Child = React.Node; // OK
+type Base = typeof React.Component; // OK
+const title: Child = 'Hi'; // OK
+React.act; // ERROR: React was imported only as a type
+```
+
+By contrast, `import typeof * as` gives you a single type describing the module's runtime exports. Use an [indexed access](./indexed-access.md) to get the type of a value export:
+
+```js flow-check
+import typeof * as ReactModule from 'react';
+
+type Base = ReactModule['Component']; // OK
+type Child = ReactModule['Node']; // ERROR: Node is a type, not a runtime export
+```
 
 ## Importing and exporting values as types {#toc-importing-and-exporting-values}
 
@@ -57,7 +77,19 @@ const x: MyNumber = 1; // Works: like using `number`
 Just like other type imports, this code can be stripped away by a compiler so
 that it does not add a runtime dependency on the other module.
 
-When the imported value is generic — for example, a function or React hook with type parameters — the imported type stays parameterizable. You can write `useState<number>` against an `import typeof {useState} from 'react'`-imported type to obtain the `number`-specialization:
+If the exported value is generic, `import typeof` preserves its type parameters. You can choose a type argument each time you call the function:
+
+```js flow-check
+import typeof {createRef} from 'react';
+
+type Factory = createRef; // OK: no type argument needed here
+declare const makeRef: Factory;
+const ref = makeRef<number>();
+ref.current as number | null; // OK
+ref.current as string; // ERROR
+```
+
+You can also supply a type argument in the annotation itself. Here `useState<number>` specializes the imported hook to numeric state:
 
 ```js flow-check
 import typeof {useState} from 'react';
@@ -69,15 +101,24 @@ hook useCounter(useStateNum: useState<number>): number {
 }
 ```
 
-For the component-specific gotcha when `import typeof` is applied to a generic component's default export, see [`import typeof` with generic components](../react/component-syntax.md#toc-import-typeof-generics).
+The same rule applies to [generic components](../react/component-syntax.md#toc-import-typeof-generics), including default exports.
 
 ## Inline import type annotations {#toc-inline-import-types}
 
 <SinceVersion version="0.349" byDefault />
 
-An inline import type annotation refers to an exported type directly, so you don't need a local `import type` binding.
+An inline import type annotation refers to an exported type directly, so you don't need a local `import type` binding. Use `typeof` for a value export or for the module namespace itself:
 
-The examples below use this **`config.js`** file:
+```js flow-check
+type Child = import('react').Node;
+const title: Child = 'Hi'; // OK
+type Factory = typeof import('react').createElement; // OK
+type ReactModule = typeof import('react'); // OK
+type Missing = import('react').DoesNotExist; // ERROR: no such export
+type Namespace = import('react'); // ERROR: missing typeof
+```
+
+The following examples use this **`config.js`** file:
 
 ```js
 export type Options = {port: number};

@@ -20,3 +20,48 @@ References:
 
 
 Found 1 error
+
+=== block 3 ===
+Error ------------------------------------------------------------------- -:12:9
+
+Cannot call `printer.print` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `number` [2].
+ - Or `true` [1] is incompatible with `string` [3].
+
+   -:12:9
+   12| printer.print(true); // ERROR: neither overload accepts a boolean
+               ^^^^^
+
+References:
+   -:12:15
+   12| printer.print(true); // ERROR: neither overload accepts a boolean
+                     ^^^^ [1]
+   -:3:16
+    3|   print(value: number): void;
+                      ^^^^^^ [2]
+   -:6:16
+    6|   print(value: string): void;
+                      ^^^^^^ [3]
+
+
+Found 1 error
+
+=== block 4 ===
+Error ------------------------------------------------------------------- -:10:1
+
+Cannot cast `label.version` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:10:1
+   10| label.version as number; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   -:4:26
+    4|   declare const version: string;
+                                ^^^^^^ [1]
+   -:10:18
+   10| label.version as number; // ERROR
+                        ^^^^^^ [2]
+
+
+Found 1 error

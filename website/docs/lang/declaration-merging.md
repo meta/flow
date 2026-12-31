@@ -50,6 +50,42 @@ In source files, call signatures do not combine across declarations. Export the 
 
 In library definitions, call signatures form overloads. A declaration can omit trailing type parameters that have defaults, but not required parameters.
 
+### Merging a declared class with an interface {#toc-declared-class-and-interface}
+
+When a declared class and an interface both define the same method, their signatures form overloads. This works even in an ordinary source file:
+
+```js flow-check
+declare class Printer {
+  print(value: number): void;
+}
+interface Printer {
+  print(value: string): void;
+}
+
+declare const printer: Printer;
+printer.print(42); // OK
+printer.print('hello'); // OK
+printer.print(true); // ERROR: neither overload accepts a boolean
+```
+
+### Merging a function with a namespace {#toc-function-and-namespace}
+
+Use a `declare namespace` with the same name as a function to describe properties on the function and types associated with it:
+
+```js flow-check
+declare function label(text: string): string;
+declare namespace label {
+  declare const version: string;
+  type Text = string;
+}
+
+const title: label.Text = label('Inbox'); // OK
+label.version as string; // OK
+label.version as number; // ERROR
+```
+
+The implementation must provide `label.version` at runtime. `label.Text` exists only as a type.
+
 ## Not supported {#toc-not-supported}
 
 - **Runtime merging.** A `declare namespace` describes an API; it doesn't create properties at runtime. Flow has no [runtime `namespace` blocks](../flow-vs-typescript.md#toc-namespace-blocks).

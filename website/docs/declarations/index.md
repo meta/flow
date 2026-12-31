@@ -8,55 +8,43 @@ A **declaration file** describes a module's exports separately from its implemen
 
 ## What's a Declaration File? {#toc-what-s-a-declaration-file}
 
-Let's look at a more general, and sometimes more convenient way to
-declare types for modules: `.flow` files.
+When `Misc.js.flow` sits next to `Misc.js`, the declaration supplies the types that importers see. Flow can still report errors **inside** `Misc.js` if it's a checked file, but it doesn't check that the implementation matches the declaration.
 
-There are two possible use cases, depending on whether an implementation file exists
-or not.
+If `Misc.js` is missing, Flow still resolves imports of `./Misc` using `Misc.js.flow`. The declaration supplies types, not a runtime implementation.
 
-If `<FILENAME>` and `<FILENAME>.flow` are in the same directory, the declaration file supplies the types that importers see. Flow can still report errors **inside** the implementation if it is a checked file. It does not verify that the implementation matches the declaration.
+Declaration files can shadow both `.js` and `.json` files. Use `.js.flow` and `.json.flow`, respectively.
 
-In the second case, the implementation file is missing entirely. `<FILENAME>.flow`
-is treated as if it is named `<FILENAME>`.
+[Multi-platform projects](../react/multiplatform.md#toc-common-interface-file-in-js-flow) have a separate rule: Flow checks platform-specific implementations such as `Image.ios.js` against their common interface `Image.js.flow`.
 
-Declaration files can shadow both `.js` and `.json` implementation files; the corresponding declaration-file extensions are `.js.flow` and `.json.flow`, respectively.
+### Which signature does an importer see? {#toc-imported-signature}
 
-Now let's see an example of the first case documented above. Suppose we have the
-following code in a file `src/LookBeforeYouLeap.js`:
+Suppose `isLeapYear` takes a number:
 
-```js
-import { isLeapYear } from "./Misc";
-if (isLeapYear("2020")) console.log("Yay!");
-```
-
-and suppose that `src/Misc.js` has an incompatible implementation of `isLeapYear`:
-
+**src/Misc.js**
 ```js flow-check
 export function isLeapYear(year: number): boolean {
-  return year % 4 == 0; // yeah, this is approximate
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 ```
 
-If we now create a declaration file `src/Misc.js.flow`, the declarations in it
-will be used instead of the code in `src/Misc.js`. Let's say we have the
-following declarations in `src/Misc.js.flow`.
+Now add a declaration file next to it that says the parameter is a string.
+Declaration files use the same [declaration syntax](../libdefs/creation.md) as library definitions:
 
-> NOTE: The syntax for declarations in a declaration file is the same as we've seen in
->       [Creating Library Definitions section](../libdefs/creation.md).
-
+**src/Misc.js.flow**
 ```js flow-check
 declare export function isLeapYear(year: string): boolean;
 ```
 
-What do you think will happen?
+Flow checks both calls below against `Misc.js.flow`, even though `Misc.js` has a different signature:
 
-Right, the `isLeapYear` call in `src/LookBeforeYouLeap.js` will typecheck, since
-the `year` parameter expects a `string` in the declaration file.
+```js title=src/LookBeforeYouLeap.js
+import {isLeapYear} from './Misc';
 
-As this example shows, declaration files must be written with care: it is up
-to the programmer to ensure they are correct, otherwise they may hide type
-errors.
+isLeapYear('2020'); // OK: the declaration expects a string
+isLeapYear(2020); // ERROR: number is incompatible with string
+```
 
+Remove `Misc.js.flow` and the results reverse: Flow accepts the number and rejects the string. Keep the declaration in sync with the implementation, or it can hide mistakes in callers.
 
 ## Inlining declarations in regular code {#toc-inlining-declarations-in-regular-code}
 

@@ -2,7 +2,102 @@
 No errors!
 
 === block 2 ===
-No errors!
+Error ------------------------------------------------------------------------------- -:7:1
+
+Cannot use type-only namespace `React` [1] as a value. Type-only namespaces are erased and don't exist at runtime. If
+the exported binding can also be used as a value, try importing it using `import React` instead of `import type React`
+and `import {React}` instead of `import type {React}`. [type-as-value]
+
+   -:7:1
+   7| React.act; // ERROR: React was imported only as a type
+      ^^^^^
+
+References:
+   -:2:18
+   2| import type * as React from 'react';
+                       ^^^^^ [1]
+
+
+Found 1 error
 
 === block 3 ===
+Error ------------------------------------------------------------------------------ -:5:26
+
+Cannot access `"Node"` on `...` because property `Node` is missing in `...` [1]. [prop-missing]
+
+   -:5:26
+   5| type Child = ReactModule['Node']; // ERROR: Node is a type, not a runtime export
+                               ^^^^^^
+
+References:
+   <BUILTINS>/react.js
+   ^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Found 1 error
+
+=== block 4 ===
 No errors!
+
+=== block 5 ===
+Error ------------------------------------------------------------------------------- -:8:1
+
+Cannot cast `ref.current` to `string` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:8:1
+     8| ref.current as string; // ERROR
+        ^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:607:26
+   607|   ): React$RefObject<T | null>;
+                                 ^^^^ [1]
+   -:8:16
+     8| ref.current as string; // ERROR
+                       ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:8:1
+
+Cannot cast `ref.current` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:8:1
+   8| ref.current as string; // ERROR
+      ^^^^^^^^^^^
+
+References:
+   -:6:21
+   6| const ref = makeRef<number>();
+                          ^^^^^^ [1]
+   -:8:16
+   8| ref.current as string; // ERROR
+                     ^^^^^^ [2]
+
+
+Found 2 errors
+
+=== block 6 ===
+No errors!
+
+=== block 7 ===
+Error ------------------------------------------------------------------------------ -:6:32
+
+Cannot get `import("react").DoesNotExist` because property `DoesNotExist` is missing in `...` [1]. [prop-missing]
+
+   -:6:32
+   6| type Missing = import('react').DoesNotExist; // ERROR: no such export
+                                     ^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js
+   ^^^^^^^^^^^^^^^^^^^ [1]
+
+Error ------------------------------------------------------------------------------ -:7:18
+
+Cannot use `import("react")` as a type. A name can be used as a type only if it refers to a type, interface, class, or
+enum definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   7| type Namespace = import('react'); // ERROR: missing typeof
+                       ^^^^^^^^^^^^^^^
+
+
+Found 2 errors

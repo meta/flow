@@ -123,35 +123,57 @@ References:
    18| /** @type {string} */
                   ^^^^^^ [2]
 
-Error -------------------------------------------------------------------------------- -:33:9
+Error ------------------------------------------------------------------------------- -:32:10
+
+Cannot return `true` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type-guard]
+
+The type of `x` [3] at the return expression `true` [4] needs to be compatible with the guard type `string` [2]. See 1.
+in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
+
+   -:32:10
+   32|   return true; // ERROR: this doesn't establish that x is a string
+                ^^^^ [4]
+
+References:
+   -:30:20
+   30| /** @type {(value: unknown) => value is string} */
+                          ^^^^^^^ [1]
+   -:30:41
+   30| /** @type {(value: unknown) => value is string} */
+                                               ^^^^^^ [2]
+   -:31:25
+   31| function brokenIsString(x) {
+                               ^ [3]
+
+Error -------------------------------------------------------------------------------- -:38:9
 
 Cannot call `toLabel` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   -:33:9
-   33| toLabel('bad'); // ERROR
+   -:38:9
+   38| toLabel('bad'); // ERROR
                ^^^^^ [1]
 
 References:
-   -:30:16
-   30| /** @type {(x: number) => string} */
+   -:35:16
+   35| /** @type {(x: number) => string} */
                       ^^^^^^ [2]
 
-Error ------------------------------------------------------------------------------- -:39:11
+Error ------------------------------------------------------------------------------- -:44:11
 
 Cannot call `join` because in array element: `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   -:39:11
-   39| join(',', 1); // ERROR
+   -:44:11
+   44| join(',', 1); // ERROR
                  ^ [1]
 
 References:
-   -:35:59
-   35| function join(/** @type {string} */ sep, /** @type {Array<string>} */ ...parts) {
+   -:40:59
+   40| function join(/** @type {string} */ sep, /** @type {Array<string>} */ ...parts) {
                                                                  ^^^^^^ [2]
 
 
-Found 4 errors
+Found 5 errors
 
 === block 4 ===
 Error ------------------------------------------------------------------------------- -:29:17
@@ -303,6 +325,23 @@ References:
 Found 2 errors
 
 === block 7 ===
+Error ------------------------------------------------------------------------------- -:12:14
+
+Cannot call `results.push` because in array element: `"30"` [1] is incompatible with `Score` [2]. [incompatible-type]
+
+   -:12:14
+   12| results.push('30'); // ERROR: expected a number
+                    ^^^^ [1]
+
+References:
+   -:6:14
+    6|  * @typedef {number} Score
+                    ^^^^^^ [2]
+
+
+Found 1 error
+
+=== block 8 ===
 Error ------------------------------------------------------------------------------- -:16:18
 
 Cannot assign `'raw'` to `badToken` because `"raw"` [1] is incompatible with `Token` [2]. [incompatible-type]
@@ -319,7 +358,7 @@ References:
 
 Found 1 error
 
-=== block 8 ===
+=== block 9 ===
 Error -------------------------------------------------------------------------------- -:17:3
 
 Cannot implement `Runnable` [1] with `BadWorker` because in property `run` > the return value: `string` [2] is
@@ -346,7 +385,7 @@ References:
 
 Found 1 error
 
-=== block 9 ===
+=== block 10 ===
 Error ------------------------------------------------------------------------------- -:17:10
 
 Cannot assign `0` to `this.port` because property `port` is not writable. [cannot-write]
@@ -371,7 +410,7 @@ Cannot assign `true` to `flags.debug` because property `debug` is not writable. 
 
 Found 3 errors
 
-=== block 10 ===
+=== block 11 ===
 Error -------------------------------------------------------------------------------- -:7:12
 
 Cannot assign `undefined` to `nullable` because: [incompatible-type]

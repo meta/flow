@@ -107,13 +107,18 @@ const num = identity(42); // OK
 /** @type {string} */
 const badNum = identity(42); // ERROR
 
-/** @type {(x: unknown) => x is string} */
+/** @type {(value: unknown) => value is string} */
 function isString(x) {
-  return typeof x === 'string';
+  return typeof x === 'string'; // OK: `value` refers to the first parameter, `x`
 }
 /** @type {(v: unknown) => number} */
 function measure(v) {
-  return isString(v) ? v.length : 0;
+  return isString(v) ? v.length : 0; // OK: `v` is a string in the true branch
+}
+
+/** @type {(value: unknown) => value is string} */
+function brokenIsString(x) {
+  return true; // ERROR: this doesn't establish that x is a string
 }
 
 /** @type {(x: number) => string} */
@@ -234,9 +239,35 @@ const wideBox = numBox; // OK: T is covariant
 
 Key `@typedef` and `@template` rules:
 
-- **Scope and exports**: A top-level `@typedef` is automatically exported (`export type Name = Type`), so other modules can import it with `import type {Name} from './...'` or `import('./...').Name`. Place the Flow-specific `@flow-no-export` tag before a `@typedef` (or `@opaque`) in the same comment to keep it file-local (`type Name = Type`) without exporting it. A `@typedef` inside a block (such as a function body) is local to that block.
+- **Scope and exports**: A top-level `@typedef` is automatically exported (`export type Name = Type`), so other modules can import it with `import type {Name} from './...'` or `import('./...').Name`. To keep a type file-local, use [`@flow-no-export`](#toc-flow-no-export). A `@typedef` inside a block (such as a function body) is local to that block.
 - **Template parameters**: `@template` attaches only to the next `@typedef` in the same comment (for generic functions, write `<T>(...) => ...` inside `@type`). Multiple parameters can be comma-separated (`@template A, B`). A `{Constraint}` bounds the first parameter of that `@template` tag, `[T=Default]` sets a default type, and `in` / `out` variance modifiers are supported (put the modifier inside the brackets when combining with a default, e.g. `@template [out T=number]`).
 - **Forward references**: Like `type` aliases, `@typedef` names can be referenced earlier in the same scope.
+
+### Keeping a type local with `@flow-no-export` <SinceVersion version="0.354" /> {#toc-flow-no-export}
+
+The Flow-specific `@flow-no-export` tag applies only to the **next** `@typedef` or `@opaque` in the **same comment**. An exported type can still use a private type:
+
+**scores.js**
+```js flow-check
+// @check-jsdoc
+
+/**
+ * @flow-no-export
+ * @typedef {number} Score
+ * @typedef {Array<Score>} Scores
+ */
+
+/** @type {Scores} */
+const results = [10, 20]; // OK
+results.push('30'); // ERROR: expected a number
+```
+
+In another Flow file, you can import `Scores` but not `Score`:
+
+```js
+import type {Scores} from './scores'; // OK
+import type {Score} from './scores'; // ERROR: Score isn't exported
+```
 
 ## Opaque Types with `@opaque` {#toc-opaque}
 
