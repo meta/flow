@@ -4,6 +4,8 @@ slug: /libdefs/creation
 description: "How to create your own library definitions for third-party code, including declare syntax for modules, classes, and functions."
 ---
 
+import {SinceVersion} from '../../components/VersionTags';
+
 Before spending the time to write your own libdef, we recommend that you look to
 see if there is already a libdef for the third-party code that you're addressing.
 `flow-typed` is a [tool and repository](https://github.com/flow-typed/flow-typed/)
@@ -179,13 +181,38 @@ declare module "some-third-party-library" {
 }
 ```
 
-The name specified in quotes after `declare module` can be any string, but it
-should correspond to the same string you'd use to `require` or `import` the
-third-party module into your project. For defining modules that are accessed via
-a relative `require`/`import` path, please see the docs on the [`.flow` files](../declarations/index.md).
+For a single module, use the name you'd pass to `require` or `import`. To describe
+an individual file imported by a relative path, use a [declaration file](../declarations/index.md).
 
-A `declare module` block describes a module's exports.
-The declaration syntax differs for CommonJS and ES modules, as shown below.
+#### Wildcard module names <SinceVersion version="0.347" /> {#toc-wildcard-module-names}
+
+Use one `*` in a global library definition to describe a family of imports.
+For example, suppose your bundler loads ordinary CSS as text and CSS modules
+as maps of class names:
+
+```js title=flow-typed/styles.js
+declare module '*.css' {
+  declare export default string;
+}
+
+declare module '*.module.css' {
+  declare export default {readonly [name: string]: string};
+}
+```
+
+```js title=src/Button.js
+import css from './reset.css';
+import styles from './Button.module.css';
+
+css as string; // OK
+styles.button as string; // OK
+styles as string; // ERROR: the more specific pattern gives a map
+```
+
+An exact declaration wins over a wildcard. Among wildcard patterns, Flow prefers
+the longest prefix before `*`, then the longest suffix. Here both prefixes are
+empty, so `.module.css` wins over `.css`. A pattern with more than one `*`, such
+as `themes/*/*.css`, is invalid.
 
 #### Declaring An ES Module {#toc-declaring-an-es-module}
 

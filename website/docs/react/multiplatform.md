@@ -117,7 +117,32 @@ declare const Image: React.ComponentType<Props>;
 export default Image;
 ```
 
-Flow will ensure that the module types of both `./Image.ios.js` and `./Image.android.js` are subtypes of the module type of `./Image.js.flow`. Flow will also ensure that there exists an implementation for each platform you declared in your `.flowconfig`.
+Flow checks that both `Image.ios.js` and `Image.android.js` conform to `Image.js.flow`. By default, it requires an implementation for every platform configured in `.flowconfig`.
+
+#### Supporting a subset of platforms {#toc-supports-platform}
+
+If a module supports only some of your project's platforms, list them in the common interface's docblock. Use one `@supportsPlatform` per platform, without the leading dot. For example, suppose your project also configures `experimental.multi_platform.extensions=.windows`, but only your mobile apps use `Device`:
+
+```js title=Device.js.flow
+/**
+ * @flow
+ * @supportsPlatform ios
+ * @supportsPlatform android
+ */
+declare export const model: string;
+```
+
+```js title=Device.ios.js
+// @flow
+export const model = 'iPhone'; // OK
+```
+
+```js title=Device.android.js
+// @flow
+export const model = 42; // ERROR: the interface requires a string
+```
+
+Deleting `Device.android.js` would cause a missing implementation error because the interface lists `android`. Flow doesn't require `Device.windows.js` or check it against this interface if it exists.
 
 ### Common Interface File in `.js` {#toc-common-interface-file-in-js}
 

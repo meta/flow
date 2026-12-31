@@ -61,30 +61,21 @@ The default value for `babel_loose_array_spread` is `false`.
 
 Type: `boolean`
 
-Set this to `true` to error when a JSX spread attribute contains an object with a
-`key` property. React does not support spreading `key` — it is always determined by
-the call site, so a `key` inside a spread object is silently ignored at runtime. Enabling
-this option surfaces those cases as Flow errors with the `invalid-spread-prop` error code.
+Set this to `true` to report `invalid-spread-prop` when an object spread into JSX props contains `key`. Pass `key` directly on the element instead. Flow also checks each member of a union, even if only one member has a `key` property.
 
-For example:
+With this option enabled:
 
 ```js
-const props = {key: 'item-1', name: 'Alice'};
-<Component {...props} />; // Error: Cannot spread an object that contains a `key` property
-```
+import * as React from 'react';
 
-Flow also detects `key` properties inside union types and nested objects that are spread:
+const props = {key: 'item-1', id: 'profile'};
+<div {...props} />; // ERROR: key is in the spread
 
-```js
-declare const props: {name: string} | {key: string};
-<Component {...props} />; // Error
-```
+declare const other: {id: string} | {key: string};
+<div {...other} />; // ERROR: one member has a key
 
-To fix these errors, pass `key` directly as a JSX attribute instead of spreading it:
-
-```js
-const props = {name: 'Alice'};
-<Component key="item-1" {...props} />; // OK
+const {key, ...rest} = props;
+<div key={key} {...rest} />; // OK
 ```
 
 The default value for `ban_spread_key_props` is `false`.
@@ -457,6 +448,48 @@ Makes Flow treat `require('foo.css')` as if it were
 > **Note:** You can specify `module.name_mapper.extension` multiple times for
 > different extensions.
 
+### module.paths <SinceVersion version="0.350" /> {#toc-module-paths}
+
+Type: `pattern -> path`
+
+Use `module.paths` to resolve import aliases relative to the project root. It
+leaves relative and absolute imports alone. Unlike
+[`module.name_mapper`](#toc-module-name-mapper), this option takes an exact name
+or a pattern with a single `*`, not a regular expression. A `*` in the target
+stands for the text matched by the `*` in the pattern.
+
+```
+[options]
+module.paths='@app/*' -> 'src/*'
+module.paths='@app/*' -> 'shared/*'
+module.paths='@app/ui/*' -> 'ui/*'
+```
+
+For example, suppose your project contains these files:
+
+```text
+.flowconfig
+src/main.js
+src/ui/Icon.js
+shared/log.js
+ui/Button.js
+```
+
+```js
+import '@app/main'; // OK: src/main.js
+import '@app/log'; // OK: shared/log.js
+import '@app/ui/Button'; // OK: ui/Button.js
+import '@app/ui/Icon'; // ERROR: no ui/Icon.js
+```
+
+Flow prefers an exact match, then the longest prefix before `*`, then the
+longest suffix. It tries the selected pattern's targets in order. For `@app/log`,
+it tries `src/log` before `shared/log`. For `@app/ui/Icon`, it selects
+`@app/ui/*` and never retries `@app/*`, even though `src/ui/Icon.js` exists.
+If no target resolves, Flow still tries the original module name.
+
+This setting only affects Flow. Configure the same aliases in your runtime or bundler.
+
 ### module.system {#toc-module-system}
 
 Type: `node | haste`
@@ -558,8 +591,9 @@ By default, Flow does not report type errors in directories with these names
 (`node_modules` in the default configuration). Set `node_modules_errors=true`
 to report those type errors.
 
-For aliases to your own source files, use [`module.name_mapper`](#toc-module-name-mapper)
-instead of adding your source directory to this list.
+For aliases to your own source files, use [`module.paths`](#toc-module-paths) or
+[`module.name_mapper`](#toc-module-name-mapper) instead of adding your source
+directory to this list.
 
 > **Note:** you can specify `module.system.node.resolve_dirname` multiple times
 
@@ -662,7 +696,8 @@ handle the `undefined` case:
 
 ```js
 const items: Array<string> = ["hello", "world"];
-const item = items[0]; // type is `string | undefined` when enabled
+const item = items[0]; // string | undefined
+item.toUpperCase(); // ERROR: item might be undefined
 
 // You must refine before using it as a string:
 if (item != null) {

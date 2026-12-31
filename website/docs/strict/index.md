@@ -43,7 +43,30 @@ Add `@flow strict` to a file and fix all errors that appear. Because Flow Strict
 
 Be liberal with enabling Flow Strict. Unlike adding or removing `@flow`, adding or removing `@flow strict` (by itself) does not change Flow coverage. It only prevents or allows certain new unsafe behavior from being added in the future. Even if in the future Flow Strict has to be disabled for the file, at least unsafe behavior was prevented from being added in the meantime.
 
-Library definitions are considered strict (as they can be included in many different projects with contradicting strict configurations).
+### Strict imports and declaration files {#toc-strict-imports}
+
+With `nonstrict-import` in `[strict]`, Flow treats modules declared in [global library definitions](../libdefs/creation.md#toc-declaring-a-module-globally) as strict. A [declaration file](../declarations/index.md) next to an implementation, on the other hand, has its own `@flow` pragma. The rule applies to both value and type imports.
+
+```js title=flow-typed/format.js
+declare module 'format' {
+  declare export function format(year: number): string;
+}
+```
+
+```js title=dates.js.flow
+// @flow
+export type Year = number;
+declare export const year: Year;
+```
+
+```js title=report.js
+// @flow strict
+import {format} from 'format'; // OK: global library definition
+import {year} from './dates'; // ERROR: dates.js.flow isn't strict
+import type {Year} from './dates'; // ERROR: type-only imports are checked too
+```
+
+Mark `dates.js.flow` with `// @flow strict` to allow both imports from `./dates`.
 
 ### Strict Local {#toc-strict-local}
 If you enable the `nonstrict-import` rule in your Flow Strict configuration (recommended), then all dependencies of a strict file must also be strict. In a large existing codebase, `@flow strict-local` lets you check a file before all its dependencies are strict.
