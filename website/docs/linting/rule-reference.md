@@ -5,11 +5,9 @@ description: "Reference for all available Flow lint rules, including ambiguous-o
 ---
 
 ### `all` {#toc-all}
-While `all` isn't technically a lint rule, it's worth mentioning here. `all` sets the default
-level for lint rules that don't have a level set explicitly. `all` can only
-occur as the first entry in a `.flowconfig` or as the first rule in a `--lints`
-flag. It's not allowed in comments at all because it would have different
-semantics than would be expected.
+`all` sets the default severity for lint rules that don't have an explicit setting, except [`ambiguous-object-type`](#toc-ambiguous-object-type) and [`uninitialized-instance-property`](#toc-uninitialized-instance-property). Set those two rules explicitly to enable them.
+
+Use `all` only as the first entry in the [`[lints]` section](../config/lints.md) of `.flowconfig` or the first rule in a `--lints` flag. You can't use it in a `flowlint` comment.
 
 ### `ambiguous-object-type` {#toc-ambiguous-object-type}
 Triggers when you use object type syntax without explicitly specifying exactness or inexactness.
@@ -79,24 +77,16 @@ Triggers when a `number` is used in a manner which may lead to unexpected result
 Currently, this lint triggers if a `number` appears in:
 * the left-hand side of an `&&` expression.
 
-As a motivating example, consider this common idiom in React:
+In a React element, `false` renders nothing, but `0` renders a visible zero. If `count` is `0`, `count && ...` evaluates to `0` instead of hiding the comment count. Compare the count explicitly or use a conditional expression:
 
-```js
-{showFoo && <Foo />}
-```
+```js flow-check
+// flowlint sketchy-number:error
+import * as React from 'react';
 
-Here, `showFoo` is a boolean which controls whether or not to display the `<Foo />` element. If `showFoo` is true, then this evaluates to `{<Foo />}`. If `showFoo` is false, then this evaluates to `{false}`, which doesn't display anything.
-
-Now suppose that instead of a boolean, we have a numerical value representing, say, the number of comments on a post. We want to display a count of the comments, unless there are no comments. We might naively try to do something similar to the boolean case:
-
-```js
-{count && <>[{count} comments]</>}
-```
-
-If `count` is, say, `5`, then this displays "[5 comments]". However, if `count` is `0`, then this displays "0" instead of displaying nothing. (This problem is unique to `number` because `0` and `NaN` are the only falsy values which React renders with a visible result.) This could be subtly dangerous: if this immediately follows another numerical value, it might appear to the user that we have multiplied that value by 10! Instead, we should do a proper conditional check:
-
-```js
-{count ? <>[{count} comments]</> : null}
+declare const count: number;
+const bad = count && <span>{count} comments</span>; // ERROR
+const good = count > 0 && <span>{count} comments</span>; // OK
+const label = count ? <span>{count} comments</span> : null; // OK
 ```
 
 ### `unclear-type` {#toc-unclear-type}
@@ -108,6 +98,24 @@ Triggers when you use `any` as a type annotation. This type is unsafe.
 declare const a: any; // Error
 declare const c: Object; // OK
 declare const d: Function; // OK
+```
+
+### `uninitialized-instance-property` {#toc-uninitialized-instance-property}
+
+Checks that a [class](../types/classes.md) initializes its instance properties. Give a field an initial value or assign it on every path through the constructor:
+
+```js flow-check
+// flowlint uninitialized-instance-property:error
+class Settings {
+  retries: number = 3; // OK
+  host: string; // OK: assigned in the constructor
+  port: number; // ERROR: not assigned when port is undefined
+
+  constructor(host: string, port?: number) {
+    this.host = host;
+    if (port != null) this.port = port;
+  }
+}
 ```
 
 ### `unnecessary-assertion` {#toc-unnecessary-assertion}
@@ -202,9 +210,12 @@ async function bar() {
   foo(); // error, we forgot to await!
 }
 
-function baz() {
-  foo().catch(err => {console.log(err)}); // ok
-  foo(); // error
+function baz(run: boolean) {
+  foo().catch(err => {console.log(err)}); // OK
+  foo(); // ERROR
+  run && foo(); // ERROR: the promise is discarded when run is true
+  foo().then(() => {}); // ERROR: no rejection handler
+  run && foo().catch(err => {console.log(err)}); // OK
 }
 ```
 

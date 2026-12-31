@@ -1,0 +1,13 @@
+=== block 1 ===
+Error --------------------------------------------------------- -:3:43
+
+Cannot use `this` in an exported function. [this-in-exported-function]
+
+   3| export const getReceiver = (): unknown => this; // ERROR
+                                                ^^^^
+
+
+Found 1 error
+
+=== block 2 ===
+No errors!

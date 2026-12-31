@@ -4,7 +4,18 @@ slug: /linting/strict-import-export-lints
 description: "Lint rules that enforce stricter ES module import and export usage, requiring the experimental.strict_es6_import_export option."
 ---
 
-These lint rules enforce stricter usage of ES module `import` and `export` syntax. They all require the `experimental.strict_es6_import_export` option to be set to `true` in your `.flowconfig`.
+These lint rules enforce stricter usage of ES module `import` and `export` syntax. Set `experimental.strict_es6_import_export=true` under `[options]` **and** choose a severity for the rules you want. For example:
+
+```ini
+[options]
+experimental.strict_es6_import_export=true
+
+[lints]
+non-const-var-export=error
+this-in-exported-function=error
+```
+
+Setting a rule's severity with a [flowlint comment](./flowlint-comments.md) doesn't turn on the option. The examples below assume the option is on and the rule in each section is set to `error`.
 
 ### `default-import-access` {#toc-default-import-access}
 Triggers when you access the `default` export of a module indirectly, rather than importing it directly. This includes accessing the `default` property on an `import *` namespace object (via member access or destructuring), and using `import { default as ... }` syntax.
@@ -185,13 +196,9 @@ export function greet() {
 }
 ```
 
-Using `this` in exported function expressions and arrow functions:
+Using `this` in an exported function expression:
 ```js
 export const greet = function() {
-  return this.name; // Error
-};
-
-export const greetArrow = () => {
   return this.name; // Error
 };
 ```
@@ -212,19 +219,24 @@ export default function() {
 }
 ```
 
-To fix the error, add a `this` parameter annotation to the function to explicitly declare the expected `this` type:
-```js
-export function greet(this: {name: string}) {
-  return this.name; // Ok
+An arrow function captures `this` from its enclosing scope. If you need the caller's receiver, use a regular function with an explicit [`this` parameter](../types/functions.md#this-parameter):
+
+```js flow-check
+// flowlint this-in-exported-function:error
+export const getReceiver = (): unknown => this; // ERROR
+
+export function greet(this: {name: string}): string {
+  return this.name; // OK
 }
 ```
 
 Note that `this` in nested function declarations, function expressions, or class bodies within an exported function does not trigger this lint, since those have their own `this` binding:
-```js
-export function outer() {
+```js flow-check
+// flowlint this-in-exported-function:error
+export function outer(): void {
   // `this` inside a nested function does not trigger the lint
-  function inner() {
-    this; // Ok (not flagged by this lint)
+  function inner(this: {name: string}): string {
+    return this.name; // OK
   }
 
   // `this` inside a class body does not trigger the lint

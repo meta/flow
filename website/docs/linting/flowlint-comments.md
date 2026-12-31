@@ -18,64 +18,62 @@ applies those settings for the rest of the source file until overridden. This ha
 three primary purposes: applying settings over a block, applying settings over a file,
 and applying settings over part of a line.
 
-**settings over a block of code:**
-A pair of `flowlint` comments can be used to apply a certain setting over a block of code.
-For example, if you have `unused-promise=error` configured, you can disable it for two calls and then re-enable it:
-```js
-// flowlint unused-promise:off
-fireAndForget();
-alsoFireAndForget();
+**Settings over a block of code:**
+Use a pair of `flowlint` comments to turn a rule off temporarily and then restore it. For example, the two calls between these comments are exempt from `unused-promise`:
+
+```js flow-check
 // flowlint unused-promise:error
+declare function logEvent(): Promise<void>;
+
+// flowlint unused-promise:off
+logEvent(); // OK
+logEvent(); // OK
+// flowlint unused-promise:error
+logEvent(); // ERROR: the rule applies again
 ```
 
-**settings over a file:**
-A `flowlint` comment doesn't have to have a matching comment to form a block.
-An unmatched comment simply applies its settings to the rest of the file. You
-could use this, for example, to suppress all sketchy-null-check lints in a particular file:
-```js
-// flowlint sketchy-null:off
-...
-```
+**Settings over a file:**
+A `flowlint` comment at the top of a file sets the severity for the whole file unless another comment overrides it:
 
-**settings over part of a line:**
-The settings applied by `flowlint` start and end right at the comment itself. This
-means that you can do things like
-```js
-function foo(a: ?boolean, b: ?boolean) {
-  if (/* flowlint sketchy-null-bool:off */a/* flowlint sketchy-null-bool:warn */ && b) {
-    ...
-  } else {
-    ...
-  }
+```js flow-check
+// flowlint sketchy-null:error
+function enabled(flag: ?boolean): boolean {
+  if (flag) return true; // ERROR: false and null both skip this branch
+  return false;
 }
 ```
-if you want control at an even finer level than you get from the line-based comments.
+
+**Settings over part of a line:**
+A `flowlint` setting takes effect at the comment itself. Here the first check is exempt but the second one isn't:
+
+```js flow-check
+// flowlint sketchy-null-bool:error
+function both(a: ?boolean, b: ?boolean) {
+  if (/* flowlint sketchy-null-bool:off */ a /* flowlint sketchy-null-bool:error */ && b) {} // ERROR: b
+}
+```
 
 ### flowlint-line {#toc-flowlint-line}
-A `flowlint-line` comment works similarly to a `flowlint` comment, except it only
-applies its settings to the current line instead of applying them for the rest of the file.
-The primary use for `flowlint-line` comments is to suppress a lint on a particular line:
-```js
-function foo(x: ?boolean) {
-  if (x) { // flowlint-line sketchy-null-bool:off
-    ...
-  } else {
-    ...
-  }
+A `flowlint-line` comment changes the severity only on the line containing the comment:
+
+```js flow-check
+// flowlint sketchy-null-bool:error
+function check(a: ?boolean, b: ?boolean) {
+  if (a) {} // flowlint-line sketchy-null-bool:off
+  if (b) {} // ERROR
 }
 ```
 
-
 ### flowlint-next-line {#toc-flowlint-next-line}
-`flowlint-next-line` works the same as `flowlint-line`, except it applies its settings to the next line instead of the current line:
-```js
-function foo(x: ?boolean) {
+`flowlint-next-line` changes the severity only on the line immediately after the comment:
+
+```js flow-check
+// flowlint sketchy-null-bool:error
+function check(a: ?boolean, b: ?boolean, c: ?boolean) {
+  if (a) {} // ERROR
   // flowlint-next-line sketchy-null-bool:off
-  if (x) {
-    ...
-  } else {
-    ...
-  }
+  if (b) {} // OK
+  if (c) {} // ERROR
 }
 ```
 

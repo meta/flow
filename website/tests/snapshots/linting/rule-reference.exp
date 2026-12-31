@@ -53,6 +53,24 @@ References:
 Found 1 error
 
 === block 4 ===
+Error --------------------------------------------------------------------- -:6:13
+
+Avoid using `&&` to check the value of `number` [1]. Consider handling falsy values (0 and NaN) by using a conditional
+to choose an explicit default instead. [sketchy-number-and]
+
+   -:6:13
+   6| const bad = count && <span>{count} comments</span>; // ERROR
+                  ^^^^^
+
+References:
+   -:5:22
+   5| declare const count: number;
+                           ^^^^^^ [1]
+
+
+Found 1 error
+
+=== block 5 ===
 Error --------------------------------------------------------------------- -:4:18
 
 Unclear type. Using `any` is not safe! [unclear-type]
@@ -63,7 +81,19 @@ Unclear type. Using `any` is not safe! [unclear-type]
 
 Found 1 error
 
-=== block 5 ===
+=== block 6 ===
+Error ---------------------------------------------------------------------- -:6:3
+
+Class property not definitely initialized in the constructor. Can you add an assignment to the property declaration?
+[uninitialized-instance-property]
+
+   6|   port: number; // ERROR: not assigned when port is undefined
+        ^^^^
+
+
+Found 1 error
+
+=== block 7 ===
 Error ---------------------------------------------------------------------- -:6:1
 
 This use of `invariant` is unnecessary because `Array<string>` [1] is always truthy. [unnecessary-assertion]
@@ -80,7 +110,7 @@ References:
 
 Found 1 error
 
-=== block 6 ===
+=== block 8 ===
 Error ---------------------------------------------------------------------- -:8:1
 
 This use of optional chaining (`?.`) is unnecessary because `foo` [1] cannot be nullish or because an earlier `?.` will
@@ -98,7 +128,7 @@ References:
 
 Found 1 error
 
-=== block 7 ===
+=== block 9 ===
 Error --------------------------------------------------------------------- -:10:1
 
 This use of optional chaining (`?.`) is unnecessary because `foo?.bar` [1] cannot be nullish or because an earlier `?.`
@@ -116,7 +146,7 @@ References:
 
 Found 1 error
 
-=== block 8 ===
+=== block 10 ===
 Error ---------------------------------------------------------------------- -:5:3
 
 Getters and setters can have side effects and are unsafe. [unsafe-getters-setters]
@@ -134,7 +164,7 @@ Getters and setters can have side effects and are unsafe. [unsafe-getters-setter
 
 Found 2 errors
 
-=== block 9 ===
+=== block 11 ===
 Error ---------------------------------------------------------------------- -:7:3
 
 `Promise` in async scope is unused. Did you mean to `await` it? [unused-promise]
@@ -147,8 +177,24 @@ Error --------------------------------------------------------------------- -:12
 `Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
 .finally. [unused-promise]
 
-   12|   foo(); // error
+   12|   foo(); // ERROR
          ^^^^^^
 
+Error --------------------------------------------------------------------- -:13:3
 
-Found 2 errors
+`Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
+.finally. [unused-promise]
+
+   13|   run && foo(); // ERROR: the promise is discarded when run is true
+         ^^^^^^^^^^^^^
+
+Error --------------------------------------------------------------------- -:14:3
+
+`Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
+.finally. [unused-promise]
+
+   14|   foo().then(() => {}); // ERROR: no rejection handler
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Found 4 errors
