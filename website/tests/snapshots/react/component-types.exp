@@ -5,7 +5,45 @@ No errors!
 No errors!
 
 === block 3 ===
-No errors!
+Error --------------------------------------------------------------------- -:17:37
+
+Cannot call `n.toUpperCase` because property `toUpperCase` is missing in `Number` [1]. [prop-missing]
+
+   -:17:37
+   17| <Field value={1} onChange={n => { n.toUpperCase(); }} />; // ERROR
+                                           ^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
+                 ^^^^^^ [1]
+
+Error ---------------------------------------------------------------------- -:18:2
+
+Cannot create `Field` element because property `onChange` is missing in `{value: 1}` [1] but exists in
+`{onChange(this: Props, value: number): void, readonly value: number, ...}` [2]. [incompatible-type]
+
+   -:18:2
+   18| <Field value={1} />; // ERROR: missing onChange
+        ^^^^^
+
+References:
+   -:18:1
+   18| <Field value={1} />; // ERROR: missing onChange
+       ^^^^^^^^^^^^^^^^^^^ [1]
+   -:7:11
+    7| interface Props extends Base {
+                 ^^^^^ [2]
+
+Error ---------------------------------------------------------------------- -:21:7
+
+Cannot assign `2` to `props.value` because property `value` is not writable. [cannot-write]
+
+   21| props.value = 2; // ERROR: read-only
+             ^^^^^
+
+
+Found 3 errors
 
 === block 4 ===
 No errors!
@@ -14,4 +52,7 @@ No errors!
 No errors!
 
 === block 6 ===
+No errors!
+
+=== block 7 ===
 No errors!

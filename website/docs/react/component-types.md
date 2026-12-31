@@ -31,7 +31,35 @@ type StarProps = {color: string, size: number};
 type BlueStarType = component(specificProp: string, ...StarProps);
 ```
 
-Like Component Syntax, you can also declare an inline ref prop (but not in your rest parameter):
+The rest parameter can also use an [interface](../types/interfaces.md). JSX callers must supply inherited methods as well as required fields. Flow infers the callback parameter from the method signature and makes the component's props read-only:
+
+```js flow-check
+import * as React from 'react';
+
+interface Base {
+  onChange(value: number): void;
+}
+interface Props extends Base {
+  value: number;
+}
+
+component Input(...props: Props) {
+  return props.value;
+}
+
+const Field: component(...Props) = Input;
+<Field value={1} onChange={n => { n.toFixed(); }} />; // OK: n is a number
+<Field value={1} onChange={n => { n.toUpperCase(); }} />; // ERROR
+<Field value={1} />; // ERROR: missing onChange
+
+declare const props: React.ComponentProps<typeof Input>;
+props.value = 2; // ERROR: read-only
+```
+
+A component type can include `ref` in its [rest props](./component-syntax.md#ref-parameters) or declare it explicitly. In a component implementation, forwarding `ref` through rest props requires React 19. When targeting React 18, declare `ref` explicitly on the component so the transform can generate a `React.forwardRef` wrapper.
+
+Here's a component type with an explicit `ref` prop:
+
 ```js flow-check
 import * as React from 'react';
 import {useRef} from 'react';

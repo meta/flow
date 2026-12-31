@@ -66,16 +66,23 @@ export const useGKOnlineStatus: hook (x: boolean) => boolean =
 ```
 
 ## Enforcing the Rules of React with Hook Syntax
-With hook syntax, we can now unambiguously distinguish syntactically between hooks and
-non-hooks. Flow will use this information to enforce a number of the rules of hooks and
-[Rules of React](https://react.dev/reference/rules) generally.
+
+Define hooks at the top level, not inside another hook or component. You can call one hook from another, but nesting the declarations is an error even if the call is unconditional:
+
+```js flow-check
+hook useValue(): number {
+  return 1;
+}
+
+hook useOuter(): number {
+  hook useInner(): number { return 1; } // ERROR: nested hook declaration
+  return useValue(); // OK: calls a top-level hook
+}
+```
 
 ### Preventing Unsafe Mutation
-According to the [Rules of React](https://react.dev/reference/rules), refs aren’t allowed
-to be read from or written to while a component is rendering, and the return value of
-other hooks (especially `useState`) cannot be safely mutated directly at all. By making
-Flow aware of hooks as a first-class concept, we can now detect these issues in many cases
-and raise errors early, rather than depending on testing to uncover them.
+
+Don't read or write refs during render, or mutate the state returned by `useState`. Flow checks both of these [Rules of React](https://react.dev/reference/rules):
 
 ```js flow-check
 import {useState, useEffect, useRef} from 'react';
@@ -94,9 +101,23 @@ component MyComponent() {
   );
 }
 ```
-Flow currently prevents component props from being modified within the component.
-Hook syntax allows us to extend this checking to hooks, and will let us detect and
-raise errors when illegal mutations occur within hook declarations.
+
+Flow makes a narrow exception for initialization. You can check whether `current` is `null` and set it in that branch. This doesn't make it safe to read the ref later in the same render. Read it in an [event handler](./refs.md#toc-reading-ref-current) or effect instead.
+
+```js flow-check
+import * as React from 'react';
+
+component Counter() {
+  const count = React.useRef<number>(null);
+  if (count.current === null) {
+    count.current = 0; // OK: initialize the ref
+  }
+  const value = count.current; // ERROR: reading during render
+  return null;
+}
+```
+
+Like component props, hook arguments are read-only:
 
 ```js flow-check
 hook useIllegalMutation(values: Array<number>) {
@@ -148,9 +169,7 @@ component Mapper(args: Array<number>) {
 }
 ```
 
-In addition, Flow enforces that callees with hook-like names inside hooks and components
-are indeed hooks. We also ensure that callees inside of regular function definitions
-are never hooks.
+Call hooks from components or other hooks, and keep the `use` prefix when you rename a hook:
 
 ```js flow-check
 hook useHook() { return null }
@@ -164,6 +183,19 @@ component Component() {
   renamedHook(); // Error: cannot call a hook whose name does not begin with `use`
 
   return null;
+}
+```
+
+By default, Flow also accepts calls to local functions named like hooks, such as `function useLegacy()`. The examples on this site use `experimental.component_syntax.hook_compatibility=false`, which turns off this compatibility behavior. Declaring the hook with `hook` works in both modes:
+
+```js flow-check
+function useLegacy(): number { return 1; }
+hook useCount(): number { return 1; }
+
+component Counter() {
+  const previous = useLegacy(); // ERROR with compatibility off: not declared with hook
+  const count = useCount(); // OK in both modes
+  return count;
 }
 ```
 

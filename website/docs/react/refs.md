@@ -81,11 +81,11 @@ component Form() {
 }
 ```
 
-You write the `ref` parameter the same way regardless of the React version you target; behind the scenes Component Syntax compiles it to a [`React.forwardRef`](https://react.dev/reference/react/forwardRef) call (React 18) or a plain `ref` prop (React 19). The ref must be a direct parameter, not nested in a rest parameter. See [Ref Parameters](./component-syntax.md#ref-parameters) for the full explanation.
+In React 19, you can also forward `ref` in a rest parameter. When targeting React 18, declare `ref` explicitly so the transform can generate a [`React.forwardRef`](https://react.dev/reference/react/forwardRef) call. See [Ref Parameters](./component-syntax.md#ref-parameters) for an example.
 
 ## Callback refs {#toc-callback-refs}
 
-Instead of a ref object, you can pass a function as a ref. React calls it with the element instance when it mounts, and with `null` when it unmounts, so the parameter type is `T | null`:
+Instead of a ref object, you can pass a function. React calls it with the element instance when it attaches the ref. In React 19, the callback can return a cleanup function that React calls when it detaches the ref. Without a cleanup function, React calls the callback with `null` on detach, so the parameter type is `T | null`:
 
 ```js flow-check
 import * as React from 'react';
@@ -101,7 +101,17 @@ component MyComponent() {
 }
 ```
 
-A `ref` parameter typed [`React.RefSetter<T>`](./types.md#toc-react-refsetter) accepts both a ref object and a callback ref, so a component written with the pattern above works with either.
+If you only want to save the instance, use a block body. An arrow function with an expression body returns the result of the assignment, which is not a cleanup function:
+
+```js flow-check
+import * as React from 'react';
+
+let current: HTMLInputElement | null = null;
+<input ref={node => { current = node; }} />; // OK
+<input ref={node => (current = node)} />; // ERROR: returns the assigned value
+```
+
+A `ref` parameter typed [`React.RefSetter<T>`](./types.md#toc-react-refsetter) accepts both a ref object and a callback ref.
 
 ## Deriving ref types {#toc-deriving-ref-types}
 

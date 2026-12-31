@@ -215,7 +215,22 @@ component ComponentWithARef(ref: React.RefSetter<HTMLElement>) {
 }
 ```
 
-Behind the scenes, Component Syntax generates the right code for your target React version: when targeting React 18 it wraps the component in the required [`React.forwardRef`](https://react.dev/reference/react/forwardRef) call, and when targeting React 19 it passes `ref` through as an ordinary prop (React 19 no longer needs `forwardRef`). You declare the `ref` parameter the same way regardless of target. The one restriction for refs is that they must be defined as an inline parameter; refs within rest params are not supported, because Component Syntax needs to statically determine the ref from the component definition.
+When targeting React 18, declare `ref` explicitly as above so the Component Syntax transform can wrap the component in [`React.forwardRef`](https://react.dev/reference/react/forwardRef). React 19 passes `ref` as an ordinary prop, so you can also forward it with the rest of the props. Flow checks its type either way:
+
+```js flow-check
+import * as React from 'react';
+
+type Props = {ref?: React.RefSetter<HTMLInputElement>};
+
+component Input(...props: Props) {
+  return <input {...props} />;
+}
+
+const Field: component(...Props) = Input;
+<Field />; // OK: the ref is optional
+<Field ref={(node: HTMLInputElement | null) => { node?.focus(); }} />; // OK
+<Field ref={42} />; // ERROR: not an input ref
+```
 
 See [Refs](./refs.md) for more on typing refs, including the `useRef` hook, `React.RefObject`, `React.RefSetter`, callback refs, and reading `ref.current`.
 
@@ -260,10 +275,11 @@ const elem = Greeting({}); // ERROR [react-rule-call-component]: use <Greeting /
 
 ## `import typeof` with Generic Components {#toc-import-typeof-generics}
 
-When you use [`import typeof`](../types/typeof.md) on a generic component's default export, the imported type alias exposes the generic as a required type argument. This means you cannot use the imported type without supplying the argument explicitly:
+[`import typeof`](../types/modules.md#toc-importing-and-exporting-values) preserves a component's type parameters. You can import the type of a generic default export without choosing a type argument:
 
-```js
-// GenericComp.js
+**`GenericComp.js`**
+
+```js flow-check
 import * as React from 'react';
 
 component MyComp<T>(data: T, render: (item: T) => React.Node) {
@@ -271,20 +287,22 @@ component MyComp<T>(data: T, render: (item: T) => React.Node) {
 }
 
 export default MyComp;
-
-// Consumer.js
-import typeof MyComp from './GenericComp';
-
-type CompType = MyComp; // Error: missing 1 type argument
 ```
 
-To sidestep the eager-instantiation error at declaration time, use a namespace `import typeof` and index into it. Note that this collapses the polymorphism — the resulting type is treated as a concrete (non-polymorphic) component type, so you still cannot instantiate it with a type argument like `CompType<number>`:
+**`Consumer.js`**
 
 ```js
-import typeof * as GenericCompModule from './GenericComp';
+import typeof MyComp from './GenericComp';
 
-type CompType = GenericCompModule['default']; // Declaration works, but CompType is no longer polymorphic
+type CompType = MyComp; // OK: still generic
+declare const Example: CompType;
+
+<Example<number> data={1} render={x => x} />; // OK
+<Example<string> data="a" render={x => x} />; // OK
+<Example<number> data="x" render={x => x} />; // ERROR: data must be a number
 ```
+
+Here `CompType` names the whole generic component type. The type argument goes on the JSX element. To fix the type argument when you define the alias instead, write `type NumberComp = MyComp<number>`.
 
 ## Availability {#toc-enable-component-syntax}
 

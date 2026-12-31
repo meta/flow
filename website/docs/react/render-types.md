@@ -72,6 +72,17 @@ component Layout(header: renders Header) {
 <Layout header={<Footer />} />; // Error: Footer does not render Header
 ```
 
+Flow also supports `renders 'svg'` for components such as icons. This is a special case: you can't use arbitrary HTML tag names after `renders`.
+
+```js flow-check
+import * as React from 'react';
+
+type Icon = renders 'svg'; // OK
+const icon: Icon = <svg />; // OK
+const label: Icon = <span />; // ERROR: does not render an svg
+type Box = renders 'div'; // ERROR: invalid render type
+```
+
 ## Integrating with a design system
 
 Render types are designed to make integrating with a design system simple. If a prop in the design system component expects a render type, you can copy/paste that type onto your component to integrate with the design system:
@@ -131,7 +142,19 @@ component ProductFooter(hasFooter?: boolean) renders? DesignSystemCardFooter {
 
 ## Rendering Lists
 
-You may want to describe a component that can take any amount of children that render a specific element as props. You can use a specialized render type variant `renders*` to achieve this:
+Use `renders* Item` for any number of items, including nested arrays. Like `renders? Item`, it accepts `null`, `undefined`, and `false`, but not `true`. Put the `*` on `renders` rather than wrapping `Item` in `Array`:
+
+```js flow-check
+import * as React from 'react';
+
+component Item() { return <li />; }
+
+const list: renders* Item = [null, [false, <Item />]]; // OK
+const invalid: renders* Item = true; // ERROR
+type Items = renders Array<Item>; // ERROR: use renders* Item
+```
+
+For example, a menu can take a single item, several items, or an array mixed with other children:
 
 ```js flow-check
 import * as React from 'react';

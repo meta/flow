@@ -190,12 +190,31 @@ const intrinsic: React.ElementType = 'div'; // OK: a JSX intrinsic
 const custom: React.ElementType = Button; // OK: a component
 ```
 
-### `React.Key` {#toc-react-key}
-
-The type of the `key` prop on React elements, a union of strings and numbers:
+`React.ElementType` includes strings, but when you use a string as a JSX tag, Flow looks up its props in `React.JSX.IntrinsicElements`. Keep the tag's [literal type](../types/literals.md) so Flow knows which props to check:
 
 ```js flow-check
-type Key = string | number;
+import * as React from 'react';
+
+const Tag = 'button' as const;
+<Tag type="submit" />; // OK
+<Tag type="invalid" />; // ERROR: not a button type
+
+declare const Dynamic: string;
+<Dynamic />; // ERROR: not every string is a known tag
+```
+
+### `React.Key` {#toc-react-key}
+
+`React.Key` is `string | number | bigint`. The JSX `key` attribute also accepts `null` and `undefined`, even though neither is a `React.Key`:
+
+```js flow-check
+import * as React from 'react';
+
+const id: React.Key = 42n; // OK
+<div key={id} />; // OK
+const noKey: React.Key = null; // ERROR
+<div key={null} />; // OK
+<div key={true} />; // ERROR
 ```
 
 You rarely need to write `React.Key` yourself: `key` is a special prop handled by React, passed directly on elements (`<Row key={id} />`), and it appears mostly in React's own type definitions.
@@ -221,9 +240,7 @@ See [Refs](./refs.md#toc-refs-in-functional-components) for how it is used with 
 
 ### `React.RefSetter<T>` {#toc-react-refsetter}
 
-The general type of the [ref prop on React elements][], and the type you give a component's `ref` parameter (for example `component Foo(ref: React.RefSetter<T>)`). A `React.RefSetter<T>` accepts both a ref object with `T | null` stored in the `current` property and a ref function (callback ref) accepting `T`.
-
-[ref prop on React elements]: https://react.dev/learn/manipulating-the-dom-with-refs
+Use `React.RefSetter<T>` for the [ref prop on a React element](https://react.dev/learn/manipulating-the-dom-with-refs), where `T` is the instance type. You can pass a ref object with a writable `current` property of type `T | null`, a callback that takes `T | null`, or either of the values `null` and `undefined`.
 
 Give it to a component's `ref` parameter:
 
@@ -235,24 +252,23 @@ component TextInput(ref: React.RefSetter<HTMLInputElement>) {
 }
 ```
 
-The ref function will take one and only argument which will be the element
-instance which is retrieved using
-[`React.ElementRef<typeof Component>`](#toc-react-elementref) or null since
-[React will pass null into a ref function when unmounting][].
-
-[React will pass null into a ref function when unmounting]: https://react.dev/learn/manipulating-the-dom-with-refs#how-to-manage-a-list-of-refs-using-a-ref-callback
-
-The definition for `React.RefSetter<T>` is roughly:
+A [callback ref](./refs.md#toc-callback-refs) must return either `void` or a cleanup function. React 19 calls the cleanup function when it detaches the ref:
 
 ```js flow-check
-type RefSetter<in T> =
-  | { writeonly current: T | null, ... }
-  | ((instance: T | null) => unknown)
-  | null
-  | undefined;
+import * as React from 'react';
+
+const inputs = new Set<HTMLInputElement>();
+const trackInput: React.RefSetter<HTMLInputElement> = node => {
+  if (node === null) return;
+  inputs.add(node);
+  return () => { inputs.delete(node); };
+};
+
+<input ref={trackInput} />; // OK
+<input ref={node => 42} />; // ERROR: a number is not a cleanup function
 ```
 
-Here `in` and `writeonly` are [contravariance](../lang/variance.md#toc-contravariance) annotations, which are rarely seen in everyday code.
+`React.RefSetter<T>` is [contravariant](../lang/variance.md#toc-contravariance) in `T`: a ref that can receive any `HTMLElement` can receive an `HTMLInputElement`.
 
 See [Accepting a ref with `React.RefSetter`](./refs.md#toc-accepting-a-ref) for how to accept a ref in a component.
 
@@ -358,7 +374,15 @@ component MyComponent(foo: number = 42) {
 ({}) as React.ComponentProps<typeof MyComponent>; // OK
 ```
 
-For JSX intrinsics, pass the tag name, such as `React.ComponentProps<'div'>`.
+For a JSX intrinsic, pass the tag name. `React.ComponentProps<'input'>` gives you the same props as looking up `'input'` directly in `React.JSX.IntrinsicElements`:
+
+```js flow-check
+import * as React from 'react';
+
+const props: React.JSX.IntrinsicElements['input'] = {disabled: true}; // OK
+const valid: React.ComponentProps<'input'> = props; // OK
+const invalid: React.ComponentProps<'input'> = {disabled: 'yes'}; // ERROR
+```
 
 ## Deprecated types {#toc-deprecated-types}
 

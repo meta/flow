@@ -11,6 +11,17 @@ No errors!
 No errors!
 
 === block 5 ===
+Error --------------------------------------------------------------------------- -:7:3
+
+Hooks may not be nested directly within other components or hooks. [nested-hook]
+
+   7|   hook useInner(): number { return 1; } // ERROR: nested hook declaration
+        ^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Found 1 error
+
+=== block 6 ===
 Error --------------------------------------------------------------------------- -:9:9
 
 Cannot assign `42` to `state.val` because property `val` is not writable. [react-rule-hook-mutation]
@@ -42,7 +53,19 @@ Cannot read `current` from `ref` [1] because `ref` values may not be read during
 
 Found 2 errors
 
-=== block 6 ===
+=== block 7 ===
+Error -------------------------------------------------------------------------- -:9:17
+
+Cannot read `current` from `count` [1] because `ref` values may not be read during render.
+(https://react.dev/reference/react/useRef). [react-rule-unsafe-ref]
+
+   9|   const value = count.current; // ERROR: reading during render
+                      ^^^^^ [1]
+
+
+Found 1 error
+
+=== block 8 ===
 Error --------------------------------------------------------------------------- -:3:3
 
 Cannot assign `42` to `values[0]` because read-only arrays cannot be written to. [react-rule-unsafe-mutation]
@@ -63,7 +86,7 @@ References:
 
 Found 1 error
 
-=== block 7 ===
+=== block 9 ===
 Error -------------------------------------------------------------------------- -:8:26
 
 Cannot call hook [1] because React hooks cannot be called in conditional contexts.
@@ -81,7 +104,7 @@ References:
 
 Found 1 error
 
-=== block 8 ===
+=== block 10 ===
 Error ------------------------------------------------------------------------- -:11:25
 
 Cannot call `args.map` because in the first argument: `hook (x: number) => number` [1] is a React hook but
@@ -110,7 +133,7 @@ References:
 
 Found 1 error
 
-=== block 9 ===
+=== block 11 ===
 Error -------------------------------------------------------------------------- -:5:13
 
 Cannot call hook [1] because React hooks can only be called within components or hooks. This hook is definitely not
@@ -142,3 +165,21 @@ References:
 
 
 Found 2 errors
+
+=== block 12 ===
+Error -------------------------------------------------------------------------- -:6:20
+
+Cannot call function because callee [1] has a name that indicates it is a React hook (starting with `use`) but it is not
+defined with hook syntax. (https://react.dev/reference/rules/rules-of-hooks) [react-rule-hook-non-hook-syntax]
+
+   -:6:20
+   6|   const previous = useLegacy(); // ERROR with compatibility off: not declared with hook
+                         ^^^^^^^^^^^
+
+References:
+   -:6:20
+   6|   const previous = useLegacy(); // ERROR with compatibility off: not declared with hook
+                         ^^^^^^^^^ [1]
+
+
+Found 1 error

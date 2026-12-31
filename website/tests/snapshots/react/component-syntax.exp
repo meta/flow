@@ -32,6 +32,28 @@ No errors!
 No errors!
 
 === block 12 ===
+Error -------------------------------------------------------------------- -:13:13
+
+Cannot create `Field` element because in property `ref`: [incompatible-type]
+ - Either `42` [1] is incompatible with `{writeonly current: HTMLInputElement | null, ...}` [2].
+ - Or `42` [1] is incompatible with `(instance: HTMLInputElement | null) => void | (() => void)` [3].
+
+   -:13:13
+    13| <Field ref={42} />; // ERROR: not an input ref
+                    ^^ [1]
+
+References:
+   <BUILTINS>/react.js:147:7
+   147|     | { writeonly current: T | null, ... }
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:148:8
+   148|     | ((instance: T | null) => void | (() => void))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Found 1 error
+
+=== block 13 ===
 Error --------------------------------------------------------------------- -:5:10
 
 Cannot return `new Object()` because: [incompatible-type]
@@ -110,3 +132,6 @@ References:
 
 
 Found 5 errors
+
+=== block 14 ===
+No errors!

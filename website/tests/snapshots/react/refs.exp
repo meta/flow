@@ -26,3 +26,31 @@ No errors!
 
 === block 5 ===
 No errors!
+
+=== block 6 ===
+Error --------------------------------------------------------------------------------- -:6:13
+
+Cannot create `input` element because in property `ref`: [incompatible-type]
+ - Either in the return value: `HTMLInputElement` [1] is incompatible with `() => void` [2].
+ - Or in the return value: `HTMLInputElement` [1] is incompatible with `void` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   -:6:13
+     6| <input ref={node => (current = node)} />; // ERROR: returns the assigned value
+                    ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.global.d.ts:83:11
+    83| interface HTMLInputElement extends HTMLElement {}
+                  ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:148:40
+   148|     | ((instance: T | null) => void | (() => void))
+                                               ^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:148:32
+   148|     | ((instance: T | null) => void | (() => void))
+                                       ^^^^ [3]
+
+
+Found 1 error

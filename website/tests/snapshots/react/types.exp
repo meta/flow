@@ -53,10 +53,97 @@ No errors!
 No errors!
 
 === block 13 ===
-No errors!
+Error -------------------------------------------------------------------------------- -:6:11
+
+Cannot create `Tag` element because in property `type`: `"invalid"` [1] is incompatible with
+`"submit" | "reset" | "button" | undefined` [2]. [incompatible-type]
+
+   -:6:11
+      6| <Tag type="invalid" />; // ERROR: not a button type
+                   ^^^^^^^^^ [1]
+
+References:
+   <BUILTINS>/react-dom.d.ts:1075:16
+   1075|         type?: "submit" | "reset" | "button" | undefined;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+Error --------------------------------------------------------------------------------- -:9:2
+
+Cannot create `Dynamic` element because `{}` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   -:9:2
+   9| <Dynamic />; // ERROR: not every string is a known tag
+       ^^^^^^^ [2]
+
+References:
+   -:9:1
+   9| <Dynamic />; // ERROR: not every string is a known tag
+      ^^^^^^^^^^^ [1]
+
+Error --------------------------------------------------------------------------------- -:9:2
+
+Cannot create `string` element because an index signature declaring the expected key / value type is missing in
+`React.JSXIntrinsicElements` [1]. [prop-missing]
+
+   -:9:2
+      9| <Dynamic />; // ERROR: not every string is a known tag
+          ^^^^^^^
+
+References:
+   <BUILTINS>/react-dom.d.ts:2131:19
+   2131|         interface IntrinsicElements {
+                           ^^^^^^^^^^^^^^^^^ [1]
+
+
+Found 3 errors
 
 === block 14 ===
-No errors!
+Error -------------------------------------------------------------------------------- -:6:26
+
+Cannot assign `null` to `noKey` because: [incompatible-type]
+ - Either `null` [1] is incompatible with `string` [2].
+ - Or `null` [1] is incompatible with `number` [3].
+ - Or `null` [1] is incompatible with `bigint` [4].
+
+   -:6:26
+    6| const noKey: React.Key = null; // ERROR
+                                ^^^^ [1]
+
+References:
+   <BUILTINS>/react.js:78:28
+   78|   declare type React$Key = string | number | bigint;
+                                  ^^^^^^ [2]
+   <BUILTINS>/react.js:78:37
+   78|   declare type React$Key = string | number | bigint;
+                                           ^^^^^^ [3]
+   <BUILTINS>/react.js:78:46
+   78|   declare type React$Key = string | number | bigint;
+                                                    ^^^^^^ [4]
+
+Error -------------------------------------------------------------------------------- -:8:11
+
+Cannot create `div` element because in property `key`: [incompatible-type]
+ - Either `true` [1] is incompatible with `string` [2].
+ - Or `true` [1] is incompatible with `number` [3].
+ - Or `true` [1] is incompatible with `bigint` [4].
+
+   -:8:11
+    8| <div key={true} />; // ERROR
+                 ^^^^ [1]
+
+References:
+   <BUILTINS>/react.js:78:28
+   78|   declare type React$Key = string | number | bigint;
+                                  ^^^^^^ [2]
+   <BUILTINS>/react.js:78:37
+   78|   declare type React$Key = string | number | bigint;
+                                           ^^^^^^ [3]
+   <BUILTINS>/react.js:78:46
+   78|   declare type React$Key = string | number | bigint;
+                                                    ^^^^^^ [4]
+
+
+Found 2 errors
 
 === block 15 ===
 No errors!
@@ -65,7 +152,32 @@ No errors!
 No errors!
 
 === block 17 ===
-No errors!
+Error ------------------------------------------------------------------------------- -:12:13
+
+Cannot create `input` element because in property `ref`: [incompatible-type]
+ - Either in the return value: `42` [1] is incompatible with `() => void` [2].
+ - Or in the return value: `42` [1] is incompatible with `void` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   -:12:13
+    12| <input ref={node => 42} />; // ERROR: a number is not a cleanup function
+                    ^^^^^^^^^^
+
+References:
+   -:12:21
+    12| <input ref={node => 42} />; // ERROR: a number is not a cleanup function
+                            ^^ [1]
+   <BUILTINS>/react.js:148:40
+   148|     | ((instance: T | null) => void | (() => void))
+                                               ^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:148:32
+   148|     | ((instance: T | null) => void | (() => void))
+                                       ^^^^ [3]
+
+
+Found 1 error
 
 === block 18 ===
 No errors!
@@ -75,3 +187,31 @@ No errors!
 
 === block 20 ===
 No errors!
+
+=== block 21 ===
+No errors!
+
+=== block 22 ===
+Error -------------------------------------------------------------------------------- -:6:59
+
+Cannot assign object literal to `invalid` because in property `disabled`: [incompatible-type]
+ - Either `"yes"` [1] is incompatible with `boolean` [2].
+ - Or `"yes"` [1] is incompatible with `undefined` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   -:6:59
+      6| const invalid: React.ComponentProps<'input'> = {disabled: 'yes'}; // ERROR
+                                                                   ^^^^^ [1]
+
+References:
+   <BUILTINS>/react-dom.d.ts:1291:20
+   1291|         disabled?: boolean | undefined;
+                            ^^^^^^^ [2]
+   <BUILTINS>/react-dom.d.ts:1291:30
+   1291|         disabled?: boolean | undefined;
+                                      ^^^^^^^^^ [3]
+
+
+Found 1 error
