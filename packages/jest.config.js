@@ -35,6 +35,7 @@ module.exports = {
   // Limit test discovery to packages owned by this workspace.
   roots: [
     '<rootDir>/babel-plugin-syntax-flow-parser',
+    '<rootDir>/eslint-plugin-fb-flow',
     '<rootDir>/flow-api-translator',
     '<rootDir>/flow-eslint',
     '<rootDir>/flow-estree',

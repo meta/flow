@@ -2,7 +2,7 @@
   "name": "eslint-plugin-fb-flow",
   "version": "0.0.5",
   "license": "MIT",
-  "description": "This is a set of ESLint rules created and published by the Flow team. They are in addition to (not a replacement for) the rules of `eslint-plugin-flowtype` created and published by the open-source community.",
+  "description": "First-party ESLint plugin for Flow maintained by the Flow team.",
   "keywords": [
     "eslint",
     "eslintplugin",
@@ -21,12 +21,12 @@
     "test": "jest"
   },
   "devDependencies": {
-    "eslint": "^7.30.0",
-    "flow-eslint": "^0.335.0",
-    "jest": "^27.0.6"
+    "eslint": "^9.36.3",
+    "flow-eslint": "^0.354.0",
+    "jest": "^30.0.5"
   },
   "engines": {
-    "node": "12.x || 14.x || >= 16"
+    "node": ">=18"
   },
   "peerDependencies": {
     "eslint": ">=6"

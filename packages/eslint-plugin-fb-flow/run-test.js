@@ -11,23 +11,46 @@
 'use strict';
 
 const {RuleTester: ESLintTester} = require('eslint');
+const flowEslint = require('flow-eslint');
 const plugin = require('./index');
 
-ESLintTester.setDefaultConfig({
-  parser: require.resolve('flow-eslint'),
-  parserOptions: {
-    ecmaVersion: 6,
-    sourceType: 'module',
-  },
-});
+const ESLINT_MAJOR = Number(
+  require('eslint/package.json').version.split('.')[0],
+);
+
+function createTester() {
+  if (ESLINT_MAJOR >= 9) {
+    return new ESLintTester({
+      languageOptions: {
+        ecmaVersion: 2022,
+        sourceType: 'module',
+        parser: flowEslint,
+        parserOptions: {
+          flow: 'all',
+          useOxcParser: 'off',
+        },
+      },
+    });
+  }
+  return new ESLintTester({
+    parser: require.resolve('flow-eslint'),
+    parserOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      flow: 'all',
+      useOxcParser: 'off',
+    },
+  });
+}
 
 function runTest(ruleName, testConfig) {
-  const eslintTester = new ESLintTester();
   const rule = plugin.rules[ruleName];
   if (rule == null) {
     throw new Error(`Invalid rule name '${ruleName}'.`);
   }
-  eslintTester.run(ruleName, rule, testConfig);
+
+  const tester = createTester();
+  tester.run(ruleName, rule, testConfig);
 }
 
 module.exports = runTest;
