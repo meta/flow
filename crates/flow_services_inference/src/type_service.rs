@@ -1890,14 +1890,25 @@ fn module_augmentation_targets(
                     None => ModuleAugmentationTarget::Library(FlowSmolStr::from(
                         dependency.to_modulename().as_str(),
                     )),
-                    // A library file is not a module, and the builtins read the module's AST.
+                    // A global libdef is not a source module, though it (or another
+                    // libdef) may define an ambient `declare module "<name>"` in the
+                    // builtins.
                     Some(provider)
                         if files::is_lib_file(all_unordered_libs, &provider)
                             || transaction.get_dts_file_kind(&provider)
-                                == Some(DtsFileKind::GlobalLibdef)
-                            || !transaction
-                                .get_typed_parse(&provider)
-                                .is_some_and(|parse| parse.has_ast()) =>
+                                == Some(DtsFileKind::GlobalLibdef) =>
+                    {
+                        let lib_name = match dependency.to_modulename() {
+                            Modulename::Haste(info) => info.module_name().dupe(),
+                            Modulename::Filename(_) => source.name().dupe(),
+                        };
+                        ModuleAugmentationTarget::Library(lib_name)
+                    }
+                    // The builtins read the module's AST.
+                    Some(provider)
+                        if !transaction
+                            .get_typed_parse(&provider)
+                            .is_some_and(|parse| parse.has_ast()) =>
                     {
                         return None;
                     }

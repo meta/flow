@@ -327,6 +327,11 @@ fn unchecked_dependencies(
     ) -> Option<FileKey> {
         let file = transaction.get_provider(m)?;
         let _parse = transaction.get_typed_parse(&file)?;
+        if transaction.get_dts_file_kind(&file)
+            == Some(flow_parser::dts_file_kind::DtsFileKind::GlobalLibdef)
+        {
+            return None;
+        }
         match transaction.get_leader(&file) {
             None => Some(file),
             Some(_) => None,
@@ -384,8 +389,6 @@ fn unchecked_dependencies(
             }
             if let Some(m) = resolved
                 && let Some(dep) = unchecked_dependency(transaction, &m)
-                && transaction.get_dts_file_kind(&dep)
-                    != Some(flow_parser::dts_file_kind::DtsFileKind::GlobalLibdef)
             {
                 unchecked.insert(dep);
             }

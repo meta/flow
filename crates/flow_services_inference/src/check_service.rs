@@ -24,6 +24,7 @@ use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::flow_import_specifier::Userland;
 use flow_common::options::Options;
 use flow_common::reason;
+use flow_common_modulename::Modulename;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_heap::parse::TypedParse;
@@ -132,6 +133,14 @@ fn typed_builtin_module_opt(
     builtin_module_name: &Userland,
 ) -> Option<ModuleTypeThunk> {
     let (_reason, module) = cx.builtin_module_opt(builtin_module_name)?;
+    Some(Rc::new(move |_cx: &mut Context<'_>| Ok(module.dupe())))
+}
+
+fn typed_exact_builtin_module_opt(
+    cx: &mut Context<'_>,
+    builtin_module_name: &str,
+) -> Option<ModuleTypeThunk> {
+    let (_reason, module) = cx.exact_builtin_module_opt(builtin_module_name)?;
     Some(Rc::new(move |_cx: &mut Context<'_>| Ok(module.dupe())))
 }
 
@@ -278,15 +287,32 @@ pub fn mk_check_file(
                         &FlowImportSpecifier::userland(FlowSmolStr::from(modulename.as_str())),
                     )
                 }
-                // A global libdef (a `[libs]` file) resolves like any other file,
-                // but it is not a module: report a dedicated "not a module" error
-                // at the import site instead of merging it.
+                // A global libdef (a `[libs]` file or ambient `.d.ts`) is not a module
+                // itself, though a package's `types` entry point can point to an ambient
+                // `.d.ts` file whose `declare module "<pkg>"` block defines the module
+                // in the builtins. Resolve an exact declared module if one exists;
+                // otherwise report a global-libdef error at the import site instead of
+                // merging it.
                 Some(dep_file_key)
                     if files::is_lib_file(all_unordered_libs, &dep_file_key)
                         || transaction.get_dts_file_kind(&dep_file_key)
                             == Some(DtsFileKind::GlobalLibdef) =>
                 {
-                    ResolvedRequire::GlobalLibdefModule(dep_file_key)
+                    let FlowImportSpecifier::Userland(user_land_module_name) = mref;
+                    let typed = typed_exact_builtin_module_opt(cx, user_land_module_name.as_str())
+                        .or_else(|| match m.to_modulename() {
+                            Modulename::Haste(info)
+                                if info.module_name().as_str()
+                                    != user_land_module_name.as_str() =>
+                            {
+                                typed_exact_builtin_module_opt(cx, info.module_name().as_str())
+                            }
+                            Modulename::Haste(_) | Modulename::Filename(_) => None,
+                        });
+                    match typed {
+                        Some(typed) => ResolvedRequire::TypedModule(typed, None),
+                        None => ResolvedRequire::GlobalLibdefModule(dep_file_key),
+                    }
                 }
                 Some(dep_file_key) => match dep_file_key.inner() {
                     FileKeyInner::ResourceFile(_) => {

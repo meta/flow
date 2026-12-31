@@ -1,0 +1,63 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:4:33
+
+Cannot import `./node_modules/pkg-ambient-declare-module` because `node_modules/pkg-ambient-declare-module/index.d.ts`
+is a global library definition file, so it is not a module. Its declarations are already available in global scope;
+remove this import and reference them directly. [cannot-resolve-module]
+
+   4| import {ambientVal as rel} from './node_modules/pkg-ambient-declare-module'; // ERROR: no exact declare module for relative path
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:7:1
+
+Cannot cast `ambientVal` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:7:1
+   7| ambientVal as string; // ERROR: number ~> string
+      ^^^^^^^^^^
+
+References:
+   node_modules/pkg-ambient-declare-module/index.d.ts:2:28
+   2|   export const ambientVal: number;
+                                 ^^^^^^ [1]
+   test.js:7:15
+   7| ambientVal as string; // ERROR: number ~> string
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:9:1
+
+Cannot cast `augmentedVal` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:9:1
+    9| augmentedVal as number; // ERROR: boolean ~> number
+       ^^^^^^^^^^^^
+
+References:
+   ambient_declare_module_aug.d.ts:10:30
+   10|   export const augmentedVal: boolean;
+                                    ^^^^^^^ [1]
+   test.js:9:17
+    9| augmentedVal as number; // ERROR: boolean ~> number
+                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:13:1
+
+Cannot cast `at.ok` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:13:1
+   13| at.ok as number; // ERROR: boolean ~> number
+       ^^^^^
+
+References:
+   node_modules/pkg-ambient-declare-module/index.d.ts:3:34
+    3|   export type AmbientType = {ok: boolean};
+                                        ^^^^^^^ [1]
+   test.js:13:10
+   13| at.ok as number; // ERROR: boolean ~> number
+                ^^^^^^ [2]
+
+
+
+Found 4 errors
