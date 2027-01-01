@@ -11,9 +11,9 @@
 'use strict';
 
 import type {Program} from 'flow-estree';
-import type {VisitorKeysType} from 'flow-parser';
+import type {VisitorKeysType} from 'flow-parser/oxc-based-compat';
 
-import {FlowVisitorKeys} from 'flow-parser';
+import {FlowVisitorKeys} from 'flow-parser/oxc-based-compat';
 import {Referencer} from './referencer';
 import {ScopeManager} from './ScopeManager';
 

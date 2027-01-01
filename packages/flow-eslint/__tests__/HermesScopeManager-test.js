@@ -119,7 +119,7 @@ describe('Type and value references', () => {
   verifyValueAndTypeReferences(
     `
       class C {}
-      (C: Class<C>);
+      C as Class<C>;
     `,
     'C',
     DefinitionType.ClassName,
@@ -129,7 +129,7 @@ describe('Type and value references', () => {
       enum E {
         A
       }
-      (E.A: E);
+      E.A as E;
     `,
     'E',
     DefinitionType.Enum,
@@ -165,7 +165,7 @@ describe('Type definitions', () => {
   describe('TypeAlias', () => {
     const {scopeManager} = parseForESLint(`
       type T = number;
-      (1: T);
+      1 as T;
     `);
     verifyTypeDefinition(scopeManager);
   });
@@ -173,7 +173,7 @@ describe('Type definitions', () => {
   describe('OpaqueType', () => {
     const {scopeManager} = parseForESLint(`
       opaque type T = number;
-      (1: T);
+      1 as T;
     `);
     verifyTypeDefinition(scopeManager);
   });
@@ -181,7 +181,7 @@ describe('Type definitions', () => {
   describe('InterfaceDeclaration', () => {
     const {scopeManager} = parseForESLint(`
       interface T {}
-      (1: T);
+      1 as T;
     `);
     verifyTypeDefinition(scopeManager);
   });
@@ -189,7 +189,7 @@ describe('Type definitions', () => {
   // Default interfaces define and reference types without introducing value reads.
   test('default interface exports keep type-only scope semantics', () => {
     const {ast, scopeManager} = parseForESLint(
-      'export default interface T {} (1: T);',
+      'export default interface T {} 1 as T;',
     );
     expect(ast.body[0]).toMatchObject({
       type: 'ExportDefaultDeclaration',
@@ -275,7 +275,7 @@ describe('QualifiedTypeIdentifier', () => {
   test('References values', () => {
     const {scopeManager} = parseForESLint(`
       import * as Foo from 'Foo';
-      (1: Foo.Bar);
+      1 as Foo.Bar;
     `);
 
     // Verify that scope contains single value reference to 'Foo'
@@ -291,7 +291,7 @@ describe('QualifiedTypeIdentifier', () => {
   test('References types', () => {
     const {scopeManager} = parseForESLint(`
       import type Foo from 'Foo';
-      (1: Foo.Bar);
+      1 as Foo.Bar;
     `);
 
     // Verify that scope contains single value reference to 'Foo'
@@ -311,7 +311,7 @@ describe('QualifiedTypeofIdentifier', () => {
     const {scopeManager} = parseForESLint(`
       import foo from 'foo';
       import type bar from 'foo';
-      (1: typeof foo.bar<bar>);
+      1 as typeof foo.bar<bar>;
     `);
 
     // Verify that scope contains single value reference to 'foo'
@@ -332,7 +332,7 @@ describe('QualifiedTypeofIdentifier', () => {
   test('Does not reference types', () => {
     const {scopeManager} = parseForESLint(`
       import type Foo from 'Foo';
-      (1: typeof Foo.bar);
+      1 as typeof Foo.bar;
     `);
 
     // Verify that scope contains single value reference to 'foo'
@@ -397,7 +397,7 @@ describe('Identifiers not mistakenly treated as references', () => {
         import Bar from 'Bar';
         import Baz from 'Baz';
 
-        (1: Foo.Bar.Baz);
+        1 as Foo.Bar.Baz;
       `,
       [
         {name: 'Foo', count: 1},
@@ -412,7 +412,7 @@ describe('Identifiers not mistakenly treated as references', () => {
       `
         import Foo from 'Foo';
         import type Bar from 'Bar';
-        (1: { Foo: Bar });
+        1 as { Foo: Bar };
       `,
       [
         {name: 'Foo', count: 0},
@@ -423,7 +423,7 @@ describe('Identifiers not mistakenly treated as references', () => {
       `
         import Foo from 'Foo';
         import type Bar from 'Bar';
-        (1: { [Foo](): Bar });
+        1 as { [Foo](): Bar };
       `,
       [
         {name: 'Foo', count: 1},
@@ -435,7 +435,7 @@ describe('Identifiers not mistakenly treated as references', () => {
         import Foo from 'Foo';
         import type Bar from 'Bar';
         import type Baz from 'Baz';
-        (1: { [Foo.Bar](): Baz });
+        1 as { [Foo.Bar](): Baz };
       `,
       [
         {name: 'Foo', count: 1},
@@ -447,7 +447,7 @@ describe('Identifiers not mistakenly treated as references', () => {
       `
         import type iterator from 'iterator';
         import type Bar from 'Bar';
-        (1: { [Symbol.iterator](): Bar });
+        1 as { [Symbol.iterator](): Bar };
       `,
       [
         {name: 'iterator', count: 0},
@@ -461,7 +461,7 @@ describe('Identifiers not mistakenly treated as references', () => {
       `
         import Foo from 'Foo';
         import type Bar from 'Bar';
-        (1: { [Foo: Bar]: string });
+        1 as { [Foo: Bar]: string };
       `,
       [
         {name: 'Foo', count: 0},
@@ -472,24 +472,10 @@ describe('Identifiers not mistakenly treated as references', () => {
       `
         declare const Foo: unique symbol;
         import type Bar from 'Bar';
-        (1: { [Foo]: Bar });
+        1 as { [Foo]: Bar };
       `,
       [
         {name: 'Foo', count: 1},
-        {name: 'Bar', count: 1},
-      ],
-    );
-  });
-
-  describe('ObjectTypeInternalSlot', () => {
-    verifyHasReferences(
-      `
-        import Foo from 'Foo';
-        import type Bar from 'Bar';
-        (1: { [[Foo]]: Bar });
-      `,
-      [
-        {name: 'Foo', count: 0},
         {name: 'Bar', count: 1},
       ],
     );
@@ -500,7 +486,7 @@ describe('Identifiers not mistakenly treated as references', () => {
       `
         import Foo from 'Foo';
         import type Bar from 'Bar';
-        (1: (Foo: Bar) => void);
+        1 as (Foo: Bar) => void;
       `,
       [
         {name: 'Foo', count: 0},
@@ -704,7 +690,7 @@ describe('Type parameters', () => {
 
   describe('FunctionTypeAnnotation', () => {
     // FunctionTypeAnnotation contains type parameter in Type scope
-    verifyHasScopes(`(1: <T>(T) => void);`, [
+    verifyHasScopes(`1 as <T>(T) => void;`, [
       {
         type: ScopeType.Module,
         variables: [],
@@ -753,7 +739,7 @@ describe('Type parameters', () => {
     verifyHasScopes(
       `
         function foo<T>(x) {
-          (x: T);
+          x as T;
         }
       `,
       [
@@ -795,7 +781,7 @@ describe('Type parameters', () => {
     verifyHasScopes(
       `
         (function foo<T>(x) {
-          (x: T);
+          x as T;
         });
       `,
       [
@@ -995,8 +981,7 @@ describe('Flow type nodes in Patterns', () => {
     verifyHasScopes(
       `
         type T = string;
-        const [...A: T] = [];
-        const {...B: T} = {};
+        (...A: T) => {};
       `,
       [
         {
@@ -1005,17 +990,17 @@ describe('Flow type nodes in Patterns', () => {
             {
               name: 'T',
               type: DefinitionType.Type,
-              referenceCount: 2,
+              referenceCount: 1,
             },
+          ],
+        },
+        {
+          type: ScopeType.Function,
+          variables: [
             {
-              type: DefinitionType.Variable,
               name: 'A',
-              referenceCount: 1,
-            },
-            {
-              type: DefinitionType.Variable,
-              name: 'B',
-              referenceCount: 1,
+              type: DefinitionType.Parameter,
+              referenceCount: 0,
             },
           ],
         },
@@ -1027,7 +1012,7 @@ describe('Flow type nodes in Patterns', () => {
     verifyHasScopes(
       `
         type T = string;
-        const [A: T, B = (1: T), {C}: T]: T = [];
+        const [A, B = 1 as T, {C}]: T = [];
       `,
       [
         {
@@ -1036,7 +1021,7 @@ describe('Flow type nodes in Patterns', () => {
             {
               name: 'T',
               type: DefinitionType.Type,
-              referenceCount: 4,
+              referenceCount: 2,
             },
             {
               type: DefinitionType.Variable,
@@ -1066,7 +1051,7 @@ describe('Declare statements', () => {
     verifyHasScopes(
       `
         declare type T = number;
-        (1: T);
+        1 as T;
       `,
       [
         {
@@ -1087,7 +1072,7 @@ describe('Declare statements', () => {
     verifyHasScopes(
       `
         declare opaque type T: number;
-        (1: T);
+        1 as T;
       `,
       [
         {
@@ -1108,7 +1093,7 @@ describe('Declare statements', () => {
     verifyHasScopes(
       `
         declare interface I {};
-        (1: I);
+        1 as I;
       `,
       [
         {
@@ -1266,7 +1251,7 @@ describe('Declare statements', () => {
         declare type T = string;
       }
 
-      (V: T);
+      V as T;
     `);
 
     // All variables are defined in block scope within declare module scope
@@ -1340,7 +1325,7 @@ describe('Declare statements', () => {
         declare type T = string;
       }
 
-      (V: T);
+      V as T;
     `);
 
     // All variables are defined in block scope within declare namespace scope
@@ -1497,11 +1482,11 @@ describe('Declare statements', () => {
 
 describe('Flow specific properties visited on non-Flow nodes', () => {
   describe('Function', () => {
-    // Return type is visited, but predicate is NOT visited
+    // Return type is visited
     verifyHasScopes(
       `
         type T = string;
-        function foo(V): T %checks(V) {}
+        function foo(V): T {}
       `,
       [
         {
@@ -1530,7 +1515,6 @@ describe('Flow specific properties visited on non-Flow nodes', () => {
             {
               name: 'V',
               type: DefinitionType.Parameter,
-              // NOT visited
               referenceCount: 0,
             },
           ],
@@ -1698,7 +1682,7 @@ describe('FunctionExpression', () => {
       `
         type foo = 1;
         (function foo<foo>(a: foo): foo {
-            return (a: foo);
+            return a as foo;
         })
       `,
       [
@@ -2308,7 +2292,7 @@ describe('TupleTypeAnnotation', () => {
     verifyHasScopes(
       `
       type T = string;
-      (1: [T]);
+      1 as [T];
     `,
       [
         {
@@ -2329,7 +2313,7 @@ describe('TupleTypeAnnotation', () => {
     verifyHasScopes(
       `
       type T = string;
-      (1: [a: T]);
+      1 as [a: T];
     `,
       [
         {
@@ -2350,7 +2334,7 @@ describe('TupleTypeAnnotation', () => {
     verifyHasScopes(
       `
       type T = string;
-      (1: [...a: T]);
+      1 as [...a: T];
     `,
       [
         {

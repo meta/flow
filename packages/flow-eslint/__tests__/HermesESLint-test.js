@@ -115,7 +115,7 @@ test('flow option', () => {
   expect(() => parseForESLint('const x: number = 1;')).not.toThrow();
   expect(() =>
     parseForESLint('const x: number = 1;', {flow: 'require-pragma'}),
-  ).toThrow('Type annotations are not allowed in untyped mode');
+  ).toThrow(SyntaxError);
   expect(() =>
     parseForESLint('// @flow\nconst x: number = 1;', {flow: 'require-pragma'}),
   ).not.toThrow();

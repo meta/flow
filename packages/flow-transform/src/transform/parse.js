@@ -13,8 +13,13 @@
 import type {Program} from 'flow-estree';
 import type {ScopeManager} from 'flow-eslint';
 
+import {analyze} from 'flow-eslint';
+import {
+  FlowVisitorKeys,
+  SimpleTraverser,
+  parse as parseFlow,
+} from 'flow-parser';
 import {attachComments} from './comments/comments';
-import {parseForESLint} from 'flow-eslint';
 
 export type ParseResult = {
   ast: Program,
@@ -23,9 +28,29 @@ export type ParseResult = {
 };
 
 export function parse(code: string): ParseResult {
-  const {ast, scopeManager} = parseForESLint(code, {
+  const ast = parseFlow(code, {
+    allowReturnOutsideFunction: true,
+    flow: 'all',
+    sourceType: 'module',
+    tokens: true,
+    enableExperimentalComponentSyntax: true,
+    enableExperimentalFlowMatchSyntax: true,
+    enableExperimentalFlowRecordSyntax: true,
+  });
+
+  // set the parent pointers
+  SimpleTraverser.traverse(ast, {
+    enter(node, parent) {
+      // $FlowExpectedError[cannot-write]
+      node.parent = parent;
+    },
+    leave() {},
+  });
+
+  const scopeManager = analyze(ast, {
     sourceType: 'module',
     enableExperimentalComponentSyntax: true,
+    childVisitorKeys: FlowVisitorKeys,
   });
 
   // Don't include the docblock comment in the comment list as we don't want to attach it

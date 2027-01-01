@@ -12,7 +12,7 @@
 
 import type {Scope} from '../src';
 
-import {DefinitionType, parseForESLint, ScopeType} from '../src';
+import {DefinitionType, parseForESLint, ScopeType, VisitorKeys} from '../src';
 import {verifyHasScopes} from '../__test_utils__/verifyHasScopes';
 
 const OXC_OPTS = {useOxcParser: 'oxc-based' as const};
@@ -27,15 +27,31 @@ function references(scope: Scope) {
 }
 
 describe('useOxcParser option', () => {
-  test('defaults to legacy flow-parser and supports oxc-based and oxc-based-compat', () => {
-    const legacy = parseForESLint('type T = number;');
-    expect(legacy.ast.body[0].type).toBe('TypeAlias');
-    expect(legacy.visitorKeys.TypeAlias).toBeDefined();
+  test('defaults to oxc-based-compat and supports oxc-based', () => {
+    const defaultRes = parseForESLint('type T = number;');
+    expect(defaultRes.ast.body[0].type).toBe('TypeAlias');
+    expect(defaultRes.visitorKeys).toBe(VisitorKeys);
+    expect(defaultRes.visitorKeys.TypeAlias).toBeDefined();
+    expect(defaultRes.ast.body[0].parent).toBe(defaultRes.ast);
+    expect(defaultRes.ast.tokens).toMatchObject([
+      {type: 'Identifier', value: 'type'},
+      {type: 'Identifier', value: 'T'},
+      {type: 'Punctuator', value: '='},
+      {type: 'Identifier', value: 'number'},
+      {type: 'Punctuator', value: ';'},
+    ]);
 
-    const explicitOff = parseForESLint('type T = number;', {
-      useOxcParser: 'off',
-    });
-    expect(explicitOff.ast.body[0].type).toBe('TypeAlias');
+    const compat = parseForESLint('type T = number;', OXC_COMPAT_OPTS);
+    expect(compat.ast.body[0].type).toBe('TypeAlias');
+    expect(compat.visitorKeys).toBe(defaultRes.visitorKeys);
+    expect(compat.ast.body[0].parent).toBe(compat.ast);
+    expect(compat.ast.tokens).toMatchObject([
+      {type: 'Identifier', value: 'type'},
+      {type: 'Identifier', value: 'T'},
+      {type: 'Punctuator', value: '='},
+      {type: 'Identifier', value: 'number'},
+      {type: 'Punctuator', value: ';'},
+    ]);
 
     const oxc = parseForESLint('type T = number;', OXC_OPTS);
     expect(oxc.ast.body[0].type).toBe('TSTypeAliasDeclaration');
@@ -49,26 +65,16 @@ describe('useOxcParser option', () => {
       {type: 'Punctuator', value: ';'},
     ]);
 
-    const compat = parseForESLint('type T = number;', OXC_COMPAT_OPTS);
-    expect(compat.ast.body[0].type).toBe('TypeAlias');
-    expect(compat.visitorKeys).toBe(legacy.visitorKeys);
-    expect(compat.ast.body[0].parent).toBe(compat.ast);
-    expect(compat.ast.tokens).toMatchObject([
-      {type: 'Identifier', value: 'type'},
-      {type: 'Identifier', value: 'T'},
-      {type: 'Punctuator', value: '='},
-      {type: 'Identifier', value: 'number'},
-      {type: 'Punctuator', value: ';'},
-    ]);
-
-    expect(() =>
-      parseForESLint('const x = 1;', {
-        // $FlowExpectedError[incompatible-type] runtime validation test
-        useOxcParser: 'invalid',
-      }),
-    ).toThrow(
-      'useOxcParser option must be "off", "oxc-based", or "oxc-based-compat" if set',
-    );
+    for (const badMode of ['off', 'invalid']) {
+      expect(() =>
+        parseForESLint('const x = 1;', {
+          // $FlowExpectedError[incompatible-type] runtime validation test
+          useOxcParser: badMode,
+        }),
+      ).toThrow(
+        'useOxcParser option must be "oxc-based" or "oxc-based-compat" if set',
+      );
+    }
   });
 
   test('oxc-based-compat produces Flow-ESTree AST and matching scopes', () => {
@@ -85,27 +91,65 @@ describe('useOxcParser option', () => {
         _ => 0,
       };
     `;
+    const defaultRes = parseForESLint(code);
     const compat = parseForESLint(code, OXC_COMPAT_OPTS);
-    const legacy = parseForESLint(code);
-    expect(compat.ast.body.map(s => s.type)).toEqual(
-      legacy.ast.body.map(s => s.type),
+    const expectedStmtTypes = [
+      'TypeAlias',
+      'ComponentDeclaration',
+      'HookDeclaration',
+      'VariableDeclaration',
+    ];
+    const expectedScopeTypes = [
+      'global',
+      'module',
+      'component',
+      'hook',
+      'match-case',
+      'match-case',
+    ];
+    const expectedVars = [
+      [],
+      [
+        ['Props', 1],
+        ['Comp', 0],
+        ['useThing', 0],
+        ['out', 1],
+      ],
+      [
+        ['T', 3],
+        ['a', 1],
+        ['c', 2],
+        ['rest', 1],
+      ],
+      [
+        ['W', 2],
+        ['x', 1],
+      ],
+      [['a', 2]],
+      [],
+    ];
+    expect(defaultRes.ast.body.map(s => s.type)).toEqual(expectedStmtTypes);
+    expect(compat.ast.body.map(s => s.type)).toEqual(expectedStmtTypes);
+    expect(defaultRes.scopeManager.scopes.map(s => s.type)).toEqual(
+      expectedScopeTypes,
     );
     expect(compat.scopeManager.scopes.map(s => s.type)).toEqual(
-      legacy.scopeManager.scopes.map(s => s.type),
+      expectedScopeTypes,
     );
+    expect(
+      defaultRes.scopeManager.scopes.map(s =>
+        s.variables.map(v => [v.name, v.references.length]),
+      ),
+    ).toEqual(expectedVars);
     expect(
       compat.scopeManager.scopes.map(s =>
         s.variables.map(v => [v.name, v.references.length]),
       ),
-    ).toEqual(
-      legacy.scopeManager.scopes.map(s =>
-        s.variables.map(v => [v.name, v.references.length]),
-      ),
-    );
+    ).toEqual(expectedVars);
   });
 
   test('oxc-based-compat formats parse errors for ESLint and honors flow option and filePath', () => {
-    expect(() => parseForESLint('const = 1', OXC_COMPAT_OPTS)).toThrow(
+    expect(() => parseForESLint('const = 1')).toThrow(
       expect.objectContaining({
         lineNumber: 1,
         column: 6,
@@ -114,24 +158,28 @@ describe('useOxcParser option', () => {
 
     expect(() =>
       parseForESLint('const x: number = 1;', {
-        ...OXC_COMPAT_OPTS,
         flow: 'require-pragma',
       }),
     ).toThrow();
 
     expect(() =>
       parseForESLint('// @flow\nconst x: number = 1;', {
-        ...OXC_COMPAT_OPTS,
         flow: 'require-pragma',
       }),
     ).not.toThrow();
 
-    const tsRes = parseForESLint('export const y = <const>[1, 2];', {
+    const defaultTsRes = parseForESLint('export const y = <const>[1, 2];', {
+      filePath: 'a.ts',
+    });
+    expect(defaultTsRes.ast.body[0].type).toBe('ExportNamedDeclaration');
+    expect(defaultTsRes.scopeManager.scopes[0].through).toEqual([]);
+
+    const explicitTsRes = parseForESLint('export const y = <const>[1, 2];', {
       ...OXC_COMPAT_OPTS,
       filePath: 'a.ts',
     });
-    expect(tsRes.ast.body[0].type).toBe('ExportNamedDeclaration');
-    expect(tsRes.scopeManager.scopes[0].through).toEqual([]);
+    expect(explicitTsRes.ast.body[0].type).toBe('ExportNamedDeclaration');
+    expect(explicitTsRes.scopeManager.scopes[0].through).toEqual([]);
   });
 
   test('formats parse errors for ESLint and honors flow option', () => {

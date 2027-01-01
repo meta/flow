@@ -11,15 +11,15 @@
 'use strict';
 
 import type {Program} from 'flow-estree';
-import type {VisitorKeysType} from 'flow-parser';
+import type {VisitorKeysType} from 'flow-parser/oxc-based-compat';
 import type {PartialAnalyzeOptions, ScopeManager} from './scope-manager';
 
-import * as HermesParser from 'flow-parser';
+import * as OxcCompatParser from 'flow-parser/oxc-based-compat';
 import {analyze} from './scope-manager';
 
 type ParserModule = Readonly<{
   FlowVisitorKeys: VisitorKeysType,
-  SimpleTraverser: typeof HermesParser.SimpleTraverser,
+  SimpleTraverser: typeof OxcCompatParser.SimpleTraverser,
   parse: (
     code: string,
     options?: Readonly<{
@@ -35,21 +35,20 @@ type ParserModule = Readonly<{
   ) => Program,
 }>;
 
-type OxcParserMode = 'off' | 'oxc-based' | 'oxc-based-compat';
+type OxcParserMode = 'oxc-based' | 'oxc-based-compat';
 
 let oxcParserModule: ?ParserModule = null;
-let oxcCompatParserModule: ?ParserModule = null;
 
 function resolveOxcParserMode(options?: ParseForESLintOptions): OxcParserMode {
   const mode = options?.useOxcParser;
-  if (mode == null || mode === 'off') {
-    return 'off';
+  if (mode == null || mode === 'oxc-based-compat') {
+    return 'oxc-based-compat';
   }
-  if (mode === 'oxc-based' || mode === 'oxc-based-compat') {
+  if (mode === 'oxc-based') {
     return mode;
   }
   throw new Error(
-    'useOxcParser option must be "off", "oxc-based", or "oxc-based-compat" if set',
+    'useOxcParser option must be "oxc-based" or "oxc-based-compat" if set',
   );
 }
 
@@ -61,21 +60,10 @@ function getParser(mode: OxcParserMode): ParserModule {
     }
     return oxcParserModule;
   }
-  if (mode === 'oxc-based-compat') {
-    if (oxcCompatParserModule == null) {
-      const mod = require('flow-parser/oxc-based-compat');
-      oxcCompatParserModule = {
-        FlowVisitorKeys: mod.FlowVisitorKeys,
-        SimpleTraverser: mod.SimpleTraverser,
-        parse: mod.parse,
-      };
-    }
-    return oxcCompatParserModule;
-  }
   return {
-    FlowVisitorKeys: HermesParser.FlowVisitorKeys,
-    SimpleTraverser: HermesParser.SimpleTraverser,
-    parse: HermesParser.parse,
+    FlowVisitorKeys: OxcCompatParser.FlowVisitorKeys,
+    SimpleTraverser: OxcCompatParser.SimpleTraverser,
+    parse: OxcCompatParser.parse,
   };
 }
 
@@ -83,7 +71,7 @@ type ParseForESLintOptions = Readonly<{
   ...PartialAnalyzeOptions,
   /**
    * ESLint passes `filePath` rather than `sourceFilename`; used as a fallback
-   * for extension-based detection when `useOxcParser` is enabled.
+   * for extension-based detection.
    */
   filePath?: string,
   /**
@@ -98,9 +86,8 @@ type ParseForESLintOptions = Readonly<{
   sourceFilename?: string,
   /**
    * Select the underlying parser backend:
-   * - `'off'` (default): `flow-parser`
+   * - `'oxc-based-compat'` (default): `flow-parser/oxc-based-compat` (Oxc backend converted to Flow-ESTree AST)
    * - `'oxc-based'`: `flow-parser/oxc-based` (Oxc/TS-ESTree+Flow AST)
-   * - `'oxc-based-compat'`: `flow-parser/oxc-based-compat` (Oxc backend converted to Flow-ESTree AST)
    */
   useOxcParser?: OxcParserMode,
 }>;
@@ -109,7 +96,6 @@ function parse(code: string, options?: ParseForESLintOptions): Program {
   const oxcMode = resolveOxcParserMode(options);
   const parser = getParser(oxcMode);
   const fallbackFilename =
-    oxcMode !== 'off' &&
     options?.filePath != null &&
     options.filePath !== '<input>' &&
     options.filePath !== '<text>'
@@ -150,7 +136,7 @@ function parse(code: string, options?: ParseForESLintOptions): Program {
   }
 }
 
-const VisitorKeys = HermesParser.FlowVisitorKeys;
+const VisitorKeys = OxcCompatParser.FlowVisitorKeys;
 
 const meta: Readonly<{name: string, version: string}> = {
   name: 'flow-eslint',
@@ -202,4 +188,4 @@ function parseForESLint(
 export type * from './scope-manager';
 export type {OxcParserMode, ParseForESLintOptions, ParseForESLintReturn};
 export {ScopeType, DefinitionType} from './scope-manager';
-export {parse, parseForESLint, VisitorKeys, meta};
+export {analyze, parse, parseForESLint, VisitorKeys, meta};

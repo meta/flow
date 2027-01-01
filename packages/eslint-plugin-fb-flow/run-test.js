@@ -27,7 +27,6 @@ function createTester() {
         parser: flowEslint,
         parserOptions: {
           flow: 'all',
-          useOxcParser: 'off',
         },
       },
     });
@@ -38,7 +37,6 @@ function createTester() {
       ecmaVersion: 2022,
       sourceType: 'module',
       flow: 'all',
-      useOxcParser: 'off',
     },
   });
 }
