@@ -1,6 +1,6 @@
 {
   "name": "try-flow-website-js",
-  "version": "0.354.0",
+  "version": "0.355.0",
   "description": "An NPM package to hold compiled `flow.js` and libdefs for every Flow version.",
   "license": "MIT",
   "repository": {

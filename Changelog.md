@@ -1,3 +1,25 @@
+### 0.355.0
+
+Likely to cause new Flow errors:
+* The following legacy syntax no longer parses in type checking (`flow-parser` is not affected for now):
+  - `declare class ... mixins ...`, optional index signatures `[key: string]?: T`, parenthesized `typeof (C.P)`, empty type arguments `Foo<>`, and mapped types combined with other properties / `...` or inside `class`/`declare class`/`interface` bodies.
+  - Optional unlabeled tuple element precedence for compound types, matching TypeScript (`[string | number?]`, `[?string?]`, and `[T extends A ? B : C?]` require parentheses around the element type).
+  - Flow-only syntax in `.ts`/`.d.ts` files (`{...T}` object type spreads, `empty`/`mixed`/`bool`, literal/generic index signatures) and stricter TypeScript ambient-context rules (redundant `declare` inside `.d.ts`/`declare global`/`declare namespace`, value initializers or implementations in ambient declarations, runtime statements in `declare namespace`, setter return annotations, optional constructors, and `export as namespace` outside top level).
+  - Stricter ECMAScript/TypeScript checks: inner type annotations in destructuring patterns, optional parameters with defaults `(a? = 1)`, required tuple elements after optional, `in`/`out` on function/method type parameters, `const` type parameters on `type`/`interface`, `readonly` on non-array/tuple types, `abstract` with `private`/`#private`, class fields named `constructor`, `async constructor`, numeric string enum keys, `export type {type X}`, comma expressions in JSX attributes, parenthesized/compound destructuring assignments, and `await`/`yield` outside async/generator functions.
+
+Notable bug fixes:
+* Disable `munge_underscores` for TypeScript files and when Flow files access properties on TypeScript classes and interfaces.
+* Resolve exact `declare module` declarations when module resolution points to an ambient `.d.ts` global libdef.
+* Allow bare side-effect imports of discovered ambient `.d.ts` files.
+
+Misc:
+* Document module paths, wildcard libdefs and platform-specific interfaces.
+* Delete obsolete `use-exact-by-default-object-type` and `use-indexed-access-type` rules from `eslint-plugin-fb-flow`.
+* Harden and clean up surviving `eslint-plugin-fb-flow` rules (`flow-enums-default-if-possible`, `no-flow-enums-object-mapping`, `use-flow-enums`) for current Flow.
+
+Parser:
+* Switch `flow-eslint` default backend to `oxc-based-compat` and remove the legacy `'off'` option.
+
 ### 0.354.0
 
 Likely to cause new Flow errors:
